@@ -1,0 +1,13 @@
+{
+  "name": "scenario-kernel-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Node/TypeScript embodiment of the language-neutral Scenario Kernel.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
