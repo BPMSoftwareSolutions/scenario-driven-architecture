@@ -9,7 +9,147 @@
     "implementationId": "scenario-kernel-csharp"
   },
   "executionVectorReference": "scenario-kernel-execution-vector.v1",
-  "semanticObjects": [],
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.Scenario",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/Scenario.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "scenarioId", "member": "ScenarioId" },
+        { "schemaProperty": "name", "member": "Name" },
+        { "schemaProperty": "description", "member": "Description" },
+        { "schemaProperty": "gherkin", "member": "Gherkin" },
+        { "schemaProperty": "input", "member": "Input" },
+        { "schemaProperty": "event", "member": "Event" },
+        { "schemaProperty": "outcome", "member": "Outcome" }
+      ]
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.ScenarioInput",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/ScenarioInput.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "inputId", "member": "InputId" },
+        { "schemaProperty": "contract", "member": "Contract" },
+        { "schemaProperty": "semanticType", "member": "SemanticType" }
+      ]
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.ScenarioEvent",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/ScenarioEvent.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "eventId", "member": "EventId" },
+        { "schemaProperty": "executionAuthorityId", "member": "ExecutionAuthorityId" },
+        { "schemaProperty": "executionAuthorityVersion", "member": "ExecutionAuthorityVersion" },
+        { "schemaProperty": "executionAuthorityDigest", "member": "ExecutionAuthorityDigest" }
+      ]
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.ScenarioOutcome",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/ScenarioOutcome.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "outcomeId", "member": "OutcomeId" },
+        { "schemaProperty": "contract", "member": "Contract" },
+        { "schemaProperty": "semanticType", "member": "SemanticType" },
+        { "schemaProperty": "terminal", "member": "Terminal" }
+      ]
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.ScenarioTransition",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/ScenarioTransition.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "transitionId", "member": "TransitionId" },
+        { "schemaProperty": "from", "member": "From" },
+        { "schemaProperty": "to", "member": "To" },
+        { "schemaProperty": "bindingAuthorityId", "member": "BindingAuthorityId" },
+        { "schemaProperty": "semanticProgress", "member": "SemanticProgress" }
+      ]
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.ScenarioExecution",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/ScenarioExecution.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "executionId", "member": "ExecutionId" },
+        { "schemaProperty": "scenarioId", "member": "ScenarioId" },
+        { "schemaProperty": "rootExecutionId", "member": "RootExecutionId" },
+        { "schemaProperty": "parentExecutionId", "member": "ParentExecutionId" },
+        { "schemaProperty": "input", "member": "Input" },
+        { "schemaProperty": "event", "member": "Event" },
+        { "schemaProperty": "outcome", "member": "Outcome" },
+        { "schemaProperty": "disposition", "member": "Disposition" }
+      ]
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.Capability",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/Capability.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "capabilityId", "member": "CapabilityId" },
+        { "schemaProperty": "name", "member": "Name" },
+        { "schemaProperty": "mode", "member": "Mode" },
+        { "schemaProperty": "userStory", "member": "UserStory" },
+        { "schemaProperty": "background", "member": "Background" },
+        { "schemaProperty": "interfaces", "member": "Interfaces" },
+        { "schemaProperty": "scenarios", "member": "Scenarios" },
+        { "schemaProperty": "transitions", "member": "Transitions" },
+        { "schemaProperty": "rootScenarioId", "member": "RootScenarioId" }
+      ]
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "ScenarioKernel.Contracts.LanguageBinding",
+        "sourceRef": "languages/csharp/src/ScenarioKernel.Contracts/LanguageBinding.cs"
+      },
+      "memberMappings": [
+        { "schemaProperty": "kernelSpecification", "member": "KernelSpecification" },
+        { "schemaProperty": "language", "member": "Language" },
+        { "schemaProperty": "implementationId", "member": "ImplementationId" },
+        { "schemaProperty": "name", "member": "Name" },
+        { "schemaProperty": "status", "member": "Status" },
+        { "schemaProperty": "implementationVersion", "member": "ImplementationVersion" },
+        { "schemaProperty": "implementationDigest", "member": "ImplementationDigest" },
+        { "schemaProperty": "implements", "member": "Implements" },
+        { "schemaProperty": "conformanceCorpus", "member": "ConformanceCorpus" },
+        { "schemaProperty": "projectReferences", "member": "ProjectReferences" },
+        { "schemaProperty": "created", "member": "Created" }
+      ]
+    }
+  ],
   "executionStepEmbodiments": [],
   "dataAuthority": [],
   "conformanceCorpus": "scenario-kernel-conformance.v1"

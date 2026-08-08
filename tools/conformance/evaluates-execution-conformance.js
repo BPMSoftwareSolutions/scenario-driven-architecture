@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { REPO_ROOT } = require("./discovers-language-bindings");
-const { validate } = require("./validates-schema-instance");
+const { validate, errorsWithinScope } = require("./validates-schema-instance");
 const { conformanceManifestPath } = require("./evaluates-shape-conformance");
 
 const EXECUTION_VECTOR_PATH = path.join(
@@ -13,6 +13,7 @@ const EXECUTION_VECTOR_PATH = path.join(
   "execution",
   "scenario-kernel-execution-vector.json"
 );
+const SCOPE = ["/executionStepEmbodiments"];
 
 function canonicalStepIds() {
   const vector = JSON.parse(fs.readFileSync(EXECUTION_VECTOR_PATH, "utf8"));
@@ -22,7 +23,10 @@ function canonicalStepIds() {
 /**
  * Diffs a language's declared executionStepEmbodiments against the one
  * admitted execution vector's steps. Mirrors evaluateShapeConformance's
- * structure — same missing-manifest-means-all-MISSING behavior.
+ * structure — same missing-manifest-means-all-MISSING behavior, and the
+ * same scoping: validity here only considers errors within
+ * executionStepEmbodiments, so an empty dataAuthority (or an incomplete
+ * semanticObjects) elsewhere in the same document can't hold this tier back.
  */
 function evaluateExecutionConformance(obligation) {
   const { language, binding } = obligation;
@@ -40,7 +44,8 @@ function evaluateExecutionConformance(obligation) {
   }
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const { valid } = validate(manifest, "scenario-kernel-implementation-conformance.schema.json");
+  const { errors: allErrors } = validate(manifest, "scenario-kernel-implementation-conformance.schema.json");
+  const manifestValid = errorsWithinScope(allErrors, SCOPE).length === 0;
   const declaredIds = new Set((manifest.executionStepEmbodiments || []).map((s) => s.stepId));
 
   const steps = canonical.map((stepId) => ({
@@ -52,9 +57,9 @@ function evaluateExecutionConformance(obligation) {
     language,
     manifestPath,
     manifestFound: true,
-    manifestValid: valid,
+    manifestValid,
     steps,
-    conforming: valid && steps.every((s) => s.status === "PASS")
+    conforming: manifestValid && steps.every((s) => s.status === "PASS")
   };
 }
 

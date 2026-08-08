@@ -56,4 +56,38 @@ function validate(instance, schemaFilename) {
   return { valid, errors: valid ? [] : (validateFn.errors || []) };
 }
 
-module.exports = { createValidator, validate, listSchemaFiles, SCHEMAS_DIR };
+function matchesScope(instancePath, prefixes) {
+  return prefixes.some((p) => instancePath === p || instancePath.startsWith(p + "/"));
+}
+
+/**
+ * A single document can carry multiple independent proof obligations (e.g.
+ * the implementation-conformance manifest bundles semanticObjects,
+ * executionStepEmbodiments, and dataAuthority under one schema). Whole-
+ * document validity conflates them — this narrows a validate() error list
+ * to just the errors whose instancePath falls under the given top-level
+ * property prefixes, so one tier's incompleteness doesn't mask another
+ * tier's genuine progress.
+ */
+function errorsWithinScope(errors, prefixes) {
+  return errors.filter((e) => matchesScope(e.instancePath, prefixes));
+}
+
+/**
+ * The inverse: errors that fall outside the given prefixes — used to ask
+ * "is everything other than these known-incomplete arrays sound," e.g. a
+ * document's identity/header fields, independent of whether its content
+ * arrays are fully populated yet.
+ */
+function errorsOutsideScope(errors, prefixes) {
+  return errors.filter((e) => !matchesScope(e.instancePath, prefixes));
+}
+
+module.exports = {
+  createValidator,
+  validate,
+  listSchemaFiles,
+  errorsWithinScope,
+  errorsOutsideScope,
+  SCHEMAS_DIR
+};

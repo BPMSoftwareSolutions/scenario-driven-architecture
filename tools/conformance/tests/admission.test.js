@@ -26,12 +26,7 @@ for (const obligation of activeObligations) {
     // is meant to break the moment csharp closes one of these obligations,
     // forcing a deliberate update here rather than a silent pass/fail flip.
     assert.strictEqual(result.admissionDisposition, "BLOCKED");
-    assert.deepStrictEqual(result.blockingObligations, [
-      "conformance-claim",
-      "shape-conformance",
-      "execution-conformance",
-      "authority-conformance"
-    ]);
+    assert.deepStrictEqual(result.blockingObligations, ["execution-conformance", "authority-conformance"]);
     assert.deepStrictEqual(result.notReadyObligations, ["behavioral-conformance"]);
   });
 }

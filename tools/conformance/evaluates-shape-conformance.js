@@ -3,9 +3,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { REPO_ROOT } = require("./discovers-language-bindings");
-const { validate, SCHEMAS_DIR } = require("./validates-schema-instance");
+const { validate, errorsWithinScope, SCHEMAS_DIR } = require("./validates-schema-instance");
 
 const KERNEL_SCHEMA_PATH = path.join(SCHEMAS_DIR, "scenario-kernel.schema.json");
+const SCOPE = ["/semanticObjects"];
 
 function canonicalObjectIds() {
   const kernelSchema = JSON.parse(fs.readFileSync(KERNEL_SCHEMA_PATH, "utf8"));
@@ -27,6 +28,12 @@ function conformanceManifestPath(language, binding) {
  * canonical object vocabulary (read straight from scenario-kernel.schema.json
  * rather than duplicated here). A missing manifest is treated the same as an
  * empty one: every canonical object is MISSING.
+ *
+ * Validity here is scoped to the semanticObjects array alone — a manifest
+ * whose executionStepEmbodiments or dataAuthority arrays are still empty
+ * must not block Shape Conformance from going PASS once semanticObjects
+ * itself is genuinely complete. Whole-document validity is a different,
+ * separate question (see evaluates-language-declaration.js).
  */
 function evaluateShapeConformance(obligation) {
   const { language, binding } = obligation;
@@ -46,7 +53,9 @@ function evaluateShapeConformance(obligation) {
   }
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const { valid, errors } = validate(manifest, "scenario-kernel-implementation-conformance.schema.json");
+  const { errors: allErrors } = validate(manifest, "scenario-kernel-implementation-conformance.schema.json");
+  const scopedErrors = errorsWithinScope(allErrors, SCOPE);
+  const manifestValid = scopedErrors.length === 0;
   const declaredIds = new Set((manifest.semanticObjects || []).map((o) => o.objectId));
 
   const objects = canonical.map((objectId) => ({
@@ -58,10 +67,10 @@ function evaluateShapeConformance(obligation) {
     language,
     manifestPath,
     manifestFound: true,
-    manifestValid: valid,
-    errors: valid ? [] : errors.map((e) => `${e.instancePath} ${e.message}`),
+    manifestValid,
+    errors: manifestValid ? [] : scopedErrors.map((e) => `${e.instancePath} ${e.message}`),
     objects,
-    conforming: valid && objects.every((o) => o.status === "PASS")
+    conforming: manifestValid && objects.every((o) => o.status === "PASS")
   };
 }
 
