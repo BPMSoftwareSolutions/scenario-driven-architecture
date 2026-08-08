@@ -2,7 +2,7 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-08T18:31:08.537Z",
+  "generatedAt": "2026-08-08T19:15:17.901Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "BLOCKED",
   "obligations": [
@@ -58,7 +58,7 @@
       "id": "authority-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Authority Conformance",
-      "disposition": "FAIL"
+      "disposition": "PASS"
     },
     {
       "id": "behavioral-conformance",
@@ -67,9 +67,7 @@
       "disposition": "NOT_READY"
     }
   ],
-  "blockingObligations": [
-    "authority-conformance"
-  ],
+  "blockingObligations": [],
   "notReadyObligations": [
     "behavioral-conformance"
   ],
@@ -194,9 +192,9 @@
       "language": "csharp",
       "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\csharp\\conformance\\scenario-kernel-csharp.conformance.json",
       "manifestFound": true,
-      "manifestValid": false,
-      "assertionCount": 0,
-      "conforming": false
+      "manifestValid": true,
+      "assertionCount": 8,
+      "conforming": true
     }
   }
 }

@@ -25,8 +25,11 @@ for (const obligation of activeObligations) {
     // Documents today's known-incomplete state on purpose: this assertion
     // is meant to break the moment csharp closes one of these obligations,
     // forcing a deliberate update here rather than a silent pass/fail flip.
+    // Structurally proven — shape, execution, and authority are all
+    // GREEN — but still BLOCKED: behavioral conformance has no corpus to
+    // run against yet, so ADMITTED remains out of reach on purpose.
     assert.strictEqual(result.admissionDisposition, "BLOCKED");
-    assert.deepStrictEqual(result.blockingObligations, ["authority-conformance"]);
+    assert.deepStrictEqual(result.blockingObligations, []);
     assert.deepStrictEqual(result.notReadyObligations, ["behavioral-conformance"]);
   });
 }
