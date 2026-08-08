@@ -31,7 +31,7 @@
     "executionLaws": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["scenarioComposition", "transitionProgress"],
+      "required": ["scenarioComposition", "transitionProgress", "bindingAuthority"],
       "properties": {
         "scenarioComposition": {
           "const": "input+event+outcome"
@@ -45,6 +45,10 @@
             "type": "string",
             "enum": ["narrowing", "termination"]
           }
+        },
+        "bindingAuthority": {
+          "const": "required-unless-direct-match",
+          "description": "A scenario-transition's bindingAuthorityId is optional only when its from.contractId and to.contractId resolve to the identical contract (a direct pass-through). Any transition that projects, transforms, or reshapes data across distinct contracts must supply a bindingAuthorityId resolving to an admitted binding authority. Not structurally enforceable in portable JSON Schema — requires cross-document contract-identity resolution, which draft 2020-12 has no cross-property equality keyword for. Enforced at the semantic-authority/conformance layer; see kernel/semantic-authority/transitions/binding-authority.semantic-authority.json."
         }
       }
     }
