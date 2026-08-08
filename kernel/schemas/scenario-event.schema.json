@@ -7,13 +7,9 @@
   "additionalProperties": false,
   "required": ["eventId", "executionAuthorityId"],
   "properties": {
-    "eventId": {
-      "type": "string",
-      "minLength": 1
-    },
-    "executionAuthorityId": {
-      "type": "string",
-      "minLength": 1
-    }
+    "eventId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "executionAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "executionAuthorityVersion": { "$ref": "semantic-primitives.schema.json#/$defs/semanticVersion" },
+    "executionAuthorityDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" }
   }
 }

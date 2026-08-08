@@ -7,20 +7,17 @@
   "additionalProperties": false,
   "required": ["executionId", "scenarioId", "rootExecutionId", "input", "event"],
   "properties": {
-    "executionId": { "type": "string", "minLength": 1 },
-    "scenarioId": { "type": "string", "minLength": 1 },
-    "rootExecutionId": { "type": "string", "minLength": 1 },
-    "parentExecutionId": { "type": ["string", "null"] },
-    "input": {},
-    "event": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["eventId", "executionAuthorityId"],
-      "properties": {
-        "eventId": { "type": "string", "minLength": 1 },
-        "executionAuthorityId": { "type": "string", "minLength": 1 }
-      }
+    "executionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "rootExecutionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "parentExecutionId": {
+      "oneOf": [
+        { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        { "type": "null" }
+      ]
     },
+    "input": {},
+    "event": { "$ref": "scenario-event.schema.json" },
     "outcome": {},
     "disposition": {
       "type": "string",

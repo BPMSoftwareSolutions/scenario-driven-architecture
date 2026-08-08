@@ -2,42 +2,33 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/kernel/scenario-transition.v1.schema.json",
   "title": "Scenario Transition",
-  "description": "Canonical governed transition from one scenario outcome to another scenario input.",
+  "description": "Canonical governed transition between one scenario's outcome and another scenario's input, addressed both semantically and by contract.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "transitionId",
-    "fromScenarioId",
-    "fromOutcomeContractId",
-    "toScenarioId",
-    "toInputContractId",
-    "semanticProgress"
-  ],
+  "required": ["transitionId", "from", "to", "semanticProgress"],
   "properties": {
-    "transitionId": {
-      "type": "string",
-      "minLength": 1
+    "transitionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "from": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioId", "outcomeId", "contractId"],
+      "properties": {
+        "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "outcomeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "contractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+      }
     },
-    "fromScenarioId": {
-      "type": "string",
-      "minLength": 1
+    "to": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioId", "inputId", "contractId"],
+      "properties": {
+        "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "inputId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "contractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+      }
     },
-    "fromOutcomeContractId": {
-      "type": "string",
-      "minLength": 1
-    },
-    "toScenarioId": {
-      "type": "string",
-      "minLength": 1
-    },
-    "toInputContractId": {
-      "type": "string",
-      "minLength": 1
-    },
-    "bindingProjectionId": {
-      "type": "string",
-      "minLength": 1
-    },
+    "bindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "semanticProgress": {
       "type": "string",
       "enum": ["narrowing", "termination"]

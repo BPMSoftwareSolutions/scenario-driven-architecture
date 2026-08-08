@@ -13,14 +13,29 @@ A governed scenario transition must declare semantic progress as either:
 
 ## Files
 
+The family is organized into three planes.
+
+**Specification plane** — what the kernel is, and the primitives everything else is built from:
+
 - `scenario-kernel.schema.json` — root kernel specification manifest
-- `capability.schema.json` — governed capability composition
+- `semantic-primitives.schema.json` — shared `$defs` library (`semanticId`, `semanticVersion`, `digest`, `contractReference`, `kernelSpecificationReference`)
+
+**Authority plane** — the durable, governed definition of a capability:
+
+- `scenario-kernel-capability-contract.schema.json` — root capability contract, composes `capability.schema.json`
+- `capability.schema.json` — governed capability composition (scenarios, transitions, interfaces)
+- `user-story.schema.json` — actor/intent/outcome narrative
+- `interface-binding.schema.json` — binds an exposed interface surface to the scenarios it admits entry through
 - `scenario.schema.json` — canonical Scenario definition
 - `scenario-input.schema.json` — input authority
 - `scenario-event.schema.json` — event/execution authority address
 - `scenario-outcome.schema.json` — outcome authority
+- `gherkin-binding.schema.json` — binds a scenario's Given/When/Then to semantic addresses
 - `scenario-transition.schema.json` — governed scenario edge
-- `scenario-execution.schema.json` — runtime execution testimony envelope
+
+**Embodiment/testimony plane** — runtime conformance and execution:
+
 - `language-binding.schema.json` — C#/Node/Python/Java binding manifest
+- `scenario-execution.schema.json` — runtime execution testimony envelope
 
 These schemas intentionally govern the language-neutral contract surface. Language implementations must prove conformance separately using a shared canonical fixture corpus.

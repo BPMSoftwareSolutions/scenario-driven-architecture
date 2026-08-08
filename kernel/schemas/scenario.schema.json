@@ -7,10 +7,10 @@
   "additionalProperties": false,
   "required": ["scenarioId", "input", "event", "outcome"],
   "properties": {
-    "scenarioId": {
-      "type": "string",
-      "minLength": 1
-    },
+    "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "gherkin": { "$ref": "gherkin-binding.schema.json" },
     "input": {
       "$ref": "scenario-input.schema.json"
     },
