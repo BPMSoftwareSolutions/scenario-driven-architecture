@@ -19,6 +19,7 @@ The family is organized into three planes.
 
 - `scenario-kernel.schema.json` — root kernel specification manifest
 - `semantic-primitives.schema.json` — shared `$defs` library (`semanticId`, `semanticVersion`, `digest`, `contractReference`, `kernelSpecificationReference`)
+- `scenario-kernel-execution-vector.schema.json` — canonical language-neutral runtime flow (admit-input → resolve-event-authority → execute-event-authority → admit-outcome → resolve-disposition); one admitted instance lives at `kernel/contracts/execution/scenario-kernel-execution-vector.json`
 
 **Authority plane** — the durable, governed definition of a capability:
 
@@ -35,7 +36,10 @@ The family is organized into three planes.
 
 **Embodiment/testimony plane** — runtime conformance and execution:
 
-- `language-binding.schema.json` — C#/Node/Python/Java binding manifest
+- `language-binding.schema.json` — C#/Node/Python/Java binding manifest (declares WHAT a binding claims to implement)
 - `scenario-execution.schema.json` — runtime execution testimony envelope
+- `scenario-kernel-implementation-conformance.schema.json` — proves HOW a language binding embodies the schema family: per-object type mapping, claimed execution vector, and declared data-authority (no hardcoded values where canonical authority should govern)
 
 These schemas intentionally govern the language-neutral contract surface. Language implementations must prove conformance separately using a shared canonical fixture corpus.
+
+Some rules referenced by these schemas (e.g. `bindingAuthority`, and the data-authority assertions inside `scenario-kernel-implementation-conformance.schema.json`) aren't fully checkable by JSON Schema validation alone — see `kernel/semantic-authority/`.

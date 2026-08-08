@@ -5,10 +5,13 @@
   "description": "Root language-neutral specification manifest for the Scenario Kernel contract family.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["kernelSpecification", "objects", "executionLaws"],
+  "required": ["kernelSpecification", "objects", "executionLaws", "executionVector"],
   "properties": {
     "kernelSpecification": {
       "const": "scenario-kernel.v1"
+    },
+    "executionVector": {
+      "const": "scenario-kernel-execution-vector.v1"
     },
     "objects": {
       "type": "array",

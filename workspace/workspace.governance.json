@@ -1,0 +1,25 @@
+{
+  "contract": {
+    "contractType": "workspace-file-system-contract.v1",
+    "contractId": "scenario-driven-architecture-root",
+    "contractVersion": "1.0.0",
+    "status": "admitted"
+  },
+  "workspace": {
+    "workspaceRoot": "..",
+    "rootAllowList": [
+      "LICENSE",
+      "README.md"
+    ],
+    "scope": {
+      "scopeType": "declared-workspace-paths.v1",
+      "governedDirectories": [
+        "."
+      ],
+      "outsideScopePosture": "outside-authority"
+    },
+    "unexpectedPaths": {
+      "policy": "ignore"
+    }
+  }
+}
