@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/language-binding.v1.schema.json",
+  "title": "Scenario Kernel Language Binding",
+  "description": "Manifest proving that one language implementation claims conformance to an admitted Scenario Kernel specification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bindingType",
+    "kernelSpecification",
+    "language",
+    "implementationId",
+    "implements",
+    "conformanceCorpus"
+  ],
+  "properties": {
+    "bindingType": {
+      "const": "scenario-kernel-language-binding.v1"
+    },
+    "kernelSpecification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string",
+      "enum": ["csharp", "node", "python", "java"]
+    },
+    "implementationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "implementationVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "implementationDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-fA-F0-9]{64}$"
+    },
+    "implements": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "capability.v1",
+          "scenario.v1",
+          "scenario-input.v1",
+          "scenario-event.v1",
+          "scenario-outcome.v1",
+          "scenario-transition.v1",
+          "scenario-execution.v1"
+        ]
+      }
+    },
+    "conformanceCorpus": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

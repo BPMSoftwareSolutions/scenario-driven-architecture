@@ -1,26 +1,19 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "scenario-input.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-input.v1.schema.json",
   "title": "Scenario Input",
-  "description": "Initial data state for scenario execution",
+  "description": "Canonical Scenario Kernel input definition. Declares the contract admitted as scenario input authority.",
   "type": "object",
-  "required": ["data"],
+  "additionalProperties": false,
+  "required": ["contractId"],
   "properties": {
-    "data": {
-      "type": "object",
-      "description": "Input data payload"
+    "contractId": {
+      "type": "string",
+      "minLength": 1
     },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "timestamp": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "source": {
-          "type": "string"
-        }
-      }
+    "semanticTypeId": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

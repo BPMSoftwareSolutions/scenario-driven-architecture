@@ -1,33 +1,46 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "scenario-transition.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-transition.v1.schema.json",
   "title": "Scenario Transition",
-  "description": "State transition rules",
+  "description": "Canonical governed transition from one scenario outcome to another scenario input.",
   "type": "object",
+  "additionalProperties": false,
   "required": [
-    "from",
-    "to",
-    "condition"
+    "transitionId",
+    "fromScenarioId",
+    "fromOutcomeContractId",
+    "toScenarioId",
+    "toInputContractId",
+    "semanticProgress"
   ],
   "properties": {
-    "from": {
+    "transitionId": {
       "type": "string",
-      "description": "Source state"
+      "minLength": 1
     },
-    "to": {
+    "fromScenarioId": {
       "type": "string",
-      "description": "Target state"
+      "minLength": 1
     },
-    "condition": {
-      "type": "object",
-      "description": "Condition that must be satisfied"
+    "fromOutcomeContractId": {
+      "type": "string",
+      "minLength": 1
     },
-    "action": {
-      "type": "object",
-      "description": "Action to perform during transition"
+    "toScenarioId": {
+      "type": "string",
+      "minLength": 1
     },
-    "metadata": {
-      "type": "object"
+    "toInputContractId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bindingProjectionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semanticProgress": {
+      "type": "string",
+      "enum": ["narrowing", "termination"]
     }
   }
 }

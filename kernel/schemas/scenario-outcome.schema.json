@@ -1,38 +1,19 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "scenario-outcome.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-outcome.v1.schema.json",
   "title": "Scenario Outcome",
-  "description": "Expected result state after execution",
+  "description": "Canonical Scenario Kernel outcome definition. Declares the contract produced by successful scenario execution.",
   "type": "object",
-  "required": ["data"],
+  "additionalProperties": false,
+  "required": ["contractId"],
   "properties": {
-    "data": {
-      "type": "object",
-      "description": "Output data payload"
-    },
-    "status": {
+    "contractId": {
       "type": "string",
-      "enum": ["success", "failure", "partial"],
-      "description": "Outcome status"
+      "minLength": 1
     },
-    "events": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      },
-      "description": "Emitted events"
-    },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "timestamp": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "duration": {
-          "type": "number"
-        }
-      }
+    "semanticTypeId": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

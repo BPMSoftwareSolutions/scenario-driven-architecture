@@ -1,55 +1,49 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "scenario-kernel.schema.json",
-  "title": "Scenario Kernel",
-  "description": "Root schema for scenario kernel definitions",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-kernel.v1.schema.json",
+  "title": "Scenario Kernel Specification",
+  "description": "Root language-neutral specification manifest for the Scenario Kernel contract family.",
   "type": "object",
-  "required": [
-    "id",
-    "name",
-    "input",
-    "event",
-    "outcome"
-  ],
+  "additionalProperties": false,
+  "required": ["kernelSpecification", "objects", "executionLaws"],
   "properties": {
-    "id": {
-      "type": "string",
-      "description": "Unique scenario identifier"
+    "kernelSpecification": {
+      "const": "scenario-kernel.v1"
     },
-    "name": {
-      "type": "string",
-      "description": "Human-readable scenario name"
-    },
-    "description": {
-      "type": "string",
-      "description": "Scenario description"
-    },
-    "input": {
-      "$ref": "scenario-input.schema.json"
-    },
-    "event": {
-      "$ref": "scenario-event.schema.json"
-    },
-    "outcome": {
-      "$ref": "scenario-outcome.schema.json"
-    },
-    "transitions": {
+    "objects": {
       "type": "array",
+      "minItems": 6,
+      "uniqueItems": true,
       "items": {
-        "$ref": "scenario-transition.schema.json"
-      },
-      "description": "Allowed state transitions"
+        "type": "string",
+        "enum": [
+          "capability",
+          "scenario",
+          "scenario-input",
+          "scenario-event",
+          "scenario-outcome",
+          "scenario-transition",
+          "scenario-execution",
+          "language-binding"
+        ]
+      }
     },
-    "metadata": {
+    "executionLaws": {
       "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioComposition", "transitionProgress"],
       "properties": {
-        "version": {
-          "type": "string"
+        "scenarioComposition": {
+          "const": "input+event+outcome"
         },
-        "tags": {
+        "transitionProgress": {
           "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "contains": { "const": "narrowing" },
           "items": {
-            "type": "string"
+            "type": "string",
+            "enum": ["narrowing", "termination"]
           }
         }
       }

@@ -1,54 +1,68 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "capability.schema.json",
-  "title": "Scenario Capability",
-  "description": "Application domain capability definition",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/capability.v1.schema.json",
+  "title": "Scenario-Driven Capability",
+  "description": "Canonical capability contract composed of governed scenarios and interfaces.",
   "type": "object",
-  "required": [
-    "id",
-    "name",
-    "scenarios"
-  ],
+  "additionalProperties": false,
+  "required": ["capabilityType", "capabilityId", "userStory", "scenarios"],
   "properties": {
-    "id": {
-      "type": "string",
-      "description": "Unique capability identifier"
+    "capabilityType": {
+      "const": "scenario-driven-capability.v1"
     },
-    "name": {
+    "capabilityId": {
       "type": "string",
-      "description": "Capability name"
+      "minLength": 1
     },
-    "description": {
-      "type": "string",
-      "description": "Capability description"
+    "mode": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["feature", "capability", "system"]
+      }
+    },
+    "userStory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "intent", "outcome"],
+      "properties": {
+        "actor": { "type": "string", "minLength": 1 },
+        "intent": { "type": "string", "minLength": 1 },
+        "outcome": { "type": "string", "minLength": 1 }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference"],
+      "properties": {
+        "reference": { "type": "string", "minLength": 1 }
+      }
+    },
+    "interfaces": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "scenarios": {
       "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "string"
-      },
-      "description": "Scenario IDs that comprise this capability"
-    },
-    "contracts": {
-      "type": "object",
-      "properties": {
-        "inputs": {
-          "type": "array"
-        },
-        "outcomes": {
-          "type": "array"
-        }
-      }
-    },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "version": {
-          "type": "string"
-        },
-        "owner": {
-          "type": "string"
-        }
+        "oneOf": [
+          { "$ref": "scenario.schema.json" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scenarioId"],
+            "properties": {
+              "scenarioId": { "type": "string", "minLength": 1 }
+            }
+          }
+        ]
       }
     }
   }

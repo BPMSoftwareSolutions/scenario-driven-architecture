@@ -1,33 +1,19 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "scenario-event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-event.v1.schema.json",
   "title": "Scenario Event",
-  "description": "Triggering event that initiates execution",
+  "description": "Canonical Scenario Kernel event definition. Identifies the semantic event and its execution authority.",
   "type": "object",
-  "required": ["type"],
+  "additionalProperties": false,
+  "required": ["eventId", "executionAuthorityId"],
   "properties": {
-    "type": {
+    "eventId": {
       "type": "string",
-      "description": "Event type identifier"
+      "minLength": 1
     },
-    "payload": {
-      "type": "object",
-      "description": "Event payload data"
-    },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "timestamp": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "id": {
-          "type": "string"
-        },
-        "correlationId": {
-          "type": "string"
-        }
-      }
+    "executionAuthorityId": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/scenario-execution.v1.schema.json",
+  "title": "Scenario Execution",
+  "description": "Runtime testimony envelope for one execution of an admitted scenario definition.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["executionId", "scenarioId", "rootExecutionId", "input", "event"],
+  "properties": {
+    "executionId": { "type": "string", "minLength": 1 },
+    "scenarioId": { "type": "string", "minLength": 1 },
+    "rootExecutionId": { "type": "string", "minLength": 1 },
+    "parentExecutionId": { "type": ["string", "null"] },
+    "input": {},
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "executionAuthorityId"],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1 },
+        "executionAuthorityId": { "type": "string", "minLength": 1 }
+      }
+    },
+    "outcome": {},
+    "disposition": {
+      "type": "string",
+      "enum": ["completed", "terminated", "rejected", "failed"]
+    }
+  }
+}
