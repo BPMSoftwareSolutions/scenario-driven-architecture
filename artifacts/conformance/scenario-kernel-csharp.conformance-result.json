@@ -1,0 +1,74 @@
+{
+  "conformanceType": "scenario-kernel-implementation-conformance-result.v1",
+  "implementationId": "scenario-kernel-csharp",
+  "language": "csharp",
+  "generatedAt": "2026-08-08T16:57:42.372Z",
+  "checks": {
+    "Binding Manifest": "PASS",
+    "Schema Conformance": "FAIL",
+    "Shape Conformance": "FAIL",
+    "Execution Conformance": "FAIL",
+    "Authority Conformance": "FAIL"
+  },
+  "semanticObjects": [
+    {
+      "objectId": "capability",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario-input",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario-event",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario-outcome",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario-transition",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "scenario-execution",
+      "status": "MISSING"
+    },
+    {
+      "objectId": "language-binding",
+      "status": "MISSING"
+    }
+  ],
+  "executionVector": [
+    {
+      "stepId": "admit-input",
+      "status": "MISSING"
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "status": "MISSING"
+    },
+    {
+      "stepId": "execute-event-authority",
+      "status": "MISSING"
+    },
+    {
+      "stepId": "admit-outcome",
+      "status": "MISSING"
+    },
+    {
+      "stepId": "resolve-disposition",
+      "status": "MISSING"
+    }
+  ],
+  "dataAuthority": {
+    "assertionCount": 0,
+    "conforming": false
+  },
+  "overall": "NOT CONFORMING"
+}

@@ -1,43 +1,19 @@
 {
-  "specificationId": "scenario-kernel.v1",
-  "name": "Scenario Kernel Specification",
-  "description": "Language-neutral canonical specification for scenario-driven execution",
-  "released": "2025-02-20",
-  "architecturalLaw": {
-    "definition": "Scenario = Input + Event + Outcome",
-    "execution": "DATA → EVENT → DATA"
-  },
-  "coreElements": [
-    {
-      "name": "Scenario",
-      "description": "Complete execution specification comprising input state, triggering event, and expected outcome",
-      "schema": "scenario.schema.json"
-    },
-    {
-      "name": "Input",
-      "description": "Initial data state for scenario execution",
-      "schema": "scenario-input.schema.json"
-    },
-    {
-      "name": "Event",
-      "description": "Triggering event that initiates execution",
-      "schema": "scenario-event.schema.json"
-    },
-    {
-      "name": "Outcome",
-      "description": "Expected result state after execution",
-      "schema": "scenario-outcome.schema.json"
-    },
-    {
-      "name": "Transition",
-      "description": "State transition rules",
-      "schema": "scenario-transition.schema.json"
-    }
+  "kernelSpecification": "scenario-kernel.v1",
+  "executionVector": "scenario-kernel-execution-vector.v1",
+  "objects": [
+    "capability",
+    "scenario",
+    "scenario-input",
+    "scenario-event",
+    "scenario-outcome",
+    "scenario-transition",
+    "scenario-execution",
+    "language-binding"
   ],
-  "invariants": [
-    "Kernel specification cannot be mutated by language implementations",
-    "All language bindings must implement the same scenario semantics",
-    "Generated code originates only from canonical schemas",
-    "Conformance fixtures are language-independent"
-  ]
+  "executionLaws": {
+    "scenarioComposition": "input+event+outcome",
+    "transitionProgress": ["narrowing", "termination"],
+    "bindingAuthority": "required-unless-direct-match"
+  }
 }

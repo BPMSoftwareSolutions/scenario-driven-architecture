@@ -11,6 +11,7 @@
     "languageBinding",
     "executionVectorReference",
     "semanticObjects",
+    "executionStepEmbodiments",
     "dataAuthority",
     "conformanceCorpus"
   ],
@@ -41,6 +42,11 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/semanticObjectEmbodiment" }
     },
+    "executionStepEmbodiments": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/executionStepEmbodiment" }
+    },
     "dataAuthority": {
       "type": "array",
       "minItems": 1,
@@ -49,6 +55,30 @@
     "conformanceCorpus": { "type": "string", "minLength": 1 }
   },
   "$defs": {
+    "executionStepEmbodiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stepId", "embodiment"],
+      "properties": {
+        "stepId": {
+          "$ref": "scenario-kernel-execution-vector.schema.json#/$defs/step/properties/stepId"
+        },
+        "embodiment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["typeName", "member"],
+          "properties": {
+            "typeName": { "type": "string", "minLength": 1 },
+            "member": { "type": "string", "minLength": 1 },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path to the source file/member that embodies this execution-vector step, for traceability."
+            }
+          }
+        }
+      }
+    },
     "semanticObjectEmbodiment": {
       "type": "object",
       "additionalProperties": false,

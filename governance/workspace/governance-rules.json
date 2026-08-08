@@ -39,7 +39,35 @@
     {
       "id": "K006",
       "name": "Canonical conformance location",
-      "description": "Canonical conformance fixtures may exist only under /conformance",
+      "description": "Canonical shared conformance fixtures and behavioral corpus artifacts may exist only under /conformance. Language-specific binding manifests, implementation-conformance claims, inspectors, and implementation evidence may live beneath their corresponding /languages/{language} boundary.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006A",
+      "name": "Canonical fixture location",
+      "description": "Canonical conformance fixtures must reside under /conformance/corpus.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006B",
+      "name": "Canonical expectation location",
+      "description": "Canonical cross-language expectations must reside under /conformance.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006C",
+      "name": "Language conformance claim location",
+      "description": "Language implementation-conformance manifests must reside under /languages/{language}/conformance.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006D",
+      "name": "Claim/fixture separation",
+      "description": "Language-specific implementation observations/evidence must not be treated as canonical shared fixtures.",
       "enabled": true,
       "enforcement": "hard"
     },

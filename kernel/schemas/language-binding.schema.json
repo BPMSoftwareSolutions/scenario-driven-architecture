@@ -29,6 +29,15 @@
       "type": "string",
       "minLength": 1
     },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["DECLARED", "IMPLEMENTING", "CONFORMING", "ADMITTED"],
+      "description": "Where this binding sits in the workspace's own lifecycle. DECLARED bindings are intent only and are not yet active conformance obligations."
+    },
     "implementationVersion": {
       "type": "string",
       "minLength": 1
@@ -54,6 +63,22 @@
     "conformanceCorpus": {
       "type": "string",
       "minLength": 1
+    },
+    "projectReferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contracts": { "type": "string", "minLength": 1 },
+        "kernel": { "type": "string", "minLength": 1 },
+        "execution": { "type": "string", "minLength": 1 },
+        "adapters": { "type": "string", "minLength": 1 },
+        "generated": { "type": "string", "minLength": 1 },
+        "conformanceTests": { "type": "string", "minLength": 1 }
+      }
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
     }
   }
 }
