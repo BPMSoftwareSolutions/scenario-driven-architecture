@@ -150,7 +150,48 @@
       ]
     }
   ],
-  "executionStepEmbodiments": [],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": {
+        "typeName": "ScenarioKernel.Execution.IContractValidator",
+        "member": "AdmitAsync",
+        "sourceRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": {
+        "typeName": "ScenarioKernel.Execution.IExecutionAuthorityResolver",
+        "member": "ResolveAsync",
+        "sourceRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": {
+        "typeName": "ScenarioKernel.Execution.ISemanticExecutor",
+        "member": "ExecuteAsync",
+        "sourceRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": {
+        "typeName": "ScenarioKernel.Execution.IContractValidator",
+        "member": "AdmitAsync",
+        "sourceRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": {
+        "typeName": "ScenarioKernel.Execution.IDispositionResolver",
+        "member": "Resolve",
+        "sourceRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      }
+    }
+  ],
   "dataAuthority": [],
   "conformanceCorpus": "scenario-kernel-conformance.v1"
 }

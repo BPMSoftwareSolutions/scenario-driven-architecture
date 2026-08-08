@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ScenarioKernel.Contracts/ScenarioKernel.Contracts.csproj" />
+    <Project Path="src/ScenarioKernel.Execution/ScenarioKernel.Execution.csproj" />
+    <Project Path="src/ScenarioKernel/ScenarioKernel.csproj" />
   </Folder>
 </Solution>
