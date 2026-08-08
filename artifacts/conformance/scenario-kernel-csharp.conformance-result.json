@@ -1,74 +1,213 @@
 {
-  "conformanceType": "scenario-kernel-implementation-conformance-result.v1",
+  "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-08T16:57:42.372Z",
-  "checks": {
-    "Binding Manifest": "PASS",
-    "Schema Conformance": "FAIL",
-    "Shape Conformance": "FAIL",
-    "Execution Conformance": "FAIL",
-    "Authority Conformance": "FAIL"
-  },
-  "semanticObjects": [
+  "generatedAt": "2026-08-08T17:07:20.663Z",
+  "evaluationDisposition": "COMPLETE",
+  "admissionDisposition": "BLOCKED",
+  "obligations": [
     {
-      "objectId": "capability",
-      "status": "MISSING"
+      "id": "workspace-placement",
+      "group": "WORKSPACE GOVERNANCE",
+      "label": "Workspace Placement",
+      "disposition": "PASS"
     },
     {
-      "objectId": "scenario",
-      "status": "MISSING"
+      "id": "kernel-specification",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Kernel Specification",
+      "disposition": "PASS"
     },
     {
-      "objectId": "scenario-input",
-      "status": "MISSING"
+      "id": "schema-family",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Schema Family",
+      "disposition": "PASS"
     },
     {
-      "objectId": "scenario-event",
-      "status": "MISSING"
+      "id": "execution-vector",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Execution Vector",
+      "disposition": "PASS"
     },
     {
-      "objectId": "scenario-outcome",
-      "status": "MISSING"
+      "id": "binding-manifest",
+      "group": "LANGUAGE DECLARATION",
+      "label": "Binding Manifest",
+      "disposition": "PASS"
     },
     {
-      "objectId": "scenario-transition",
-      "status": "MISSING"
+      "id": "conformance-claim",
+      "group": "LANGUAGE DECLARATION",
+      "label": "Conformance Claim",
+      "disposition": "FAIL"
     },
     {
-      "objectId": "scenario-execution",
-      "status": "MISSING"
+      "id": "shape-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Shape Conformance",
+      "disposition": "FAIL"
     },
     {
-      "objectId": "language-binding",
-      "status": "MISSING"
+      "id": "execution-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Execution Conformance",
+      "disposition": "FAIL"
+    },
+    {
+      "id": "authority-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Authority Conformance",
+      "disposition": "FAIL"
+    },
+    {
+      "id": "behavioral-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Behavioral Conformance",
+      "disposition": "NOT_READY"
     }
   ],
-  "executionVector": [
-    {
-      "stepId": "admit-input",
-      "status": "MISSING"
-    },
-    {
-      "stepId": "resolve-event-authority",
-      "status": "MISSING"
-    },
-    {
-      "stepId": "execute-event-authority",
-      "status": "MISSING"
-    },
-    {
-      "stepId": "admit-outcome",
-      "status": "MISSING"
-    },
-    {
-      "stepId": "resolve-disposition",
-      "status": "MISSING"
-    }
+  "blockingObligations": [
+    "conformance-claim",
+    "shape-conformance",
+    "execution-conformance",
+    "authority-conformance"
   ],
-  "dataAuthority": {
-    "assertionCount": 0,
-    "conforming": false
-  },
-  "overall": "NOT CONFORMING"
+  "notReadyObligations": [
+    "behavioral-conformance"
+  ],
+  "details": {
+    "workspacePlacement": {
+      "violations": [],
+      "conforming": true
+    },
+    "kernelSpecification": {
+      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "found": true,
+      "valid": true,
+      "errors": []
+    },
+    "schemaFamily": {
+      "files": [
+        "capability.schema.json",
+        "gherkin-binding.schema.json",
+        "interface-binding.schema.json",
+        "language-binding.schema.json",
+        "scenario-event.schema.json",
+        "scenario-execution.schema.json",
+        "scenario-input.schema.json",
+        "scenario-kernel-capability-contract.schema.json",
+        "scenario-kernel-execution-vector.schema.json",
+        "scenario-kernel-implementation-conformance.schema.json",
+        "scenario-kernel.schema.json",
+        "scenario-outcome.schema.json",
+        "scenario-transition.schema.json",
+        "scenario.schema.json",
+        "semantic-primitives.schema.json",
+        "user-story.schema.json"
+      ],
+      "unresolved": [],
+      "valid": true
+    },
+    "executionVector": {
+      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "found": true,
+      "valid": true,
+      "errors": []
+    },
+    "languageDeclaration": {
+      "bindingValid": true,
+      "bindingErrors": [],
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\csharp\\conformance\\scenario-kernel-csharp.conformance.json",
+      "conformanceClaimValid": false,
+      "conformanceClaimErrors": [
+        "/semanticObjects must NOT have fewer than 1 items",
+        "/executionStepEmbodiments must NOT have fewer than 1 items",
+        "/dataAuthority must NOT have fewer than 1 items"
+      ]
+    },
+    "shape": {
+      "language": "csharp",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\csharp\\conformance\\scenario-kernel-csharp.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "errors": [
+        "/semanticObjects must NOT have fewer than 1 items",
+        "/executionStepEmbodiments must NOT have fewer than 1 items",
+        "/dataAuthority must NOT have fewer than 1 items"
+      ],
+      "objects": [
+        {
+          "objectId": "capability",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-input",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-event",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-outcome",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-transition",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-execution",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "language-binding",
+          "status": "MISSING"
+        }
+      ],
+      "conforming": false
+    },
+    "execution": {
+      "language": "csharp",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\csharp\\conformance\\scenario-kernel-csharp.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "steps": [
+        {
+          "stepId": "admit-input",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "resolve-event-authority",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "execute-event-authority",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "admit-outcome",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "resolve-disposition",
+          "status": "MISSING"
+        }
+      ],
+      "conforming": false
+    },
+    "authority": {
+      "language": "csharp",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\csharp\\conformance\\scenario-kernel-csharp.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "assertionCount": 0,
+      "conforming": false
+    }
+  }
 }

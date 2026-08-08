@@ -5,12 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { evaluateObligations } = require("./evaluates-language-obligations");
-const { evaluateShapeConformance } = require("./evaluates-shape-conformance");
-const { evaluateExecutionConformance } = require("./evaluates-execution-conformance");
-const { evaluateAuthorityConformance } = require("./evaluates-authority-conformance");
-const { evaluateSpecificationConformance } = require("./evaluates-specification-conformance");
+const { evaluateAdmission } = require("./evaluates-admission");
 const { evaluateWorkspacePlacement } = require("./evaluates-workspace-placement");
-const { validate } = require("./validates-schema-instance");
+const { evaluateSpecificationConformance } = require("./evaluates-specification-conformance");
 const { REPO_ROOT } = require("./discovers-language-bindings");
 
 const ARTIFACTS_DIR = path.join(REPO_ROOT, "artifacts", "conformance");
@@ -19,89 +16,78 @@ function pad(label, width) {
   return label + " ".repeat(Math.max(1, width - label.length));
 }
 
-function reportWorkspaceLevel() {
-  const placement = evaluateWorkspacePlacement();
-  const specification = evaluateSpecificationConformance();
-
-  console.log(`\nWORKSPACE GOVERNANCE\n`);
-  console.log(`${pad("Workspace Placement (K006C/D)", 32)}${placement.conforming ? "PASS" : "FAIL"}`);
-  for (const v of placement.violations) {
-    console.log(`  [${v.rule}] ${v.file}: ${v.reason}`);
-  }
-  console.log(`${pad("Kernel Specification Admission", 32)}${specification.valid ? "PASS" : "FAIL"}`);
-  for (const e of specification.errors) {
-    console.log(`  ${e}`);
-  }
-
-  return { placement, specification };
-}
-
 function reportDeclared(obligation) {
   console.log(`\n${obligation.binding.implementationId}\n`);
   console.log(`Status: DECLARED — no conformance obligation yet\n`);
 }
 
 function reportActive(obligation) {
-  const { language, binding } = obligation;
-  const { valid: bindingValid } = validate(binding, "language-binding.schema.json");
+  const admission = evaluateAdmission(obligation);
 
-  const shape = evaluateShapeConformance(obligation);
-  const execution = evaluateExecutionConformance(obligation);
-  const authority = evaluateAuthorityConformance(obligation);
+  console.log(`\nSCENARIO KERNEL — ${obligation.language.toUpperCase()}\n`);
 
-  const rows = [
-    ["Binding Manifest", bindingValid ? "PASS" : "FAIL"],
-    ["Schema Conformance", shape.manifestValid ? "PASS" : "FAIL"],
-    ["Shape Conformance", shape.conforming ? "PASS" : "FAIL"],
-    ["Execution Conformance", execution.conforming ? "PASS" : "FAIL"],
-    ["Authority Conformance", authority.conforming ? "PASS" : "FAIL"]
-  ];
-
-  console.log(`\n${binding.implementationId}\n`);
-  for (const [label, status] of rows) {
-    console.log(`${pad(label, 24)}${status}`);
+  const groups = new Map();
+  for (const o of admission.obligations) {
+    if (!groups.has(o.group)) groups.set(o.group, []);
+    groups.get(o.group).push(o);
+  }
+  for (const [groupName, items] of groups) {
+    console.log(groupName);
+    for (const item of items) {
+      console.log(`  ${pad(item.label, 28)}${item.disposition}`);
+    }
+    console.log("");
   }
 
-  console.log(`\nSemantic Objects`);
+  console.log(`Semantic Objects`);
   console.log(`-`.repeat(32));
-  for (const o of shape.objects) {
+  for (const o of admission.details.shape.objects) {
     console.log(`${pad(o.objectId, 24)}${o.status}`);
   }
 
   console.log(`\nExecution Vector`);
   console.log(`-`.repeat(32));
-  for (const s of execution.steps) {
+  for (const s of admission.details.execution.steps) {
     console.log(`${pad(s.stepId, 24)}${s.status}`);
   }
 
-  const overall = rows.every(([, status]) => status === "PASS") ? "CONFORMING" : "NOT CONFORMING";
-  console.log(`\nOverall:\n${overall}`);
+  console.log(`\nADMISSION\n  ${admission.admissionDisposition}\n`);
+  if (admission.blockingObligations.length > 0) {
+    console.log(`Blocking proof obligations:`);
+    for (const id of admission.blockingObligations) console.log(`  - ${id}`);
+  }
+  if (admission.notReadyObligations.length > 0) {
+    console.log(`Not yet checkable:`);
+    for (const id of admission.notReadyObligations) console.log(`  - ${id}`);
+  }
 
   return {
-    conformanceType: "scenario-kernel-implementation-conformance-result.v1",
-    implementationId: binding.implementationId,
-    language,
+    conformanceType: "scenario-kernel-admission-result.v1",
+    implementationId: admission.implementationId,
+    language: admission.language,
     generatedAt: new Date().toISOString(),
-    checks: Object.fromEntries(rows.map(([label, status]) => [label, status])),
-    semanticObjects: shape.objects,
-    executionVector: execution.steps,
-    dataAuthority: { assertionCount: authority.assertionCount, conforming: authority.conforming },
-    overall
+    evaluationDisposition: admission.evaluationDisposition,
+    admissionDisposition: admission.admissionDisposition,
+    obligations: admission.obligations,
+    blockingObligations: admission.blockingObligations,
+    notReadyObligations: admission.notReadyObligations,
+    details: admission.details
   };
 }
 
 function main() {
   fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
-  const { placement, specification } = reportWorkspaceLevel();
+  const workspacePlacement = evaluateWorkspacePlacement();
+  const kernelSpecification = evaluateSpecificationConformance();
   fs.writeFileSync(
     path.join(ARTIFACTS_DIR, "workspace.conformance-result.json"),
     JSON.stringify(
       {
         conformanceType: "workspace-governance-result.v1",
         generatedAt: new Date().toISOString(),
-        workspacePlacement: placement,
-        kernelSpecification: specification
+        workspacePlacement,
+        kernelSpecification
       },
       null,
       2
