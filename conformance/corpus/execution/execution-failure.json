@@ -1,0 +1,29 @@
+{
+  "fixtureId": "scenario-execution.execution-failure.v1",
+  "expectationId": "scenario-execution.execution-failure.expected.v1",
+  "description": "Input is admitted, but the resolved execution authority throws. Outcome admission is never reached, so admitOutcome is intentionally absent.",
+  "scenario": {
+    "scenarioId": "conformance.execution-vector.scenario",
+    "input": {
+      "inputId": "conformance-input",
+      "contract": { "contractId": "conformance-input-contract.v1" }
+    },
+    "event": {
+      "eventId": "conformance-event",
+      "executionAuthorityId": "conformance-authority.v1"
+    },
+    "outcome": {
+      "outcomeId": "conformance-outcome",
+      "contract": { "contractId": "conformance-outcome-contract.v1" },
+      "terminal": false
+    }
+  },
+  "input": { "value": "conformance-value" },
+  "admitInput": {
+    "outcome": "admit",
+    "admittedValue": { "value": "conformance-value" }
+  },
+  "executeEventAuthority": {
+    "outcome": "throw"
+  }
+}

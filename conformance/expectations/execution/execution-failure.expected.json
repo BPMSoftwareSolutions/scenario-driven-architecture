@@ -1,0 +1,7 @@
+{
+  "expectationId": "scenario-execution.execution-failure.expected.v1",
+  "fixtureId": "scenario-execution.execution-failure.v1",
+  "expected": {
+    "disposition": "failed"
+  }
+}

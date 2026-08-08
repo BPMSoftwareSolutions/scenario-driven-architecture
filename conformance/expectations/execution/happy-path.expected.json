@@ -1,0 +1,7 @@
+{
+  "expectationId": "scenario-execution.happy-path.expected.v1",
+  "fixtureId": "scenario-execution.happy-path.v1",
+  "expected": {
+    "disposition": "completed"
+  }
+}

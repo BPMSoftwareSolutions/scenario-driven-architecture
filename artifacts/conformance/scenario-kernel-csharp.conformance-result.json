@@ -2,9 +2,9 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-08T19:15:17.901Z",
+  "generatedAt": "2026-08-08T20:39:04.736Z",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "BLOCKED",
+  "admissionDisposition": "ADMITTED",
   "obligations": [
     {
       "id": "workspace-placement",
@@ -64,13 +64,11 @@
       "id": "behavioral-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Behavioral Conformance",
-      "disposition": "NOT_READY"
+      "disposition": "PASS"
     }
   ],
   "blockingObligations": [],
-  "notReadyObligations": [
-    "behavioral-conformance"
-  ],
+  "notReadyObligations": [],
   "details": {
     "workspacePlacement": {
       "violations": [],
@@ -89,6 +87,8 @@
         "interface-binding.schema.json",
         "language-binding.schema.json",
         "scenario-event.schema.json",
+        "scenario-execution-vector-expectation.schema.json",
+        "scenario-execution-vector-fixture.schema.json",
         "scenario-execution.schema.json",
         "scenario-input.schema.json",
         "scenario-kernel-capability-contract.schema.json",
@@ -195,6 +195,18 @@
       "manifestValid": true,
       "assertionCount": 8,
       "conforming": true
+    },
+    "behavioral": {
+      "language": "csharp",
+      "toolchainAvailable": true,
+      "ran": true,
+      "exitCode": 0,
+      "conforming": true,
+      "summary": "Passed!  - Failed:     0, Passed:     5, Skipped:     0, Total:     5",
+      "testsFailed": 0,
+      "testsPassed": 5,
+      "testsSkipped": 0,
+      "testsTotal": 5
     }
   }
 }

@@ -53,7 +53,7 @@
     {
       "id": "K006B",
       "name": "Canonical expectation location",
-      "description": "Canonical cross-language expectations must reside under /conformance.",
+      "description": "Canonical cross-language expectations must reside under /conformance/expectations.",
       "enabled": true,
       "enforcement": "hard"
     },
@@ -68,6 +68,13 @@
       "id": "K006D",
       "name": "Claim/fixture separation",
       "description": "Language-specific implementation observations/evidence must not be treated as canonical shared fixtures.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006E",
+      "name": "Fixture/expectation pairing integrity",
+      "description": "Every canonical fixture's expectationId must resolve to a real expectation, and every expectation's fixtureId must resolve to a real fixture. The given and the then are separate documents; the reference between them is part of the proof lineage and must not silently dangle.",
       "enabled": true,
       "enforcement": "hard"
     },

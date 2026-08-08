@@ -3,8 +3,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { REPO_ROOT, LANGUAGES_DIR } = require("./discovers-language-bindings");
+const { validate } = require("./validates-schema-instance");
 
 const CONFORMANCE_ROOT = path.join(REPO_ROOT, "conformance");
+const CORPUS_EXECUTION_DIR = path.join(CONFORMANCE_ROOT, "corpus", "execution");
+const EXPECTATIONS_EXECUTION_DIR = path.join(CONFORMANCE_ROOT, "expectations", "execution");
 const IMPLEMENTATION_CONFORMANCE_TYPE = "scenario-kernel-implementation-conformance.v1";
 
 function walkJsonFiles(dir) {
@@ -18,24 +21,92 @@ function walkJsonFiles(dir) {
   return out;
 }
 
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
 /**
- * Enforces K006C/K006D mechanically: a shared canonical fixture and a
- * language-specific implementation-conformance claim are different
- * authority roles and must not cross into each other's territory.
+ * Enforces K006A/B/C/D/E mechanically:
  *
- * K006A/K006B (canonical fixtures live under /conformance/corpus, canonical
- * expectations live under /conformance) are declared governance rules but
- * not yet mechanically checked here — /conformance/corpus and
- * /conformance/expectations are still empty, and there's no canonical
- * fixture schema yet to recognize one by shape rather than by location
- * alone. Checking "is this file physically under the right directory" would
- * be true by construction and prove nothing; this only checks the one
- * cross-boundary mistake that's actually possible today — a
- * conformanceType claim landing on the wrong side of the /conformance vs
- * /languages/{language}/conformance line.
+ * K006A/B — a canonical fixture and its canonical expectation are different
+ * authority roles kept as separate documents on purpose (the given and the
+ * then, independently authored and checked). Every file under
+ * conformance/corpus/execution must validate as a
+ * scenario-execution-vector-fixture; every file under
+ * conformance/expectations/execution must validate as a
+ * scenario-execution-vector-expectation. More corpus/expectation schema
+ * pairs get added here as they're introduced later.
+ *
+ * K006C/D — a shared canonical fixture and a language-specific
+ * implementation-conformance claim are different authority roles and must
+ * not cross into each other's territory.
+ *
+ * K006E — the fixtureId/expectationId reference between a fixture and its
+ * expectation is part of the proof lineage, not incidental metadata: it
+ * must resolve in both directions, with no dangling or orphaned half.
  */
 function evaluateWorkspacePlacement() {
   const violations = [];
+
+  const fixtures = [];
+  for (const file of walkJsonFiles(CORPUS_EXECUTION_DIR)) {
+    const doc = readJson(file);
+    const { valid, errors } = validate(doc, "scenario-execution-vector-fixture.schema.json");
+    if (!valid) {
+      violations.push({
+        rule: "K006A",
+        file,
+        reason: `does not conform to scenario-execution-vector-fixture.schema.json: ${errors.map((e) => `${e.instancePath} ${e.message}`).join("; ")}`
+      });
+      continue;
+    }
+    fixtures.push({ file, doc });
+  }
+
+  const expectations = [];
+  for (const file of walkJsonFiles(EXPECTATIONS_EXECUTION_DIR)) {
+    const doc = readJson(file);
+    const { valid, errors } = validate(doc, "scenario-execution-vector-expectation.schema.json");
+    if (!valid) {
+      violations.push({
+        rule: "K006B",
+        file,
+        reason: `does not conform to scenario-execution-vector-expectation.schema.json: ${errors.map((e) => `${e.instancePath} ${e.message}`).join("; ")}`
+      });
+      continue;
+    }
+    expectations.push({ file, doc });
+  }
+
+  const expectationsById = new Map(expectations.map((e) => [e.doc.expectationId, e]));
+  const fixturesById = new Map(fixtures.map((f) => [f.doc.fixtureId, f]));
+
+  for (const { file, doc } of fixtures) {
+    const expectation = expectationsById.get(doc.expectationId);
+    if (!expectation) {
+      violations.push({
+        rule: "K006E",
+        file,
+        reason: `expectationId "${doc.expectationId}" does not resolve to any file under conformance/expectations/execution`
+      });
+    } else if (expectation.doc.fixtureId !== doc.fixtureId) {
+      violations.push({
+        rule: "K006E",
+        file,
+        reason: `expectation "${expectation.file}" back-references fixtureId "${expectation.doc.fixtureId}", expected "${doc.fixtureId}"`
+      });
+    }
+  }
+
+  for (const { file, doc } of expectations) {
+    if (!fixturesById.has(doc.fixtureId)) {
+      violations.push({
+        rule: "K006E",
+        file,
+        reason: `fixtureId "${doc.fixtureId}" does not resolve to any file under conformance/corpus/execution`
+      });
+    }
+  }
 
   const languageDirs = fs.existsSync(LANGUAGES_DIR)
     ? fs
@@ -47,7 +118,7 @@ function evaluateWorkspacePlacement() {
   for (const language of languageDirs) {
     const conformanceDir = path.join(LANGUAGES_DIR, language, "conformance");
     for (const file of walkJsonFiles(conformanceDir)) {
-      const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+      const doc = readJson(file);
       if (doc.conformanceType !== IMPLEMENTATION_CONFORMANCE_TYPE) {
         violations.push({
           rule: "K006C",
@@ -59,7 +130,7 @@ function evaluateWorkspacePlacement() {
   }
 
   for (const file of walkJsonFiles(CONFORMANCE_ROOT)) {
-    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const doc = readJson(file);
     if (doc.conformanceType === IMPLEMENTATION_CONFORMANCE_TYPE) {
       violations.push({
         rule: "K006D",

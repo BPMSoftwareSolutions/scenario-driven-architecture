@@ -4,4 +4,7 @@
     <Project Path="src/ScenarioKernel.Execution/ScenarioKernel.Execution.csproj" />
     <Project Path="src/ScenarioKernel/ScenarioKernel.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj" />
+  </Folder>
 </Solution>

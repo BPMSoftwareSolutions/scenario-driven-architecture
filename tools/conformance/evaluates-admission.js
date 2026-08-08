@@ -7,6 +7,7 @@ const { evaluateLanguageDeclaration } = require("./evaluates-language-declaratio
 const { evaluateShapeConformance } = require("./evaluates-shape-conformance");
 const { evaluateExecutionConformance } = require("./evaluates-execution-conformance");
 const { evaluateAuthorityConformance } = require("./evaluates-authority-conformance");
+const { evaluateBehavioralConformance } = require("./evaluates-behavioral-conformance");
 
 /**
  * Consumes every independent evaluator and answers one deterministic
@@ -19,12 +20,14 @@ const { evaluateAuthorityConformance } = require("./evaluates-authority-conforma
  * conjunctive: ADMITTED requires every obligation to be PASS.
  *
  * FAIL and NOT_READY are kept distinct. FAIL means the obligation was
- * checked and disproven. NOT_READY means there's nothing to check yet (no
- * behavioral corpus exists). Both block ADMITTED, but only FAIL
- * obligations appear in blockingObligations — NOT_READY obligations appear
- * separately in notReadyObligations, since "disproven" and "not yet
- * checkable" are different facts and collapsing them would lose the
- * distinction that makes this report useful.
+ * checked and disproven. NOT_READY means it couldn't be checked at all —
+ * e.g. behavioral conformance when the language's toolchain (dotnet, for
+ * csharp) isn't on PATH, so an environment gap doesn't masquerade as a
+ * code defect. Both block ADMITTED, but only FAIL obligations appear in
+ * blockingObligations — NOT_READY obligations appear separately in
+ * notReadyObligations, since "disproven" and "not yet checkable" are
+ * different facts and collapsing them would lose the distinction that
+ * makes this report useful.
  */
 function evaluateAdmission(obligation) {
   const workspacePlacement = evaluateWorkspacePlacement();
@@ -35,6 +38,7 @@ function evaluateAdmission(obligation) {
   const shape = evaluateShapeConformance(obligation);
   const execution = evaluateExecutionConformance(obligation);
   const authority = evaluateAuthorityConformance(obligation);
+  const behavioral = evaluateBehavioralConformance(obligation);
 
   const obligations = [
     {
@@ -95,7 +99,7 @@ function evaluateAdmission(obligation) {
       id: "behavioral-conformance",
       group: "IMPLEMENTATION PROOF",
       label: "Behavioral Conformance",
-      disposition: "NOT_READY"
+      disposition: !behavioral.ran ? "NOT_READY" : behavioral.conforming ? "PASS" : "FAIL"
     }
   ];
 
@@ -120,7 +124,8 @@ function evaluateAdmission(obligation) {
       languageDeclaration,
       shape,
       execution,
-      authority
+      authority,
+      behavioral
     }
   };
 }

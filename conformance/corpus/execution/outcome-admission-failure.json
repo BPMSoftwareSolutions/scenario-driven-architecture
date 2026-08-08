@@ -1,0 +1,33 @@
+{
+  "fixtureId": "scenario-execution.outcome-admission-failure.v1",
+  "expectationId": "scenario-execution.outcome-admission-failure.expected.v1",
+  "description": "Input is admitted and execution succeeds, but the candidate outcome fails admission against the scenario's outcome contract.",
+  "scenario": {
+    "scenarioId": "conformance.execution-vector.scenario",
+    "input": {
+      "inputId": "conformance-input",
+      "contract": { "contractId": "conformance-input-contract.v1" }
+    },
+    "event": {
+      "eventId": "conformance-event",
+      "executionAuthorityId": "conformance-authority.v1"
+    },
+    "outcome": {
+      "outcomeId": "conformance-outcome",
+      "contract": { "contractId": "conformance-outcome-contract.v1" },
+      "terminal": false
+    }
+  },
+  "input": { "value": "conformance-value" },
+  "admitInput": {
+    "outcome": "admit",
+    "admittedValue": { "value": "conformance-value" }
+  },
+  "executeEventAuthority": {
+    "outcome": "succeed",
+    "candidateOutcome": { "result": "invalid" }
+  },
+  "admitOutcome": {
+    "outcome": "reject"
+  }
+}

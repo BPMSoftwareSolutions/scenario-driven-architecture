@@ -12,7 +12,7 @@ test("at least one active language obligation exists to evaluate", () => {
 });
 
 for (const obligation of activeObligations) {
-  test(`${obligation.language}: admission verdict is deterministic and fully explained`, () => {
+  test(`${obligation.language}: admission verdict is deterministic and fully explained`, (t) => {
     const result = evaluateAdmission(obligation);
     console.log(
       `  [${obligation.language}] admissionDisposition=${result.admissionDisposition} ` +
@@ -22,14 +22,29 @@ for (const obligation of activeObligations) {
 
     assert.strictEqual(result.evaluationDisposition, "COMPLETE");
 
-    // Documents today's known-incomplete state on purpose: this assertion
-    // is meant to break the moment csharp closes one of these obligations,
-    // forcing a deliberate update here rather than a silent pass/fail flip.
-    // Structurally proven — shape, execution, and authority are all
-    // GREEN — but still BLOCKED: behavioral conformance has no corpus to
-    // run against yet, so ADMITTED remains out of reach on purpose.
-    assert.strictEqual(result.admissionDisposition, "BLOCKED");
+    // Everything upstream of behavioral conformance must never be
+    // blocking, regardless of whether the behavioral toolchain happens to
+    // be available on this machine.
+    assert.deepStrictEqual(
+      result.blockingObligations.filter((id) => id !== "behavioral-conformance"),
+      []
+    );
+
+    if (!result.details.behavioral.ran) {
+      // Toolchain unavailable (e.g. dotnet not on PATH) is an environment
+      // gap, not a code defect — skip the strict end-state assertion
+      // rather than fail the suite for a reason unrelated to the code.
+      t.skip(result.details.behavioral.reason || "behavioral toolchain unavailable");
+      return;
+    }
+
+    // Fully proven end to end: workspace, canonical authority, language
+    // declaration, shape, execution, authority, and now behavioral are all
+    // GREEN. This assertion is meant to break the moment any obligation
+    // regresses, forcing a deliberate look here rather than a silent
+    // pass/fail flip.
+    assert.strictEqual(result.admissionDisposition, "ADMITTED");
     assert.deepStrictEqual(result.blockingObligations, []);
-    assert.deepStrictEqual(result.notReadyObligations, ["behavioral-conformance"]);
+    assert.deepStrictEqual(result.notReadyObligations, []);
   });
 }

@@ -13,6 +13,7 @@
     "test:shape": "node --test tools/conformance/tests/shape-conformance.test.js",
     "test:execution": "node --test tools/conformance/tests/execution-conformance.test.js",
     "test:authority": "node --test tools/conformance/tests/authority-conformance.test.js",
+    "test:behavioral": "node --test tools/conformance/tests/behavioral-conformance.test.js",
     "test:admission": "node --test tools/conformance/tests/admission.test.js",
     "report:conformance": "node tools/conformance/generate-conformance-report.js"
   },
