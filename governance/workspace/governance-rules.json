@@ -1,0 +1,75 @@
+{
+  "governanceVersion": "workspace-file-system-governor.v1",
+  "rules": [
+    {
+      "id": "K001",
+      "name": "Kernel isolation",
+      "description": "/kernel contains no runtime-language source files",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K002",
+      "name": "Generated code purity",
+      "description": "/languages/{language}/generated contains no hand-authored files",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K003",
+      "name": "Language binding uniqueness",
+      "description": "Each admitted language must provide exactly one language-binding manifest",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K004",
+      "name": "Kernel specification alignment",
+      "description": "Every language binding references the same admitted kernel specification",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K005",
+      "name": "Conformance requirement",
+      "description": "Every language contains a conformance test runner",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K006",
+      "name": "Canonical conformance location",
+      "description": "Canonical conformance fixtures may exist only under /conformance",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K007",
+      "name": "Capability autonomy",
+      "description": "Capability semantic authority cannot live under /languages",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K008",
+      "name": "Dependency direction",
+      "description": "Adapters may depend on kernel abstractions. Kernel may not depend on adapters.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K009",
+      "name": "Semantic immutability",
+      "description": "Language-specific code cannot redefine canonical Scenario/Input/Event/Outcome semantics",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K010",
+      "name": "Kernel versioning",
+      "description": "Kernel schema mutation requires explicit kernel-version evolution",
+      "enabled": true,
+      "enforcement": "hard"
+    }
+  ]
+}

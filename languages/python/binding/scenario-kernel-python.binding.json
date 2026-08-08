@@ -1,0 +1,25 @@
+{
+  "bindingType": "scenario-kernel-language-binding.v1",
+  "kernelSpecification": "scenario-kernel.v1",
+  "language": "python",
+  "implementationId": "scenario-kernel-python",
+  "name": "Python Scenario Kernel Implementation",
+  "status": "DECLARED",
+  "implements": [
+    "scenario.v1",
+    "scenario-input.v1",
+    "scenario-event.v1",
+    "scenario-outcome.v1",
+    "scenario-transition.v1"
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1",
+  "projectReferences": {
+    "contracts": "src/scenario_kernel/contracts",
+    "kernel": "src/scenario_kernel/kernel",
+    "execution": "src/scenario_kernel/execution",
+    "adapters": "src/scenario_kernel/adapters",
+    "generated": "src/scenario_kernel/generated",
+    "conformanceTests": "tests/conformance"
+  },
+  "created": "2025-02-20"
+}

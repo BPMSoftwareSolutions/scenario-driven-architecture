@@ -1,0 +1,25 @@
+{
+  "bindingType": "scenario-kernel-language-binding.v1",
+  "kernelSpecification": "scenario-kernel.v1",
+  "language": "csharp",
+  "implementationId": "scenario-kernel-csharp",
+  "name": "C# Scenario Kernel Implementation",
+  "status": "IMPLEMENTING",
+  "implements": [
+    "scenario.v1",
+    "scenario-input.v1",
+    "scenario-event.v1",
+    "scenario-outcome.v1",
+    "scenario-transition.v1"
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1",
+  "projectReferences": {
+    "contracts": "src/ScenarioKernel.Contracts",
+    "kernel": "src/ScenarioKernel",
+    "execution": "src/ScenarioKernel.Execution",
+    "adapters": "src/ScenarioKernel.Adapters",
+    "generated": "src/ScenarioKernel.Contracts/Generated",
+    "conformanceTests": "tests/ScenarioKernel.ConformanceTests"
+  },
+  "created": "2025-02-20"
+}

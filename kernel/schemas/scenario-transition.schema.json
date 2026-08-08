@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "scenario-transition.schema.json",
+  "title": "Scenario Transition",
+  "description": "State transition rules",
+  "type": "object",
+  "required": [
+    "from",
+    "to",
+    "condition"
+  ],
+  "properties": {
+    "from": {
+      "type": "string",
+      "description": "Source state"
+    },
+    "to": {
+      "type": "string",
+      "description": "Target state"
+    },
+    "condition": {
+      "type": "object",
+      "description": "Condition that must be satisfied"
+    },
+    "action": {
+      "type": "object",
+      "description": "Action to perform during transition"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

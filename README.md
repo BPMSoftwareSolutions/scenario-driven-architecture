@@ -1,0 +1,70 @@
+# Scenario-Driven Architecture
+
+A polyglot monorepo implementing a language-neutral Scenario Kernel with conforming implementations in C#, Node/TypeScript, Python, and Java.
+
+## Architecture Overview
+
+The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
+
+```
+                    AUTHORITY
+                       │
+                  Scenario Kernel
+                       │
+             ┌─────────┼─────────┬─────────┐
+             ▼         ▼         ▼         ▼
+            C#        Node     Python     Java
+             │         │         │         │
+             └─────────┴─────────┴─────────┘
+                       │
+                   same laws
+```
+
+## Directory Structure
+
+- **kernel/** - Language-neutral kernel authority (specification, schemas, contracts, fixtures)
+- **languages/** - Language-specific implementations (C#, Node, Python, Java)
+- **conformance/** - Shared conformance test corpus and validation
+- **capabilities/** - Scenario application domain definitions (independent of runtime)
+- **projections/** - Generated artifacts per language
+- **governance/** - Workspace governance rules and policies
+- **tools/** - Validation, conformance, and governance tooling
+- **artifacts/** - Reports and generated outputs
+
+## Sequence
+
+1. Scaffold whole workspace
+2. Establish governance
+3. Implement C# (primary)
+4. Prove C# conformance
+5. Implement Node
+6. Run same conformance
+7. Implement Python
+8. Run same conformance
+9. Implement Java
+10. Run same conformance
+
+## Getting Started
+
+See the individual language directories for setup and contribution guidelines.
+
+- [C# Implementation](languages/csharp/README.md)
+- [Node Implementation](languages/node/README.md)
+- [Python Implementation](languages/python/README.md)
+- [Java Implementation](languages/java/README.md)
+
+## Core Principle
+
+The architectural law stays extraordinarily simple:
+
+```
+Scenario = Input + Event + Outcome
+```
+
+With execution conceptually:
+
+```
+DATA → EVENT → DATA
+```
+
+Language implementations honor this law. No runtime should mutate kernel semantics.

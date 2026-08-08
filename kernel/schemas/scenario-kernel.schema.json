@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "scenario-kernel.schema.json",
+  "title": "Scenario Kernel",
+  "description": "Root schema for scenario kernel definitions",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "input",
+    "event",
+    "outcome"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique scenario identifier"
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable scenario name"
+    },
+    "description": {
+      "type": "string",
+      "description": "Scenario description"
+    },
+    "input": {
+      "$ref": "scenario-input.schema.json"
+    },
+    "event": {
+      "$ref": "scenario-event.schema.json"
+    },
+    "outcome": {
+      "$ref": "scenario-outcome.schema.json"
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "$ref": "scenario-transition.schema.json"
+      },
+      "description": "Allowed state transitions"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
