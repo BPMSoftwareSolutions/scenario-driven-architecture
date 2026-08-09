@@ -50,6 +50,20 @@ function runNode() {
   );
 }
 
+function runPython() {
+  const adapters = spawnSync(PYTHON, ["-m", "pytest", "tests/conformance/test_platform_adapters.py", "-q"], {
+    cwd: PYTHON_DIR,
+    encoding: "utf8",
+    timeout: 120000
+  });
+  if (adapters.error || adapters.status !== 0) return adapters;
+  return spawnSync(
+    "node",
+    ["--test", "tools/consumer-projection/tests/python-consumer-projection.test.js"],
+    { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
+  );
+}
+
 function recordConsumerPlatformObservations() {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
   const executions = {
@@ -70,12 +84,8 @@ function recordConsumerPlatformObservations() {
       runNode()
     ],
     python: [
-      "python -m pytest tests/conformance/test_platform_adapters.py -q",
-      spawnSync(PYTHON, ["-m", "pytest", "tests/conformance/test_platform_adapters.py", "-q"], {
-        cwd: PYTHON_DIR,
-        encoding: "utf8",
-        timeout: 120000
-      })
+      "python adapter and projected zero-code circuit tests",
+      runPython()
     ]
   };
   const results = Object.fromEntries(

@@ -12,6 +12,7 @@ const {
 const {
   renderProgram
 } = require("./projects-csharp-consumer-application");
+const { renderPythonProgram } = require("./projects-python-consumer-application");
 
 const FORBIDDEN_EXECUTABLE_MECHANICS = Object.freeze({
   branch: /\b(?:if|else|switch|case)\b|\?\s*[^.]/,
@@ -49,6 +50,7 @@ function validateProjectedMechanicalSterility(projectedRoot) {
     }
     const basename = path.basename(file);
     const expectedSource = basename === "Program.generated.cs" ? renderProgram()
+      : basename === "consumer.generated.py" ? renderPythonProgram()
       : basename === "capability-runtime.generated.mjs" ? renderRuntime(platformRuntimeRef)
       : basename === "conformance-query.generated.mjs" ? renderQuery(platformRuntimeRef)
         : basename === "capability.projected.test.mjs" ? renderProjectedTest(platformRuntimeRef)

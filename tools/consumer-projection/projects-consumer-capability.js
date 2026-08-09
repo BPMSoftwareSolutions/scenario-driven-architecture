@@ -34,6 +34,7 @@ const {
   renderDirectoryBuildProps,
   resolveAdapterProjectRef
 } = require("./projects-csharp-consumer-application");
+const { renderPythonProgram } = require("./projects-python-consumer-application");
 const { validateProjectedMechanicalSterility } = require("./validates-projected-mechanical-sterility");
 
 function readJson(filePath) {
@@ -208,7 +209,7 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
   validateOrThrow(queryAuthority, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
   validateOrThrow(telemetryAuthority, "consumer-telemetry-authority.schema.json", "Telemetry authority");
   const projectionTargets = options.projectionTargets ?? workspaceAuthority.projectionTargets;
-  const supportedProjectionTargets = new Set(["node", "csharp"]);
+  const supportedProjectionTargets = new Set(["node", "csharp", "python"]);
   for (const projectionTarget of projectionTargets) {
     if (!supportedProjectionTargets.has(projectionTarget)) {
       throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${projectionTarget}' target projector.`);
@@ -272,10 +273,12 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
   const fixturesDir = path.join(outDir, "fixtures");
   const nodeDir = path.join(outDir, "node");
   const csharpDir = path.join(outDir, "csharp");
+  const pythonDir = path.join(outDir, "python");
   cleanProjectionDirectory(outDir);
   const targetDirectories = [
     ...(projectionTargets.includes("node") ? [nodeDir] : []),
-    ...(projectionTargets.includes("csharp") ? [csharpDir] : [])
+    ...(projectionTargets.includes("csharp") ? [csharpDir] : []),
+    ...(projectionTargets.includes("python") ? [pythonDir] : [])
   ];
   for (const directory of [scenariosDir, transitionsDir, queryDir, telemetryDir, fixturesDir, ...targetDirectories]) {
     fs.mkdirSync(directory, { recursive: true });
@@ -345,6 +348,13 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
       "utf8"
     );
   }
+  if (projectionTargets.includes("python")) {
+    fs.writeFileSync(
+      path.join(pythonDir, "consumer.generated.py"),
+      renderPythonProgram(),
+      "utf8"
+    );
+  }
 
   const mechanicalSterility = validateProjectedMechanicalSterility(outDir);
   validateOrThrow(
@@ -381,7 +391,7 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
 if (require.main === module) {
   const workspaceRoot = process.argv[2];
   if (!workspaceRoot) {
-    console.error("Usage: node projects-consumer-capability.js <workspace-root> [--targets node,csharp]");
+    console.error("Usage: node projects-consumer-capability.js <workspace-root> [--targets node,csharp,python]");
     process.exit(1);
   }
   try {

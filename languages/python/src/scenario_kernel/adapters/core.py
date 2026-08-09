@@ -11,6 +11,7 @@ import json
 import hashlib
 import html
 import os
+import re
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -40,12 +41,21 @@ class JsonDocumentMechanics:
 
 
 def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
-    supported = {"type", "required", "properties", "additionalProperties", "minLength"}
+    supported = {
+        "$schema", "$id", "title", "description", "default", "examples",
+        "type", "const", "enum", "minLength", "maxLength", "pattern",
+        "minimum", "maximum", "minItems", "maxItems", "items",
+        "required", "properties", "additionalProperties",
+    }
     unsupported = set(schema) - supported
     if unsupported:
         raise NotImplementedError(
             f"MISSING_SDA_PLATFORM_CAPABILITY: unsupported schema mechanics {sorted(unsupported)}"
         )
+    if "const" in schema and value != schema["const"]:
+        return False
+    if "enum" in schema and isinstance(schema["enum"], list) and value not in schema["enum"]:
+        return False
     expected_type = schema.get("type")
     type_matches = {
         "object": isinstance(value, dict),
@@ -56,11 +66,34 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
         "boolean": isinstance(value, bool),
         "null": value is None,
     }
-    if expected_type is not None and not type_matches.get(str(expected_type), False):
-        return False
+    if expected_type is not None:
+        admitted_types = expected_type if isinstance(expected_type, list) else [expected_type]
+        if not any(type_matches.get(str(admitted_type), False) for admitted_type in admitted_types):
+            return False
     if isinstance(value, str) and "minLength" in schema:
         minimum_length = schema["minLength"]
         if not isinstance(minimum_length, int) or len(value) < minimum_length:
+            return False
+    if isinstance(value, str) and "maxLength" in schema:
+        maximum_length = schema["maxLength"]
+        if not isinstance(maximum_length, int) or len(value) > maximum_length:
+            return False
+    if isinstance(value, str) and "pattern" in schema:
+        pattern = schema["pattern"]
+        if not isinstance(pattern, str) or re.search(pattern, value) is None:
+            return False
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < float(schema["minimum"]):
+            return False
+        if "maximum" in schema and value > float(schema["maximum"]):
+            return False
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < int(schema["minItems"]):
+            return False
+        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
+            return False
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict) and not all(_matches_schema(item_schema, item) for item in value):
             return False
     if isinstance(value, dict):
         required = schema.get("required", [])
