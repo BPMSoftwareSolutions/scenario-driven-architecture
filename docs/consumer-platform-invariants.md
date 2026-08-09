@@ -49,7 +49,9 @@ schema admission, authority resolution, semantic execution, telemetry
 observation, scenario invocation, transition/binding projection, interface
 delivery, runtime projection, and artifact/result delivery. Admission tests
 discover active language bindings rather than maintaining a separate language
-list, so a new binding cannot become active until admitted suppliers cover all
-11 mechanics. Kernel admission and consumer platform closure remain separate
+list. Authority-driven transformation and durable artifact materialization are
+also mandatory: data-dependent semantics and recoverable delivery cannot be
+replaced by constant fixtures or streams. A new binding cannot become active
+until admitted suppliers cover all 13 mechanics. Kernel admission and consumer platform closure remain separate
 reported facts. `DECLARED` bindings are `NOT_APPLICABLE` and are never
 presented as available.

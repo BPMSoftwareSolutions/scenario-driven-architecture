@@ -19,7 +19,9 @@
         "transition-binding-projection",
         "interface-delivery",
         "runtime-projection",
-        "artifact-result-delivery"
+        "artifact-result-delivery",
+        "authority-driven-transformation",
+        "durable-artifact-materialization"
       ],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
@@ -61,6 +63,46 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
       "providesMechanics": ["contract-validation"],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-schema-contract-admission.v1",
+      "kind": "contract-validator",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Schema.JsonSchemaContractAdmission",
+      "providesMechanics": ["contract-validation", "schema-admission"],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-authority-transformation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.AuthorityTransformation",
+      "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-authority-state-projection.v1",
+      "kind": "state-projection",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Projection.AuthorityTransformation",
+      "providesMechanics": ["state-projection", "transition-binding-projection"],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Delivery.AtomicFilesystemArtifactStore",
+      "providesMechanics": ["event-port-invocation", "durable-artifact-materialization"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
     },
@@ -147,6 +189,26 @@
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
     {
+      "capabilityId": "sda-csharp-semantic-transformation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
+      "providesMechanics": ["authority-driven-transformation"],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
+      "capabilityId": "sda-csharp-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Consumer.AtomicFilesystemArtifactStore",
+      "providesMechanics": ["durable-artifact-materialization"],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AtomicFilesystemArtifactStore.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
       "capabilityId": "sda-python-consumer-runtime.v1",
       "kind": "consumer-runtime",
       "status": "ADMITTED",
@@ -202,6 +264,26 @@
         "runtime-projection",
         "artifact-result-delivery"
       ],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
+      "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
+    },
+    {
+      "capabilityId": "sda-python-semantic-transformation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
+      "providesMechanics": ["authority-driven-transformation"],
+      "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
+      "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
+    },
+    {
+      "capabilityId": "sda-python-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "python",
+      "provider": "scenario_kernel.adapters.AtomicFilesystemArtifactStore",
+      "providesMechanics": ["durable-artifact-materialization"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },

@@ -36,6 +36,9 @@
           "expected-to-observed-execution",
           "root-to-terminal-behavior",
           "required-mechanic-to-platform-capability",
+          "dynamic-semantic-execution",
+          "domain-contract-admission",
+          "artifact-materialization",
           "consumer-executable-origin"
         ]
       }

@@ -58,6 +58,16 @@
       "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1"
     },
     {
+      "mechanicId": "authority-driven-transformation",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1"
+    },
+    {
+      "mechanicId": "durable-artifact-materialization",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1"
+    },
+    {
       "mechanicId": "contract-validation",
       "capabilityKind": "contract-validator",
       "requiredBy": "scenario-contract-admission",
@@ -203,6 +213,26 @@
     },
     {
       "mechanicId": "artifact-result-delivery",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "authority-driven-transformation",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "durable-artifact-materialization",
       "capabilityKind": "consumer-runtime",
       "requiredBy": "mandatory-profile:sda-consumer-mandatory-mechanics.v1",
       "status": "AVAILABLE",

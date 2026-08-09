@@ -14,5 +14,7 @@
     "interface-delivery",
     "runtime-projection",
     "artifact-result-delivery"
+    ,"authority-driven-transformation"
+    ,"durable-artifact-materialization"
   ]
 }

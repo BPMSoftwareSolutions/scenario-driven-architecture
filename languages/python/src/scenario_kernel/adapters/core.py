@@ -8,6 +8,10 @@ from __future__ import annotations
 
 import inspect
 import json
+import hashlib
+import html
+import os
+import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TextIO
@@ -173,3 +177,114 @@ class DeclarativeConsumerMechanics:
     def deliver_artifact(outcome: object, destination: TextIO) -> None:
         destination.write(JsonDocumentMechanics.write(outcome))
         destination.write("\n")
+
+
+def _path_value(source: object, dotted_path: str = "") -> object:
+    value = source
+    for segment in filter(None, dotted_path.split(".")):
+        if not isinstance(value, dict):
+            return None
+        value = value.get(segment)
+    return value
+
+
+class SemanticTransformationEngine:
+    """Executes the canonical transformation vocabulary from authority data."""
+
+    def transform(self, expression: dict[str, object], input_value: object, root: object | None = None) -> object:
+        return self._evaluate(expression, {"input": input_value, "root": input_value if root is None else root})
+
+    def _evaluate(self, expression: object, scope: dict[str, object]) -> object:
+        if not isinstance(expression, dict):
+            return expression
+        operation = expression.get("op")
+        def evaluate(value: object, next_scope: dict[str, object] | None = None) -> object:
+            return self._evaluate(value, scope if next_scope is None else next_scope)
+        if operation == "literal":
+            return expression.get("value")
+        if operation == "path":
+            return _path_value(scope.get(str(expression.get("from", "input"))), str(expression.get("path", "")))
+        if operation == "object":
+            fields = expression.get("fields")
+            if not isinstance(fields, dict): raise ValueError("object requires fields")
+            return {key: evaluate(value) for key, value in fields.items()}
+        if operation == "array":
+            items = expression.get("items")
+            if not isinstance(items, list): raise ValueError("array requires items")
+            return [evaluate(item) for item in items]
+        if operation == "merge":
+            values = expression.get("values")
+            if not isinstance(values, list): raise ValueError("merge requires values")
+            return {key: item for value in values for key, item in self._as_dict(evaluate(value)).items()}
+        if operation in {"map", "filter", "find", "some", "every"}:
+            source = self._as_list(evaluate(expression.get("from")))
+            variable = str(expression.get("as"))
+            evaluated: list[object] = []
+            for index, item in enumerate(source):
+                next_scope = {**scope, variable: item, f"{variable}Index": index}
+                if operation == "map": evaluated.append(evaluate(expression.get("value"), next_scope))
+                else:
+                    matched = bool(evaluate(expression.get("where"), next_scope))
+                    if operation == "filter" and matched: evaluated.append(item)
+                    if operation == "find" and matched: return item
+                    if operation == "some" and matched: return True
+                    if operation == "every" and not matched: return False
+            return True if operation == "every" else False if operation == "some" else None if operation == "find" else evaluated
+        if operation == "includes": return evaluate(expression.get("value")) in self._as_list(evaluate(expression.get("in")))
+        if operation == "intersects": return bool(set(self._as_list(evaluate(expression.get("left")))) & set(self._as_list(evaluate(expression.get("right")))))
+        if operation == "equals": return evaluate(expression.get("left")) == evaluate(expression.get("right"))
+        if operation == "length": return len(self._as_list(evaluate(expression.get("value"))))
+        if operation == "greater-than": return self._as_number(evaluate(expression.get("left"))) > self._as_number(evaluate(expression.get("right")))
+        if operation == "if": return evaluate(expression.get("then")) if evaluate(expression.get("when")) else evaluate(expression.get("else"))
+        if operation == "unique": return list(dict.fromkeys(self._as_list(evaluate(expression.get("value")))))
+        if operation == "join": return str(expression.get("separator", "")).join(map(str, self._as_list(evaluate(expression.get("value")))))
+        if operation == "format":
+            result = str(expression.get("template", ""))
+            values = expression.get("values")
+            if not isinstance(values, dict): raise ValueError("format requires values")
+            for key, value in values.items(): result = result.replace(f"{{{key}}}", str(evaluate(value)))
+            return result
+        if operation == "escape-html": return html.escape(str(evaluate(expression.get("value"))), quote=True)
+        if operation == "sha256": return hashlib.sha256(str(evaluate(expression.get("value"))).encode()).hexdigest()
+        if operation == "let":
+            bindings = expression.get("bindings")
+            if not isinstance(bindings, dict): raise ValueError("let requires bindings")
+            next_scope = dict(scope)
+            for name, value in bindings.items(): next_scope[name] = evaluate(value, next_scope)
+            return evaluate(expression.get("value"), next_scope)
+        raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
+
+    @staticmethod
+    def _as_list(value: object) -> list[object]:
+        if not isinstance(value, list): raise TypeError("transformation value is not an array")
+        return value
+
+    @staticmethod
+    def _as_dict(value: object) -> dict[str, object]:
+        if not isinstance(value, dict): raise TypeError("transformation value is not an object")
+        return value
+
+    @staticmethod
+    def _as_number(value: object) -> float:
+        if not isinstance(value, (int, float)): raise TypeError("transformation value is not numeric")
+        return float(value)
+
+
+class AtomicFilesystemArtifactStore:
+    """Durably materializes an artifact using same-volume atomic replacement."""
+
+    def store(self, content: str, root_directory: str | Path, directory: str, logical_name: str) -> dict[str, object]:
+        root = Path(root_directory).resolve()
+        target_directory = (root / directory).resolve()
+        if root != target_directory and root not in target_directory.parents:
+            raise ValueError("MISSING_SDA_PLATFORM_CAPABILITY: artifact directory escapes the projected workspace")
+        target_directory.mkdir(parents=True, exist_ok=True)
+        destination = target_directory / logical_name
+        descriptor, temporary = tempfile.mkstemp(dir=target_directory, prefix=f"{logical_name}.", suffix=".tmp")
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream: stream.write(content)
+            os.replace(temporary, destination)
+        except BaseException:
+            if os.path.exists(temporary): os.unlink(temporary)
+            raise
+        return {"path": str(destination), "sha256": hashlib.sha256(content.encode()).hexdigest()}

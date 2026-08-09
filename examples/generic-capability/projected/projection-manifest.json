@@ -17,7 +17,11 @@
     "sda-json-cli.v1",
     "sda-declarative-value-port.v1",
     "sda-declarative-state-projection.v1",
-    "sda-fixture-contract-validator.v1"
+    "sda-fixture-contract-validator.v1",
+    "sda-schema-contract-admission.v1",
+    "sda-authority-transformation-port.v1",
+    "sda-authority-state-projection.v1",
+    "sda-filesystem-artifact-store.v1"
   ],
   "files": [
     {
@@ -63,12 +67,12 @@
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "0c9fae178959645dc9861265fd035d1cc42ac01a9439105904cf574bd2f36dc9"
+      "sha256": "7fa4d6729147c3db64ea41d8bf023b526d23ea30229e7068e6991b6c3b45c38b"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "8805a135eaa2e756d66193e728fb4775f458b81d5029e55a7ee4e72898f51504"
+      "sha256": "cac21eb7d04cc54e7ebfef51b78fd81264a5b09c57ee342db989348148e3ceae"
     },
     {
       "path": "scenarios/scenario-a.json",

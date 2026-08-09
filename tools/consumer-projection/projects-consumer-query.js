@@ -7,6 +7,7 @@ function projectConsumerQuery(
   executionAuthorities,
   projectionAuthorities,
   interfaceAuthority,
+  contractAuthorities,
   platformCapabilityCatalog,
   mechanicResolution,
   expectedTelemetry,
@@ -17,7 +18,10 @@ function projectConsumerQuery(
     queryId: queryAuthority.queryId,
     capabilityId: capability.capabilityId,
     subjects: queryAuthority.subjects,
-    requiredClosures: queryAuthority.requiredClosures,
+    requiredClosures: [...new Set([
+      ...queryAuthority.requiredClosures,
+      ...(interfaceAuthority.requiredPlatformObligations ?? [])
+    ])],
     dispositionPolicy: queryAuthority.dispositionPolicy,
     authorityGraph: {
       rootScenarioId: capability.rootScenarioId,
@@ -26,6 +30,7 @@ function projectConsumerQuery(
       executionAuthorities: executionAuthorities.executionAuthorities,
       projectionAuthorities: projectionAuthorities.projectionAuthorities,
       interfaceAuthority,
+      contractAuthorities,
       admittedPlatformCapabilities: platformCapabilityCatalog.capabilities
     },
     expectedTelemetry,

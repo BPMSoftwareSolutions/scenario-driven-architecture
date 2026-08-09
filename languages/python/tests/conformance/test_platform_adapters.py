@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import asyncio
 from io import StringIO
+from pathlib import Path
 
 import pytest
 
 from scenario_kernel.adapters import (
     DeclarativeConsumerMechanics,
+    AtomicFilesystemArtifactStore,
     InMemoryExecutionAuthorityResolver,
     InMemoryExecutionObserver,
     InMemorySemanticExecutor,
     JsonDocumentMechanics,
     JsonSchemaContractValidator,
+    SemanticTransformationEngine,
     PredicateContractValidator,
 )
 from scenario_kernel.contracts import ContractReference, ScenarioEvent
@@ -80,5 +83,26 @@ def test_python_schema_admission_fails_closed_for_unsupported_mechanics() -> Non
     validator = JsonSchemaContractValidator({"value.v1": {"$ref": "other.v1"}})
     with pytest.raises(ContractAdmissionError, match="MISSING_SDA_PLATFORM_CAPABILITY"):
         asyncio.run(validator.admit(ContractReference("value.v1"), {}))
+
+
+def test_python_authority_transformation_is_input_dependent_and_fail_closed() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {
+        "op": "map",
+        "from": {"op": "path", "from": "input", "path": "items"},
+        "as": "item",
+        "value": {"op": "path", "from": "item", "path": "value"},
+    }
+    assert engine.transform(expression, {"items": [{"value": "a"}, {"value": "b"}]}) == ["a", "b"]
+    assert engine.transform(expression, {"items": [{"value": "different"}]}) == ["different"]
+    with pytest.raises(RuntimeError, match="MISSING_SDA_PLATFORM_CAPABILITY"):
+        engine.transform({"op": "unknown"}, {})
+
+
+def test_python_filesystem_artifact_store_materializes_content_atomically(tmp_path: Path) -> None:
+    reference = AtomicFilesystemArtifactStore().store("artifact-content", tmp_path, "artifacts", "result.txt")
+    destination = Path(str(reference["path"]))
+    assert destination.read_text(encoding="utf-8") == "artifact-content"
+    assert reference["sha256"] == "e7ba55ec4b1cbb1e2a7f7c8a959e545f4db0230bf1e0a84396990601a1cd63ed"
     JsonDocumentMechanics,
     JsonSchemaContractValidator,

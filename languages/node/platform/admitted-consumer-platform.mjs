@@ -1,6 +1,13 @@
 import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
+
+const require = createRequire(import.meta.url);
+const Ajv2020 = require("ajv/dist/2020").default;
 
 function readJson(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -11,12 +18,112 @@ function loadApplication(baseUrl, bindingRef) {
   const binding = readJson(bindingUrl);
   const read = (ref) => readJson(new URL(ref, bindingUrl));
   return {
+    bindingUrl,
     binding,
     capability: read(binding.capability),
     query: read(binding.query),
     fixtures: read(binding.fixtures),
     mechanicalSterility: read(binding.mechanicalSterility)
   };
+}
+
+function valueAt(source, dottedPath = "") {
+  return dottedPath.split(".").filter(Boolean).reduce((value, segment) => value?.[segment], source);
+}
+
+function evaluateExpression(expression, scope) {
+  if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
+  const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope);
+  switch (expression.op) {
+    case "literal": return structuredClone(expression.value);
+    case "path": return valueAt(scope[expression.from ?? "input"], expression.path);
+    case "object": return Object.fromEntries(Object.entries(expression.fields).map(([key, value]) => [key, evaluate(value)]));
+    case "array": return expression.items.map((item) => evaluate(item));
+    case "merge": return Object.assign({}, ...expression.values.map((value) => evaluate(value)));
+    case "map": return evaluate(expression.from).map((item, index) => evaluate(expression.value, {
+      ...scope, [expression.as]: item, [`${expression.as}Index`]: index
+    }));
+    case "filter": return evaluate(expression.from).filter((item, index) => Boolean(evaluate(expression.where, {
+      ...scope, [expression.as]: item, [`${expression.as}Index`]: index
+    })));
+    case "find": return evaluate(expression.from).find((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
+    case "some": return evaluate(expression.from).some((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
+    case "every": return evaluate(expression.from).every((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
+    case "includes": return evaluate(expression.in).includes(evaluate(expression.value));
+    case "intersects": {
+      const right = new Set(evaluate(expression.right));
+      return evaluate(expression.left).some((value) => right.has(value));
+    }
+    case "equals": return evaluate(expression.left) === evaluate(expression.right);
+    case "length": return evaluate(expression.value).length;
+    case "greater-than": return evaluate(expression.left) > evaluate(expression.right);
+    case "if": return evaluate(expression.when) ? evaluate(expression.then) : evaluate(expression.else);
+    case "unique": return [...new Set(evaluate(expression.value))];
+    case "join": return evaluate(expression.value).join(expression.separator ?? "");
+    case "format": return Object.entries(expression.values).reduce(
+      (text, [key, value]) => text.replaceAll(`{${key}}`, String(evaluate(value))),
+      expression.template
+    );
+    case "escape-html": return String(evaluate(expression.value))
+      .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    case "sha256": return crypto.createHash("sha256").update(String(evaluate(expression.value))).digest("hex");
+    case "let": {
+      let nextScope = { ...scope };
+      for (const [name, value] of Object.entries(expression.bindings)) nextScope = { ...nextScope, [name]: evaluate(value, nextScope) };
+      return evaluate(expression.value, nextScope);
+    }
+    default: throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '${expression.op}'`);
+  }
+}
+
+function createSchemaAdmission(contractAuthorities) {
+  if (!contractAuthorities) throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const registered = new Set();
+  for (const entry of Object.values(contractAuthorities.contracts)) {
+    const observedDigest = crypto.createHash("sha256").update(JSON.stringify(entry.schema)).digest("hex");
+    if (observedDigest !== entry.schemaDigest) {
+      throw new Error(`CONTRACT_AUTHORITY_DIGEST_MISMATCH: '${entry.schemaId ?? entry.schemaRef}'`);
+    }
+    const schemaId = entry.schema.$id ?? entry.schemaRef;
+    if (!registered.has(schemaId)) {
+      ajv.addSchema(entry.schema, schemaId);
+      registered.add(schemaId);
+    }
+  }
+  const validators = Object.fromEntries(Object.entries(contractAuthorities.contracts).map(([contractId, entry]) =>
+    [contractId, ajv.getSchema(entry.schema.$id) ?? ajv.compile(entry.schema)]));
+  return async (contract, value) => {
+    const validator = validators[contract.contractId];
+    if (!validator) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: schema '${contract.contractId}' is unavailable.`);
+    if (!validator(value)) {
+      throw new Error(`CONTRACT_ADMISSION_FAILED: '${contract.contractId}' ${ajv.errorsText(validator.errors)}`);
+    }
+    return value;
+  };
+}
+
+function storeArtifact(binding, input, context, bindingUrl) {
+  const content = valueAt(input, binding.configuration.contentPath);
+  if (typeof content !== "string") throw new Error("ARTIFACT_CONTENT_MISSING");
+  const projectedRoot = path.dirname(fileURLToPath(bindingUrl));
+  const directory = path.resolve(projectedRoot, binding.configuration.directory);
+  if (!(directory + path.sep).startsWith(projectedRoot + path.sep)) {
+    throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: artifact directory escapes the projected workspace.");
+  }
+  fs.mkdirSync(directory, { recursive: true });
+  const destination = path.join(directory, binding.configuration.logicalName);
+  const temporary = `${destination}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temporary, content, { encoding: binding.configuration.encoding ?? "utf8" });
+  fs.renameSync(temporary, destination);
+  const result = structuredClone(input);
+  const target = valueAt(result, binding.configuration.targetPath);
+  if (!target || typeof target !== "object") throw new Error("ARTIFACT_REFERENCE_TARGET_MISSING");
+  target.path = destination;
+  target.sha256 = crypto.createHash("sha256").update(content).digest("hex");
+  target.rootExecutionId = context.rootExecutionId;
+  return result;
 }
 
 function finding(code, context = {}) {
@@ -152,6 +259,38 @@ const closureChecks = {
             reason: resolution.reason
           })]),
 
+  "dynamic-semantic-execution": ({ query }) => {
+    const bindings = query.authorityGraph.interfaceAuthority.portBindings;
+    return bindings.some((binding) => binding.platformCapabilityId === "sda-declarative-value-port.v1") ||
+      !bindings.some((binding) => binding.platformCapabilityId === "sda-authority-transformation-port.v1")
+      ? [finding("MISSING_AUTHORITY_DRIVEN_TRANSFORMATION")]
+      : [];
+  },
+
+  "domain-contract-admission": ({ capability, query }) => {
+    const interfaceAuthority = query.authorityGraph.interfaceAuthority;
+    if (interfaceAuthority.contractValidatorCapabilityId !== "sda-schema-contract-admission.v1") {
+      return [finding("MISSING_RUNTIME_SCHEMA_CONTRACT_BINDING")];
+    }
+    const contracts = query.authorityGraph.contractAuthorities?.contracts ?? {};
+    const missing = new Set(capability.scenarios.flatMap((scenario) =>
+      [scenario.input.contract.contractId, scenario.outcome.contract.contractId]).filter((contractId) => !contracts[contractId]));
+    return [...missing].map((contractId) => finding("MISSING_RUNTIME_SCHEMA_CONTRACT_BINDING", { contractId }));
+  },
+
+  "artifact-materialization": ({ query, observedExecution }) => {
+    const configured = query.authorityGraph.interfaceAuthority.portBindings.some((binding) =>
+      binding.platformCapabilityId === "sda-filesystem-artifact-store.v1");
+    if (!configured) return [finding("MISSING_DURABLE_ARTIFACT_STORE")];
+    if (!observedExecution) return [finding("ARTIFACT_MATERIALIZATION_NOT_OBSERVED")];
+    const reference = observedExecution.executions
+      .map((execution) => execution.outcome?.resumeArtifact)
+      .find((artifact) => artifact?.path && artifact?.sha256);
+    return reference && fs.existsSync(reference.path)
+      ? []
+      : [finding("ARTIFACT_MATERIALIZATION_NOT_OBSERVED")];
+  },
+
   "consumer-executable-origin": ({ query, mechanicalSterility }) => {
     if (query.executableOrigin.disposition !== "PROJECTED_ONLY") {
       return [finding("UNAUTHORIZED_CONSUMER_EXECUTABLE", { files: query.executableOrigin.unauthorizedFiles })];
@@ -184,33 +323,52 @@ function evaluateConformance(application, observedExecution = null) {
   };
 }
 
-function createPlatformBindings(query) {
+function createPlatformBindings(query, bindingUrl) {
   const authority = query.authorityGraph.interfaceAuthority;
   const ports = Object.fromEntries(authority.portBindings.map((binding) => {
-    if (binding.platformCapabilityId !== "sda-declarative-value-port.v1") {
-      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
+    if (binding.platformCapabilityId === "sda-declarative-value-port.v1") {
+      return [binding.portId, async () => binding.configuration.outcome];
     }
-    return [binding.portId, async () => binding.configuration.outcome];
+    if (binding.platformCapabilityId === "sda-authority-transformation-port.v1") {
+      return [binding.portId, async (input, context) => evaluateExpression(binding.configuration.expression, {
+        input,
+        root: context.rootInput
+      })];
+    }
+    if (binding.platformCapabilityId === "sda-filesystem-artifact-store.v1") {
+      return [binding.portId, async (input, context) => storeArtifact(binding, input, context, bindingUrl)];
+    }
+    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
   }));
   const projections = Object.fromEntries(authority.projectionBindings.map((binding) => {
-    if (binding.platformCapabilityId !== "sda-declarative-state-projection.v1") {
-      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
+    if (binding.platformCapabilityId === "sda-declarative-state-projection.v1") {
+      return [binding.projectionId, async () => binding.configuration.output];
     }
-    return [binding.projectionId, async () => binding.configuration.output];
+    if (binding.platformCapabilityId === "sda-authority-state-projection.v1") {
+      return [binding.projectionId, async (input, context) => evaluateExpression(binding.configuration.expression, {
+        input,
+        root: context.rootInput
+      })];
+    }
+    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
   }));
-  if (authority.contractValidatorCapabilityId !== "sda-fixture-contract-validator.v1") {
-    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${authority.contractValidatorCapabilityId}'`);
-  }
-  return { ports, projections, contractValidator: async (_contract, value) => value };
+  const contractValidator = authority.contractValidatorCapabilityId === "sda-fixture-contract-validator.v1"
+    ? async (_contract, value) => value
+    : authority.contractValidatorCapabilityId === "sda-schema-contract-admission.v1"
+      ? createSchemaAdmission(query.authorityGraph.contractAuthorities)
+      : null;
+  if (!contractValidator) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${authority.contractValidatorCapabilityId}'`);
+  return { ports, projections, contractValidator };
 }
 
 async function execute(application, input, options = {}) {
   const { capability, query } = application;
-  const adapters = createPlatformBindings(query);
+  const adapters = createPlatformBindings(query, application.bindingUrl);
   const stepIds = query.expectedTelemetry.scenarios[0].steps;
   const observations = [];
   const executions = [];
   const rootExecutionId = options.rootExecutionId || `${capability.capabilityId}.execution`;
+  const rootInput = structuredClone(input);
   let scenarioId = capability.rootScenarioId;
   let admittedInput = input;
   let parentExecutionId = null;
@@ -234,8 +392,14 @@ async function execute(application, input, options = {}) {
       observedAt: new Date().toISOString()
     });
 
-    admittedInput = await adapters.contractValidator(scenario.input.contract, admittedInput);
-    observe(stepIds[0], 0);
+    try {
+      admittedInput = await adapters.contractValidator(scenario.input.contract, admittedInput);
+      observe(stepIds[0], 0);
+    } catch (error) {
+      observe(stepIds[0], 0, "admission-rejected");
+      executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "rejected", outcome: null });
+      return { disposition: "rejected", outcome: null, executions, observations, errorCode: error.message };
+    }
     const authority = query.authorityGraph.executionAuthorities.find((item) => item.id === scenario.event.executionAuthorityId);
     if (!authority) throw new Error(`MISSING_EXECUTION_AUTHORITY: '${scenario.event.executionAuthorityId}'`);
     observe(stepIds[1], 1);
@@ -243,7 +407,7 @@ async function execute(application, input, options = {}) {
     try {
       for (const operation of authority.operations) {
         if (operation.kind !== "invoke-port") throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${operation.kind}'`);
-        producedOutcome = await adapters.ports[operation.portId](producedOutcome);
+        producedOutcome = await adapters.ports[operation.portId](producedOutcome, { rootInput, rootExecutionId, executions });
       }
       observe(stepIds[2], 2);
     } catch (error) {
@@ -251,8 +415,15 @@ async function execute(application, input, options = {}) {
       executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "failed", outcome: null });
       return { disposition: "failed", outcome: null, executions, observations, errorCode: error.message };
     }
-    const admittedOutcome = await adapters.contractValidator(scenario.outcome.contract, producedOutcome);
-    observe(stepIds[3], 3);
+    let admittedOutcome;
+    try {
+      admittedOutcome = await adapters.contractValidator(scenario.outcome.contract, producedOutcome);
+      observe(stepIds[3], 3);
+    } catch (error) {
+      observe(stepIds[3], 3, "admission-rejected");
+      executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "rejected", outcome: producedOutcome });
+      return { disposition: "rejected", outcome: producedOutcome, executions, observations, errorCode: error.message };
+    }
     const transition = capability.transitions.find((item) => item.from.scenarioId === scenarioId) || null;
     const disposition = scenario.outcome.terminal ? "terminated" : "completed";
     observe(stepIds[4], 4);
@@ -260,7 +431,7 @@ async function execute(application, input, options = {}) {
     if (!transition) return { disposition, outcome: admittedOutcome, executions, observations };
     admittedInput = transition.from.contractId === transition.to.contractId
       ? admittedOutcome
-      : await adapters.projections[transition.bindingAuthorityId](admittedOutcome);
+      : await adapters.projections[transition.bindingAuthorityId](admittedOutcome, { rootInput, rootExecutionId, executions });
     parentExecutionId = executionId;
     scenarioId = transition.to.scenarioId;
   }
@@ -296,6 +467,12 @@ bind.tests = (baseUrl, bindingRef) => {
       const result = await execute(application, fixture.input);
       assert.equal(result.disposition, fixture.expected.disposition);
       assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
+      for (const expectation of fixture.expected.outcomeAssertions ?? []) {
+        const actual = valueAt(result.outcome, expectation.path);
+        if (expectation.operator === "equals") assert.deepEqual(actual, expectation.value);
+        else if (expectation.operator === "contains") assert.ok(actual.includes(expectation.value));
+        else if (expectation.operator === "not-contains") assert.ok(!actual.includes(expectation.value));
+      }
       const conformance = evaluateConformance(application, result);
       assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
       assert.equal(conformance.platformMechanics.disposition, "RESOLVED");
@@ -349,6 +526,9 @@ export const platformMechanics = Object.freeze({
   admitSchema(schema, value) {
     if (!matchesSchema(schema, value)) throw new Error("Canonical value rejected by schema authority.");
     return value;
+  },
+  createContractAdmission(contractAuthorities) {
+    return createSchemaAdmission(contractAuthorities);
   },
   invokeScenario(application, input, options) {
     return execute(application, input, options);

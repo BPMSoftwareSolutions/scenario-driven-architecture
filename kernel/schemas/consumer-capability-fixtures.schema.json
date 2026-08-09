@@ -30,6 +30,19 @@
                 "type": "array",
                 "minItems": 1,
                 "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+              },
+              "outcomeAssertions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "operator", "value"],
+                  "properties": {
+                    "path": { "type": "string", "minLength": 1 },
+                    "operator": { "type": "string", "enum": ["equals", "contains", "not-contains"] },
+                    "value": {}
+                  }
+                }
               }
             }
           }

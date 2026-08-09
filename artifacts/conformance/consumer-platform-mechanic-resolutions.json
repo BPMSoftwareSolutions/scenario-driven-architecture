@@ -6,8 +6,8 @@
       "language": "csharp",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
-      "required": 11,
-      "resolved": 11,
+      "required": 13,
+      "resolved": 13,
       "missing": [],
       "resolutions": [
         {
@@ -87,6 +87,20 @@
             "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics",
             "ScenarioKernel.Adapters.Json"
           ]
+        },
+        {
+          "mechanicId": "authority-driven-transformation",
+          "status": "AVAILABLE",
+          "providers": [
+            "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine"
+          ]
+        },
+        {
+          "mechanicId": "durable-artifact-materialization",
+          "status": "AVAILABLE",
+          "providers": [
+            "ScenarioKernel.Adapters.Consumer.AtomicFilesystemArtifactStore"
+          ]
         }
       ],
       "disposition": "COMPLETE"
@@ -105,8 +119,8 @@
       "language": "node",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
-      "required": 11,
-      "resolved": 11,
+      "required": 13,
+      "resolved": 13,
       "missing": [],
       "resolutions": [
         {
@@ -127,7 +141,8 @@
           "mechanicId": "schema-admission",
           "status": "AVAILABLE",
           "providers": [
-            "ScenarioKernel.NodePlatform"
+            "ScenarioKernel.NodePlatform",
+            "ScenarioKernel.NodePlatform.Schema.JsonSchemaContractAdmission"
           ]
         },
         {
@@ -162,7 +177,8 @@
           "mechanicId": "transition-binding-projection",
           "status": "AVAILABLE",
           "providers": [
-            "ScenarioKernel.NodePlatform"
+            "ScenarioKernel.NodePlatform",
+            "ScenarioKernel.NodePlatform.Projection.AuthorityTransformation"
           ]
         },
         {
@@ -185,6 +201,22 @@
           "providers": [
             "ScenarioKernel.NodePlatform"
           ]
+        },
+        {
+          "mechanicId": "authority-driven-transformation",
+          "status": "AVAILABLE",
+          "providers": [
+            "ScenarioKernel.NodePlatform",
+            "ScenarioKernel.NodePlatform.Execution.AuthorityTransformation"
+          ]
+        },
+        {
+          "mechanicId": "durable-artifact-materialization",
+          "status": "AVAILABLE",
+          "providers": [
+            "ScenarioKernel.NodePlatform",
+            "ScenarioKernel.NodePlatform.Delivery.AtomicFilesystemArtifactStore"
+          ]
         }
       ],
       "disposition": "COMPLETE"
@@ -193,8 +225,8 @@
       "language": "python",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
-      "required": 11,
-      "resolved": 11,
+      "required": 13,
+      "resolved": 13,
       "missing": [],
       "resolutions": [
         {
@@ -273,6 +305,20 @@
           "providers": [
             "scenario_kernel.adapters.DeclarativeConsumerMechanics",
             "scenario_kernel.adapters.JsonDocumentMechanics"
+          ]
+        },
+        {
+          "mechanicId": "authority-driven-transformation",
+          "status": "AVAILABLE",
+          "providers": [
+            "scenario_kernel.adapters.SemanticTransformationEngine"
+          ]
+        },
+        {
+          "mechanicId": "durable-artifact-materialization",
+          "status": "AVAILABLE",
+          "providers": [
+            "scenario_kernel.adapters.AtomicFilesystemArtifactStore"
           ]
         }
       ],

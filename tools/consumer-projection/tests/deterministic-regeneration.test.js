@@ -39,7 +39,7 @@ test("the generic example capability's projected artifacts validate (acceptance:
   assert.ok(result.capability.capabilityId);
   assert.strictEqual(result.query.requiredClosures.length, 12);
   assert.strictEqual(result.mechanicResolution.disposition, "RESOLVED");
-  assert.strictEqual(result.mechanicResolution.resolutions.length, 18);
+  assert.strictEqual(result.mechanicResolution.resolutions.length, 20);
   assert.ok(result.mechanicResolution.resolutions.every((resolution) => resolution.status === "AVAILABLE"));
   assert.strictEqual(result.expectedTelemetry.scenarios.length, 2);
   for (const relativePath of [

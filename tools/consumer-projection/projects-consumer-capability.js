@@ -49,6 +49,45 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, JSON.stringify(value, null, 2) + "\n", "utf8");
 }
 
+function loadContractAuthorities(workspaceRoot, interfaceAuthority) {
+  if (!interfaceAuthority.contractCatalog) return null;
+  const catalogPath = resolveAuthority(workspaceRoot, interfaceAuthority.contractCatalog, "contract catalog authority");
+  const catalog = readJson(catalogPath);
+  const catalogDirectory = path.dirname(catalogPath);
+  return {
+    authorityType: "consumer-contract-authorities.v1",
+    contracts: Object.fromEntries(Object.entries(catalog).map(([contractId, schemaRef]) => {
+      const schemaPath = path.resolve(catalogDirectory, schemaRef);
+      if (!fs.existsSync(schemaPath)) throw new Error(`Missing schema authority '${contractId}': ${schemaPath}`);
+      const schema = readJson(schemaPath);
+      return [contractId, {
+        schemaRef,
+        schemaId: schema.$id,
+        schemaDigest: crypto.createHash("sha256").update(JSON.stringify(schema)).digest("hex"),
+        schema
+      }];
+    }))
+  };
+}
+
+function materializeTransformationAuthorities(workspaceRoot, interfaceAuthority) {
+  const materialize = (binding) => {
+    const reference = binding.configuration?.transformationAuthorityRef;
+    if (!reference) return binding;
+    const authority = readJson(resolveAuthority(workspaceRoot, reference, "semantic transformation authority"));
+    validateOrThrow(authority, "semantic-transformation-authority.schema.json", "Semantic transformation authority");
+    const transformation = authority.transformations.find((item) =>
+      item.id === binding.configuration.transformationId);
+    if (!transformation) throw new Error(`Missing transformation '${binding.configuration.transformationId}' in '${reference}'.`);
+    return { ...binding, configuration: { expression: transformation.expression } };
+  };
+  return {
+    ...interfaceAuthority,
+    portBindings: interfaceAuthority.portBindings.map(materialize),
+    projectionBindings: interfaceAuthority.projectionBindings.map(materialize)
+  };
+}
+
 function writeProjectionManifest(outDir, authorityRefs, admittedPlatformCapabilities) {
   const files = [];
   const walk = (directory) => {
@@ -128,6 +167,8 @@ function projectConsumerCapability(workspaceRoot) {
   validateOrThrow(executionAuthorities, "consumer-execution-authorities.schema.json", "Execution authorities");
   validateOrThrow(projectionAuthorities, "consumer-projection-authorities.schema.json", "Projection authorities");
   validateOrThrow(interfaceAuthority, "consumer-interface-authority.schema.json", "Interface authority");
+  const contractAuthorities = loadContractAuthorities(root, interfaceAuthority);
+  const resolvedInterfaceAuthority = materializeTransformationAuthorities(root, interfaceAuthority);
   validateOrThrow(platformCapabilityCatalog, "sda-platform-capability-catalog.schema.json", "SDA platform capability catalog");
   validateOrThrow(mandatoryMechanicProfile, "sda-platform-mechanic-parity.schema.json", "Mandatory consumer mechanic profile");
   validateOrThrow(fixtures, "consumer-capability-fixtures.schema.json", "Consumer fixture authority");
@@ -143,7 +184,7 @@ function projectConsumerCapability(workspaceRoot) {
     throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${workspaceAuthority.projectionTargets.join(",")}' target embodiment.`);
   }
   const mechanicResolution = resolvePlatformMechanics({
-    requirements: deriveMechanicRequirements(interfaceAuthority, mandatoryMechanicProfile),
+    requirements: deriveMechanicRequirements(resolvedInterfaceAuthority, mandatoryMechanicProfile),
     projectionTarget,
     platformCapabilityCatalog,
     repositoryRoot: REPO_ROOT
@@ -169,7 +210,8 @@ function projectConsumerCapability(workspaceRoot) {
     capability,
     executionAuthorities,
     projectionAuthorities,
-    interfaceAuthority,
+    resolvedInterfaceAuthority,
+    contractAuthorities,
     activePlatformCapabilityCatalog,
     mechanicResolution,
     expectedTelemetry,

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.InMemory;
 using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Json;
@@ -182,5 +183,39 @@ public sealed class AdapterConformanceTests
             adapter.ProjectTransition(binding.RootElement, new object()));
 
         Assert.Contains("MISSING_SDA_PLATFORM_CAPABILITY", error.Message);
+    }
+
+    [Fact]
+    public void Semantic_transformation_is_input_dependent_and_fail_closed()
+    {
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"map","from":{"op":"path","from":"input","path":"items"},"as":"item","value":{"op":"path","from":"item","path":"value"}}
+            """)!.AsObject();
+
+        var first = engine.Transform(expression, JsonNode.Parse("""{"items":[{"value":"a"},{"value":"b"}]}"""));
+        var second = engine.Transform(expression, JsonNode.Parse("""{"items":[{"value":"different"}]}"""));
+
+        Assert.Equal("""["a","b"]""", first!.ToJsonString());
+        Assert.Equal("""["different"]""", second!.ToJsonString());
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            engine.Transform(JsonNode.Parse("""{"op":"unknown"}""")!.AsObject(), new JsonObject()));
+        Assert.Contains("MISSING_SDA_PLATFORM_CAPABILITY", error.Message);
+    }
+
+    [Fact]
+    public void Filesystem_artifact_store_materializes_content_atomically()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"sda-artifact-{Guid.NewGuid():N}");
+        try
+        {
+            var reference = new AtomicFilesystemArtifactStore().Store("artifact-content", root, "artifacts", "result.txt");
+            Assert.Equal("artifact-content", File.ReadAllText(reference.Path));
+            Assert.Equal("e7ba55ec4b1cbb1e2a7f7c8a959e545f4db0230bf1e0a84396990601a1cd63ed", reference.Sha256);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 }

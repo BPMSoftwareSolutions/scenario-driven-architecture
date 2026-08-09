@@ -5,6 +5,7 @@ const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
+const crypto = require("node:crypto");
 const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
 const { resolveLanguageMechanicProfiles } = require("../observes-language-mechanic-profiles");
 const { validate } = require("../../conformance/validates-schema-instance");
@@ -112,10 +113,10 @@ test("language mechanic profile resolution separates kernel admission from consu
   assert.deepEqual(
     result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
     [
-      { language: "csharp", required: 11, resolved: 11, disposition: "COMPLETE" },
+      { language: "csharp", required: 13, resolved: 13, disposition: "COMPLETE" },
       { language: "java", required: 0, resolved: 0, disposition: "NOT_APPLICABLE" },
-      { language: "node", required: 11, resolved: 11, disposition: "COMPLETE" },
-      { language: "python", required: 11, resolved: 11, disposition: "COMPLETE" }
+      { language: "node", required: 13, resolved: 13, disposition: "COMPLETE" },
+      { language: "python", required: 13, resolved: 13, disposition: "COMPLETE" }
     ]
   );
 });
@@ -128,7 +129,7 @@ test("an active language with one missing mandatory mechanic is INCOMPLETE", () 
   const result = resolveLanguageMechanicProfiles({ catalog });
   const csharp = result.languages.find((language) => language.language === "csharp");
   assert.equal(csharp.disposition, "INCOMPLETE");
-  assert.equal(csharp.resolved, 10);
+  assert.equal(csharp.resolved, 12);
   assert.deepEqual(csharp.missing, ["interface-delivery"]);
 });
 
@@ -150,6 +151,26 @@ test("Node mandatory consumer mechanics execute generic document, schema, projec
   platformMechanics.deliverArtifact({ result: 2 }, { write: (text) => { delivered += text; } });
   assert.equal(delivered, '{"result":2}\n');
   assert.throws(() => platformMechanics.admitSchema({ $ref: "other.v1" }, {}), /MISSING_SDA_PLATFORM_CAPABILITY/);
+
+  const schema = {
+    $id: "https://example.test/value.v1.schema.json",
+    type: "object",
+    required: ["value"],
+    additionalProperties: false,
+    properties: { value: { type: "string", minLength: 1 } }
+  };
+  const contractAdmission = platformMechanics.createContractAdmission({
+    contracts: {
+      "value.v1": {
+        schemaRef: "value.schema.json",
+        schemaId: schema.$id,
+        schemaDigest: crypto.createHash("sha256").update(JSON.stringify(schema)).digest("hex"),
+        schema
+      }
+    }
+  });
+  assert.deepEqual(await contractAdmission({ contractId: "value.v1" }, { value: "accepted" }), { value: "accepted" });
+  await assert.rejects(contractAdmission({ contractId: "value.v1" }, { value: "" }), /CONTRACT_ADMISSION_FAILED/);
 });
 
 test("declared language intent is not misreported as admitted platform parity", () => {

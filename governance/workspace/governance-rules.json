@@ -168,6 +168,27 @@
       "description": "Every IMPLEMENTING language binding must resolve every semantic mechanic in sda-consumer-mandatory-mechanics.v1 to an ADMITTED, implemented, and proven language-native platform provider. Kernel admission and consumer platform closure are reported separately. Any active language with an incomplete profile is not consumer-ready and fails the consumer platform parity gate; DECLARED bindings are NOT_APPLICABLE and receive no exemption masquerading as availability.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K020",
+      "name": "Authority-driven semantic transformation",
+      "description": "A consumer that claims dynamic semantic execution must resolve input-dependent outcomes through admitted, domain-neutral transformation primitives parameterized by canonical authority. Constant outcome ports do not satisfy this closure. Unsupported transformation operations fail as MISSING_SDA_PLATFORM_CAPABILITY; projected or consumer-authored branching, iteration, classification, selection, aggregation, construction, or formatting remains forbidden.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K021",
+      "name": "Runtime domain contract admission",
+      "description": "Every declared consumer input and outcome contract must resolve to schema authority with stable identity and digest and must be enforced around execution. Pass-through fixture validation cannot satisfy domain-contract-admission. Missing schemas, digest mismatches, unsupported schema mechanics, and invalid runtime values fail closed.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K022",
+      "name": "Durable artifact materialization",
+      "description": "A consumer that declares artifact materialization must use an admitted durable artifact-store capability. The provider owns safe path resolution, directory creation, encoding, writing, atomic replacement, digest calculation, and execution-lineage reference creation. Serialization to stdout or an ephemeral stream does not satisfy artifact-materialization.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }
