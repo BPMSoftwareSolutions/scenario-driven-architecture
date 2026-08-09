@@ -1,0 +1,15 @@
+{
+  "transitionId": "transition-a-to-b",
+  "from": {
+    "scenarioId": "scenario-a",
+    "outcomeId": "outcome-a",
+    "contractId": "outcome-a-contract.v1"
+  },
+  "to": {
+    "scenarioId": "scenario-b",
+    "inputId": "input-b",
+    "contractId": "input-b-contract.v1"
+  },
+  "semanticProgress": "narrowing",
+  "bindingAuthorityId": "binding-a"
+}

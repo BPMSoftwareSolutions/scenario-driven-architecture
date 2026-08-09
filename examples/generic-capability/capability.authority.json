@@ -1,0 +1,9 @@
+{
+  "capabilityId": "capability-a",
+  "userStory": {
+    "actor": "a generic actor",
+    "intent": "a generic intent",
+    "outcome": "a generic outcome"
+  },
+  "rootScenarioId": "scenario-a"
+}

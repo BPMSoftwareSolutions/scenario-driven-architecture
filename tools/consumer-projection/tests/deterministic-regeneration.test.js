@@ -1,0 +1,56 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { projectConsumerCapability } = require("../projects-consumer-capability");
+const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
+
+const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
+const PROJECTED_DIR = path.join(WORKSPACE_ROOT, "projected");
+
+function snapshot(dir) {
+  const files = new Map();
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else files.set(path.relative(PROJECTED_DIR, full), fs.readFileSync(full, "utf8"));
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir);
+  return files;
+}
+
+function mapsEqual(a, b) {
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) {
+    if (b.get(key) !== value) return false;
+  }
+  return true;
+}
+
+test("the generic example capability's projected artifacts validate (acceptance: run once)", () => {
+  const result = projectConsumerCapability(WORKSPACE_ROOT);
+  assert.strictEqual(result.scenarios.length, 2);
+  assert.strictEqual(result.transitions.length, 1);
+  assert.ok(result.capability.capabilityId);
+});
+
+test("acceptance criterion: delete all projected artifacts, rerun, reconstruct identically", () => {
+  // First run establishes a baseline.
+  projectConsumerCapability(WORKSPACE_ROOT);
+  const before = snapshot(PROJECTED_DIR);
+  assert.ok(before.size > 0, "expected the first run to have produced projected artifacts");
+
+  // Delete everything projection produced.
+  fs.rmSync(PROJECTED_DIR, { recursive: true, force: true });
+  assert.ok(!fs.existsSync(PROJECTED_DIR), "expected projected/ to be gone after deletion");
+
+  // Rerun from the same canonical human-authored authority alone.
+  projectConsumerCapability(WORKSPACE_ROOT);
+  const after = snapshot(PROJECTED_DIR);
+
+  assert.ok(mapsEqual(before, after), "regenerated projected artifacts differ from the pre-deletion baseline");
+});

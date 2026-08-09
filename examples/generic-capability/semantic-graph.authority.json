@@ -1,0 +1,11 @@
+{
+  "transitions": [
+    {
+      "transitionId": "transition-a-to-b",
+      "from": { "scenarioId": "scenario-a", "outcomeId": "outcome-a" },
+      "to": { "scenarioId": "scenario-b", "inputId": "input-b" },
+      "semanticProgress": "narrowing",
+      "bindingAuthorityId": "binding-a"
+    }
+  ]
+}

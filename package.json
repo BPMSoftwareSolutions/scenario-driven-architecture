@@ -21,7 +21,9 @@
     "test:projection": "node tools/projection/observes-projection-conformance.js && node --test tools/projection/tests/",
     "observe:projection": "node tools/projection/observes-projection-conformance.js",
     "test:execution-projection": "node tools/projection/observes-execution-vector-projection.js && node --test tools/projection/tests-execution-vector/",
-    "observe:execution-projection": "node tools/projection/observes-execution-vector-projection.js"
+    "observe:execution-projection": "node tools/projection/observes-execution-vector-projection.js",
+    "test:consumer-projection": "node --test tools/consumer-projection/tests/",
+    "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

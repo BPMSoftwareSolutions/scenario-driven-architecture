@@ -1,0 +1,98 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "capability-a",
+  "userStory": {
+    "actor": "a generic actor",
+    "intent": "a generic intent",
+    "outcome": "a generic outcome"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "scenario-a",
+      "input": {
+        "inputId": "input-a",
+        "contract": {
+          "contractId": "input-a-contract.v1"
+        }
+      },
+      "event": {
+        "eventId": "event-a",
+        "executionAuthorityId": "event-a-authority.v1"
+      },
+      "outcome": {
+        "outcomeId": "outcome-a",
+        "contract": {
+          "contractId": "outcome-a-contract.v1"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "scenario-a.given",
+          "text": "a value satisfying input-a-contract.v1"
+        },
+        "when": {
+          "semanticRef": "scenario-a.when",
+          "text": "event-a-authority.v1 executes"
+        },
+        "then": {
+          "semanticRef": "scenario-a.then",
+          "text": "a value satisfying outcome-a-contract.v1 is produced"
+        }
+      },
+      "name": "Example scenario A"
+    },
+    {
+      "scenarioId": "scenario-b",
+      "input": {
+        "inputId": "input-b",
+        "contract": {
+          "contractId": "input-b-contract.v1"
+        }
+      },
+      "event": {
+        "eventId": "event-b",
+        "executionAuthorityId": "event-b-authority.v1"
+      },
+      "outcome": {
+        "outcomeId": "outcome-b",
+        "contract": {
+          "contractId": "outcome-b-contract.v1"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "scenario-b.given",
+          "text": "a value satisfying input-b-contract.v1"
+        },
+        "when": {
+          "semanticRef": "scenario-b.when",
+          "text": "event-b-authority.v1 executes"
+        },
+        "then": {
+          "semanticRef": "scenario-b.then",
+          "text": "a value satisfying outcome-b-contract.v1 is produced, and the capability terminates"
+        }
+      },
+      "name": "Example scenario B"
+    }
+  ],
+  "transitions": [
+    {
+      "transitionId": "transition-a-to-b",
+      "from": {
+        "scenarioId": "scenario-a",
+        "outcomeId": "outcome-a",
+        "contractId": "outcome-a-contract.v1"
+      },
+      "to": {
+        "scenarioId": "scenario-b",
+        "inputId": "input-b",
+        "contractId": "input-b-contract.v1"
+      },
+      "semanticProgress": "narrowing",
+      "bindingAuthorityId": "binding-a"
+    }
+  ],
+  "rootScenarioId": "scenario-a"
+}

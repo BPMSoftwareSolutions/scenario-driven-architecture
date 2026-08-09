@@ -1,0 +1,34 @@
+{
+  "scenarioId": "scenario-a",
+  "input": {
+    "inputId": "input-a",
+    "contract": {
+      "contractId": "input-a-contract.v1"
+    }
+  },
+  "event": {
+    "eventId": "event-a",
+    "executionAuthorityId": "event-a-authority.v1"
+  },
+  "outcome": {
+    "outcomeId": "outcome-a",
+    "contract": {
+      "contractId": "outcome-a-contract.v1"
+    }
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "scenario-a.given",
+      "text": "a value satisfying input-a-contract.v1"
+    },
+    "when": {
+      "semanticRef": "scenario-a.when",
+      "text": "event-a-authority.v1 executes"
+    },
+    "then": {
+      "semanticRef": "scenario-a.then",
+      "text": "a value satisfying outcome-a-contract.v1 is produced"
+    }
+  },
+  "name": "Example scenario A"
+}
