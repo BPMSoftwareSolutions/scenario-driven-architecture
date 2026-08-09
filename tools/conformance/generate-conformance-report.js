@@ -106,24 +106,31 @@ function reportCrossLanguage(admissions) {
 function main() {
   fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
-  const workspacePlacement = evaluateWorkspacePlacement();
-  const kernelSpecification = evaluateSpecificationConformance();
-  fs.writeFileSync(
-    path.join(ARTIFACTS_DIR, "workspace.conformance-result.json"),
-    JSON.stringify(
-      {
-        conformanceType: "workspace-governance-result.v1",
-        generatedAt: new Date().toISOString(),
-        workspacePlacement,
-        kernelSpecification
-      },
-      null,
-      2
-    ) + "\n",
-    "utf8"
-  );
+  const requestedLanguages = new Set(process.argv.slice(2));
+  const targeted = requestedLanguages.size > 0;
 
-  const obligations = evaluateObligations();
+  if (!targeted) {
+    const workspacePlacement = evaluateWorkspacePlacement();
+    const kernelSpecification = evaluateSpecificationConformance();
+    fs.writeFileSync(
+      path.join(ARTIFACTS_DIR, "workspace.conformance-result.json"),
+      JSON.stringify(
+        {
+          conformanceType: "workspace-governance-result.v1",
+          generatedAt: new Date().toISOString(),
+          workspacePlacement,
+          kernelSpecification
+        },
+        null,
+        2
+      ) + "\n",
+      "utf8"
+    );
+  }
+
+  const obligations = evaluateObligations().filter(
+    (obligation) => !targeted || requestedLanguages.has(obligation.language)
+  );
   const admissions = [];
   for (const obligation of obligations) {
     if (!obligation.isActiveObligation) {

@@ -234,6 +234,29 @@
       "providesMechanics": ["telemetry-observation"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
+    },
+    {
+      "capabilityId": "sda-java-consumer-platform.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "java",
+      "provider": "scenario.kernel.platform.AdmittedConsumerPlatform",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery"
+      ],
+      "implementationRef": "languages/java/src/main/java/scenario/kernel/platform/AdmittedConsumerPlatform.java",
+      "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     }
   ]
 }

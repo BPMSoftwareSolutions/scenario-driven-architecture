@@ -25,6 +25,10 @@ const PARITY_PATH = path.join(
   "sda-platform-mechanic-parity.semantic-authority.json"
 );
 
+const ACTIVE_LANGUAGES = ["csharp", "java", "node", "python"];
+const ADMITTED_LANGUAGES = ["csharp", "java", "node", "python"];
+const CONSUMER_READY_LANGUAGES = ["csharp", "java", "node", "python"];
+
 function discoverBindings() {
   const languagesRoot = path.join(REPO_ROOT, "languages");
   return fs.readdirSync(languagesRoot, { withFileTypes: true })
@@ -92,7 +96,7 @@ test("every active language has the canonical admitted platform mechanic floor",
     .filter((binding) => parity.appliesToBindingStatuses.includes(binding.status))
     .map((binding) => binding.language)
     .sort();
-  assert.deepEqual(activeLanguages, ["csharp", "node", "python"]);
+  assert.deepEqual(activeLanguages, ACTIVE_LANGUAGES);
 
   for (const language of activeLanguages) {
     const capabilities = catalog.capabilities.filter((capability) =>
@@ -113,10 +117,18 @@ test("language mechanic profile resolution separates kernel admission from consu
     result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
     [
       { language: "csharp", required: 11, resolved: 11, disposition: "COMPLETE" },
-      { language: "java", required: 0, resolved: 0, disposition: "NOT_APPLICABLE" },
+      { language: "java", required: 11, resolved: 11, disposition: "COMPLETE" },
       { language: "node", required: 11, resolved: 11, disposition: "COMPLETE" },
       { language: "python", required: 11, resolved: 11, disposition: "COMPLETE" }
     ]
+  );
+  assert.deepEqual(
+    result.languages.filter((language) => language.kernelAdmission === "ADMITTED").map((language) => language.language),
+    ADMITTED_LANGUAGES
+  );
+  assert.deepEqual(
+    result.languages.filter((language) => language.disposition === "COMPLETE").map((language) => language.language),
+    CONSUMER_READY_LANGUAGES
   );
 });
 
@@ -152,12 +164,12 @@ test("Node mandatory consumer mechanics execute generic document, schema, projec
   assert.throws(() => platformMechanics.admitSchema({ $ref: "other.v1" }, {}), /MISSING_SDA_PLATFORM_CAPABILITY/);
 });
 
-test("declared language intent is not misreported as admitted platform parity", () => {
+test("no active language is omitted from admitted platform parity", () => {
   const parity = JSON.parse(fs.readFileSync(PARITY_PATH, "utf8"));
   const inactiveLanguages = discoverBindings()
     .filter((binding) => !parity.appliesToBindingStatuses.includes(binding.status))
     .map((binding) => binding.language);
-  assert.deepEqual(inactiveLanguages, ["java"]);
+  assert.deepEqual(inactiveLanguages, []);
 });
 
 test("a missing implementation reference makes an otherwise declared capability unavailable", () => {

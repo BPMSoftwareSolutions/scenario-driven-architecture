@@ -14,6 +14,7 @@ const { determineImplementationOrigin } = require("../../projection/determines-i
 // only; the execution vector and adapters remain hand-authored).
 const EXPECTED_ORIGIN = {
   csharp: "PROJECTED",
+  java: "PROJECTED",
   node: "PROJECTED",
   python: "PROJECTED"
 };

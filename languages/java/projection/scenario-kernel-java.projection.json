@@ -1,0 +1,59 @@
+{
+  "projectionType": "scenario-kernel-language-projection.v1",
+  "language": "java",
+  "implementationId": "scenario-kernel-java",
+  "description": "Structural projection conventions for the Java embodiment. Governs contract-model projection from canonical kernel schemas; Java records and enums preserve the canonical semantics without imitating another language's syntax.",
+  "typeStrategy": "record",
+  "memberNaming": "preserve",
+  "reservedWordSuffix": "_",
+  "reservedWords": [
+    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
+    "const", "continue", "default", "do", "double", "else", "enum", "extends", "final",
+    "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
+    "interface", "long", "native", "new", "package", "private", "protected", "public",
+    "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
+    "throw", "throws", "transient", "try", "void", "volatile", "while"
+  ],
+  "arrayStrategy": "java.util.List",
+  "openPayloadType": "Object",
+  "defaultStrategy": "preserve-optional",
+  "closedVocabularyStrategy": "enum-with-wire-value",
+  "outputDirectory": "src/main/java/scenario/kernel/generated",
+  "namespace": "scenario.kernel.generated",
+  "optionalFieldStrategy": "nullable record component; schema admission, not the Java type, remains authoritative for requiredness and defaults",
+  "constNaming": "SCREAMING_SNAKE_CASE public static final field on the projected record",
+  "nestedTypeOverrides": {
+    "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+  },
+  "enumTypeOverrides": {
+    "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
+    "scenario-execution.schema.json#/properties/disposition": "Disposition",
+    "capability.schema.json#/properties/mode/items": "CapabilityMode",
+    "interface-binding.schema.json#/properties/kind": "InterfaceKind",
+    "language-binding.schema.json#/properties/language": "Language",
+    "language-binding.schema.json#/properties/status": "BindingStatus"
+  },
+  "executionMechanics": {
+    "asyncType": "java.util.concurrent.CompletionStage",
+    "resultType": "java.util.concurrent.CompletableFuture",
+    "cancellationMechanics": "CancellationException propagation plus interruption-preserving cancellation of the active stage",
+    "admissionExceptionType": "ContractAdmissionException",
+    "kernelOutputDirectory": "src/main/java/scenario/kernel/generatedexecution"
+  },
+  "objects": [
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
+    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
+    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
+    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
+    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
+    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
+    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
+    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
+    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
+    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
+    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+  ]
+}

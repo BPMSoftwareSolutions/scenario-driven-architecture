@@ -46,3 +46,12 @@ test("python's execution telemetry closes for every shared execution fixture", (
   assert.equal(python.ran, true, python.reason);
   assert.equal(python.conforming, true, `pytest exited non-zero (exitCode=${python.exitCode})`);
 });
+
+test("java's execution telemetry closes for every shared execution fixture", () => {
+  assert.ok(fs.existsSync(OBSERVATION_PATH), "no observation recorded yet — run observes-execution-closure.js first");
+  const observation = JSON.parse(fs.readFileSync(OBSERVATION_PATH, "utf8"));
+  const java = observation.results.java;
+
+  assert.equal(java.ran, true, java.reason);
+  assert.equal(java.conforming, true, `Java conformance suite exited non-zero (exitCode=${java.exitCode})`);
+});

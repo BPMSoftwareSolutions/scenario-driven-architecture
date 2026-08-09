@@ -68,3 +68,19 @@ DATA → EVENT → DATA
 ```
 
 Language implementations honor this law. No runtime should mutate kernel semantics.
+
+## Supported Languages
+
+Kernel admission and consumer-platform closure are independently proven. The
+current admitted platform fact is:
+
+| Language | Kernel | Consumer Platform |
+| --- | --- | --- |
+| C# | ADMITTED | COMPLETE |
+| Java | ADMITTED | COMPLETE |
+| Node | ADMITTED | COMPLETE |
+| Python | ADMITTED | COMPLETE |
+
+The durable evidence lives in `artifacts/conformance/`; tests pin the active,
+admitted, and consumer-ready language sets so this table cannot drift into
+roadmap prose.

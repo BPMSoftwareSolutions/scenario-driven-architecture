@@ -4,7 +4,9 @@ Java implementation of the language-neutral Scenario Kernel.
 
 ## Status
 
-**DECLARED** — Scaffold in place, implementation pending after C#, Node, and Python conformance.
+**FULLY SUPPORTED** — the Java binding is active (`IMPLEMENTING` intent), the
+kernel earns computed `ADMITTED` status through the shared conformance harness,
+and the mandatory downstream-consumer mechanic profile resolves `COMPLETE`.
 
 ## Architecture
 
@@ -27,14 +29,20 @@ See **binding/scenario-kernel-java.binding.json** for binding manifest.
 
 ## Getting Started
 
-1. Set up pom.xml with Maven dependencies
-2. Implement core kernel interfaces
-3. Add adapters for JSON, schema validation, and in-memory resolution
-4. Run conformance tests against shared corpus
+The implementation requires Java 17 or newer. From the repository root:
+
+```text
+npm test
+npm run test:consumer-projection
+npm run report:conformance
+```
+
+The repository harness compiles Java with `javac --release 17` and runs the
+dependency-free Java conformance suite against all five shared fixtures.
 
 ## Important
 
 - Mirror C#, Node, and Python structure for semantic consistency
-- Generated types in `src/main/java/scenario/kernel/generated/`
+- Projected records and enums in `src/main/java/scenario/kernel/generated/`
 - Keep kernel core minimal
 - All conformance tests use shared corpus from `/conformance`
