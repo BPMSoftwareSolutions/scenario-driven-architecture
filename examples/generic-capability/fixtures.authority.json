@@ -1,0 +1,21 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "generic-happy-path",
+      "input": { "value": "initial" },
+      "portOutcomes": {
+        "generic-port-a": { "value": "scenario-a-outcome" },
+        "generic-port-b": { "value": "scenario-b-outcome" }
+      },
+      "projectionOutputs": {
+        "binding-a": { "value": "scenario-b-input" }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "scenario-b",
+        "scenarioSequence": ["scenario-a", "scenario-b"]
+      }
+    }
+  ]
+}

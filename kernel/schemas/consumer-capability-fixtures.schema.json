@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/consumer-capability-fixtures.v1.schema.json",
+  "title": "Consumer Capability Fixture Authority",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixtureType", "fixtures"],
+  "properties": {
+    "fixtureType": { "const": "consumer-capability-fixtures.v1" },
+    "fixtures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fixtureId", "input", "portOutcomes", "expected"],
+        "properties": {
+          "fixtureId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "input": {},
+          "portOutcomes": { "type": "object", "minProperties": 1, "additionalProperties": true },
+          "projectionOutputs": { "type": "object", "additionalProperties": true },
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["disposition", "terminalScenarioId", "scenarioSequence"],
+            "properties": {
+              "disposition": { "type": "string", "enum": ["completed", "terminated", "rejected", "failed"] },
+              "terminalScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+              "scenarioSequence": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

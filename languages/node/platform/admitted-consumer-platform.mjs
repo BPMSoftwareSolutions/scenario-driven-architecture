@@ -1,0 +1,289 @@
+import fs from "node:fs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+function readJson(url) {
+  return JSON.parse(fs.readFileSync(url, "utf8"));
+}
+
+function loadApplication(baseUrl, bindingRef) {
+  const bindingUrl = new URL(bindingRef, baseUrl);
+  const binding = readJson(bindingUrl);
+  const read = (ref) => readJson(new URL(ref, bindingUrl));
+  return {
+    binding,
+    capability: read(binding.capability),
+    query: read(binding.query),
+    fixtures: read(binding.fixtures),
+    mechanicalSterility: read(binding.mechanicalSterility)
+  };
+}
+
+function finding(code, context = {}) {
+  return { code, context };
+}
+
+const closureChecks = {
+  "feature-to-scenario": ({ capability }) => capability.scenarios.flatMap((scenario) =>
+    scenario.gherkin ? [] : [finding("FEATURE_SCENARIO_GAP", { scenarioId: scenario.scenarioId })]),
+
+  "scenario-to-contract": ({ capability }) => capability.scenarios.flatMap((scenario) => [
+    ...(!scenario.input?.contract?.contractId ? [finding("MISSING_INPUT_CONTRACT", { scenarioId: scenario.scenarioId })] : []),
+    ...(!scenario.outcome?.contract?.contractId ? [finding("MISSING_OUTCOME_CONTRACT", { scenarioId: scenario.scenarioId })] : [])
+  ]),
+
+  "scenario-to-event-authority": ({ capability, query }) => capability.scenarios.flatMap((scenario) => {
+    const authority = query.authorityGraph.executionAuthorities.find((item) => item.id === scenario.event.executionAuthorityId);
+    if (!authority) return [finding("MISSING_EXECUTION_AUTHORITY", { scenarioId: scenario.scenarioId })];
+    return authority.owningScenarioId === scenario.scenarioId
+      ? []
+      : [finding("EXECUTION_AUTHORITY_OWNERSHIP_MISMATCH", { scenarioId: scenario.scenarioId })];
+  }),
+
+  "outcome-to-transition": ({ capability }) => capability.scenarios.flatMap((scenario) => {
+    const outgoing = capability.transitions.filter((transition) => transition.from.scenarioId === scenario.scenarioId);
+    if (!scenario.outcome.terminal && outgoing.length === 0) return [finding("OPEN_BEHAVIORAL_PATH", { scenarioId: scenario.scenarioId })];
+    if (scenario.outcome.terminal && outgoing.length > 0) return [finding("TERMINAL_SCENARIO_HAS_TRANSITION", { scenarioId: scenario.scenarioId })];
+    return [];
+  }),
+
+  "transition-to-next-input": ({ capability }) => capability.transitions.flatMap((transition) => {
+    const from = capability.scenarios.find((scenario) => scenario.scenarioId === transition.from.scenarioId);
+    const to = capability.scenarios.find((scenario) => scenario.scenarioId === transition.to.scenarioId);
+    if (!from || !to) return [finding("MISSING_TRANSITION_SCENARIO", { transitionId: transition.transitionId })];
+    const conforming = from.outcome.outcomeId === transition.from.outcomeId &&
+      from.outcome.contract.contractId === transition.from.contractId &&
+      to.input.inputId === transition.to.inputId &&
+      to.input.contract.contractId === transition.to.contractId;
+    return conforming ? [] : [finding("TRANSITION_ENDPOINT_MISMATCH", { transitionId: transition.transitionId })];
+  }),
+
+  "scenario-to-interface": ({ capability, query }) => {
+    const authority = query.authorityGraph.interfaceAuthority;
+    const admitted = new Set(query.authorityGraph.admittedPlatformCapabilities.map((item) => item.capabilityId));
+    const findings = authority.interfaces.flatMap((binding) =>
+      capability.scenarios.some((scenario) => scenario.scenarioId === binding.rootScenarioId) && admitted.has(binding.platformCapabilityId)
+        ? []
+        : [finding("INTERFACE_CLOSURE_GAP", { interfaceId: binding.interfaceId })]);
+    for (const scenario of capability.scenarios) {
+      const execution = query.authorityGraph.executionAuthorities.find((item) => item.id === scenario.event.executionAuthorityId);
+      for (const operation of execution?.operations || []) {
+        if (operation.kind === "invoke-port" && !authority.portBindings.some((binding) =>
+          binding.portId === operation.portId && admitted.has(binding.platformCapabilityId))) {
+          findings.push(finding("MISSING_SDA_PLATFORM_CAPABILITY", { portId: operation.portId }));
+        }
+      }
+    }
+    return findings;
+  },
+
+  "execution-to-telemetry": ({ capability, query }) => capability.scenarios.flatMap((scenario) =>
+    query.expectedTelemetry.scenarios.some((trace) => trace.scenarioId === scenario.scenarioId && trace.steps.length > 0)
+      ? []
+      : [finding("MISSING_EXPECTED_TELEMETRY", { scenarioId: scenario.scenarioId })]),
+
+  "scenario-to-projection": ({ capability, query }) => capability.transitions.flatMap((transition) => {
+    if (transition.from.contractId === transition.to.contractId) return [];
+    const projection = query.authorityGraph.projectionAuthorities.find((item) => item.id === transition.bindingAuthorityId);
+    return projection && projection.inputContract.contractId === transition.from.contractId &&
+      projection.outputContract.contractId === transition.to.contractId
+      ? []
+      : [finding("MISSING_OR_INCOMPATIBLE_PROJECTION", { transitionId: transition.transitionId })];
+  }),
+
+  "expected-to-observed-execution": ({ query, observedExecution }) => {
+    const observations = observedExecution?.observations || [];
+    const executions = observedExecution?.executions || [];
+    if (observations.length === 0 || executions.length === 0) return [finding("EXECUTION_NOT_OBSERVED")];
+    const findings = [];
+    const expectedByScenario = new Map(query.expectedTelemetry.scenarios.map((trace) => [trace.scenarioId, trace]));
+    for (const execution of executions) {
+      const expected = expectedByScenario.get(execution.scenarioId);
+      if (!expected) {
+        findings.push(finding("UNAUTHORIZED_EXECUTION", { executionId: execution.executionId }));
+        continue;
+      }
+      const actual = observations.filter((observation) => observation.executionId === execution.executionId);
+      const actualSteps = actual.map((observation) => observation.stepId);
+      if (actualSteps.join("|") !== expected.steps.join("|")) {
+        findings.push(finding("EXECUTION_LINEAGE_GAP", {
+          executionId: execution.executionId,
+          expectedSteps: expected.steps,
+          observedSteps: actualSteps
+        }));
+      }
+      if (actual.some((observation) => observation.rootExecutionId !== execution.rootExecutionId ||
+        observation.parentExecutionId !== execution.parentExecutionId || observation.scenarioId !== execution.scenarioId)) {
+        findings.push(finding("TELEMETRY_LINEAGE_MISMATCH", { executionId: execution.executionId }));
+      }
+    }
+    const explained = new Set(executions.map((execution) => execution.executionId));
+    for (const observation of observations) {
+      if (!explained.has(observation.executionId)) findings.push(finding("UNEXPLAINED_TELEMETRY", { executionId: observation.executionId }));
+    }
+    return findings;
+  },
+
+  "root-to-terminal-behavior": ({ capability }) => {
+    const reached = new Set();
+    const pending = [capability.rootScenarioId];
+    while (pending.length > 0) {
+      const scenarioId = pending.shift();
+      if (reached.has(scenarioId)) continue;
+      reached.add(scenarioId);
+      for (const transition of capability.transitions.filter((item) => item.from.scenarioId === scenarioId)) pending.push(transition.to.scenarioId);
+    }
+    const terminals = capability.scenarios.filter((scenario) => scenario.outcome.terminal);
+    return reached.size === capability.scenarios.length && terminals.length > 0 && terminals.every((scenario) => reached.has(scenario.scenarioId))
+      ? []
+      : [finding("BEHAVIORAL_CLOSURE_GAP", { reachedScenarioIds: [...reached] })];
+  },
+
+  "consumer-executable-origin": ({ query, mechanicalSterility }) => {
+    if (query.executableOrigin.disposition !== "PROJECTED_ONLY") {
+      return [finding("UNAUTHORIZED_CONSUMER_EXECUTABLE", { files: query.executableOrigin.unauthorizedFiles })];
+    }
+    return mechanicalSterility.disposition === "PURE_PROJECTION_CONFORMS"
+      ? []
+      : [finding("PROJECTED_EXECUTION_MECHANIC_VIOLATION", { violations: mechanicalSterility.violations })];
+  }
+};
+
+function evaluateConformance(application, observedExecution = null) {
+  const context = { ...application, observedExecution };
+  const closures = Object.fromEntries(application.query.requiredClosures.map((closureId) => {
+    const check = closureChecks[closureId];
+    const findings = check ? check(context) : [finding("PROJECTION_CLOSURE_INCOMPLETE", { closureId })];
+    return [closureId, { closureId, disposition: findings.length === 0 ? "PASS" : "FAIL", findings }];
+  }));
+  const findings = Object.values(closures).flatMap((closure) => closure.findings);
+  return {
+    queryId: application.query.queryId,
+    capabilityId: application.capability.capabilityId,
+    closures,
+    executableOrigin: application.query.executableOrigin.disposition,
+    admissionDisposition: findings.length === 0 ? "ADMITTED" : "REJECTED",
+    findings
+  };
+}
+
+function createPlatformBindings(query) {
+  const authority = query.authorityGraph.interfaceAuthority;
+  const ports = Object.fromEntries(authority.portBindings.map((binding) => {
+    if (binding.platformCapabilityId !== "sda-declarative-value-port.v1") {
+      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
+    }
+    return [binding.portId, async () => binding.configuration.outcome];
+  }));
+  const projections = Object.fromEntries(authority.projectionBindings.map((binding) => {
+    if (binding.platformCapabilityId !== "sda-declarative-state-projection.v1") {
+      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
+    }
+    return [binding.projectionId, async () => binding.configuration.output];
+  }));
+  if (authority.contractValidatorCapabilityId !== "sda-fixture-contract-validator.v1") {
+    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${authority.contractValidatorCapabilityId}'`);
+  }
+  return { ports, projections, contractValidator: async (_contract, value) => value };
+}
+
+async function execute(application, input, options = {}) {
+  const { capability, query } = application;
+  const adapters = createPlatformBindings(query);
+  const stepIds = query.expectedTelemetry.scenarios[0].steps;
+  const observations = [];
+  const executions = [];
+  const rootExecutionId = options.rootExecutionId || `${capability.capabilityId}.execution`;
+  let scenarioId = capability.rootScenarioId;
+  let admittedInput = input;
+  let parentExecutionId = null;
+  const visited = new Set();
+
+  while (scenarioId) {
+    if (visited.has(scenarioId)) throw new Error(`Consumer execution cycle reached '${scenarioId}'.`);
+    visited.add(scenarioId);
+    const scenario = capability.scenarios.find((item) => item.scenarioId === scenarioId);
+    if (!scenario) throw new Error(`Unknown projected scenario '${scenarioId}'.`);
+    const executionId = parentExecutionId === null ? rootExecutionId : `${rootExecutionId}.${scenarioId}`;
+    const observe = (stepId, sequence, status = "observed") => observations.push({
+      observationType: "scenario-execution-observation.v1",
+      executionId,
+      rootExecutionId,
+      parentExecutionId,
+      scenarioId,
+      stepId,
+      sequence,
+      status,
+      observedAt: new Date().toISOString()
+    });
+
+    admittedInput = await adapters.contractValidator(scenario.input.contract, admittedInput);
+    observe(stepIds[0], 0);
+    const authority = query.authorityGraph.executionAuthorities.find((item) => item.id === scenario.event.executionAuthorityId);
+    if (!authority) throw new Error(`MISSING_EXECUTION_AUTHORITY: '${scenario.event.executionAuthorityId}'`);
+    observe(stepIds[1], 1);
+    let producedOutcome = admittedInput;
+    try {
+      for (const operation of authority.operations) {
+        if (operation.kind !== "invoke-port") throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${operation.kind}'`);
+        producedOutcome = await adapters.ports[operation.portId](producedOutcome);
+      }
+      observe(stepIds[2], 2);
+    } catch (error) {
+      observe(stepIds[2], 2, "execution-failed");
+      executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "failed", outcome: null });
+      return { disposition: "failed", outcome: null, executions, observations, errorCode: error.message };
+    }
+    const admittedOutcome = await adapters.contractValidator(scenario.outcome.contract, producedOutcome);
+    observe(stepIds[3], 3);
+    const transition = capability.transitions.find((item) => item.from.scenarioId === scenarioId) || null;
+    const disposition = scenario.outcome.terminal ? "terminated" : "completed";
+    observe(stepIds[4], 4);
+    executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition, outcome: admittedOutcome });
+    if (!transition) return { disposition, outcome: admittedOutcome, executions, observations };
+    admittedInput = transition.from.contractId === transition.to.contractId
+      ? admittedOutcome
+      : await adapters.projections[transition.bindingAuthorityId](admittedOutcome);
+    parentExecutionId = executionId;
+    scenarioId = transition.to.scenarioId;
+  }
+}
+
+function bind(baseUrl, bindingRef) {
+  const application = loadApplication(baseUrl, bindingRef);
+  return (input, options) => execute(application, input, options);
+}
+
+bind.conformance = (baseUrl, bindingRef) => {
+  const application = loadApplication(baseUrl, bindingRef);
+  return (observedExecution) => evaluateConformance(application, observedExecution);
+};
+
+bind.cli = async (baseUrl, bindingRef) => {
+  const application = loadApplication(baseUrl, bindingRef);
+  const encodedInput = process.argv[2];
+  if (!encodedInput) throw new Error("Expected one JSON-encoded canonical input argument.");
+  const result = await execute(application, JSON.parse(encodedInput));
+  process.stdout.write(JSON.stringify(result) + "\n");
+};
+
+bind.tests = (baseUrl, bindingRef) => {
+  const application = loadApplication(baseUrl, bindingRef);
+  test("projected conformance requires observed execution", () => {
+    const result = evaluateConformance(application);
+    assert.equal(result.admissionDisposition, "REJECTED");
+    assert.ok(result.findings.some((item) => item.code === "EXECUTION_NOT_OBSERVED"));
+  });
+  for (const fixture of application.fixtures.fixtures) {
+    test(`projected consumer circuit: ${fixture.fixtureId}`, async () => {
+      const result = await execute(application, fixture.input);
+      assert.equal(result.disposition, fixture.expected.disposition);
+      assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
+      const conformance = evaluateConformance(application, result);
+      assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
+      assert.equal(conformance.executableOrigin, "PROJECTED_ONLY");
+    });
+  }
+};
+
+export default bind;

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { projectConsumerCapability } = require("../projects-consumer-capability");
+const { projectConsumerCapability, assertPlatformBindings } = require("../projects-consumer-capability");
 const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
 
 const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
@@ -36,6 +36,50 @@ test("the generic example capability's projected artifacts validate (acceptance:
   assert.strictEqual(result.scenarios.length, 2);
   assert.strictEqual(result.transitions.length, 1);
   assert.ok(result.capability.capabilityId);
+  assert.strictEqual(result.query.requiredClosures.length, 11);
+  assert.strictEqual(result.expectedTelemetry.scenarios.length, 2);
+  for (const relativePath of [
+    "query/conformance-query.json",
+    "telemetry/expected-trace.json",
+    "node/conformance-query.generated.mjs",
+    "node/capability-runtime.generated.mjs",
+    "node/generic-cli.generated.mjs",
+    "application-binding.json",
+    "projection-conformance.json",
+    "projection-manifest.json",
+    "node/capability.projected.test.mjs"
+  ]) {
+    assert.ok(fs.existsSync(path.join(PROJECTED_DIR, relativePath)), `missing projected artifact: ${relativePath}`);
+  }
+});
+
+test("the consumer workspace contains authority but no handwritten executable mechanics", () => {
+  const handwrittenRuntime = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.name === "projected") continue;
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(?:js|mjs|cjs|ts|cs|py|java)$/.test(entry.name)) handwrittenRuntime.push(full);
+    }
+  };
+  walk(WORKSPACE_ROOT);
+  assert.deepEqual(handwrittenRuntime, []);
+});
+
+test("an unknown physical binding is rejected as a missing SDA platform capability", () => {
+  assert.throws(
+    () => assertPlatformBindings(
+      {
+        contractValidatorCapabilityId: "unknown-validator",
+        interfaces: [],
+        portBindings: [],
+        projectionBindings: []
+      },
+      { capabilities: [] }
+    ),
+    /MISSING_SDA_PLATFORM_CAPABILITY/
+  );
 });
 
 test("acceptance criterion: delete all projected artifacts, rerun, reconstruct identically", () => {

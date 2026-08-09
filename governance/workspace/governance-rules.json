@@ -126,6 +126,27 @@
       "description": "A scenario execution's observation trace must account for every canonical step up to and including the step where the run stopped, in canonical order, with no duplicated, skipped, or reordered step — the exact-order-prefix-plus-lineage check every language's ExecutionVectorFixtureTests/execution-vector.test.ts/test_execution_vector.py asserts inline against its real kernel and the shared corpus, and that tools/conformance/observes-execution-closure.js separately re-proves with full per-fixture, per-step diagnostics via tools/conformance/validates-execution-closure.js. A trace that fails this check reports EXECUTION_LINEAGE_GAP (or a sibling defect code) and is not conforming. Wired into the main admission gate as its own obligation (tools/conformance/evaluates-admission.js, id \"execution-closure\") — a BLOCKED admission disposition means execution closure has never been optional for an admitted language.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K014",
+      "name": "Consumer projection completeness",
+      "description": "A downstream consumer must be able to move from canonical intent and semantic authority to an executable, observable, testable capability without manually authoring application execution code.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K015",
+      "name": "No handwritten consumer mechanics",
+      "description": "Consumer conformance queries, telemetry wiring, scenario graph execution, transition evaluation, runtime orchestration, and acceptance tests are projected from canonical authority. If handwritten executable mechanics are required to make a downstream capability runnable, consumer support for that capability is incomplete.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K016",
+      "name": "Projected consumer mechanical sterility",
+      "description": "Projected consumer source is an embodiment seam only. Branching, iteration, exception policy, throwing, object construction, serialization, normalization, validation, fallback, retry, state mutation, and meaning hidden in text are forbidden. Every such mechanic must be authority-backed and executed by an admitted generic SDA platform capability. Any nonzero projected mechanic count yields PROJECTED_EXECUTION_MECHANIC_VIOLATION and rejects consumer admission.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

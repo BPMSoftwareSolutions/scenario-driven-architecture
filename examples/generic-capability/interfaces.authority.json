@@ -1,0 +1,31 @@
+{
+  "interfaceAuthorityType": "consumer-interface-authority.v1",
+  "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+  "interfaces": [
+    {
+      "interfaceId": "generic-cli",
+      "kind": "cli",
+      "rootScenarioId": "scenario-a",
+      "platformCapabilityId": "sda-json-cli.v1"
+    }
+  ],
+  "portBindings": [
+    {
+      "portId": "generic-port-a",
+      "platformCapabilityId": "sda-declarative-value-port.v1",
+      "configuration": { "outcome": { "value": "scenario-a-outcome" } }
+    },
+    {
+      "portId": "generic-port-b",
+      "platformCapabilityId": "sda-declarative-value-port.v1",
+      "configuration": { "outcome": { "value": "scenario-b-outcome" } }
+    }
+  ],
+  "projectionBindings": [
+    {
+      "projectionId": "binding-a",
+      "platformCapabilityId": "sda-declarative-state-projection.v1",
+      "configuration": { "output": { "value": "scenario-b-input" } }
+    }
+  ]
+}

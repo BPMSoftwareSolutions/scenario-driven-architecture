@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/sda-platform-capability-catalog.v1.schema.json",
+  "title": "Admitted SDA Platform Capability Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogType", "capabilities"],
+  "properties": {
+    "catalogType": { "const": "sda-platform-capability-catalog.v1" },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId", "kind", "status", "projectionTarget", "implementationRef", "conformanceRef"],
+        "properties": {
+          "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "kind": { "type": "string", "enum": ["interface-delivery", "event-port", "state-projection", "contract-validator"] },
+          "status": { "const": "ADMITTED" },
+          "projectionTarget": { "const": "node" },
+          "implementationRef": { "type": "string", "minLength": 1 },
+          "conformanceRef": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

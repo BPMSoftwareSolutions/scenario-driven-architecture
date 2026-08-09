@@ -1,0 +1,37 @@
+{
+  "catalogType": "sda-platform-capability-catalog.v1",
+  "capabilities": [
+    {
+      "capabilityId": "sda-json-cli.v1",
+      "kind": "interface-delivery",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-declarative-value-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-declarative-state-projection.v1",
+      "kind": "state-projection",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-fixture-contract-validator.v1",
+      "kind": "contract-validator",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/consumer-interface-authority.v1.schema.json",
+  "title": "Consumer Interface and Platform Binding Authority",
+  "description": "Declarative interface and adapter bindings. Every physical mechanism resolves to an admitted SDA platform capability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["interfaceAuthorityType", "contractValidatorCapabilityId", "interfaces", "portBindings", "projectionBindings"],
+  "properties": {
+    "interfaceAuthorityType": { "const": "consumer-interface-authority.v1" },
+    "contractValidatorCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "interfaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["interfaceId", "kind", "rootScenarioId", "platformCapabilityId"],
+        "properties": {
+          "interfaceId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "kind": { "type": "string", "enum": ["cli", "api", "mcp", "agent", "sdk", "ui"] },
+          "rootScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    },
+    "portBindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["portId", "platformCapabilityId", "configuration"],
+        "properties": {
+          "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "configuration": {}
+        }
+      }
+    },
+    "projectionBindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["projectionId", "platformCapabilityId", "configuration"],
+        "properties": {
+          "projectionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "configuration": {}
+        }
+      }
+    }
+  }
+}

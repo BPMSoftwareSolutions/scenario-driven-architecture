@@ -10,6 +10,10 @@
     "authority": "consumer-workspace",
     "conformancePolicy": "all-closures-must-conform"
   },
+  "conformanceQuery": "../../kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json",
+  "telemetryAuthority": "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json",
+  "platformCapabilityCatalog": "../../kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json",
+  "projectionTargets": ["node"],
   "capabilities": [
     {
       "featureId": "generic-capability.feature",
@@ -17,7 +21,9 @@
       "capability": "capability.authority.json",
       "semanticGraph": "semantic-graph.authority.json",
       "executionAuthorities": "execution-authorities.authority.json",
-      "projectionAuthorities": "projection-authorities.authority.json"
+      "projectionAuthorities": "projection-authorities.authority.json",
+      "interfaces": "interfaces.authority.json",
+      "fixtures": "fixtures.authority.json"
     }
   ]
 }

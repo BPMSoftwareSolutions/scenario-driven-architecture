@@ -2,102 +2,241 @@
 "use strict";
 
 /**
- * Orchestrates the first consumer-projection milestone end to end:
+ * Consumer capability compiler.
  *
- *   annotated Gherkin (.feature)
- *   + semantic graph authority (semantic-graph.authority.json)
- *   + capability authority (capability.authority.json)
- *         -> project-scenarios
- *         -> project-transitions
- *         -> compose-capability
- *         -> validate against the kernel's own schema family
- *         -> write projected/ artifacts
- *
- * Every projected artifact is validated against the EXACT SAME
- * kernel/schemas/*.schema.json files every language embodiment is
- * proven against — there is no separate "consumer" schema family. A
- * downstream consumer's projected Scenario is held to the identical
- * canonical authority as the kernel's own specification instance.
- *
- * A consumer workspace root is any directory containing capability.feature,
- * semantic-graph.authority.json, and capability.authority.json. This
- * first slice takes that root directly as a CLI argument rather than
- * requiring a formal consumer manifest — the manifest/obligation model
- * is explicitly future scope, not built here.
+ * The consumer authors only Gherkin and semantic authority. This compiler
+ * projects structural contracts, a conformance query, expected telemetry,
+ * executable Node runtime mechanics, and acceptance tests. Everything under
+ * the consumer's projected/ directory is disposable and reproducible.
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 const { validate } = require("../conformance/validates-schema-instance");
+const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 const { projectScenariosFromGherkin } = require("./projects-scenarios-from-gherkin");
 const { projectTransitionsFromSemanticGraph } = require("./projects-transitions-from-semantic-graph");
 const { composeCapability } = require("./composes-capability");
+const { projectExpectedTelemetry } = require("./projects-expected-telemetry");
+const { projectConsumerQuery } = require("./projects-consumer-query");
+const {
+  renderQuery,
+  renderRuntime,
+  renderCli,
+  renderProjectedTest
+} = require("./projects-node-consumer-application");
+const { validateProjectedMechanicalSterility } = require("./validates-projected-mechanical-sterility");
+
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
 
 function validateOrThrow(instance, schemaFile, label) {
   const { valid, errors } = validate(instance, schemaFile);
-  if (!valid) {
-    throw new Error(`${label} failed validation against ${schemaFile}:\n${JSON.stringify(errors, null, 2)}`);
+  if (!valid) throw new Error(`${label} failed validation against ${schemaFile}:\n${JSON.stringify(errors, null, 2)}`);
+}
+
+function resolveAuthority(workspaceRoot, relativePath, label) {
+  const resolved = path.resolve(workspaceRoot, relativePath);
+  if (!fs.existsSync(resolved)) throw new Error(`Missing ${label}: ${resolved}`);
+  return resolved;
+}
+
+function writeJson(filePath, value) {
+  fs.writeFileSync(filePath, JSON.stringify(value, null, 2) + "\n", "utf8");
+}
+
+function writeProjectionManifest(outDir, authorityRefs, admittedPlatformCapabilities) {
+  const files = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else {
+        const content = fs.readFileSync(full);
+        files.push({
+          path: path.relative(outDir, full).replaceAll("\\", "/"),
+          executableOrigin: "PROJECTED",
+          sha256: crypto.createHash("sha256").update(content).digest("hex")
+        });
+      }
+    }
+  };
+  walk(outDir);
+  files.sort((left, right) => left.path.localeCompare(right.path));
+  writeJson(path.join(outDir, "projection-manifest.json"), {
+    projectionManifestType: "consumer-capability-projection-manifest.v1",
+    generator: "scenario-driven-architecture/tools/consumer-projection",
+    authorityRefs,
+    admittedPlatformCapabilities: admittedPlatformCapabilities.map((capability) => capability.capabilityId),
+    files
+  });
+}
+
+function observeConsumerExecutableOrigin(workspaceRoot) {
+  const unauthorizedFiles = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.name === "projected") continue;
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(?:js|mjs|cjs|ts|tsx|cs|py|java|sh|ps1)$/.test(entry.name)) {
+        unauthorizedFiles.push(path.relative(workspaceRoot, full).replaceAll("\\", "/"));
+      }
+    }
+  };
+  walk(workspaceRoot);
+  return {
+    originType: "consumer-executable-origin.v1",
+    disposition: unauthorizedFiles.length === 0 ? "PROJECTED_ONLY" : "REJECTED",
+    unauthorizedFiles
+  };
+}
+
+function assertPlatformBindings(interfaceAuthority, platformCapabilityCatalog) {
+  const admitted = new Map(platformCapabilityCatalog.capabilities.map((capability) => [capability.capabilityId, capability]));
+  const requirements = [
+    [interfaceAuthority.contractValidatorCapabilityId, "contract-validator"],
+    ...interfaceAuthority.interfaces.map((binding) => [binding.platformCapabilityId, "interface-delivery"]),
+    ...interfaceAuthority.portBindings.map((binding) => [binding.platformCapabilityId, "event-port"]),
+    ...interfaceAuthority.projectionBindings.map((binding) => [binding.platformCapabilityId, "state-projection"])
+  ];
+  for (const [capabilityId, expectedKind] of requirements) {
+    const capability = admitted.get(capabilityId);
+    if (!capability || capability.status !== "ADMITTED" || capability.kind !== expectedKind) {
+      throw new Error(
+        `MISSING_SDA_PLATFORM_CAPABILITY: '${capabilityId}' must resolve to an ADMITTED '${expectedKind}' platform capability.`
+      );
+    }
   }
 }
 
 function projectConsumerCapability(workspaceRoot) {
-  const featurePath = path.join(workspaceRoot, "capability.feature");
-  const semanticGraphPath = path.join(workspaceRoot, "semantic-graph.authority.json");
-  const capabilityAuthorityPath = path.join(workspaceRoot, "capability.authority.json");
-
-  for (const [label, p] of [
-    ["capability.feature", featurePath],
-    ["semantic-graph.authority.json", semanticGraphPath],
-    ["capability.authority.json", capabilityAuthorityPath]
-  ]) {
-    if (!fs.existsSync(p)) throw new Error(`Missing required consumer authority file: ${label} (expected at ${p})`);
+  const root = path.resolve(workspaceRoot);
+  const workspaceAuthority = readJson(resolveAuthority(root, "consumer-workspace.authority.json", "consumer workspace authority"));
+  if (workspaceAuthority.capabilities.length !== 1) {
+    throw new Error("This compiler invocation requires exactly one capability declaration per consumer workspace root.");
   }
+  const declaration = workspaceAuthority.capabilities[0];
+  const featureSource = fs.readFileSync(resolveAuthority(root, declaration.feature, "feature authority"), "utf8");
+  const semanticGraph = readJson(resolveAuthority(root, declaration.semanticGraph, "semantic graph authority"));
+  const capabilityAuthority = readJson(resolveAuthority(root, declaration.capability, "capability authority"));
+  const executionAuthorities = readJson(resolveAuthority(root, declaration.executionAuthorities, "execution authority"));
+  const projectionAuthorities = readJson(resolveAuthority(root, declaration.projectionAuthorities, "projection authority"));
+  const interfaceAuthority = readJson(resolveAuthority(root, declaration.interfaces, "interface authority"));
+  const fixtures = readJson(resolveAuthority(root, declaration.fixtures, "fixture authority"));
+  const queryAuthority = readJson(resolveAuthority(root, workspaceAuthority.conformanceQuery, "conformance query authority"));
+  const telemetryAuthority = readJson(resolveAuthority(root, workspaceAuthority.telemetryAuthority, "telemetry authority"));
+  const platformCapabilityCatalog = readJson(
+    resolveAuthority(root, workspaceAuthority.platformCapabilityCatalog, "SDA platform capability catalog")
+  );
+  const executionVector = readJson(path.join(REPO_ROOT, "kernel", "contracts", "execution", "scenario-kernel-execution-vector.json"));
 
-  // project-scenarios
-  const featureSource = fs.readFileSync(featurePath, "utf8");
+  validateOrThrow(workspaceAuthority, "consumer-workspace-authority.schema.json", "Consumer workspace authority");
+  validateOrThrow(executionAuthorities, "consumer-execution-authorities.schema.json", "Execution authorities");
+  validateOrThrow(projectionAuthorities, "consumer-projection-authorities.schema.json", "Projection authorities");
+  validateOrThrow(interfaceAuthority, "consumer-interface-authority.schema.json", "Interface authority");
+  validateOrThrow(platformCapabilityCatalog, "sda-platform-capability-catalog.schema.json", "SDA platform capability catalog");
+  validateOrThrow(fixtures, "consumer-capability-fixtures.schema.json", "Consumer fixture authority");
+  validateOrThrow(queryAuthority, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
+  validateOrThrow(telemetryAuthority, "consumer-telemetry-authority.schema.json", "Telemetry authority");
+  assertPlatformBindings(interfaceAuthority, platformCapabilityCatalog);
+
   const scenarios = projectScenariosFromGherkin(featureSource);
-  for (const scenario of scenarios) {
-    validateOrThrow(scenario, "scenario.schema.json", `Scenario "${scenario.scenarioId}"`);
-  }
-  const scenariosById = Object.fromEntries(scenarios.map((s) => [s.scenarioId, s]));
-
-  // project-transitions
-  const semanticGraph = JSON.parse(fs.readFileSync(semanticGraphPath, "utf8"));
+  for (const scenario of scenarios) validateOrThrow(scenario, "scenario.schema.json", `Scenario '${scenario.scenarioId}'`);
+  const scenariosById = Object.fromEntries(scenarios.map((scenario) => [scenario.scenarioId, scenario]));
   const transitions = projectTransitionsFromSemanticGraph(semanticGraph, scenariosById);
-  for (const transition of transitions) {
-    validateOrThrow(transition, "scenario-transition.schema.json", `Transition "${transition.transitionId}"`);
-  }
-
-  // compose-capability
-  const capabilityAuthority = JSON.parse(fs.readFileSync(capabilityAuthorityPath, "utf8"));
+  for (const transition of transitions) validateOrThrow(transition, "scenario-transition.schema.json", `Transition '${transition.transitionId}'`);
   const capability = composeCapability(capabilityAuthority, scenarios, transitions);
-  validateOrThrow(capability, "capability.schema.json", `Capability "${capability.capabilityId}"`);
+  validateOrThrow(capability, "capability.schema.json", `Capability '${capability.capabilityId}'`);
 
-  // write projected/ artifacts
-  const outDir = path.join(workspaceRoot, "projected");
+  const expectedTelemetry = projectExpectedTelemetry(telemetryAuthority, executionVector, capability);
+  const executableOrigin = observeConsumerExecutableOrigin(root);
+  const query = projectConsumerQuery(
+    queryAuthority,
+    capability,
+    executionAuthorities,
+    projectionAuthorities,
+    interfaceAuthority,
+    platformCapabilityCatalog,
+    expectedTelemetry,
+    executableOrigin
+  );
+
+  const outDir = path.join(root, "projected");
   const scenariosDir = path.join(outDir, "scenarios");
   const transitionsDir = path.join(outDir, "transitions");
+  const queryDir = path.join(outDir, "query");
+  const telemetryDir = path.join(outDir, "telemetry");
+  const fixturesDir = path.join(outDir, "fixtures");
+  const nodeDir = path.join(outDir, "node");
   fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(scenariosDir, { recursive: true });
-  fs.mkdirSync(transitionsDir, { recursive: true });
+  for (const directory of [scenariosDir, transitionsDir, queryDir, telemetryDir, fixturesDir, nodeDir]) {
+    fs.mkdirSync(directory, { recursive: true });
+  }
 
-  for (const scenario of scenarios) {
-    fs.writeFileSync(
-      path.join(scenariosDir, `${scenario.scenarioId}.json`),
-      JSON.stringify(scenario, null, 2) + "\n",
-      "utf8"
+  for (const scenario of scenarios) writeJson(path.join(scenariosDir, `${scenario.scenarioId}.json`), scenario);
+  for (const transition of transitions) writeJson(path.join(transitionsDir, `${transition.transitionId}.json`), transition);
+  writeJson(path.join(outDir, "capability.json"), capability);
+  writeJson(path.join(queryDir, "conformance-query.json"), query);
+  writeJson(path.join(telemetryDir, "expected-trace.json"), expectedTelemetry);
+  writeJson(path.join(fixturesDir, "fixtures.json"), fixtures);
+  writeJson(path.join(outDir, "application-binding.json"), {
+    bindingType: "projected-consumer-application-binding.v1",
+    capability: "capability.json",
+    query: "query/conformance-query.json",
+    fixtures: "fixtures/fixtures.json",
+    mechanicalSterility: "projection-conformance.json"
+  });
+
+  fs.writeFileSync(path.join(nodeDir, "conformance-query.generated.mjs"), renderQuery(), "utf8");
+  fs.writeFileSync(path.join(nodeDir, "capability-runtime.generated.mjs"), renderRuntime(), "utf8");
+  for (const interfaceBinding of interfaceAuthority.interfaces) {
+    if (interfaceBinding.kind === "cli") {
+      fs.writeFileSync(
+        path.join(nodeDir, `${interfaceBinding.interfaceId}.generated.mjs`),
+        renderCli(),
+        "utf8"
+      );
+    }
+  }
+  fs.writeFileSync(
+    path.join(nodeDir, "capability.projected.test.mjs"),
+    renderProjectedTest(),
+    "utf8"
+  );
+
+  const mechanicalSterility = validateProjectedMechanicalSterility(outDir);
+  validateOrThrow(
+    mechanicalSterility,
+    "projected-artifact-mechanical-sterility.schema.json",
+    "Projected artifact mechanical sterility"
+  );
+  writeJson(path.join(outDir, "projection-conformance.json"), mechanicalSterility);
+  if (mechanicalSterility.disposition !== "PURE_PROJECTION_CONFORMS") {
+    throw new Error(
+      `PROJECTED_EXECUTION_MECHANIC_VIOLATION: ${JSON.stringify(mechanicalSterility.violations)}`
     );
   }
-  for (const transition of transitions) {
-    fs.writeFileSync(
-      path.join(transitionsDir, `${transition.transitionId}.json`),
-      JSON.stringify(transition, null, 2) + "\n",
-      "utf8"
-    );
-  }
-  fs.writeFileSync(path.join(outDir, "capability.json"), JSON.stringify(capability, null, 2) + "\n", "utf8");
 
-  return { scenarios, transitions, capability, outDir };
+  writeProjectionManifest(
+    outDir,
+    [
+      declaration.feature,
+      declaration.capability,
+      declaration.semanticGraph,
+      declaration.executionAuthorities,
+      declaration.projectionAuthorities,
+      declaration.interfaces,
+      declaration.fixtures,
+      workspaceAuthority.conformanceQuery,
+      workspaceAuthority.telemetryAuthority
+    ],
+    platformCapabilityCatalog.capabilities
+  );
+
+  return { scenarios, transitions, capability, query, expectedTelemetry, outDir };
 }
 
 if (require.main === module) {
@@ -107,15 +246,16 @@ if (require.main === module) {
     process.exit(1);
   }
   try {
-    const result = projectConsumerCapability(path.resolve(workspaceRoot));
+    const result = projectConsumerCapability(workspaceRoot);
     console.log(
-      `Projected ${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), ` +
-        `1 capability into ${path.relative(process.cwd(), result.outDir)} — all validated against kernel schemas.`
+      `Projected executable consumer capability '${result.capability.capabilityId}' with ` +
+      `${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), query, telemetry, runtime, and tests into ` +
+      `${path.relative(process.cwd(), result.outDir)}.`
     );
   } catch (error) {
-    console.error(`Projection failed: ${error.message}`);
+    console.error(`Consumer compilation failed: ${error.stack || error.message}`);
     process.exit(1);
   }
 }
 
-module.exports = { projectConsumerCapability };
+module.exports = { projectConsumerCapability, observeConsumerExecutableOrigin, assertPlatformBindings };

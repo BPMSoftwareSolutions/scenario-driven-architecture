@@ -24,10 +24,9 @@
     "observe:execution-projection": "node tools/projection/observes-execution-vector-projection.js",
     "test:execution-closure": "node tools/conformance/observes-execution-closure.js && node --test tools/conformance/tests-execution-closure/",
     "observe:execution-closure": "node tools/conformance/observes-execution-closure.js",
-    "test:consumer-projection": "node --test tools/consumer-projection/tests/",
-    "test:consumer-conformance": "node --test tools/consumer-conformance/tests/",
+    "test:consumer-projection": "node --test --test-concurrency=1 tools/consumer-projection/tests/",
     "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js",
-    "query:consumer-conformance": "node tools/consumer-conformance/queries-consumer-conformance.js"
+    "test:projected-consumer": "node --test examples/generic-capability/projected/node/capability.projected.test.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

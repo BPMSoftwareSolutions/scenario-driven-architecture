@@ -5,8 +5,7 @@
       "id": "event-a-authority.v1",
       "owningScenarioId": "scenario-a",
       "operations": [
-        { "kind": "invoke-port", "portId": "generic-port-a" },
-        { "kind": "project-state", "projectionId": "binding-a" }
+        { "kind": "invoke-port", "portId": "generic-port-a" }
       ]
     },
     {

@@ -1,0 +1,88 @@
+{
+  "projectionManifestType": "consumer-capability-projection-manifest.v1",
+  "generator": "scenario-driven-architecture/tools/consumer-projection",
+  "authorityRefs": [
+    "capability.feature",
+    "capability.authority.json",
+    "semantic-graph.authority.json",
+    "execution-authorities.authority.json",
+    "projection-authorities.authority.json",
+    "interfaces.authority.json",
+    "fixtures.authority.json",
+    "../../kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json",
+    "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json"
+  ],
+  "admittedPlatformCapabilities": [
+    "sda-json-cli.v1",
+    "sda-declarative-value-port.v1",
+    "sda-declarative-state-projection.v1",
+    "sda-fixture-contract-validator.v1"
+  ],
+  "files": [
+    {
+      "path": "application-binding.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "7a320ad1eae5c14cb39513b93faa34147e0414485170e0496851d167160a7558"
+    },
+    {
+      "path": "capability.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "e6550a384be70ed70aae2230c7a6efe36f9b2e0a45d76d56f048d61fc032a486"
+    },
+    {
+      "path": "fixtures/fixtures.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "3fefbfaf9b5fe1306b6ce307f7215882064a60d112505c676ed755306eed9b52"
+    },
+    {
+      "path": "node/capability-runtime.generated.mjs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "ea2efcf9bf66c8692eda31f28d379684558bd91b101d82009a34b6107dd99fe8"
+    },
+    {
+      "path": "node/capability.projected.test.mjs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "c8d4dbe188cf7be1ddf41ce55eca75bbb6a52eb3e1c5d4116204eec111a4f123"
+    },
+    {
+      "path": "node/conformance-query.generated.mjs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "10654c66414fa513c84d00c35e04569ade5bbaf2e12afb0aabea73ddbdaf2d6d"
+    },
+    {
+      "path": "node/generic-cli.generated.mjs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "18fc807ecbd51f9226e4f3c65dc424b1eaf3d98ce4d4167bf292322fb6c75010"
+    },
+    {
+      "path": "projection-conformance.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
+    },
+    {
+      "path": "query/conformance-query.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "9eddb0fa07fb32eac5782b10f6be1f1e8f98c05f45144f736bf2ba7f456049cb"
+    },
+    {
+      "path": "scenarios/scenario-a.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "fc2df359b7be772862d6a237579a5d8ada7e85a9f68801fd43b3ee9e7a7dc512"
+    },
+    {
+      "path": "scenarios/scenario-b.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "2caec02dbcc1e8f44c83abf6235043c8673aeab09c4fa975c40a8b6b3185294c"
+    },
+    {
+      "path": "telemetry/expected-trace.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "49664f5a8361378852aa7dfb29596b9deb60280a733fe47b9927ebbd77b2a823"
+    },
+    {
+      "path": "transitions/transition-a-to-b.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "b0a8dda6f6d6ccc3d7bac235a6109d2a476b95a696853932ad3f77d66db44c77"
+    }
+  ]
+}
