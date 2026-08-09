@@ -305,4 +305,69 @@ bind.tests = (baseUrl, bindingRef) => {
   }
 };
 
+function canonicalizeValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalizeValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalizeValue(value[key])]));
+  }
+  return value;
+}
+
+function matchesSchema(schema, value) {
+  const supported = new Set(["type", "required", "properties", "additionalProperties", "minLength"]);
+  const unsupported = Object.keys(schema).filter((key) => !supported.has(key));
+  if (unsupported.length) {
+    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: unsupported schema mechanics '${unsupported.join(",")}'`);
+  }
+  const types = {
+    object: value !== null && typeof value === "object" && !Array.isArray(value),
+    array: Array.isArray(value),
+    string: typeof value === "string",
+    integer: Number.isInteger(value),
+    number: typeof value === "number" && Number.isFinite(value),
+    boolean: typeof value === "boolean",
+    null: value === null
+  };
+  if (schema.type && !types[schema.type]) return false;
+  if (typeof value === "string" && schema.minLength !== undefined && value.length < schema.minLength) return false;
+  if (types.object) {
+    if ((schema.required ?? []).some((key) => !Object.hasOwn(value, key))) return false;
+    const properties = schema.properties ?? {};
+    if (schema.additionalProperties === false && Object.keys(value).some((key) => !Object.hasOwn(properties, key))) return false;
+    if (Object.entries(properties).some(([key, child]) => Object.hasOwn(value, key) && !matchesSchema(child, value[key]))) return false;
+  }
+  return true;
+}
+
+export const platformMechanics = Object.freeze({
+  readDocument(url) {
+    return readJson(url);
+  },
+  canonicalize(value) {
+    return JSON.stringify(canonicalizeValue(value));
+  },
+  admitSchema(schema, value) {
+    if (!matchesSchema(schema, value)) throw new Error("Canonical value rejected by schema authority.");
+    return value;
+  },
+  invokeScenario(application, input, options) {
+    return execute(application, input, options);
+  },
+  projectTransition(bindingAuthority, _outcome) {
+    if (!Object.hasOwn(bindingAuthority, "output")) {
+      throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: transition binding has no output authority.");
+    }
+    return bindingAuthority.output;
+  },
+  projectRuntime(canonicalAuthority) {
+    return structuredClone(canonicalAuthority);
+  },
+  async deliverInterface(encodedInput, invoker) {
+    return JSON.stringify(await invoker(JSON.parse(encodedInput)));
+  },
+  deliverArtifact(outcome, destination = process.stdout) {
+    destination.write(JSON.stringify(outcome) + "\n");
+  }
+});
+
 export default bind;

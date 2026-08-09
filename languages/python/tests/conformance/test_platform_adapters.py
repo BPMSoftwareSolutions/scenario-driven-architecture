@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import asyncio
+from io import StringIO
+
+import pytest
+
+from scenario_kernel.adapters import (
+    DeclarativeConsumerMechanics,
+    InMemoryExecutionAuthorityResolver,
+    InMemoryExecutionObserver,
+    InMemorySemanticExecutor,
+    JsonDocumentMechanics,
+    JsonSchemaContractValidator,
+    PredicateContractValidator,
+)
+from scenario_kernel.contracts import ContractReference, ScenarioEvent
+from scenario_kernel.execution import ContractAdmissionError, ExecutionStepObservation
+
+
+def test_admitted_python_adapters_supply_the_canonical_execution_mechanics() -> None:
+    validator = PredicateContractValidator({"contract.v1": lambda value: isinstance(value, int)})
+    admitted = asyncio.run(validator.admit(ContractReference("contract.v1"), 4))
+    assert admitted == 4
+
+    def increment(value: object) -> object:
+        assert isinstance(value, int)
+        return value + 1
+
+    resolver = InMemoryExecutionAuthorityResolver({"authority.v1": increment})
+    authority = asyncio.run(resolver.resolve(ScenarioEvent("event", "authority.v1", "1", None)))
+    outcome = asyncio.run(InMemorySemanticExecutor().execute(authority, admitted))
+    assert outcome == 5
+
+    observer = InMemoryExecutionObserver()
+    observation = ExecutionStepObservation("e", "e", None, "s", "admit-input", 0, "observed", "now")
+    observer.observe(observation)
+    assert observer.observations == [observation]
+
+
+def test_python_adapters_fail_closed_for_unregistered_contracts_and_authorities() -> None:
+    validator = PredicateContractValidator({})
+    with pytest.raises(ContractAdmissionError, match="MISSING_SDA_PLATFORM_CAPABILITY"):
+        asyncio.run(validator.admit(ContractReference("missing"), object()))
+
+    resolver = InMemoryExecutionAuthorityResolver({})
+    with pytest.raises(KeyError, match="MISSING_SDA_PLATFORM_CAPABILITY"):
+        asyncio.run(resolver.resolve(ScenarioEvent("event", "missing", "1", None)))
+
+
+def test_python_document_schema_projection_and_delivery_mechanics_are_generic() -> None:
+    assert JsonDocumentMechanics.canonicalize({"z": 1, "a": {"y": 2}}) == '{"a":{"y":2},"z":1}'
+    validator = JsonSchemaContractValidator({
+        "value.v1": {
+            "type": "object",
+            "required": ["value"],
+            "additionalProperties": False,
+            "properties": {"value": {"type": "string", "minLength": 1}},
+        }
+    })
+    value = {"value": "accepted"}
+    assert asyncio.run(validator.admit(ContractReference("value.v1"), value)) is value
+
+    assert DeclarativeConsumerMechanics.project_transition({"output": {"next": 1}}, value) == {"next": 1}
+    assert DeclarativeConsumerMechanics.project_runtime({"scenario": "authority"}) == {"scenario": "authority"}
+    def deliver(item: object) -> object:
+        assert isinstance(item, dict)
+        input_value = item["value"]
+        assert isinstance(input_value, int)
+        return {"result": input_value + 1}
+
+    delivered = asyncio.run(DeclarativeConsumerMechanics.deliver_interface('{"value":1}', deliver))
+    assert delivered == '{"result":2}'
+    destination = StringIO()
+    DeclarativeConsumerMechanics.deliver_artifact({"result": 2}, destination)
+    assert destination.getvalue() == '{"result":2}\n'
+
+
+def test_python_schema_admission_fails_closed_for_unsupported_mechanics() -> None:
+    validator = JsonSchemaContractValidator({"value.v1": {"$ref": "other.v1"}})
+    with pytest.raises(ContractAdmissionError, match="MISSING_SDA_PLATFORM_CAPABILITY"):
+        asyncio.run(validator.admit(ContractReference("value.v1"), {}))
+    JsonDocumentMechanics,
+    JsonSchemaContractValidator,

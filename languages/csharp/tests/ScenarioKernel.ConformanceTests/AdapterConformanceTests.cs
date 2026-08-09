@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ScenarioKernel.Adapters.InMemory;
+using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Json;
 using ScenarioKernel.Adapters.Schema;
 using ScenarioKernel.Adapters.Telemetry;
@@ -148,5 +149,38 @@ public sealed class AdapterConformanceTests
 
         foreach (var term in forbidden)
             Assert.DoesNotContain(term, source, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Declarative_consumer_mechanics_project_and_deliver_only_authority_data()
+    {
+        var adapter = new DeclarativeConsumerMechanics();
+        using var binding = JsonDocument.Parse("""{"output":{"next":1}}""");
+        var projected = adapter.ProjectTransition(binding.RootElement, new object());
+        Assert.Equal(1, projected.GetProperty("next").GetInt32());
+
+        using var runtime = JsonDocument.Parse("""{"scenario":"authority"}""");
+        Assert.Equal("authority", adapter.ProjectRuntime(runtime.RootElement).GetProperty("scenario").GetString());
+
+        var delivered = await adapter.DeliverInterfaceAsync(
+            """{"value":1}""",
+            (input, _) => ValueTask.FromResult<object?>(new { result = input.GetProperty("value").GetInt32() + 1 }));
+        Assert.Equal("""{"result":2}""", delivered);
+
+        using var destination = new StringWriter();
+        adapter.DeliverArtifact(new { result = 2 }, destination);
+        Assert.Equal("""{"result":2}""" + Environment.NewLine, destination.ToString());
+    }
+
+    [Fact]
+    public void Declarative_transition_projection_fails_closed_without_output_authority()
+    {
+        var adapter = new DeclarativeConsumerMechanics();
+        using var binding = JsonDocument.Parse("{}");
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            adapter.ProjectTransition(binding.RootElement, new object()));
+
+        Assert.Contains("MISSING_SDA_PLATFORM_CAPABILITY", error.Message);
     }
 }

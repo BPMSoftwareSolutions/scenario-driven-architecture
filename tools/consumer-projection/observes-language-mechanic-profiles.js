@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { validate } = require("../conformance/validates-schema-instance");
+const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+}
+
+function discoverBindings() {
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  return fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(languagesRoot, entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .filter((filePath) => fs.existsSync(filePath))
+    .map(readJson)
+    .sort((left, right) => left.language.localeCompare(right.language));
+}
+
+function kernelAdmission(binding) {
+  if (binding.status === "DECLARED") return "NOT_APPLICABLE";
+  const resultPath = path.join(
+    REPO_ROOT,
+    "artifacts",
+    "conformance",
+    `scenario-kernel-${binding.language}.conformance-result.json`
+  );
+  if (!fs.existsSync(resultPath)) return "NOT_ADMITTED";
+  return readJson(resultPath).admissionDisposition === "ADMITTED" ? "ADMITTED" : "NOT_ADMITTED";
+}
+
+function resolveLanguageMechanicProfiles(options = {}) {
+  const authority = options.authority ?? readJson(path.join(
+    REPO_ROOT, "kernel", "semantic-authority", "consumer",
+    "sda-platform-mechanic-parity.semantic-authority.json"
+  ));
+  const catalog = options.catalog ?? readJson(path.join(
+    REPO_ROOT, "kernel", "semantic-authority", "consumer",
+    "sda-platform-capabilities.semantic-authority.json"
+  ));
+  const authorityValidation = validate(authority, "sda-platform-mechanic-parity.schema.json");
+  if (!authorityValidation.valid) throw new Error(JSON.stringify(authorityValidation.errors, null, 2));
+
+  const languages = (options.bindings ?? discoverBindings()).map((binding) => {
+    const applies = authority.appliesToBindingStatuses.includes(binding.status);
+    if (!applies) {
+      return {
+        language: binding.language,
+        bindingStatus: binding.status,
+        kernelAdmission: "NOT_APPLICABLE",
+        required: 0,
+        resolved: 0,
+        missing: [],
+        resolutions: [],
+        disposition: "NOT_APPLICABLE"
+      };
+    }
+    const capabilities = catalog.capabilities.filter((capability) =>
+      capability.projectionTarget === binding.language &&
+      capability.status === "ADMITTED" &&
+      fs.existsSync(path.join(REPO_ROOT, capability.implementationRef)) &&
+      fs.existsSync(path.join(REPO_ROOT, capability.conformanceRef))
+    );
+    const resolutions = authority.requiredMechanics.map((mechanicId) => {
+      const providers = capabilities
+        .filter((capability) => capability.providesMechanics.includes(mechanicId))
+        .map((capability) => capability.provider)
+        .sort();
+      return { mechanicId, status: providers.length ? "AVAILABLE" : "MISSING", providers };
+    });
+    const missing = resolutions.filter((item) => item.status === "MISSING").map((item) => item.mechanicId);
+    return {
+      language: binding.language,
+      bindingStatus: binding.status,
+      kernelAdmission: kernelAdmission(binding),
+      required: resolutions.length,
+      resolved: resolutions.length - missing.length,
+      missing,
+      resolutions,
+      disposition: missing.length ? "INCOMPLETE" : "COMPLETE"
+    };
+  });
+  return {
+    resolutionType: "sda-language-mechanic-profile-resolution.v1",
+    profileId: authority.profileId,
+    languages
+  };
+}
+
+function observe() {
+  const result = resolveLanguageMechanicProfiles();
+  const validation = validate(result, "sda-language-mechanic-profile-resolution.schema.json");
+  if (!validation.valid) throw new Error(JSON.stringify(validation.errors, null, 2));
+  const outputPath = path.join(REPO_ROOT, "artifacts", "conformance", "consumer-platform-mechanic-resolutions.json");
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, JSON.stringify(result, null, 2) + "\n", "utf8");
+  for (const language of result.languages) {
+    process.stdout.write(
+      `[${language.language}] kernel=${language.kernelAdmission} consumer=${language.disposition} ` +
+      `resolved=${language.resolved}/${language.required}\n`
+    );
+  }
+  if (result.languages.some((language) => language.bindingStatus === "IMPLEMENTING" && language.disposition !== "COMPLETE")) {
+    process.exitCode = 1;
+  }
+  return result;
+}
+
+if (require.main === module) observe();
+
+module.exports = { resolveLanguageMechanicProfiles, observe };

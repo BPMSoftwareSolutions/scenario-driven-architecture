@@ -4,7 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
 const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
+const { resolveLanguageMechanicProfiles } = require("../observes-language-mechanic-profiles");
+const { validate } = require("../../conformance/validates-schema-instance");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
 const CATALOG_PATH = path.join(
@@ -14,6 +17,22 @@ const CATALOG_PATH = path.join(
   "consumer",
   "sda-platform-capabilities.semantic-authority.json"
 );
+const PARITY_PATH = path.join(
+  REPO_ROOT,
+  "kernel",
+  "semantic-authority",
+  "consumer",
+  "sda-platform-mechanic-parity.semantic-authority.json"
+);
+
+function discoverBindings() {
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  return fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(languagesRoot, entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .filter((bindingPath) => fs.existsSync(bindingPath))
+    .map((bindingPath) => JSON.parse(fs.readFileSync(bindingPath, "utf8")));
+}
 
 test("every ADMITTED consumer platform capability resolves to platform implementation and proof", () => {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
@@ -61,6 +80,84 @@ test("C# physical mechanics are queryable as AVAILABLE platform capabilities", (
       "ScenarioKernel.Adapters.Telemetry"
     ]
   );
+});
+
+test("every active language has the canonical admitted platform mechanic floor", () => {
+  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
+  const parity = JSON.parse(fs.readFileSync(PARITY_PATH, "utf8"));
+  const validation = validate(parity, "sda-platform-mechanic-parity.schema.json");
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors, null, 2));
+
+  const activeLanguages = discoverBindings()
+    .filter((binding) => parity.appliesToBindingStatuses.includes(binding.status))
+    .map((binding) => binding.language)
+    .sort();
+  assert.deepEqual(activeLanguages, ["csharp", "node", "python"]);
+
+  for (const language of activeLanguages) {
+    const capabilities = catalog.capabilities.filter((capability) =>
+      capability.projectionTarget === language && capability.status === "ADMITTED");
+    const mechanics = new Set(capabilities.flatMap((capability) => capability.providesMechanics));
+    assert.deepEqual(
+      parity.requiredMechanics.filter((mechanic) => !mechanics.has(mechanic)),
+      [],
+      `${language} is missing its mandatory platform mechanic floor`
+    );
+  }
+});
+
+test("language mechanic profile resolution separates kernel admission from consumer closure", () => {
+  const result = resolveLanguageMechanicProfiles();
+  assert.equal(result.profileId, "sda-consumer-mandatory-mechanics.v1");
+  assert.deepEqual(
+    result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
+    [
+      { language: "csharp", required: 11, resolved: 11, disposition: "COMPLETE" },
+      { language: "java", required: 0, resolved: 0, disposition: "NOT_APPLICABLE" },
+      { language: "node", required: 11, resolved: 11, disposition: "COMPLETE" },
+      { language: "python", required: 11, resolved: 11, disposition: "COMPLETE" }
+    ]
+  );
+});
+
+test("an active language with one missing mandatory mechanic is INCOMPLETE", () => {
+  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
+  for (const capability of catalog.capabilities.filter((item) => item.projectionTarget === "csharp")) {
+    capability.providesMechanics = capability.providesMechanics.filter((mechanic) => mechanic !== "interface-delivery");
+  }
+  const result = resolveLanguageMechanicProfiles({ catalog });
+  const csharp = result.languages.find((language) => language.language === "csharp");
+  assert.equal(csharp.disposition, "INCOMPLETE");
+  assert.equal(csharp.resolved, 10);
+  assert.deepEqual(csharp.missing, ["interface-delivery"]);
+});
+
+test("Node mandatory consumer mechanics execute generic document, schema, projection, and delivery behavior", async () => {
+  const platformUrl = pathToFileURL(path.join(REPO_ROOT, "languages", "node", "platform", "admitted-consumer-platform.mjs"));
+  const { platformMechanics } = await import(platformUrl.href);
+  assert.equal(platformMechanics.canonicalize({ z: 1, a: { y: 2 } }), '{"a":{"y":2},"z":1}');
+  const value = { value: "accepted" };
+  assert.equal(platformMechanics.admitSchema({
+    type: "object",
+    required: ["value"],
+    additionalProperties: false,
+    properties: { value: { type: "string", minLength: 1 } }
+  }, value), value);
+  assert.deepEqual(platformMechanics.projectTransition({ output: { next: 1 } }, value), { next: 1 });
+  assert.deepEqual(platformMechanics.projectRuntime({ scenario: "authority" }), { scenario: "authority" });
+  assert.equal(await platformMechanics.deliverInterface('{"value":1}', (input) => ({ result: input.value + 1 })), '{"result":2}');
+  let delivered = "";
+  platformMechanics.deliverArtifact({ result: 2 }, { write: (text) => { delivered += text; } });
+  assert.equal(delivered, '{"result":2}\n');
+  assert.throws(() => platformMechanics.admitSchema({ $ref: "other.v1" }, {}), /MISSING_SDA_PLATFORM_CAPABILITY/);
+});
+
+test("declared language intent is not misreported as admitted platform parity", () => {
+  const parity = JSON.parse(fs.readFileSync(PARITY_PATH, "utf8"));
+  const inactiveLanguages = discoverBindings()
+    .filter((binding) => !parity.appliesToBindingStatuses.includes(binding.status))
+    .map((binding) => binding.language);
+  assert.deepEqual(inactiveLanguages, ["java"]);
 });
 
 test("a missing implementation reference makes an otherwise declared capability unavailable", () => {

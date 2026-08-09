@@ -115,6 +115,13 @@ function projectConsumerCapability(workspaceRoot) {
   const platformCapabilityCatalog = readJson(
     resolveAuthority(root, workspaceAuthority.platformCapabilityCatalog, "SDA platform capability catalog")
   );
+  const mandatoryMechanicProfile = readJson(path.join(
+    REPO_ROOT,
+    "kernel",
+    "semantic-authority",
+    "consumer",
+    "sda-platform-mechanic-parity.semantic-authority.json"
+  ));
   const executionVector = readJson(path.join(REPO_ROOT, "kernel", "contracts", "execution", "scenario-kernel-execution-vector.json"));
 
   validateOrThrow(workspaceAuthority, "consumer-workspace-authority.schema.json", "Consumer workspace authority");
@@ -122,6 +129,7 @@ function projectConsumerCapability(workspaceRoot) {
   validateOrThrow(projectionAuthorities, "consumer-projection-authorities.schema.json", "Projection authorities");
   validateOrThrow(interfaceAuthority, "consumer-interface-authority.schema.json", "Interface authority");
   validateOrThrow(platformCapabilityCatalog, "sda-platform-capability-catalog.schema.json", "SDA platform capability catalog");
+  validateOrThrow(mandatoryMechanicProfile, "sda-platform-mechanic-parity.schema.json", "Mandatory consumer mechanic profile");
   validateOrThrow(fixtures, "consumer-capability-fixtures.schema.json", "Consumer fixture authority");
   validateOrThrow(queryAuthority, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
   validateOrThrow(telemetryAuthority, "consumer-telemetry-authority.schema.json", "Telemetry authority");
@@ -135,7 +143,7 @@ function projectConsumerCapability(workspaceRoot) {
     throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${workspaceAuthority.projectionTargets.join(",")}' target embodiment.`);
   }
   const mechanicResolution = resolvePlatformMechanics({
-    requirements: deriveMechanicRequirements(interfaceAuthority),
+    requirements: deriveMechanicRequirements(interfaceAuthority, mandatoryMechanicProfile),
     projectionTarget,
     platformCapabilityCatalog,
     repositoryRoot: REPO_ROOT

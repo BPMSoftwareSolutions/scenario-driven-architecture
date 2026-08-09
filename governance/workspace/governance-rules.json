@@ -161,6 +161,13 @@
       "description": "Every physical mechanic required by consumer authority must resolve for the projection target to an ADMITTED platform capability that explicitly provides that mechanic and has reachable implementation and conformance evidence. Missing, wrong-target, wrong-kind, unproven, or semantically insufficient capabilities yield MISSING_SDA_PLATFORM_CAPABILITY and reject consumer admission.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K019",
+      "name": "Active-language consumer platform parity",
+      "description": "Every IMPLEMENTING language binding must resolve every semantic mechanic in sda-consumer-mandatory-mechanics.v1 to an ADMITTED, implemented, and proven language-native platform provider. Kernel admission and consumer platform closure are reported separately. Any active language with an incomplete profile is not consumer-ready and fails the consumer platform parity gate; DECLARED bindings are NOT_APPLICABLE and receive no exemption masquerading as availability.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

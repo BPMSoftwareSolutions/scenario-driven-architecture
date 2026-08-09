@@ -41,3 +41,15 @@ whose catalog entry explicitly lists the mechanic and whose implementation and
 conformance references exist. Resolution evidence records the provider and
 reports `AVAILABLE` or `MISSING`; any missing resolution produces
 `MISSING_SDA_PLATFORM_CAPABILITY` and rejects admission.
+
+Platform parity is mandatory for every active (`IMPLEMENTING`) language
+binding. The canonical `sda-consumer-mandatory-mechanics.v1` authority defines
+one language-neutral profile: contract/document reading, canonicalization,
+schema admission, authority resolution, semantic execution, telemetry
+observation, scenario invocation, transition/binding projection, interface
+delivery, runtime projection, and artifact/result delivery. Admission tests
+discover active language bindings rather than maintaining a separate language
+list, so a new binding cannot become active until admitted suppliers cover all
+11 mechanics. Kernel admission and consumer platform closure remain separate
+reported facts. `DECLARED` bindings are `NOT_APPLICABLE` and are never
+presented as available.

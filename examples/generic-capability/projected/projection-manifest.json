@@ -63,12 +63,12 @@
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "9fbbffd1d58bfc262908b678be314e1199249376f4258b01373f21c0793a073d"
+      "sha256": "0c9fae178959645dc9861265fd035d1cc42ac01a9439105904cf574bd2f36dc9"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "ad3a3b4e5f4c96e99b309896f1229c3cdf64ca29fbbf4fcecf29fad04bf8c88c"
+      "sha256": "8805a135eaa2e756d66193e728fb4775f458b81d5029e55a7ee4e72898f51504"
     },
     {
       "path": "scenarios/scenario-a.json",

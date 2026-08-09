@@ -12,12 +12,10 @@ function requirement(mechanicId, capabilityKind, requiredBy, requestedCapability
   };
 }
 
-function deriveMechanicRequirements(interfaceAuthority) {
+function deriveMechanicRequirements(interfaceAuthority, mandatoryProfile) {
   const requirements = [
-    requirement("scenario-orchestration", "consumer-runtime", "consumer-capability"),
-    requirement("authority-resolution", "consumer-runtime", "scenario-event-authority"),
-    requirement("semantic-execution", "consumer-runtime", "scenario-execution"),
-    requirement("telemetry-observation", "consumer-runtime", "scenario-execution-telemetry"),
+    ...mandatoryProfile.requiredMechanics.map((mechanicId) =>
+      requirement(mechanicId, "consumer-runtime", `mandatory-profile:${mandatoryProfile.profileId}`)),
     requirement(
       "contract-validation",
       "contract-validator",
