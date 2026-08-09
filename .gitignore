@@ -12,6 +12,7 @@ dist/
 __pycache__/
 *.egg-info/
 .mypy_cache/
+.pytest_cache/
 
 # Behavioral conformance observation cache — regenerated at the start of
 # every test:kernel/test:behavioral/test:admission/report:conformance run.

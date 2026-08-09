@@ -10,7 +10,7 @@ const { evaluateAdmission } = require("../evaluates-admission");
 // flipped from DECLARED, nothing built yet) is expected to be BLOCKED on
 // almost everything; that's correct RED, not a regression, so it isn't
 // held to this list's standard until it actually earns it.
-const ADMITTED_LANGUAGES = ["csharp", "node"];
+const ADMITTED_LANGUAGES = ["csharp", "node", "python"];
 
 const activeObligations = evaluateObligations().filter((o) => o.isActiveObligation);
 

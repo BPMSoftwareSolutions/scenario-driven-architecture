@@ -5,13 +5,13 @@ description = "Python embodiment of the language-neutral Scenario Kernel."
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
-dev = ["mypy>=1.10"]
+dev = ["mypy>=1.10", "pytest>=8.0"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
-packages = ["scenario_kernel"]
+files = ["src", "tests"]
 
 [build-system]
 requires = ["setuptools>=68"]

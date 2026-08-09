@@ -17,11 +17,19 @@ const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "conformance", "behav
 // parsing to inject.
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 
+// The venv's own interpreter, invoked by absolute path rather than relying
+// on a shell-activated PATH — matches the .venv/Scripts/python -m <tool>
+// invocation convention already established for mypy in this project.
+// Windows-specific (Scripts/, not bin/), consistent with every other
+// Python toolchain invocation in this repo so far.
+const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
+
 // Each runner receives { projectPath, packageRoot } and resolves whatever
 // invocation convention that language's own tooling uses — dotnet test
 // takes a project directory directly; a Node package's own `test` script
 // is the entry point and must run with the package root (where
-// package.json lives) as cwd, not the test-file subdirectory itself.
+// package.json lives) as cwd, not the test-file subdirectory itself;
+// pytest takes a test directory directly, same shape as dotnet test.
 const RUNNERS = {
   csharp: ({ projectPath }) =>
     spawnSync("dotnet", ["test", projectPath, "--nologo"], {
@@ -34,12 +42,19 @@ const RUNNERS = {
       ...NPM_SPAWN_OPTIONS,
       cwd: packageRoot,
       timeout: 120000
+    }),
+  python: ({ projectPath, packageRoot }) =>
+    spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", projectPath, "-q"], {
+      cwd: packageRoot,
+      encoding: "utf8",
+      timeout: 120000
     })
 };
 
 const TOOLCHAIN_CHECKS = {
   csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" }),
-  node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS)
+  node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS),
+  python: () => spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", "--version"], { encoding: "utf8" })
 };
 
 function parseDotnetSummary(stdout) {
@@ -76,9 +91,37 @@ function parseNodeTapSummary(stdout) {
   };
 }
 
+function parsePytestSummary(stdout) {
+  if (!stdout) return null;
+  const lastLine = stdout
+    .trim()
+    .split("\n")
+    .map((line) => line.trim())
+    .pop();
+  if (!lastLine || !/ in [\d.]+s/.test(lastLine)) return null;
+
+  const passed = lastLine.match(/(\d+) passed/);
+  const failed = lastLine.match(/(\d+) failed/);
+  const errors = lastLine.match(/(\d+) error/);
+  const skipped = lastLine.match(/(\d+) skipped/);
+
+  const testsPassed = passed ? Number(passed[1]) : 0;
+  const testsFailed = (failed ? Number(failed[1]) : 0) + (errors ? Number(errors[1]) : 0);
+  const testsSkipped = skipped ? Number(skipped[1]) : 0;
+
+  return {
+    summary: lastLine,
+    testsFailed,
+    testsPassed,
+    testsSkipped,
+    testsTotal: testsPassed + testsFailed + testsSkipped
+  };
+}
+
 const SUMMARY_PARSERS = {
   csharp: parseDotnetSummary,
-  node: parseNodeTapSummary
+  node: parseNodeTapSummary,
+  python: parsePytestSummary
 };
 
 function parseSummary(language, stdout) {

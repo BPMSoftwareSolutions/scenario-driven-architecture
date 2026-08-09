@@ -1,6 +1,6 @@
 {
   "conformanceType": "cross-language-conformance-result.v1",
-  "generatedAt": "2026-08-09T01:06:27.679Z",
+  "generatedAt": "2026-08-09T02:48:23.255Z",
   "languages": [
     "csharp",
     "node",
@@ -13,7 +13,7 @@
       "perLanguage": {
         "csharp": "PASS",
         "node": "PASS",
-        "python": "NOT_READY"
+        "python": "PASS"
       }
     },
     {
@@ -22,7 +22,7 @@
       "perLanguage": {
         "csharp": "PASS",
         "node": "PASS",
-        "python": "NOT_READY"
+        "python": "PASS"
       }
     },
     {
@@ -31,7 +31,7 @@
       "perLanguage": {
         "csharp": "PASS",
         "node": "PASS",
-        "python": "NOT_READY"
+        "python": "PASS"
       }
     },
     {
@@ -40,7 +40,7 @@
       "perLanguage": {
         "csharp": "PASS",
         "node": "PASS",
-        "python": "NOT_READY"
+        "python": "PASS"
       }
     },
     {
@@ -49,10 +49,10 @@
       "perLanguage": {
         "csharp": "PASS",
         "node": "PASS",
-        "python": "NOT_READY"
+        "python": "PASS"
       }
     }
   ],
-  "equivalentCount": 0,
+  "equivalentCount": 5,
   "totalFixtures": 5
 }

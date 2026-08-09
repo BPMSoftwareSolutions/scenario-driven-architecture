@@ -2,9 +2,9 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-python",
   "language": "python",
-  "generatedAt": "2026-08-09T01:06:27.677Z",
+  "generatedAt": "2026-08-09T02:48:23.253Z",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "BLOCKED",
+  "admissionDisposition": "ADMITTED",
   "obligations": [
     {
       "id": "workspace-placement",
@@ -64,13 +64,11 @@
       "id": "behavioral-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Behavioral Conformance",
-      "disposition": "NOT_READY"
+      "disposition": "PASS"
     }
   ],
   "blockingObligations": [],
-  "notReadyObligations": [
-    "behavioral-conformance"
-  ],
+  "notReadyObligations": [],
   "details": {
     "workspacePlacement": {
       "violations": [],
@@ -200,10 +198,15 @@
     },
     "behavioral": {
       "language": "python",
-      "toolchainAvailable": false,
-      "ran": false,
-      "conforming": false,
-      "reason": "no behavioral conformance runner is wired up for language \"python\" yet"
+      "toolchainAvailable": true,
+      "ran": true,
+      "exitCode": 0,
+      "conforming": true,
+      "summary": "5 passed in 0.06s",
+      "testsFailed": 0,
+      "testsPassed": 5,
+      "testsSkipped": 0,
+      "testsTotal": 5
     }
   }
 }
