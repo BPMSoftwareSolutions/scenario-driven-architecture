@@ -16,9 +16,9 @@
         "required": ["capabilityId", "kind", "status", "projectionTarget", "implementationRef", "conformanceRef"],
         "properties": {
           "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "kind": { "type": "string", "enum": ["interface-delivery", "event-port", "state-projection", "contract-validator"] },
+          "kind": { "type": "string", "enum": ["interface-delivery", "event-port", "state-projection", "contract-validator", "representation", "authority-resolver", "semantic-executor", "execution-observer"] },
           "status": { "const": "ADMITTED" },
-          "projectionTarget": { "const": "node" },
+          "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java"] },
           "implementationRef": { "type": "string", "minLength": 1 },
           "conformanceRef": { "type": "string", "minLength": 1 }
         }

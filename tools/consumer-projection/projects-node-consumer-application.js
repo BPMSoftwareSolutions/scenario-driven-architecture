@@ -1,34 +1,59 @@
 "use strict";
 
-const PLATFORM_RUNTIME_REF = "../../../../languages/node/platform/admitted-consumer-platform.mjs";
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
-function renderRuntime() {
+const PLATFORM_RUNTIME_PATH = path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "languages",
+  "node",
+  "platform",
+  "admitted-consumer-platform.mjs"
+);
+
+function resolvePlatformRuntimeRef(projectedNodeDir) {
+  const relative = path.relative(projectedNodeDir, PLATFORM_RUNTIME_PATH);
+  if (path.isAbsolute(relative)) return pathToFileURL(PLATFORM_RUNTIME_PATH).href;
+  const normalized = relative.replaceAll("\\", "/");
+  return normalized.startsWith(".") ? normalized : `./${normalized}`;
+}
+
+function renderRuntime(platformRuntimeRef) {
   return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.
-import bind from "${PLATFORM_RUNTIME_REF}";
+import bind from "${platformRuntimeRef}";
 export const executeCapability = bind(import.meta.url, "../application-binding.json");
 `;
 }
 
-function renderQuery() {
+function renderQuery(platformRuntimeRef) {
   return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.
-import query from "${PLATFORM_RUNTIME_REF}";
+import query from "${platformRuntimeRef}";
 export const queryConformance = query.conformance(import.meta.url, "../application-binding.json");
 `;
 }
 
-function renderCli() {
+function renderCli(platformRuntimeRef) {
   return `#!/usr/bin/env node
 // GENERATED PURE PROJECTION SEAM. Do not hand-edit.
-import deliver from "${PLATFORM_RUNTIME_REF}";
+import deliver from "${platformRuntimeRef}";
 deliver.cli(import.meta.url, "../application-binding.json");
 `;
 }
 
-function renderProjectedTest() {
+function renderProjectedTest(platformRuntimeRef) {
   return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.
-import prove from "${PLATFORM_RUNTIME_REF}";
+import prove from "${platformRuntimeRef}";
 prove.tests(import.meta.url, "../application-binding.json");
 `;
 }
 
-module.exports = { renderRuntime, renderQuery, renderCli, renderProjectedTest, PLATFORM_RUNTIME_REF };
+module.exports = {
+  renderRuntime,
+  renderQuery,
+  renderCli,
+  renderProjectedTest,
+  resolvePlatformRuntimeRef,
+  PLATFORM_RUNTIME_PATH
+};

@@ -1,0 +1,152 @@
+using System.Text.Json;
+using ScenarioKernel.Adapters.InMemory;
+using ScenarioKernel.Adapters.Json;
+using ScenarioKernel.Adapters.Schema;
+using ScenarioKernel.Adapters.Telemetry;
+using ScenarioKernel.Contracts;
+using ScenarioKernel.Execution;
+
+namespace ScenarioKernel.ConformanceTests;
+
+public sealed class AdapterConformanceTests
+{
+    [Fact]
+    public void Json_adapter_round_trips_canonical_scenario_data()
+    {
+        var scenario = new Scenario(
+            "scenario-a",
+            new ScenarioInput("input-a", new ContractReference("input-contract.v1")),
+            new ScenarioEvent("event-a", "authority-a"),
+            new ScenarioOutcome("outcome-a", new ContractReference("outcome-contract.v1"), Terminal: true));
+
+        var json = new JsonScenarioDocumentWriter().Write(scenario);
+        var restored = new JsonScenarioDocumentReader().Read(json);
+
+        Assert.Equal(scenario, restored);
+    }
+
+    [Fact]
+    public void Canonicalizer_orders_properties_without_changing_array_or_scalar_authority()
+    {
+        var canonical = new JsonCanonicalizer().Canonicalize("""{"z":1,"a":{"y":2,"b":3},"items":[2,1]}""");
+        Assert.Equal("""{"a":{"b":3,"y":2},"items":[2,1],"z":1}""", canonical);
+    }
+
+    [Fact]
+    public async Task Schema_adapter_admits_matching_data_and_rejects_contract_mismatch()
+    {
+        using var schema = JsonDocument.Parse("""
+            {
+              "type": "object",
+              "required": ["value"],
+              "additionalProperties": false,
+              "properties": {
+                "value": { "type": "string", "minLength": 1 }
+              }
+            }
+            """);
+        using var registry = new KernelSchemaRegistry(new[]
+        {
+            KeyValuePair.Create("generic-contract.v1", schema)
+        });
+        var adapter = new JsonSchemaContractValidator(registry);
+        var contract = new ContractReference("generic-contract.v1");
+        var admitted = new Dictionary<string, object?> { ["value"] = "accepted" };
+
+        Assert.Same(admitted, await adapter.AdmitAsync(contract, admitted));
+        await Assert.ThrowsAsync<ContractAdmissionException>(async () =>
+            await adapter.AdmitAsync(contract, new Dictionary<string, object?> { ["extra"] = true }));
+    }
+
+    [Fact]
+    public async Task Schema_adapter_fails_closed_for_an_unadmitted_schema_mechanic()
+    {
+        using var schema = JsonDocument.Parse("""{ "$ref": "other-contract.v1" }""");
+        using var registry = new KernelSchemaRegistry(new[]
+        {
+            KeyValuePair.Create("generic-contract.v1", schema)
+        });
+        var adapter = new JsonSchemaContractValidator(registry);
+
+        var error = await Assert.ThrowsAsync<ContractAdmissionException>(async () =>
+            await adapter.AdmitAsync(new ContractReference("generic-contract.v1"), new { }));
+
+        Assert.IsType<NotSupportedException>(error.InnerException);
+        Assert.Contains("Add generic platform support", error.InnerException.Message);
+    }
+
+    [Fact]
+    public async Task In_memory_resolution_and_execution_are_authority_backed()
+    {
+        var handler = new PassthroughExecutionHandler();
+        var authority = new ExecutionAuthority("authority-a", handler);
+        var resolver = new InMemoryExecutionAuthorityResolver(new[] { authority });
+        var resolved = await resolver.ResolveAsync(new ScenarioEvent("event-a", "authority-a"));
+        var input = new object();
+
+        var outcome = await new InMemorySemanticExecutor().ExecuteAsync(resolved, input);
+
+        Assert.Same(authority, resolved);
+        Assert.Same(input, outcome);
+    }
+
+    [Fact]
+    public void Telemetry_adapters_preserve_kernel_created_observations()
+    {
+        var observation = new ExecutionStepObservation(
+            "execution-a",
+            "execution-a",
+            null,
+            "scenario-a",
+            "admit-input",
+            0,
+            "observed",
+            "2026-01-01T00:00:00Z");
+        var memory = new InMemoryExecutionObserver();
+        using var text = new StringWriter();
+        using var jsonLines = new JsonLinesExecutionObserver(text);
+
+        memory.Observe(observation);
+        jsonLines.Observe(observation);
+
+        Assert.Equal(new[] { observation }, memory.Observations);
+        using var serialized = JsonDocument.Parse(text.ToString());
+        Assert.Equal("execution-a", serialized.RootElement.GetProperty("executionId").GetString());
+        Assert.Equal("admit-input", serialized.RootElement.GetProperty("stepId").GetString());
+    }
+
+    [Fact]
+    public void Adapter_assembly_depends_on_ports_and_contracts_but_not_the_kernel()
+    {
+        var references = typeof(JsonSchemaContractValidator).Assembly
+            .GetReferencedAssemblies()
+            .Select(reference => reference.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("ScenarioKernel.Contracts", references);
+        Assert.Contains("ScenarioKernel.Execution", references);
+        Assert.DoesNotContain("ScenarioKernel", references);
+    }
+
+    [Fact]
+    public void Adapter_source_contains_no_consumer_domain_vocabulary()
+    {
+        var adaptersRoot = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "languages",
+            "csharp",
+            "src",
+            "ScenarioKernel.Adapters");
+        var source = string.Join(
+            "\n",
+            Directory.EnumerateFiles(adaptersRoot, "*.cs", SearchOption.AllDirectories)
+                .Select(File.ReadAllText));
+        var forbidden = new[]
+        {
+            "resume", "candidate", "applicant", "job", "hiring", "patient", "invoice", "mortgage"
+        };
+
+        foreach (var term in forbidden)
+            Assert.DoesNotContain(term, source, StringComparison.OrdinalIgnoreCase);
+    }
+}

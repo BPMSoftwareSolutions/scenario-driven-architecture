@@ -147,6 +147,13 @@
       "description": "Projected consumer source is an embodiment seam only. Branching, iteration, exception policy, throwing, object construction, serialization, normalization, validation, fallback, retry, state mutation, and meaning hidden in text are forbidden. Every such mechanic must be authority-backed and executed by an admitted generic SDA platform capability. Any nonzero projected mechanic count yields PROJECTED_EXECUTION_MECHANIC_VIOLATION and rejects consumer admission.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K017",
+      "name": "Adapter physical-mechanics boundary",
+      "description": "A language adapter implements a canonical kernel port using domain-neutral physical mechanics and is admitted as an SDA platform capability. Kernel implementations may not depend on adapters; projected consumers may select adapters only through canonical binding authority; adapters may not contain consumer vocabulary, scenario routing, or domain decisions.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

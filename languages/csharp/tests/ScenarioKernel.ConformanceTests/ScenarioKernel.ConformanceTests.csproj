@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ScenarioKernel.Contracts\ScenarioKernel.Contracts.csproj" />
     <ProjectReference Include="..\..\src\ScenarioKernel.Execution\ScenarioKernel.Execution.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioKernel.Adapters\ScenarioKernel.Adapters.csproj" />
     <ProjectReference Include="..\..\src\ScenarioKernel\ScenarioKernel.csproj" />
   </ItemGroup>
 

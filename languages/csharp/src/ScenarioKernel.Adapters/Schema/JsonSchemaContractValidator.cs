@@ -1,0 +1,195 @@
+using System.Text.Json;
+using ScenarioKernel.Contracts;
+using ScenarioKernel.Execution;
+
+namespace ScenarioKernel.Adapters.Schema;
+
+/// <summary>
+/// Generic JSON contract-admission adapter. Its admitted vocabulary covers the
+/// structural keywords used by consumer contracts; unsupported schema shapes
+/// fail explicitly instead of silently becoming consumer-side validation code.
+/// </summary>
+public sealed class JsonSchemaContractValidator : IContractValidator
+{
+    private static readonly HashSet<string> SupportedKeywords = new(StringComparer.Ordinal)
+    {
+        "$schema", "$id", "title", "description", "default", "examples",
+        "type", "const", "enum",
+        "minLength", "maxLength",
+        "minimum", "maximum",
+        "minItems", "maxItems", "items",
+        "required", "properties", "additionalProperties"
+    };
+
+    private readonly IKernelSchemaRegistry _schemas;
+
+    public JsonSchemaContractValidator(IKernelSchemaRegistry schemas)
+    {
+        _schemas = schemas ?? throw new ArgumentNullException(nameof(schemas));
+    }
+
+    public ValueTask<object?> AdmitAsync(
+        ContractReference contract,
+        object? value,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var schema = _schemas.Resolve(contract);
+        var instance = value switch
+        {
+            JsonElement element => element,
+            JsonDocument document => document.RootElement,
+            _ => JsonSerializer.SerializeToElement(value)
+        };
+
+        try
+        {
+            Validate(schema, instance, "$", cancellationToken);
+            return ValueTask.FromResult(value);
+        }
+        catch (ContractAdmissionException)
+        {
+            throw;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            throw new ContractAdmissionException(
+                $"Contract '{contract.ContractId}' could not admit the supplied value.",
+                error);
+        }
+    }
+
+    private static void Validate(
+        JsonElement schema,
+        JsonElement instance,
+        string instancePath,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (schema.ValueKind == JsonValueKind.False) Reject(instancePath, "the schema is false");
+        if (schema.ValueKind == JsonValueKind.True) return;
+        if (schema.ValueKind != JsonValueKind.Object)
+            throw new NotSupportedException("A JSON Schema must be an object or boolean schema.");
+
+        foreach (var keyword in schema.EnumerateObject())
+        {
+            if (!SupportedKeywords.Contains(keyword.Name))
+                throw new NotSupportedException(
+                    $"Schema keyword '{keyword.Name}' is not admitted by this C# adapter. " +
+                    "Add generic platform support before using it in a consumer contract.");
+        }
+
+        if (schema.TryGetProperty("const", out var constant) && !JsonElement.DeepEquals(constant, instance))
+            Reject(instancePath, "the value does not equal const authority");
+
+        if (schema.TryGetProperty("enum", out var choices) &&
+            !choices.EnumerateArray().Any(choice => JsonElement.DeepEquals(choice, instance)))
+            Reject(instancePath, "the value is not an admitted enum member");
+
+        if (schema.TryGetProperty("type", out var type)) ValidateType(type, instance, instancePath);
+        ValidateString(schema, instance, instancePath);
+        ValidateNumber(schema, instance, instancePath);
+        ValidateArray(schema, instance, instancePath, cancellationToken);
+        ValidateObject(schema, instance, instancePath, cancellationToken);
+    }
+
+    private static void ValidateType(JsonElement type, JsonElement instance, string path)
+    {
+        if (type.ValueKind != JsonValueKind.String)
+            throw new NotSupportedException("The admitted C# schema adapter currently requires a scalar 'type' keyword.");
+
+        var expected = type.GetString();
+        var matches = expected switch
+        {
+            "null" => instance.ValueKind == JsonValueKind.Null,
+            "boolean" => instance.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "object" => instance.ValueKind == JsonValueKind.Object,
+            "array" => instance.ValueKind == JsonValueKind.Array,
+            "string" => instance.ValueKind == JsonValueKind.String,
+            "number" => instance.ValueKind == JsonValueKind.Number,
+            "integer" => instance.ValueKind == JsonValueKind.Number && instance.TryGetInt64(out _),
+            _ => throw new NotSupportedException($"Schema type '{expected}' is not admitted by this adapter.")
+        };
+        if (!matches) Reject(path, $"expected type '{expected}'");
+    }
+
+    private static void ValidateString(JsonElement schema, JsonElement instance, string path)
+    {
+        if (instance.ValueKind != JsonValueKind.String) return;
+        var length = instance.GetString()!.Length;
+        if (schema.TryGetProperty("minLength", out var minimum) && length < minimum.GetInt32())
+            Reject(path, $"string length is less than {minimum.GetInt32()}");
+        if (schema.TryGetProperty("maxLength", out var maximum) && length > maximum.GetInt32())
+            Reject(path, $"string length is greater than {maximum.GetInt32()}");
+    }
+
+    private static void ValidateNumber(JsonElement schema, JsonElement instance, string path)
+    {
+        if (instance.ValueKind != JsonValueKind.Number) return;
+        var value = instance.GetDecimal();
+        if (schema.TryGetProperty("minimum", out var minimum) && value < minimum.GetDecimal())
+            Reject(path, $"number is less than {minimum.GetDecimal()}");
+        if (schema.TryGetProperty("maximum", out var maximum) && value > maximum.GetDecimal())
+            Reject(path, $"number is greater than {maximum.GetDecimal()}");
+    }
+
+    private static void ValidateArray(
+        JsonElement schema,
+        JsonElement instance,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (instance.ValueKind != JsonValueKind.Array) return;
+        var length = instance.GetArrayLength();
+        if (schema.TryGetProperty("minItems", out var minimum) && length < minimum.GetInt32())
+            Reject(path, $"array length is less than {minimum.GetInt32()}");
+        if (schema.TryGetProperty("maxItems", out var maximum) && length > maximum.GetInt32())
+            Reject(path, $"array length is greater than {maximum.GetInt32()}");
+        if (!schema.TryGetProperty("items", out var items)) return;
+        var index = 0;
+        foreach (var item in instance.EnumerateArray())
+        {
+            Validate(items, item, $"{path}/{index}", cancellationToken);
+            index++;
+        }
+    }
+
+    private static void ValidateObject(
+        JsonElement schema,
+        JsonElement instance,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (instance.ValueKind != JsonValueKind.Object) return;
+        if (schema.TryGetProperty("required", out var required))
+        {
+            foreach (var name in required.EnumerateArray().Select(item => item.GetString()!))
+            {
+                if (!instance.TryGetProperty(name, out _)) Reject(path, $"required property '{name}' is absent");
+            }
+        }
+
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        if (schema.TryGetProperty("properties", out var properties))
+        {
+            foreach (var property in properties.EnumerateObject())
+            {
+                declared.Add(property.Name);
+                if (instance.TryGetProperty(property.Name, out var value))
+                    Validate(property.Value, value, $"{path}/{property.Name}", cancellationToken);
+            }
+        }
+
+        if (schema.TryGetProperty("additionalProperties", out var additional) &&
+            additional.ValueKind == JsonValueKind.False)
+        {
+            foreach (var property in instance.EnumerateObject())
+            {
+                if (!declared.Contains(property.Name)) Reject(path, $"property '{property.Name}' is not declared");
+            }
+        }
+    }
+
+    private static void Reject(string path, string reason) =>
+        throw new ContractAdmissionException($"Contract admission failed at '{path}': {reason}.");
+}

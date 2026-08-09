@@ -32,6 +32,46 @@
       "projectionTarget": "node",
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "capabilityId": "sda-csharp-json-representation.v1",
+      "kind": "representation",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Json/JsonScenarioDocumentReader.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
+      "capabilityId": "sda-csharp-json-schema-contract-validator.v1",
+      "kind": "contract-validator",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Schema/JsonSchemaContractValidator.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
+      "capabilityId": "sda-csharp-in-memory-authority-resolver.v1",
+      "kind": "authority-resolver",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemoryExecutionAuthorityResolver.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
+      "capabilityId": "sda-csharp-in-memory-semantic-executor.v1",
+      "kind": "semantic-executor",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemorySemanticExecutor.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
+      "capabilityId": "sda-csharp-in-memory-execution-observer.v1",
+      "kind": "execution-observer",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Telemetry/InMemoryExecutionObserver.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     }
   ]
 }

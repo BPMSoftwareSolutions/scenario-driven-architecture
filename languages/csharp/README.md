@@ -4,49 +4,51 @@ The primary C# embodiment of the language-neutral Scenario Kernel.
 
 ## Status
 
-**IMPLEMENTING** — Primary reference implementation for the architecture.
+**IMPLEMENTING** — primary reference implementation for the architecture.
 
 ## Architecture
 
-```
+```text
 ScenarioKernel.Contracts/
-  ├── Generated/           (Projected types from kernel schemas)
-  └── [manual contracts]
+  └── Generated/             Projected types from kernel schemas
 
 ScenarioKernel/
-  ├── ScenarioKernel.cs    (Tiny core binding)
-  └── IScenarioKernel.cs   (Port definition)
+  ├── ScenarioKernel.cs      Tiny core binding
+  └── Generated/             Projected execution-vector embodiment
 
 ScenarioKernel.Execution/
-  ├── ISemanticExecutor.cs (Port)
-  ├── IScenarioResolver.cs (Port)
-  └── IContractValidator.cs (Port)
+  ├── IContractValidator.cs
+  ├── IExecutionAuthorityResolver.cs
+  ├── ISemanticExecutor.cs
+  └── IExecutionObserver.cs
 
 ScenarioKernel.Adapters/
-  ├── Json/                (JSON serialization)
-  ├── Schema/              (Schema validation)
-  └── InMemory/            (In-memory resolution)
+  ├── Json/                  Representation mechanics
+  ├── Schema/                Contract-admission mechanics
+  ├── InMemory/              Authority-backed resolution and execution
+  └── Telemetry/             Physical observation sinks
 
 tests/
-  ├── ScenarioKernel.UnitTests/
-  └── ScenarioKernel.ConformanceTests/ (shared conformance corpus)
+  └── ScenarioKernel.ConformanceTests/  Shared corpus and adapter proofs
 ```
 
-## Key Files
+## Key files
 
-- **binding/scenario-kernel-csharp.binding.json** — Language binding manifest
-- **ScenarioKernel.sln** — Solution file
+- `binding/scenario-kernel-csharp.binding.json` — language binding manifest
+- `ScenarioKernel.slnx` — solution file
 
-## Getting Started
+## Working model
 
-1. Create the solution and projects (see structure above)
-2. Implement core kernel interfaces (IScenarioKernel, ISemanticExecutor, etc.)
-3. Add adapters for JSON, Schema, and InMemory patterns
-4. Run conformance tests against shared corpus
+1. Author or update canonical authority outside the language embodiment.
+2. Project structural and execution artifacts through the SDA toolchain.
+3. Select admitted adapter capabilities through binding authority.
+4. Run conformance tests against the shared corpus.
 
-## Important
+## Invariants
 
-- Generated classes must be in `ScenarioKernel.Contracts/Generated/`
-- Kernel interfaces should be tiny and focused
-- Adapters implement physical mechanics, not kernel semantics
-- All test fixtures use shared conformance corpus from `/conformance`
+- Generated contracts live in `ScenarioKernel.Contracts/Generated/`.
+- Kernel ports remain small and physical-mechanism agnostic.
+- Adapters implement canonical ports with physical mechanics, never consumer semantics.
+- Adapter origin is `ADMITTED_PLATFORM_CAPABILITY`; consumers never author or subclass adapters.
+- `ScenarioKernel` and `ScenarioKernel.Execution` must not reference `ScenarioKernel.Adapters`.
+- Canonical test fixtures remain under the repository-level `conformance/` tree.

@@ -2,7 +2,13 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { renderRuntime, renderQuery, renderCli, renderProjectedTest } = require("./projects-node-consumer-application");
+const {
+  renderRuntime,
+  renderQuery,
+  renderCli,
+  renderProjectedTest,
+  resolvePlatformRuntimeRef
+} = require("./projects-node-consumer-application");
 
 const FORBIDDEN_EXECUTABLE_MECHANICS = Object.freeze({
   branch: /\b(?:if|else|switch|case)\b|\?\s*[^.]/,
@@ -30,6 +36,7 @@ function validateProjectedMechanicalSterility(projectedRoot) {
     }
   };
   walk(projectedRoot);
+  const platformRuntimeRef = resolvePlatformRuntimeRef(path.join(projectedRoot, "node"));
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
     for (const [mechanic, pattern] of Object.entries(FORBIDDEN_EXECUTABLE_MECHANICS)) {
@@ -37,10 +44,10 @@ function validateProjectedMechanicalSterility(projectedRoot) {
       if (matches.length > 0) violations.push({ file: path.relative(projectedRoot, file).replaceAll("\\", "/"), mechanic, count: matches.length });
     }
     const basename = path.basename(file);
-    const expectedSource = basename === "capability-runtime.generated.mjs" ? renderRuntime()
-      : basename === "conformance-query.generated.mjs" ? renderQuery()
-        : basename === "capability.projected.test.mjs" ? renderProjectedTest()
-          : basename.endsWith(".generated.mjs") ? renderCli()
+    const expectedSource = basename === "capability-runtime.generated.mjs" ? renderRuntime(platformRuntimeRef)
+      : basename === "conformance-query.generated.mjs" ? renderQuery(platformRuntimeRef)
+        : basename === "capability.projected.test.mjs" ? renderProjectedTest(platformRuntimeRef)
+          : basename.endsWith(".generated.mjs") ? renderCli(platformRuntimeRef)
             : null;
     if (expectedSource === null || source !== expectedSource) {
       violations.push({

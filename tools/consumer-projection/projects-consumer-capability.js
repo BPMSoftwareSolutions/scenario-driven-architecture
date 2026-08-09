@@ -24,7 +24,8 @@ const {
   renderQuery,
   renderRuntime,
   renderCli,
-  renderProjectedTest
+  renderProjectedTest,
+  resolvePlatformRuntimeRef
 } = require("./projects-node-consumer-application");
 const { validateProjectedMechanicalSterility } = require("./validates-projected-mechanical-sterility");
 
@@ -141,7 +142,12 @@ function projectConsumerCapability(workspaceRoot) {
   validateOrThrow(fixtures, "consumer-capability-fixtures.schema.json", "Consumer fixture authority");
   validateOrThrow(queryAuthority, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
   validateOrThrow(telemetryAuthority, "consumer-telemetry-authority.schema.json", "Telemetry authority");
-  assertPlatformBindings(interfaceAuthority, platformCapabilityCatalog);
+  const activePlatformCapabilityCatalog = {
+    ...platformCapabilityCatalog,
+    capabilities: platformCapabilityCatalog.capabilities.filter((capability) =>
+      workspaceAuthority.projectionTargets.includes(capability.projectionTarget))
+  };
+  assertPlatformBindings(interfaceAuthority, activePlatformCapabilityCatalog);
 
   const scenarios = projectScenariosFromGherkin(featureSource);
   for (const scenario of scenarios) validateOrThrow(scenario, "scenario.schema.json", `Scenario '${scenario.scenarioId}'`);
@@ -159,7 +165,7 @@ function projectConsumerCapability(workspaceRoot) {
     executionAuthorities,
     projectionAuthorities,
     interfaceAuthority,
-    platformCapabilityCatalog,
+    activePlatformCapabilityCatalog,
     expectedTelemetry,
     executableOrigin
   );
@@ -190,20 +196,21 @@ function projectConsumerCapability(workspaceRoot) {
     mechanicalSterility: "projection-conformance.json"
   });
 
-  fs.writeFileSync(path.join(nodeDir, "conformance-query.generated.mjs"), renderQuery(), "utf8");
-  fs.writeFileSync(path.join(nodeDir, "capability-runtime.generated.mjs"), renderRuntime(), "utf8");
+  const platformRuntimeRef = resolvePlatformRuntimeRef(nodeDir);
+  fs.writeFileSync(path.join(nodeDir, "conformance-query.generated.mjs"), renderQuery(platformRuntimeRef), "utf8");
+  fs.writeFileSync(path.join(nodeDir, "capability-runtime.generated.mjs"), renderRuntime(platformRuntimeRef), "utf8");
   for (const interfaceBinding of interfaceAuthority.interfaces) {
     if (interfaceBinding.kind === "cli") {
       fs.writeFileSync(
         path.join(nodeDir, `${interfaceBinding.interfaceId}.generated.mjs`),
-        renderCli(),
+        renderCli(platformRuntimeRef),
         "utf8"
       );
     }
   }
   fs.writeFileSync(
     path.join(nodeDir, "capability.projected.test.mjs"),
-    renderProjectedTest(),
+    renderProjectedTest(platformRuntimeRef),
     "utf8"
   );
 
@@ -233,7 +240,7 @@ function projectConsumerCapability(workspaceRoot) {
       workspaceAuthority.conformanceQuery,
       workspaceAuthority.telemetryAuthority
     ],
-    platformCapabilityCatalog.capabilities
+    activePlatformCapabilityCatalog.capabilities
   );
 
   return { scenarios, transitions, capability, query, expectedTelemetry, outDir };
