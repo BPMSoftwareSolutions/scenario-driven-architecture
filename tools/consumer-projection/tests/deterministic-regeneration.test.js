@@ -15,6 +15,7 @@ function snapshot(dir) {
   const files = new Map();
   const walk = (d) => {
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj")) continue;
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) walk(full);
       else files.set(path.relative(PROJECTED_DIR, full), fs.readFileSync(full, "utf8"));
@@ -30,6 +31,18 @@ function mapsEqual(a, b) {
     if (b.get(key) !== value) return false;
   }
   return true;
+}
+
+function deleteProjectionArtifacts(directory) {
+  if (!fs.existsSync(directory)) return;
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj")) continue;
+    if (entry.isDirectory()) deleteProjectionArtifacts(full);
+    if (!entry.isDirectory() || fs.readdirSync(full).length === 0) {
+      fs.rmSync(full, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  }
 }
 
 test("the generic example capability's projected artifacts validate (acceptance: run once)", () => {
@@ -63,6 +76,7 @@ test("the consumer workspace contains authority but no handwritten executable me
   const walk = (directory) => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       if (entry.name === "projected") continue;
+      if (entry.isDirectory() && entry.name === "csharp-projection-build") continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (/\.(?:js|mjs|cjs|ts|cs|py|java)$/.test(entry.name)) handwrittenRuntime.push(full);
@@ -103,8 +117,8 @@ test("acceptance criterion: delete all projected artifacts, rerun, reconstruct i
   assert.ok(before.size > 0, "expected the first run to have produced projected artifacts");
 
   // Delete everything projection produced.
-  fs.rmSync(PROJECTED_DIR, { recursive: true, force: true });
-  assert.ok(!fs.existsSync(PROJECTED_DIR), "expected projected/ to be gone after deletion");
+  deleteProjectionArtifacts(PROJECTED_DIR);
+  assert.equal(snapshot(PROJECTED_DIR).size, 0, "expected every projector artifact to be gone after deletion");
 
   // Rerun from the same canonical human-authored authority alone.
   projectConsumerCapability(WORKSPACE_ROOT);

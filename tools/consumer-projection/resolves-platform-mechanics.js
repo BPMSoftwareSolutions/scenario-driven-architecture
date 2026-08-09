@@ -63,7 +63,9 @@ function missing(requirementValue, reason) {
 function resolveOne(requirementValue, projectionTarget, capabilities, repositoryRoot) {
   let capability;
   if (requirementValue.requestedCapabilityId) {
-    capability = capabilities.find((item) => item.capabilityId === requirementValue.requestedCapabilityId);
+    capability = capabilities.find((item) =>
+      item.capabilityId === requirementValue.requestedCapabilityId &&
+      item.projectionTarget === projectionTarget);
     if (!capability) return missing(requirementValue, "CAPABILITY_NOT_FOUND");
     if (capability.projectionTarget !== projectionTarget) return missing(requirementValue, "TARGET_MISMATCH");
     if (capability.kind !== requirementValue.capabilityKind) return missing(requirementValue, "KIND_MISMATCH");

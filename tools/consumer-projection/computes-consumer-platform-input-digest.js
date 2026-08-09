@@ -7,17 +7,17 @@ const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 
 const EXCLUDED = new Set([".git", ".venv", "bin", "dist", "node_modules", "obj", "target", "__pycache__"]);
 
-function walk(candidate, files) {
-  if (!fs.existsSync(candidate)) return;
-  const stat = fs.statSync(candidate);
+function walk(resolvedPath, files) {
+  if (!fs.existsSync(resolvedPath)) return;
+  const stat = fs.statSync(resolvedPath);
   if (stat.isFile()) {
-    files.add(path.resolve(candidate));
+    files.add(path.resolve(resolvedPath));
     return;
   }
-  if (!stat.isDirectory() || EXCLUDED.has(path.basename(candidate))) return;
-  for (const entry of fs.readdirSync(candidate, { withFileTypes: true })) {
+  if (!stat.isDirectory() || EXCLUDED.has(path.basename(resolvedPath))) return;
+  for (const entry of fs.readdirSync(resolvedPath, { withFileTypes: true })) {
     if (entry.isDirectory() && EXCLUDED.has(entry.name)) continue;
-    walk(path.join(candidate, entry.name), files);
+    walk(path.join(resolvedPath, entry.name), files);
   }
 }
 

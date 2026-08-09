@@ -2,7 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-09T13:48:58.331Z",
+  "generatedAt": "2026-08-09T18:22:56.193Z",
+  "proofInputDigest": "sha256:3c85145602507e647abda7efe51e9b70fc09bbc62c572d22d142daca7a0f04c9",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -94,9 +95,18 @@
     "schemaFamily": {
       "files": [
         "capability.schema.json",
+        "consumer-capability-fixtures.schema.json",
+        "consumer-conformance-query-authority.schema.json",
+        "consumer-execution-authorities.schema.json",
+        "consumer-interface-authority.schema.json",
+        "consumer-platform-mechanic-resolution.schema.json",
+        "consumer-projection-authorities.schema.json",
+        "consumer-telemetry-authority.schema.json",
+        "consumer-workspace-authority.schema.json",
         "gherkin-binding.schema.json",
         "interface-binding.schema.json",
         "language-binding.schema.json",
+        "projected-artifact-mechanical-sterility.schema.json",
         "scenario-event.schema.json",
         "scenario-execution-observation.schema.json",
         "scenario-execution-vector-expectation.schema.json",
@@ -114,7 +124,11 @@
         "scenario-outcome.schema.json",
         "scenario-transition.schema.json",
         "scenario.schema.json",
+        "sda-language-mechanic-profile-resolution.schema.json",
+        "sda-platform-capability-catalog.schema.json",
+        "sda-platform-mechanic-parity.schema.json",
         "semantic-primitives.schema.json",
+        "semantic-transformation-authority.schema.json",
         "user-story.schema.json"
       ],
       "unresolved": [],
@@ -210,6 +224,52 @@
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,
+      "canonicalAssertionCount": 8,
+      "assertionSetConforming": true,
+      "missingAssertions": [],
+      "unexpectedAssertions": [],
+      "sourceInspection": {
+        "conforming": true,
+        "sourceRefs": [
+          "languages/node/src/kernel/disposition-resolver.ts",
+          "languages/node/src/kernel/scenario-kernel.ts"
+        ],
+        "missingSourceRefs": [],
+        "checks": [
+          {
+            "value": "input.contract",
+            "observed": true
+          },
+          {
+            "value": "event.executionAuthorityId",
+            "observed": true
+          },
+          {
+            "value": "outcome.contract",
+            "observed": true
+          },
+          {
+            "value": "outcome.terminal",
+            "observed": true
+          },
+          {
+            "value": "disposition.completed",
+            "observed": true
+          },
+          {
+            "value": "disposition.terminated",
+            "observed": true
+          },
+          {
+            "value": "disposition.rejected",
+            "observed": true
+          },
+          {
+            "value": "disposition.failed",
+            "observed": true
+          }
+        ]
+      },
       "conforming": true
     },
     "behavioral": {

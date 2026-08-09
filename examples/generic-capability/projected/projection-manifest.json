@@ -30,6 +30,11 @@
       "sha256": "7a320ad1eae5c14cb39513b93faa34147e0414485170e0496851d167160a7558"
     },
     {
+      "path": "application-binding.node.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "6513ebd734f912c8e05032b0cf46cff6b87794c84060f4f34f61a6a727ecaffb"
+    },
+    {
       "path": "capability.json",
       "executableOrigin": "PROJECTED",
       "sha256": "e6550a384be70ed70aae2230c7a6efe36f9b2e0a45d76d56f048d61fc032a486"
@@ -70,7 +75,17 @@
       "sha256": "7fa4d6729147c3db64ea41d8bf023b526d23ea30229e7068e6991b6c3b45c38b"
     },
     {
+      "path": "query/conformance-query.node.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "7fa4d6729147c3db64ea41d8bf023b526d23ea30229e7068e6991b6c3b45c38b"
+    },
+    {
       "path": "query/platform-mechanic-resolution.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "cac21eb7d04cc54e7ebfef51b78fd81264a5b09c57ee342db989348148e3ceae"
+    },
+    {
+      "path": "query/platform-mechanic-resolution.node.json",
       "executableOrigin": "PROJECTED",
       "sha256": "cac21eb7d04cc54e7ebfef51b78fd81264a5b09c57ee342db989348148e3ceae"
     },

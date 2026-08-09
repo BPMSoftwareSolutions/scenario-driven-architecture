@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ScenarioKernel.Contracts;
 using ScenarioKernel.Execution;
 
@@ -15,7 +16,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
     {
         "$schema", "$id", "title", "description", "default", "examples",
         "type", "const", "enum",
-        "minLength", "maxLength",
+        "minLength", "maxLength", "pattern",
         "minimum", "maximum",
         "minItems", "maxItems", "items",
         "required", "properties", "additionalProperties"
@@ -95,11 +96,17 @@ public sealed class JsonSchemaContractValidator : IContractValidator
 
     private static void ValidateType(JsonElement type, JsonElement instance, string path)
     {
-        if (type.ValueKind != JsonValueKind.String)
-            throw new NotSupportedException("The admitted C# schema adapter currently requires a scalar 'type' keyword.");
+        var admittedTypes = type.ValueKind switch
+        {
+            JsonValueKind.String => [type.GetString()!],
+            JsonValueKind.Array => type.EnumerateArray().Select(item => item.GetString()!).ToArray(),
+            _ => throw new NotSupportedException("The admitted C# schema adapter requires a string or string-array 'type' keyword.")
+        };
+        if (!admittedTypes.Any(expected => MatchesType(expected, instance)))
+            Reject(path, $"expected one of the admitted types '{string.Join(", ", admittedTypes)}'");
+    }
 
-        var expected = type.GetString();
-        var matches = expected switch
+    private static bool MatchesType(string expected, JsonElement instance) => expected switch
         {
             "null" => instance.ValueKind == JsonValueKind.Null,
             "boolean" => instance.ValueKind is JsonValueKind.True or JsonValueKind.False,
@@ -110,8 +117,6 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             "integer" => instance.ValueKind == JsonValueKind.Number && instance.TryGetInt64(out _),
             _ => throw new NotSupportedException($"Schema type '{expected}' is not admitted by this adapter.")
         };
-        if (!matches) Reject(path, $"expected type '{expected}'");
-    }
 
     private static void ValidateString(JsonElement schema, JsonElement instance, string path)
     {
@@ -121,6 +126,9 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             Reject(path, $"string length is less than {minimum.GetInt32()}");
         if (schema.TryGetProperty("maxLength", out var maximum) && length > maximum.GetInt32())
             Reject(path, $"string length is greater than {maximum.GetInt32()}");
+        if (schema.TryGetProperty("pattern", out var pattern) &&
+            !Regex.IsMatch(instance.GetString()!, pattern.GetString()!))
+            Reject(path, "string does not match the admitted pattern");
     }
 
     private static void ValidateNumber(JsonElement schema, JsonElement instance, string path)

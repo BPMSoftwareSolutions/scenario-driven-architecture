@@ -150,7 +150,7 @@ test("language mechanic profile resolution separates kernel admission from consu
 });
 
 test("consumer readiness rejects an admission artifact when its proof inputs change", () => {
-  const binding = discoverBindings().find((candidate) => candidate.language === "java");
+  const binding = discoverBindings().find((languageBinding) => languageBinding.language === "java");
   const obligation = { language: binding.language, binding };
   const artifact = { proofInputDigest: computeAdmissionInputDigest(obligation) };
   assert.equal(admissionArtifactIsCurrent(obligation, artifact), true);

@@ -6,7 +6,7 @@
  *
  * The consumer authors only Gherkin and semantic authority. This compiler
  * projects structural contracts, a conformance query, expected telemetry,
- * executable Node runtime mechanics, and acceptance tests. Everything under
+ * executable target runtime mechanics, and acceptance tests. Everything under
  * the consumer's projected/ directory is disposable and reproducible.
  */
 
@@ -28,6 +28,12 @@ const {
   renderProjectedTest,
   resolvePlatformRuntimeRef
 } = require("./projects-node-consumer-application");
+const {
+  renderProgram,
+  renderProject,
+  renderDirectoryBuildProps,
+  resolveAdapterProjectRef
+} = require("./projects-csharp-consumer-application");
 const { validateProjectedMechanicalSterility } = require("./validates-projected-mechanical-sterility");
 
 function readJson(filePath) {
@@ -92,6 +98,7 @@ function writeProjectionManifest(outDir, authorityRefs, admittedPlatformCapabili
   const files = [];
   const walk = (directory) => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj")) continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
       else {
@@ -115,11 +122,37 @@ function writeProjectionManifest(outDir, authorityRefs, admittedPlatformCapabili
   });
 }
 
+function cleanProjectionDirectory(directory) {
+  if (!fs.existsSync(directory)) return;
+  try {
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    return;
+  } catch (error) {
+    if (error.code !== "EBUSY" && error.code !== "EPERM") throw error;
+  }
+  const preserveBuildOutput = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj")) continue;
+      if (entry.isDirectory()) {
+        preserveBuildOutput(full);
+        try { fs.rmdirSync(full); } catch (error) {
+          if (error.code !== "ENOTEMPTY" && error.code !== "EBUSY" && error.code !== "EPERM") throw error;
+        }
+      } else {
+        fs.rmSync(full, { force: true, maxRetries: 10, retryDelay: 100 });
+      }
+    }
+  };
+  preserveBuildOutput(directory);
+}
+
 function observeConsumerExecutableOrigin(workspaceRoot) {
   const unauthorizedFiles = [];
   const walk = (directory) => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       if (entry.name === "projected") continue;
+      if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj" || entry.name === "csharp-projection-build")) continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (/\.(?:js|mjs|cjs|ts|tsx|cs|py|java|sh|ps1)$/.test(entry.name)) {
@@ -135,7 +168,7 @@ function observeConsumerExecutableOrigin(workspaceRoot) {
   };
 }
 
-function projectConsumerCapability(workspaceRoot) {
+function projectConsumerCapability(workspaceRoot, options = {}) {
   const root = path.resolve(workspaceRoot);
   const workspaceAuthority = readJson(resolveAuthority(root, "consumer-workspace.authority.json", "consumer workspace authority"));
   if (workspaceAuthority.capabilities.length !== 1) {
@@ -174,26 +207,36 @@ function projectConsumerCapability(workspaceRoot) {
   validateOrThrow(fixtures, "consumer-capability-fixtures.schema.json", "Consumer fixture authority");
   validateOrThrow(queryAuthority, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
   validateOrThrow(telemetryAuthority, "consumer-telemetry-authority.schema.json", "Telemetry authority");
+  const projectionTargets = options.projectionTargets ?? workspaceAuthority.projectionTargets;
+  const supportedProjectionTargets = new Set(["node", "csharp"]);
+  for (const projectionTarget of projectionTargets) {
+    if (!supportedProjectionTargets.has(projectionTarget)) {
+      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${projectionTarget}' target projector.`);
+    }
+  }
   const activePlatformCapabilityCatalog = {
     ...platformCapabilityCatalog,
     capabilities: platformCapabilityCatalog.capabilities.filter((capability) =>
-      workspaceAuthority.projectionTargets.includes(capability.projectionTarget))
+      projectionTargets.includes(capability.projectionTarget))
   };
-  const projectionTarget = "node";
-  if (!workspaceAuthority.projectionTargets.includes(projectionTarget)) {
-    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${workspaceAuthority.projectionTargets.join(",")}' target embodiment.`);
-  }
-  const mechanicResolution = resolvePlatformMechanics({
-    requirements: deriveMechanicRequirements(resolvedInterfaceAuthority, mandatoryMechanicProfile),
-    projectionTarget,
-    platformCapabilityCatalog,
-    repositoryRoot: REPO_ROOT
-  });
-  validateOrThrow(
-    mechanicResolution,
-    "consumer-platform-mechanic-resolution.schema.json",
-    "Consumer platform mechanic resolution"
-  );
+  const mechanicRequirements = deriveMechanicRequirements(resolvedInterfaceAuthority, mandatoryMechanicProfile);
+  const mechanicResolutions = Object.fromEntries(projectionTargets.map((projectionTarget) => {
+    const resolution = resolvePlatformMechanics({
+      requirements: mechanicRequirements,
+      projectionTarget,
+      platformCapabilityCatalog,
+      repositoryRoot: REPO_ROOT
+    });
+    validateOrThrow(
+      resolution,
+      "consumer-platform-mechanic-resolution.schema.json",
+      `${projectionTarget} consumer platform mechanic resolution`
+    );
+    if (resolution.disposition !== "RESOLVED") {
+      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${projectionTarget}' ${JSON.stringify(resolution.resolutions.filter((item) => item.status === "MISSING"))}`);
+    }
+    return [projectionTarget, resolution];
+  }));
 
   const scenarios = projectScenariosFromGherkin(featureSource);
   for (const scenario of scenarios) validateOrThrow(scenario, "scenario.schema.json", `Scenario '${scenario.scenarioId}'`);
@@ -205,7 +248,7 @@ function projectConsumerCapability(workspaceRoot) {
 
   const expectedTelemetry = projectExpectedTelemetry(telemetryAuthority, executionVector, capability);
   const executableOrigin = observeConsumerExecutableOrigin(root);
-  const query = projectConsumerQuery(
+  const queries = Object.fromEntries(projectionTargets.map((projectionTarget) => [projectionTarget, projectConsumerQuery(
     queryAuthority,
     capability,
     executionAuthorities,
@@ -213,10 +256,13 @@ function projectConsumerCapability(workspaceRoot) {
     resolvedInterfaceAuthority,
     contractAuthorities,
     activePlatformCapabilityCatalog,
-    mechanicResolution,
+    mechanicResolutions[projectionTarget],
     expectedTelemetry,
     executableOrigin
-  );
+  )]));
+  const primaryProjectionTarget = projectionTargets[0];
+  const query = queries[primaryProjectionTarget];
+  const mechanicResolution = mechanicResolutions[primaryProjectionTarget];
 
   const outDir = path.join(root, "projected");
   const scenariosDir = path.join(outDir, "scenarios");
@@ -225,8 +271,13 @@ function projectConsumerCapability(workspaceRoot) {
   const telemetryDir = path.join(outDir, "telemetry");
   const fixturesDir = path.join(outDir, "fixtures");
   const nodeDir = path.join(outDir, "node");
-  fs.rmSync(outDir, { recursive: true, force: true });
-  for (const directory of [scenariosDir, transitionsDir, queryDir, telemetryDir, fixturesDir, nodeDir]) {
+  const csharpDir = path.join(outDir, "csharp");
+  cleanProjectionDirectory(outDir);
+  const targetDirectories = [
+    ...(projectionTargets.includes("node") ? [nodeDir] : []),
+    ...(projectionTargets.includes("csharp") ? [csharpDir] : [])
+  ];
+  for (const directory of [scenariosDir, transitionsDir, queryDir, telemetryDir, fixturesDir, ...targetDirectories]) {
     fs.mkdirSync(directory, { recursive: true });
   }
 
@@ -235,6 +286,10 @@ function projectConsumerCapability(workspaceRoot) {
   writeJson(path.join(outDir, "capability.json"), capability);
   writeJson(path.join(queryDir, "conformance-query.json"), query);
   writeJson(path.join(queryDir, "platform-mechanic-resolution.json"), mechanicResolution);
+  for (const projectionTarget of projectionTargets) {
+    writeJson(path.join(queryDir, `conformance-query.${projectionTarget}.json`), queries[projectionTarget]);
+    writeJson(path.join(queryDir, `platform-mechanic-resolution.${projectionTarget}.json`), mechanicResolutions[projectionTarget]);
+  }
   writeJson(path.join(telemetryDir, "expected-trace.json"), expectedTelemetry);
   writeJson(path.join(fixturesDir, "fixtures.json"), fixtures);
   writeJson(path.join(outDir, "application-binding.json"), {
@@ -244,24 +299,52 @@ function projectConsumerCapability(workspaceRoot) {
     fixtures: "fixtures/fixtures.json",
     mechanicalSterility: "projection-conformance.json"
   });
-
-  const platformRuntimeRef = resolvePlatformRuntimeRef(nodeDir);
-  fs.writeFileSync(path.join(nodeDir, "conformance-query.generated.mjs"), renderQuery(platformRuntimeRef), "utf8");
-  fs.writeFileSync(path.join(nodeDir, "capability-runtime.generated.mjs"), renderRuntime(platformRuntimeRef), "utf8");
-  for (const interfaceBinding of interfaceAuthority.interfaces) {
-    if (interfaceBinding.kind === "cli") {
-      fs.writeFileSync(
-        path.join(nodeDir, `${interfaceBinding.interfaceId}.generated.mjs`),
-        renderCli(platformRuntimeRef),
-        "utf8"
-      );
-    }
+  for (const projectionTarget of projectionTargets) {
+    writeJson(path.join(outDir, `application-binding.${projectionTarget}.json`), {
+      bindingType: "projected-consumer-application-binding.v1",
+      capability: "capability.json",
+      query: `query/conformance-query.${projectionTarget}.json`,
+      fixtures: "fixtures/fixtures.json",
+      mechanicalSterility: "projection-conformance.json"
+    });
   }
-  fs.writeFileSync(
-    path.join(nodeDir, "capability.projected.test.mjs"),
-    renderProjectedTest(platformRuntimeRef),
-    "utf8"
-  );
+
+  if (projectionTargets.includes("node")) {
+    const platformRuntimeRef = resolvePlatformRuntimeRef(nodeDir);
+    fs.writeFileSync(path.join(nodeDir, "conformance-query.generated.mjs"), renderQuery(platformRuntimeRef), "utf8");
+    fs.writeFileSync(path.join(nodeDir, "capability-runtime.generated.mjs"), renderRuntime(platformRuntimeRef), "utf8");
+    for (const interfaceBinding of interfaceAuthority.interfaces) {
+      if (interfaceBinding.kind === "cli") {
+        fs.writeFileSync(
+          path.join(nodeDir, `${interfaceBinding.interfaceId}.generated.mjs`),
+          renderCli(platformRuntimeRef),
+          "utf8"
+        );
+      }
+    }
+    fs.writeFileSync(
+      path.join(nodeDir, "capability.projected.test.mjs"),
+      renderProjectedTest(platformRuntimeRef),
+      "utf8"
+    );
+  }
+  if (projectionTargets.includes("csharp")) {
+    const buildOutputRoot = path.relative(
+      csharpDir,
+      path.join(REPO_ROOT, "artifacts", "consumer-projection", "csharp-build", capability.capabilityId)
+    ).replaceAll("/", "\\");
+    fs.writeFileSync(path.join(csharpDir, "Program.generated.cs"), renderProgram(), "utf8");
+    fs.writeFileSync(
+      path.join(csharpDir, "ProjectedConsumer.generated.csproj"),
+      renderProject(resolveAdapterProjectRef(csharpDir)),
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(csharpDir, "Directory.Build.props"),
+      renderDirectoryBuildProps(buildOutputRoot),
+      "utf8"
+    );
+  }
 
   const mechanicalSterility = validateProjectedMechanicalSterility(outDir);
   validateOrThrow(
@@ -292,20 +375,24 @@ function projectConsumerCapability(workspaceRoot) {
     activePlatformCapabilityCatalog.capabilities
   );
 
-  return { scenarios, transitions, capability, query, mechanicResolution, expectedTelemetry, outDir };
+  return { scenarios, transitions, capability, query, queries, mechanicResolution, mechanicResolutions, expectedTelemetry, outDir };
 }
 
 if (require.main === module) {
   const workspaceRoot = process.argv[2];
   if (!workspaceRoot) {
-    console.error("Usage: node projects-consumer-capability.js <workspace-root>");
+    console.error("Usage: node projects-consumer-capability.js <workspace-root> [--targets node,csharp]");
     process.exit(1);
   }
   try {
-    const result = projectConsumerCapability(workspaceRoot);
+    const targetsArgument = process.argv.find((argument) => argument.startsWith("--targets="));
+    const projectionTargets = targetsArgument
+      ? targetsArgument.slice("--targets=".length).split(",").filter(Boolean)
+      : undefined;
+    const result = projectConsumerCapability(workspaceRoot, { projectionTargets });
     console.log(
       `Projected executable consumer capability '${result.capability.capabilityId}' with ` +
-      `${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), query, telemetry, runtime, and tests into ` +
+      `${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), ${Object.keys(result.queries).join("+")} runtime(s), and tests into ` +
       `${path.relative(process.cwd(), result.outDir)}.`
     );
   } catch (error) {

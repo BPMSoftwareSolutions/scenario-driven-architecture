@@ -9,6 +9,9 @@ const {
   renderProjectedTest,
   resolvePlatformRuntimeRef
 } = require("./projects-node-consumer-application");
+const {
+  renderProgram
+} = require("./projects-csharp-consumer-application");
 
 const FORBIDDEN_EXECUTABLE_MECHANICS = Object.freeze({
   branch: /\b(?:if|else|switch|case)\b|\?\s*[^.]/,
@@ -30,6 +33,7 @@ function validateProjectedMechanicalSterility(projectedRoot) {
   const files = [];
   const walk = (directory) => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory() && (entry.name === "bin" || entry.name === "obj")) continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (/\.(?:js|mjs|cjs|ts|tsx|cs|py|java)$/.test(entry.name)) files.push(full);
@@ -44,7 +48,8 @@ function validateProjectedMechanicalSterility(projectedRoot) {
       if (matches.length > 0) violations.push({ file: path.relative(projectedRoot, file).replaceAll("\\", "/"), mechanic, count: matches.length });
     }
     const basename = path.basename(file);
-    const expectedSource = basename === "capability-runtime.generated.mjs" ? renderRuntime(platformRuntimeRef)
+    const expectedSource = basename === "Program.generated.cs" ? renderProgram()
+      : basename === "capability-runtime.generated.mjs" ? renderRuntime(platformRuntimeRef)
       : basename === "conformance-query.generated.mjs" ? renderQuery(platformRuntimeRef)
         : basename === "capability.projected.test.mjs" ? renderProjectedTest(platformRuntimeRef)
           : basename.endsWith(".generated.mjs") ? renderCli(platformRuntimeRef)

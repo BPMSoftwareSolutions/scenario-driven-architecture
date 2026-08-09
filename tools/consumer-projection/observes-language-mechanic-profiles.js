@@ -96,10 +96,10 @@ function resolveLanguageMechanicProfiles(options = {}) {
       fs.existsSync(path.join(REPO_ROOT, capability.conformanceRef))
     );
     const resolutions = authority.requiredMechanics.map((mechanicId) => {
-      const providers = capabilities
+      const providers = [...new Set(capabilities
         .filter((capability) => capability.providesMechanics.includes(mechanicId))
         .map((capability) => capability.provider)
-        .sort();
+        .sort())];
       return { mechanicId, status: providers.length ? "AVAILABLE" : "MISSING", providers };
     });
     const missing = resolutions.filter((item) => item.status === "MISSING").map((item) => item.mechanicId);

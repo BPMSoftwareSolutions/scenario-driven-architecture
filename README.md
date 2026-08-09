@@ -69,6 +69,20 @@ DATA → EVENT → DATA
 
 Language implementations honor this law. No runtime should mutate kernel semantics.
 
+## Consumer Projection
+
+The consumer compiler currently emits Node and C# applications from the same
+canonical consumer authority. Target selection is an operator concern and does
+not require changing domain authority:
+
+```powershell
+node tools\consumer-projection\projects-consumer-capability.js <consumer-workspace> --targets=node,csharp
+```
+
+Generated C# consumers contain a mechanically sterile program seam and project
+file; orchestration, schema admission, transformation execution, telemetry,
+fixture proof, and CLI delivery remain admitted SDA platform mechanics.
+
 ## Supported Languages
 
 Kernel admission and consumer-platform closure are independently proven. The

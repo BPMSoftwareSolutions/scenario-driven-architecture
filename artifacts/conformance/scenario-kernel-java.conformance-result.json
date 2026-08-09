@@ -2,9 +2,10 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-09T15:55:01.123Z",
+  "generatedAt": "2026-08-09T18:22:56.151Z",
+  "proofInputDigest": "sha256:d0150c4ac2c8ec6d126717d4ca2c1336d822e39ab2d9417624f4b97d7481953b",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "ADMITTED",
+  "admissionDisposition": "BLOCKED",
   "implementationOrigin": {
     "origin": "PROJECTED",
     "projectedCount": 8,
@@ -69,24 +70,27 @@
       "id": "behavioral-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Behavioral Conformance",
-      "disposition": "PASS"
+      "disposition": "NOT_READY"
     },
     {
       "id": "execution-closure",
       "group": "IMPLEMENTATION PROOF",
       "label": "Execution Closure",
-      "disposition": "PASS"
+      "disposition": "NOT_READY"
     }
   ],
   "blockingObligations": [],
-  "notReadyObligations": [],
+  "notReadyObligations": [
+    "behavioral-conformance",
+    "execution-closure"
+  ],
   "details": {
     "workspacePlacement": {
       "violations": [],
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
+      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -127,13 +131,14 @@
         "sda-platform-capability-catalog.schema.json",
         "sda-platform-mechanic-parity.schema.json",
         "semantic-primitives.schema.json",
+        "semantic-transformation-authority.schema.json",
         "user-story.schema.json"
       ],
       "unresolved": [],
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
+      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -141,13 +146,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "java",
-      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -189,7 +194,7 @@
     },
     "execution": {
       "language": "java",
-      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -218,28 +223,70 @@
     },
     "authority": {
       "language": "java",
-      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,
+      "canonicalAssertionCount": 8,
+      "assertionSetConforming": true,
+      "missingAssertions": [],
+      "unexpectedAssertions": [],
+      "sourceInspection": {
+        "conforming": true,
+        "sourceRefs": [
+          "languages/java/src/main/java/scenario/kernel/kernel/DispositionResolver.java",
+          "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java"
+        ],
+        "missingSourceRefs": [],
+        "checks": [
+          {
+            "value": "input.contract",
+            "observed": true
+          },
+          {
+            "value": "event.executionAuthorityId",
+            "observed": true
+          },
+          {
+            "value": "outcome.contract",
+            "observed": true
+          },
+          {
+            "value": "outcome.terminal",
+            "observed": true
+          },
+          {
+            "value": "disposition.completed",
+            "observed": true
+          },
+          {
+            "value": "disposition.terminated",
+            "observed": true
+          },
+          {
+            "value": "disposition.rejected",
+            "observed": true
+          },
+          {
+            "value": "disposition.failed",
+            "observed": true
+          }
+        ]
+      },
       "conforming": true
     },
     "behavioral": {
       "language": "java",
-      "toolchainAvailable": true,
-      "ran": true,
-      "exitCode": 0,
-      "conforming": true,
-      "summary": "JAVA CONFORMANCE: tests 5, pass 5, fail 0",
-      "testsTotal": 5,
-      "testsPassed": 5,
-      "testsFailed": 0,
-      "testsSkipped": 0
+      "toolchainAvailable": false,
+      "ran": false,
+      "conforming": false,
+      "reason": "java toolchain not available on PATH"
     },
     "executionClosure": {
       "language": "java",
-      "ran": true,
-      "conforming": true
+      "ran": false,
+      "conforming": false,
+      "reason": "java toolchain not available on PATH"
     }
   }
 }

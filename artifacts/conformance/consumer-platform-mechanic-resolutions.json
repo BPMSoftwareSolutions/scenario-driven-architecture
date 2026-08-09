@@ -6,6 +6,7 @@
       "language": "csharp",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
+      "consumerProofDigest": "sha256:e8f613635b25a3bec28d6c1eac7c4c68d689cfcc7ff51b83f69e10186a7de0c8",
       "required": 13,
       "resolved": 13,
       "missing": [],
@@ -14,6 +15,7 @@
           "mechanicId": "contract-document-reading",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Json"
           ]
         },
@@ -21,6 +23,7 @@
           "mechanicId": "canonicalization",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Json"
           ]
         },
@@ -28,13 +31,16 @@
           "mechanicId": "schema-admission",
           "status": "AVAILABLE",
           "providers": [
-            "ScenarioKernel.Adapters.Schema"
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
+            "ScenarioKernel.Adapters.Schema",
+            "ScenarioKernel.Adapters.Schema.JsonSchemaContractValidator"
           ]
         },
         {
           "mechanicId": "authority-resolution",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.InMemory"
           ]
         },
@@ -42,6 +48,7 @@
           "mechanicId": "semantic-execution",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.InMemory"
           ]
         },
@@ -49,6 +56,7 @@
           "mechanicId": "telemetry-observation",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Telemetry"
           ]
         },
@@ -56,20 +64,24 @@
           "mechanicId": "scenario-invocation",
           "status": "AVAILABLE",
           "providers": [
-            "ScenarioKernel"
+            "ScenarioKernel",
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform"
           ]
         },
         {
           "mechanicId": "transition-binding-projection",
           "status": "AVAILABLE",
           "providers": [
-            "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics"
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
+            "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics",
+            "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine"
           ]
         },
         {
           "mechanicId": "interface-delivery",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics"
           ]
         },
@@ -77,6 +89,7 @@
           "mechanicId": "runtime-projection",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics"
           ]
         },
@@ -84,6 +97,7 @@
           "mechanicId": "artifact-result-delivery",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Consumer.DeclarativeConsumerMechanics",
             "ScenarioKernel.Adapters.Json"
           ]
@@ -92,6 +106,7 @@
           "mechanicId": "authority-driven-transformation",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine"
           ]
         },
@@ -99,6 +114,7 @@
           "mechanicId": "durable-artifact-materialization",
           "status": "AVAILABLE",
           "providers": [
+            "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
             "ScenarioKernel.Adapters.Consumer.AtomicFilesystemArtifactStore"
           ]
         }
@@ -108,109 +124,99 @@
     {
       "language": "java",
       "bindingStatus": "IMPLEMENTING",
-      "kernelAdmission": "ADMITTED",
+      "kernelAdmission": "NOT_ADMITTED",
+      "consumerProofDigest": "sha256:402523cfddaad16f8d2138750608a3a935afaa47a808b9758a5ddaafad06d0cc",
       "required": 13,
-      "resolved": 13,
-      "missing": [],
+      "resolved": 0,
+      "missing": [
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery",
+        "authority-driven-transformation",
+        "durable-artifact-materialization"
+      ],
       "resolutions": [
         {
           "mechanicId": "contract-document-reading",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "canonicalization",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "schema-admission",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "authority-resolution",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "semantic-execution",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "telemetry-observation",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "scenario-invocation",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "transition-binding-projection",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "interface-delivery",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "runtime-projection",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "artifact-result-delivery",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.platform.AdmittedConsumerPlatform"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "authority-driven-transformation",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.adapters.SemanticTransformationEngine"
-          ]
+          "status": "MISSING",
+          "providers": []
         },
         {
           "mechanicId": "durable-artifact-materialization",
-          "status": "AVAILABLE",
-          "providers": [
-            "scenario.kernel.adapters.AtomicFilesystemArtifactStore"
-          ]
+          "status": "MISSING",
+          "providers": []
         }
       ],
-      "disposition": "COMPLETE"
+      "disposition": "INCOMPLETE"
     },
     {
       "language": "node",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
+      "consumerProofDigest": "sha256:4d7c94b7604828e7cd031296521e4dbf64622269c9488308b5bdcba1bda54a95",
       "required": 13,
       "resolved": 13,
       "missing": [],
@@ -317,6 +323,7 @@
       "language": "python",
       "bindingStatus": "IMPLEMENTING",
       "kernelAdmission": "ADMITTED",
+      "consumerProofDigest": "sha256:908a6347cf32c5a720a61e962fefb25195b5a55c5b1cb478b3f8b1cd8c07a8b9",
       "required": 13,
       "resolved": 13,
       "missing": [],

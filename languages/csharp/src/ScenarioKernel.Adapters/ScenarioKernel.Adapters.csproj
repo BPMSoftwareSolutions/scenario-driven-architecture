@@ -5,6 +5,10 @@
     <ProjectReference Include="..\ScenarioKernel.Execution\ScenarioKernel.Execution.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Consumer\AdmittedConsumerPlatform.cs" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

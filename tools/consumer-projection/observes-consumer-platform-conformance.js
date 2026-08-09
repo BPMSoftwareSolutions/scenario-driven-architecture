@@ -20,7 +20,7 @@ const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
 const PYTHON = [
   path.join(PYTHON_DIR, ".venv", "bin", "python"),
   path.join(PYTHON_DIR, ".venv", "Scripts", "python.exe")
-].find((candidate) => fs.existsSync(candidate)) || path.join(PYTHON_DIR, ".venv", "bin", "python");
+].find((interpreterPath) => fs.existsSync(interpreterPath)) || path.join(PYTHON_DIR, ".venv", "bin", "python");
 
 function result(language, command, execution, catalog) {
   const ran = !execution.error;
