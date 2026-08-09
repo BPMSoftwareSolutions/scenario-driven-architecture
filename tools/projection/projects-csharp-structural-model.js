@@ -2,14 +2,20 @@
 "use strict";
 
 /**
- * Prototype structural projector: canonical kernel schemas + a per-language
- * projection profile -> generated C# record source. Deliberately narrow —
- * structural (contract-model) projection only, one language only. Proves
- * or disproves the projection thesis by generating a second, independent
- * copy of ScenarioKernel.Contracts into a distinct namespace/directory and
+ * Structural projector: canonical kernel schemas + a per-language
+ * projection profile -> generated C# record source. Structural
+ * (contract-model) projection only. Proves or disproves the projection
+ * thesis by generating a second, independent copy of
+ * ScenarioKernel.Contracts into a distinct namespace/directory and
  * letting the real compiler and a structural diff (see
  * compares-projected-shape.js) judge it, rather than trusting the
  * projector because it ran.
+ *
+ * JSON-Schema-pattern detection (nullable-via-oneOf, the
+ * reference-or-inline-stub union, required/optional/const partitioning)
+ * is shared with the Node and Python projectors via
+ * walks-canonical-schemas.js — that part doesn't vary by language. Type
+ * mapping and rendering below is C#-specific policy.
  *
  * Every mapping rule below was reverse-derived from, and cross-checked
  * against, the already-admitted hand-written ScenarioKernel.Contracts —
@@ -23,6 +29,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const {
+  PRIMITIVE_DEFS,
+  createSchemaLoader,
+  detectNullableOneOf,
+  detectReferenceOrInlineStub,
+  partitionProperties
+} = require("./walks-canonical-schemas");
 
 const SCHEMAS_DIR = path.join(REPO_ROOT, "kernel", "schemas");
 const PROFILE_PATH = path.join(
@@ -33,7 +46,7 @@ const PROFILE_PATH = path.join(
   "scenario-kernel-csharp.projection.json"
 );
 
-const PRIMITIVE_DEFS = new Set(["semanticId", "semanticVersion", "digest"]);
+const loadSchema = createSchemaLoader(SCHEMAS_DIR);
 
 function pascalCase(name) {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -44,14 +57,6 @@ function csharpLiteral(value) {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "number") return String(value);
   throw new Error(`Don't know how to render a C# literal for ${JSON.stringify(value)}`);
-}
-
-const schemaCache = new Map();
-function loadSchema(fileName) {
-  if (!schemaCache.has(fileName)) {
-    schemaCache.set(fileName, JSON.parse(fs.readFileSync(path.join(SCHEMAS_DIR, fileName), "utf8")));
-  }
-  return schemaCache.get(fileName);
 }
 
 class Projector {
@@ -152,51 +157,35 @@ class Projector {
   }
 
   mapOneOf(branches, context) {
-    const nullBranch = branches.find((b) => b.type === "null");
-    if (nullBranch && branches.length === 2) {
-      const other = branches.find((b) => b !== nullBranch);
-      const otherType = this.mapType(other, context);
+    const nullableOther = detectNullableOneOf(branches);
+    if (nullableOther) {
+      const otherType = this.mapType(nullableOther, context);
       return otherType.endsWith("?") ? otherType : `${otherType}?`;
     }
 
-    if (branches.length === 2) {
-      const refBranch = branches.find((b) => b.$ref);
-      const inlineBranch = branches.find((b) => b !== refBranch && b.type === "object");
-      const isReferenceOrInlineStub =
-        refBranch &&
-        inlineBranch &&
-        Array.isArray(inlineBranch.required) &&
-        inlineBranch.required.length === 1 &&
-        Object.keys(inlineBranch.properties || {}).length === 1 &&
-        Object.keys(inlineBranch.properties)[0] === inlineBranch.required[0];
-
-      if (isReferenceOrInlineStub) {
-        const referencedTypeName = this.mapRef(refBranch.$ref, context);
-        const idField = inlineBranch.required[0];
-        const override = this.overrides[context.pointer];
-        const resultTypeName = override || `${context.parentTypeName}${referencedTypeName}`;
-        if (!this.types.has(resultTypeName)) {
-          this.registerType(resultTypeName, {
-            comment: `Flattened reference-or-inline-stub union at ${context.pointer} (see projection profile's referenceOrInlineStubFlattening).`,
-            fields: [
-              { name: pascalCase(idField), type: "string", required: true },
-              { name: referencedTypeName, type: `${referencedTypeName}?`, required: false, defaultLiteral: "null" }
-            ],
-            consts: []
-          });
-        }
-        return resultTypeName;
+    const stub = detectReferenceOrInlineStub(branches);
+    if (stub) {
+      const referencedTypeName = this.mapRef(stub.refBranch.$ref, context);
+      const override = this.overrides[context.pointer];
+      const resultTypeName = override || `${context.parentTypeName}${referencedTypeName}`;
+      if (!this.types.has(resultTypeName)) {
+        this.registerType(resultTypeName, {
+          comment: `Flattened reference-or-inline-stub union at ${context.pointer} (see projection profile's referenceOrInlineStubFlattening).`,
+          fields: [
+            { name: pascalCase(stub.idField), type: "string", required: true },
+            { name: referencedTypeName, type: `${referencedTypeName}?`, required: false, defaultLiteral: "null" }
+          ],
+          consts: []
+        });
       }
+      return resultTypeName;
     }
 
     throw new Error(`Unrecognized oneOf shape at ${context.pointer} — not a declared projection pattern.`);
   }
 
   deriveObjectType(typeName, schema, schemaFileName, pointerPrefix) {
-    const required = schema.required || [];
-    const requiredSet = new Set(required);
-    const properties = schema.properties || {};
-    const consts = [];
+    const { requiredEntries, optionalEntries, constEntries } = partitionProperties(schema);
 
     const mapField = (propName, propSchema, isRequired) => {
       const context = {
@@ -223,25 +212,9 @@ class Projector {
       return { name: memberName, type: nullableType, required: false, defaultLiteral: "null" };
     };
 
-    const requiredFields = [];
-    for (const propName of required) {
-      const propSchema = properties[propName];
-      if (propSchema.const !== undefined) {
-        consts.push({ name: pascalCase(propName), value: propSchema.const });
-        continue;
-      }
-      requiredFields.push(mapField(propName, propSchema, true));
-    }
-
-    const optionalFields = [];
-    for (const [propName, propSchema] of Object.entries(properties)) {
-      if (requiredSet.has(propName)) continue;
-      if (propSchema.const !== undefined) {
-        consts.push({ name: pascalCase(propName), value: propSchema.const });
-        continue;
-      }
-      optionalFields.push(mapField(propName, propSchema, false));
-    }
+    const requiredFields = requiredEntries.map(([propName, propSchema]) => mapField(propName, propSchema, true));
+    const optionalFields = optionalEntries.map(([propName, propSchema]) => mapField(propName, propSchema, false));
+    const consts = constEntries.map(([propName, value]) => ({ name: pascalCase(propName), value }));
 
     this.registerType(typeName, {
       comment: `Projected from kernel/schemas/${schemaFileName}${pointerPrefix || ""}.`,

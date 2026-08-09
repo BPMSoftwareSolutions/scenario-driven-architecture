@@ -62,6 +62,10 @@ function reportActive(obligation) {
     for (const id of admission.notReadyObligations) console.log(`  - ${id}`);
   }
 
+  // Reporting only — see evaluates-admission.js's own comment on why this
+  // never affects admissionDisposition above.
+  console.log(`\nImplementation Origin\n  ${admission.implementationOrigin.origin}`);
+
   const artifact = {
     conformanceType: "scenario-kernel-admission-result.v1",
     implementationId: admission.implementationId,
@@ -69,6 +73,7 @@ function reportActive(obligation) {
     generatedAt: new Date().toISOString(),
     evaluationDisposition: admission.evaluationDisposition,
     admissionDisposition: admission.admissionDisposition,
+    implementationOrigin: admission.implementationOrigin,
     obligations: admission.obligations,
     blockingObligations: admission.blockingObligations,
     notReadyObligations: admission.notReadyObligations,

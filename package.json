@@ -13,12 +13,15 @@
     "test:shape": "node --test tools/conformance/tests/shape-conformance.test.js",
     "test:execution": "node --test tools/conformance/tests/execution-conformance.test.js",
     "test:authority": "node --test tools/conformance/tests/authority-conformance.test.js",
+    "test:origin": "node --test tools/conformance/tests/implementation-origin.test.js",
     "test:behavioral": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/behavioral-conformance.test.js",
     "test:admission": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/admission.test.js",
     "observe:behavioral": "node tools/conformance/observes-behavioral-conformance.js",
     "report:conformance": "node tools/conformance/observes-behavioral-conformance.js && node tools/conformance/generate-conformance-report.js",
     "test:projection": "node tools/projection/observes-projection-conformance.js && node --test tools/projection/tests/",
-    "observe:projection": "node tools/projection/observes-projection-conformance.js"
+    "observe:projection": "node tools/projection/observes-projection-conformance.js",
+    "test:execution-projection": "node tools/projection/observes-execution-vector-projection.js && node --test tools/projection/tests-execution-vector/",
+    "observe:execution-projection": "node tools/projection/observes-execution-vector-projection.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

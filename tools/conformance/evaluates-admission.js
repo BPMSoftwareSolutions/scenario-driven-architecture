@@ -8,6 +8,7 @@ const { evaluateShapeConformance } = require("./evaluates-shape-conformance");
 const { evaluateExecutionConformance } = require("./evaluates-execution-conformance");
 const { evaluateAuthorityConformance } = require("./evaluates-authority-conformance");
 const { evaluateBehavioralConformance } = require("./evaluates-behavioral-conformance");
+const { determineImplementationOrigin } = require("../projection/determines-implementation-origin");
 
 /**
  * Consumes every independent evaluator and answers one deterministic
@@ -28,6 +29,17 @@ const { evaluateBehavioralConformance } = require("./evaluates-behavioral-confor
  * notReadyObligations, since "disproven" and "not yet checkable" are
  * different facts and collapsing them would lose the distinction that
  * makes this report useful.
+ */
+/**
+ * implementationOrigin (HAND_AUTHORED / PROJECTED / MIXED / UNKNOWN,
+ * computed by determineImplementationOrigin from each semanticObject's
+ * real embodiment.sourceRef) is attached below purely as reporting
+ * metadata. It never appears in obligations/blockingObligations/
+ * notReadyObligations and never affects admissionDisposition — origin
+ * and correctness are orthogonal questions. Whether a PROJECTED origin
+ * should ever inform or gate admission is a real decision for whoever
+ * owns this project to make deliberately later; defaulting it in here
+ * would decide that question by omission.
  */
 function evaluateAdmission(obligation) {
   const workspacePlacement = evaluateWorkspacePlacement();
@@ -107,12 +119,14 @@ function evaluateAdmission(obligation) {
   const notReadyObligations = obligations.filter((o) => o.disposition === "NOT_READY").map((o) => o.id);
   const admissionDisposition =
     blockingObligations.length === 0 && notReadyObligations.length === 0 ? "ADMITTED" : "BLOCKED";
+  const implementationOrigin = determineImplementationOrigin(obligation);
 
   return {
     language: obligation.language,
     implementationId: obligation.binding.implementationId,
     evaluationDisposition: "COMPLETE",
     admissionDisposition,
+    implementationOrigin,
     obligations,
     blockingObligations,
     notReadyObligations,

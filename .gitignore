@@ -26,3 +26,4 @@ artifacts/conformance/behavioral-observations.json
 # behavioral-observations.json above: regenerated fresh at the start of
 # every test:projection run, never a durable proof artifact.
 artifacts/projection/projection-observations.json
+artifacts/projection/execution-vector-observations.json

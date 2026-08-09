@@ -2,9 +2,14 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-09T02:48:23.245Z",
+  "generatedAt": "2026-08-09T12:04:11.203Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
+  "implementationOrigin": {
+    "origin": "HAND_AUTHORED",
+    "projectedCount": 0,
+    "handWrittenCount": 8
+  },
   "obligations": [
     {
       "id": "workspace-placement",
@@ -92,8 +97,11 @@
         "scenario-execution.schema.json",
         "scenario-input.schema.json",
         "scenario-kernel-capability-contract.schema.json",
+        "scenario-kernel-execution-vector-projection-conformance.schema.json",
         "scenario-kernel-execution-vector.schema.json",
         "scenario-kernel-implementation-conformance.schema.json",
+        "scenario-kernel-language-projection-profile.schema.json",
+        "scenario-kernel-projection-conformance.schema.json",
         "scenario-kernel.schema.json",
         "scenario-outcome.schema.json",
         "scenario-transition.schema.json",

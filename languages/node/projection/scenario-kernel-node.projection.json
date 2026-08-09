@@ -32,6 +32,23 @@
     "language-binding.schema.json#/properties/status": "BindingStatus"
   },
 
+  "executionMechanics": {
+    "kernelOutputDirectory": "src/generated/execution",
+    "kernelOutputDirectoryNote": "A subdirectory of structural projection's own outputDirectory (src/generated), not the same path — structural projection's cleanup step deletes every *.ts file directly inside its outDir on each run; nesting execution-vector output one level deeper keeps it outside that non-recursive scan instead of being silently deleted by the next structural projection run. Found by tracing through the cleanup logic before it caused damage, not after.",
+    "asyncKeyword": "async",
+    "awaitKeyword": "await",
+    "cancellationParameterType": "AbortSignal | undefined",
+    "cancellationParameterName": "signal",
+    "cancellationCheckStyle": "instanceof-and-name-check",
+    "cancellationCheckNote": "JS/TS has no typed catch clause — a caught value's runtime type can't be filtered at the catch site the way C#'s `catch (OperationCanceledException)` or Python's `except asyncio.CancelledError` can. Every protected block catches everything, then explicitly checks `error instanceof Error && error.name === \"AbortError\"` and rethrows before doing anything else — a genuinely different code SHAPE from C#/Python's typed catch, not the same template with a different type name substituted in.",
+    "admissionExceptionType": "ContractAdmissionException",
+    "admissionExceptionSource": "reused-from-hand-written",
+    "admissionCatchNote": "Same shape issue as cancellation: `catch (error) { if (isAbortError(error)) throw error; if (error instanceof ContractAdmissionException) { return {...}; } throw error; }` — anything neither an abort nor a ContractAdmissionException is explicitly rethrown, since there is no typed catch to let it propagate automatically the way C#/Python's typed catch/except do. ContractAdmissionException itself is re-exported from the hand-written ../execution/index.js, not redefined — instanceof identifies a class by identity, and a freshly-generated copy would never match what a real ContractValidator implementation throws. Found by actually running the shared fixtures against the generated kernel with the existing test doubles, not reasoned out in advance.",
+    "constructionStyle": "object-literal",
+    "methodSignatureStyle": "options-interface",
+    "methodSignatureNote": "Matches the hand-written scenario-kernel.ts exactly: an ExecuteOptions interface (executionId, rootExecutionId, input, parentExecutionId?, signal?), destructured at the top of execute()."
+  },
+
   "objects": [
     { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
     { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },

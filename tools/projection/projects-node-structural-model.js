@@ -3,12 +3,13 @@
 
 /**
  * Node/TypeScript counterpart to projects-csharp-structural-model.js — see
- * that file for the overall approach. Written independently rather than
- * sharing a schema-walking core with the C# projector: for a prototype
- * whose whole point is proving the schemas themselves are trustworthy
- * projection input, three independently-written walkers agreeing with
- * their respective hand-written, admitted code is stronger evidence than
- * one shared walker being consistently right (or wrong) three times.
+ * that file for the overall approach. Shares JSON-Schema-pattern
+ * detection and property partitioning with the other two language
+ * projectors via walks-canonical-schemas.js (extracted only after all
+ * three were independently verified against their own admitted code —
+ * see that module's own doc comment). Everything downstream of detection
+ * — how a detected pattern actually renders as TypeScript — stays here,
+ * since that's language policy, not schema mechanics.
  *
  * One structural choice differs deliberately from the hand-written
  * layout: every type here gets its own file (kebab-case of the type
@@ -24,6 +25,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const {
+  PRIMITIVE_DEFS,
+  createSchemaLoader,
+  detectNullableOneOf,
+  detectReferenceOrInlineStub,
+  partitionProperties
+} = require("./walks-canonical-schemas");
 
 const SCHEMAS_DIR = path.join(REPO_ROOT, "kernel", "schemas");
 const PROFILE_PATH = path.join(
@@ -34,7 +42,7 @@ const PROFILE_PATH = path.join(
   "scenario-kernel-node.projection.json"
 );
 
-const PRIMITIVE_DEFS = new Set(["semanticId", "semanticVersion", "digest"]);
+const loadSchema = createSchemaLoader(SCHEMAS_DIR);
 
 function kebabCase(typeName) {
   return typeName
@@ -51,14 +59,6 @@ function tsLiteral(value) {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "boolean" || typeof value === "number") return String(value);
   throw new Error(`Don't know how to render a TS literal for ${JSON.stringify(value)}`);
-}
-
-const schemaCache = new Map();
-function loadSchema(fileName) {
-  if (!schemaCache.has(fileName)) {
-    schemaCache.set(fileName, JSON.parse(fs.readFileSync(path.join(SCHEMAS_DIR, fileName), "utf8")));
-  }
-  return schemaCache.get(fileName);
 }
 
 class Projector {
@@ -165,51 +165,40 @@ class Projector {
   }
 
   mapOneOf(branches, context) {
-    const nullBranch = branches.find((b) => b.type === "null");
-    if (nullBranch && branches.length === 2) {
-      const other = branches.find((b) => b !== nullBranch);
-      const mapped = this.mapType(other, context);
+    const nullableOther = detectNullableOneOf(branches);
+    if (nullableOther) {
+      const mapped = this.mapType(nullableOther, context);
       return { type: mapped.type.includes("| null") ? mapped.type : `${mapped.type} | null`, deps: mapped.deps };
     }
 
-    if (branches.length === 2) {
-      const refBranch = branches.find((b) => b.$ref);
-      const inlineBranch = branches.find((b) => b !== refBranch && b.type === "object");
-      const isReferenceOrInlineStub =
-        refBranch &&
-        inlineBranch &&
-        Array.isArray(inlineBranch.required) &&
-        inlineBranch.required.length === 1 &&
-        Object.keys(inlineBranch.properties || {}).length === 1 &&
-        Object.keys(inlineBranch.properties)[0] === inlineBranch.required[0];
-
-      if (isReferenceOrInlineStub) {
-        const referenced = this.mapRef(refBranch.$ref, context);
-        const idField = inlineBranch.required[0];
-        const override = this.overrides[context.pointer];
-        const resultTypeName = override || `${context.parentTypeName}${referenced.type}`;
-        if (!this.types.has(resultTypeName)) {
-          this.registerType(resultTypeName, {
-            kind: "object",
-            comment: `Flattened reference-or-inline-stub union at ${context.pointer} (see projection profile).`,
-            fields: [
-              { name: idField, tsType: "string", optional: false, deps: new Set() },
-              { name: referenced.type.charAt(0).toLowerCase() + referenced.type.slice(1), tsType: referenced.type, optional: true, deps: new Set([referenced.type]) }
-            ]
-          });
-        }
-        return { type: resultTypeName, deps: new Set([resultTypeName]) };
+    const stub = detectReferenceOrInlineStub(branches);
+    if (stub) {
+      const referenced = this.mapRef(stub.refBranch.$ref, context);
+      const override = this.overrides[context.pointer];
+      const resultTypeName = override || `${context.parentTypeName}${referenced.type}`;
+      if (!this.types.has(resultTypeName)) {
+        this.registerType(resultTypeName, {
+          kind: "object",
+          comment: `Flattened reference-or-inline-stub union at ${context.pointer} (see projection profile).`,
+          fields: [
+            { name: stub.idField, tsType: "string", optional: false, deps: new Set() },
+            {
+              name: referenced.type.charAt(0).toLowerCase() + referenced.type.slice(1),
+              tsType: referenced.type,
+              optional: true,
+              deps: new Set([referenced.type])
+            }
+          ]
+        });
       }
+      return { type: resultTypeName, deps: new Set([resultTypeName]) };
     }
 
     throw new Error(`Unrecognized oneOf shape at ${context.pointer} — not a declared projection pattern.`);
   }
 
   deriveObjectType(typeName, schema, schemaFileName, pointerPrefix) {
-    const required = schema.required || [];
-    const requiredSet = new Set(required);
-    const properties = schema.properties || {};
-    const consts = [];
+    const { requiredEntries, optionalEntries, constEntries } = partitionProperties(schema);
 
     const mapField = (propName, propSchema, isRequired) => {
       const context = {
@@ -229,25 +218,9 @@ class Projector {
       return { name: propName, tsType: mapped.type, optional: !isRequired, deps: mapped.deps };
     };
 
-    const requiredFields = [];
-    for (const propName of required) {
-      const propSchema = properties[propName];
-      if (propSchema.const !== undefined) {
-        consts.push({ name: screamingSnakeCase(propName), value: propSchema.const });
-        continue;
-      }
-      requiredFields.push(mapField(propName, propSchema, true));
-    }
-
-    const optionalFields = [];
-    for (const [propName, propSchema] of Object.entries(properties)) {
-      if (requiredSet.has(propName)) continue;
-      if (propSchema.const !== undefined) {
-        consts.push({ name: screamingSnakeCase(propName), value: propSchema.const });
-        continue;
-      }
-      optionalFields.push(mapField(propName, propSchema, false));
-    }
+    const requiredFields = requiredEntries.map(([propName, propSchema]) => mapField(propName, propSchema, true));
+    const optionalFields = optionalEntries.map(([propName, propSchema]) => mapField(propName, propSchema, false));
+    const consts = constEntries.map(([propName, value]) => ({ name: screamingSnakeCase(propName), value }));
 
     this.registerType(typeName, {
       kind: "object",

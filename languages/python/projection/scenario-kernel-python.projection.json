@@ -39,6 +39,22 @@
     "language-binding.schema.json#/properties/status": "BindingStatus"
   },
 
+  "executionMechanics": {
+    "kernelOutputDirectory": "src/scenario_kernel/generated_execution",
+    "kernelOutputDirectoryNote": "A SIBLING of structural projection's outputDirectory (src/scenario_kernel/generated), not the same path or a subdirectory of it — Python needs its own top-level package (with its own __init__.py) for a clean `from ..generated_execution import X` import, and reusing structural's directory would put it in the crossfire of that projector's own *.py cleanup-and-rewrite step on every run.",
+    "asyncDefKeyword": "async def",
+    "awaitKeyword": "await",
+    "cancellationCatchType": "asyncio.CancelledError",
+    "cancellationParameterNote": "The execution ports (ContractValidator, ExecutionAuthorityResolver, SemanticExecutor) take NO cancellation parameter at all — verified against the real hand-written signatures. asyncio cancellation works by raising CancelledError inside whatever `await` is currently suspended when a task is cancelled; it doesn't need an explicit token/signal threaded through every call the way .NET's cooperative CancellationToken or JS's AbortSignal do. This is an intrinsic runtime-mechanics difference, not a stylistic omission.",
+    "admissionExceptionType": "ContractAdmissionError",
+    "sharedTypesReusedFromHandWritten": ["Scenario", "ScenarioEvent", "ScenarioExecution", "ContractReference", "ContractAdmissionError", "ExecutionAuthority"],
+    "sharedTypesNote": "ExecutionAuthority is reused, not redefined, for a reason distinct from ContractAdmissionError: it flows through a Protocol boundary (ExecutionAuthorityResolver.resolve's return type, SemanticExecutor.execute's parameter type). Protocol conformance is structural in mypy, but a plain dataclass value flowing through that boundary is still matched nominally — a freshly-generated ExecutionAuthority with an identical shape does not unify with the hand-written one the existing fixture-driven test doubles are typed against. Found by running mypy against the generated code plus the existing test doubles, not reasoned out in advance.",
+    "executionCatchAllType": "Exception",
+    "constructionStyle": "keyword-arguments",
+    "methodSignatureStyle": "options-dataclass",
+    "methodSignatureNote": "Matches the hand-written scenario_kernel.py exactly: a frozen ExecuteOptions dataclass (execution_id, root_execution_id, input, parent_execution_id=None)."
+  },
+
   "objects": [
     { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
     { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },

@@ -31,20 +31,38 @@ const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".ven
 // package.json lives) as cwd, not the test-file subdirectory itself;
 // pytest takes a test directory directly, same shape as dotnet test.
 const RUNNERS = {
+  // Excludes GeneratedExecutionVectorFixtureTests — those exercise the
+  // execution-vector PROJECTOR's output (tools/projection/projects-csharp-
+  // execution-vector.js), not the hand-written kernel this obligation is
+  // actually proving. Same project, same fixtures, isolated by test-name
+  // filter rather than a separate project so the fixture-loading
+  // infrastructure stays shared — see
+  // tools/projection/observes-execution-vector-projection.js for the
+  // (non-admission-gating) inverse filter that runs ONLY these tests.
   csharp: ({ projectPath }) =>
-    spawnSync("dotnet", ["test", projectPath, "--nologo"], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      timeout: 120000
-    }),
+    spawnSync(
+      "dotnet",
+      ["test", projectPath, "--filter", "FullyQualifiedName!~GeneratedExecutionVectorFixtureTests", "--nologo"],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        timeout: 120000
+      }
+    ),
   node: ({ packageRoot }) =>
     spawnSync("npm", ["test"], {
       ...NPM_SPAWN_OPTIONS,
       cwd: packageRoot,
       timeout: 120000
     }),
+  // -m "not generated" excludes test_generated_execution_vector.py's
+  // tests — those exercise the execution-vector PROJECTOR's output, not
+  // the hand-written kernel this obligation is actually proving. See the
+  // csharp entry above for the equivalent exclusion and
+  // tools/projection/observes-execution-vector-projection.js for the
+  // (non-admission-gating) inverse selection.
   python: ({ projectPath, packageRoot }) =>
-    spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", projectPath, "-q"], {
+    spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", projectPath, "-m", "not generated", "-q"], {
       cwd: packageRoot,
       encoding: "utf8",
       timeout: 120000
