@@ -31,6 +31,31 @@ const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "projection", "projec
 const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 
+function javaMainSources() {
+  const root = path.join(REPO_ROOT, "languages", "java", "src", "main", "java");
+  const files = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const resolved = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(resolved);
+      else if (entry.isFile() && entry.name.endsWith(".java")) files.push(resolved);
+    }
+  };
+  walk(root);
+  return files.sort();
+}
+
+function compileJavaProjection() {
+  const outputDirectory = path.join(REPO_ROOT, "languages", "java", "target", "projection-classes");
+  fs.rmSync(outputDirectory, { recursive: true, force: true });
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  return spawnSync("javac", ["--release", "17", "-d", outputDirectory, ...javaMainSources()], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    timeout: 120000
+  });
+}
+
 const LANGUAGES = {
   csharp: {
     profilePath: path.join(REPO_ROOT, "languages", "csharp", "projection", "scenario-kernel-csharp.projection.json"),
@@ -44,6 +69,14 @@ const LANGUAGES = {
         encoding: "utf8",
         timeout: 120000
       })
+  },
+  java: {
+    profilePath: path.join(REPO_ROOT, "languages", "java", "projection", "scenario-kernel-java.projection.json"),
+    project: () => require("./projects-java-structural-model"),
+    comparator: () => require("./compares-java-projected-shape"),
+    outputDirectory: path.join(REPO_ROOT, "languages", "java", "src", "main", "java", "scenario", "kernel", "generated"),
+    toolchainCommand: "javac --release 17",
+    runToolchain: compileJavaProjection
   },
   node: {
     profilePath: path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json"),

@@ -1,0 +1,226 @@
+{
+  "conformanceType": "scenario-kernel-implementation-conformance.v1",
+  "kernelSpecification": {
+    "specificationId": "scenario-kernel.v1",
+    "version": "1.0.0"
+  },
+  "languageBinding": {
+    "language": "java",
+    "implementationId": "scenario-kernel-java"
+  },
+  "executionVectorReference": "scenario-kernel-execution-vector.v1",
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.Scenario",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/Scenario.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "scenarioId", "member": "scenarioId" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "description", "member": "description" },
+        { "schemaProperty": "gherkin", "member": "gherkin" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" }
+      ]
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.ScenarioInput",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/ScenarioInput.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "inputId", "member": "inputId" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semanticType" }
+      ]
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.ScenarioEvent",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/ScenarioEvent.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "eventId", "member": "eventId" },
+        { "schemaProperty": "executionAuthorityId", "member": "executionAuthorityId" },
+        { "schemaProperty": "executionAuthorityVersion", "member": "executionAuthorityVersion" },
+        { "schemaProperty": "executionAuthorityDigest", "member": "executionAuthorityDigest" }
+      ]
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.ScenarioOutcome",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/ScenarioOutcome.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "outcomeId", "member": "outcomeId" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semanticType" },
+        { "schemaProperty": "terminal", "member": "terminal" }
+      ]
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.ScenarioTransition",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/ScenarioTransition.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "transitionId", "member": "transitionId" },
+        { "schemaProperty": "from", "member": "from" },
+        { "schemaProperty": "to", "member": "to" },
+        { "schemaProperty": "bindingAuthorityId", "member": "bindingAuthorityId" },
+        { "schemaProperty": "semanticProgress", "member": "semanticProgress" }
+      ]
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.ScenarioExecution",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/ScenarioExecution.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "executionId", "member": "executionId" },
+        { "schemaProperty": "scenarioId", "member": "scenarioId" },
+        { "schemaProperty": "rootExecutionId", "member": "rootExecutionId" },
+        { "schemaProperty": "parentExecutionId", "member": "parentExecutionId" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" },
+        { "schemaProperty": "disposition", "member": "disposition" }
+      ]
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.Capability",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/Capability.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "capabilityId", "member": "capabilityId" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "mode", "member": "mode" },
+        { "schemaProperty": "userStory", "member": "userStory" },
+        { "schemaProperty": "background", "member": "background" },
+        { "schemaProperty": "interfaces", "member": "interfaces" },
+        { "schemaProperty": "scenarios", "member": "scenarios" },
+        { "schemaProperty": "transitions", "member": "transitions" },
+        { "schemaProperty": "rootScenarioId", "member": "rootScenarioId" }
+      ]
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": {
+        "kind": "record",
+        "typeName": "scenario.kernel.generated.LanguageBinding",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/generated/LanguageBinding.java"
+      },
+      "memberMappings": [
+        { "schemaProperty": "kernelSpecification", "member": "kernelSpecification" },
+        { "schemaProperty": "language", "member": "language" },
+        { "schemaProperty": "implementationId", "member": "implementationId" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "status", "member": "status" },
+        { "schemaProperty": "implementationVersion", "member": "implementationVersion" },
+        { "schemaProperty": "implementationDigest", "member": "implementationDigest" },
+        { "schemaProperty": "implements", "member": "implements_" },
+        { "schemaProperty": "conformanceCorpus", "member": "conformanceCorpus" },
+        { "schemaProperty": "projectReferences", "member": "projectReferences" },
+        { "schemaProperty": "created", "member": "created" }
+      ]
+    }
+  ],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": {
+        "typeName": "scenario.kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java"
+      }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": {
+        "typeName": "scenario.kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java"
+      }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": {
+        "typeName": "scenario.kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java"
+      }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": {
+        "typeName": "scenario.kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/kernel/ScenarioKernel.java"
+      }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": {
+        "typeName": "scenario.kernel.kernel.DispositionResolver",
+        "member": "resolve",
+        "sourceRef": "languages/java/src/main/java/scenario/kernel/kernel/DispositionResolver.java"
+      }
+    }
+  ],
+  "dataAuthority": [
+    { "value": "input.contract", "source": "scenario.input.contract", "hardCoding": "forbidden" },
+    { "value": "event.executionAuthorityId", "source": "scenario.event.executionAuthorityId", "hardCoding": "forbidden" },
+    { "value": "outcome.contract", "source": "scenario.outcome.contract", "hardCoding": "forbidden" },
+    { "value": "outcome.terminal", "source": "scenario.outcome.terminal", "hardCoding": "forbidden" },
+    {
+      "value": "disposition.completed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.terminated",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.rejected",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.failed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    }
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1"
+}

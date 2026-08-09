@@ -38,6 +38,7 @@ const { spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { REPO_ROOT } = require("./discovers-language-bindings");
 const { evaluateExecutionClosure } = require("./validates-execution-closure");
+const { runJavaConformance } = require("./observes-behavioral-conformance");
 
 const NODE_DIR = path.join(REPO_ROOT, "languages", "node");
 const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
@@ -154,6 +155,12 @@ function observePythonExecutionClosure() {
   return toolchainResult("python", command, result);
 }
 
+function observeJavaExecutionClosure() {
+  const command = "javac --release 17 && java scenario.kernel.conformance.ConformanceSuite";
+  const result = runJavaConformance(path.join(REPO_ROOT, "languages", "java"));
+  return toolchainResult("java", command, result);
+}
+
 async function recordObservations() {
   const results = {};
 
@@ -172,6 +179,10 @@ async function recordObservations() {
   results.python = observePythonExecutionClosure();
   console.log(`  [python] ran=${results.python.ran} conforming=${results.python.conforming}`);
 
+  console.log("\n--- observing execution closure: java ---");
+  results.java = observeJavaExecutionClosure();
+  console.log(`  [java] ran=${results.java.ran} conforming=${results.java.conforming}`);
+
   const observation = { observedAt: new Date().toISOString(), results };
   fs.mkdirSync(path.dirname(OBSERVATION_PATH), { recursive: true });
   fs.writeFileSync(OBSERVATION_PATH, JSON.stringify(observation, null, 2) + "\n", "utf8");
@@ -187,4 +198,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { recordObservations, observeNodeExecutionClosure, observeCSharpExecutionClosure, observePythonExecutionClosure, OBSERVATION_PATH };
+module.exports = {
+  recordObservations,
+  observeNodeExecutionClosure,
+  observeCSharpExecutionClosure,
+  observePythonExecutionClosure,
+  observeJavaExecutionClosure,
+  OBSERVATION_PATH
+};

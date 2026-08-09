@@ -4,7 +4,7 @@
   "language": "java",
   "implementationId": "scenario-kernel-java",
   "name": "Java Scenario Kernel Implementation",
-  "status": "DECLARED",
+  "status": "IMPLEMENTING",
   "implements": [
     "scenario.v1",
     "scenario-input.v1",

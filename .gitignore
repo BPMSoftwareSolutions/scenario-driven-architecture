@@ -7,6 +7,9 @@ obj/
 # TypeScript build output
 dist/
 
+# Java/Maven build output
+target/
+
 # Python build/venv output
 .venv/
 __pycache__/

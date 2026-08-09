@@ -24,6 +24,37 @@ const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 // Python toolchain invocation in this repo so far.
 const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
 
+function javaSources(packageRoot) {
+  const roots = [path.join(packageRoot, "src", "main", "java"), path.join(packageRoot, "src", "test", "java")];
+  const files = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const resolved = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(resolved);
+      else if (entry.isFile() && entry.name.endsWith(".java")) files.push(resolved);
+    }
+  };
+  for (const root of roots) walk(root);
+  return files.sort();
+}
+
+function runJavaConformance(packageRoot) {
+  const outputDirectory = path.join(packageRoot, "target", "conformance-classes");
+  fs.rmSync(outputDirectory, { recursive: true, force: true });
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const compile = spawnSync(
+    "javac",
+    ["--release", "17", "-d", outputDirectory, ...javaSources(packageRoot)],
+    { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
+  );
+  if (compile.error || compile.status !== 0) return compile;
+  return spawnSync(
+    "java",
+    ["-ea", "-cp", outputDirectory, "scenario.kernel.conformance.ConformanceSuite"],
+    { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
+  );
+}
+
 // Each runner receives { projectPath, packageRoot } and resolves whatever
 // invocation convention that language's own tooling uses — dotnet test
 // takes a project directory directly; a Node package's own `test` script
@@ -55,6 +86,7 @@ const RUNNERS = {
       cwd: packageRoot,
       timeout: 120000
     }),
+  java: ({ packageRoot }) => runJavaConformance(packageRoot),
   // -m "not generated" excludes test_generated_execution_vector.py's
   // tests — those exercise the execution-vector PROJECTOR's output, not
   // the hand-written kernel this obligation is actually proving. See the
@@ -71,6 +103,7 @@ const RUNNERS = {
 
 const TOOLCHAIN_CHECKS = {
   csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" }),
+  java: () => spawnSync("javac", ["-version"], { encoding: "utf8" }),
   node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS),
   python: () => spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", "--version"], { encoding: "utf8" })
 };
@@ -136,8 +169,22 @@ function parsePytestSummary(stdout) {
   };
 }
 
+function parseJavaSummary(stdout) {
+  if (!stdout) return null;
+  const match = stdout.match(/JAVA CONFORMANCE: tests (\d+), pass (\d+), fail (\d+)/);
+  if (!match) return null;
+  return {
+    summary: match[0],
+    testsTotal: Number(match[1]),
+    testsPassed: Number(match[2]),
+    testsFailed: Number(match[3]),
+    testsSkipped: 0
+  };
+}
+
 const SUMMARY_PARSERS = {
   csharp: parseDotnetSummary,
+  java: parseJavaSummary,
   node: parseNodeTapSummary,
   python: parsePytestSummary
 };
@@ -285,4 +332,4 @@ if (require.main === module) {
   recordObservations();
 }
 
-module.exports = { observeBehavioralConformance, recordObservations, OBSERVATION_PATH };
+module.exports = { observeBehavioralConformance, recordObservations, runJavaConformance, OBSERVATION_PATH };

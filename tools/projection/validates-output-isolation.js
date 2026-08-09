@@ -6,6 +6,7 @@ const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 
 const STRUCTURAL_PROFILE_PATHS = {
   csharp: path.join(REPO_ROOT, "languages", "csharp", "projection", "scenario-kernel-csharp.projection.json"),
+  java: path.join(REPO_ROOT, "languages", "java", "projection", "scenario-kernel-java.projection.json"),
   node: path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json"),
   python: path.join(REPO_ROOT, "languages", "python", "projection", "scenario-kernel-python.projection.json")
 };
