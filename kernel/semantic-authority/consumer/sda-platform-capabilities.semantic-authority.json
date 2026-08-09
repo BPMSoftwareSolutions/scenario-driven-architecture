@@ -464,6 +464,49 @@
       "providesMechanics": ["durable-artifact-materialization"],
       "implementationRef": "languages/java/src/main/java/scenario/kernel/adapters/AtomicFilesystemArtifactStore.java",
       "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
+    },
+    {
+      "capabilityId": "sda-go-consumer-platform.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "go",
+      "provider": "platform.AdmittedConsumerPlatform",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery"
+      ],
+      "implementationRef": "languages/go/platform/platform.go",
+      "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
+    },
+    {
+      "capabilityId": "sda-go-semantic-transformation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "go",
+      "provider": "platform.SemanticTransformationEngine",
+      "providesMechanics": ["authority-driven-transformation"],
+      "implementationRef": "languages/go/platform/platform.go",
+      "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
+    },
+    {
+      "capabilityId": "sda-go-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "go",
+      "provider": "platform.AtomicFilesystemArtifactStore",
+      "providesMechanics": ["durable-artifact-materialization"],
+      "implementationRef": "languages/go/platform/platform.go",
+      "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
     }
   ]
 }

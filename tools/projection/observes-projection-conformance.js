@@ -81,6 +81,19 @@ const LANGUAGES = {
     toolchainCommand: "javac --release 17",
     runToolchain: compileJavaProjection
   },
+  go: {
+    profilePath: path.join(REPO_ROOT, "languages", "go", "projection", "scenario-kernel-go.projection.json"),
+    project: () => require("./projects-go-structural-model"),
+    comparator: () => require("./compares-go-projected-shape"),
+    outputDirectory: path.join(REPO_ROOT, "languages", "go", "generated"),
+    toolchainCommand: "go test ./...",
+    runToolchain: () =>
+      spawnSync("go", ["test", "./..."], {
+        cwd: path.join(REPO_ROOT, "languages", "go"),
+        encoding: "utf8",
+        timeout: 120000
+      })
+  },
   node: {
     profilePath: path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json"),
     project: () => require("./projects-node-structural-model"),

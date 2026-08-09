@@ -65,6 +65,14 @@ function recordConsumerPlatformObservations() {
       "java -ea scenario.kernel.conformance.ConformanceSuite consumer",
       runJavaConformance(path.join(REPO_ROOT, "languages", "java"), "consumer")
     ],
+    go: [
+      "go test ./conformance -run TestConsumerPlatform",
+      spawnSync("go", ["test", "./conformance", "-run", "TestConsumerPlatform"], {
+        cwd: path.join(REPO_ROOT, "languages", "go"),
+        encoding: "utf8",
+        timeout: 120000
+      })
+    ],
     node: [
       "node consumer mechanics and projected zero-code circuit tests",
       runNode()

@@ -1,14 +1,16 @@
 {
   "conformanceType": "cross-language-conformance-result.v1",
-  "generatedAt": "2026-08-09T18:22:56.280Z",
+  "generatedAt": "2026-08-09T23:03:27.776Z",
   "proofInputDigests": {
-    "csharp": "sha256:8f96bb3e825a12b2caf4447717461db19c0c04bc10181271de4e49aeeb6ada52",
-    "java": "sha256:d0150c4ac2c8ec6d126717d4ca2c1336d822e39ab2d9417624f4b97d7481953b",
-    "node": "sha256:3c85145602507e647abda7efe51e9b70fc09bbc62c572d22d142daca7a0f04c9",
-    "python": "sha256:da2ec0b9200f0b2395330bd48e312b4e1d9c1c9ac53f10b5300cc4fcdff7e24d"
+    "csharp": "sha256:79a8a1099f9264c4ca6eb0bfcc1845f0c983614741697d25c5a2ccc8f8379d41",
+    "go": "sha256:21c4d3c0944682de1615a007917a83b9fa1314bc5475262a63c41ee5d85df59d",
+    "java": "sha256:0177f4bb68dcb1ffe909e6ab136e4821ba6f7f722e95f87cdfe49116e0fcaecd",
+    "node": "sha256:7f79708fc46738d82179af630a197e501609c5da1ce084f623c178109a054cb9",
+    "python": "sha256:50ac57b67401938c9e6e7e739e540334c5bce3944af23b432c666b85eabc50f0"
   },
   "languages": [
     "csharp",
+    "go",
     "java",
     "node",
     "python"
@@ -18,50 +20,55 @@
       "fixtureId": "scenario-execution.execution-failure.v1",
       "label": "execution-failure",
       "perLanguage": {
-        "csharp": "PASS",
+        "csharp": "NOT_READY",
+        "go": "PASS",
         "java": "NOT_READY",
         "node": "PASS",
-        "python": "PASS"
+        "python": "NOT_READY"
       }
     },
     {
       "fixtureId": "scenario-execution.happy-path.v1",
       "label": "happy-path",
       "perLanguage": {
-        "csharp": "PASS",
+        "csharp": "NOT_READY",
+        "go": "PASS",
         "java": "NOT_READY",
         "node": "PASS",
-        "python": "PASS"
+        "python": "NOT_READY"
       }
     },
     {
       "fixtureId": "scenario-execution.input-admission-failure.v1",
       "label": "input-admission-failure",
       "perLanguage": {
-        "csharp": "PASS",
+        "csharp": "NOT_READY",
+        "go": "PASS",
         "java": "NOT_READY",
         "node": "PASS",
-        "python": "PASS"
+        "python": "NOT_READY"
       }
     },
     {
       "fixtureId": "scenario-execution.outcome-admission-failure.v1",
       "label": "outcome-admission-failure",
       "perLanguage": {
-        "csharp": "PASS",
+        "csharp": "NOT_READY",
+        "go": "PASS",
         "java": "NOT_READY",
         "node": "PASS",
-        "python": "PASS"
+        "python": "NOT_READY"
       }
     },
     {
       "fixtureId": "scenario-execution.terminal-outcome.v1",
       "label": "terminal-outcome",
       "perLanguage": {
-        "csharp": "PASS",
+        "csharp": "NOT_READY",
+        "go": "PASS",
         "java": "NOT_READY",
         "node": "PASS",
-        "python": "PASS"
+        "python": "NOT_READY"
       }
     }
   ],

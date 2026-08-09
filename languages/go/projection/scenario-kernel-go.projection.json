@@ -1,0 +1,50 @@
+{
+  "projectionType": "scenario-kernel-language-projection.v1",
+  "language": "go",
+  "implementationId": "scenario-kernel-go",
+  "description": "Structural projection conventions for the Go embodiment. Exported structs retain canonical JSON property names through tags while using idiomatic PascalCase field names.",
+  "typeStrategy": "struct",
+  "memberNaming": "pascal-case",
+  "arrayStrategy": "slice",
+  "openPayloadType": "any",
+  "defaultStrategy": "preserve-optional",
+  "closedVocabularyStrategy": "string-backed-defined-type",
+  "outputDirectory": "generated",
+  "namespace": "generated",
+  "optionalFieldStrategy": "pointer for optional booleans, zero-value scalars/structs, and nil slices; schema admission remains authoritative for presence",
+  "constNaming": "Type-prefixed PascalCase constants for closed vocabularies; SCREAMING_SNAKE_CASE package constants for schema const values",
+  "nestedTypeOverrides": {
+    "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+  },
+  "enumTypeOverrides": {
+    "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
+    "scenario-execution.schema.json#/properties/disposition": "Disposition",
+    "capability.schema.json#/properties/mode/items": "CapabilityMode",
+    "interface-binding.schema.json#/properties/kind": "InterfaceKind",
+    "language-binding.schema.json#/properties/language": "Language",
+    "language-binding.schema.json#/properties/status": "BindingStatus"
+  },
+  "executionMechanics": {
+    "asyncType": "synchronous port call with context.Context",
+    "resultType": "(generated.ScenarioExecution, error)",
+    "cancellationMechanics": "context cancellation is checked at every vector boundary and propagated unchanged",
+    "admissionExceptionType": "execution.ContractAdmissionError",
+    "kernelOutputDirectory": "generatedexecution"
+  },
+  "objects": [
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
+    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
+    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
+    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
+    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
+    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
+    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
+    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
+    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
+    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
+    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+  ]
+}

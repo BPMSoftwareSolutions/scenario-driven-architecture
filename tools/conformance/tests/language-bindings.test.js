@@ -7,7 +7,7 @@ const { evaluateObligations } = require("../evaluates-language-obligations");
 test("every language directory with a binding manifest is discovered", () => {
   const obligations = evaluateObligations();
   const languages = obligations.map((o) => o.language).sort();
-  assert.deepStrictEqual(languages, ["csharp", "java", "node", "python"]);
+  assert.deepStrictEqual(languages, ["csharp", "go", "java", "node", "python"]);
 });
 
 test("obligation status is reported per language", () => {
@@ -20,7 +20,7 @@ test("obligation status is reported per language", () => {
   // language has actually reached CONFORMING/ADMITTED is a proven fact
   // computed by evaluateAdmission, not something this field claims. See
   // admission.test.js's ADMITTED_LANGUAGES for the verified end-state.
-  for (const lang of ["csharp", "java", "node", "python"]) {
+  for (const lang of ["csharp", "go", "java", "node", "python"]) {
     const o = obligations.find((x) => x.language === lang);
     assert.strictEqual(o.status, "IMPLEMENTING");
     assert.strictEqual(o.isActiveObligation, true);

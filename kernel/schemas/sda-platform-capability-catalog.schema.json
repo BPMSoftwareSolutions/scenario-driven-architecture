@@ -18,7 +18,7 @@
           "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "kind": { "type": "string", "enum": ["consumer-runtime", "interface-delivery", "event-port", "state-projection", "contract-validator", "representation", "authority-resolver", "semantic-executor", "execution-observer"] },
           "status": { "const": "ADMITTED" },
-          "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java"] },
+          "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java", "go"] },
           "provider": { "type": "string", "minLength": 1 },
           "providesMechanics": {
             "type": "array",

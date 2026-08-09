@@ -31,9 +31,9 @@ const PARITY_PATH = path.join(
   "sda-platform-mechanic-parity.semantic-authority.json"
 );
 
-const ACTIVE_LANGUAGES = ["csharp", "java", "node", "python"];
-const ADMITTED_LANGUAGES = ["csharp", "java", "node", "python"];
-const CONSUMER_READY_LANGUAGES = ["csharp", "java", "node", "python"];
+const ACTIVE_LANGUAGES = ["csharp", "go", "java", "node", "python"];
+const ADMITTED_LANGUAGES = ["csharp", "go", "java", "node", "python"];
+const CONSUMER_READY_LANGUAGES = ["csharp", "go", "java", "node", "python"];
 
 function discoverBindings() {
   const languagesRoot = path.join(REPO_ROOT, "languages");
@@ -132,6 +132,7 @@ test("language mechanic profile resolution separates kernel admission from consu
     result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
     [
       { language: "csharp", required: 13, resolved: 13, disposition: "COMPLETE" },
+      { language: "go", required: 13, resolved: 13, disposition: "COMPLETE" },
       { language: "java", required: 13, resolved: 13, disposition: "COMPLETE" },
       { language: "node", required: 13, resolved: 13, disposition: "COMPLETE" },
       { language: "python", required: 13, resolved: 13, disposition: "COMPLETE" }

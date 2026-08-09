@@ -2,10 +2,10 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-python",
   "language": "python",
-  "generatedAt": "2026-08-09T18:22:56.231Z",
-  "proofInputDigest": "sha256:da2ec0b9200f0b2395330bd48e312b4e1d9c1c9ac53f10b5300cc4fcdff7e24d",
+  "generatedAt": "2026-08-09T23:03:27.758Z",
+  "proofInputDigest": "sha256:50ac57b67401938c9e6e7e739e540334c5bce3944af23b432c666b85eabc50f0",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "ADMITTED",
+  "admissionDisposition": "BLOCKED",
   "implementationOrigin": {
     "origin": "PROJECTED",
     "projectedCount": 8,
@@ -70,24 +70,27 @@
       "id": "behavioral-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Behavioral Conformance",
-      "disposition": "PASS"
+      "disposition": "NOT_READY"
     },
     {
       "id": "execution-closure",
       "group": "IMPLEMENTATION PROOF",
       "label": "Execution Closure",
-      "disposition": "PASS"
+      "disposition": "NOT_READY"
     }
   ],
   "blockingObligations": [],
-  "notReadyObligations": [],
+  "notReadyObligations": [
+    "behavioral-conformance",
+    "execution-closure"
+  ],
   "details": {
     "workspacePlacement": {
       "violations": [],
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -135,7 +138,7 @@
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -143,13 +146,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/python/conformance/scenario-kernel-python.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "python",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/python/conformance/scenario-kernel-python.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -191,7 +194,7 @@
     },
     "execution": {
       "language": "python",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/python/conformance/scenario-kernel-python.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -220,7 +223,7 @@
     },
     "authority": {
       "language": "python",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/python/conformance/scenario-kernel-python.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,
@@ -274,20 +277,16 @@
     },
     "behavioral": {
       "language": "python",
-      "toolchainAvailable": true,
-      "ran": true,
-      "exitCode": 0,
-      "conforming": true,
-      "summary": "5 passed in 0.17s",
-      "testsFailed": 0,
-      "testsPassed": 5,
-      "testsSkipped": 0,
-      "testsTotal": 5
+      "toolchainAvailable": false,
+      "ran": false,
+      "conforming": false,
+      "reason": "python toolchain not available on PATH"
     },
     "executionClosure": {
       "language": "python",
-      "ran": true,
-      "conforming": true
+      "ran": false,
+      "conforming": false,
+      "reason": "python toolchain not available on PATH"
     }
   }
 }

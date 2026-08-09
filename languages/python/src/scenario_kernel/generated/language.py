@@ -6,4 +6,4 @@ from __future__ import annotations
 
 from typing import Literal
 
-Language = Literal["csharp", "node", "python", "java"]
+Language = Literal["csharp", "node", "python", "java", "go"]

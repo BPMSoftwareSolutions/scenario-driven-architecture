@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-09T18:22:56.151Z",
-  "proofInputDigest": "sha256:d0150c4ac2c8ec6d126717d4ca2c1336d822e39ab2d9417624f4b97d7481953b",
+  "generatedAt": "2026-08-09T23:03:27.734Z",
+  "proofInputDigest": "sha256:0177f4bb68dcb1ffe909e6ab136e4821ba6f7f722e95f87cdfe49116e0fcaecd",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "BLOCKED",
   "implementationOrigin": {
@@ -90,7 +90,7 @@
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -138,7 +138,7 @@
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -146,13 +146,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -194,7 +194,7 @@
     },
     "execution": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -223,7 +223,7 @@
     },
     "authority": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,

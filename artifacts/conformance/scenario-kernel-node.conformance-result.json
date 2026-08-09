@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-09T18:22:56.193Z",
-  "proofInputDigest": "sha256:3c85145602507e647abda7efe51e9b70fc09bbc62c572d22d142daca7a0f04c9",
+  "generatedAt": "2026-08-09T23:03:27.748Z",
+  "proofInputDigest": "sha256:7f79708fc46738d82179af630a197e501609c5da1ce084f623c178109a054cb9",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -87,7 +87,7 @@
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -135,7 +135,7 @@
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -143,13 +143,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\node\\conformance\\scenario-kernel-node.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/node/conformance/scenario-kernel-node.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "node",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\node\\conformance\\scenario-kernel-node.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/node/conformance/scenario-kernel-node.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -191,7 +191,7 @@
     },
     "execution": {
       "language": "node",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\node\\conformance\\scenario-kernel-node.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/node/conformance/scenario-kernel-node.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -220,7 +220,7 @@
     },
     "authority": {
       "language": "node",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\node\\conformance\\scenario-kernel-node.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/node/conformance/scenario-kernel-node.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,

@@ -44,6 +44,16 @@ const CHECKS = {
     ["disposition.terminated", /Disposition\.TERMINATED/],
     ["disposition.rejected", /Disposition\.REJECTED/],
     ["disposition.failed", /Disposition\.FAILED/]
+  ],
+  go: [
+    ["input.contract", /contracts\.Admit\s*\(\s*ctx\s*,\s*scenario\.Input\.Contract\b/],
+    ["event.executionAuthorityId", /authorityResolver\.Resolve\s*\(\s*ctx\s*,\s*scenario\.Event\b/],
+    ["outcome.contract", /contracts\.Admit\s*\(\s*ctx\s*,\s*scenario\.Outcome\.Contract\b/],
+    ["outcome.terminal", /scenario\.Outcome\.Terminal[\s\S]*?DispositionTerminated[\s\S]*?DispositionCompleted/],
+    ["disposition.completed", /DispositionCompleted/],
+    ["disposition.terminated", /DispositionTerminated/],
+    ["disposition.rejected", /DispositionRejected/],
+    ["disposition.failed", /DispositionFailed/]
   ]
 };
 

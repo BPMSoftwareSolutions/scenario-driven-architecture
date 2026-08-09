@@ -1,13 +1,14 @@
 {
   "workspaceType": "scenario-driven-architecture.v1",
   "name": "scenario-driven-architecture",
-  "description": "Polyglot monorepo for language-neutral Scenario Kernel with C#, Node, Python, and Java bindings",
+  "description": "Polyglot monorepo for language-neutral Scenario Kernel with C#, Node, Python, Java, and Go bindings",
   "kernelSpecification": "scenario-kernel.v1",
   "authorizedLanguages": [
     "csharp",
     "node",
     "python",
-    "java"
+    "java",
+    "go"
   ],
   "conformanceCorpus": "scenario-kernel-conformance.v1",
   "created": "2025-02-20",

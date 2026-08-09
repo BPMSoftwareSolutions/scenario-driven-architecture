@@ -7,7 +7,7 @@
   "required": ["resolutionType", "projectionTarget", "requirements", "resolutions", "disposition"],
   "properties": {
     "resolutionType": { "const": "consumer-platform-mechanic-resolution.v1" },
-    "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java"] },
+    "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java", "go"] },
     "requirements": {
       "type": "array",
       "items": {

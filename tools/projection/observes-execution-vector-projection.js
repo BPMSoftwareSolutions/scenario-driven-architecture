@@ -37,6 +37,7 @@ const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 const NODE_DIR = path.join(REPO_ROOT, "languages", "node");
 const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
 const JAVA_DIR = path.join(REPO_ROOT, "languages", "java");
+const GO_DIR = path.join(REPO_ROOT, "languages", "go");
 
 function toResult(command, spawnResult, extra) {
   const ran = !spawnResult.error;
@@ -107,6 +108,19 @@ const LANGUAGES = {
       compileJavaConformance(JAVA_DIR, path.join(JAVA_DIR, "target", "projection-conformance-classes")),
     behavioralCommand: "java -ea scenario.kernel.conformance.ConformanceSuite generated",
     runBehavioral: () => runJavaConformance(JAVA_DIR, "generated")
+  },
+  go: {
+    project: () => require("./projects-go-execution-vector"),
+    toolchainCommand: "go test ./... -run '^$'",
+    runToolchain: () =>
+      spawnSync("go", ["test", "./...", "-run", "^$"], { cwd: GO_DIR, encoding: "utf8", timeout: 120000 }),
+    behavioralCommand: "go test ./conformance -run TestGeneratedExecutionVector",
+    runBehavioral: () =>
+      spawnSync("go", ["test", "./conformance", "-run", "TestGeneratedExecutionVector"], {
+        cwd: GO_DIR,
+        encoding: "utf8",
+        timeout: 120000
+      })
   },
   python: {
     project: () => require("./projects-python-execution-vector"),

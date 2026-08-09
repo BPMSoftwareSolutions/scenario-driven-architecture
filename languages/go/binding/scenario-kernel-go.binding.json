@@ -1,0 +1,25 @@
+{
+  "bindingType": "scenario-kernel-language-binding.v1",
+  "kernelSpecification": "scenario-kernel.v1",
+  "language": "go",
+  "implementationId": "scenario-kernel-go",
+  "name": "Go Scenario Kernel Implementation",
+  "status": "IMPLEMENTING",
+  "implements": [
+    "scenario.v1",
+    "scenario-input.v1",
+    "scenario-event.v1",
+    "scenario-outcome.v1",
+    "scenario-transition.v1"
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1",
+  "projectReferences": {
+    "contracts": "generated",
+    "kernel": "kernel",
+    "execution": "execution",
+    "adapters": "platform",
+    "generated": "generated",
+    "conformanceTests": "conformance"
+  },
+  "created": "2026-08-09"
+}

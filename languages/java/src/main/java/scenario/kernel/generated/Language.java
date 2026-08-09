@@ -6,7 +6,8 @@ public enum Language {
     CSHARP("csharp"),
     NODE("node"),
     PYTHON("python"),
-    JAVA("java");
+    JAVA("java"),
+    GO("go");
 
     private final String wireValue;
 

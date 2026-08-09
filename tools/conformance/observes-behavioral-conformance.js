@@ -91,6 +91,12 @@ const RUNNERS = {
       cwd: packageRoot,
       timeout: 120000
     }),
+  go: ({ packageRoot }) =>
+    spawnSync("go", ["test", "./..."], {
+      cwd: packageRoot,
+      encoding: "utf8",
+      timeout: 120000
+    }),
   java: ({ packageRoot }) => runJavaConformance(packageRoot),
   // -m "not generated" excludes test_generated_execution_vector.py's
   // tests — those exercise the execution-vector PROJECTOR's output, not
@@ -110,6 +116,7 @@ const TOOLCHAIN_CHECKS = {
   csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" }),
   java: () => spawnSync("javac", ["-version"], { encoding: "utf8" }),
   node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS),
+  go: () => spawnSync("go", ["version"], { encoding: "utf8" }),
   python: () => spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", "--version"], { encoding: "utf8" })
 };
 
@@ -189,6 +196,7 @@ function parseJavaSummary(stdout) {
 
 const SUMMARY_PARSERS = {
   csharp: parseDotnetSummary,
+  go: () => null,
   java: parseJavaSummary,
   node: parseNodeTapSummary,
   python: parsePytestSummary

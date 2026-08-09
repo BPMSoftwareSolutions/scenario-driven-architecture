@@ -22,7 +22,7 @@
     },
     "language": {
       "type": "string",
-      "enum": ["csharp", "node", "python", "java"]
+      "enum": ["csharp", "node", "python", "java", "go"]
     },
     "implementationId": { "type": "string", "minLength": 1 },
     "observedAt": {

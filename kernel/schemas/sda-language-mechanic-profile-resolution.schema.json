@@ -16,7 +16,7 @@
         "additionalProperties": false,
         "required": ["language", "bindingStatus", "kernelAdmission", "consumerProofDigest", "required", "resolved", "missing", "resolutions", "disposition"],
         "properties": {
-          "language": { "type": "string", "enum": ["csharp", "node", "python", "java"] },
+          "language": { "type": "string", "enum": ["csharp", "node", "python", "java", "go"] },
           "bindingStatus": { "type": "string", "enum": ["DECLARED", "IMPLEMENTING"] },
           "kernelAdmission": { "type": "string", "enum": ["ADMITTED", "NOT_ADMITTED", "NOT_APPLICABLE"] },
           "consumerProofDigest": {

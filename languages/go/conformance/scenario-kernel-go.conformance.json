@@ -1,0 +1,107 @@
+{
+  "conformanceType": "scenario-kernel-implementation-conformance.v1",
+  "kernelSpecification": {
+    "specificationId": "scenario-kernel.v1",
+    "version": "1.0.0"
+  },
+  "languageBinding": {
+    "language": "go",
+    "implementationId": "scenario-kernel-go"
+  },
+  "executionVectorReference": "scenario-kernel-execution-vector.v1",
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.Scenario", "sourceRef": "languages/go/generated/scenario.generated.go" }
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.ScenarioInput", "sourceRef": "languages/go/generated/scenario_input.generated.go" }
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.ScenarioEvent", "sourceRef": "languages/go/generated/scenario_event.generated.go" }
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.ScenarioOutcome", "sourceRef": "languages/go/generated/scenario_outcome.generated.go" }
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.ScenarioTransition", "sourceRef": "languages/go/generated/scenario_transition.generated.go" }
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.ScenarioExecution", "sourceRef": "languages/go/generated/scenario_execution.generated.go" }
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.Capability", "sourceRef": "languages/go/generated/capability.generated.go" }
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": { "kind": "struct", "typeName": "generated.LanguageBinding", "sourceRef": "languages/go/generated/language_binding.generated.go" }
+    }
+  ],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": { "typeName": "kernel.ScenarioKernel", "member": "Execute", "sourceRef": "languages/go/kernel/scenario_kernel.go" }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": { "typeName": "kernel.ScenarioKernel", "member": "Execute", "sourceRef": "languages/go/kernel/scenario_kernel.go" }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": { "typeName": "kernel.ScenarioKernel", "member": "Execute", "sourceRef": "languages/go/kernel/scenario_kernel.go" }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": { "typeName": "kernel.ScenarioKernel", "member": "Execute", "sourceRef": "languages/go/kernel/scenario_kernel.go" }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": { "typeName": "kernel.CanonicalDispositionResolver", "member": "Resolve", "sourceRef": "languages/go/kernel/disposition_resolver.go" }
+    }
+  ],
+  "dataAuthority": [
+    { "value": "input.contract", "source": "scenario.input.contract", "hardCoding": "forbidden" },
+    { "value": "event.executionAuthorityId", "source": "scenario.event.executionAuthorityId", "hardCoding": "forbidden" },
+    { "value": "outcome.contract", "source": "scenario.outcome.contract", "hardCoding": "forbidden" },
+    { "value": "outcome.terminal", "source": "scenario.outcome.terminal", "hardCoding": "forbidden" },
+    {
+      "value": "disposition.completed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.terminated",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.rejected",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.failed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    }
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1"
+}

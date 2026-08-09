@@ -1,6 +1,6 @@
 # Scenario-Driven Architecture
 
-A polyglot monorepo implementing a language-neutral Scenario Kernel with conforming implementations in C#, Node/TypeScript, Python, and Java.
+A polyglot monorepo implementing a language-neutral Scenario Kernel with conforming implementations in C#, Node/TypeScript, Python, Java, and Go.
 
 ## Architecture Overview
 
@@ -11,11 +11,11 @@ The canonical authority for scenario-driven execution semantics lives in the **k
                        │
                   Scenario Kernel
                        │
-             ┌─────────┼─────────┬─────────┐
-             ▼         ▼         ▼         ▼
-            C#        Node     Python     Java
-             │         │         │         │
-             └─────────┴─────────┴─────────┘
+             ┌─────────┼─────────┬─────────┬─────────┐
+             ▼         ▼         ▼         ▼         ▼
+            C#        Node     Python     Java       Go
+             │         │         │         │         │
+             └─────────┴─────────┴─────────┴─────────┘
                        │
                    same laws
 ```
@@ -43,6 +43,8 @@ The canonical authority for scenario-driven execution semantics lives in the **k
 8. Run same conformance
 9. Implement Java
 10. Run same conformance
+11. Implement Go
+12. Run same conformance
 
 ## Getting Started
 
@@ -52,6 +54,7 @@ See the individual language directories for setup and contribution guidelines.
 - [Node Implementation](languages/node/README.md)
 - [Python Implementation](languages/python/README.md)
 - [Java Implementation](languages/java/README.md)
+- [Go Implementation](languages/go/README.md)
 
 ## Core Principle
 
@@ -94,6 +97,7 @@ current admitted platform fact is:
 | Java | ADMITTED | COMPLETE |
 | Node | ADMITTED | COMPLETE |
 | Python | ADMITTED | COMPLETE |
+| Go | ADMITTED | COMPLETE |
 
 The durable evidence lives in `artifacts/conformance/`; tests pin the active,
 admitted, and consumer-ready language sets so this table cannot drift into
