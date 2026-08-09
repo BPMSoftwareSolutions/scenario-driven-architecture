@@ -5,5 +5,17 @@
     "intent": "a generic intent",
     "outcome": "a generic outcome"
   },
+  "experience": {
+    "experienceType": "promised-experience.v1",
+    "experienceId": "generic-outcome-available",
+    "actor": "a generic actor",
+    "promise": "the declared generic outcome is observably available",
+    "observableConditions": [
+      {
+        "conditionId": "declared-outcome-observed",
+        "statement": "the terminal outcome carries the authority-declared value"
+      }
+    ]
+  },
   "rootScenarioId": "scenario-a"
 }

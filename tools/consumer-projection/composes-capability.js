@@ -29,6 +29,7 @@ function composeCapability(authority, projectedScenarios, projectedTransitions) 
   if (authority.rootScenarioId) capability.rootScenarioId = authority.rootScenarioId;
   if (authority.name) capability.name = authority.name;
   if (authority.mode) capability.mode = authority.mode;
+  if (authority.experience) capability.experience = authority.experience;
   return capability;
 }
 

@@ -61,22 +61,24 @@ The architectural law stays extraordinarily simple:
 Scenario = Input + Event + Outcome
 ```
 
-With execution conceptually:
+With scenario meaning:
 
 ```
-DATA → EVENT → DATA
+DATA → ACTION → EXPERIENCE
 ```
 
-Language implementations honor this law. No runtime should mutate kernel semantics.
+Outcome data is the observable representation and proof of the resulting
+experience. Language implementations honor this law. No runtime should mutate
+kernel semantics.
 
 ## Consumer Projection
 
-The consumer compiler currently emits Node and C# applications from the same
+The consumer compiler currently emits Node, C#, and Python applications from the same
 canonical consumer authority. Target selection is an operator concern and does
 not require changing domain authority:
 
 ```powershell
-node tools\consumer-projection\projects-consumer-capability.js <consumer-workspace> --targets=node,csharp
+node tools\consumer-projection\projects-consumer-capability.js <consumer-workspace> --targets=node,csharp,python
 ```
 
 Generated C# consumers contain a mechanically sterile program seam and project

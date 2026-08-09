@@ -21,6 +21,7 @@
       }
     },
     "userStory": { "$ref": "user-story.schema.json" },
+    "experience": { "$ref": "promised-experience.schema.json" },
     "background": {
       "type": "object",
       "additionalProperties": false,
