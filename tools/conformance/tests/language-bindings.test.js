@@ -16,13 +16,17 @@ test("obligation status is reported per language", () => {
     console.log(`  [${o.language}] status=${o.status} activeObligation=${o.isActiveObligation}`);
   }
 
-  for (const lang of ["csharp", "node"]) {
+  // status is now declared INTENT only (DECLARED/IMPLEMENTING) — whether a
+  // language has actually reached CONFORMING/ADMITTED is a proven fact
+  // computed by evaluateAdmission, not something this field claims. See
+  // admission.test.js's ADMITTED_LANGUAGES for the verified end-state.
+  for (const lang of ["csharp", "node", "python"]) {
     const o = obligations.find((x) => x.language === lang);
-    assert.strictEqual(o.status, "ADMITTED");
+    assert.strictEqual(o.status, "IMPLEMENTING");
     assert.strictEqual(o.isActiveObligation, true);
   }
 
-  for (const lang of ["python", "java"]) {
+  for (const lang of ["java"]) {
     const o = obligations.find((x) => x.language === lang);
     assert.strictEqual(o.status, "DECLARED");
     assert.strictEqual(o.isActiveObligation, false, `${lang} is DECLARED and should not be an active obligation yet`);

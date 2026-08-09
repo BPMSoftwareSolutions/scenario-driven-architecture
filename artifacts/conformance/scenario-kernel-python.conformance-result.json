@@ -1,0 +1,215 @@
+{
+  "conformanceType": "scenario-kernel-admission-result.v1",
+  "implementationId": "scenario-kernel-python",
+  "language": "python",
+  "generatedAt": "2026-08-09T00:19:47.004Z",
+  "evaluationDisposition": "COMPLETE",
+  "admissionDisposition": "BLOCKED",
+  "obligations": [
+    {
+      "id": "workspace-placement",
+      "group": "WORKSPACE GOVERNANCE",
+      "label": "Workspace Placement",
+      "disposition": "PASS"
+    },
+    {
+      "id": "kernel-specification",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Kernel Specification",
+      "disposition": "PASS"
+    },
+    {
+      "id": "schema-family",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Schema Family",
+      "disposition": "PASS"
+    },
+    {
+      "id": "execution-vector",
+      "group": "CANONICAL AUTHORITY",
+      "label": "Execution Vector",
+      "disposition": "PASS"
+    },
+    {
+      "id": "binding-manifest",
+      "group": "LANGUAGE DECLARATION",
+      "label": "Binding Manifest",
+      "disposition": "PASS"
+    },
+    {
+      "id": "conformance-claim",
+      "group": "LANGUAGE DECLARATION",
+      "label": "Conformance Claim",
+      "disposition": "PASS"
+    },
+    {
+      "id": "shape-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Shape Conformance",
+      "disposition": "FAIL"
+    },
+    {
+      "id": "execution-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Execution Conformance",
+      "disposition": "FAIL"
+    },
+    {
+      "id": "authority-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Authority Conformance",
+      "disposition": "FAIL"
+    },
+    {
+      "id": "behavioral-conformance",
+      "group": "IMPLEMENTATION PROOF",
+      "label": "Behavioral Conformance",
+      "disposition": "NOT_READY"
+    }
+  ],
+  "blockingObligations": [
+    "shape-conformance",
+    "execution-conformance",
+    "authority-conformance"
+  ],
+  "notReadyObligations": [
+    "behavioral-conformance"
+  ],
+  "details": {
+    "workspacePlacement": {
+      "violations": [],
+      "conforming": true
+    },
+    "kernelSpecification": {
+      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "found": true,
+      "valid": true,
+      "errors": []
+    },
+    "schemaFamily": {
+      "files": [
+        "capability.schema.json",
+        "gherkin-binding.schema.json",
+        "interface-binding.schema.json",
+        "language-binding.schema.json",
+        "scenario-event.schema.json",
+        "scenario-execution-vector-expectation.schema.json",
+        "scenario-execution-vector-fixture.schema.json",
+        "scenario-execution.schema.json",
+        "scenario-input.schema.json",
+        "scenario-kernel-capability-contract.schema.json",
+        "scenario-kernel-execution-vector.schema.json",
+        "scenario-kernel-implementation-conformance.schema.json",
+        "scenario-kernel.schema.json",
+        "scenario-outcome.schema.json",
+        "scenario-transition.schema.json",
+        "scenario.schema.json",
+        "semantic-primitives.schema.json",
+        "user-story.schema.json"
+      ],
+      "unresolved": [],
+      "valid": true
+    },
+    "executionVector": {
+      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "found": true,
+      "valid": true,
+      "errors": []
+    },
+    "languageDeclaration": {
+      "bindingValid": true,
+      "bindingErrors": [],
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "conformanceClaimValid": true,
+      "conformanceClaimErrors": []
+    },
+    "shape": {
+      "language": "python",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "errors": [
+        "/semanticObjects must NOT have fewer than 1 items"
+      ],
+      "objects": [
+        {
+          "objectId": "capability",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-input",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-event",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-outcome",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-transition",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "scenario-execution",
+          "status": "MISSING"
+        },
+        {
+          "objectId": "language-binding",
+          "status": "MISSING"
+        }
+      ],
+      "conforming": false
+    },
+    "execution": {
+      "language": "python",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "steps": [
+        {
+          "stepId": "admit-input",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "resolve-event-authority",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "execute-event-authority",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "admit-outcome",
+          "status": "MISSING"
+        },
+        {
+          "stepId": "resolve-disposition",
+          "status": "MISSING"
+        }
+      ],
+      "conforming": false
+    },
+    "authority": {
+      "language": "python",
+      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
+      "manifestFound": true,
+      "manifestValid": false,
+      "assertionCount": 0,
+      "conforming": false
+    },
+    "behavioral": {
+      "language": "python",
+      "toolchainAvailable": false,
+      "ran": false,
+      "conforming": false,
+      "reason": "no behavioral conformance runner is wired up for language \"python\" yet"
+    }
+  }
+}

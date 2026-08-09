@@ -8,6 +8,7 @@ const { evaluateObligations } = require("./evaluates-language-obligations");
 const { evaluateAdmission } = require("./evaluates-admission");
 const { evaluateWorkspacePlacement } = require("./evaluates-workspace-placement");
 const { evaluateSpecificationConformance } = require("./evaluates-specification-conformance");
+const { evaluateCrossLanguageConformance } = require("./evaluates-cross-language-conformance");
 const { REPO_ROOT } = require("./discovers-language-bindings");
 
 const ARTIFACTS_DIR = path.join(REPO_ROOT, "artifacts", "conformance");
@@ -61,7 +62,7 @@ function reportActive(obligation) {
     for (const id of admission.notReadyObligations) console.log(`  - ${id}`);
   }
 
-  return {
+  const artifact = {
     conformanceType: "scenario-kernel-admission-result.v1",
     implementationId: admission.implementationId,
     language: admission.language,
@@ -73,6 +74,28 @@ function reportActive(obligation) {
     notReadyObligations: admission.notReadyObligations,
     details: admission.details
   };
+
+  return { artifact, admission };
+}
+
+function reportCrossLanguage(admissions) {
+  if (admissions.length < 2) return null;
+
+  const crossLanguage = evaluateCrossLanguageConformance(admissions);
+
+  console.log(`\nCROSS-LANGUAGE KERNEL CONFORMANCE\n`);
+  console.log(`(derived reporting only — each language is still independently admitted above)\n`);
+
+  const header = "Fixture".padEnd(28) + crossLanguage.languages.map((l) => pad(l, 12)).join("");
+  console.log(header);
+  console.log("-".repeat(header.length));
+  for (const row of crossLanguage.rows) {
+    const cells = crossLanguage.languages.map((l) => pad(row.perLanguage[l], 12)).join("");
+    console.log(pad(row.label, 28) + cells);
+  }
+  console.log(`\nBehavioral equivalence: ${crossLanguage.equivalentCount} / ${crossLanguage.totalFixtures}`);
+
+  return crossLanguage;
 }
 
 function main() {
@@ -96,16 +119,32 @@ function main() {
   );
 
   const obligations = evaluateObligations();
+  const admissions = [];
   for (const obligation of obligations) {
     if (!obligation.isActiveObligation) {
       reportDeclared(obligation);
       continue;
     }
 
-    const result = reportActive(obligation);
-    const outPath = path.join(ARTIFACTS_DIR, `${result.implementationId}.conformance-result.json`);
-    fs.writeFileSync(outPath, JSON.stringify(result, null, 2) + "\n", "utf8");
+    const { artifact, admission } = reportActive(obligation);
+    admissions.push(admission);
+    const outPath = path.join(ARTIFACTS_DIR, `${artifact.implementationId}.conformance-result.json`);
+    fs.writeFileSync(outPath, JSON.stringify(artifact, null, 2) + "\n", "utf8");
     console.log(`\n(written to ${path.relative(REPO_ROOT, outPath)})`);
+  }
+
+  const crossLanguage = reportCrossLanguage(admissions);
+  if (crossLanguage) {
+    fs.writeFileSync(
+      path.join(ARTIFACTS_DIR, "cross-language.conformance-result.json"),
+      JSON.stringify(
+        { conformanceType: "cross-language-conformance-result.v1", generatedAt: new Date().toISOString(), ...crossLanguage },
+        null,
+        2
+      ) + "\n",
+      "utf8"
+    );
+    console.log(`\n(written to ${path.relative(REPO_ROOT, path.join(ARTIFACTS_DIR, "cross-language.conformance-result.json"))})`);
   }
 }
 

@@ -4,7 +4,7 @@
   "language": "python",
   "implementationId": "scenario-kernel-python",
   "name": "Python Scenario Kernel Implementation",
-  "status": "DECLARED",
+  "status": "IMPLEMENTING",
   "implements": [
     "scenario.v1",
     "scenario-input.v1",

@@ -4,7 +4,7 @@
   "language": "csharp",
   "implementationId": "scenario-kernel-csharp",
   "name": "C# Scenario Kernel Implementation",
-  "status": "ADMITTED",
+  "status": "IMPLEMENTING",
   "implements": [
     "scenario.v1",
     "scenario-input.v1",
