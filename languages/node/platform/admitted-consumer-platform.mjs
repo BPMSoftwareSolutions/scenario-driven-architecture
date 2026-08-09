@@ -43,6 +43,9 @@ function evaluateExpression(expression, scope) {
     case "map": return evaluate(expression.from).map((item, index) => evaluate(expression.value, {
       ...scope, [expression.as]: item, [`${expression.as}Index`]: index
     }));
+    case "flat-map": return evaluate(expression.from).flatMap((item, index) => evaluate(expression.value, {
+      ...scope, [expression.as]: item, [`${expression.as}Index`]: index
+    }));
     case "filter": return evaluate(expression.from).filter((item, index) => Boolean(evaluate(expression.where, {
       ...scope, [expression.as]: item, [`${expression.as}Index`]: index
     })));
@@ -68,6 +71,7 @@ function evaluateExpression(expression, scope) {
       .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
     case "sha256": return crypto.createHash("sha256").update(String(evaluate(expression.value))).digest("hex");
+    case "parse-json": return JSON.parse(evaluate(expression.value));
     case "let": {
       let nextScope = { ...scope };
       for (const [name, value] of Object.entries(expression.bindings)) nextScope = { ...nextScope, [name]: evaluate(value, nextScope) };
@@ -123,6 +127,42 @@ function storeArtifact(binding, input, context, bindingUrl) {
   target.path = destination;
   target.sha256 = crypto.createHash("sha256").update(content).digest("hex");
   target.rootExecutionId = context.rootExecutionId;
+  return result;
+}
+
+async function observeExternalRepresentation(referenceUrl, { method = "GET", allowedHosts } = {}) {
+  const url = new URL(referenceUrl);
+  if (url.protocol !== "https:") {
+    throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: external observation admits https references only.");
+  }
+  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0 || !allowedHosts.includes(url.hostname)) {
+    throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: external reference host is not admitted by source authority.");
+  }
+  const response = await fetch(url, { method, redirect: "follow" });
+  const content = await response.text();
+  return {
+    sourceReference: referenceUrl,
+    status: response.status,
+    mediaType: response.headers.get("content-type"),
+    observedAt: new Date().toISOString(),
+    content,
+    contentSha256: crypto.createHash("sha256").update(content).digest("hex")
+  };
+}
+
+async function invokeExternalObservation(binding, input, context) {
+  const reference = valueAt(input, binding.configuration.referencePath);
+  if (!reference || typeof reference.url !== "string" || reference.url.length === 0) {
+    throw new Error("EXTERNAL_REFERENCE_MISSING");
+  }
+  const observed = await observeExternalRepresentation(reference.url, {
+    method: binding.configuration.method,
+    allowedHosts: binding.configuration.allowedHosts
+  });
+  const result = structuredClone(input);
+  const target = valueAt(result, binding.configuration.targetPath);
+  if (!target || typeof target !== "object") throw new Error("EXTERNAL_REPRESENTATION_TARGET_MISSING");
+  Object.assign(target, observed, { rootExecutionId: context.rootExecutionId });
   return result;
 }
 
@@ -338,6 +378,9 @@ function createPlatformBindings(query, bindingUrl) {
     if (binding.platformCapabilityId === "sda-filesystem-artifact-store.v1") {
       return [binding.portId, async (input, context) => storeArtifact(binding, input, context, bindingUrl)];
     }
+    if (binding.platformCapabilityId === "sda-external-observation-port.v1") {
+      return [binding.portId, async (input, context) => invokeExternalObservation(binding, input, context)];
+    }
     throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
   }));
   const projections = Object.fromEntries(authority.projectionBindings.map((binding) => {
@@ -532,6 +575,12 @@ export const platformMechanics = Object.freeze({
   },
   invokeScenario(application, input, options) {
     return execute(application, input, options);
+  },
+  observeExternalRepresentation(referenceUrl, options) {
+    return observeExternalRepresentation(referenceUrl, options);
+  },
+  evaluateTransformation(expression, scope) {
+    return evaluateExpression(expression, scope);
   },
   projectTransition(bindingAuthority, _outcome) {
     if (!Object.hasOwn(bindingAuthority, "output")) {
