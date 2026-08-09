@@ -2,7 +2,7 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-python",
   "language": "python",
-  "generatedAt": "2026-08-09T00:39:29.427Z",
+  "generatedAt": "2026-08-09T01:06:27.677Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "BLOCKED",
   "obligations": [
@@ -58,7 +58,7 @@
       "id": "authority-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Authority Conformance",
-      "disposition": "FAIL"
+      "disposition": "PASS"
     },
     {
       "id": "behavioral-conformance",
@@ -67,9 +67,7 @@
       "disposition": "NOT_READY"
     }
   ],
-  "blockingObligations": [
-    "authority-conformance"
-  ],
+  "blockingObligations": [],
   "notReadyObligations": [
     "behavioral-conformance"
   ],
@@ -196,9 +194,9 @@
       "language": "python",
       "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\python\\conformance\\scenario-kernel-python.conformance.json",
       "manifestFound": true,
-      "manifestValid": false,
-      "assertionCount": 0,
-      "conforming": false
+      "manifestValid": true,
+      "assertionCount": 8,
+      "conforming": true
     },
     "behavioral": {
       "language": "python",

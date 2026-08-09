@@ -5,7 +5,7 @@
   "description": "Workspace governance and conformance harness for the language-neutral Scenario Kernel.",
   "scripts": {
     "test": "npm run test:kernel",
-    "test:kernel": "node --test tools/conformance/tests/",
+    "test:kernel": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/",
     "test:workspace": "node --test tools/conformance/tests/workspace-placement.test.js",
     "test:schemas": "node --test tools/conformance/tests/schema-conformance.test.js",
     "test:specification": "node --test tools/conformance/tests/specification-conformance.test.js",
@@ -13,9 +13,10 @@
     "test:shape": "node --test tools/conformance/tests/shape-conformance.test.js",
     "test:execution": "node --test tools/conformance/tests/execution-conformance.test.js",
     "test:authority": "node --test tools/conformance/tests/authority-conformance.test.js",
-    "test:behavioral": "node --test tools/conformance/tests/behavioral-conformance.test.js",
-    "test:admission": "node --test tools/conformance/tests/admission.test.js",
-    "report:conformance": "node tools/conformance/generate-conformance-report.js"
+    "test:behavioral": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/behavioral-conformance.test.js",
+    "test:admission": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/admission.test.js",
+    "observe:behavioral": "node tools/conformance/observes-behavioral-conformance.js",
+    "report:conformance": "node tools/conformance/observes-behavioral-conformance.js && node tools/conformance/generate-conformance-report.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

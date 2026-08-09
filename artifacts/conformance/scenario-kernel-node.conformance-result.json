@@ -2,7 +2,7 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-09T00:39:29.424Z",
+  "generatedAt": "2026-08-09T01:06:27.672Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "obligations": [

@@ -1,178 +1,55 @@
 "use strict";
 
-const path = require("node:path");
 const fs = require("node:fs");
-const { spawnSync } = require("node:child_process");
-const { REPO_ROOT } = require("./discovers-language-bindings");
-
-// npm ships as npm.cmd on Windows, which Node's spawnSync cannot execute
-// directly without a shell (it fails with EINVAL — .cmd files aren't real
-// executables, they need cmd.exe to interpret them). shell: true is safe
-// here specifically because every argument is a static literal, never
-// interpolated from user/dynamic input, so there's nothing for shell
-// parsing to inject.
-const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
-
-// Each runner receives { projectPath, packageRoot } and resolves whatever
-// invocation convention that language's own tooling uses — dotnet test
-// takes a project directory directly; a Node package's own `test` script
-// is the entry point and must run with the package root (where
-// package.json lives) as cwd, not the test-file subdirectory itself.
-const RUNNERS = {
-  csharp: ({ projectPath }) =>
-    spawnSync("dotnet", ["test", projectPath, "--nologo"], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      timeout: 120000
-    }),
-  node: ({ packageRoot }) =>
-    spawnSync("npm", ["test"], {
-      ...NPM_SPAWN_OPTIONS,
-      cwd: packageRoot,
-      timeout: 120000
-    })
-};
-
-const TOOLCHAIN_CHECKS = {
-  csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" }),
-  node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS)
-};
-
-function parseDotnetSummary(stdout) {
-  if (!stdout) return null;
-  const match = stdout.match(
-    /(Passed!|Failed!).*?Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+)/
-  );
-  if (!match) return null;
-  return {
-    summary: match[0].trim(),
-    testsFailed: Number(match[2]),
-    testsPassed: Number(match[3]),
-    testsSkipped: Number(match[4]),
-    testsTotal: Number(match[5])
-  };
-}
-
-function parseNodeTapSummary(stdout) {
-  if (!stdout) return null;
-  const pass = stdout.match(/^# pass (\d+)$/m);
-  const fail = stdout.match(/^# fail (\d+)$/m);
-  const tests = stdout.match(/^# tests (\d+)$/m);
-  const skipped = stdout.match(/^# skipped (\d+)$/m);
-  if (!pass || !fail || !tests) return null;
-  const testsPassed = Number(pass[1]);
-  const testsFailed = Number(fail[1]);
-  const testsTotal = Number(tests[1]);
-  return {
-    summary: `tests ${testsTotal}, pass ${testsPassed}, fail ${testsFailed}`,
-    testsFailed,
-    testsPassed,
-    testsSkipped: skipped ? Number(skipped[1]) : 0,
-    testsTotal
-  };
-}
-
-const SUMMARY_PARSERS = {
-  csharp: parseDotnetSummary,
-  node: parseNodeTapSummary
-};
-
-function parseSummary(language, stdout) {
-  const parser = SUMMARY_PARSERS[language];
-  if (!parser) return null;
-  try {
-    return parser(stdout);
-  } catch {
-    return null;
-  }
-}
+const { OBSERVATION_PATH } = require("./observes-behavioral-conformance");
 
 /**
- * Behavioral conformance can't be proven by validating a manifest — it has
- * to actually run the language's conformance test project against the
- * shared corpus and see what happens. The verdict is the process exit code
- * alone; any parsed stdout (pass/fail counts, the human summary line) is
- * attached purely as reporting evidence and never consulted for
- * `conforming` — CLI output formats aren't a contract to depend on the way
- * an exit code is.
+ * Reads the single behavioral observation recorded by
+ * observes-behavioral-conformance.js's recordObservations() — the one
+ * place that actually shells out to a language's toolchain. This function
+ * deliberately has no live-run fallback: falling back to a fresh toolchain
+ * invocation here would reintroduce the exact concurrent-race this split
+ * exists to remove (two callers — admission evaluation and the standalone
+ * behavioral test — running in separate `node --test` processes, each
+ * invoking `dotnet test`/`npm test` for the same project at the same
+ * time).
  *
- * "No runner wired up for this language" and "toolchain not on PATH" are
- * both reported as ran:false, distinct from a real run that failed —
- * an environment gap must never masquerade as a code defect.
+ * A missing observation (file absent, or no entry for this language) is
+ * reported as ran:false/NOT_READY, never silently treated as conforming
+ * and never satisfied by re-running the toolchain here. That keeps the
+ * failure mode honest: it means the recording step (wired into
+ * package.json ahead of test:kernel, test:behavioral, test:admission, and
+ * report:conformance) didn't run first — an orchestration gap, not
+ * grounds to guess.
  */
 function evaluateBehavioralConformance(obligation) {
-  const { language, binding } = obligation;
-  const runner = RUNNERS[language];
-  const toolchainCheck = TOOLCHAIN_CHECKS[language];
+  const { language } = obligation;
 
-  if (!runner || !toolchainCheck) {
+  if (!fs.existsSync(OBSERVATION_PATH)) {
     return {
       language,
       toolchainAvailable: false,
       ran: false,
       conforming: false,
-      reason: `no behavioral conformance runner is wired up for language "${language}" yet`
+      reason:
+        "no behavioral observation has been recorded for this run yet " +
+        "(expected observes-behavioral-conformance.js to run first)"
     };
   }
 
-  const conformanceTestsRelativePath = binding.projectReferences && binding.projectReferences.conformanceTests;
-  if (!conformanceTestsRelativePath) {
+  const { results } = JSON.parse(fs.readFileSync(OBSERVATION_PATH, "utf8"));
+  const observed = results && results[language];
+  if (!observed) {
     return {
       language,
       toolchainAvailable: false,
       ran: false,
       conforming: false,
-      reason: "binding manifest has no projectReferences.conformanceTests path"
+      reason: `no behavioral observation was recorded for language "${language}" in the current run`
     };
   }
 
-  const packageRoot = path.join(REPO_ROOT, "languages", language);
-  const projectPath = path.join(packageRoot, conformanceTestsRelativePath);
-  if (!fs.existsSync(projectPath)) {
-    return {
-      language,
-      toolchainAvailable: false,
-      ran: false,
-      conforming: false,
-      reason: `conformance test project not found at ${projectPath}`
-    };
-  }
-
-  const versionCheck = toolchainCheck();
-  if (versionCheck.error || versionCheck.status !== 0) {
-    return {
-      language,
-      toolchainAvailable: false,
-      ran: false,
-      conforming: false,
-      reason: `${language} toolchain not available on PATH`
-    };
-  }
-
-  const result = runner({ projectPath, packageRoot });
-  if (result.error) {
-    return {
-      language,
-      toolchainAvailable: true,
-      ran: false,
-      conforming: false,
-      reason: `failed to launch behavioral conformance run: ${result.error.message}`
-    };
-  }
-
-  const exitCode = result.status;
-  const conforming = exitCode === 0;
-  const summary = parseSummary(language, result.stdout);
-
-  return {
-    language,
-    toolchainAvailable: true,
-    ran: true,
-    exitCode,
-    conforming,
-    ...(summary || {}),
-    stderr: result.stderr && result.stderr.trim() ? result.stderr.trim().slice(0, 2000) : undefined
-  };
+  return observed;
 }
 
 module.exports = { evaluateBehavioralConformance };

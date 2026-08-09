@@ -12,3 +12,11 @@ dist/
 __pycache__/
 *.egg-info/
 .mypy_cache/
+
+# Behavioral conformance observation cache — regenerated at the start of
+# every test:kernel/test:behavioral/test:admission/report:conformance run.
+# Never a durable proof artifact, unlike the sibling *.conformance-result.json
+# files: it exists purely so the parallel test files spawned by one `node
+# --test` invocation observe the toolchain exactly once instead of racing
+# each other to run it independently.
+artifacts/conformance/behavioral-observations.json
