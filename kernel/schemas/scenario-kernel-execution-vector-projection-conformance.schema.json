@@ -53,7 +53,8 @@
         "exitCode": { "type": ["integer", "null"] },
         "conforming": { "type": "boolean" },
         "totalFixtures": { "type": "integer", "minimum": 0 },
-        "reason": { "type": "string" }
+        "reason": { "type": "string" },
+        "stderr": { "type": "string" }
       }
     }
   }

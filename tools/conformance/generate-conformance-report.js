@@ -10,6 +10,10 @@ const { evaluateWorkspacePlacement } = require("./evaluates-workspace-placement"
 const { evaluateSpecificationConformance } = require("./evaluates-specification-conformance");
 const { evaluateCrossLanguageConformance } = require("./evaluates-cross-language-conformance");
 const { REPO_ROOT } = require("./discovers-language-bindings");
+const {
+  computeAdmissionInputDigest,
+  admissionArtifactIsCurrent
+} = require("./computes-admission-input-digest");
 
 const ARTIFACTS_DIR = path.join(REPO_ROOT, "artifacts", "conformance");
 
@@ -71,6 +75,7 @@ function reportActive(obligation) {
     implementationId: admission.implementationId,
     language: admission.language,
     generatedAt: new Date().toISOString(),
+    proofInputDigest: computeAdmissionInputDigest(obligation),
     evaluationDisposition: admission.evaluationDisposition,
     admissionDisposition: admission.admissionDisposition,
     implementationOrigin: admission.implementationOrigin,
@@ -132,6 +137,7 @@ function main() {
     (obligation) => !targeted || requestedLanguages.has(obligation.language)
   );
   const admissions = [];
+  const admissionArtifacts = [];
   for (const obligation of obligations) {
     if (!obligation.isActiveObligation) {
       reportDeclared(obligation);
@@ -140,23 +146,49 @@ function main() {
 
     const { artifact, admission } = reportActive(obligation);
     admissions.push(admission);
+    admissionArtifacts.push(artifact);
     const outPath = path.join(ARTIFACTS_DIR, `${artifact.implementationId}.conformance-result.json`);
     fs.writeFileSync(outPath, JSON.stringify(artifact, null, 2) + "\n", "utf8");
     console.log(`\n(written to ${path.relative(REPO_ROOT, outPath)})`);
   }
 
-  const crossLanguage = reportCrossLanguage(admissions);
+  let coherentArtifacts = admissionArtifacts;
+  if (targeted) {
+    coherentArtifacts = [];
+    for (const obligation of evaluateObligations().filter((candidate) => candidate.isActiveObligation)) {
+      const artifactPath = path.join(
+        ARTIFACTS_DIR,
+        `${obligation.binding.implementationId}.conformance-result.json`
+      );
+      if (!fs.existsSync(artifactPath)) continue;
+      const artifact = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
+      if (admissionArtifactIsCurrent(obligation, artifact)) coherentArtifacts.push(artifact);
+    }
+  }
+
+  const activeLanguageCount = evaluateObligations().filter((candidate) => candidate.isActiveObligation).length;
+  const coherent = coherentArtifacts.length === activeLanguageCount;
+  const crossLanguage = coherent ? reportCrossLanguage(coherentArtifacts) : null;
+  const crossLanguagePath = path.join(ARTIFACTS_DIR, "cross-language.conformance-result.json");
   if (crossLanguage) {
     fs.writeFileSync(
-      path.join(ARTIFACTS_DIR, "cross-language.conformance-result.json"),
+      crossLanguagePath,
       JSON.stringify(
-        { conformanceType: "cross-language-conformance-result.v1", generatedAt: new Date().toISOString(), ...crossLanguage },
+        {
+          conformanceType: "cross-language-conformance-result.v1",
+          generatedAt: new Date().toISOString(),
+          proofInputDigests: Object.fromEntries(coherentArtifacts.map((artifact) => [artifact.language, artifact.proofInputDigest])),
+          ...crossLanguage
+        },
         null,
         2
       ) + "\n",
       "utf8"
     );
-    console.log(`\n(written to ${path.relative(REPO_ROOT, path.join(ARTIFACTS_DIR, "cross-language.conformance-result.json"))})`);
+    console.log(`\n(written to ${path.relative(REPO_ROOT, crossLanguagePath)})`);
+  } else if (fs.existsSync(crossLanguagePath)) {
+    fs.unlinkSync(crossLanguagePath);
+    console.log(`\n(invalidated ${path.relative(REPO_ROOT, crossLanguagePath)}: admission artifacts are not a coherent current set)`);
   }
 }
 

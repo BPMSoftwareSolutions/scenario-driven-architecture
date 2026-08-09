@@ -28,7 +28,10 @@ const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "projection", "projection-observations.json");
 
-const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
+const PYTHON_VENV_EXECUTABLE = [
+  path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python"),
+  path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe")
+].find((candidate) => fs.existsSync(candidate)) || path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python");
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 
 function javaMainSources() {

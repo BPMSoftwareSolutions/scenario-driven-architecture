@@ -9,6 +9,11 @@ const crypto = require("node:crypto");
 const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
 const { resolveLanguageMechanicProfiles } = require("../observes-language-mechanic-profiles");
 const { validate } = require("../../conformance/validates-schema-instance");
+const { consumerPlatformInputDigest } = require("../computes-consumer-platform-input-digest");
+const {
+  computeAdmissionInputDigest,
+  admissionArtifactIsCurrent
+} = require("../../conformance/computes-admission-input-digest");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
 const CATALOG_PATH = path.join(
@@ -112,7 +117,16 @@ test("every active language has the canonical admitted platform mechanic floor",
 });
 
 test("language mechanic profile resolution separates kernel admission from consumer closure", () => {
-  const result = resolveLanguageMechanicProfiles();
+  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
+  const consumerObservations = Object.fromEntries(ACTIVE_LANGUAGES.map((language) => [language, {
+    conforming: true,
+    proofInputDigest: consumerPlatformInputDigest(language, catalog)
+  }]));
+  const result = resolveLanguageMechanicProfiles({
+    catalog,
+    consumerObservations,
+    admissionResolver: () => "ADMITTED"
+  });
   assert.equal(result.profileId, "sda-consumer-mandatory-mechanics.v1");
   assert.deepEqual(
     result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
@@ -128,8 +142,24 @@ test("language mechanic profile resolution separates kernel admission from consu
     ADMITTED_LANGUAGES
   );
   assert.deepEqual(
-    result.languages.filter((language) => language.disposition === "COMPLETE").map((language) => language.language),
+    result.languages
+      .filter((language) => language.kernelAdmission === "ADMITTED" && language.disposition === "COMPLETE")
+      .map((language) => language.language),
     CONSUMER_READY_LANGUAGES
+  );
+});
+
+test("consumer readiness rejects an admission artifact when its proof inputs change", () => {
+  const binding = discoverBindings().find((candidate) => candidate.language === "java");
+  const obligation = { language: binding.language, binding };
+  const artifact = { proofInputDigest: computeAdmissionInputDigest(obligation) };
+  assert.equal(admissionArtifactIsCurrent(obligation, artifact), true);
+  assert.equal(
+    admissionArtifactIsCurrent(
+      { language: binding.language, binding: { ...binding, name: `${binding.name} stale mutation` } },
+      artifact
+    ),
+    false
   );
 });
 
@@ -138,7 +168,11 @@ test("an active language with one missing mandatory mechanic is INCOMPLETE", () 
   for (const capability of catalog.capabilities.filter((item) => item.projectionTarget === "csharp")) {
     capability.providesMechanics = capability.providesMechanics.filter((mechanic) => mechanic !== "interface-delivery");
   }
-  const result = resolveLanguageMechanicProfiles({ catalog });
+  const consumerObservations = Object.fromEntries(ACTIVE_LANGUAGES.map((language) => [language, {
+    conforming: true,
+    proofInputDigest: consumerPlatformInputDigest(language, catalog)
+  }]));
+  const result = resolveLanguageMechanicProfiles({ catalog, consumerObservations });
   const csharp = result.languages.find((language) => language.language === "csharp");
   assert.equal(csharp.disposition, "INCOMPLETE");
   assert.equal(csharp.resolved, 12);

@@ -31,6 +31,7 @@ import scenario.kernel.generated.ScenarioEvent;
 import scenario.kernel.generated.ScenarioExecution;
 import scenario.kernel.generated.ScenarioInput;
 import scenario.kernel.generated.ScenarioOutcome;
+import scenario.kernel.generatedexecution.ScenarioKernelExecution;
 import scenario.kernel.kernel.DispositionResolver;
 import scenario.kernel.kernel.ScenarioKernel;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
@@ -50,14 +51,38 @@ public final class ConformanceSuite {
     private ConformanceSuite() {}
 
     public static void main(String[] args) throws Exception {
-        run("shared execution fixtures", ConformanceSuite::sharedExecutionFixtures);
-        run("cancellation propagation", ConformanceSuite::cancellationPropagation);
-        run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
-        run("consumer physical mechanics", ConformanceSuite::consumerPhysicalMechanics);
-        run("authority transformation", ConformanceSuite::authorityTransformation);
-        run("durable artifact materialization", ConformanceSuite::durableArtifactMaterialization);
-        run("zero-code consumer delivery", ConformanceSuite::zeroCodeConsumerDelivery);
-        System.out.printf("JAVA CONFORMANCE: tests %d, pass %d, fail %d%n", tests, passed, tests - passed);
+        tests = 0;
+        passed = 0;
+        String suite = args.length == 0 ? "kernel" : args[0];
+        String summary;
+        switch (suite) {
+            case "kernel" -> {
+                sharedExecutionFixtures(false);
+                run("cancellation propagation", ConformanceSuite::cancellationPropagation);
+                run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
+                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
+                summary = "JAVA CONFORMANCE";
+            }
+            case "generated" -> {
+                sharedExecutionFixtures(true);
+                summary = "JAVA GENERATED EXECUTION CONFORMANCE";
+            }
+            case "consumer" -> {
+                run("consumer physical mechanics", ConformanceSuite::consumerPhysicalMechanics);
+                run("authority transformation", ConformanceSuite::authorityTransformation);
+                run("durable artifact materialization", ConformanceSuite::durableArtifactMaterialization);
+                run("zero-code consumer delivery", ConformanceSuite::zeroCodeConsumerDelivery);
+                summary = "JAVA CONSUMER CONFORMANCE";
+            }
+            case "kernel-mechanics" -> {
+                run("cancellation propagation", ConformanceSuite::cancellationPropagation);
+                run("authority remains canonical data", ConformanceSuite::authorityRemainsCanonicalData);
+                run("fatal JVM errors propagate", ConformanceSuite::fatalErrorsPropagate);
+                summary = "JAVA KERNEL MECHANICS CONFORMANCE";
+            }
+            default -> throw new IllegalArgumentException("unknown Java conformance suite: " + suite);
+        }
+        System.out.printf("%s: tests %d, pass %d, fail %d%n", summary, tests, passed, tests - passed);
         if (passed != tests) System.exit(1);
     }
 
@@ -73,7 +98,7 @@ public final class ConformanceSuite {
         }
     }
 
-    private static void sharedExecutionFixtures() throws Exception {
+    private static void sharedExecutionFixtures(boolean generated) throws Exception {
         Path corpus = Path.of("conformance", "corpus", "execution");
         Map<String, String> expectations = loadExpectations();
         List<Path> fixtures;
@@ -82,29 +107,34 @@ public final class ConformanceSuite {
         }
         equal(5, fixtures.size(), "the Java runner must consume all five shared fixtures");
         for (Path fixturePath : fixtures) {
-            Map<String, Object> fixture = object(JsonDocuments.read(fixturePath));
-            String fixtureId = string(fixture.get("fixtureId"));
-            Scenario scenario = scenario(object(fixture.get("scenario")));
-            Queue<Map<String, Object>> admissions = new ArrayDeque<>();
-            admissions.add(object(fixture.get("admitInput")));
-            if (fixture.get("admitOutcome") != null) admissions.add(object(fixture.get("admitOutcome")));
-            List<ExecutionStepObservation> observations = new ArrayList<>();
-            ScenarioKernel kernel = new ScenarioKernel(
-                fixtureValidator(admissions),
-                event -> CompletableFuture.completedFuture(
-                    new ExecutionAuthority(event.executionAuthorityId(), event.executionAuthorityId())),
-                fixtureExecutor(fixture.get("executeEventAuthority")),
-                new DispositionResolver(),
-                observations::add
-            );
-            String executionId = fixtureId + ".execution";
-            ScenarioExecution result = kernel.execute(
-                scenario,
-                new ExecuteOptions(executionId, executionId, fixture.get("input"))
-            ).join();
-            equal(expectations.get(fixtureId), result.disposition().wireValue(), fixtureId + " disposition");
-            verifyClosure(scenario, executionId, observations);
+            run("shared fixture " + fixturePath.getFileName(), () -> executeFixture(fixturePath, expectations, generated));
         }
+    }
+
+    private static void executeFixture(
+        Path fixturePath,
+        Map<String, String> expectations,
+        boolean generated
+    ) throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(fixturePath));
+        String fixtureId = string(fixture.get("fixtureId"));
+        Scenario scenario = scenario(object(fixture.get("scenario")));
+        Queue<Map<String, Object>> admissions = new ArrayDeque<>();
+        admissions.add(object(fixture.get("admitInput")));
+        if (fixture.get("admitOutcome") != null) admissions.add(object(fixture.get("admitOutcome")));
+        List<ExecutionStepObservation> observations = new ArrayList<>();
+        ContractValidator validator = fixtureValidator(admissions);
+        ExecutionAuthorityResolver authority = event -> CompletableFuture.completedFuture(
+            new ExecutionAuthority(event.executionAuthorityId(), event.executionAuthorityId()));
+        SemanticExecutor executor = fixtureExecutor(fixture.get("executeEventAuthority"));
+        String executionId = fixtureId + ".execution";
+        ScenarioExecution result = generated
+            ? new ScenarioKernelExecution(validator, authority, executor, new DispositionResolver(), observations::add)
+                .execute(scenario, new ExecuteOptions(executionId, executionId, fixture.get("input"))).join()
+            : new ScenarioKernel(validator, authority, executor, new DispositionResolver(), observations::add)
+                .execute(scenario, new ExecuteOptions(executionId, executionId, fixture.get("input"))).join();
+        equal(expectations.get(fixtureId), result.disposition().wireValue(), fixtureId + " disposition");
+        verifyClosure(scenario, executionId, observations);
     }
 
     private static void cancellationPropagation() {
@@ -173,6 +203,23 @@ public final class ConformanceSuite {
             "execution authority selection must come from scenario event authority");
         equal(Disposition.TERMINATED, result.disposition(),
             "terminal disposition must come from scenario outcome authority");
+    }
+
+    private static void fatalErrorsPropagate() {
+        Scenario scenario = scenario("fatal.scenario", "input.v1", "fatal.authority.v1", "outcome.v1", false);
+        ScenarioKernel kernel = new ScenarioKernel(
+            (contract, value) -> CompletableFuture.completedFuture(value),
+            event -> CompletableFuture.completedFuture(new ExecutionAuthority(event.executionAuthorityId(), valueIdentity())),
+            (authority, input) -> CompletableFuture.failedFuture(new AssertionError("fatal")),
+            new DispositionResolver(),
+            observation -> {}
+        );
+        try {
+            kernel.execute(scenario, new ExecuteOptions("fatal.execution", "fatal.execution", Map.of())).join();
+            throw new AssertionError("fatal JVM errors must propagate beyond the scenario outcome model");
+        } catch (java.util.concurrent.CompletionException error) {
+            check(error.getCause() instanceof AssertionError, "fatal JVM error must remain the completion cause");
+        }
     }
 
     private static void consumerPhysicalMechanics() throws Exception {

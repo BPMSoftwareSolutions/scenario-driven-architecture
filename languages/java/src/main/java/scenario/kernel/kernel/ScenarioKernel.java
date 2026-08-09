@@ -111,6 +111,10 @@ public final class ScenarioKernel {
                     completeExceptionally(result, cause);
                     return;
                 }
+                if (cause instanceof Error || !(cause instanceof Exception)) {
+                    completeExceptionally(result, cause);
+                    return;
+                }
                 observe(scenario, options, "execute-event-authority", 2, ExecutionObservationStatus.EXECUTION_FAILED);
                 result.complete(execution(scenario, options, admittedInput, null, Disposition.FAILED));
                 return;

@@ -12,12 +12,16 @@ test("at least one active language obligation exists to evaluate", () => {
 });
 
 for (const obligation of activeObligations) {
-  test(`${obligation.language}: at least one data-authority assertion is declared`, () => {
+  test(`${obligation.language}: exact canonical authority is declared and embodied in source`, () => {
     const result = evaluateAuthorityConformance(obligation);
     console.log(`  [${obligation.language}] dataAuthority assertions declared: ${result.assertionCount}`);
     assert.ok(
       result.conforming,
-      `${obligation.language} declares ${result.assertionCount} data-authority assertions; needs >= 1`
+      `${obligation.language} authority mismatch: ${JSON.stringify({
+        missingAssertions: result.missingAssertions,
+        unexpectedAssertions: result.unexpectedAssertions,
+        sourceInspection: result.sourceInspection
+      })}`
     );
   });
 }

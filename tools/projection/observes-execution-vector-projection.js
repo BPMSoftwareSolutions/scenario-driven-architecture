@@ -23,12 +23,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const {
+  compileJavaConformance,
+  runJavaConformance
+} = require("../conformance/observes-behavioral-conformance");
 
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "projection", "execution-vector-observations.json");
-const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
+const PYTHON_VENV_EXECUTABLE = [
+  path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python"),
+  path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe")
+].find((candidate) => fs.existsSync(candidate)) || path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python");
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 const NODE_DIR = path.join(REPO_ROOT, "languages", "node");
 const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
+const JAVA_DIR = path.join(REPO_ROOT, "languages", "java");
 
 function toResult(command, spawnResult, extra) {
   const ran = !spawnResult.error;
@@ -39,6 +47,9 @@ function toResult(command, spawnResult, extra) {
     exitCode: ran ? spawnResult.status : null,
     conforming,
     ...(ran ? {} : { reason: spawnResult.error ? spawnResult.error.message : "did not run" }),
+    ...(spawnResult.stderr && spawnResult.stderr.trim()
+      ? { stderr: spawnResult.stderr.trim().slice(0, 2000) }
+      : {}),
     ...(extra || {})
   };
 }
@@ -88,6 +99,14 @@ const LANGUAGES = {
         timeout: 120000
       });
     }
+  },
+  java: {
+    project: () => require("./projects-java-execution-vector"),
+    toolchainCommand: "javac --release 17 (main and conformance sources)",
+    runToolchain: () =>
+      compileJavaConformance(JAVA_DIR, path.join(JAVA_DIR, "target", "projection-conformance-classes")),
+    behavioralCommand: "java -ea scenario.kernel.conformance.ConformanceSuite generated",
+    runBehavioral: () => runJavaConformance(JAVA_DIR, "generated")
   },
   python: {
     project: () => require("./projects-python-execution-vector"),

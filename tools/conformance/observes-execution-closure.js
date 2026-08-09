@@ -44,7 +44,10 @@ const NODE_DIR = path.join(REPO_ROOT, "languages", "node");
 const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
 const CORPUS_DIR = path.join(REPO_ROOT, "conformance", "corpus", "execution");
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "conformance", "execution-closure-observations.json");
-const PYTHON_VENV_EXECUTABLE = path.join(PYTHON_DIR, ".venv", "Scripts", "python.exe");
+const PYTHON_VENV_EXECUTABLE = [
+  path.join(PYTHON_DIR, ".venv", "bin", "python"),
+  path.join(PYTHON_DIR, ".venv", "Scripts", "python.exe")
+].find((candidate) => fs.existsSync(candidate)) || path.join(PYTHON_DIR, ".venv", "bin", "python");
 
 // Same rationale as observes-behavioral-conformance.js: npm/npx ship as
 // .cmd files on Windows, which spawnSync cannot execute without a shell.
@@ -136,20 +139,26 @@ function toolchainResult(language, command, spawnResult) {
 }
 
 function observeCSharpExecutionClosure() {
-  const command = "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --nologo";
+  const command = "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --filter ExecutionVectorFixtureTests --nologo";
   const result = spawnSync(
     "dotnet",
-    ["test", "languages/csharp/tests/ScenarioKernel.ConformanceTests", "--nologo"],
+    [
+      "test",
+      "languages/csharp/tests/ScenarioKernel.ConformanceTests",
+      "--filter",
+      "FullyQualifiedName~ScenarioKernel.ConformanceTests.ExecutionVectorFixtureTests",
+      "--nologo"
+    ],
     { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
   );
   return toolchainResult("csharp", command, result);
 }
 
 function observePythonExecutionClosure() {
-  const command = ".venv/Scripts/python -m pytest tests/conformance/test_execution_vector.py tests/conformance/test_generated_execution_vector.py -q";
+  const command = "python -m pytest tests/conformance/test_execution_vector.py -q";
   const result = spawnSync(
     PYTHON_VENV_EXECUTABLE,
-    ["-m", "pytest", "tests/conformance/test_execution_vector.py", "tests/conformance/test_generated_execution_vector.py", "-q"],
+    ["-m", "pytest", "tests/conformance/test_execution_vector.py", "-q"],
     { cwd: PYTHON_DIR, encoding: "utf8", timeout: 120000 }
   );
   return toolchainResult("python", command, result);

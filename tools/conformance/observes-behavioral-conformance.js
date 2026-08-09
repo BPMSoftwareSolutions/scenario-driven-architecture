@@ -17,12 +17,13 @@ const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "conformance", "behav
 // parsing to inject.
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 
-// The venv's own interpreter, invoked by absolute path rather than relying
-// on a shell-activated PATH — matches the .venv/Scripts/python -m <tool>
-// invocation convention already established for mypy in this project.
-// Windows-specific (Scripts/, not bin/), consistent with every other
-// Python toolchain invocation in this repo so far.
-const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
+// Invoke the repository venv directly on both POSIX and Windows. A missing
+// venv remains an unavailable toolchain; it must never fall through to an
+// unrelated globally installed pytest.
+const PYTHON_VENV_EXECUTABLE = [
+  path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python"),
+  path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe")
+].find((candidate) => fs.existsSync(candidate)) || path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python");
 
 function javaSources(packageRoot) {
   const roots = [path.join(packageRoot, "src", "main", "java"), path.join(packageRoot, "src", "test", "java")];
@@ -38,19 +39,23 @@ function javaSources(packageRoot) {
   return files.sort();
 }
 
-function runJavaConformance(packageRoot) {
-  const outputDirectory = path.join(packageRoot, "target", "conformance-classes");
+function compileJavaConformance(packageRoot, outputDirectory) {
   fs.rmSync(outputDirectory, { recursive: true, force: true });
   fs.mkdirSync(outputDirectory, { recursive: true });
-  const compile = spawnSync(
+  return spawnSync(
     "javac",
     ["--release", "17", "-d", outputDirectory, ...javaSources(packageRoot)],
     { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
   );
+}
+
+function runJavaConformance(packageRoot, suite = "kernel") {
+  const outputDirectory = path.join(packageRoot, "target", "conformance-classes");
+  const compile = compileJavaConformance(packageRoot, outputDirectory);
   if (compile.error || compile.status !== 0) return compile;
   return spawnSync(
     "java",
-    ["-ea", "-cp", outputDirectory, "scenario.kernel.conformance.ConformanceSuite"],
+    ["-ea", "-cp", outputDirectory, "scenario.kernel.conformance.ConformanceSuite", suite],
     { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
   );
 }
@@ -73,7 +78,7 @@ const RUNNERS = {
   csharp: ({ projectPath }) =>
     spawnSync(
       "dotnet",
-      ["test", projectPath, "--filter", "FullyQualifiedName!~GeneratedExecutionVectorFixtureTests", "--nologo"],
+      ["test", projectPath, "--filter", "FullyQualifiedName~ScenarioKernel.ConformanceTests.ExecutionVectorFixtureTests", "--nologo"],
       {
         cwd: REPO_ROOT,
         encoding: "utf8",
@@ -94,7 +99,7 @@ const RUNNERS = {
   // tools/projection/observes-execution-vector-projection.js for the
   // (non-admission-gating) inverse selection.
   python: ({ projectPath, packageRoot }) =>
-    spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", projectPath, "-m", "not generated", "-q"], {
+    spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", path.join(projectPath, "test_execution_vector.py"), "-q"], {
       cwd: packageRoot,
       encoding: "utf8",
       timeout: 120000
@@ -171,7 +176,7 @@ function parsePytestSummary(stdout) {
 
 function parseJavaSummary(stdout) {
   if (!stdout) return null;
-  const match = stdout.match(/JAVA CONFORMANCE: tests (\d+), pass (\d+), fail (\d+)/);
+  const match = stdout.match(/JAVA(?: [A-Z]+)* CONFORMANCE: tests (\d+), pass (\d+), fail (\d+)/);
   if (!match) return null;
   return {
     summary: match[0],
@@ -332,4 +337,10 @@ if (require.main === module) {
   recordObservations();
 }
 
-module.exports = { observeBehavioralConformance, recordObservations, runJavaConformance, OBSERVATION_PATH };
+module.exports = {
+  observeBehavioralConformance,
+  recordObservations,
+  compileJavaConformance,
+  runJavaConformance,
+  OBSERVATION_PATH
+};

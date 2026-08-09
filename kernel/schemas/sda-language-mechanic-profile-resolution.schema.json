@@ -14,11 +14,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["language", "bindingStatus", "kernelAdmission", "required", "resolved", "missing", "resolutions", "disposition"],
+        "required": ["language", "bindingStatus", "kernelAdmission", "consumerProofDigest", "required", "resolved", "missing", "resolutions", "disposition"],
         "properties": {
           "language": { "type": "string", "enum": ["csharp", "node", "python", "java"] },
           "bindingStatus": { "type": "string", "enum": ["DECLARED", "IMPLEMENTING"] },
           "kernelAdmission": { "type": "string", "enum": ["ADMITTED", "NOT_ADMITTED", "NOT_APPLICABLE"] },
+          "consumerProofDigest": {
+            "type": ["string", "null"],
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
           "required": { "type": "integer", "minimum": 0 },
           "resolved": { "type": "integer", "minimum": 0 },
           "missing": {

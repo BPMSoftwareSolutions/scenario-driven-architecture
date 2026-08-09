@@ -5,6 +5,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { validate } = require("../conformance/validates-schema-instance");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const { admissionArtifactIsCurrent } = require("../conformance/computes-admission-input-digest");
+const {
+  consumerPlatformInputDigest,
+  consumerProofIsCurrent
+} = require("./computes-consumer-platform-input-digest");
+const {
+  recordConsumerPlatformObservations,
+  OBSERVATION_PATH: CONSUMER_OBSERVATION_PATH
+} = require("./observes-consumer-platform-conformance");
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -29,7 +38,21 @@ function kernelAdmission(binding) {
     `scenario-kernel-${binding.language}.conformance-result.json`
   );
   if (!fs.existsSync(resultPath)) return "NOT_ADMITTED";
-  return readJson(resultPath).admissionDisposition === "ADMITTED" ? "ADMITTED" : "NOT_ADMITTED";
+  const artifact = readJson(resultPath);
+  const obligation = {
+    language: binding.language,
+    binding,
+    bindingPath: path.join(
+      REPO_ROOT,
+      "languages",
+      binding.language,
+      "binding",
+      `scenario-kernel-${binding.language}.binding.json`
+    )
+  };
+  return artifact.admissionDisposition === "ADMITTED" && admissionArtifactIsCurrent(obligation, artifact)
+    ? "ADMITTED"
+    : "NOT_ADMITTED";
 }
 
 function resolveLanguageMechanicProfiles(options = {}) {
@@ -41,6 +64,10 @@ function resolveLanguageMechanicProfiles(options = {}) {
     REPO_ROOT, "kernel", "semantic-authority", "consumer",
     "sda-platform-capabilities.semantic-authority.json"
   ));
+  const consumerObservations = options.consumerObservations ?? (
+    fs.existsSync(CONSUMER_OBSERVATION_PATH) ? readJson(CONSUMER_OBSERVATION_PATH).results : {}
+  );
+  const admissionResolver = options.admissionResolver ?? kernelAdmission;
   const authorityValidation = validate(authority, "sda-platform-mechanic-parity.schema.json");
   if (!authorityValidation.valid) throw new Error(JSON.stringify(authorityValidation.errors, null, 2));
 
@@ -51,6 +78,7 @@ function resolveLanguageMechanicProfiles(options = {}) {
         language: binding.language,
         bindingStatus: binding.status,
         kernelAdmission: "NOT_APPLICABLE",
+        consumerProofDigest: null,
         required: 0,
         resolved: 0,
         missing: [],
@@ -58,9 +86,12 @@ function resolveLanguageMechanicProfiles(options = {}) {
         disposition: "NOT_APPLICABLE"
       };
     }
+    const consumerObservation = consumerObservations[binding.language];
+    const consumerProofConforming = consumerProofIsCurrent(binding.language, consumerObservation, catalog);
     const capabilities = catalog.capabilities.filter((capability) =>
       capability.projectionTarget === binding.language &&
       capability.status === "ADMITTED" &&
+      consumerProofConforming &&
       fs.existsSync(path.join(REPO_ROOT, capability.implementationRef)) &&
       fs.existsSync(path.join(REPO_ROOT, capability.conformanceRef))
     );
@@ -75,7 +106,10 @@ function resolveLanguageMechanicProfiles(options = {}) {
     return {
       language: binding.language,
       bindingStatus: binding.status,
-      kernelAdmission: kernelAdmission(binding),
+      kernelAdmission: admissionResolver(binding),
+      consumerProofDigest: consumerProofConforming
+        ? consumerObservation.proofInputDigest
+        : consumerPlatformInputDigest(binding.language, catalog),
       required: resolutions.length,
       resolved: resolutions.length - missing.length,
       missing,
@@ -91,6 +125,7 @@ function resolveLanguageMechanicProfiles(options = {}) {
 }
 
 function observe() {
+  recordConsumerPlatformObservations();
   const result = resolveLanguageMechanicProfiles();
   const validation = validate(result, "sda-language-mechanic-profile-resolution.schema.json");
   if (!validation.valid) throw new Error(JSON.stringify(validation.errors, null, 2));
@@ -103,7 +138,10 @@ function observe() {
       `resolved=${language.resolved}/${language.required}\n`
     );
   }
-  if (result.languages.some((language) => language.bindingStatus === "IMPLEMENTING" && language.disposition !== "COMPLETE")) {
+  if (result.languages.some((language) =>
+    language.bindingStatus === "IMPLEMENTING" &&
+    (language.kernelAdmission !== "ADMITTED" || language.disposition !== "COMPLETE")
+  )) {
     process.exitCode = 1;
   }
   return result;
@@ -111,4 +149,4 @@ function observe() {
 
 if (require.main === module) observe();
 
-module.exports = { resolveLanguageMechanicProfiles, observe };
+module.exports = { resolveLanguageMechanicProfiles, observe, kernelAdmission };
