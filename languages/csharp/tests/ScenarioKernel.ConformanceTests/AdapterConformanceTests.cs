@@ -204,6 +204,46 @@ public sealed class AdapterConformanceTests
     }
 
     [Fact]
+    public void Semantic_transformation_flat_map_flattens_one_level()
+    {
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"flat-map","from":{"op":"path","from":"input","path":"groups"},"as":"group","value":{"op":"path","from":"group","path":"members"}}
+            """)!.AsObject();
+
+        var result = engine.Transform(expression, JsonNode.Parse("""{"groups":[{"members":["a","b"]},{"members":["c"]}]}"""));
+
+        Assert.Equal("""["a","b","c"]""", result!.ToJsonString());
+    }
+
+    [Fact]
+    public void Semantic_transformation_greater_than_accepts_a_length_derived_operand()
+    {
+        // Regression: length() produces a natively-constructed JsonValue<int>, which does not
+        // convert the same way a JSON-parsed numeric literal does. greater-than must accept both.
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"greater-than","left":{"op":"length","value":{"op":"path","from":"input","path":"items"}},"right":{"op":"literal","value":0}}
+            """)!.AsObject();
+
+        Assert.True(engine.Transform(expression, JsonNode.Parse("""{"items":["a"]}"""))!.GetValue<bool>());
+        Assert.False(engine.Transform(expression, JsonNode.Parse("""{"items":[]}"""))!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Semantic_transformation_parse_json_decodes_an_embedded_document()
+    {
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"parse-json","value":{"op":"path","from":"input","path":"raw"}}
+            """)!.AsObject();
+
+        var result = engine.Transform(expression, JsonNode.Parse("""{"raw":"{\"jobs\":[{\"id\":1}]}"}"""));
+
+        Assert.Equal("""{"jobs":[{"id":1}]}""", result!.ToJsonString());
+    }
+
+    [Fact]
     public void Filesystem_artifact_store_materializes_content_atomically()
     {
         var root = Path.Combine(Path.GetTempPath(), $"sda-artifact-{Guid.NewGuid():N}");

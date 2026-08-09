@@ -117,6 +117,16 @@
       "conformanceRef": "languages/node/platform/external-observation-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-json-query-cli.v1",
+      "kind": "interface-delivery",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Interface.JsonQueryCli",
+      "providesMechanics": ["query-cli-delivery", "declared-query-evaluation", "json-reading", "json-serialization"],
+      "implementationRef": "languages/node/platform/query-cli.mjs",
+      "conformanceRef": "languages/node/platform/query-cli.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-fixture-contract-validator.v1",
       "kind": "contract-validator",
       "status": "ADMITTED",

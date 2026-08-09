@@ -32,6 +32,7 @@ public sealed class SemanticTransformationEngine
                 .Select(item => Evaluate(item, scope)).ToArray()),
             "merge" => EvaluateMerge(authority["values"] as JsonArray ?? throw new InvalidOperationException("merge requires values"), scope),
             "map" => EvaluateSequence(authority, scope, "map"),
+            "flat-map" => EvaluateSequence(authority, scope, "flat-map"),
             "filter" => EvaluateSequence(authority, scope, "filter"),
             "find" => EvaluateSequence(authority, scope, "find"),
             "some" => EvaluateSequence(authority, scope, "some"),
@@ -47,6 +48,7 @@ public sealed class SemanticTransformationEngine
             "format" => JsonValue.Create(EvaluateFormat(authority, scope)),
             "escape-html" => JsonValue.Create(WebUtility.HtmlEncode(AsString(Eval("value")))),
             "sha256" => JsonValue.Create(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(AsString(Eval("value"))))).ToLowerInvariant()),
+            "parse-json" => JsonNode.Parse(AsString(Eval("value"))),
             "let" => EvaluateLet(authority, scope),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
         };
@@ -83,6 +85,10 @@ public sealed class SemanticTransformationEngine
                 [$"{variable}Index"] = JsonValue.Create(index)
             };
             if (operation == "map") result.Add(Evaluate(authority["value"], next));
+            else if (operation == "flat-map")
+            {
+                foreach (var item in AsArray(Evaluate(authority["value"], next))) result.Add(item?.DeepClone());
+            }
             else
             {
                 var matches = AsBoolean(Evaluate(authority["where"], next));
@@ -123,7 +129,21 @@ public sealed class SemanticTransformationEngine
 
     private static JsonArray AsArray(JsonNode? value) => value as JsonArray ?? throw new InvalidOperationException("transformation value is not an array");
     private static bool AsBoolean(JsonNode? value) => value?.GetValue<bool>() ?? false;
-    private static decimal AsDecimal(JsonNode? value) => value?.GetValue<decimal>() ?? throw new InvalidOperationException("transformation value is not numeric");
+    private static decimal AsDecimal(JsonNode? value)
+    {
+        // JsonValue instances constructed natively in-process (e.g. JsonValue.Create(int) from
+        // Length()) only convert cleanly via their exact CLR backing type; only values parsed
+        // from JSON text convert flexibly via GetValue<decimal>(). Try the common numeric
+        // backing types explicitly so both sources work.
+        if (value is JsonValue scalar)
+        {
+            if (scalar.TryGetValue<decimal>(out var asDecimal)) return asDecimal;
+            if (scalar.TryGetValue<int>(out var asInt)) return asInt;
+            if (scalar.TryGetValue<long>(out var asLong)) return asLong;
+            if (scalar.TryGetValue<double>(out var asDouble)) return (decimal)asDouble;
+        }
+        throw new InvalidOperationException("transformation value is not numeric");
+    }
     private static string AsString(JsonNode? value) => value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : value?.ToJsonString() ?? "";
     private static int Length(JsonNode? value) => value switch
     {

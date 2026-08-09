@@ -249,13 +249,14 @@ class SemanticTransformationEngine:
             values = expression.get("values")
             if not isinstance(values, list): raise ValueError("merge requires values")
             return {key: item for value in values for key, item in self._as_dict(evaluate(value)).items()}
-        if operation in {"map", "filter", "find", "some", "every"}:
+        if operation in {"map", "flat-map", "filter", "find", "some", "every"}:
             source = self._as_list(evaluate(expression.get("from")))
             variable = str(expression.get("as"))
             evaluated: list[object] = []
             for index, item in enumerate(source):
                 next_scope = {**scope, variable: item, f"{variable}Index": index}
                 if operation == "map": evaluated.append(evaluate(expression.get("value"), next_scope))
+                elif operation == "flat-map": evaluated.extend(self._as_list(evaluate(expression.get("value"), next_scope)))
                 else:
                     matched = bool(evaluate(expression.get("where"), next_scope))
                     if operation == "filter" and matched: evaluated.append(item)
@@ -279,6 +280,7 @@ class SemanticTransformationEngine:
             return result
         if operation == "escape-html": return html.escape(str(evaluate(expression.get("value"))), quote=True)
         if operation == "sha256": return hashlib.sha256(str(evaluate(expression.get("value"))).encode()).hexdigest()
+        if operation == "parse-json": return json.loads(str(evaluate(expression.get("value"))))
         if operation == "let":
             bindings = expression.get("bindings")
             if not isinstance(bindings, dict): raise ValueError("let requires bindings")

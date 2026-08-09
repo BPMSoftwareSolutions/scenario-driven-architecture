@@ -99,6 +99,23 @@ def test_python_authority_transformation_is_input_dependent_and_fail_closed() ->
         engine.transform({"op": "unknown"}, {})
 
 
+def test_python_authority_transformation_flat_map_flattens_one_level() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {
+        "op": "flat-map",
+        "from": {"op": "path", "from": "input", "path": "groups"},
+        "as": "group",
+        "value": {"op": "path", "from": "group", "path": "members"},
+    }
+    assert engine.transform(expression, {"groups": [{"members": ["a", "b"]}, {"members": ["c"]}]}) == ["a", "b", "c"]
+
+
+def test_python_authority_transformation_parse_json_decodes_an_embedded_document() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {"op": "parse-json", "value": {"op": "path", "from": "input", "path": "raw"}}
+    assert engine.transform(expression, {"raw": '{"jobs": [{"id": 1}]}'}) == {"jobs": [{"id": 1}]}
+
+
 def test_python_filesystem_artifact_store_materializes_content_atomically(tmp_path: Path) -> None:
     reference = AtomicFilesystemArtifactStore().store("artifact-content", tmp_path, "artifacts", "result.txt")
     destination = Path(str(reference["path"]))
