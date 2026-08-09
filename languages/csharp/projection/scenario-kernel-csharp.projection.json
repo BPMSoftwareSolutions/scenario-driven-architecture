@@ -3,40 +3,74 @@
   "language": "csharp",
   "implementationId": "scenario-kernel-csharp",
   "description": "Structural projection conventions for the C# embodiment, reverse-derived from and verified against the already-admitted hand-written ScenarioKernel.Contracts. Governs only structural (contract-model) projection, not execution-vector projection.",
-
   "typeStrategy": "record",
   "memberNaming": "pascal-case",
   "arrayStrategy": "ireadonlylist",
   "openPayloadType": "object?",
+  "defaultStrategy": "materialize-in-model",
   "closedVocabularyStrategy": "string",
   "namespace": "ScenarioKernel.Contracts.Generated",
   "outputDirectory": "src/ScenarioKernel.Contracts/Generated",
-
-  "optionalFieldStrategy": "nullable-with-null-default, unless the schema declares its own default, in which case the schema default is used with the field's own (non-nullable) type",
-
+  "optionalFieldStrategy": "nullable-with-null-default for non-required, non-defaulted properties. See defaultStrategy for the non-required-WITH-a-schema-default case.",
   "nestedInlineObjectNaming": "<ParentTypePascalCase><FieldPascalCase>, unless overridden below",
+  "nestedTypeOverridesDescription": "GherkinStep and ScenarioReference below are not mechanically derivable from the default <Parent><Field> rule — see referenceOrInlineStubFlattening for the second case.",
   "nestedTypeOverrides": {
     "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
     "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
   },
-
-  "referenceOrInlineStubFlattening": {
-    "description": "A property whose schema is oneOf[ $ref to a full object schema, inline object requiring exactly one identifier property ] is flattened to one record: the identifier field (required) plus an optional field of the referenced type (default null). This is a declared pattern-match, not something the projector infers freely — it applies only when both oneOf branches match this exact shape. The result type's name is NOT mechanically derivable (it names the concept, not the parent+field pair) — always requires a nestedTypeOverrides entry, as capability.schema.json#/properties/scenarios/items -> ScenarioReference does above."
-  },
-
+  "referenceOrInlineStubFlattening": "A property whose schema is oneOf[ $ref to a full object schema, inline object requiring exactly one identifier property ] is flattened to one record: the identifier field (required) plus an optional field of the referenced type (default null). This is a declared pattern-match, not something the projector infers freely — it applies only when both oneOf branches match this exact shape. The result type's name is NOT mechanically derivable (it names the concept, not the parent+field pair) — always requires a nestedTypeOverrides entry, as capability.schema.json#/properties/scenarios/items -> ScenarioReference does above.",
   "objects": [
-    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
-    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
-    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
-    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
-    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
-    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
-    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
-    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
-    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
-    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
-    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
-    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
-    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+    {
+      "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference",
+      "typeName": "ContractReference"
+    },
+    {
+      "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference",
+      "typeName": "KernelSpecificationReference"
+    },
+    {
+      "schemaRef": "user-story.schema.json",
+      "typeName": "UserStory"
+    },
+    {
+      "schemaRef": "gherkin-binding.schema.json",
+      "typeName": "GherkinBinding"
+    },
+    {
+      "schemaRef": "interface-binding.schema.json",
+      "typeName": "InterfaceBinding"
+    },
+    {
+      "schemaRef": "scenario-input.schema.json",
+      "typeName": "ScenarioInput"
+    },
+    {
+      "schemaRef": "scenario-event.schema.json",
+      "typeName": "ScenarioEvent"
+    },
+    {
+      "schemaRef": "scenario-outcome.schema.json",
+      "typeName": "ScenarioOutcome"
+    },
+    {
+      "schemaRef": "scenario.schema.json",
+      "typeName": "Scenario"
+    },
+    {
+      "schemaRef": "scenario-transition.schema.json",
+      "typeName": "ScenarioTransition"
+    },
+    {
+      "schemaRef": "scenario-execution.schema.json",
+      "typeName": "ScenarioExecution"
+    },
+    {
+      "schemaRef": "capability.schema.json",
+      "typeName": "Capability"
+    },
+    {
+      "schemaRef": "language-binding.schema.json",
+      "typeName": "LanguageBinding"
+    }
   ]
 }

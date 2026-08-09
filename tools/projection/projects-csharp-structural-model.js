@@ -211,7 +211,7 @@ class Projector {
       if (isRequired) {
         return { name: memberName, type: mappedType, required: true };
       }
-      if (propSchema.default !== undefined) {
+      if (this.profile.defaultStrategy === "materialize-in-model" && propSchema.default !== undefined) {
         return {
           name: memberName,
           type: mappedType,

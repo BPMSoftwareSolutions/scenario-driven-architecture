@@ -8,10 +8,11 @@
   "memberNaming": "snake_case",
   "arrayStrategy": "tuple",
   "openPayloadType": "object",
+  "defaultStrategy": "preserve-optional",
   "closedVocabularyStrategy": "typing.Literal",
   "outputDirectory": "src/scenario_kernel/generated",
 
-  "optionalFieldStrategy": "always `Type | None = None` for non-required properties, regardless of the schema declaring its own default — verified against scenario_outcome.py's own comment (terminal: bool | None = None, same policy as the Node profile, unlike the C# profile which bakes schema defaults in as non-nullable).",
+  "optionalFieldStrategy": "always `Type | None = None` for non-required properties, including ones with a schema default — see defaultStrategy.",
 
   "reservedWordSuffix": "_",
   "reservedWords": [
@@ -28,8 +29,8 @@
     "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
   },
 
+  "enumTypeOverridesDescription": "Same policy and same names as the Node profile's enumTypeOverrides — a closed enum is hoisted to a named typing.Literal alias only when listed here (language-binding.json's `implements` stays plain tuple[str, ...] by hand, same exception as Node). Coincidence that the names match Node's, not a shared source of truth between the two profiles.",
   "enumTypeOverrides": {
-    "description": "Same policy and same names as the Node profile's enumTypeOverrides — a closed enum is hoisted to a named typing.Literal alias only when listed here (language-binding.json's `implements` stays plain tuple[str, ...] by hand, same exception as Node). Coincidence that the names match Node's, not a shared source of truth between the two profiles.",
     "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
     "scenario-execution.schema.json#/properties/disposition": "Disposition",
     "capability.schema.json#/properties/mode/items": "CapabilityMode",

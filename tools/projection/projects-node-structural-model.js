@@ -65,8 +65,7 @@ class Projector {
   constructor(profile) {
     this.profile = profile;
     this.overrides = profile.nestedTypeOverrides || {};
-    this.enumOverrides = { ...(profile.enumTypeOverrides || {}) };
-    delete this.enumOverrides.description;
+    this.enumOverrides = profile.enumTypeOverrides || {};
 
     this.schemaFileToTypeName = new Map();
     for (const obj of profile.objects) {
@@ -220,6 +219,13 @@ class Projector {
         pointer: `${schemaFileName}#${pointerPrefix}/properties/${propName}`
       };
       const mapped = this.mapType(propSchema, context);
+      // TS `interface` members have no default-value construct at all —
+      // unlike a C# record constructor or Python dataclass field, there is
+      // nowhere to "materialize" a schema default even if defaultStrategy
+      // said to. profile.defaultStrategy is expected to be
+      // "preserve-optional" for any typeStrategy: "interface" profile;
+      // this projector doesn't branch on it because there is no other
+      // value it could honor.
       return { name: propName, tsType: mapped.type, optional: !isRequired, deps: mapped.deps };
     };
 

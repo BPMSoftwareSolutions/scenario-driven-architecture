@@ -8,10 +8,11 @@
   "memberNaming": "preserve",
   "arrayStrategy": "array",
   "openPayloadType": "unknown",
+  "defaultStrategy": "preserve-optional",
   "closedVocabularyStrategy": "string-literal-union",
   "outputDirectory": "src/generated",
 
-  "optionalFieldStrategy": "always `?:` for non-required properties. Schema `default` values are deliberately NOT baked in as TS defaults (verified against scenario-outcome.ts's own comment: `terminal?: boolean` stays optional even though the schema declares default:false) — differs from the C# profile's choice for the identical schema field. TS interfaces have no notion of a default value at the type level regardless.",
+  "optionalFieldStrategy": "always `?:` for non-required properties, including ones with a schema default — see defaultStrategy. TS interfaces have no notion of a default value at the type level regardless.",
   "nullViaOneOf": "a oneOf branch of {type:'null'} appends `| null` to the mapped type, independent of the `?:` optional marker (scenario-execution.ts's parentExecutionId?: string | null is both optional AND explicitly nullable).",
 
   "constNaming": "SCREAMING_SNAKE_CASE, exported as a top-level `export const X = \"value\" as const;` — interfaces cannot hold static members.",
@@ -21,8 +22,8 @@
     "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
   },
 
+  "enumTypeOverridesDescription": "A closed-enum property is hoisted to its own named exported type alias ONLY when listed here; otherwise it stays plain `string` (language-binding.json's `implements` is just as closed as `status`, but stays string[] by hand — an open-ended/growing vocabulary vs. a small fixed category is a judgment call the schema's `enum` keyword alone doesn't encode). Where an entry exists, its name is a free naming choice too, not mechanically derivable from parent+field (InterfaceBinding.kind -> InterfaceKind, not InterfaceBindingKind; LanguageBinding.status -> BindingStatus, not LanguageBindingStatus).",
   "enumTypeOverrides": {
-    "description": "A closed-enum property is hoisted to its own named exported type alias ONLY when listed here; otherwise it stays plain `string` (language-binding.json's `implements` is just as closed as `status`, but stays string[] by hand — an open-ended/growing vocabulary vs. a small fixed category is a judgment call the schema's `enum` keyword alone doesn't encode). Where an entry exists, its name is a free naming choice too, not mechanically derivable from parent+field (InterfaceBinding.kind -> InterfaceKind, not InterfaceBindingKind; LanguageBinding.status -> BindingStatus, not LanguageBindingStatus).",
     "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
     "scenario-execution.schema.json#/properties/disposition": "Disposition",
     "capability.schema.json#/properties/mode/items": "CapabilityMode",

@@ -51,8 +51,7 @@ class Projector {
   constructor(profile) {
     this.profile = profile;
     this.overrides = profile.nestedTypeOverrides || {};
-    this.enumOverrides = { ...(profile.enumTypeOverrides || {}) };
-    delete this.enumOverrides.description;
+    this.enumOverrides = profile.enumTypeOverrides || {};
     this.reservedWords = new Set(profile.reservedWords || []);
 
     this.schemaFileToTypeName = new Map();
@@ -214,6 +213,9 @@ class Projector {
       const name = this.memberName(propName);
       if (isRequired) {
         return { name, type: mapped.type, required: true, deps: mapped.deps };
+      }
+      if (this.profile.defaultStrategy === "materialize-in-model" && propSchema.default !== undefined) {
+        return { name, type: mapped.type, required: false, defaultLiteral: pyLiteral(propSchema.default), deps: mapped.deps };
       }
       const optionalType = mapped.type.endsWith(" | None") ? mapped.type : `${mapped.type} | None`;
       return { name, type: optionalType, required: false, defaultLiteral: "None", deps: mapped.deps };

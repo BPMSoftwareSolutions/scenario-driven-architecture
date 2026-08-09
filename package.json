@@ -16,7 +16,9 @@
     "test:behavioral": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/behavioral-conformance.test.js",
     "test:admission": "node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/admission.test.js",
     "observe:behavioral": "node tools/conformance/observes-behavioral-conformance.js",
-    "report:conformance": "node tools/conformance/observes-behavioral-conformance.js && node tools/conformance/generate-conformance-report.js"
+    "report:conformance": "node tools/conformance/observes-behavioral-conformance.js && node tools/conformance/generate-conformance-report.js",
+    "test:projection": "node tools/projection/observes-projection-conformance.js && node --test tools/projection/tests/",
+    "observe:projection": "node tools/projection/observes-projection-conformance.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

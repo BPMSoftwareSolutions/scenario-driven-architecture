@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * The one place that actually runs a language's structural projector,
+ * validates the result with that language's real toolchain, and diffs it
+ * against the admitted hand-written shape — for every language with a
+ * projection profile. Mirrors the observe/evaluate split already proven
+ * for behavioral conformance (see observes-behavioral-conformance.js):
+ * this script performs the (real, non-trivial) work and records ONE
+ * observation per language; evaluates-projection-conformance.js only
+ * ever reads what was recorded here, never re-runs anything.
+ *
+ * Deliberately NOT wired into evaluates-admission.js. Projection
+ * conformance answers "could this shape have been generated from
+ * canonical authority," not "is this language ADMITTED" — the three
+ * embodiments here earned admission before projection existed, and nothing
+ * about their admission should retroactively depend on a capability that
+ * postdates them. Wiring the two together, and what a PROJECTED origin
+ * should mean for admission, is a real design decision the project owner
+ * should make deliberately, not something this pass decides by default.
+ */
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+
+const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "projection", "projection-observations.json");
+
+const PYTHON_VENV_EXECUTABLE = path.join(REPO_ROOT, "languages", "python", ".venv", "Scripts", "python.exe");
+const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
+
+const LANGUAGES = {
+  csharp: {
+    profilePath: path.join(REPO_ROOT, "languages", "csharp", "projection", "scenario-kernel-csharp.projection.json"),
+    project: () => require("./projects-csharp-structural-model"),
+    comparator: () => require("./compares-projected-shape"),
+    outputDirectory: path.join(REPO_ROOT, "languages", "csharp", "src", "ScenarioKernel.Contracts", "Generated"),
+    toolchainCommand: "dotnet build languages/csharp/src/ScenarioKernel.Contracts --nologo",
+    runToolchain: () =>
+      spawnSync("dotnet", ["build", "languages/csharp/src/ScenarioKernel.Contracts", "--nologo"], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        timeout: 120000
+      })
+  },
+  node: {
+    profilePath: path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json"),
+    project: () => require("./projects-node-structural-model"),
+    comparator: () => require("./compares-node-projected-shape"),
+    outputDirectory: path.join(REPO_ROOT, "languages", "node", "src", "generated"),
+    toolchainCommand: "npx tsc --noEmit",
+    runToolchain: () =>
+      spawnSync("npx", ["tsc", "--noEmit"], {
+        ...NPM_SPAWN_OPTIONS,
+        cwd: path.join(REPO_ROOT, "languages", "node"),
+        timeout: 120000
+      })
+  },
+  python: {
+    profilePath: path.join(REPO_ROOT, "languages", "python", "projection", "scenario-kernel-python.projection.json"),
+    project: () => require("./projects-python-structural-model"),
+    comparator: () => require("./compares-python-projected-shape"),
+    outputDirectory: path.join(REPO_ROOT, "languages", "python", "src", "scenario_kernel", "generated"),
+    toolchainCommand: ".venv/Scripts/python -m mypy",
+    runToolchain: () =>
+      spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "mypy"], {
+        cwd: path.join(REPO_ROOT, "languages", "python"),
+        encoding: "utf8",
+        timeout: 120000
+      })
+  }
+};
+
+function observeLanguage(language) {
+  const spec = LANGUAGES[language];
+
+  const projector = spec.project().main();
+  const typesGenerated = projector.emissionOrder.length;
+
+  const toolchainResult = spec.runToolchain();
+  const toolchainRan = !toolchainResult.error;
+  const toolchainConforming = toolchainRan && toolchainResult.status === 0;
+
+  const comparisonResults = spec.comparator().main();
+  const matched = comparisonResults.filter((r) => r.status === "MATCH");
+  const mismatched = comparisonResults
+    .filter((r) => r.status === "MISMATCH")
+    .map((r) => ({ typeName: r.typeName, detail: r.detail || "" }));
+  const handWrittenOnly = comparisonResults.filter((r) => r.status === "HAND_WRITTEN_ONLY").map((r) => r.typeName);
+  const generatedOnly = comparisonResults.filter((r) => r.status === "GENERATED_ONLY").map((r) => r.typeName);
+
+  const conforming =
+    toolchainConforming && mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
+
+  return {
+    projectionConformanceType: "scenario-kernel-projection-conformance.v1",
+    language,
+    implementationId: `scenario-kernel-${language}`,
+    observedAt: new Date().toISOString(),
+    profilePath: path.relative(REPO_ROOT, spec.profilePath),
+    generation: {
+      typesGenerated,
+      outputDirectory: path.relative(REPO_ROOT, spec.outputDirectory)
+    },
+    toolchainValidation: {
+      command: spec.toolchainCommand,
+      ran: toolchainRan,
+      exitCode: toolchainRan ? toolchainResult.status : null,
+      conforming: toolchainConforming,
+      ...(toolchainRan ? {} : { reason: toolchainResult.error ? toolchainResult.error.message : "toolchain did not run" })
+    },
+    structuralComparison: {
+      totalTypes: comparisonResults.length,
+      matched: matched.length,
+      mismatched,
+      handWrittenOnly,
+      generatedOnly
+    },
+    conforming
+  };
+}
+
+function recordObservations() {
+  const results = {};
+  for (const language of Object.keys(LANGUAGES)) {
+    console.log(`\n--- observing projection conformance: ${language} ---`);
+    results[language] = observeLanguage(language);
+    const r = results[language];
+    console.log(
+      `  [${language}] conforming=${r.conforming} ` +
+        `structural=${r.structuralComparison.matched}/${r.structuralComparison.totalTypes} ` +
+        `toolchain=${r.toolchainValidation.conforming}`
+    );
+  }
+
+  fs.mkdirSync(path.dirname(OBSERVATION_PATH), { recursive: true });
+  fs.writeFileSync(
+    OBSERVATION_PATH,
+    JSON.stringify({ observedAt: new Date().toISOString(), results }, null, 2) + "\n",
+    "utf8"
+  );
+  console.log(`\n(written to ${path.relative(REPO_ROOT, OBSERVATION_PATH)})`);
+
+  return results;
+}
+
+if (require.main === module) {
+  recordObservations();
+}
+
+module.exports = { recordObservations, observeLanguage, OBSERVATION_PATH, LANGUAGES };

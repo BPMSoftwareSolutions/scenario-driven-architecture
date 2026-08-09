@@ -21,3 +21,8 @@ __pycache__/
 # --test` invocation observe the toolchain exactly once instead of racing
 # each other to run it independently.
 artifacts/conformance/behavioral-observations.json
+
+# Projection conformance observation cache — same reasoning as
+# behavioral-observations.json above: regenerated fresh at the start of
+# every test:projection run, never a durable proof artifact.
+artifacts/projection/projection-observations.json
