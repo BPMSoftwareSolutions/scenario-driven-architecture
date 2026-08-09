@@ -2,9 +2,9 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-08T23:48:31.084Z",
+  "generatedAt": "2026-08-09T00:10:31.079Z",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "BLOCKED",
+  "admissionDisposition": "ADMITTED",
   "obligations": [
     {
       "id": "workspace-placement",
@@ -58,21 +58,17 @@
       "id": "authority-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Authority Conformance",
-      "disposition": "FAIL"
+      "disposition": "PASS"
     },
     {
       "id": "behavioral-conformance",
       "group": "IMPLEMENTATION PROOF",
       "label": "Behavioral Conformance",
-      "disposition": "NOT_READY"
+      "disposition": "PASS"
     }
   ],
-  "blockingObligations": [
-    "authority-conformance"
-  ],
-  "notReadyObligations": [
-    "behavioral-conformance"
-  ],
+  "blockingObligations": [],
+  "notReadyObligations": [],
   "details": {
     "workspacePlacement": {
       "violations": [],
@@ -196,16 +192,21 @@
       "language": "node",
       "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\node\\conformance\\scenario-kernel-node.conformance.json",
       "manifestFound": true,
-      "manifestValid": false,
-      "assertionCount": 0,
-      "conforming": false
+      "manifestValid": true,
+      "assertionCount": 8,
+      "conforming": true
     },
     "behavioral": {
       "language": "node",
-      "toolchainAvailable": false,
-      "ran": false,
-      "conforming": false,
-      "reason": "no behavioral conformance runner is wired up for language \"node\" yet"
+      "toolchainAvailable": true,
+      "ran": true,
+      "exitCode": 0,
+      "conforming": true,
+      "summary": "tests 5, pass 5, fail 0",
+      "testsFailed": 0,
+      "testsPassed": 5,
+      "testsSkipped": 0,
+      "testsTotal": 5
     }
   }
 }

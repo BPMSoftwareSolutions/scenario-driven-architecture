@@ -4,7 +4,7 @@
   "language": "node",
   "implementationId": "scenario-kernel-node",
   "name": "Node/TypeScript Scenario Kernel Implementation",
-  "status": "IMPLEMENTING",
+  "status": "ADMITTED",
   "implements": [
     "scenario.v1",
     "scenario-input.v1",

@@ -5,9 +5,12 @@
   "description": "Node/TypeScript embodiment of the language-neutral Scenario Kernel.",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/conformance/"
   },
   "devDependencies": {
+    "@types/node": "^20.19.43",
     "typescript": "^5.9.3"
   }
 }

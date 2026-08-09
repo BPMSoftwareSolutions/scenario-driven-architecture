@@ -5,33 +5,83 @@ const fs = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const { REPO_ROOT } = require("./discovers-language-bindings");
 
+// npm ships as npm.cmd on Windows, which Node's spawnSync cannot execute
+// directly without a shell (it fails with EINVAL — .cmd files aren't real
+// executables, they need cmd.exe to interpret them). shell: true is safe
+// here specifically because every argument is a static literal, never
+// interpolated from user/dynamic input, so there's nothing for shell
+// parsing to inject.
+const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
+
+// Each runner receives { projectPath, packageRoot } and resolves whatever
+// invocation convention that language's own tooling uses — dotnet test
+// takes a project directory directly; a Node package's own `test` script
+// is the entry point and must run with the package root (where
+// package.json lives) as cwd, not the test-file subdirectory itself.
 const RUNNERS = {
-  csharp: (projectPath) =>
+  csharp: ({ projectPath }) =>
     spawnSync("dotnet", ["test", projectPath, "--nologo"], {
       cwd: REPO_ROOT,
       encoding: "utf8",
+      timeout: 120000
+    }),
+  node: ({ packageRoot }) =>
+    spawnSync("npm", ["test"], {
+      ...NPM_SPAWN_OPTIONS,
+      cwd: packageRoot,
       timeout: 120000
     })
 };
 
 const TOOLCHAIN_CHECKS = {
-  csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" })
+  csharp: () => spawnSync("dotnet", ["--version"], { encoding: "utf8" }),
+  node: () => spawnSync("npm", ["--version"], NPM_SPAWN_OPTIONS)
 };
 
-function parseSummary(stdout) {
+function parseDotnetSummary(stdout) {
   if (!stdout) return null;
+  const match = stdout.match(
+    /(Passed!|Failed!).*?Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+)/
+  );
+  if (!match) return null;
+  return {
+    summary: match[0].trim(),
+    testsFailed: Number(match[2]),
+    testsPassed: Number(match[3]),
+    testsSkipped: Number(match[4]),
+    testsTotal: Number(match[5])
+  };
+}
+
+function parseNodeTapSummary(stdout) {
+  if (!stdout) return null;
+  const pass = stdout.match(/^# pass (\d+)$/m);
+  const fail = stdout.match(/^# fail (\d+)$/m);
+  const tests = stdout.match(/^# tests (\d+)$/m);
+  const skipped = stdout.match(/^# skipped (\d+)$/m);
+  if (!pass || !fail || !tests) return null;
+  const testsPassed = Number(pass[1]);
+  const testsFailed = Number(fail[1]);
+  const testsTotal = Number(tests[1]);
+  return {
+    summary: `tests ${testsTotal}, pass ${testsPassed}, fail ${testsFailed}`,
+    testsFailed,
+    testsPassed,
+    testsSkipped: skipped ? Number(skipped[1]) : 0,
+    testsTotal
+  };
+}
+
+const SUMMARY_PARSERS = {
+  csharp: parseDotnetSummary,
+  node: parseNodeTapSummary
+};
+
+function parseSummary(language, stdout) {
+  const parser = SUMMARY_PARSERS[language];
+  if (!parser) return null;
   try {
-    const match = stdout.match(
-      /(Passed!|Failed!).*?Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+)/
-    );
-    if (!match) return null;
-    return {
-      summary: match[0].trim(),
-      testsFailed: Number(match[2]),
-      testsPassed: Number(match[3]),
-      testsSkipped: Number(match[4]),
-      testsTotal: Number(match[5])
-    };
+    return parser(stdout);
   } catch {
     return null;
   }
@@ -76,7 +126,8 @@ function evaluateBehavioralConformance(obligation) {
     };
   }
 
-  const projectPath = path.join(REPO_ROOT, "languages", language, conformanceTestsRelativePath);
+  const packageRoot = path.join(REPO_ROOT, "languages", language);
+  const projectPath = path.join(packageRoot, conformanceTestsRelativePath);
   if (!fs.existsSync(projectPath)) {
     return {
       language,
@@ -98,7 +149,7 @@ function evaluateBehavioralConformance(obligation) {
     };
   }
 
-  const result = runner(projectPath);
+  const result = runner({ projectPath, packageRoot });
   if (result.error) {
     return {
       language,
@@ -111,7 +162,7 @@ function evaluateBehavioralConformance(obligation) {
 
   const exitCode = result.status;
   const conforming = exitCode === 0;
-  const summary = parseSummary(result.stdout);
+  const summary = parseSummary(language, result.stdout);
 
   return {
     language,

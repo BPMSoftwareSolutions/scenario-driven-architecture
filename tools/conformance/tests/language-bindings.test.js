@@ -18,7 +18,7 @@ test("obligation status is reported per language", () => {
 
   for (const lang of ["csharp", "node"]) {
     const o = obligations.find((x) => x.language === lang);
-    assert.strictEqual(o.status, "IMPLEMENTING");
+    assert.strictEqual(o.status, "ADMITTED");
     assert.strictEqual(o.isActiveObligation, true);
   }
 
