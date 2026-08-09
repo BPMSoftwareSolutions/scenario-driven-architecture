@@ -8,6 +8,7 @@ const { evaluateShapeConformance } = require("./evaluates-shape-conformance");
 const { evaluateExecutionConformance } = require("./evaluates-execution-conformance");
 const { evaluateAuthorityConformance } = require("./evaluates-authority-conformance");
 const { evaluateBehavioralConformance } = require("./evaluates-behavioral-conformance");
+const { evaluateExecutionClosure } = require("./evaluates-execution-closure");
 const { determineImplementationOrigin } = require("../projection/determines-implementation-origin");
 
 /**
@@ -51,6 +52,7 @@ function evaluateAdmission(obligation) {
   const execution = evaluateExecutionConformance(obligation);
   const authority = evaluateAuthorityConformance(obligation);
   const behavioral = evaluateBehavioralConformance(obligation);
+  const executionClosure = evaluateExecutionClosure(obligation);
 
   const obligations = [
     {
@@ -112,6 +114,12 @@ function evaluateAdmission(obligation) {
       group: "IMPLEMENTATION PROOF",
       label: "Behavioral Conformance",
       disposition: !behavioral.ran ? "NOT_READY" : behavioral.conforming ? "PASS" : "FAIL"
+    },
+    {
+      id: "execution-closure",
+      group: "IMPLEMENTATION PROOF",
+      label: "Execution Closure",
+      disposition: !executionClosure.ran ? "NOT_READY" : executionClosure.conforming ? "PASS" : "FAIL"
     }
   ];
 
@@ -139,7 +147,8 @@ function evaluateAdmission(obligation) {
       shape,
       execution,
       authority,
-      behavioral
+      behavioral,
+      executionClosure
     }
   };
 }

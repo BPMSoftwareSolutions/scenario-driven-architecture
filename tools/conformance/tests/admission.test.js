@@ -40,9 +40,11 @@ for (const obligation of activeObligations) {
 
     // Everything upstream of behavioral conformance must never be
     // blocking, regardless of whether the behavioral toolchain happens to
-    // be available on this machine.
+    // be available on this machine. execution-closure is derived from the
+    // exact same behavioral observation (see evaluates-execution-
+    // closure.js) and so shares its environment dependency.
     assert.deepStrictEqual(
-      result.blockingObligations.filter((id) => id !== "behavioral-conformance"),
+      result.blockingObligations.filter((id) => id !== "behavioral-conformance" && id !== "execution-closure"),
       []
     );
 
