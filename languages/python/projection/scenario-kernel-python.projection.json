@@ -1,0 +1,56 @@
+{
+  "projectionType": "scenario-kernel-language-projection.v1",
+  "language": "python",
+  "implementationId": "scenario-kernel-python",
+  "description": "Structural projection conventions for the Python embodiment, reverse-derived from and verified against the already-admitted hand-written src/scenario_kernel/contracts. Governs only structural (contract-model) projection, not execution-vector projection.",
+
+  "typeStrategy": "frozen-dataclass",
+  "memberNaming": "snake_case",
+  "arrayStrategy": "tuple",
+  "openPayloadType": "object",
+  "closedVocabularyStrategy": "typing.Literal",
+  "outputDirectory": "src/scenario_kernel/generated",
+
+  "optionalFieldStrategy": "always `Type | None = None` for non-required properties, regardless of the schema declaring its own default — verified against scenario_outcome.py's own comment (terminal: bool | None = None, same policy as the Node profile, unlike the C# profile which bakes schema defaults in as non-nullable).",
+
+  "reservedWordSuffix": "_",
+  "reservedWords": [
+    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+    "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+    "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
+    "try", "while", "with", "yield"
+  ],
+
+  "constNaming": "SCREAMING_SNAKE_CASE module-level `NAME: Literal[\"value\"] = \"value\"` — dataclasses cannot hold class-wide constants shared cleanly across a frozen instance the way C# record consts do; hoisted to module scope, same placement decision as the Node profile.",
+
+  "nestedTypeOverrides": {
+    "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+  },
+
+  "enumTypeOverrides": {
+    "description": "Same policy and same names as the Node profile's enumTypeOverrides — a closed enum is hoisted to a named typing.Literal alias only when listed here (language-binding.json's `implements` stays plain tuple[str, ...] by hand, same exception as Node). Coincidence that the names match Node's, not a shared source of truth between the two profiles.",
+    "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
+    "scenario-execution.schema.json#/properties/disposition": "Disposition",
+    "capability.schema.json#/properties/mode/items": "CapabilityMode",
+    "interface-binding.schema.json#/properties/kind": "InterfaceKind",
+    "language-binding.schema.json#/properties/language": "Language",
+    "language-binding.schema.json#/properties/status": "BindingStatus"
+  },
+
+  "objects": [
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
+    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
+    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
+    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
+    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
+    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
+    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
+    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
+    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
+    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
+    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+  ]
+}

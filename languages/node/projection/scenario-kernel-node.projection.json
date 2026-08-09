@@ -1,0 +1,49 @@
+{
+  "projectionType": "scenario-kernel-language-projection.v1",
+  "language": "node",
+  "implementationId": "scenario-kernel-node",
+  "description": "Structural projection conventions for the Node/TypeScript embodiment, reverse-derived from and verified against the already-admitted hand-written src/contracts. Governs only structural (contract-model) projection, not execution-vector projection.",
+
+  "typeStrategy": "interface",
+  "memberNaming": "preserve",
+  "arrayStrategy": "array",
+  "openPayloadType": "unknown",
+  "closedVocabularyStrategy": "string-literal-union",
+  "outputDirectory": "src/generated",
+
+  "optionalFieldStrategy": "always `?:` for non-required properties. Schema `default` values are deliberately NOT baked in as TS defaults (verified against scenario-outcome.ts's own comment: `terminal?: boolean` stays optional even though the schema declares default:false) — differs from the C# profile's choice for the identical schema field. TS interfaces have no notion of a default value at the type level regardless.",
+  "nullViaOneOf": "a oneOf branch of {type:'null'} appends `| null` to the mapped type, independent of the `?:` optional marker (scenario-execution.ts's parentExecutionId?: string | null is both optional AND explicitly nullable).",
+
+  "constNaming": "SCREAMING_SNAKE_CASE, exported as a top-level `export const X = \"value\" as const;` — interfaces cannot hold static members.",
+
+  "nestedTypeOverrides": {
+    "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+  },
+
+  "enumTypeOverrides": {
+    "description": "A closed-enum property is hoisted to its own named exported type alias ONLY when listed here; otherwise it stays plain `string` (language-binding.json's `implements` is just as closed as `status`, but stays string[] by hand — an open-ended/growing vocabulary vs. a small fixed category is a judgment call the schema's `enum` keyword alone doesn't encode). Where an entry exists, its name is a free naming choice too, not mechanically derivable from parent+field (InterfaceBinding.kind -> InterfaceKind, not InterfaceBindingKind; LanguageBinding.status -> BindingStatus, not LanguageBindingStatus).",
+    "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
+    "scenario-execution.schema.json#/properties/disposition": "Disposition",
+    "capability.schema.json#/properties/mode/items": "CapabilityMode",
+    "interface-binding.schema.json#/properties/kind": "InterfaceKind",
+    "language-binding.schema.json#/properties/language": "Language",
+    "language-binding.schema.json#/properties/status": "BindingStatus"
+  },
+
+  "objects": [
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
+    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
+    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
+    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
+    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
+    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
+    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
+    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
+    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
+    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
+    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+  ]
+}
