@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { projectConsumerCapability, assertPlatformBindings } = require("../projects-consumer-capability");
+const { projectConsumerCapability } = require("../projects-consumer-capability");
+const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
 const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
 
 const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
@@ -36,10 +37,14 @@ test("the generic example capability's projected artifacts validate (acceptance:
   assert.strictEqual(result.scenarios.length, 2);
   assert.strictEqual(result.transitions.length, 1);
   assert.ok(result.capability.capabilityId);
-  assert.strictEqual(result.query.requiredClosures.length, 11);
+  assert.strictEqual(result.query.requiredClosures.length, 12);
+  assert.strictEqual(result.mechanicResolution.disposition, "RESOLVED");
+  assert.strictEqual(result.mechanicResolution.resolutions.length, 11);
+  assert.ok(result.mechanicResolution.resolutions.every((resolution) => resolution.status === "AVAILABLE"));
   assert.strictEqual(result.expectedTelemetry.scenarios.length, 2);
   for (const relativePath of [
     "query/conformance-query.json",
+    "query/platform-mechanic-resolution.json",
     "telemetry/expected-trace.json",
     "node/conformance-query.generated.mjs",
     "node/capability-runtime.generated.mjs",
@@ -67,19 +72,28 @@ test("the consumer workspace contains authority but no handwritten executable me
   assert.deepEqual(handwrittenRuntime, []);
 });
 
-test("an unknown physical binding is rejected as a missing SDA platform capability", () => {
-  assert.throws(
-    () => assertPlatformBindings(
-      {
-        contractValidatorCapabilityId: "unknown-validator",
-        interfaces: [],
-        portBindings: [],
-        projectionBindings: []
-      },
-      { capabilities: [] }
-    ),
-    /MISSING_SDA_PLATFORM_CAPABILITY/
-  );
+test("an unknown physical binding resolves to a structured missing-capability result", () => {
+  const result = resolvePlatformMechanics({
+    requirements: [{
+      mechanicId: "contract-validation",
+      capabilityKind: "contract-validator",
+      requiredBy: "scenario-contract-admission",
+      requestedCapabilityId: "unknown-validator"
+    }],
+    projectionTarget: "node",
+    platformCapabilityCatalog: { capabilities: [] },
+    repositoryRoot: REPO_ROOT
+  });
+
+  assert.equal(result.disposition, "MISSING");
+  assert.deepEqual(result.resolutions[0], {
+    mechanicId: "contract-validation",
+    capabilityKind: "contract-validator",
+    requiredBy: "scenario-contract-admission",
+    requestedCapabilityId: "unknown-validator",
+    status: "MISSING",
+    reason: "CAPABILITY_NOT_FOUND"
+  });
 });
 
 test("acceptance criterion: delete all projected artifacts, rerun, reconstruct identically", () => {

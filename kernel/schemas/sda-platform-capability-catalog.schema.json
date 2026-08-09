@@ -13,12 +13,19 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["capabilityId", "kind", "status", "projectionTarget", "implementationRef", "conformanceRef"],
+        "required": ["capabilityId", "kind", "status", "projectionTarget", "provider", "providesMechanics", "implementationRef", "conformanceRef"],
         "properties": {
           "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "kind": { "type": "string", "enum": ["interface-delivery", "event-port", "state-projection", "contract-validator", "representation", "authority-resolver", "semantic-executor", "execution-observer"] },
+          "kind": { "type": "string", "enum": ["consumer-runtime", "interface-delivery", "event-port", "state-projection", "contract-validator", "representation", "authority-resolver", "semantic-executor", "execution-observer"] },
           "status": { "const": "ADMITTED" },
           "projectionTarget": { "type": "string", "enum": ["node", "csharp", "python", "java"] },
+          "provider": { "type": "string", "minLength": 1 },
+          "providesMechanics": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          },
           "implementationRef": { "type": "string", "minLength": 1 },
           "conformanceRef": { "type": "string", "minLength": 1 }
         }

@@ -139,6 +139,19 @@ const closureChecks = {
       : [finding("BEHAVIORAL_CLOSURE_GAP", { reachedScenarioIds: [...reached] })];
   },
 
+  "required-mechanic-to-platform-capability": ({ query }) =>
+    query.mechanicResolution.resolutions.flatMap((resolution) =>
+      resolution.status === "AVAILABLE"
+        ? []
+        : [finding("MISSING_SDA_PLATFORM_CAPABILITY", {
+            mechanicId: resolution.mechanicId,
+            projectionTarget: query.mechanicResolution.projectionTarget,
+            capabilityKind: resolution.capabilityKind,
+            requiredBy: resolution.requiredBy,
+            requestedCapabilityId: resolution.requestedCapabilityId || null,
+            reason: resolution.reason
+          })]),
+
   "consumer-executable-origin": ({ query, mechanicalSterility }) => {
     if (query.executableOrigin.disposition !== "PROJECTED_ONLY") {
       return [finding("UNAUTHORIZED_CONSUMER_EXECUTABLE", { files: query.executableOrigin.unauthorizedFiles })];
@@ -161,6 +174,10 @@ function evaluateConformance(application, observedExecution = null) {
     queryId: application.query.queryId,
     capabilityId: application.capability.capabilityId,
     closures,
+    platformMechanics: {
+      disposition: application.query.mechanicResolution.disposition,
+      resolutions: application.query.mechanicResolution.resolutions
+    },
     executableOrigin: application.query.executableOrigin.disposition,
     admissionDisposition: findings.length === 0 ? "ADMITTED" : "REJECTED",
     findings
@@ -281,6 +298,8 @@ bind.tests = (baseUrl, bindingRef) => {
       assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
       const conformance = evaluateConformance(application, result);
       assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
+      assert.equal(conformance.platformMechanics.disposition, "RESOLVED");
+      assert.ok(conformance.platformMechanics.resolutions.every((item) => item.status === "AVAILABLE"));
       assert.equal(conformance.executableOrigin, "PROJECTED_ONLY");
     });
   }

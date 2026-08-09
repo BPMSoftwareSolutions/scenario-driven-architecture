@@ -2,10 +2,22 @@
   "catalogType": "sda-platform-capability-catalog.v1",
   "capabilities": [
     {
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform",
+      "providesMechanics": ["scenario-orchestration", "authority-resolution", "semantic-execution", "telemetry-observation"],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
       "capabilityId": "sda-json-cli.v1",
       "kind": "interface-delivery",
       "status": "ADMITTED",
       "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
+      "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
     },
@@ -14,6 +26,8 @@
       "kind": "event-port",
       "status": "ADMITTED",
       "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
+      "providesMechanics": ["event-port-invocation"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
     },
@@ -22,6 +36,8 @@
       "kind": "state-projection",
       "status": "ADMITTED",
       "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Projection.DeclarativeStateProjection",
+      "providesMechanics": ["state-projection"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
     },
@@ -30,6 +46,8 @@
       "kind": "contract-validator",
       "status": "ADMITTED",
       "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
+      "providesMechanics": ["contract-validation"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
     },
@@ -38,6 +56,8 @@
       "kind": "representation",
       "status": "ADMITTED",
       "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Json",
+      "providesMechanics": ["json-reading", "json-writing", "json-canonicalization"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Json/JsonScenarioDocumentReader.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -46,6 +66,8 @@
       "kind": "contract-validator",
       "status": "ADMITTED",
       "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Schema",
+      "providesMechanics": ["contract-validation", "json-schema-validation"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Schema/JsonSchemaContractValidator.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -54,6 +76,8 @@
       "kind": "authority-resolver",
       "status": "ADMITTED",
       "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.InMemory",
+      "providesMechanics": ["authority-resolution"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemoryExecutionAuthorityResolver.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -62,6 +86,8 @@
       "kind": "semantic-executor",
       "status": "ADMITTED",
       "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.InMemory",
+      "providesMechanics": ["semantic-execution"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemorySemanticExecutor.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -70,6 +96,8 @@
       "kind": "execution-observer",
       "status": "ADMITTED",
       "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Telemetry",
+      "providesMechanics": ["telemetry-observation"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Telemetry/InMemoryExecutionObserver.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     }

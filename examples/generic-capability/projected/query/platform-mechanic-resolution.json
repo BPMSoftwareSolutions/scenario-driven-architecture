@@ -1,0 +1,188 @@
+{
+  "resolutionType": "consumer-platform-mechanic-resolution.v1",
+  "projectionTarget": "node",
+  "requirements": [
+    {
+      "mechanicId": "scenario-orchestration",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "consumer-capability"
+    },
+    {
+      "mechanicId": "authority-resolution",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-event-authority"
+    },
+    {
+      "mechanicId": "semantic-execution",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-execution"
+    },
+    {
+      "mechanicId": "telemetry-observation",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-execution-telemetry"
+    },
+    {
+      "mechanicId": "contract-validation",
+      "capabilityKind": "contract-validator",
+      "requiredBy": "scenario-contract-admission",
+      "requestedCapabilityId": "sda-fixture-contract-validator.v1"
+    },
+    {
+      "mechanicId": "cli-delivery",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1"
+    },
+    {
+      "mechanicId": "json-reading",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1"
+    },
+    {
+      "mechanicId": "json-serialization",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1"
+    },
+    {
+      "mechanicId": "event-port-invocation",
+      "capabilityKind": "event-port",
+      "requiredBy": "port:generic-port-a",
+      "requestedCapabilityId": "sda-declarative-value-port.v1"
+    },
+    {
+      "mechanicId": "event-port-invocation",
+      "capabilityKind": "event-port",
+      "requiredBy": "port:generic-port-b",
+      "requestedCapabilityId": "sda-declarative-value-port.v1"
+    },
+    {
+      "mechanicId": "state-projection",
+      "capabilityKind": "state-projection",
+      "requiredBy": "projection:binding-a",
+      "requestedCapabilityId": "sda-declarative-state-projection.v1"
+    }
+  ],
+  "resolutions": [
+    {
+      "mechanicId": "scenario-orchestration",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "consumer-capability",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "authority-resolution",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-event-authority",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "semantic-execution",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-execution",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "telemetry-observation",
+      "capabilityKind": "consumer-runtime",
+      "requiredBy": "scenario-execution-telemetry",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-node-consumer-runtime.v1",
+      "provider": "ScenarioKernel.NodePlatform",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "contract-validation",
+      "capabilityKind": "contract-validator",
+      "requiredBy": "scenario-contract-admission",
+      "requestedCapabilityId": "sda-fixture-contract-validator.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-fixture-contract-validator.v1",
+      "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "cli-delivery",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-json-cli.v1",
+      "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "json-reading",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-json-cli.v1",
+      "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "json-serialization",
+      "capabilityKind": "interface-delivery",
+      "requiredBy": "interface:generic-cli",
+      "requestedCapabilityId": "sda-json-cli.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-json-cli.v1",
+      "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "event-port-invocation",
+      "capabilityKind": "event-port",
+      "requiredBy": "port:generic-port-a",
+      "requestedCapabilityId": "sda-declarative-value-port.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-declarative-value-port.v1",
+      "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "event-port-invocation",
+      "capabilityKind": "event-port",
+      "requiredBy": "port:generic-port-b",
+      "requestedCapabilityId": "sda-declarative-value-port.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-declarative-value-port.v1",
+      "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    },
+    {
+      "mechanicId": "state-projection",
+      "capabilityKind": "state-projection",
+      "requiredBy": "projection:binding-a",
+      "requestedCapabilityId": "sda-declarative-state-projection.v1",
+      "status": "AVAILABLE",
+      "capabilityId": "sda-declarative-state-projection.v1",
+      "provider": "ScenarioKernel.NodePlatform.Projection.DeclarativeStateProjection",
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+    }
+  ],
+  "disposition": "RESOLVED"
+}

@@ -15,7 +15,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["feature", "scenario", "contract", "execution-authority", "transition", "interface", "projection", "telemetry", "execution", "behavior", "executable-origin"]
+        "enum": ["feature", "scenario", "contract", "execution-authority", "transition", "interface", "projection", "telemetry", "execution", "behavior", "platform-capability", "executable-origin"]
       }
     },
     "requiredClosures": {
@@ -35,6 +35,7 @@
           "scenario-to-projection",
           "expected-to-observed-execution",
           "root-to-terminal-behavior",
+          "required-mechanic-to-platform-capability",
           "consumer-executable-origin"
         ]
       }

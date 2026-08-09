@@ -20,6 +20,7 @@ const { projectTransitionsFromSemanticGraph } = require("./projects-transitions-
 const { composeCapability } = require("./composes-capability");
 const { projectExpectedTelemetry } = require("./projects-expected-telemetry");
 const { projectConsumerQuery } = require("./projects-consumer-query");
+const { deriveMechanicRequirements, resolvePlatformMechanics } = require("./resolves-platform-mechanics");
 const {
   renderQuery,
   renderRuntime,
@@ -95,24 +96,6 @@ function observeConsumerExecutableOrigin(workspaceRoot) {
   };
 }
 
-function assertPlatformBindings(interfaceAuthority, platformCapabilityCatalog) {
-  const admitted = new Map(platformCapabilityCatalog.capabilities.map((capability) => [capability.capabilityId, capability]));
-  const requirements = [
-    [interfaceAuthority.contractValidatorCapabilityId, "contract-validator"],
-    ...interfaceAuthority.interfaces.map((binding) => [binding.platformCapabilityId, "interface-delivery"]),
-    ...interfaceAuthority.portBindings.map((binding) => [binding.platformCapabilityId, "event-port"]),
-    ...interfaceAuthority.projectionBindings.map((binding) => [binding.platformCapabilityId, "state-projection"])
-  ];
-  for (const [capabilityId, expectedKind] of requirements) {
-    const capability = admitted.get(capabilityId);
-    if (!capability || capability.status !== "ADMITTED" || capability.kind !== expectedKind) {
-      throw new Error(
-        `MISSING_SDA_PLATFORM_CAPABILITY: '${capabilityId}' must resolve to an ADMITTED '${expectedKind}' platform capability.`
-      );
-    }
-  }
-}
-
 function projectConsumerCapability(workspaceRoot) {
   const root = path.resolve(workspaceRoot);
   const workspaceAuthority = readJson(resolveAuthority(root, "consumer-workspace.authority.json", "consumer workspace authority"));
@@ -147,7 +130,21 @@ function projectConsumerCapability(workspaceRoot) {
     capabilities: platformCapabilityCatalog.capabilities.filter((capability) =>
       workspaceAuthority.projectionTargets.includes(capability.projectionTarget))
   };
-  assertPlatformBindings(interfaceAuthority, activePlatformCapabilityCatalog);
+  const projectionTarget = "node";
+  if (!workspaceAuthority.projectionTargets.includes(projectionTarget)) {
+    throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${workspaceAuthority.projectionTargets.join(",")}' target embodiment.`);
+  }
+  const mechanicResolution = resolvePlatformMechanics({
+    requirements: deriveMechanicRequirements(interfaceAuthority),
+    projectionTarget,
+    platformCapabilityCatalog,
+    repositoryRoot: REPO_ROOT
+  });
+  validateOrThrow(
+    mechanicResolution,
+    "consumer-platform-mechanic-resolution.schema.json",
+    "Consumer platform mechanic resolution"
+  );
 
   const scenarios = projectScenariosFromGherkin(featureSource);
   for (const scenario of scenarios) validateOrThrow(scenario, "scenario.schema.json", `Scenario '${scenario.scenarioId}'`);
@@ -166,6 +163,7 @@ function projectConsumerCapability(workspaceRoot) {
     projectionAuthorities,
     interfaceAuthority,
     activePlatformCapabilityCatalog,
+    mechanicResolution,
     expectedTelemetry,
     executableOrigin
   );
@@ -186,6 +184,7 @@ function projectConsumerCapability(workspaceRoot) {
   for (const transition of transitions) writeJson(path.join(transitionsDir, `${transition.transitionId}.json`), transition);
   writeJson(path.join(outDir, "capability.json"), capability);
   writeJson(path.join(queryDir, "conformance-query.json"), query);
+  writeJson(path.join(queryDir, "platform-mechanic-resolution.json"), mechanicResolution);
   writeJson(path.join(telemetryDir, "expected-trace.json"), expectedTelemetry);
   writeJson(path.join(fixturesDir, "fixtures.json"), fixtures);
   writeJson(path.join(outDir, "application-binding.json"), {
@@ -243,7 +242,7 @@ function projectConsumerCapability(workspaceRoot) {
     activePlatformCapabilityCatalog.capabilities
   );
 
-  return { scenarios, transitions, capability, query, expectedTelemetry, outDir };
+  return { scenarios, transitions, capability, query, mechanicResolution, expectedTelemetry, outDir };
 }
 
 if (require.main === module) {
@@ -265,4 +264,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { projectConsumerCapability, observeConsumerExecutableOrigin, assertPlatformBindings };
+module.exports = { projectConsumerCapability, observeConsumerExecutableOrigin };

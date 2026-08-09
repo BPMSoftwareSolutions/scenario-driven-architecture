@@ -33,3 +33,11 @@ Any forbidden mechanic produces `PROJECTED_EXECUTION_MECHANIC_VIOLATION` and
 prevents admission. Runtime admission additionally requires observed telemetry
 to match the expected scenario circuit with zero missing steps, unexplained
 steps, or unauthorized executions.
+
+Before runtime, the compiler derives required physical mechanics from scenario,
+interface, port, projection, contract, and telemetry authority. Each mechanic
+must resolve for the projection target to an `ADMITTED` platform capability
+whose catalog entry explicitly lists the mechanic and whose implementation and
+conformance references exist. Resolution evidence records the provider and
+reports `AVAILABLE` or `MISSING`; any missing resolution produces
+`MISSING_SDA_PLATFORM_CAPABILITY` and rejects admission.

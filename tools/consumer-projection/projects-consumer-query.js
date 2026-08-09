@@ -8,6 +8,7 @@ function projectConsumerQuery(
   projectionAuthorities,
   interfaceAuthority,
   platformCapabilityCatalog,
+  mechanicResolution,
   expectedTelemetry,
   executableOrigin
 ) {
@@ -28,6 +29,7 @@ function projectConsumerQuery(
       admittedPlatformCapabilities: platformCapabilityCatalog.capabilities
     },
     expectedTelemetry,
+    mechanicResolution,
     executableOrigin
   };
 }

@@ -13,6 +13,7 @@
     "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json"
   ],
   "admittedPlatformCapabilities": [
+    "sda-node-consumer-runtime.v1",
     "sda-json-cli.v1",
     "sda-declarative-value-port.v1",
     "sda-declarative-state-projection.v1",
@@ -62,7 +63,12 @@
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "9eddb0fa07fb32eac5782b10f6be1f1e8f98c05f45144f736bf2ba7f456049cb"
+      "sha256": "9fbbffd1d58bfc262908b678be314e1199249376f4258b01373f21c0793a073d"
+    },
+    {
+      "path": "query/platform-mechanic-resolution.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "ad3a3b4e5f4c96e99b309896f1229c3cdf64ca29fbbf4fcecf29fad04bf8c88c"
     },
     {
       "path": "scenarios/scenario-a.json",

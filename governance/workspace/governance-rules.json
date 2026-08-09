@@ -154,6 +154,13 @@
       "description": "A language adapter implements a canonical kernel port using domain-neutral physical mechanics and is admitted as an SDA platform capability. Kernel implementations may not depend on adapters; projected consumers may select adapters only through canonical binding authority; adapters may not contain consumer vocabulary, scenario routing, or domain decisions.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K018",
+      "name": "Pre-runtime platform mechanic closure",
+      "description": "Every physical mechanic required by consumer authority must resolve for the projection target to an ADMITTED platform capability that explicitly provides that mechanic and has reachable implementation and conformance evidence. Missing, wrong-target, wrong-kind, unproven, or semantically insufficient capabilities yield MISSING_SDA_PLATFORM_CAPABILITY and reject consumer admission.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }
