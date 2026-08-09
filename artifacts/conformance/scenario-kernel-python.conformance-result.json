@@ -2,13 +2,13 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-python",
   "language": "python",
-  "generatedAt": "2026-08-09T12:04:11.211Z",
+  "generatedAt": "2026-08-09T12:38:16.505Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
-    "origin": "HAND_AUTHORED",
-    "projectedCount": 0,
-    "handWrittenCount": 8
+    "origin": "PROJECTED",
+    "projectedCount": 8,
+    "handWrittenCount": 0
   },
   "obligations": [
     {
@@ -210,7 +210,7 @@
       "ran": true,
       "exitCode": 0,
       "conforming": true,
-      "summary": "5 passed, 5 deselected in 0.10s",
+      "summary": "5 passed, 5 deselected in 0.09s",
       "testsFailed": 0,
       "testsPassed": 5,
       "testsSkipped": 0,

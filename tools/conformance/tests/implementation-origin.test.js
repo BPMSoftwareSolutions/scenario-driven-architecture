@@ -6,15 +6,16 @@ const { evaluateObligations } = require("../evaluates-language-obligations");
 const { determineImplementationOrigin } = require("../../projection/determines-implementation-origin");
 
 // Mirrors admission.test.js's ADMITTED_LANGUAGES pattern: languages whose
-// ADMITTED embodiment is known, verified hand-written source get a pinned
-// expectation here. That is a fact about today's admitted embodiments,
-// not a permanent architectural commitment — the day a language's
-// admitted semanticObjects genuinely point at generated/ output, this
-// list is exactly what should change, deliberately, in the same commit.
+// ADMITTED embodiment origin is known get a pinned expectation here. That
+// is a fact about today's admitted embodiments, not a permanent
+// architectural commitment — updated to PROJECTED for all three
+// languages after each was promoted via
+// promotes-structural-implementation.js (structural contract models
+// only; the execution vector and adapters remain hand-authored).
 const EXPECTED_ORIGIN = {
-  csharp: "HAND_AUTHORED",
-  node: "HAND_AUTHORED",
-  python: "HAND_AUTHORED"
+  csharp: "PROJECTED",
+  node: "PROJECTED",
+  python: "PROJECTED"
 };
 
 const activeObligations = evaluateObligations().filter((o) => o.isActiveObligation);

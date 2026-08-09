@@ -255,8 +255,12 @@ function renderType(typeName, def) {
   return `${header}public sealed record ${typeName}(\n    ${params})\n{\n${constLines.join("\n")}\n}\n`;
 }
 
-function main() {
-  const profile = JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+// overrides lets promotion tooling (promotes-structural-implementation.js)
+// regenerate directly into the real namespace/directory instead of the
+// sandboxed .Generated one used everywhere else — every existing call
+// site calls main() with no arguments and is completely unaffected.
+function main(overrides = {}) {
+  const profile = { ...JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8")), ...overrides };
   const projector = new Projector(profile);
   projector.project();
 

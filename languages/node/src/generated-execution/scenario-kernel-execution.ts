@@ -1,4 +1,4 @@
-import type { Scenario } from "../../contracts/index.js";
+import type { Scenario } from "../contracts/index.js";
 import type { ExecuteOptions, ExecutionAuthorityResolver, ContractValidator, SemanticExecutor, DispositionResolver } from "./execution-ports.js";
 import { isAbortError, ContractAdmissionException } from "./execution-ports.js";
 

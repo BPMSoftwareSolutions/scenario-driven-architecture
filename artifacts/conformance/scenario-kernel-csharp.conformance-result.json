@@ -2,13 +2,13 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-09T12:04:11.192Z",
+  "generatedAt": "2026-08-09T12:38:16.477Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
-    "origin": "HAND_AUTHORED",
-    "projectedCount": 0,
-    "handWrittenCount": 8
+    "origin": "PROJECTED",
+    "projectedCount": 8,
+    "handWrittenCount": 0
   },
   "obligations": [
     {

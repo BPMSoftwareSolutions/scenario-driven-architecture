@@ -19,13 +19,34 @@
         "sourceRef": "languages/node/src/contracts/scenario.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "scenarioId", "member": "scenarioId" },
-        { "schemaProperty": "name", "member": "name" },
-        { "schemaProperty": "description", "member": "description" },
-        { "schemaProperty": "gherkin", "member": "gherkin" },
-        { "schemaProperty": "input", "member": "input" },
-        { "schemaProperty": "event", "member": "event" },
-        { "schemaProperty": "outcome", "member": "outcome" }
+        {
+          "schemaProperty": "scenarioId",
+          "member": "scenarioId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "description",
+          "member": "description"
+        },
+        {
+          "schemaProperty": "gherkin",
+          "member": "gherkin"
+        },
+        {
+          "schemaProperty": "input",
+          "member": "input"
+        },
+        {
+          "schemaProperty": "event",
+          "member": "event"
+        },
+        {
+          "schemaProperty": "outcome",
+          "member": "outcome"
+        }
       ]
     },
     {
@@ -37,9 +58,18 @@
         "sourceRef": "languages/node/src/contracts/scenario-input.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "inputId", "member": "inputId" },
-        { "schemaProperty": "contract", "member": "contract" },
-        { "schemaProperty": "semanticType", "member": "semanticType" }
+        {
+          "schemaProperty": "inputId",
+          "member": "inputId"
+        },
+        {
+          "schemaProperty": "contract",
+          "member": "contract"
+        },
+        {
+          "schemaProperty": "semanticType",
+          "member": "semanticType"
+        }
       ]
     },
     {
@@ -51,10 +81,22 @@
         "sourceRef": "languages/node/src/contracts/scenario-event.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "eventId", "member": "eventId" },
-        { "schemaProperty": "executionAuthorityId", "member": "executionAuthorityId" },
-        { "schemaProperty": "executionAuthorityVersion", "member": "executionAuthorityVersion" },
-        { "schemaProperty": "executionAuthorityDigest", "member": "executionAuthorityDigest" }
+        {
+          "schemaProperty": "eventId",
+          "member": "eventId"
+        },
+        {
+          "schemaProperty": "executionAuthorityId",
+          "member": "executionAuthorityId"
+        },
+        {
+          "schemaProperty": "executionAuthorityVersion",
+          "member": "executionAuthorityVersion"
+        },
+        {
+          "schemaProperty": "executionAuthorityDigest",
+          "member": "executionAuthorityDigest"
+        }
       ]
     },
     {
@@ -66,10 +108,22 @@
         "sourceRef": "languages/node/src/contracts/scenario-outcome.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "outcomeId", "member": "outcomeId" },
-        { "schemaProperty": "contract", "member": "contract" },
-        { "schemaProperty": "semanticType", "member": "semanticType" },
-        { "schemaProperty": "terminal", "member": "terminal" }
+        {
+          "schemaProperty": "outcomeId",
+          "member": "outcomeId"
+        },
+        {
+          "schemaProperty": "contract",
+          "member": "contract"
+        },
+        {
+          "schemaProperty": "semanticType",
+          "member": "semanticType"
+        },
+        {
+          "schemaProperty": "terminal",
+          "member": "terminal"
+        }
       ]
     },
     {
@@ -81,11 +135,26 @@
         "sourceRef": "languages/node/src/contracts/scenario-transition.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "transitionId", "member": "transitionId" },
-        { "schemaProperty": "from", "member": "from" },
-        { "schemaProperty": "to", "member": "to" },
-        { "schemaProperty": "bindingAuthorityId", "member": "bindingAuthorityId" },
-        { "schemaProperty": "semanticProgress", "member": "semanticProgress" }
+        {
+          "schemaProperty": "transitionId",
+          "member": "transitionId"
+        },
+        {
+          "schemaProperty": "from",
+          "member": "from"
+        },
+        {
+          "schemaProperty": "to",
+          "member": "to"
+        },
+        {
+          "schemaProperty": "bindingAuthorityId",
+          "member": "bindingAuthorityId"
+        },
+        {
+          "schemaProperty": "semanticProgress",
+          "member": "semanticProgress"
+        }
       ]
     },
     {
@@ -97,14 +166,38 @@
         "sourceRef": "languages/node/src/contracts/scenario-execution.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "executionId", "member": "executionId" },
-        { "schemaProperty": "scenarioId", "member": "scenarioId" },
-        { "schemaProperty": "rootExecutionId", "member": "rootExecutionId" },
-        { "schemaProperty": "parentExecutionId", "member": "parentExecutionId" },
-        { "schemaProperty": "input", "member": "input" },
-        { "schemaProperty": "event", "member": "event" },
-        { "schemaProperty": "outcome", "member": "outcome" },
-        { "schemaProperty": "disposition", "member": "disposition" }
+        {
+          "schemaProperty": "executionId",
+          "member": "executionId"
+        },
+        {
+          "schemaProperty": "scenarioId",
+          "member": "scenarioId"
+        },
+        {
+          "schemaProperty": "rootExecutionId",
+          "member": "rootExecutionId"
+        },
+        {
+          "schemaProperty": "parentExecutionId",
+          "member": "parentExecutionId"
+        },
+        {
+          "schemaProperty": "input",
+          "member": "input"
+        },
+        {
+          "schemaProperty": "event",
+          "member": "event"
+        },
+        {
+          "schemaProperty": "outcome",
+          "member": "outcome"
+        },
+        {
+          "schemaProperty": "disposition",
+          "member": "disposition"
+        }
       ]
     },
     {
@@ -116,15 +209,42 @@
         "sourceRef": "languages/node/src/contracts/capability.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "capabilityId", "member": "capabilityId" },
-        { "schemaProperty": "name", "member": "name" },
-        { "schemaProperty": "mode", "member": "mode" },
-        { "schemaProperty": "userStory", "member": "userStory" },
-        { "schemaProperty": "background", "member": "background" },
-        { "schemaProperty": "interfaces", "member": "interfaces" },
-        { "schemaProperty": "scenarios", "member": "scenarios" },
-        { "schemaProperty": "transitions", "member": "transitions" },
-        { "schemaProperty": "rootScenarioId", "member": "rootScenarioId" }
+        {
+          "schemaProperty": "capabilityId",
+          "member": "capabilityId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "mode",
+          "member": "mode"
+        },
+        {
+          "schemaProperty": "userStory",
+          "member": "userStory"
+        },
+        {
+          "schemaProperty": "background",
+          "member": "background"
+        },
+        {
+          "schemaProperty": "interfaces",
+          "member": "interfaces"
+        },
+        {
+          "schemaProperty": "scenarios",
+          "member": "scenarios"
+        },
+        {
+          "schemaProperty": "transitions",
+          "member": "transitions"
+        },
+        {
+          "schemaProperty": "rootScenarioId",
+          "member": "rootScenarioId"
+        }
       ]
     },
     {
@@ -136,17 +256,50 @@
         "sourceRef": "languages/node/src/contracts/language-binding.ts"
       },
       "memberMappings": [
-        { "schemaProperty": "kernelSpecification", "member": "kernelSpecification" },
-        { "schemaProperty": "language", "member": "language" },
-        { "schemaProperty": "implementationId", "member": "implementationId" },
-        { "schemaProperty": "name", "member": "name" },
-        { "schemaProperty": "status", "member": "status" },
-        { "schemaProperty": "implementationVersion", "member": "implementationVersion" },
-        { "schemaProperty": "implementationDigest", "member": "implementationDigest" },
-        { "schemaProperty": "implements", "member": "implements" },
-        { "schemaProperty": "conformanceCorpus", "member": "conformanceCorpus" },
-        { "schemaProperty": "projectReferences", "member": "projectReferences" },
-        { "schemaProperty": "created", "member": "created" }
+        {
+          "schemaProperty": "kernelSpecification",
+          "member": "kernelSpecification"
+        },
+        {
+          "schemaProperty": "language",
+          "member": "language"
+        },
+        {
+          "schemaProperty": "implementationId",
+          "member": "implementationId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "status",
+          "member": "status"
+        },
+        {
+          "schemaProperty": "implementationVersion",
+          "member": "implementationVersion"
+        },
+        {
+          "schemaProperty": "implementationDigest",
+          "member": "implementationDigest"
+        },
+        {
+          "schemaProperty": "implements",
+          "member": "implements"
+        },
+        {
+          "schemaProperty": "conformanceCorpus",
+          "member": "conformanceCorpus"
+        },
+        {
+          "schemaProperty": "projectReferences",
+          "member": "projectReferences"
+        },
+        {
+          "schemaProperty": "created",
+          "member": "created"
+        }
       ]
     }
   ],

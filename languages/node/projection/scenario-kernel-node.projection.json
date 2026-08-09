@@ -33,8 +33,8 @@
   },
 
   "executionMechanics": {
-    "kernelOutputDirectory": "src/generated/execution",
-    "kernelOutputDirectoryNote": "A subdirectory of structural projection's own outputDirectory (src/generated), not the same path — structural projection's cleanup step deletes every *.ts file directly inside its outDir on each run; nesting execution-vector output one level deeper keeps it outside that non-recursive scan instead of being silently deleted by the next structural projection run. Found by tracing through the cleanup logic before it caused damage, not after.",
+    "kernelOutputDirectory": "src/generated-execution",
+    "kernelOutputDirectoryNote": "A SIBLING of structural projection's own outputDirectory (src/generated), not a subdirectory of it and not the same path — nesting would technically be safe today (structural projection's cleanup step only deletes *.ts files directly inside its own outDir, not recursively), but that safety depends on the cleanup step staying non-recursive forever, which is a more fragile invariant than simply not overlapping at all. validates-output-isolation.js enforces sibling-or-disjoint, not merely non-collision-today.",
     "asyncKeyword": "async",
     "awaitKeyword": "await",
     "cancellationParameterType": "AbortSignal | undefined",

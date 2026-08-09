@@ -2,13 +2,13 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-09T12:04:11.203Z",
+  "generatedAt": "2026-08-09T12:38:16.494Z",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
-    "origin": "HAND_AUTHORED",
-    "projectedCount": 0,
-    "handWrittenCount": 8
+    "origin": "PROJECTED",
+    "projectedCount": 8,
+    "handWrittenCount": 0
   },
   "obligations": [
     {

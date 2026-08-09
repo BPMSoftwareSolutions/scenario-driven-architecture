@@ -6,11 +6,17 @@ const assert = require("node:assert/strict");
 const { validate } = require("../../conformance/validates-schema-instance");
 const { LANGUAGES, OBSERVATION_PATH } = require("../observes-projection-conformance");
 const { evaluateProjectionConformance } = require("../evaluates-projection-conformance");
+const { validateOutputIsolation } = require("../validates-output-isolation");
 
 // Deliberately separate from tools/conformance/tests/ (test:kernel) — see
 // observes-projection-conformance.js's own doc comment for why projection
 // conformance does not gate kernel admission. This suite is reached only
 // via `npm run test:projection`, never `npm test`.
+
+test("no language declares overlapping structural/execution-vector projection output directories", () => {
+  const { valid, conflicts } = validateOutputIsolation();
+  assert.ok(valid, `output directory conflicts found: ${JSON.stringify(conflicts, null, 2)}`);
+});
 
 test("the projection profile for every language validates against its schema", () => {
   for (const [language, spec] of Object.entries(LANGUAGES)) {

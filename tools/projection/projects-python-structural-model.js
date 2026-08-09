@@ -275,8 +275,13 @@ function renderObject(typeName, def) {
   return parts.join("");
 }
 
-function main() {
-  const profile = JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+// overrides lets promotion tooling (promotes-structural-implementation.js)
+// regenerate directly into the real contracts package instead of the
+// sandboxed src/scenario_kernel/generated one used everywhere else —
+// every existing call site calls main() with no arguments and is
+// completely unaffected.
+function main(overrides = {}) {
+  const profile = { ...JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8")), ...overrides };
   const projector = new Projector(profile);
   projector.project();
 
