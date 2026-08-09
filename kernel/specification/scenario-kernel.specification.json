@@ -13,6 +13,7 @@
   ],
   "executionLaws": {
     "scenarioComposition": "input+event+outcome",
+    "outcomeMeaning": "experience-realized-through-observable-state",
     "transitionProgress": ["narrowing", "termination"],
     "bindingAuthority": "required-unless-direct-match"
   }

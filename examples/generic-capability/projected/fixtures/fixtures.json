@@ -25,6 +25,14 @@
         "scenarioSequence": [
           "scenario-a",
           "scenario-b"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "declared-outcome-observed",
+            "path": "value",
+            "operator": "equals",
+            "value": "scenario-b-outcome"
+          }
         ]
       }
     }

@@ -23,6 +23,9 @@
         "outcomeId": "outcome-a",
         "contract": {
           "contractId": "outcome-a-contract.v1"
+        },
+        "experience": {
+          "statement": "a value satisfying outcome-a-contract.v1 is produced"
         }
       },
       "gherkin": {
@@ -57,6 +60,9 @@
         "outcomeId": "outcome-b",
         "contract": {
           "contractId": "outcome-b-contract.v1"
+        },
+        "experience": {
+          "statement": "a value satisfying outcome-b-contract.v1 is produced, and the capability terminates"
         },
         "terminal": true
       },
@@ -94,5 +100,17 @@
       "bindingAuthorityId": "binding-a"
     }
   ],
-  "rootScenarioId": "scenario-a"
+  "rootScenarioId": "scenario-a",
+  "experience": {
+    "experienceType": "promised-experience.v1",
+    "experienceId": "generic-outcome-available",
+    "actor": "a generic actor",
+    "promise": "the declared generic outcome is observably available",
+    "observableConditions": [
+      {
+        "conditionId": "declared-outcome-observed",
+        "statement": "the terminal outcome carries the authority-declared value"
+      }
+    ]
+  }
 }

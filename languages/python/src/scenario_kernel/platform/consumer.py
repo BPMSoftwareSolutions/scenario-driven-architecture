@@ -1,0 +1,346 @@
+"""Generic authority-driven host for projected Python consumer seams."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import json
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from typing import Mapping, Sequence
+
+from ..adapters import (
+    InMemoryExecutionAuthorityResolver,
+    InMemoryExecutionObserver,
+    InMemorySemanticExecutor,
+    JsonSchemaContractValidator,
+    PredicateContractValidator,
+    SemanticTransformationEngine,
+)
+from ..contracts import ContractReference, Scenario, ScenarioEvent, ScenarioInput, ScenarioOutcome
+from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
+
+
+def _read_object(path: Path) -> dict[str, object]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise TypeError(f"Authority document '{path}' is not an object")
+    return value
+
+
+def _load_application(binding_path: Path) -> dict[str, dict[str, object]]:
+    binding = _read_object(binding_path)
+    def read_reference(name: str) -> dict[str, object]:
+        return _read_object((binding_path.parent / str(binding[name])).resolve())
+    return {
+        "capability": read_reference("capability"),
+        "query": read_reference("query"),
+        "fixtures": read_reference("fixtures"),
+    }
+
+
+def _resolve_schema_references(value: object, contracts: Mapping[str, object]) -> object:
+    if isinstance(value, list):
+        return [_resolve_schema_references(item, contracts) for item in value]
+    if not isinstance(value, dict):
+        return copy.deepcopy(value)
+    reference = value.get("$ref")
+    if isinstance(reference, str):
+        for entry_value in contracts.values():
+            if not isinstance(entry_value, dict):
+                continue
+            schema_ref = str(entry_value.get("schemaRef", ""))
+            schema = entry_value.get("schema")
+            schema_id = schema.get("$id") if isinstance(schema, dict) else None
+            if reference in {schema_ref, Path(schema_ref).name, schema_id} or Path(reference).name == Path(schema_ref).name:
+                return _resolve_schema_references(schema, contracts)
+        raise KeyError(f"MISSING_SDA_PLATFORM_CAPABILITY: schema reference '{reference}' is unresolved")
+    return {key: _resolve_schema_references(item, contracts) for key, item in value.items()}
+
+
+def _contract_validator(graph: dict[str, object], scenarios: Sequence[Scenario]) -> object:
+    authorities = graph.get("contractAuthorities")
+    if not isinstance(authorities, dict):
+        return PredicateContractValidator({
+            contract_id: lambda _value: True
+            for scenario in scenarios
+            for contract_id in (scenario.input.contract.contract_id, scenario.outcome.contract.contract_id)
+        })
+    contracts = authorities.get("contracts")
+    if not isinstance(contracts, dict):
+        raise KeyError("Contract authority catalog is absent")
+    schemas: dict[str, Mapping[str, object]] = {}
+    for contract_id, entry in contracts.items():
+        if not isinstance(entry, dict):
+            raise TypeError(f"Contract authority '{contract_id}' is invalid")
+        resolved = _resolve_schema_references(entry.get("schema"), contracts)
+        if not isinstance(resolved, dict):
+            raise TypeError(f"Schema authority '{contract_id}' is invalid")
+        schemas[contract_id] = resolved
+    return JsonSchemaContractValidator(schemas)
+
+
+def _parse_scenario(value: object) -> Scenario:
+    if not isinstance(value, dict):
+        raise TypeError("Scenario authority is invalid")
+    input_value = value["input"]
+    event_value = value["event"]
+    outcome_value = value["outcome"]
+    if not all(isinstance(item, dict) for item in (input_value, event_value, outcome_value)):
+        raise TypeError("Scenario member authority is invalid")
+    return Scenario(
+        scenario_id=str(value["scenarioId"]),
+        input=ScenarioInput(
+            input_id=str(input_value["inputId"]),
+            contract=ContractReference(contract_id=str(input_value["contract"]["contractId"])),
+        ),
+        event=ScenarioEvent(
+            event_id=str(event_value["eventId"]),
+            execution_authority_id=str(event_value["executionAuthorityId"]),
+        ),
+        outcome=ScenarioOutcome(
+            outcome_id=str(outcome_value["outcomeId"]),
+            contract=ContractReference(contract_id=str(outcome_value["contract"]["contractId"])),
+            terminal=bool(outcome_value.get("terminal", False)),
+        ),
+        name=str(value["name"]) if "name" in value else None,
+    )
+
+
+def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, object]:
+    interface = graph["interfaceAuthority"]
+    if not isinstance(interface, dict) or not isinstance(interface.get("portBindings"), list):
+        raise TypeError("Interface port authority is invalid")
+    handlers: dict[str, object] = {}
+    for binding_value in interface["portBindings"]:
+        if not isinstance(binding_value, dict):
+            raise TypeError("Port binding is invalid")
+        binding = copy.deepcopy(binding_value)
+        capability = str(binding["platformCapabilityId"])
+        configuration = binding["configuration"]
+        if not isinstance(configuration, dict):
+            raise TypeError("Port configuration is invalid")
+        if capability == "sda-declarative-value-port.v1":
+            handlers[str(binding["portId"])] = lambda _input, outcome=copy.deepcopy(configuration.get("outcome")): copy.deepcopy(outcome)
+        elif capability == "sda-authority-transformation-port.v1":
+            expression = configuration.get("expression")
+            if not isinstance(expression, dict):
+                raise TypeError("Transformation expression is invalid")
+            handlers[str(binding["portId"])] = lambda input_value, authority=copy.deepcopy(expression): SemanticTransformationEngine().transform(authority, input_value, root_input)
+        else:
+            raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
+    return handlers
+
+
+def _execution_handlers(graph: dict[str, object], ports: Mapping[str, object]) -> dict[str, object]:
+    authorities = graph.get("executionAuthorities")
+    if not isinstance(authorities, list):
+        raise TypeError("Execution authority catalog is invalid")
+    handlers: dict[str, object] = {}
+    for authority in authorities:
+        if not isinstance(authority, dict) or not isinstance(authority.get("operations"), list):
+            raise TypeError("Execution authority is invalid")
+        operation_handlers = [ports[str(operation["portId"])] for operation in authority["operations"] if isinstance(operation, dict)]
+        async def execute(input_value: object, admitted_handlers: Sequence[object] = operation_handlers) -> object:
+            outcome = input_value
+            for handler in admitted_handlers:
+                if not callable(handler):
+                    raise TypeError("Execution handler is not callable")
+                result = handler(outcome)
+                outcome = await result if asyncio.iscoroutine(result) else result
+            return outcome
+        handlers[str(authority["id"])] = execute
+    return handlers
+
+
+def _project_transition(graph: dict[str, object], transition: dict[str, object], outcome: object, root_input: object) -> object:
+    from_value = transition["from"]
+    to_value = transition["to"]
+    if not isinstance(from_value, dict) or not isinstance(to_value, dict):
+        raise TypeError("Transition authority is invalid")
+    if from_value["contractId"] == to_value["contractId"]:
+        return copy.deepcopy(outcome)
+    binding_id = str(transition["bindingAuthorityId"])
+    interface = graph["interfaceAuthority"]
+    if not isinstance(interface, dict) or not isinstance(interface.get("projectionBindings"), list):
+        raise TypeError("Projection binding authority is invalid")
+    binding = next(item for item in interface["projectionBindings"] if isinstance(item, dict) and item.get("projectionId") == binding_id)
+    configuration = binding["configuration"]
+    if not isinstance(configuration, dict):
+        raise TypeError("Projection configuration is invalid")
+    capability = binding["platformCapabilityId"]
+    if capability == "sda-declarative-state-projection.v1":
+        return copy.deepcopy(configuration.get("output"))
+    if capability == "sda-authority-state-projection.v1":
+        expression = configuration.get("expression")
+        if not isinstance(expression, dict):
+            raise TypeError("Projection expression is invalid")
+        return SemanticTransformationEngine().transform(expression, outcome, root_input)
+    raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
+
+
+async def _execute(application: dict[str, dict[str, object]], input_value: object) -> dict[str, object]:
+    capability = application["capability"]
+    query = application["query"]
+    graph = query["authorityGraph"]
+    if not isinstance(graph, dict) or not isinstance(graph.get("scenarios"), list):
+        raise TypeError("Projected authority graph is invalid")
+    scenarios = [_parse_scenario(value) for value in graph["scenarios"]]
+    scenarios_by_id = {scenario.scenario_id: scenario for scenario in scenarios}
+    transitions = graph.get("transitions")
+    if not isinstance(transitions, list):
+        raise TypeError("Transition catalog is invalid")
+    transitions_by_scenario = {
+        str(transition["from"]["scenarioId"]): transition
+        for transition in transitions
+        if isinstance(transition, dict) and isinstance(transition.get("from"), dict)
+    }
+    root_input = copy.deepcopy(input_value)
+    observer = InMemoryExecutionObserver()
+    kernel = ScenarioKernel(
+        _contract_validator(graph, scenarios),
+        InMemoryExecutionAuthorityResolver(_execution_handlers(graph, _port_handlers(graph, root_input))),
+        InMemorySemanticExecutor(),
+        DispositionResolver(),
+        observer,
+    )
+    root_execution_id = f"{capability['capabilityId']}.execution"
+    scenario_id: str | None = str(capability["rootScenarioId"])
+    parent_execution_id: str | None = None
+    admitted_input = copy.deepcopy(input_value)
+    executions: list[dict[str, object]] = []
+    visited: set[str] = set()
+    while scenario_id is not None:
+        if scenario_id in visited:
+            raise RuntimeError(f"Consumer execution cycle reached '{scenario_id}'")
+        visited.add(scenario_id)
+        scenario = scenarios_by_id[scenario_id]
+        execution_id = root_execution_id if parent_execution_id is None else f"{root_execution_id}.{scenario_id}"
+        execution = await kernel.execute(scenario, ExecuteOptions(
+            execution_id=execution_id,
+            root_execution_id=root_execution_id,
+            parent_execution_id=parent_execution_id,
+            input=admitted_input,
+        ))
+        executions.append({
+            "executionId": execution.execution_id,
+            "rootExecutionId": execution.root_execution_id,
+            "parentExecutionId": execution.parent_execution_id,
+            "scenarioId": execution.scenario_id,
+            "disposition": execution.disposition,
+            "outcome": copy.deepcopy(execution.outcome),
+        })
+        if execution.disposition in {"rejected", "failed"}:
+            return _result(str(execution.disposition), execution.outcome, executions, observer)
+        transition = transitions_by_scenario.get(scenario_id)
+        if transition is None:
+            return _result(str(execution.disposition), execution.outcome, executions, observer)
+        admitted_input = _project_transition(graph, transition, execution.outcome, root_input)
+        parent_execution_id = execution_id
+        scenario_id = str(transition["to"]["scenarioId"])
+    raise RuntimeError("Consumer scenario circuit has no terminal outcome")
+
+
+def _result(disposition: str, outcome: object, executions: list[dict[str, object]], observer: InMemoryExecutionObserver) -> dict[str, object]:
+    return {
+        "disposition": disposition,
+        "outcome": copy.deepcopy(outcome),
+        "executions": executions,
+        "observations": [asdict(observation) for observation in observer.observations],
+    }
+
+
+def _at_path(source: object, path: str) -> object:
+    value = source
+    for segment in filter(None, path.split(".")):
+        if isinstance(value, list) and segment.isdigit():
+            value = value[int(segment)]
+        elif isinstance(value, dict):
+            value = value.get(segment)
+        else:
+            return None
+    return value
+
+
+def _contains(actual: object, expected: object) -> bool:
+    if isinstance(actual, list):
+        return expected in actual
+    if isinstance(actual, str):
+        return str(expected) in actual
+    return False
+
+
+def _fixture_findings(result: dict[str, object], expected: dict[str, object]) -> list[str]:
+    findings: list[str] = []
+    if result["disposition"] != expected["disposition"]:
+        findings.append("DISPOSITION_MISMATCH")
+    actual_sequence = [execution["scenarioId"] for execution in result["executions"] if isinstance(execution, dict)]
+    if actual_sequence != expected["scenarioSequence"]:
+        findings.append("SCENARIO_SEQUENCE_MISMATCH")
+    observations = result["observations"]
+    for execution in result["executions"]:
+        if isinstance(execution, dict) and isinstance(observations, list):
+            count = sum(1 for observation in observations if isinstance(observation, dict) and observation.get("execution_id") == execution["executionId"])
+            if count != 5:
+                findings.append(f"EXECUTION_LINEAGE_GAP:{execution['executionId']}")
+    for assertion in expected.get("outcomeAssertions", []):
+        if not isinstance(assertion, dict):
+            continue
+        actual = _at_path(result["outcome"], str(assertion["path"]))
+        operation = assertion["operator"]
+        expected_value = assertion.get("value")
+        matches = actual == expected_value if operation == "equals" else _contains(actual, expected_value)
+        if operation == "not-contains":
+            matches = not _contains(actual, expected_value)
+        if not matches:
+            findings.append(f"OUTCOME_ASSERTION_FAILED:{assertion['path']}")
+    return findings
+
+
+async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]:
+    fixtures = application["fixtures"].get("fixtures")
+    if not isinstance(fixtures, list):
+        raise TypeError("Fixture authority is invalid")
+    results: list[dict[str, object]] = []
+    admitted = True
+    for fixture in fixtures:
+        if not isinstance(fixture, dict) or not isinstance(fixture.get("expected"), dict):
+            raise TypeError("Fixture is invalid")
+        result = await _execute(application, copy.deepcopy(fixture["input"]))
+        findings = _fixture_findings(result, fixture["expected"])
+        admitted = admitted and not findings
+        results.append({
+            "fixtureId": fixture["fixtureId"],
+            "disposition": "PASS" if not findings else "FAIL",
+            "findings": findings,
+        })
+    query = application["query"]
+    resolution = query["mechanicResolution"]["disposition"]
+    origin = query["executableOrigin"]["disposition"]
+    admitted = admitted and resolution == "RESOLVED" and origin == "PROJECTED_ONLY"
+    return {
+        "proofType": "projected-python-consumer-conformance.v1",
+        "projectionTarget": "python",
+        "mechanicResolution": resolution,
+        "executableOrigin": origin,
+        "fixtures": results,
+        "disposition": "ADMITTED" if admitted else "REJECTED",
+    }
+
+
+async def _run(binding_path: Path, arguments: Sequence[str]) -> int:
+    application = _load_application(binding_path)
+    if arguments and arguments[0] == "--test":
+        proof = await _prove(application)
+        print(json.dumps(proof, separators=(",", ":"), ensure_ascii=False))
+        return 0 if proof["disposition"] == "ADMITTED" else 1
+    if len(arguments) != 1:
+        raise ValueError("Expected one JSON-encoded canonical input argument or --test")
+    print(json.dumps(await _execute(application, json.loads(arguments[0])), separators=(",", ":"), ensure_ascii=False))
+    return 0
+
+
+def main(projected_seam: str, arguments: Sequence[str] | None = None) -> int:
+    binding_path = Path(projected_seam).resolve().parent.parent / "application-binding.python.json"
+    return asyncio.run(_run(binding_path, list(sys.argv[1:] if arguments is None else arguments)))

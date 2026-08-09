@@ -11,11 +11,16 @@
 Scenario = Input + Event + Outcome
 ```
 
-with execution conceptually:
+with scenario meaning:
 
 ```
-DATA → EVENT → DATA
+DATA → ACTION → EXPERIENCE
 ```
+
+Execution still transforms admitted state into admitted state. The resulting
+data is observable state that represents and proves the outcome; it is not the
+human or system value of the outcome itself. A scenario closes only when its
+promised experience becomes observably true.
 
 ## Core elements
 

@@ -15,6 +15,9 @@
     "contract": {
       "contractId": "outcome-b-contract.v1"
     },
+    "experience": {
+      "statement": "a value satisfying outcome-b-contract.v1 is produced, and the capability terminates"
+    },
     "terminal": true
   },
   "gherkin": {

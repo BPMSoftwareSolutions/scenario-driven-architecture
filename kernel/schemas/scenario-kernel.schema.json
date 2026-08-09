@@ -34,10 +34,14 @@
     "executionLaws": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["scenarioComposition", "transitionProgress", "bindingAuthority"],
+      "required": ["scenarioComposition", "outcomeMeaning", "transitionProgress", "bindingAuthority"],
       "properties": {
         "scenarioComposition": {
           "const": "input+event+outcome"
+        },
+        "outcomeMeaning": {
+          "const": "experience-realized-through-observable-state",
+          "description": "Outcome denotes the promised resulting reality. Outcome data represents observable state that can establish whether that experience became true."
         },
         "transitionProgress": {
           "type": "array",

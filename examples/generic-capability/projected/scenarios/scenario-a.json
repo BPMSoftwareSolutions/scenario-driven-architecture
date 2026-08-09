@@ -14,6 +14,9 @@
     "outcomeId": "outcome-a",
     "contract": {
       "contractId": "outcome-a-contract.v1"
+    },
+    "experience": {
+      "statement": "a value satisfying outcome-a-contract.v1 is produced"
     }
   },
   "gherkin": {

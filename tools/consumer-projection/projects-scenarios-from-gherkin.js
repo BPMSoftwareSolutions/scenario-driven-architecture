@@ -28,7 +28,8 @@ function projectScenario(parsed) {
     },
     outcome: {
       outcomeId: parsed.tags.outcome,
-      contract: { contractId: parsed.tags["outcome-contract"] }
+      contract: { contractId: parsed.tags["outcome-contract"] },
+      experience: { statement: parsed.then }
     },
     gherkin: {
       given: { semanticRef: `${scenarioId}.given`, text: parsed.given },
