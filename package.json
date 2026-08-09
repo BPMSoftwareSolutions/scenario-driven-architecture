@@ -25,7 +25,9 @@
     "test:execution-closure": "node tools/conformance/observes-execution-closure.js && node --test tools/conformance/tests-execution-closure/",
     "observe:execution-closure": "node tools/conformance/observes-execution-closure.js",
     "test:consumer-projection": "node --test tools/consumer-projection/tests/",
-    "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js"
+    "test:consumer-conformance": "node --test tools/consumer-conformance/tests/",
+    "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js",
+    "query:consumer-conformance": "node tools/consumer-conformance/queries-consumer-conformance.js"
   },
   "devDependencies": {
     "ajv": "^8.17.1"

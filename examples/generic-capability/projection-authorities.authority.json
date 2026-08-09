@@ -1,0 +1,11 @@
+{
+  "authorityType": "projection-authorities.v1",
+  "projectionAuthorities": [
+    {
+      "id": "binding-a",
+      "inputContract": { "contractId": "outcome-a-contract.v1" },
+      "outputContract": { "contractId": "input-b-contract.v1" },
+      "kind": "binding"
+    }
+  ]
+}

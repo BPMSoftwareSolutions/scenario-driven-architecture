@@ -1,0 +1,20 @@
+{
+  "authorityType": "execution-authorities.v1",
+  "executionAuthorities": [
+    {
+      "id": "event-a-authority.v1",
+      "owningScenarioId": "scenario-a",
+      "operations": [
+        { "kind": "invoke-port", "portId": "generic-port-a" },
+        { "kind": "project-state", "projectionId": "binding-a" }
+      ]
+    },
+    {
+      "id": "event-b-authority.v1",
+      "owningScenarioId": "scenario-b",
+      "operations": [
+        { "kind": "invoke-port", "portId": "generic-port-b" }
+      ]
+    }
+  ]
+}

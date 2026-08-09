@@ -1,0 +1,23 @@
+{
+  "workspaceType": "consumer-workspace-authority.v1",
+  "consumerId": "generic-consumer",
+  "kernel": {
+    "specificationId": "scenario-kernel.v1",
+    "version": "1.0.0",
+    "executionVector": "../../kernel/contracts/execution/scenario-kernel-execution-vector.json"
+  },
+  "governance": {
+    "authority": "consumer-workspace",
+    "conformancePolicy": "all-closures-must-conform"
+  },
+  "capabilities": [
+    {
+      "featureId": "generic-capability.feature",
+      "feature": "capability.feature",
+      "capability": "capability.authority.json",
+      "semanticGraph": "semantic-graph.authority.json",
+      "executionAuthorities": "execution-authorities.authority.json",
+      "projectionAuthorities": "projection-authorities.authority.json"
+    }
+  ]
+}
