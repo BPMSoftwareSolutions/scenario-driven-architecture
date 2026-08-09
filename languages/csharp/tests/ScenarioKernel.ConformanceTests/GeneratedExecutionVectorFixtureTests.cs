@@ -71,6 +71,13 @@ public sealed class GeneratedPassthroughExecutionAuthorityResolver : GeneratedKe
         ValueTask.FromResult(new GeneratedKernel.ExecutionAuthority(scenarioEvent.ExecutionAuthorityId, scenarioEvent));
 }
 
+public sealed class GeneratedInMemoryExecutionObserver : GeneratedKernel.IExecutionObserver
+{
+    public List<GeneratedKernel.ExecutionStepObservation> Observations { get; } = new();
+
+    public void Observe(GeneratedKernel.ExecutionStepObservation observation) => Observations.Add(observation);
+}
+
 /// <summary>
 /// Runs the exact same shared fixtures used to prove the hand-written kernel
 /// (ExecutionVectorFixtureTests) through the PROJECTED kernel instead —
@@ -104,11 +111,13 @@ public sealed class GeneratedExecutionVectorFixtureTests
             admissionBehaviors.Add(fixture.AdmitOutcome);
         }
 
+        var observer = new GeneratedInMemoryExecutionObserver();
         var kernel = new GeneratedKernel.ScenarioKernel(
             contracts: new GeneratedFixtureDrivenContractValidator(admissionBehaviors),
             authorityResolver: new GeneratedPassthroughExecutionAuthorityResolver(),
             executor: new GeneratedFixtureDrivenSemanticExecutor(fixture.ExecuteEventAuthority ?? new ExecutionBehavior("succeed")),
-            dispositions: new GeneratedKernel.DispositionResolver());
+            dispositions: new GeneratedKernel.DispositionResolver(),
+            observer: observer);
 
         var options = new GeneratedKernel.ExecuteOptions(
             ExecutionId: $"{fixture.FixtureId}.execution",
@@ -118,5 +127,6 @@ public sealed class GeneratedExecutionVectorFixtureTests
         var result = await kernel.ExecuteAsync(fixture.Scenario, options);
 
         Assert.Equal(expectation.Expected.Disposition, result.Disposition);
+        Assert.NotEmpty(observer.Observations);
     }
 }

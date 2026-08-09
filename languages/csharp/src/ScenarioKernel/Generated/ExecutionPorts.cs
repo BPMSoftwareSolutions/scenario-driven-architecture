@@ -59,6 +59,24 @@ public sealed class DispositionResolver : IDispositionResolver
         scenario.Outcome.Terminal ? "terminated" : "completed";
 }
 
+/// <summary>Runtime testimony for one canonical execution-vector step — see kernel/schemas/scenario-execution-observation.schema.json.</summary>
+public sealed record ExecutionStepObservation(
+    string ExecutionId,
+    string RootExecutionId,
+    string? ParentExecutionId,
+    string ScenarioId,
+    string StepId,
+    int Sequence,
+    string Status,
+    string ObservedAt,
+    string ObservationType = "scenario-execution-observation.v1");
+
+/// <summary>Embodies execution testimony for every canonical execution-vector step (governance rules K011-K013).</summary>
+public interface IExecutionObserver
+{
+    void Observe(ExecutionStepObservation observation);
+}
+
 public sealed record ExecuteOptions(
     string ExecutionId,
     string RootExecutionId,

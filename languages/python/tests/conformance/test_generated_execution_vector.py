@@ -28,6 +28,7 @@ from .expectation_catalog import resolve_expectation
 from .fixture import ExecutionBehavior, load_fixture
 from .fixture_driven_contract_validator import FixtureDrivenContractValidator
 from .fixture_driven_semantic_executor import FixtureDrivenSemanticExecutor
+from .in_memory_execution_observer import InMemoryExecutionObserver
 from .passthrough_execution_authority_resolver import PassthroughExecutionAuthorityResolver
 from .repository_paths import CORPUS_EXECUTION_DIRECTORY
 
@@ -45,11 +46,13 @@ def test_generated_kernel_fixture_produces_the_expected_disposition(fixture_path
     if fixture.admit_outcome is not None:
         admission_behaviors.append(fixture.admit_outcome)
 
+    observer = InMemoryExecutionObserver()
     kernel = ScenarioKernel(
         contracts=FixtureDrivenContractValidator(admission_behaviors),
         authority_resolver=PassthroughExecutionAuthorityResolver(),
         executor=FixtureDrivenSemanticExecutor(fixture.execute_event_authority or ExecutionBehavior(outcome="succeed")),
         dispositions=DispositionResolver(),
+        observer=observer,
     )
 
     result = asyncio.run(
@@ -64,3 +67,4 @@ def test_generated_kernel_fixture_produces_the_expected_disposition(fixture_path
     )
 
     assert result.disposition == expectation.expected.disposition
+    assert len(observer.observations) > 0

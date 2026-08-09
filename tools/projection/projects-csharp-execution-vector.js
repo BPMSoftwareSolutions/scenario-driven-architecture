@@ -19,9 +19,9 @@
  *
  * Generates a full, self-contained port set (IContractValidator,
  * IExecutionAuthorityResolver, ISemanticExecutor, IDispositionResolver,
- * ExecutionAuthority, ContractAdmissionException) alongside the
- * orchestrator and a concrete DispositionResolver — the full closure
- * needed to compile and run standalone, mirroring how structural
+ * IExecutionObserver, ExecutionAuthority, ContractAdmissionException)
+ * alongside the orchestrator and a concrete DispositionResolver — the full
+ * closure needed to compile and run standalone, mirroring how structural
  * projection generated the full dependency closure rather than just the
  * headline types.
  */
@@ -97,6 +97,24 @@ public sealed class DispositionResolver : IDispositionResolver
         scenario.Outcome.Terminal ? "terminated" : "completed";
 }
 
+/// <summary>Runtime testimony for one canonical execution-vector step — see kernel/schemas/scenario-execution-observation.schema.json.</summary>
+public sealed record ExecutionStepObservation(
+    string ExecutionId,
+    string RootExecutionId,
+    string? ParentExecutionId,
+    string ScenarioId,
+    string StepId,
+    int Sequence,
+    string Status,
+    string ObservedAt,
+    string ObservationType = "scenario-execution-observation.v1");
+
+/// <summary>Embodies execution testimony for every canonical execution-vector step (governance rules K011-K013).</summary>
+public interface IExecutionObserver
+{
+    void Observe(ExecutionStepObservation observation);
+}
+
 public sealed record ExecuteOptions(
     string ExecutionId,
     string RootExecutionId,
@@ -123,10 +141,12 @@ function renderKernel(mechanics) {
         {
             // admit-input
             admittedInput = ${mechanics.awaitKeyword} _contracts.AdmitAsync(scenario.Input.Contract, options.Input, ${c});
+            Observe("admit-input", 0, "observed");
         }
 ${catchCancellation}
         catch (${mechanics.admissionExceptionType})
         {
+            Observe("admit-input", 0, "admission-rejected");
             return ${renderTestimony({
               ExecutionId: "options.ExecutionId",
               ScenarioId: "scenario.ScenarioId",
@@ -141,7 +161,8 @@ ${catchCancellation}
 
   // resolve-event-authority (unprotected)
   const resolveAuthorityStep = `        // resolve-event-authority
-        var authority = ${mechanics.awaitKeyword} _authorityResolver.ResolveAsync(scenario.Event, ${c});`;
+        var authority = ${mechanics.awaitKeyword} _authorityResolver.ResolveAsync(scenario.Event, ${c});
+        Observe("resolve-event-authority", 1, "observed");`;
 
   // execute-event-authority
   const executeStep = `        object? candidateOutcome;
@@ -149,10 +170,12 @@ ${catchCancellation}
         {
             // execute-event-authority
             candidateOutcome = ${mechanics.awaitKeyword} _executor.ExecuteAsync(authority, admittedInput, ${c});
+            Observe("execute-event-authority", 2, "observed");
         }
 ${catchCancellation}
         catch (${mechanics.executionCatchAllType})
         {
+            Observe("execute-event-authority", 2, "execution-failed");
             return ${renderTestimony({
               ExecutionId: "options.ExecutionId",
               ScenarioId: "scenario.ScenarioId",
@@ -171,10 +194,12 @@ ${catchCancellation}
         {
             // admit-outcome
             admittedOutcome = ${mechanics.awaitKeyword} _contracts.AdmitAsync(scenario.Outcome.Contract, candidateOutcome, ${c});
+            Observe("admit-outcome", 3, "observed");
         }
 ${catchCancellation}
         catch (${mechanics.admissionExceptionType})
         {
+            Observe("admit-outcome", 3, "admission-rejected");
             return ${renderTestimony({
               ExecutionId: "options.ExecutionId",
               ScenarioId: "scenario.ScenarioId",
@@ -190,6 +215,7 @@ ${catchCancellation}
   // resolve-disposition (unprotected)
   const resolveDispositionStep = `        // resolve-disposition
         var disposition = _dispositions.Resolve(scenario, admittedOutcome);
+        Observe("resolve-disposition", 4, "observed");
 
         return ${renderTestimony({
           ExecutionId: "options.ExecutionId",
@@ -220,6 +246,10 @@ ${catchCancellation}
 /// admit-input -> resolve-event-authority -> execute-event-authority ->
 /// admit-outcome -> resolve-disposition.
 /// See kernel/contracts/execution/scenario-kernel-execution-vector.json.
+/// Each step, on completing or on the failure that ends the run early,
+/// emits exactly one scenario-execution-observation.v1 via the injected
+/// IExecutionObserver — see kernel/schemas/scenario-execution-observation.schema.json
+/// and governance rules K011-K013.
 /// </summary>
 public sealed class ScenarioKernel
 {
@@ -227,17 +257,20 @@ public sealed class ScenarioKernel
     private readonly IExecutionAuthorityResolver _authorityResolver;
     private readonly ISemanticExecutor _executor;
     private readonly IDispositionResolver _dispositions;
+    private readonly IExecutionObserver _observer;
 
     public ScenarioKernel(
         IContractValidator contracts,
         IExecutionAuthorityResolver authorityResolver,
         ISemanticExecutor executor,
-        IDispositionResolver dispositions)
+        IDispositionResolver dispositions,
+        IExecutionObserver observer)
     {
         _contracts = contracts;
         _authorityResolver = authorityResolver;
         _executor = executor;
         _dispositions = dispositions;
+        _observer = observer;
     }
 
     public async ${mechanics.asyncReturnTypeTemplate.replace("{T}", "ScenarioExecution")} ExecuteAsync(
@@ -245,6 +278,17 @@ public sealed class ScenarioKernel
         ExecuteOptions options,
         ${mechanics.cancellationParameterType} ${c} = ${mechanics.cancellationParameterDefault})
     {
+        void Observe(string stepId, int sequence, string status) =>
+            _observer.Observe(new ExecutionStepObservation(
+                ExecutionId: options.ExecutionId,
+                RootExecutionId: options.RootExecutionId,
+                ParentExecutionId: options.ParentExecutionId,
+                ScenarioId: scenario.ScenarioId,
+                StepId: stepId,
+                Sequence: sequence,
+                Status: status,
+                ObservedAt: DateTime.UtcNow.ToString("o")));
+
 ${body}
     }
 }

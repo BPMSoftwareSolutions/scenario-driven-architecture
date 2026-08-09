@@ -7,6 +7,7 @@ import { DispositionResolver } from "../../src/generated-execution/disposition-r
 import { FixtureDrivenContractValidator } from "../conformance/fixture-driven-contract-validator.js";
 import { FixtureDrivenSemanticExecutor } from "../conformance/fixture-driven-semantic-executor.js";
 import { PassthroughExecutionAuthorityResolver } from "../conformance/passthrough-execution-authority-resolver.js";
+import { InMemoryExecutionObserver } from "../conformance/in-memory-execution-observer.js";
 import { resolveExpectation } from "../conformance/expectation-catalog.js";
 import { corpusExecutionDirectory } from "../conformance/repository-paths.js";
 import type { AdmissionBehavior, ExecutionVectorFixture } from "../conformance/fixture.js";
@@ -18,10 +19,10 @@ import type { AdmissionBehavior, ExecutionVectorFixture } from "../conformance/f
  * vector.js's output. The existing fixture-driven test doubles are reused
  * completely unmodified: TypeScript's structural typing means a class
  * satisfying the hand-written ContractValidator/SemanticExecutor/
- * ExecutionAuthorityResolver interfaces also satisfies the generated
- * ones, as long as the shapes genuinely match — which is itself a small
- * additional confirmation that the generated port shapes are correct,
- * not just that the kernel body compiles.
+ * ExecutionAuthorityResolver/ExecutionObserver interfaces also satisfies
+ * the generated ones, as long as the shapes genuinely match — which is
+ * itself a small additional confirmation that the generated port shapes
+ * are correct, not just that the kernel body compiles.
  *
  * Lives in test/projection/, not test/conformance/, specifically so
  * `npm test` (which globs dist/test/conformance/ only — see
@@ -47,19 +48,26 @@ for (const file of fixtureFiles) {
       admissionBehaviors.push(fixture.admitOutcome);
     }
 
+    const observer = new InMemoryExecutionObserver();
     const kernel = new ScenarioKernel(
       new FixtureDrivenContractValidator(admissionBehaviors),
       new PassthroughExecutionAuthorityResolver(),
       new FixtureDrivenSemanticExecutor(fixture.executeEventAuthority ?? { outcome: "succeed" }),
-      new DispositionResolver()
+      new DispositionResolver(),
+      observer
     );
 
+    const executionId = `${fixture.fixtureId}.execution`;
     const result = await kernel.execute(fixture.scenario, {
-      executionId: `${fixture.fixtureId}.execution`,
-      rootExecutionId: `${fixture.fixtureId}.execution`,
+      executionId,
+      rootExecutionId: executionId,
       input: fixture.input
     });
 
     assert.equal(result.disposition, expectation.expected.disposition);
+    assert.ok(
+      observer.observations.length > 0,
+      "the generated kernel must emit execution-vector observations just like the hand-written one"
+    );
   });
 }

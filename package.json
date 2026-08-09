@@ -22,6 +22,8 @@
     "observe:projection": "node tools/projection/observes-projection-conformance.js",
     "test:execution-projection": "node tools/projection/observes-execution-vector-projection.js && node --test tools/projection/tests-execution-vector/",
     "observe:execution-projection": "node tools/projection/observes-execution-vector-projection.js",
+    "test:execution-closure": "node tools/conformance/observes-execution-closure.js && node --test tools/conformance/tests-execution-closure/",
+    "observe:execution-closure": "node tools/conformance/observes-execution-closure.js",
     "test:consumer-projection": "node --test tools/consumer-projection/tests/",
     "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js"
   },

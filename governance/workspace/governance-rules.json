@@ -105,6 +105,27 @@
       "description": "Kernel schema mutation requires explicit kernel-version evolution",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K011",
+      "name": "Execution telemetry projection",
+      "description": "Every kernel embodiment (hand-written and its projected counterpart alike) must emit one scenario-execution-observation.v1 per canonical execution-vector step it performs, via an ExecutionObserver port supplied at construction. Telemetry emission is part of the kernel body itself, never something consumer application code adds by hand.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K012",
+      "name": "Observation lineage integrity",
+      "description": "Every scenario-execution-observation.v1 emitted within one scenario execution must share the same executionId, rootExecutionId, parentExecutionId, and scenarioId, and its stepId/sequence must match the admitted scenario-kernel-execution-vector.v1 instance.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K013",
+      "name": "Execution closure",
+      "description": "A scenario execution's observation trace must account for every canonical step up to and including the step where the run stopped, in canonical order, with no duplicated, skipped, or reordered step — evaluated by tools/conformance/validates-execution-closure.js. A trace that fails this check reports EXECUTION_LINEAGE_GAP and is not conforming. Like execution-vector projection conformance (see tools/projection/observes-execution-vector-projection.js), this is currently a separate, evaluable proof plane and is deliberately not wired into the main admission gate (tools/conformance/evaluates-admission.js) — whether it should gate admission is a decision for whoever owns this workspace, not something to default into existence.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

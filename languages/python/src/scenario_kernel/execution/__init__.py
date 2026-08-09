@@ -10,6 +10,7 @@ by explicitly declaring ``class Foo(ContractValidator)``.
 from .contract_validator import ContractAdmissionError, ContractValidator
 from .disposition_resolver import DispositionResolver
 from .execution_authority_resolver import ExecutionAuthority, ExecutionAuthorityResolver
+from .execution_observer import ExecutionObserver, ExecutionStepObservation
 from .semantic_executor import SemanticExecutor
 
 __all__ = [
@@ -17,6 +18,8 @@ __all__ = [
     "ContractValidator",
     "ExecutionAuthority",
     "ExecutionAuthorityResolver",
+    "ExecutionObserver",
+    "ExecutionStepObservation",
     "SemanticExecutor",
     "DispositionResolver",
 ]

@@ -8,6 +8,10 @@ using global::ScenarioKernel.Contracts;
 /// admit-input -> resolve-event-authority -> execute-event-authority ->
 /// admit-outcome -> resolve-disposition.
 /// See kernel/contracts/execution/scenario-kernel-execution-vector.json.
+/// Each step, on completing or on the failure that ends the run early,
+/// emits exactly one scenario-execution-observation.v1 via the injected
+/// IExecutionObserver — see kernel/schemas/scenario-execution-observation.schema.json
+/// and governance rules K011-K013.
 /// </summary>
 public sealed class ScenarioKernel
 {
@@ -15,17 +19,20 @@ public sealed class ScenarioKernel
     private readonly IExecutionAuthorityResolver _authorityResolver;
     private readonly ISemanticExecutor _executor;
     private readonly IDispositionResolver _dispositions;
+    private readonly IExecutionObserver _observer;
 
     public ScenarioKernel(
         IContractValidator contracts,
         IExecutionAuthorityResolver authorityResolver,
         ISemanticExecutor executor,
-        IDispositionResolver dispositions)
+        IDispositionResolver dispositions,
+        IExecutionObserver observer)
     {
         _contracts = contracts;
         _authorityResolver = authorityResolver;
         _executor = executor;
         _dispositions = dispositions;
+        _observer = observer;
     }
 
     public async ValueTask<ScenarioExecution> ExecuteAsync(
@@ -33,11 +40,23 @@ public sealed class ScenarioKernel
         ExecuteOptions options,
         CancellationToken cancellationToken = default)
     {
+        void Observe(string stepId, int sequence, string status) =>
+            _observer.Observe(new ExecutionStepObservation(
+                ExecutionId: options.ExecutionId,
+                RootExecutionId: options.RootExecutionId,
+                ParentExecutionId: options.ParentExecutionId,
+                ScenarioId: scenario.ScenarioId,
+                StepId: stepId,
+                Sequence: sequence,
+                Status: status,
+                ObservedAt: DateTime.UtcNow.ToString("o")));
+
         object? admittedInput;
         try
         {
             // admit-input
             admittedInput = await _contracts.AdmitAsync(scenario.Input.Contract, options.Input, cancellationToken);
+            Observe("admit-input", 0, "observed");
         }
         catch (OperationCanceledException)
         {
@@ -45,6 +64,7 @@ public sealed class ScenarioKernel
         }
         catch (ContractAdmissionException)
         {
+            Observe("admit-input", 0, "admission-rejected");
             return new ScenarioExecution(
                 ExecutionId: options.ExecutionId,
                 ScenarioId: scenario.ScenarioId,
@@ -58,12 +78,14 @@ public sealed class ScenarioKernel
 
         // resolve-event-authority
         var authority = await _authorityResolver.ResolveAsync(scenario.Event, cancellationToken);
+        Observe("resolve-event-authority", 1, "observed");
 
         object? candidateOutcome;
         try
         {
             // execute-event-authority
             candidateOutcome = await _executor.ExecuteAsync(authority, admittedInput, cancellationToken);
+            Observe("execute-event-authority", 2, "observed");
         }
         catch (OperationCanceledException)
         {
@@ -71,6 +93,7 @@ public sealed class ScenarioKernel
         }
         catch (Exception)
         {
+            Observe("execute-event-authority", 2, "execution-failed");
             return new ScenarioExecution(
                 ExecutionId: options.ExecutionId,
                 ScenarioId: scenario.ScenarioId,
@@ -87,6 +110,7 @@ public sealed class ScenarioKernel
         {
             // admit-outcome
             admittedOutcome = await _contracts.AdmitAsync(scenario.Outcome.Contract, candidateOutcome, cancellationToken);
+            Observe("admit-outcome", 3, "observed");
         }
         catch (OperationCanceledException)
         {
@@ -94,6 +118,7 @@ public sealed class ScenarioKernel
         }
         catch (ContractAdmissionException)
         {
+            Observe("admit-outcome", 3, "admission-rejected");
             return new ScenarioExecution(
                 ExecutionId: options.ExecutionId,
                 ScenarioId: scenario.ScenarioId,
@@ -107,6 +132,7 @@ public sealed class ScenarioKernel
 
         // resolve-disposition
         var disposition = _dispositions.Resolve(scenario, admittedOutcome);
+        Observe("resolve-disposition", 4, "observed");
 
         return new ScenarioExecution(
                 ExecutionId: options.ExecutionId,

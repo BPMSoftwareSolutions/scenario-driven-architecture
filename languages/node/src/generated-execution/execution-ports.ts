@@ -48,3 +48,23 @@ export interface SemanticExecutor {
 export interface DispositionResolver {
   resolve(scenario: Scenario, admittedOutcome: unknown): string;
 }
+
+/** Runtime testimony for one canonical execution-vector step — see kernel/schemas/scenario-execution-observation.schema.json. */
+export type ExecutionObservationStatus = "observed" | "admission-rejected" | "execution-failed";
+
+export interface ExecutionStepObservation {
+  observationType: "scenario-execution-observation.v1";
+  executionId: string;
+  rootExecutionId: string;
+  parentExecutionId: string | null;
+  scenarioId: string;
+  stepId: string;
+  sequence: number;
+  status: ExecutionObservationStatus;
+  observedAt: string;
+}
+
+/** Embodies execution testimony for every canonical execution-vector step (governance rules K011-K013). */
+export interface ExecutionObserver {
+  observe(observation: ExecutionStepObservation): void;
+}

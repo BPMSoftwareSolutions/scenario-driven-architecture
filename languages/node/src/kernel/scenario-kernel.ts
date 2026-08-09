@@ -3,7 +3,9 @@ import type {
   ContractValidator,
   ExecutionAuthorityResolver,
   SemanticExecutor,
-  DispositionResolver
+  DispositionResolver,
+  ExecutionObserver,
+  ExecutionObservationStatus
 } from "../execution/index.js";
 import { ContractAdmissionException } from "../execution/index.js";
 
@@ -37,25 +39,51 @@ function isAbortError(error: unknown): boolean {
  * convention Node's own signal-aware APIs use) is explicitly re-thrown
  * rather than mapped to "failed" — cancellation is not a semantic outcome
  * unless the kernel specification says it is.
+ *
+ * Each step, on completing or on the failure that ends the run early,
+ * emits exactly one scenario-execution-observation.v1 via the injected
+ * ExecutionObserver — see kernel/schemas/scenario-execution-observation.schema.json
+ * and governance rules K011-K013. This is execution testimony, not
+ * application logging: the kernel emits it unconditionally, so no consumer
+ * can produce a conforming execution without also producing its telemetry.
+ * An aborted step emits nothing — cancellation isn't a vector outcome, so
+ * there's no step disposition to testify to.
  */
 export class ScenarioKernel {
   constructor(
     private readonly contracts: ContractValidator,
     private readonly authorityResolver: ExecutionAuthorityResolver,
     private readonly executor: SemanticExecutor,
-    private readonly dispositions: DispositionResolver
+    private readonly dispositions: DispositionResolver,
+    private readonly observer: ExecutionObserver
   ) {}
 
   async execute(scenario: Scenario, options: ExecuteOptions): Promise<ScenarioExecution> {
     const { executionId, rootExecutionId, input, parentExecutionId = null, signal } = options;
 
+    const observe = (stepId: string, sequence: number, status: ExecutionObservationStatus): void => {
+      this.observer.observe({
+        observationType: "scenario-execution-observation.v1",
+        executionId,
+        rootExecutionId,
+        parentExecutionId,
+        scenarioId: scenario.scenarioId,
+        stepId,
+        sequence,
+        status,
+        observedAt: new Date().toISOString()
+      });
+    };
+
     let admittedInput: unknown;
     try {
       // admit-input
       admittedInput = await this.contracts.admit(scenario.input.contract, input, signal);
+      observe("admit-input", 0, "observed");
     } catch (error) {
       if (isAbortError(error)) throw error;
       if (error instanceof ContractAdmissionException) {
+        observe("admit-input", 0, "admission-rejected");
         return {
           executionId,
           scenarioId: scenario.scenarioId,
@@ -72,13 +100,16 @@ export class ScenarioKernel {
 
     // resolve-event-authority
     const authority = await this.authorityResolver.resolve(scenario.event, signal);
+    observe("resolve-event-authority", 1, "observed");
 
     let candidateOutcome: unknown;
     try {
       // execute-event-authority
       candidateOutcome = await this.executor.execute(authority, admittedInput, signal);
+      observe("execute-event-authority", 2, "observed");
     } catch (error) {
       if (isAbortError(error)) throw error;
+      observe("execute-event-authority", 2, "execution-failed");
       return {
         executionId,
         scenarioId: scenario.scenarioId,
@@ -95,9 +126,11 @@ export class ScenarioKernel {
     try {
       // admit-outcome
       admittedOutcome = await this.contracts.admit(scenario.outcome.contract, candidateOutcome, signal);
+      observe("admit-outcome", 3, "observed");
     } catch (error) {
       if (isAbortError(error)) throw error;
       if (error instanceof ContractAdmissionException) {
+        observe("admit-outcome", 3, "admission-rejected");
         return {
           executionId,
           scenarioId: scenario.scenarioId,
@@ -114,6 +147,7 @@ export class ScenarioKernel {
 
     // resolve-disposition
     const disposition: Disposition = this.dispositions.resolve(scenario, admittedOutcome);
+    observe("resolve-disposition", 4, "observed");
 
     return {
       executionId,

@@ -27,3 +27,8 @@ artifacts/conformance/behavioral-observations.json
 # every test:projection run, never a durable proof artifact.
 artifacts/projection/projection-observations.json
 artifacts/projection/execution-vector-observations.json
+
+# Execution closure observation cache — same reasoning as
+# behavioral-observations.json above: regenerated fresh at the start of
+# every test:execution-closure run, never a durable proof artifact.
+artifacts/conformance/execution-closure-observations.json

@@ -17,12 +17,21 @@ semantic outcome unless the kernel specification says it is. This is
 the direct analog of C#'s OperationCanceledException passthrough and
 Node's AbortError check, adapted to how asyncio actually signals task
 cancellation.
+
+Each step, on completing or on the failure that ends the run early,
+emits exactly one scenario-execution-observation.v1 via the injected
+ExecutionObserver — see
+kernel/schemas/scenario-execution-observation.schema.json and governance
+rules K011-K013. This is execution testimony, not application logging:
+the kernel emits it unconditionally, so no consumer can produce a
+conforming execution without also producing its telemetry.
 """
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from ..contracts import Scenario, ScenarioExecution
 from ..execution import (
@@ -30,6 +39,8 @@ from ..execution import (
     ContractValidator,
     DispositionResolver,
     ExecutionAuthorityResolver,
+    ExecutionObserver,
+    ExecutionStepObservation,
     SemanticExecutor,
 )
 
@@ -49,18 +60,36 @@ class ScenarioKernel:
         authority_resolver: ExecutionAuthorityResolver,
         executor: SemanticExecutor,
         dispositions: DispositionResolver,
+        observer: ExecutionObserver,
     ) -> None:
         self._contracts = contracts
         self._authority_resolver = authority_resolver
         self._executor = executor
         self._dispositions = dispositions
+        self._observer = observer
 
     async def execute(self, scenario: Scenario, options: ExecuteOptions) -> ScenarioExecution:
+        def observe(step_id: str, sequence: int, status: str) -> None:
+            self._observer.observe(
+                ExecutionStepObservation(
+                    execution_id=options.execution_id,
+                    root_execution_id=options.root_execution_id,
+                    parent_execution_id=options.parent_execution_id,
+                    scenario_id=scenario.scenario_id,
+                    step_id=step_id,
+                    sequence=sequence,
+                    status=status,
+                    observed_at=datetime.now(timezone.utc).isoformat(),
+                )
+            )
+
         try:
             admitted_input = await self._contracts.admit(scenario.input.contract, options.input)
+            observe("admit-input", 0, "observed")
         except asyncio.CancelledError:
             raise
         except ContractAdmissionError:
+            observe("admit-input", 0, "admission-rejected")
             return ScenarioExecution(
                 execution_id=options.execution_id,
                 scenario_id=scenario.scenario_id,
@@ -73,12 +102,15 @@ class ScenarioKernel:
             )
 
         authority = await self._authority_resolver.resolve(scenario.event)
+        observe("resolve-event-authority", 1, "observed")
 
         try:
             candidate_outcome = await self._executor.execute(authority, admitted_input)
+            observe("execute-event-authority", 2, "observed")
         except asyncio.CancelledError:
             raise
         except Exception:
+            observe("execute-event-authority", 2, "execution-failed")
             return ScenarioExecution(
                 execution_id=options.execution_id,
                 scenario_id=scenario.scenario_id,
@@ -92,9 +124,11 @@ class ScenarioKernel:
 
         try:
             admitted_outcome = await self._contracts.admit(scenario.outcome.contract, candidate_outcome)
+            observe("admit-outcome", 3, "observed")
         except asyncio.CancelledError:
             raise
         except ContractAdmissionError:
+            observe("admit-outcome", 3, "admission-rejected")
             return ScenarioExecution(
                 execution_id=options.execution_id,
                 scenario_id=scenario.scenario_id,
@@ -107,6 +141,7 @@ class ScenarioKernel:
             )
 
         disposition = self._dispositions.resolve(scenario, admitted_outcome)
+        observe("resolve-disposition", 4, "observed")
 
         return ScenarioExecution(
             execution_id=options.execution_id,
