@@ -3,3 +3,12 @@ node_modules/
 # .NET build output
 bin/
 obj/
+
+# TypeScript build output
+dist/
+
+# Python build/venv output
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/

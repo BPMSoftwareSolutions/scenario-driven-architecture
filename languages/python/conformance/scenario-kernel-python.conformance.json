@@ -9,8 +9,189 @@
     "implementationId": "scenario-kernel-python"
   },
   "executionVectorReference": "scenario-kernel-execution-vector.v1",
-  "semanticObjects": [],
-  "executionStepEmbodiments": [],
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.Scenario",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "scenarioId", "member": "scenario_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "description", "member": "description" },
+        { "schemaProperty": "gherkin", "member": "gherkin" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" }
+      ]
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.ScenarioInput",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario_input.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "inputId", "member": "input_id" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semantic_type" }
+      ]
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.ScenarioEvent",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario_event.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "eventId", "member": "event_id" },
+        { "schemaProperty": "executionAuthorityId", "member": "execution_authority_id" },
+        { "schemaProperty": "executionAuthorityVersion", "member": "execution_authority_version" },
+        { "schemaProperty": "executionAuthorityDigest", "member": "execution_authority_digest" }
+      ]
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.ScenarioOutcome",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario_outcome.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "outcomeId", "member": "outcome_id" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semantic_type" },
+        { "schemaProperty": "terminal", "member": "terminal" }
+      ]
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.ScenarioTransition",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario_transition.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "transitionId", "member": "transition_id" },
+        { "schemaProperty": "from", "member": "from_" },
+        { "schemaProperty": "to", "member": "to" },
+        { "schemaProperty": "bindingAuthorityId", "member": "binding_authority_id" },
+        { "schemaProperty": "semanticProgress", "member": "semantic_progress" }
+      ]
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.ScenarioExecution",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/scenario_execution.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "executionId", "member": "execution_id" },
+        { "schemaProperty": "scenarioId", "member": "scenario_id" },
+        { "schemaProperty": "rootExecutionId", "member": "root_execution_id" },
+        { "schemaProperty": "parentExecutionId", "member": "parent_execution_id" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" },
+        { "schemaProperty": "disposition", "member": "disposition" }
+      ]
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.Capability",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/capability.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "capabilityId", "member": "capability_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "mode", "member": "mode" },
+        { "schemaProperty": "userStory", "member": "user_story" },
+        { "schemaProperty": "background", "member": "background" },
+        { "schemaProperty": "interfaces", "member": "interfaces" },
+        { "schemaProperty": "scenarios", "member": "scenarios" },
+        { "schemaProperty": "transitions", "member": "transitions" },
+        { "schemaProperty": "rootScenarioId", "member": "root_scenario_id" }
+      ]
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": {
+        "kind": "dataclass",
+        "typeName": "scenario_kernel.contracts.LanguageBinding",
+        "sourceRef": "languages/python/src/scenario_kernel/contracts/language_binding.py"
+      },
+      "memberMappings": [
+        { "schemaProperty": "kernelSpecification", "member": "kernel_specification" },
+        { "schemaProperty": "language", "member": "language" },
+        { "schemaProperty": "implementationId", "member": "implementation_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "status", "member": "status" },
+        { "schemaProperty": "implementationVersion", "member": "implementation_version" },
+        { "schemaProperty": "implementationDigest", "member": "implementation_digest" },
+        { "schemaProperty": "implements", "member": "implements" },
+        { "schemaProperty": "conformanceCorpus", "member": "conformance_corpus" },
+        { "schemaProperty": "projectReferences", "member": "project_references" },
+        { "schemaProperty": "created", "member": "created" }
+      ]
+    }
+  ],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": {
+        "typeName": "scenario_kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py"
+      }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": {
+        "typeName": "scenario_kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py"
+      }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": {
+        "typeName": "scenario_kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py"
+      }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": {
+        "typeName": "scenario_kernel.kernel.ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py"
+      }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": {
+        "typeName": "scenario_kernel.kernel.DispositionResolver",
+        "member": "resolve",
+        "sourceRef": "languages/python/src/scenario_kernel/kernel/disposition_resolver.py"
+      }
+    }
+  ],
   "dataAuthority": [],
   "conformanceCorpus": "scenario-kernel-conformance.v1"
 }

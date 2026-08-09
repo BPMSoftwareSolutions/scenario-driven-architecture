@@ -1,7 +1,11 @@
 // Projected from kernel/schemas/language-binding.schema.json.
+//
+// BindingStatus is intentionally narrow (DECLARED/IMPLEMENTING only) —
+// CONFORMING/ADMITTED are proven facts computed by the conformance
+// harness, never hand-set here. See the schema's own description for why.
 
 export type Language = "csharp" | "node" | "python" | "java";
-export type BindingStatus = "DECLARED" | "IMPLEMENTING" | "CONFORMING" | "ADMITTED";
+export type BindingStatus = "DECLARED" | "IMPLEMENTING";
 
 export interface LanguageBindingProjectReferences {
   contracts?: string;
