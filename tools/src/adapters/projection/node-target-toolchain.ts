@@ -41,6 +41,10 @@ function javaSources(root: string, includeTests: boolean): string[] {
   const files: string[] = [];
   const walk = (directory: string): void => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      // Projection transactions keep the previously admitted tree in a hidden
+      // sibling while the candidate is proved. That backup is rollback state,
+      // not a second Java source root.
+      if (entry.name.startsWith(".")) continue;
       const resolved = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(resolved);
       else if (entry.isFile() && entry.name.endsWith(".java")) files.push(resolved);

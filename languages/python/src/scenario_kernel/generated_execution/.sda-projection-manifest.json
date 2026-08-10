@@ -1,0 +1,51 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "python",
+  "outputDirectory": "src/scenario_kernel/generated_execution",
+  "files": [
+    {
+      "relativePath": "__init__.py",
+      "digest": "sha256:484cc539a81be4a44411d7881fb1ac400fd1f660fb622af33dbf21b66ed76d70",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    },
+    {
+      "relativePath": "disposition_resolver.py",
+      "digest": "sha256:a0f80da3997c2503c9de6ba24577c4e66d5a5f92ebf5c34ec7a10cdc7bd20955",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    },
+    {
+      "relativePath": "execution_ports.py",
+      "digest": "sha256:4ad67bb17ec2022e0b53146d61c72128b752eb469b4af3285e563726ad0ab2e4",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    },
+    {
+      "relativePath": "scenario_kernel_execution.py",
+      "digest": "sha256:818a157888ac8752a421837f0c623ade2026c266789fd06e5a2b1ea0d83b9c15",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    }
+  ]
+}

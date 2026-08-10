@@ -375,6 +375,7 @@ public final class ConformanceSuite {
             new ScenarioOutcome(
                 string(outcome.get("outcomeId")),
                 contract(object(outcome.get("contract"))),
+                null,
                 (String) outcome.get("semanticType"),
                 Boolean.TRUE.equals(outcome.get("terminal"))
             ),
@@ -395,7 +396,7 @@ public final class ConformanceSuite {
             scenarioId,
             new ScenarioInput("input", new ContractReference(inputContract, null, null, null), null),
             new ScenarioEvent("event", authorityId, null, null),
-            new ScenarioOutcome("outcome", new ContractReference(outcomeContract, null, null, null), null, terminal),
+            new ScenarioOutcome("outcome", new ContractReference(outcomeContract, null, null, null), null, null, terminal),
             null,
             null,
             null

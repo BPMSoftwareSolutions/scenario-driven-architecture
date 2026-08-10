@@ -1,0 +1,18 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "java",
+  "outputDirectory": "src/main/java/scenario/kernel/generatedexecution",
+  "files": [
+    {
+      "relativePath": "ScenarioKernelExecution.java",
+      "digest": "sha256:c828de4b2a901db66790110fbc0e5f2bec34ec14701838496ea91f2476d58fcf",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    }
+  ]
+}

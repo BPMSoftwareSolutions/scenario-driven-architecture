@@ -1,0 +1,29 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "csharp",
+  "outputDirectory": "src/ScenarioKernel/Generated",
+  "files": [
+    {
+      "relativePath": "ExecutionPorts.cs",
+      "digest": "sha256:1284ad047ab59e29da4d2728ea57ba8314dce353d72a1aec299b62d305d37eb6",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    },
+    {
+      "relativePath": "ScenarioKernel.cs",
+      "digest": "sha256:ba34e0c9d0a520b0edf361ba6128b56855402d427f4f6c45a2d28b3d73024426",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    }
+  ]
+}
