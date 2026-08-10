@@ -55,6 +55,7 @@ export interface OrchestrationEvent {
 export interface PhysicalExecutionPolicy {
   readonly maximumAttempts: number;
   readonly claimLeaseMilliseconds?: number;
+  readonly claimHeartbeatMilliseconds?: number;
   readonly retryDelayMilliseconds?: number;
 }
 

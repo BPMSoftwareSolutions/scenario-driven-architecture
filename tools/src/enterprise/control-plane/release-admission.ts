@@ -12,6 +12,14 @@ export interface GateEvidence {
   readonly digest: string;
 }
 
+export interface GateEvidenceTrustPolicy {
+  verify(evidence: GateEvidence, context: {
+    readonly environment: string;
+    readonly bundleDigest: string;
+    readonly decidedAt: string;
+  }): boolean;
+}
+
 export interface ReleaseAdmission {
   readonly admissionType: "sda-release-admission.v1";
   readonly environment: string;
@@ -29,8 +37,12 @@ export function evaluateReleaseAdmission(options: {
   readonly requiredGates: readonly string[];
   readonly gateEvidence: readonly GateEvidence[];
   readonly maximumEvidenceAgeMilliseconds: number;
+  readonly evidenceTrustPolicy: GateEvidenceTrustPolicy;
   readonly clock: ClockPort;
 }): ReleaseAdmission {
+  if (options.requiredGates.length === 0) {
+    throw new Error("A release policy must require at least one gate.");
+  }
   if (new Set(options.requiredGates).size !== options.requiredGates.length) {
     throw new Error("Required release gates must be unique.");
   }
@@ -50,9 +62,19 @@ export function evaluateReleaseAdmission(options: {
       return false;
     }
     const observedAtMilliseconds = Date.parse(evidence.observedAt);
-    return Number.isFinite(observedAtMilliseconds) &&
+    const fresh = Number.isFinite(observedAtMilliseconds) &&
       observedAtMilliseconds <= decidedAtMilliseconds &&
       decidedAtMilliseconds - observedAtMilliseconds <= options.maximumEvidenceAgeMilliseconds;
+    if (!fresh) return false;
+    try {
+      return options.evidenceTrustPolicy.verify(evidence, {
+        environment: options.environment,
+        bundleDigest: options.bundleDigest,
+        decidedAt
+      });
+    } catch {
+      return false;
+    }
   });
   return {
     admissionType: "sda-release-admission.v1",

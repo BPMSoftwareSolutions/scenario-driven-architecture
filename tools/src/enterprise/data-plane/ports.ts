@@ -1,6 +1,5 @@
 import type { CapabilityBundle } from "../control-plane/capability-bundle.js";
 import type { ConditionEvidence } from "../../model/semantic-model.js";
-import type { ResponsibilityProvider } from "../../ports/capability-ports.js";
 import type {
   ClaimedExecution,
   ExecutionRecord,
@@ -27,6 +26,12 @@ export interface ExecutionRepository {
   deny(request: ExecutionRequest, deniedEvent: OrchestrationEventInput, reasonCode: string): ExecutionRecord;
   appendTestimony(executionId: string, event: OrchestrationEventInput): void;
   claimNext(options: { readonly claimedAt: string; readonly leaseExpiresAt: string }): ClaimedExecution | null;
+  renewClaim(options: {
+    readonly executionId: string;
+    readonly fencingToken: string;
+    readonly renewedAt: string;
+    readonly leaseExpiresAt: string;
+  }): { readonly leaseExpiresAt: string };
   commit(options: {
     readonly executionId: string;
     readonly expectedVersion: number;
@@ -40,10 +45,22 @@ export interface ExecutionRepository {
   events(executionId: string): readonly OrchestrationEvent[];
 }
 
-export interface EnterpriseResponsibilityProvider extends ResponsibilityProvider<unknown, unknown> {
+export interface EnterpriseExecutionContext {
+  readonly executionId: string;
+  readonly rootExecutionId: string;
+  readonly attempt: number;
+  readonly idempotencyKey: string;
+  readonly bundleDigest: string;
+  readonly fencingToken: string;
+  readonly signal?: AbortSignal;
+}
+
+export interface EnterpriseResponsibilityProvider {
   readonly providerId: string;
+  readonly responsibilityId: string;
   readonly implementationRef: string;
   readonly requires: readonly string[];
+  execute(input: unknown, context: EnterpriseExecutionContext): Promise<unknown>;
 }
 
 export interface EnterpriseObservationEvaluator {

@@ -258,4 +258,105 @@ public sealed class AdapterConformanceTests
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
     }
+
+        [Fact]
+        public async Task Admitted_consumer_platform_exposes_in_process_sdk_execution_and_query_surfaces()
+        {
+                var root = Path.Combine(Path.GetTempPath(), $"sda-consumer-sdk-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(root);
+                try
+                {
+                        var authorityDir = Path.Combine(root, "authority", "query");
+                        var fixturesDir = Path.Combine(root, "authority", "fixtures");
+                        Directory.CreateDirectory(authorityDir);
+                        Directory.CreateDirectory(fixturesDir);
+
+                        File.WriteAllText(Path.Combine(root, "authority", "application-binding.csharp.json"), """
+                        {
+                            "bindingType": "projected-consumer-application-binding.v1",
+                            "capability": "capability.json",
+                            "query": "query/conformance-query.csharp.json",
+                            "fixtures": "fixtures/fixtures.json",
+                            "mechanicalSterility": "projection-conformance.json"
+                        }
+                        """);
+                        File.WriteAllText(Path.Combine(root, "authority", "capability.json"), """
+                        {
+                            "capabilityId": "sdk-test-capability",
+                            "rootScenarioId": "scenario-a"
+                        }
+                        """);
+                        File.WriteAllText(Path.Combine(root, "authority", "query", "conformance-query.csharp.json"), """
+                        {
+                            "authorityGraph": {
+                                "rootScenarioId": "scenario-a",
+                                "scenarios": [
+                                    {
+                                        "scenarioId": "scenario-a",
+                                        "input": { "inputId": "input-a", "contract": { "contractId": "input-a-contract.v1" } },
+                                        "event": { "eventId": "event-a", "executionAuthorityId": "event-a-authority.v1" },
+                                        "outcome": { "outcomeId": "outcome-a", "contract": { "contractId": "outcome-a-contract.v1" }, "terminal": true }
+                                    }
+                                ],
+                                "transitions": [],
+                                "executionAuthorities": [
+                                    {
+                                        "id": "event-a-authority.v1",
+                                        "operations": [
+                                            { "kind": "invoke-port", "portId": "generic-port-a" }
+                                        ]
+                                    }
+                                ],
+                                "interfaceAuthority": {
+                                    "interfaceAuthorityType": "consumer-interface-authority.v1",
+                                    "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+                                    "interfaces": [
+                                        { "interfaceId": "sdk-interface", "kind": "sdk", "rootScenarioId": "scenario-a", "platformCapabilityId": "sda-csharp-sdk.v1" }
+                                    ],
+                                    "portBindings": [
+                                        {
+                                            "portId": "generic-port-a",
+                                            "platformCapabilityId": "sda-declarative-value-port.v1",
+                                            "configuration": { "outcome": { "value": "sdk-outcome" } }
+                                        }
+                                    ],
+                                    "projectionBindings": []
+                                },
+                                "contractAuthorities": null
+                            },
+                            "mechanicResolution": { "disposition": "RESOLVED" },
+                            "executableOrigin": { "disposition": "PROJECTED_ONLY" },
+                            "inspectableQueryCatalog": {
+                                "queries": [
+                                    {
+                                        "queryId": "outcome-value",
+                                        "status": "IMPLEMENTED",
+                                        "expression": { "op": "path", "from": "input", "path": "profile.value" }
+                                    }
+                                ]
+                            }
+                        }
+                        """);
+                        File.WriteAllText(Path.Combine(root, "authority", "fixtures", "fixtures.json"), """
+                        {
+                            "fixtures": []
+                        }
+                        """);
+
+                        var bindingPath = Path.Combine(root, "authority", "application-binding.csharp.json");
+                        var execution = await AdmittedConsumerPlatform.ExecuteAsync(bindingPath, JsonNode.Parse("""{"seed":"value"}""")!);
+                        Assert.Equal("completed", execution.Disposition);
+                        Assert.Equal("\"sdk-outcome\"", execution.Outcome?["value"]?.ToJsonString());
+
+                        var query = await AdmittedConsumerPlatform.QueryAsync(
+                                bindingPath,
+                                execution.Outcome?.DeepClone() ?? new JsonObject(),
+                                "outcome-value");
+                        Assert.Equal("\"sdk-outcome\"", query?.ToJsonString());
+                }
+                finally
+                {
+                        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+                }
+        }
 }

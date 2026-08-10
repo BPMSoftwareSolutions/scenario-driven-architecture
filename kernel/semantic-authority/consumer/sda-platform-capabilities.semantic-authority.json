@@ -218,6 +218,16 @@
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
     {
+      "capabilityId": "sda-csharp-sdk.v1",
+      "kind": "interface-delivery",
+      "status": "ADMITTED",
+      "projectionTarget": "csharp",
+      "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
+      "providesMechanics": ["sdk-delivery", "declared-query-evaluation", "json-reading", "json-serialization"],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
+      "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+    },
+    {
       "capabilityId": "sda-schema-contract-admission.v1",
       "kind": "contract-validator",
       "status": "ADMITTED",

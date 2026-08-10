@@ -20,7 +20,7 @@ public static class AdmittedConsumerPlatform
         string[] arguments,
         CancellationToken cancellationToken = default)
     {
-        var application = LoadApplication(Path.Combine(AppContext.BaseDirectory, bindingRelativePath));
+        var application = LoadApplication(ResolveBindingPath(bindingRelativePath));
         if (arguments.Length > 0 && string.Equals(arguments[0], "--test", StringComparison.Ordinal))
         {
             var proof = await ProveFixturesAsync(application, cancellationToken);
@@ -31,10 +31,53 @@ public static class AdmittedConsumerPlatform
         if (arguments.Length != 1)
             throw new InvalidOperationException("Expected one JSON-encoded canonical input argument or --test.");
         var input = JsonNode.Parse(arguments[0]) ?? throw new InvalidOperationException("Canonical input is empty.");
-        var result = await ExecuteAsync(application, input, cancellationToken);
-        Console.WriteLine(result.ToJsonString());
+        var result = await ExecuteApplicationAsync(application, input, cancellationToken);
+        Console.WriteLine(result.ToJsonObject().ToJsonString());
         return 0;
     }
+
+    public static async Task<ConsumerExecutionResult> ExecuteAsync(
+        string bindingPath,
+        JsonNode input,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var application = LoadApplication(ResolveBindingPath(bindingPath));
+        return await ExecuteApplicationAsync(application, input, cancellationToken);
+    }
+
+    public static ValueTask<JsonNode?> QueryAsync(
+        string bindingPath,
+        JsonNode profile,
+        string queryId,
+        JsonObject? parameters = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var application = LoadApplication(ResolveBindingPath(bindingPath));
+        var catalog = application.Query["inspectableQueryCatalog"] as JsonObject
+            ?? throw new InvalidOperationException("MISSING_SDA_PLATFORM_CAPABILITY: inspectable query catalog is absent.");
+        var definition = catalog["queries"]?.AsArray()
+            .Select(node => node as JsonObject)
+            .SingleOrDefault(node => node?["queryId"]?.GetValue<string>() == queryId);
+        if (definition is null)
+            throw new InvalidOperationException($"UNKNOWN_QUERY: '{queryId}' is not declared in this catalog.");
+        if (!string.Equals(definition["status"]?.GetValue<string>(), "IMPLEMENTED", StringComparison.Ordinal) ||
+            definition["expression"] is not JsonObject expression)
+        {
+            throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: query '{queryId}' is declared but not implemented.");
+        }
+
+        var scope = new JsonObject
+        {
+            ["profile"] = profile.DeepClone(),
+            ["params"] = (parameters ?? new JsonObject()).DeepClone()
+        };
+        return ValueTask.FromResult(new SemanticTransformationEngine().Transform(expression, scope, scope));
+    }
+
+    private static string ResolveBindingPath(string bindingPath) =>
+        Path.IsPathRooted(bindingPath) ? bindingPath : Path.Combine(AppContext.BaseDirectory, bindingPath);
 
     private static ConsumerApplication LoadApplication(string bindingPath)
     {
@@ -52,7 +95,7 @@ public static class AdmittedConsumerPlatform
         JsonNode.Parse(File.ReadAllText(path)) as JsonObject
         ?? throw new InvalidOperationException($"Authority document '{path}' is not an object.");
 
-    private static async Task<JsonObject> ExecuteAsync(
+    private static async Task<ConsumerExecutionResult> ExecuteApplicationAsync(
         ConsumerApplication application,
         JsonNode input,
         CancellationToken cancellationToken)
@@ -213,17 +256,16 @@ public static class AdmittedConsumerPlatform
             Terminal: node["outcome"]!["terminal"]?.GetValue<bool>() ?? false),
         node["name"]?.GetValue<string>());
 
-    private static JsonObject Result(
+    private static ConsumerExecutionResult Result(
         string disposition,
         JsonNode? outcome,
         JsonArray executions,
-        IReadOnlyList<ExecutionStepObservation> observations) => new()
-    {
-        ["disposition"] = disposition,
-        ["outcome"] = outcome?.DeepClone(),
-        ["executions"] = executions,
-        ["observations"] = new JsonArray(observations.Select(observation => JsonSerializer.SerializeToNode(observation)).ToArray())
-    };
+        IReadOnlyList<ExecutionStepObservation> observations) =>
+        new(
+            disposition,
+            outcome?.DeepClone(),
+            new JsonArray(executions.Select(node => node?.DeepClone()).ToArray()),
+            new JsonArray(observations.Select(observation => JsonSerializer.SerializeToNode(observation)).ToArray()));
 
     private static JsonNode? ToNode(object? value) => value switch
     {
@@ -242,9 +284,9 @@ public static class AdmittedConsumerPlatform
         foreach (var fixtureNode in application.Fixtures["fixtures"]!.AsArray())
         {
             var fixture = fixtureNode!.AsObject();
-            var result = await ExecuteAsync(application, fixture["input"]!.DeepClone(), cancellationToken);
+            var result = await ExecuteApplicationAsync(application, fixture["input"]!.DeepClone(), cancellationToken);
             var expected = fixture["expected"]!.AsObject();
-            var findings = EvaluateFixture(result, expected);
+            var findings = EvaluateFixture(result.ToJsonObject(), expected);
             if (findings.Count > 0) admitted = false;
             results.Add(new JsonObject
             {
@@ -352,4 +394,19 @@ public static class AdmittedConsumerPlatform
             throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'");
         }
     }
+}
+
+public sealed record ConsumerExecutionResult(
+    string Disposition,
+    JsonNode? Outcome,
+    JsonArray Executions,
+    JsonArray Observations)
+{
+    public JsonObject ToJsonObject() => new()
+    {
+        ["disposition"] = Disposition,
+        ["outcome"] = Outcome?.DeepClone(),
+        ["executions"] = new JsonArray(Executions.Select(node => node?.DeepClone()).ToArray()),
+        ["observations"] = new JsonArray(Observations.Select(node => node?.DeepClone()).ToArray())
+    };
 }

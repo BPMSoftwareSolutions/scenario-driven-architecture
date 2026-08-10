@@ -12,7 +12,7 @@ test("C# projects and executes unchanged generic consumer authority", { timeout:
   const availability = spawnSync("dotnet", ["--version"], { cwd: REPO_ROOT, encoding: "utf8" });
   if (availability.error || availability.status !== 0) return t.skip("required dotnet toolchain is not available");
   const projection = await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
-  const project = path.join(WORKSPACE_ROOT, "projected", "csharp", "ProjectedConsumer.generated.csproj");
+  const project = path.join(WORKSPACE_ROOT, "projected", "csharp", "ProjectedConsumerCli.generated.csproj");
   assert.equal(projection.mechanicResolutions.csharp.disposition, "RESOLVED");
   assert.ok(fs.existsSync(project));
   const execution = spawnSync("dotnet", ["run", "--project", project, "--", "--test"], { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 });

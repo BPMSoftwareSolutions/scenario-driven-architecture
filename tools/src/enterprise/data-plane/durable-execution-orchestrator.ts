@@ -1,7 +1,7 @@
 import type { ObligationDisposition, ScenarioV2 } from "../../model/semantic-model.js";
 import type { ToolCapabilityHost } from "../../host/tool-capability-host.js";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
-import type { ObligationEvaluator } from "../../ports/capability-ports.js";
+import type { ObligationEvaluator, ResponsibilityProvider } from "../../ports/capability-ports.js";
 import type { CapabilityBundle } from "../control-plane/capability-bundle.js";
 import type {
   ClaimedExecution,
@@ -35,7 +35,22 @@ export class DurableExecutionOrchestrator {
     private readonly host: ToolCapabilityHost,
     private readonly executionPolicy: PhysicalExecutionPolicy,
     private readonly clock: ClockPort
-  ) {}
+  ) {
+    const leaseMilliseconds = executionPolicy.claimLeaseMilliseconds ?? 60_000;
+    const heartbeatMilliseconds = executionPolicy.claimHeartbeatMilliseconds ??
+      Math.max(1, Math.floor(leaseMilliseconds / 3));
+    if (!Number.isSafeInteger(executionPolicy.maximumAttempts) || executionPolicy.maximumAttempts < 1) {
+      throw new Error("maximumAttempts must be a positive safe integer.");
+    }
+    if (!Number.isSafeInteger(leaseMilliseconds) || leaseMilliseconds < 2) {
+      throw new Error("claimLeaseMilliseconds must be a safe integer of at least 2.");
+    }
+    if (!Number.isSafeInteger(heartbeatMilliseconds) ||
+        heartbeatMilliseconds < 1 ||
+        heartbeatMilliseconds >= leaseMilliseconds) {
+      throw new Error("claimHeartbeatMilliseconds must be positive and shorter than the claim lease.");
+    }
+  }
 
   private event(options: {
     readonly request: ExecutionRequest;
@@ -109,6 +124,9 @@ export class DurableExecutionOrchestrator {
     if (!claim) return null;
 
     const request = claim.record.request;
+    if (claim.record.attempt >= this.executionPolicy.maximumAttempts) {
+      return this.quarantineExhaustedClaim(claim);
+    }
     const attemptRecord: ExecutionRecord = {
       ...claim.record,
       status: "RUNNING",
@@ -164,47 +182,61 @@ export class DurableExecutionOrchestrator {
       ]
     });
 
+    const controller = new AbortController();
+    const boundProvider: ResponsibilityProvider<unknown, unknown> = {
+      responsibilityId: provider.responsibilityId,
+      execute: (input, signal) => provider.execute(input, {
+        executionId: `${request.executionId}.attempt-${running.attempt}`,
+        rootExecutionId: request.executionId,
+        attempt: running.attempt,
+        idempotencyKey: request.idempotencyKey,
+        bundleDigest: request.bundleDigest,
+        fencingToken: claim.fencingToken,
+        ...(signal ? { signal } : {})
+      })
+    };
+    const heartbeatMilliseconds = this.executionPolicy.claimHeartbeatMilliseconds ??
+      Math.max(1, Math.floor(leaseMilliseconds / 3));
+    const heartbeatState: { failure: Error | null } = { failure: null };
+    let activeLeaseExpiresAt = claim.leaseExpiresAt;
+    const renewLease = (): void => {
+      const renewedAt = this.clock.now();
+      const leaseExpiresAt = new Date(Date.parse(renewedAt) + leaseMilliseconds).toISOString();
+      if (leaseExpiresAt <= activeLeaseExpiresAt) return;
+      const renewed = this.executions.renewClaim({
+        executionId: request.executionId,
+        fencingToken: claim.fencingToken,
+        renewedAt,
+        leaseExpiresAt
+      });
+      activeLeaseExpiresAt = renewed.leaseExpiresAt;
+    };
+    const heartbeat = setInterval(() => {
+      if (heartbeatState.failure) return;
+      try {
+        renewLease();
+      } catch (error) {
+        heartbeatState.failure = error instanceof Error ? error : new Error(String(error));
+        controller.abort(heartbeatState.failure);
+      }
+    }, heartbeatMilliseconds);
+    heartbeat.unref();
+
+    let closure;
     try {
-      const closure = await this.host.executeScenario({
+      closure = await this.host.executeScenario({
         scenario,
         input: request.input,
-        provider,
+        provider: boundProvider,
         obligation: plan.obligation,
         executionId: `${request.executionId}.attempt-${running.attempt}`,
-        rootExecutionId: request.executionId
+        rootExecutionId: request.executionId,
+        signal: controller.signal
       });
-      if ((closure.kernelDisposition === "completed" || closure.kernelDisposition === "terminated") &&
-          closure.obligationDisposition.kind === "SATISFIED") {
-        return this.executions.commit({
-          executionId: request.executionId,
-          expectedVersion: running.version,
-          committedAt: this.clock.now(),
-          fencingToken: claim.fencingToken,
-          releaseClaim: true,
-          next: this.withoutVersion({
-            ...running,
-            status: "COMPLETED",
-            providerId: provider.providerId,
-            evaluatorIds: plan.evaluatorIds,
-            closure
-          }),
-          events: [this.event({
-            request,
-            kind: "ATTEMPT_COMPLETED",
-            attempt: running.attempt,
-            providerId: provider.providerId,
-            evaluatorIds: plan.evaluatorIds
-          })]
-        });
-      }
-      return this.failOrRetry(
-        { ...claim, record: running },
-        { ...running, closure },
-        provider.providerId,
-        plan.evaluatorIds,
-        closure.kernelDisposition === "failed" ? "scenario-execution-failed" : "obligation-not-satisfied"
-      );
     } catch (error) {
+      clearInterval(heartbeat);
+      if (heartbeatState.failure) throw heartbeatState.failure;
+      renewLease();
       return this.failOrRetry(
         { ...claim, record: running },
         running,
@@ -214,6 +246,41 @@ export class DurableExecutionOrchestrator {
         error instanceof Error ? error.message : String(error)
       );
     }
+    clearInterval(heartbeat);
+    if (heartbeatState.failure) throw heartbeatState.failure;
+    renewLease();
+
+    if ((closure.kernelDisposition === "completed" || closure.kernelDisposition === "terminated") &&
+        closure.obligationDisposition.kind === "SATISFIED") {
+      return this.executions.commit({
+        executionId: request.executionId,
+        expectedVersion: running.version,
+        committedAt: this.clock.now(),
+        fencingToken: claim.fencingToken,
+        releaseClaim: true,
+        next: this.withoutVersion({
+          ...running,
+          status: "COMPLETED",
+          providerId: provider.providerId,
+          evaluatorIds: plan.evaluatorIds,
+          closure
+        }),
+        events: [this.event({
+          request,
+          kind: "ATTEMPT_COMPLETED",
+          attempt: running.attempt,
+          providerId: provider.providerId,
+          evaluatorIds: plan.evaluatorIds
+        })]
+      });
+    }
+    return this.failOrRetry(
+      { ...claim, record: running },
+      { ...running, closure },
+      provider.providerId,
+      plan.evaluatorIds,
+      closure.kernelDisposition === "failed" ? "scenario-execution-failed" : "obligation-not-satisfied"
+    );
   }
 
   private resolveProvider(
@@ -294,8 +361,16 @@ export class DurableExecutionOrchestrator {
         obligation: {
           obligationId: scenario.outcome.obligation.obligationId,
           evaluate: (evidence): ObligationDisposition => {
-            const results = evaluators.map(({ conditionId, evaluator, configurationRef }) =>
-              evaluator.evaluateCondition(conditionId, evidence, configurationRef));
+            const results = evaluators.map(({ conditionId, evaluator, configurationRef }) => {
+              const result = evaluator.evaluateCondition(conditionId, evidence, configurationRef);
+              return result.conditionId === conditionId
+                ? result
+                : {
+                    conditionId,
+                    disposition: "NOT_OBSERVABLE" as const,
+                    detail: `Evaluator '${evaluator.evaluatorId}' returned condition '${result.conditionId}' for bound condition '${conditionId}'.`
+                  };
+            });
             if (results.some((result) => result.disposition === "NOT_SATISFIED")) {
               return { kind: "NOT_SATISFIED", conditionEvidence: results };
             }
@@ -360,6 +435,31 @@ export class DurableExecutionOrchestrator {
           reasonCode: retry ? reasonCode : "attempts-exhausted"
         })
       ]
+    });
+  }
+
+  private quarantineExhaustedClaim(claim: ClaimedExecution): ExecutionRecord {
+    const request = claim.record.request;
+    const reasonCode = "attempt-limit-reached-before-dispatch";
+    return this.executions.commit({
+      executionId: request.executionId,
+      expectedVersion: claim.record.version,
+      committedAt: this.clock.now(),
+      fencingToken: claim.fencingToken,
+      releaseClaim: true,
+      next: this.withoutVersion({
+        ...claim.record,
+        status: "QUARANTINED",
+        reasonCode
+      }),
+      events: [this.event({
+        request,
+        kind: "QUARANTINED",
+        attempt: claim.record.attempt,
+        ...(claim.record.providerId ? { providerId: claim.record.providerId } : {}),
+        ...(claim.record.evaluatorIds ? { evaluatorIds: claim.record.evaluatorIds } : {}),
+        reasonCode
+      })]
     });
   }
 

@@ -466,6 +466,21 @@
         "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
       },
       {
+        "capabilityId": "sda-csharp-sdk.v1",
+        "kind": "interface-delivery",
+        "status": "ADMITTED",
+        "projectionTarget": "csharp",
+        "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
+        "providesMechanics": [
+          "sdk-delivery",
+          "declared-query-evaluation",
+          "json-reading",
+          "json-serialization"
+        ],
+        "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
+        "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
+      },
+      {
         "capabilityId": "sda-schema-contract-admission.v1",
         "kind": "contract-validator",
         "status": "ADMITTED",
@@ -635,246 +650,6 @@
         ],
         "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AtomicFilesystemArtifactStore.cs",
         "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
-      },
-      {
-        "capabilityId": "sda-python-admitted-consumer-platform.v1",
-        "kind": "consumer-runtime",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.platform.consumer",
-        "providesMechanics": [
-          "scenario-orchestration",
-          "contract-document-reading",
-          "canonicalization",
-          "schema-admission",
-          "authority-resolution",
-          "semantic-execution",
-          "telemetry-observation",
-          "scenario-invocation",
-          "transition-binding-projection",
-          "interface-delivery",
-          "runtime-projection",
-          "artifact-result-delivery",
-          "authority-driven-transformation",
-          "durable-artifact-materialization"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-json-cli.v1",
-        "kind": "interface-delivery",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.platform.consumer",
-        "providesMechanics": [
-          "cli-delivery",
-          "json-reading",
-          "json-serialization"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-fixture-contract-validator.v1",
-        "kind": "contract-validator",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.PredicateContractValidator",
-        "providesMechanics": [
-          "contract-validation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-schema-contract-admission.v1",
-        "kind": "contract-validator",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.JsonSchemaContractValidator",
-        "providesMechanics": [
-          "contract-validation",
-          "schema-admission"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-declarative-value-port.v1",
-        "kind": "event-port",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.platform.consumer",
-        "providesMechanics": [
-          "event-port-invocation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-authority-transformation-port.v1",
-        "kind": "event-port",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-        "providesMechanics": [
-          "event-port-invocation",
-          "authority-driven-transformation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-declarative-state-projection.v1",
-        "kind": "state-projection",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.platform.consumer",
-        "providesMechanics": [
-          "state-projection"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-authority-state-projection.v1",
-        "kind": "state-projection",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-        "providesMechanics": [
-          "state-projection",
-          "transition-binding-projection"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
-      },
-      {
-        "capabilityId": "sda-python-consumer-runtime.v1",
-        "kind": "consumer-runtime",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.kernel.ScenarioKernel",
-        "providesMechanics": [
-          "scenario-orchestration",
-          "scenario-invocation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py",
-        "conformanceRef": "languages/python/tests/conformance/test_execution_vector.py"
-      },
-      {
-        "capabilityId": "sda-python-predicate-contract-validator.v1",
-        "kind": "contract-validator",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.PredicateContractValidator",
-        "providesMechanics": [
-          "contract-validation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-json-document-mechanics.v1",
-        "kind": "representation",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.JsonDocumentMechanics",
-        "providesMechanics": [
-          "contract-document-reading",
-          "canonicalization",
-          "artifact-result-delivery"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-json-schema-contract-validator.v1",
-        "kind": "contract-validator",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.JsonSchemaContractValidator",
-        "providesMechanics": [
-          "schema-admission"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-declarative-consumer-mechanics.v1",
-        "kind": "consumer-runtime",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.DeclarativeConsumerMechanics",
-        "providesMechanics": [
-          "transition-binding-projection",
-          "interface-delivery",
-          "runtime-projection",
-          "artifact-result-delivery"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-semantic-transformation.v1",
-        "kind": "event-port",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-        "providesMechanics": [
-          "authority-driven-transformation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-filesystem-artifact-store.v1",
-        "kind": "event-port",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.AtomicFilesystemArtifactStore",
-        "providesMechanics": [
-          "durable-artifact-materialization"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-in-memory-authority-resolver.v1",
-        "kind": "authority-resolver",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.InMemoryExecutionAuthorityResolver",
-        "providesMechanics": [
-          "authority-resolution"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-in-memory-semantic-executor.v1",
-        "kind": "semantic-executor",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.InMemorySemanticExecutor",
-        "providesMechanics": [
-          "semantic-execution"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
-      },
-      {
-        "capabilityId": "sda-python-in-memory-execution-observer.v1",
-        "kind": "execution-observer",
-        "status": "ADMITTED",
-        "projectionTarget": "python",
-        "provider": "scenario_kernel.adapters.InMemoryExecutionObserver",
-        "providesMechanics": [
-          "telemetry-observation"
-        ],
-        "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-        "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
       }
     ]
   },
@@ -1240,7 +1015,13 @@
   },
   "executableOrigin": {
     "originType": "consumer-executable-origin.v1",
-    "disposition": "PROJECTED_ONLY",
-    "unauthorizedFiles": []
+    "disposition": "REJECTED",
+    "unauthorizedFiles": [
+      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/capability-runtime.generated.mjs",
+      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/capability.projected.test.mjs",
+      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/conformance-query.generated.mjs",
+      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/generic-cli.generated.mjs",
+      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/python/consumer.generated.py"
+    ]
   }
 }

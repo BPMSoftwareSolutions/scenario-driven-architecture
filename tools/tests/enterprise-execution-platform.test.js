@@ -124,7 +124,12 @@ function bundleInput(digest, overrides = {}) {
   };
 }
 
-async function executionHarness(bundle, registry, maximumAttempts = 1) {
+async function executionHarness(
+  bundle,
+  registry,
+  executionPolicy = { maximumAttempts: 1 },
+  suppliedClock = null
+) {
   const {
     InMemoryBundleRegistry,
     InMemoryExecutionRepository,
@@ -145,7 +150,9 @@ async function executionHarness(bundle, registry, maximumAttempts = 1) {
   const observer = new InMemoryExecutionObserver();
   const host = new ToolCapabilityHost(new NodeScenarioKernelRunner(REPO_ROOT), contracts, observer);
   let tick = 0;
-  const clock = { now: () => new Date(Date.parse("2026-08-09T00:00:00.000Z") + tick++).toISOString() };
+  const clock = suppliedClock ?? {
+    now: () => new Date(Date.parse("2026-08-09T00:00:00.000Z") + tick++).toISOString()
+  };
   return {
     executions,
     observer,
@@ -155,7 +162,7 @@ async function executionHarness(bundle, registry, maximumAttempts = 1) {
       registry,
       new AllowAllInvocationPolicy(),
       host,
-      { maximumAttempts },
+      executionPolicy,
       clock
     )
   };
@@ -245,12 +252,22 @@ test("environment release admission composes named gates without overloading ker
     evidenceRef: `evidence/${gate.toLowerCase()}.json`,
     digest: `sha256:${String(index + 3).repeat(64)}`
   }));
+  const evidenceTrustPolicy = {
+    verify: (item, context) =>
+      item.issuer === "test-release-authority" &&
+      item.evidenceType === "sda-gate-evidence" &&
+      item.evidenceVersion === "1.0.0" &&
+      item.evidenceRef.startsWith("evidence/") &&
+      /^sha256:[0-9a-f]{64}$/.test(item.digest) &&
+      item.subjectDigest === context.bundleDigest
+  };
   const admitted = evaluateReleaseAdmission({
     environment: "test",
     bundleDigest,
     requiredGates: gates,
     gateEvidence: evidence,
     maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(admitted.disposition, "RELEASE_ADMITTED");
@@ -262,6 +279,7 @@ test("environment release admission composes named gates without overloading ker
     requiredGates: [...gates, "DR_ACCEPTED:us-east+us-west"],
     gateEvidence: evidence,
     maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(blocked.disposition, "RELEASE_BLOCKED");
@@ -272,6 +290,7 @@ test("environment release admission composes named gates without overloading ker
     requiredGates: gates,
     gateEvidence: evidence,
     maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(wrongSubject.disposition, "RELEASE_BLOCKED");
@@ -282,6 +301,7 @@ test("environment release admission composes named gates without overloading ker
     requiredGates: gates,
     gateEvidence: evidence,
     maximumEvidenceAgeMilliseconds: 30_000,
+    evidenceTrustPolicy,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(stale.disposition, "RELEASE_BLOCKED");
@@ -291,8 +311,29 @@ test("environment release admission composes named gates without overloading ker
     requiredGates: gates,
     gateEvidence: [...evidence, evidence[0]],
     maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   }), /duplicate gate identities/);
+  assert.throws(() => evaluateReleaseAdmission({
+    environment: "test",
+    bundleDigest,
+    requiredGates: [],
+    gateEvidence: [],
+    maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
+    clock: { now: () => "2026-08-09T00:00:00.000Z" }
+  }), /at least one gate/);
+
+  const untrusted = evaluateReleaseAdmission({
+    environment: "test",
+    bundleDigest,
+    requiredGates: gates,
+    gateEvidence: evidence.map((item) => ({ ...item, issuer: "self-asserted-authority" })),
+    maximumEvidenceAgeMilliseconds: 120_000,
+    evidenceTrustPolicy,
+    clock: { now: () => "2026-08-09T00:00:00.000Z" }
+  });
+  assert.equal(untrusted.disposition, "RELEASE_BLOCKED");
 });
 
 test("the outer runtime deduplicates, retries, and preserves tenant/bundle lineage around the five-step kernel", async () => {
@@ -529,6 +570,95 @@ test("changing only observation bindings changes evaluation behavior and testimo
   );
 });
 
+test("an evaluator cannot satisfy a condition other than the one bound by the bundle", async () => {
+  const { compileCapabilityBundle, InMemoryProviderRegistry } = await platform();
+  const bundle = compileCapabilityBundle(bundleInput(`sha256:${"7".repeat(64)}`));
+  const registry = new InMemoryProviderRegistry();
+  registeredReferenceProvider(registry);
+  registry.registerEvaluator({
+    evaluatorId: "reference-evidence-evaluator.v1",
+    evidenceContractId: "reference-evidence.v1",
+    conditionIds: ["reference-value-observed"],
+    evaluateCondition: () => ({ conditionId: "different-condition", disposition: "SATISFIED" })
+  });
+  const { orchestrator } = await executionHarness(bundle, registry);
+  await orchestrator.submit(request(bundle.bundleDigest, "wrong-condition-result"));
+  const result = await orchestrator.processNext();
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.closure.obligationDisposition.kind, "NOT_OBSERVABLE");
+  assert.deepEqual(result.closure.obligationDisposition.reasons.map((reason) => reason.conditionId), [
+    "reference-value-observed"
+  ]);
+});
+
+test("recovery never dispatches an attempt beyond the configured maximum", async () => {
+  const { compileCapabilityBundle, InMemoryProviderRegistry } = await platform();
+  const bundle = compileCapabilityBundle(bundleInput(`sha256:${"6".repeat(64)}`));
+  const registry = new InMemoryProviderRegistry();
+  let invocations = 0;
+  registeredReferenceProvider(registry, async (input) => {
+    invocations += 1;
+    return input;
+  });
+  registeredReferenceEvaluator(registry);
+  let current = "2026-08-09T00:00:00.000Z";
+  const clock = { now: () => current };
+  const { orchestrator, executions } = await executionHarness(
+    bundle,
+    registry,
+    { maximumAttempts: 1, claimLeaseMilliseconds: 1_000, claimHeartbeatMilliseconds: 250 },
+    clock
+  );
+  const admitted = await orchestrator.submit(request(bundle.bundleDigest, "recovered-attempt-limit"));
+  const claim = executions.claimNext({
+    claimedAt: current,
+    leaseExpiresAt: "2026-08-09T00:00:01.000Z"
+  });
+  assert.ok(claim);
+  const { version: _version, ...state } = admitted.record;
+  executions.commit({
+    executionId: admitted.record.request.executionId,
+    expectedVersion: admitted.record.version,
+    committedAt: current,
+    fencingToken: claim.fencingToken,
+    next: { ...state, status: "RUNNING", attempt: 1 },
+    events: []
+  });
+  current = "2026-08-09T00:00:02.000Z";
+  const recovered = await orchestrator.processNext();
+  assert.equal(recovered.status, "QUARANTINED");
+  assert.equal(recovered.attempt, 1);
+  assert.equal(recovered.reasonCode, "attempt-limit-reached-before-dispatch");
+  assert.equal(invocations, 0);
+  assert.equal(executions.events("recovered-attempt-limit").some((event) => event.kind === "DISPATCHED"), false);
+});
+
+test("long-running work renews its lease and receives fencing/idempotency context", async () => {
+  const { compileCapabilityBundle, InMemoryProviderRegistry } = await platform();
+  const bundle = compileCapabilityBundle(bundleInput(`sha256:${"5".repeat(64)}`));
+  const registry = new InMemoryProviderRegistry();
+  let executionContext = null;
+  registeredReferenceProvider(registry, async (input, context) => {
+    executionContext = context;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return input;
+  });
+  registeredReferenceEvaluator(registry);
+  const clock = { now: () => new Date().toISOString() };
+  const { orchestrator } = await executionHarness(
+    bundle,
+    registry,
+    { maximumAttempts: 1, claimLeaseMilliseconds: 100, claimHeartbeatMilliseconds: 20 },
+    clock
+  );
+  await orchestrator.submit(request(bundle.bundleDigest, "lease-heartbeat"));
+  const completed = await orchestrator.processNext();
+  assert.equal(completed.status, "COMPLETED");
+  assert.equal(executionContext.idempotencyKey, "tenant-a-reference-001");
+  assert.equal(executionContext.attempt, 1);
+  assert.match(executionContext.fencingToken, /^lease-heartbeat\.fence-/);
+});
+
 test("repository commits state and ordered testimony under version and lease fencing", async () => {
   const { InMemoryExecutionRepository } = await platform();
   const repository = new InMemoryExecutionRepository();
@@ -548,6 +678,9 @@ test("repository commits state and ordered testimony under version and lease fen
     executionRequest,
     event("REQUEST_ADMITTED", 0, "2026-08-09T00:00:00.000Z")
   ).record;
+  assert.throws(() => {
+    admitted.request.bundleDigest = `sha256:${"0".repeat(64)}`;
+  }, TypeError);
   const claim = repository.claimNext({
     claimedAt: "2026-08-09T00:00:01.000Z",
     leaseExpiresAt: "2026-08-09T00:01:01.000Z"
@@ -572,6 +705,7 @@ test("repository commits state and ordered testimony under version and lease fen
     "atomic-transition.event-2",
     "atomic-transition.event-3"
   ]);
+  assert.throws(() => repository.events(executionRequest.executionId).push({}), TypeError);
   assert.throws(() => repository.commit({
     executionId: executionRequest.executionId,
     expectedVersion: admitted.version,
@@ -604,6 +738,31 @@ test("repository commits state and ordered testimony under version and lease fen
     next: { ...fencedState, status: "COMPLETED", attempt: 1 },
     events: []
   };
+  assert.throws(() => fencedRepository.commit({
+    ...fencedTransition,
+    committedAt: "2026-08-09T00:00:01.250Z",
+    fencingToken: fencedClaim.fencingToken,
+    next: {
+      ...fencedTransition.next,
+      request: { ...fencedTransition.next.request, bundleDigest: `sha256:${"1".repeat(64)}` }
+    }
+  }), /immutable execution request/);
+  assert.throws(() => fencedRepository.commit({
+    ...fencedTransition,
+    committedAt: "2026-08-09T00:00:01.250Z",
+    fencingToken: fencedClaim.fencingToken,
+    events: [{
+      ...fencedEvent,
+      executionId: "another-execution",
+      rootExecutionId: "another-execution",
+      kind: "ATTEMPT_COMPLETED",
+      attempt: 1
+    }]
+  }), /executionId does not match immutable execution lineage/);
+  assert.throws(() => fencedRepository.appendTestimony(fencedRequest.executionId, {
+    ...fencedEvent,
+    rootExecutionId: "another-root"
+  }), /rootExecutionId does not match immutable execution lineage/);
   assert.throws(() => fencedRepository.commit({
     ...fencedTransition,
     committedAt: "2026-08-09T00:00:01.500Z",

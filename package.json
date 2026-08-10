@@ -29,7 +29,7 @@
     "project:consumer-capability": "npm run build:tools && node artifacts/tools/dist/interfaces/consumer-projection/project.js",
     "test:projected-consumer": "node --test examples/generic-capability/projected/node/capability.projected.test.mjs",
     "build:tools": "npm --prefix languages/node run build && tsc -p tools/tsconfig.json",
-    "test:tools": "npm run build:tools && node --test tools/tests/*.test.js",
+    "test:tools": "npm run build:tools && node tools/tests/run-top-level-tests.cjs",
     "test:all": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/run-reference-gate.js .",
     "test:pinned-toolchains": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/assert-pinned-reference-observability.js .",
     "sda": "node tools/cli/sda.js"

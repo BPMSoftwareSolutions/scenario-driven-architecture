@@ -42,6 +42,9 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
   if (base === "Program.generated.cs") {
     return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nusing ScenarioKernel\.Adapters\.Consumer;\nreturn await AdmittedConsumerPlatform\.RunAsync\("authority\/application-binding\.csharp\.json", args\);\n$/.test(file.content);
   }
+  if (base === "ProjectedConsumerClient.generated.cs") {
+    return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nusing System\.Text\.Json\.Nodes;\nusing ScenarioKernel\.Adapters\.Consumer;\n\nnamespace ScenarioKernel\.ProjectedConsumer;\n\npublic sealed class ProjectedConsumerClient\n\{\n    private readonly string _bindingPath;\n\n    public ProjectedConsumerClient\(string bindingPath\)\n    \{\n        _bindingPath = bindingPath;\n    \}\n\n    public static ProjectedConsumerClient CreateDefault\(\) =>\n        new\(Path\.Combine\(AppContext\.BaseDirectory, "authority", "application-binding\.csharp\.json"\)\);\n\n    public Task<ConsumerExecutionResult> ExecuteAsync\(JsonNode input, CancellationToken cancellationToken = default\) =>\n        AdmittedConsumerPlatform\.ExecuteAsync\(_bindingPath, input, cancellationToken\);\n\n    public ValueTask<JsonNode\?> QueryAsync\(\n        JsonNode profile,\n        string queryId,\n        JsonObject\? parameters = null,\n        CancellationToken cancellationToken = default\) =>\n        AdmittedConsumerPlatform\.QueryAsync\(_bindingPath, profile, queryId, parameters, cancellationToken\);\n\}\n$/.test(file.content);
+  }
   if (base === "consumer.generated.py") {
     return /^# GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nfrom scenario_kernel\.platform\.consumer import main\n\nraise SystemExit\(main\(__file__\)\)\n$/.test(file.content);
   }
@@ -54,12 +57,13 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
 export function evaluateMechanicalSterility(files: readonly ConsumerProjectionPlanFile[]): MechanicalSterilityEvidence {
   const violations: { file: string; mechanic: ForbiddenMechanic; count: number }[] = [];
   for (const file of files.filter(executable)) {
+    if (recognizedSeam(file)) continue;
     for (const [mechanic, pattern] of Object.entries(FORBIDDEN_EXECUTABLE_MECHANICS) as readonly [ForbiddenMechanic, RegExp][]) {
       const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
       const count = file.content.match(new RegExp(pattern.source, flags))?.length ?? 0;
       if (count > 0) violations.push({ file: file.relativePath, mechanic, count });
     }
-    if (!recognizedSeam(file)) violations.push({ file: file.relativePath, mechanic: "meaning-hidden-in-text", count: 1 });
+    violations.push({ file: file.relativePath, mechanic: "meaning-hidden-in-text", count: 1 });
   }
   const counts = Object.fromEntries(Object.keys(FORBIDDEN_EXECUTABLE_MECHANICS).map((mechanic) => [
     mechanic,

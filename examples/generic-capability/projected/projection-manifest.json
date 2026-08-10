@@ -24,6 +24,7 @@
     "sda-csharp-in-memory-semantic-executor.v1",
     "sda-csharp-json-representation.v1",
     "sda-csharp-json-schema-contract-validator.v1",
+    "sda-csharp-sdk.v1",
     "sda-csharp-semantic-transformation.v1",
     "sda-declarative-state-projection.v1",
     "sda-declarative-value-port.v1",
@@ -85,9 +86,19 @@
       "sha256": "f90f5c3813eee6ac4d18e0303e54196cd36c6ea5fa72e9d8701a50ff91f7db88"
     },
     {
-      "path": "csharp/ProjectedConsumer.generated.csproj",
+      "path": "csharp/ProjectedConsumerCli.generated.csproj",
       "executableOrigin": "PROJECTED",
-      "sha256": "9e031b4b9f498fa3972e06d8b877df80f55fff5c66babcf604c81d8871679426"
+      "sha256": "15023c2e308038b3156fd560b51701dd938fbce4c52ca456f826d160ccffb1ab"
+    },
+    {
+      "path": "csharp/ProjectedConsumerClient.generated.cs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "92e980b19aacf67a0d95fcf4ec186c08f9785b6a33ede561180f8fcf26ae3de3"
+    },
+    {
+      "path": "csharp/ProjectedConsumerSdk.generated.csproj",
+      "executableOrigin": "PROJECTED",
+      "sha256": "12aa2094b562659994fc29d4d88f985a578f3bcf819dac27200ee4fb82bcf232"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -127,22 +138,22 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "5b52675f68bb69264ce1865efa717525374a5facd2417900888bbb3985dc5dae"
+      "sha256": "23145f7e5db4074415bb91ba56b9e920c38b38554d392263b0c36c7091b95387"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "1c2b46db008907ad6bb1e9b812ca65b3ba905dd4eda165c3a7eaef3413a582a5"
+      "sha256": "5fee72185cab843c342685ac788350fa12ee476f2c446abc28398a67641126da"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "1c2b46db008907ad6bb1e9b812ca65b3ba905dd4eda165c3a7eaef3413a582a5"
+      "sha256": "5fee72185cab843c342685ac788350fa12ee476f2c446abc28398a67641126da"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "265411e177172264561fdb7f7c3868b93bc9c938403083b950de8bbf247ed631"
+      "sha256": "8a2362e245a9981b7b2619339d2200f04c844c89887c0d9e7919e5f7179340ee"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",

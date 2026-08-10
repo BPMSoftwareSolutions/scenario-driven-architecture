@@ -11,6 +11,12 @@ function lastJson(stdout: string): JsonRecord {
   return JSON.parse(line) as JsonRecord;
 }
 
+function resolveCsharpProject(workspaceRoot: string): string {
+  const next = path.join(workspaceRoot, "projected", "csharp", "ProjectedConsumerCli.generated.csproj");
+  if (fs.existsSync(next)) return next;
+  return path.join(workspaceRoot, "projected", "csharp", "ProjectedConsumer.generated.csproj");
+}
+
 export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
   private readonly python: string;
   constructor(private readonly repositoryRoot: string) {
@@ -32,7 +38,7 @@ export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
 
   prepare(target: ConsumerProjectionTarget, workspaceRoot: string): void {
     if (target !== "csharp") return;
-    const project = path.join(workspaceRoot, "projected", "csharp", "ProjectedConsumer.generated.csproj");
+    const project = resolveCsharpProject(workspaceRoot);
     const result = spawnSync("dotnet", ["build", project, "--nologo"], {
       cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000
     });
@@ -48,7 +54,7 @@ export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
       });
     } else if (target === "csharp") {
       result = spawnSync("dotnet", [
-        "run", "--project", path.join(workspaceRoot, "projected", "csharp", "ProjectedConsumer.generated.csproj"),
+        "run", "--project", resolveCsharpProject(workspaceRoot),
         "--no-build", "--", argument
       ], { cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000 });
     } else {

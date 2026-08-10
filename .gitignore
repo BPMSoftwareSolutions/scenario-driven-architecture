@@ -1,5 +1,8 @@
 node_modules/
 
+# Microsoft Office temporary owner/lock files
+~$*.docx
+
 # .NET build output
 bin/
 obj/
