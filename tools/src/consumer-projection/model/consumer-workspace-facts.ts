@@ -37,6 +37,15 @@ export interface ConsumerPortBinding extends JsonRecord {
   readonly configuration?: JsonRecord;
 }
 
+export interface ProjectedCapabilityInvocationV2Configuration extends JsonRecord {
+  readonly bindingRef: string;
+  readonly bindingDigest: `sha256:${string}`;
+  readonly capabilityAuthorityDigest: `sha256:${string}`;
+  readonly requestPath: string;
+  readonly resultPath: string;
+  readonly lineageMode: "retain-nested-execution";
+}
+
 export interface ConsumerProjectionBinding extends JsonRecord {
   readonly projectionId: string;
   readonly platformCapabilityId: string;

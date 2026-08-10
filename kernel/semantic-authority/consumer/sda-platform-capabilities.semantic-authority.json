@@ -127,6 +127,22 @@
       "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocationAndBinding",
+      "providesMechanics": [
+        "event-port-invocation",
+        "projected-capability-invocation",
+        "parent-carrier-preservation",
+        "nested-execution-lineage",
+        "pinned-capability-binding"
+      ],
+      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-json-query-cli.v1",
       "kind": "interface-delivery",
       "status": "ADMITTED",

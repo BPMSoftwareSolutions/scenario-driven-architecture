@@ -34,6 +34,42 @@ test("every ADMITTED consumer platform capability resolves to implementation and
   }
 });
 
+test("projected capability invocation v2 has an explicit admitted configuration contract", () => {
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+  const authority = {
+    interfaceAuthorityType: "consumer-interface-authority.v1",
+    contractValidatorCapabilityId: "sda-schema-contract-admission.v1",
+    interfaces: [{ interfaceId: "composition-cli", kind: "cli", rootScenarioId: "compose", platformCapabilityId: "sda-json-cli.v1" }],
+    portBindings: [{
+      portId: "invoke-child-and-bind-outcome",
+      platformCapabilityId: "sda-projected-capability-invocation-port.v2",
+      configuration: {
+        bindingRef: "child/projected/application-binding.json",
+        bindingDigest: `sha256:${"1".repeat(64)}`,
+        capabilityAuthorityDigest: `sha256:${"2".repeat(64)}`,
+        requestPath: "childRequest",
+        resultPath: "childOutcome",
+        lineageMode: "retain-nested-execution"
+      }
+    }],
+    projectionBindings: []
+  };
+  const valid = admission.validate(authority, "consumer-interface-authority.schema.json");
+  assert.equal(valid.valid, true, JSON.stringify(valid.errors, null, 2));
+  const invalid = admission.validate({
+    ...authority,
+    portBindings: [{ ...authority.portBindings[0], configuration: { ...authority.portBindings[0].configuration, bindingDigest: undefined } }]
+  }, "consumer-interface-authority.schema.json");
+  assert.equal(invalid.valid, false);
+
+  const capability = read(CATALOG_PATH).capabilities.find((item) =>
+    item.capabilityId === "sda-projected-capability-invocation-port.v2" && item.projectionTarget === "node");
+  assert.ok(capability);
+  assert.ok(capability.providesMechanics.includes("parent-carrier-preservation"));
+  assert.ok(capability.providesMechanics.includes("nested-execution-lineage"));
+  assert.ok(capability.providesMechanics.includes("pinned-capability-binding"));
+});
+
 test("C# physical mechanics are queryable as AVAILABLE platform capabilities", () => {
   const requested = [
     ["json-reading", "representation", "sda-csharp-json-representation.v1"],

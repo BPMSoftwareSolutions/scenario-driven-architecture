@@ -31,6 +31,30 @@ function valueAt(source, dottedPath = "") {
   return dottedPath.split(".").filter(Boolean).reduce((value, segment) => value?.[segment], source);
 }
 
+function canonicalDigest(value) {
+  return `sha256:${crypto.createHash("sha256").update(JSON.stringify(canonicalizeValue(value))).digest("hex")}`;
+}
+
+function bindValueAt(source, dottedPath, value) {
+  const segments = dottedPath.split(".").filter(Boolean);
+  if (segments.length === 0) throw new Error("PROJECTED_CAPABILITY_RESULT_PATH_MISSING");
+  if (segments.some((segment) => ["__proto__", "prototype", "constructor"].includes(segment))) {
+    throw new Error(`PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '${dottedPath}'`);
+  }
+  const result = structuredClone(source);
+  let target = result;
+  for (const segment of segments.slice(0, -1)) {
+    const current = target[segment];
+    if (current === undefined || current === null) target[segment] = {};
+    else if (typeof current !== "object" || Array.isArray(current)) {
+      throw new Error(`PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '${dottedPath}'`);
+    }
+    target = target[segment];
+  }
+  target[segments.at(-1)] = structuredClone(value);
+  return result;
+}
+
 function evaluateExpression(expression, scope) {
   if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
   const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope);
@@ -179,6 +203,60 @@ async function invokeProjectedCapability(binding, input, context, bindingUrl) {
     throw new Error(`PROJECTED_CAPABILITY_INVOCATION_FAILED: ${result.errorCode ?? result.disposition}`);
   }
   return result.outcome;
+}
+
+function nestedExecutionTestimony(binding, application, result) {
+  const testimony = {
+    testimonyType: "nested-capability-execution-testimony.v1",
+    portId: binding.portId,
+    capabilityId: application.capability.capabilityId,
+    bindingRef: binding.configuration.bindingRef,
+    bindingDigest: canonicalDigest(application.binding),
+    capabilityAuthorityDigest: canonicalDigest(application.capability),
+    rootExecutionId: result.executions[0]?.rootExecutionId ?? null,
+    disposition: result.disposition,
+    outcomeDigest: result.outcome === null ? null : canonicalDigest(result.outcome),
+    executions: result.executions,
+    observations: result.observations,
+    nestedExecutions: result.nestedExecutions ?? []
+  };
+  return { ...testimony, nestedExecutionDigest: canonicalDigest(testimony) };
+}
+
+async function invokeProjectedCapabilityAndBind(binding, carrier, context, bindingUrl) {
+  const configuration = binding.configuration ?? {};
+  const required = ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "resultPath", "lineageMode"];
+  const missing = required.filter((property) => typeof configuration[property] !== "string" || configuration[property].length === 0);
+  if (missing.length > 0) {
+    throw new Error(`PROJECTED_CAPABILITY_V2_CONFIGURATION_MISSING: '${missing.join(",")}'`);
+  }
+  if (configuration.lineageMode !== "retain-nested-execution") {
+    throw new Error(`PROJECTED_CAPABILITY_LINEAGE_MODE_UNSUPPORTED: '${configuration.lineageMode}'`);
+  }
+  if (carrier === null || typeof carrier !== "object" || Array.isArray(carrier)) {
+    throw new Error("PROJECTED_CAPABILITY_PARENT_CARRIER_REQUIRED");
+  }
+  const request = valueAt(carrier, configuration.requestPath);
+  if (request === undefined) {
+    throw new Error(`PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '${configuration.requestPath}'`);
+  }
+  const application = loadApplication(bindingUrl, configuration.bindingRef);
+  const observedBindingDigest = canonicalDigest(application.binding);
+  if (observedBindingDigest !== configuration.bindingDigest) {
+    throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${configuration.bindingDigest}' observed '${observedBindingDigest}'`);
+  }
+  const observedCapabilityDigest = canonicalDigest(application.capability);
+  if (observedCapabilityDigest !== configuration.capabilityAuthorityDigest) {
+    throw new Error(`PROJECTED_CAPABILITY_AUTHORITY_DIGEST_MISMATCH: expected '${configuration.capabilityAuthorityDigest}' observed '${observedCapabilityDigest}'`);
+  }
+  const result = await execute(application, request, {
+    rootExecutionId: `${context.rootExecutionId}.${binding.portId}`
+  });
+  context.nestedExecutions.push(nestedExecutionTestimony(binding, application, result));
+  if (result.disposition !== "terminated" && result.disposition !== "completed") {
+    throw new Error(`PROJECTED_CAPABILITY_INVOCATION_FAILED: ${result.errorCode ?? result.disposition}`);
+  }
+  return bindValueAt(carrier, configuration.resultPath, result.outcome);
 }
 
 function finding(code, context = {}) {
@@ -399,6 +477,9 @@ function createPlatformBindings(query, bindingUrl) {
     if (binding.platformCapabilityId === "sda-projected-capability-invocation-port.v1") {
       return [binding.portId, async (input, context) => invokeProjectedCapability(binding, input, context, bindingUrl)];
     }
+    if (binding.platformCapabilityId === "sda-projected-capability-invocation-port.v2") {
+      return [binding.portId, async (input, context) => invokeProjectedCapabilityAndBind(binding, input, context, bindingUrl)];
+    }
     throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
   }));
   const projections = Object.fromEntries(authority.projectionBindings.map((binding) => {
@@ -428,6 +509,10 @@ async function execute(application, input, options = {}) {
   const stepIds = query.expectedTelemetry.scenarios[0].steps;
   const observations = [];
   const executions = [];
+  const nestedExecutions = [];
+  const resultWithNestedExecutions = (result) => nestedExecutions.length === 0
+    ? result
+    : { ...result, nestedExecutions };
   const rootExecutionId = options.rootExecutionId || `${capability.capabilityId}.execution`;
   const rootInput = structuredClone(input);
   let scenarioId = capability.rootScenarioId;
@@ -459,7 +544,7 @@ async function execute(application, input, options = {}) {
     } catch (error) {
       observe(stepIds[0], 0, "admission-rejected");
       executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "rejected", outcome: null });
-      return { disposition: "rejected", outcome: null, executions, observations, errorCode: error.message };
+      return resultWithNestedExecutions({ disposition: "rejected", outcome: null, executions, observations, errorCode: error.message });
     }
     const authority = query.authorityGraph.executionAuthorities.find((item) => item.id === scenario.event.executionAuthorityId);
     if (!authority) throw new Error(`MISSING_EXECUTION_AUTHORITY: '${scenario.event.executionAuthorityId}'`);
@@ -468,13 +553,13 @@ async function execute(application, input, options = {}) {
     try {
       for (const operation of authority.operations) {
         if (operation.kind !== "invoke-port") throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${operation.kind}'`);
-        producedOutcome = await adapters.ports[operation.portId](producedOutcome, { rootInput, rootExecutionId, executions });
+        producedOutcome = await adapters.ports[operation.portId](producedOutcome, { rootInput, rootExecutionId, executions, nestedExecutions });
       }
       observe(stepIds[2], 2);
     } catch (error) {
       observe(stepIds[2], 2, "execution-failed");
       executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "failed", outcome: null });
-      return { disposition: "failed", outcome: null, executions, observations, errorCode: error.message };
+      return resultWithNestedExecutions({ disposition: "failed", outcome: null, executions, observations, errorCode: error.message });
     }
     let admittedOutcome;
     try {
@@ -483,13 +568,13 @@ async function execute(application, input, options = {}) {
     } catch (error) {
       observe(stepIds[3], 3, "admission-rejected");
       executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition: "rejected", outcome: producedOutcome });
-      return { disposition: "rejected", outcome: producedOutcome, executions, observations, errorCode: error.message };
+      return resultWithNestedExecutions({ disposition: "rejected", outcome: producedOutcome, executions, observations, errorCode: error.message });
     }
     const transition = capability.transitions.find((item) => item.from.scenarioId === scenarioId) || null;
     const disposition = scenario.outcome.terminal ? "terminated" : "completed";
     observe(stepIds[4], 4);
     executions.push({ executionId, rootExecutionId, parentExecutionId, scenarioId, disposition, outcome: admittedOutcome });
-    if (!transition) return { disposition, outcome: admittedOutcome, executions, observations };
+    if (!transition) return resultWithNestedExecutions({ disposition, outcome: admittedOutcome, executions, observations });
     admittedInput = transition.from.contractId === transition.to.contractId
       ? admittedOutcome
       : await adapters.projections[transition.bindingAuthorityId](admittedOutcome, { rootInput, rootExecutionId, executions });

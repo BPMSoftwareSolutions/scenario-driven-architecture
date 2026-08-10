@@ -43,7 +43,22 @@
           "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "configuration": {}
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "platformCapabilityId": { "const": "sda-projected-capability-invocation-port.v2" }
+              },
+              "required": ["platformCapabilityId"]
+            },
+            "then": {
+              "properties": {
+                "configuration": { "$ref": "#/$defs/projectedCapabilityInvocationV2" }
+              }
+            }
+          }
+        ]
       }
     },
     "projectionBindings": {
@@ -57,6 +72,21 @@
           "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "configuration": {}
         }
+      }
+    }
+  },
+  "$defs": {
+    "projectedCapabilityInvocationV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "resultPath", "lineageMode"],
+      "properties": {
+        "bindingRef": { "type": "string", "minLength": 1 },
+        "bindingDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "capabilityAuthorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "requestPath": { "type": "string", "minLength": 1 },
+        "resultPath": { "type": "string", "minLength": 1 },
+        "lineageMode": { "const": "retain-nested-execution" }
       }
     }
   }

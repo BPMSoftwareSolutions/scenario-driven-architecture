@@ -34,6 +34,7 @@
     "sda-json-query-cli.v1",
     "sda-node-consumer-runtime.v1",
     "sda-projected-capability-invocation-port.v1",
+    "sda-projected-capability-invocation-port.v2",
     "sda-python-admitted-consumer-platform.v1",
     "sda-python-consumer-runtime.v1",
     "sda-python-declarative-consumer-mechanics.v1",
@@ -126,22 +127,22 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "ef8dc20b35b8459cf16454fd77b01605754d7f54e969ab4772920897c388a12c"
+      "sha256": "5b52675f68bb69264ce1865efa717525374a5facd2417900888bbb3985dc5dae"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "b656e87ff85e9d311a1c2a001b7109c6bbafcd2b6a42aab4581bbf193e772be3"
+      "sha256": "1c2b46db008907ad6bb1e9b812ca65b3ba905dd4eda165c3a7eaef3413a582a5"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "b656e87ff85e9d311a1c2a001b7109c6bbafcd2b6a42aab4581bbf193e772be3"
+      "sha256": "1c2b46db008907ad6bb1e9b812ca65b3ba905dd4eda165c3a7eaef3413a582a5"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "af836ffeaeed00142057ddb1cddf8620b4d3e1ad7743d9423c66a040a5217c21"
+      "sha256": "265411e177172264561fdb7f7c3868b93bc9c938403083b950de8bbf247ed631"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",
