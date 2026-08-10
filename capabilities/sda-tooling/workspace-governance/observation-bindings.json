@@ -6,6 +6,12 @@
       "evaluatorId": "typescript-language-binding-discovery-obligation-evaluator.v1",
       "evidenceContractId": "language-binding-discovery-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/discover-language-bindings/obligation.js"
+    },
+    {
+      "conditionId": "no-binding-status-is-missing-or-unrecognized",
+      "evaluatorId": "typescript-language-obligation-determination-obligation-evaluator.v1",
+      "evidenceContractId": "language-obligation-determination-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/determine-active-language-obligations/obligation.js"
     }
   ]
 }

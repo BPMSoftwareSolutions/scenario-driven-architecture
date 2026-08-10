@@ -49,6 +49,48 @@
           "promise": "the maintainer knows which language implementations exist"
         }
       }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "determine-active-language-obligations",
+      "name": "Determine active language obligations",
+      "input": {
+        "inputId": "language-obligation-determination-input",
+        "contract": {
+          "contractId": "language-obligation-determination-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "determine-active-language-obligations",
+        "responsibility": {
+          "responsibilityId": "classify-binding-as-active-or-informational",
+          "statement": "classify each admitted binding as an active conformance obligation or informational intent"
+        },
+        "executionAuthorityId": "language-obligation-determination.v1"
+      },
+      "outcome": {
+        "outcomeId": "language-obligations-known",
+        "obligation": {
+          "obligationId": "every-binding-has-an-explicit-recognized-lifecycle-disposition",
+          "statement": "every binding receives an explicit obligation disposition drawn from a recognized lifecycle status",
+          "observableConditions": [
+            {
+              "conditionId": "no-binding-status-is-missing-or-unrecognized",
+              "statement": "each binding's declared status is present and is a recognized lifecycle value"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "language-obligation-determination-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "language-obligations-are-understood",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer knows which implementations are expected to prove conformance"
+        }
+      }
     }
   ]
 }

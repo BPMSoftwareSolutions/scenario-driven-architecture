@@ -38,6 +38,13 @@ One pre-existing, unrelated gap surfaced by running the full reference gate and 
 
 Re-running the observation/projection scripts during verification also regenerates several checked-in generated files (`languages/*/generated`, `examples/generic-capability/projected`) even when their source inputs haven't changed, which the "Baseline evidence" section above already flagged as a known risk. That regeneration was discarded before finishing this slice; it is not part of this change.
 
+Workspace Governance's second scenario is now also migrated:
+
+- Determine Active Language Obligations classifies each admitted binding as an active conformance obligation or informational intent, with exact legacy-result parity against `evaluateObligations()`, reusing `NodeLanguageBindingRepository` rather than re-walking the filesystem independently;
+- its obligation evaluator checks admitted `status` against the binding schema's actual recognized set (`DECLARED`, `IMPLEMENTING` only — `CONFORMING`/`ADMITTED` are proven facts computed by the conformance harness, never hand-set, per `language-binding.schema.json`'s own comment), flagging a missing or unrecognized status as `NOT_SATISFIED` rather than silently trusting the classification; this is new coverage the legacy evaluator never had, added without changing the legacy-parity evidence shape;
+- `sda language-obligation-determination` is the new CLI entrypoint;
+- `capability-v2.test.js`'s existing Workspace Governance fixture now proves both scenarios' provider and observation bindings are complete and unambiguous, since both live in the capability's single `capability.json`.
+
 ## Decision
 
 Refactor SDA tooling around this architectural law:
@@ -541,6 +548,8 @@ Their promised experiences are respectively: projection can be run fearlessly, g
 
 Projection is the largest tooling area and the clearest place to separate shared responsibility from target policy.
 
+The final implementation is strict TypeScript. Migrate the structural projectors, execution-vector projectors, projected-shape comparers, conformance observers, projection-plan construction, and transactional publication logic into `tools/src/projection/`. Existing JavaScript projection entrypoints remain only as compatibility wrappers during migration and are removed in the declared breaking release.
+
 ### Build one canonical intermediate representation
 
 Parse JSON Schema once into a target-neutral `CanonicalTypeGraph` containing:
@@ -724,7 +733,16 @@ Exit criteria:
 
 ### Phase 5 — Refactor structural and execution projection
 
-Deliver the canonical type/execution IRs, target provider registries, projection plans, transactional publication, and per-target proof adapters. Migrate one target at a time behind parity comparison, starting with Node, then C#, Java, Python, and Go.
+Deliver the canonical type/execution IRs, target provider registries, projection plans, transactional publication, and per-target proof adapters as strict TypeScript modules under `tools/src/projection/`. This phase explicitly migrates all production projection responsibilities from JavaScript to TypeScript:
+
+- canonical schema and execution-vector IR construction;
+- C#, Go, Java, Node, and Python structural projection providers;
+- C#, Go, Java, Node, and Python execution-vector projection providers;
+- projected-shape comparison providers;
+- structural and execution projection observers and evaluators;
+- output-isolation validation, projection-plan construction, manifests, staging, and transactional publication.
+
+Migrate one target at a time behind parity comparison, starting with Node, then C#, Java, Python, and Go.
 
 Do not delete a legacy projector until its generated file set, normalized contents, compiler result, and shape evidence match the new provider on the full schema corpus.
 
@@ -734,7 +752,8 @@ Exit criteria:
 - all references resolve before any file is written;
 - every target passes deterministic regeneration and output-isolation failure injection;
 - the preservation-on-failure and deterministic-regeneration scenarios close with admitted evidence for every target;
-- `projects-*-*.js` files are compatibility wrappers or removed.
+- every production module under the projection capability compiles with the strict TypeScript gate and no unchecked `any`;
+- remaining `tools/projection/*.js` entrypoints contain compatibility adaptation only—no projection, comparison, observation, evaluation, or publication responsibility—and are removed in the declared breaking release.
 
 ### Phase 6 — Refactor consumer compilation and assurance
 

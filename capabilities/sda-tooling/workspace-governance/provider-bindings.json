@@ -8,6 +8,14 @@
       "requires": [
         "language-binding-repository"
       ]
+    },
+    {
+      "responsibilityId": "classify-binding-as-active-or-informational",
+      "providerId": "typescript-language-obligation-determination-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/determine-active-language-obligations/provider.js",
+      "requires": [
+        "language-binding-repository"
+      ]
     }
   ]
 }

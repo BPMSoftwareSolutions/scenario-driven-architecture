@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/language-obligation-determination-evidence.v1.schema.json",
+  "title": "Language Obligation Determination Evidence",
+  "description": "Every admitted binding classified as an active conformance obligation or informational intent.",
+  "type": "object"
+}

@@ -27,11 +27,22 @@ const LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH = path.join(
   "run.js"
 );
 
+const LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "tools",
+  "dist",
+  "interfaces",
+  "language-obligation-determination",
+  "run.js"
+);
+
 function usage() {
   return [
     "Usage:",
     "  sda authority-conformance --language <csharp|go|java|node|python>",
     "  sda language-binding-discovery",
+    "  sda language-obligation-determination",
     "  sda capability-catalog"
   ].join("\n");
 }
@@ -71,6 +82,15 @@ async function main() {
     ensureBuild(LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH);
     const { runLanguageBindingDiscovery } = await import(pathToFileURL(LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH).href);
     const result = await runLanguageBindingDiscovery({ repositoryRoot: REPO_ROOT });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "language-obligation-determination") {
+    ensureBuild(LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH);
+    const { runLanguageObligationDetermination } = await import(
+      pathToFileURL(LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH).href
+    );
+    const result = await runLanguageObligationDetermination({ repositoryRoot: REPO_ROOT });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }
