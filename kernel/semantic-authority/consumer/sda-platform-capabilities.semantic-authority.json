@@ -24,7 +24,7 @@
         "durable-artifact-materialization"
       ],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-json-cli.v1",
@@ -34,7 +34,7 @@
       "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
       "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-declarative-value-port.v1",
@@ -44,7 +44,7 @@
       "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
       "providesMechanics": ["event-port-invocation"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-declarative-state-projection.v1",
@@ -54,7 +54,7 @@
       "provider": "ScenarioKernel.NodePlatform.Projection.DeclarativeStateProjection",
       "providesMechanics": ["state-projection"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-fixture-contract-validator.v1",
@@ -64,7 +64,7 @@
       "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
       "providesMechanics": ["contract-validation"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-schema-contract-admission.v1",
@@ -74,7 +74,7 @@
       "provider": "ScenarioKernel.NodePlatform.Schema.JsonSchemaContractAdmission",
       "providesMechanics": ["contract-validation", "schema-admission"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-authority-transformation-port.v1",
@@ -84,7 +84,7 @@
       "provider": "ScenarioKernel.NodePlatform.Execution.AuthorityTransformation",
       "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
@@ -94,7 +94,7 @@
       "provider": "ScenarioKernel.NodePlatform.Projection.AuthorityTransformation",
       "providesMechanics": ["state-projection", "transition-binding-projection"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-filesystem-artifact-store.v1",
@@ -104,7 +104,7 @@
       "provider": "ScenarioKernel.NodePlatform.Delivery.AtomicFilesystemArtifactStore",
       "providesMechanics": ["event-port-invocation", "durable-artifact-materialization"],
       "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "tools/consumer-projection/tests/platform-capability-admission.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
       "capabilityId": "sda-external-observation-port.v1",
@@ -144,7 +144,7 @@
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "providesMechanics": ["contract-validation"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-declarative-value-port.v1",
@@ -154,7 +154,7 @@
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "providesMechanics": ["event-port-invocation"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-declarative-state-projection.v1",
@@ -164,7 +164,7 @@
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "providesMechanics": ["state-projection"],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-csharp-admitted-consumer-platform.v1",
@@ -366,7 +366,7 @@
         "durable-artifact-materialization"
       ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-json-cli.v1",
@@ -376,7 +376,7 @@
       "provider": "scenario_kernel.platform.consumer",
       "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-fixture-contract-validator.v1",
@@ -386,7 +386,7 @@
       "provider": "scenario_kernel.adapters.PredicateContractValidator",
       "providesMechanics": ["contract-validation"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-schema-contract-admission.v1",
@@ -396,7 +396,7 @@
       "provider": "scenario_kernel.adapters.JsonSchemaContractValidator",
       "providesMechanics": ["contract-validation", "schema-admission"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-declarative-value-port.v1",
@@ -406,7 +406,7 @@
       "provider": "scenario_kernel.platform.consumer",
       "providesMechanics": ["event-port-invocation"],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-authority-transformation-port.v1",
@@ -416,7 +416,7 @@
       "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
       "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-declarative-state-projection.v1",
@@ -426,7 +426,7 @@
       "provider": "scenario_kernel.platform.consumer",
       "providesMechanics": ["state-projection"],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
@@ -436,7 +436,7 @@
       "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
       "providesMechanics": ["state-projection", "transition-binding-projection"],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "capabilityId": "sda-python-consumer-runtime.v1",

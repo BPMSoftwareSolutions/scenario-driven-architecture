@@ -250,7 +250,7 @@
       "capabilityId": "sda-fixture-contract-validator.v1",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "mechanicId": "cli-delivery",
@@ -294,7 +294,7 @@
       "capabilityId": "sda-declarative-value-port.v1",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "mechanicId": "event-port-invocation",
@@ -305,7 +305,7 @@
       "capabilityId": "sda-declarative-value-port.v1",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
     {
       "mechanicId": "state-projection",
@@ -316,7 +316,7 @@
       "capabilityId": "sda-declarative-state-projection.v1",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
-      "conformanceRef": "tools/consumer-projection/tests/csharp-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     }
   ],
   "disposition": "RESOLVED"

@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://schemas.scenario-driven.dev/tooling/prove-mechanical-sterility-input.v1.schema.json","type":"object","additionalProperties":false,"required":["plan"],"properties":{"plan":{"type":"object"}}}

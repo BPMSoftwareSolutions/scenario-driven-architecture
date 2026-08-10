@@ -1,0 +1,165 @@
+import { sha256 } from "../../primitives/sha256.js";
+import type { CanonicalScenarioGraphEvidence } from "../model/canonical-consumer-capability.js";
+import type {
+  ConsumerProjectionPlan,
+  ConsumerProjectionPlanEvidence,
+  ConsumerProjectionPlanFile
+} from "../model/consumer-projection-plan.js";
+import type { PlatformResponsibilityResolutionEvidence } from "../model/platform-responsibility-resolution.js";
+import type {
+  ConsumerProjectionTarget,
+  ConsumerWorkspaceFacts,
+  JsonRecord
+} from "../model/consumer-workspace-facts.js";
+import { ConsumerQueryProjector } from "../providers/common/consumer-query-projector.js";
+import { ExpectedTelemetryProjector } from "../providers/common/expected-telemetry-projector.js";
+import type { ConsumerApplicationProvider } from "../providers/consumer-application-provider.js";
+
+function json(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+function file(
+  relativePath: string,
+  content: string,
+  sourcePointers: readonly string[],
+  target: ConsumerProjectionTarget | "shared" = "shared"
+): ConsumerProjectionPlanFile {
+  return Object.freeze({ relativePath, content, digest: sha256(content), sourcePointers, target });
+}
+
+export class ConsumerProjectionPlanBuilder {
+  private readonly providers: ReadonlyMap<ConsumerProjectionTarget, ConsumerApplicationProvider>;
+
+  constructor(providers: readonly ConsumerApplicationProvider[]) {
+    this.providers = new Map(providers.map((provider) => [provider.target, provider]));
+  }
+
+  build(options: {
+    readonly repositoryRoot: string;
+    readonly facts: ConsumerWorkspaceFacts;
+    readonly graph: CanonicalScenarioGraphEvidence;
+    readonly responsibilityEvidence: PlatformResponsibilityResolutionEvidence;
+    readonly targets: readonly ConsumerProjectionTarget[];
+    readonly preserveUntargeted: boolean;
+  }): ConsumerProjectionPlanEvidence {
+    const { facts, graph, responsibilityEvidence, targets } = options;
+    const primaryTarget = targets[0];
+    if (!primaryTarget) throw new Error("Consumer projection requires at least one target.");
+    const expectedTelemetry = new ExpectedTelemetryProjector().project(
+      facts.telemetryAuthority.value,
+      facts.executionVector.value,
+      graph.capability
+    );
+    const activeCatalog = {
+      ...facts.platformCapabilityCatalog.value,
+      capabilities: facts.platformCapabilityCatalog.value.capabilities.filter((capability) => targets.includes(capability.projectionTarget as ConsumerProjectionTarget))
+    };
+    const queries = {} as Record<ConsumerProjectionTarget, JsonRecord>;
+    for (const target of targets) {
+      const mechanicResolution = responsibilityEvidence.resolutions[target];
+      if (!mechanicResolution) throw new Error(`No platform-responsibility resolution exists for '${target}'.`);
+      queries[target] = new ConsumerQueryProjector().project({
+        queryAuthority: facts.queryAuthority.value,
+        capability: graph.capability,
+        executionAuthorities: facts.executionAuthorities.value,
+        projectionAuthorities: facts.projectionAuthorities.value,
+        interfaceAuthority: facts.resolvedInterfaceAuthority,
+        contractAuthorities: facts.contractAuthorities,
+        platformCapabilityCatalog: activeCatalog,
+        mechanicResolution,
+        expectedTelemetry,
+        executableOrigin: facts.executableOrigin
+      });
+    }
+    const query = queries[primaryTarget];
+    const primaryResolution = responsibilityEvidence.resolutions[primaryTarget];
+    if (!query || !primaryResolution) throw new Error(`Primary consumer projection target '${primaryTarget}' is incomplete.`);
+    const sourcePointers = [
+      facts.feature.sourceRef,
+      facts.capabilityAuthority.sourceRef,
+      facts.semanticGraph.sourceRef,
+      facts.executionAuthorities.sourceRef,
+      facts.projectionAuthorities.sourceRef,
+      facts.interfaceAuthority.sourceRef,
+      facts.fixtures.sourceRef,
+      facts.queryAuthority.sourceRef,
+      facts.telemetryAuthority.sourceRef
+    ];
+    const files: ConsumerProjectionPlanFile[] = [];
+    for (const scenario of graph.scenarios) files.push(file(`scenarios/${scenario.scenarioId}.json`, json(scenario), [facts.feature.sourceRef]));
+    for (const transition of graph.transitions) files.push(file(`transitions/${transition.transitionId}.json`, json(transition), [facts.semanticGraph.sourceRef]));
+    files.push(
+      file("capability.json", json(graph.capability), [facts.capabilityAuthority.sourceRef, facts.feature.sourceRef, facts.semanticGraph.sourceRef]),
+      file("query/conformance-query.json", json(query), sourcePointers),
+      file("query/platform-mechanic-resolution.json", json(primaryResolution), [facts.platformCapabilityCatalog.sourceRef]),
+      file("telemetry/expected-trace.json", json(expectedTelemetry), [facts.telemetryAuthority.sourceRef, facts.executionVector.sourceRef]),
+      file("fixtures/fixtures.json", json(facts.fixtures.value), [facts.fixtures.sourceRef]),
+      file("application-binding.json", json({
+        bindingType: "projected-consumer-application-binding.v1",
+        capability: "capability.json",
+        query: "query/conformance-query.json",
+        fixtures: "fixtures/fixtures.json",
+        mechanicalSterility: "projection-conformance.json"
+      }), [facts.interfaceAuthority.sourceRef])
+    );
+    for (const target of targets) {
+      const targetQuery = queries[target];
+      const targetResolution = responsibilityEvidence.resolutions[target];
+      if (!targetQuery || !targetResolution) throw new Error(`Consumer target '${target}' has no complete plan inputs.`);
+      files.push(
+        file(`query/conformance-query.${target}.json`, json(targetQuery), sourcePointers, target),
+        file(`query/platform-mechanic-resolution.${target}.json`, json(targetResolution), [facts.platformCapabilityCatalog.sourceRef], target),
+        file(`application-binding.${target}.json`, json({
+          bindingType: "projected-consumer-application-binding.v1",
+          capability: "capability.json",
+          query: `query/conformance-query.${target}.json`,
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        }), [facts.interfaceAuthority.sourceRef], target)
+      );
+      const provider = this.providers.get(target);
+      if (!provider) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${target}' target projector.`);
+      files.push(...provider.render({
+        repositoryRoot: options.repositoryRoot,
+        workspaceRoot: facts.workspaceRoot,
+        capabilityId: graph.capability.capabilityId,
+        interfaceAuthority: facts.resolvedInterfaceAuthority,
+        query: targetQuery
+      }));
+    }
+    files.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+    const plan: ConsumerProjectionPlan = Object.freeze({
+      planType: "consumer-projection-plan.v1",
+      workspaceRoot: facts.workspaceRoot,
+      outputDirectory: "projected",
+      targets: Object.freeze([...targets]),
+      preserveUntargeted: options.preserveUntargeted,
+      authorityRefs: Object.freeze([
+        facts.declaration.feature,
+        facts.declaration.capability,
+        facts.declaration.semanticGraph,
+        facts.declaration.executionAuthorities,
+        facts.declaration.projectionAuthorities,
+        facts.declaration.interfaces,
+        facts.declaration.fixtures,
+        facts.workspace.value.conformanceQuery,
+        facts.workspace.value.telemetryAuthority
+      ]),
+      admittedPlatformCapabilityIds: Object.freeze(activeCatalog.capabilities.map((capability) => capability.capabilityId).sort()),
+      files: Object.freeze(files)
+    });
+    return Object.freeze({
+      evidenceType: "consumer-projection-plan-evidence.v1",
+      plan,
+      scenarios: graph.scenarios,
+      transitions: graph.transitions,
+      capability: graph.capability,
+      query,
+      queries,
+      mechanicResolution: primaryResolution,
+      mechanicResolutions: responsibilityEvidence.resolutions,
+      expectedTelemetry
+    });
+  }
+}

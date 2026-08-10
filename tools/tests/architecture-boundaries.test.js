@@ -33,10 +33,12 @@ test("capability and scenario modules do not import Node infrastructure", () => 
   assert.deepEqual(violations, []);
 });
 
-test("the superseded conformance tree and legacy entrypoints cannot return", () => {
+test("superseded tooling trees and legacy entrypoints cannot return", () => {
   assert.equal(fs.existsSync(path.join(REPO_ROOT, "tools", "conformance")), false);
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "tools", "projection")), false);
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "tools", "consumer-projection")), false);
   const roots = [path.join(REPO_ROOT, "package.json"), path.join(REPO_ROOT, "tools")];
-  const legacyReference = /(?:tools\/conformance\/|(?:\.\.\/)+conformance\/(?:asserts|computes|discovers|evaluates|generate|inspects|observes|runs|validates))/;
+  const legacyReference = /(?:tools\/(?:conformance|consumer-projection)\/|(?:\.\.\/)+conformance\/(?:asserts|computes|discovers|evaluates|generate|inspects|observes|runs|validates))/;
   const violations = [];
   const inspect = (candidate) => {
     const stat = fs.statSync(candidate);

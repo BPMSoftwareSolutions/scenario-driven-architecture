@@ -1,6 +1,6 @@
 # SDA tooling capability refactoring strategy
 
-**Status:** Phases 4–5 implemented end to end; Phases 6–7 remain the implementation plan
+**Status:** Phases 4–6 implemented end to end; Phase 7 remains the implementation plan
 **Research date:** 2026-08-09  
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and direct replacement with TypeScript
@@ -35,6 +35,18 @@ Phase 5 is implemented end to end and the superseded `tools/projection/` tree ha
 - `sda structural-model-projection --language <target>`, `sda execution-vector-projection --language <target>`, both observation commands, and `sda promote-proven-projection` are the supported interfaces. Package projection gates invoke compiled TypeScript interfaces directly.
 - Local verification now proves C#, Go, Java, Node, and Python with the same reference toolchain lines pinned in CI: .NET 10, Temurin 21, Node 24, Go 1.26, and Python 3.13. All five structural observations, execution projections, behavioral suites, execution-closure observations, and consumer-platform proofs are conforming, and `test:pinned-toolchains` confirms five complete evidence sets for all five languages. Toolchain absence still produces explicit `NOT_OBSERVABLE` evidence without modifying admitted output, but no reference target is unobservable in the verified environment.
 - Exercising the formerly unavailable toolchains exposed and closed two Java-specific integration defects: transactional rollback state is now excluded from the Java compiler source walk, and the Java conformance fixture constructs the canonical five-field projected `ScenarioOutcome` record.
+
+## Implementation status — 2026-08-10 (Phase 6 complete)
+
+Phase 6 is implemented end to end and the superseded `tools/consumer-projection/` tree has been deleted. Consumer compilation and assurance now execute as governed TypeScript capabilities through `ToolCapabilityHost`.
+
+- `NodeConsumerWorkspaceRepository` reads and validates the workspace once into provenance-bearing `ConsumerWorkspaceFacts`. Pure authority builders compose the Gherkin scenario graph, semantic transition graph, canonical capability, platform-responsibility resolution, and deterministic `ConsumerProjectionPlan` without filesystem or subprocess access.
+- Consumer Capability Compilation and Consumer Assurance each have native v2 capability authority with six scenarios, complete provider and observation bindings, closed evidence contracts, and `EXECUTABLE` catalog entries.
+- Node, C#, and Python application providers only return target plan entries. Common query and telemetry projectors are also pure; filesystem publication, platform catalog access, domain-source inspection, runtime invocation, and assurance persistence live behind consumer-projection ports and adapters.
+- Publication reuses `TransactionalProjectionMaterializer` for isolated staging, atomic activation, commit, and rollback. Partial runs preserve untargeted projections, identical facts reproduce identical bytes, and injected failure preserves the prior admitted projection without stage or backup residue.
+- Assurance consumes the staged plan plus explicit platform/toolchain facts; it never silently regenerates the projection. Sterility, domain isolation, cross-target equivalence, query closure, experience closure, and all five language mechanic profiles produce independently attributable evidence.
+- `sda consumer-capability-projection`, `sda observe-consumer-platform`, `project:consumer-capability`, and `test:consumer-projection` invoke compiled TypeScript interfaces directly. The retained behavioral suite lives under `tools/tests/consumer-projection/`.
+- Reference verification proves unchanged generic authority executes equivalently in Node, C#, and Python, all five consumer mechanic profiles are `COMPLETE` with 13/13 responsibilities resolved, all 26 consumer-projection tests pass, and `npm run test:all` is green with no `tools/consumer-projection/` directory present.
 
 ## Implementation status — 2026-08-09
 
@@ -1191,13 +1203,16 @@ tools/src/consumer-projection/
 |-- model/
 |   |-- consumer-workspace-facts.ts
 |   |-- canonical-consumer-capability.ts
+|   |-- platform-mechanic-conformance.ts
 |   |-- platform-responsibility-resolution.ts
 |   `-- consumer-projection-plan.ts
 |-- authority/
 |   |-- gherkin-scenario-graph-builder.ts
 |   |-- semantic-transition-graph-builder.ts
-|   `-- consumer-capability-composer.ts
+|   |-- consumer-capability-composer.ts
+|   `-- platform-responsibility-resolver.ts
 |-- providers/
+|   |-- consumer-application-provider.ts
 |   |-- common/
 |   |   |-- consumer-query-projector.ts
 |   |   `-- expected-telemetry-projector.ts
@@ -1210,30 +1225,42 @@ tools/src/consumer-projection/
 |   |-- query-closure-observer.ts
 |   |-- experience-closure-observer.ts
 |   |-- mechanical-sterility-evaluator.ts
-|   `-- domain-isolation-evaluator.ts
+|   |-- domain-isolation-evaluator.ts
+|   `-- assertion-evaluator.ts
 `-- application/
-    `-- consumer-capability-compiler.ts
+    |-- consumer-capability-compiler.ts
+    |-- consumer-projection-plan-builder.ts
+    `-- consumer-assurance-service.ts
           |
           +--> tools/src/ports/consumer-projection/
+          |    |-- consumer-assurance-evidence-store.ts
+          |    |-- consumer-projection-artifact-store.ts
+          |    |-- consumer-runtime-toolchain.ts
           |    |-- consumer-workspace-repository.ts
+          |    |-- domain-isolation-repository.ts
           |    |-- gherkin-parser.ts
-          |    |-- platform-capability-repository.ts
-          |    `-- consumer-projection-artifact-store.ts
+          |    `-- platform-capability-repository.ts
           |
           +--> tools/src/adapters/consumer-projection/
-          |    |-- node-consumer-workspace-repository.ts
           |    |-- annotated-gherkin-parser.ts
+          |    |-- consumer-platform-input-digest.ts
+          |    |-- node-consumer-assurance-evidence-store.ts
+          |    |-- node-consumer-assurance-repository.ts
+          |    |-- node-consumer-platform-toolchains.ts
           |    |-- node-platform-capability-repository.ts
-          |    `-- node-consumer-projection-artifact-store.ts
+          |    |-- node-consumer-projection-artifact-store.ts
+          |    |-- node-consumer-runtime-toolchain.ts
+          |    |-- node-consumer-workspace-repository.ts
+          |    `-- node-domain-isolation-repository.ts
           |
-          +--> existing projection TargetToolchain ports
           +--> existing transactional projection materializer
           |
           `--> tools/src/interfaces/consumer-projection/
                |-- project.ts
-               `-- assure.ts
+               |-- assure.ts
+               `-- observe-platform.ts
 
-tools/tests/consumer-projection/   [existing behavioral tests, moved as needed]
+tools/tests/consumer-projection/   [retained behavioral tests]
 ```
 
 The file-body execution path becomes:
@@ -1336,7 +1363,7 @@ tools/consumer-projection/tests/**/*.test.js
   --> tools/tests/consumer-projection/ with imports pointed at compiled TypeScript
 ```
 
-Target providers return plan entries only; they do not read the workspace, invoke runtimes, or publish files. Assurance observers consume the proven staged plan and explicit toolchain evidence; they do not silently regenerate it. The existing consumer-projection tests remain the executable specification and may be moved mechanically without comment cleanup. When those tests and `npm run test:all` pass through the new interfaces, delete the corresponding JavaScript files immediately. Phase 6 ends with no `tools/consumer-projection/` directory.
+Target providers return plan entries only; they do not read the workspace, invoke runtimes, or publish files. Assurance observers consume the proven staged plan and explicit toolchain evidence; they do not silently regenerate it. The consumer-projection tests remain the executable specification under `tools/tests/consumer-projection/`, now importing the compiled TypeScript implementation. The corresponding JavaScript files have been deleted, and Phase 6 has ended with no `tools/consumer-projection/` directory.
 
 ### Gherkin profile evolution
 

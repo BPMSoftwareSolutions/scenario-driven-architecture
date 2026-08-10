@@ -34,7 +34,7 @@ From the repository root:
 
 ```powershell
 languages\python\.venv\Scripts\python.exe -m pytest languages\python\tests\conformance -q
-node --test tools\consumer-projection\tests\python-consumer-projection.test.js
+node --test tools\tests\consumer-projection\python-consumer-projection.test.js
 ```
 
 ## Important

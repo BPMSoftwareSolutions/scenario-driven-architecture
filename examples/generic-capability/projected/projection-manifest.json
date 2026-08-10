@@ -1,6 +1,6 @@
 {
   "projectionManifestType": "consumer-capability-projection-manifest.v1",
-  "generator": "scenario-driven-architecture/tools/consumer-projection",
+  "generator": "scenario-driven-architecture/tools/src/consumer-projection",
   "authorityRefs": [
     "capability.feature",
     "capability.authority.json",
@@ -13,54 +13,39 @@
     "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json"
   ],
   "admittedPlatformCapabilities": [
-    "sda-node-consumer-runtime.v1",
-    "sda-json-cli.v1",
-    "sda-declarative-value-port.v1",
-    "sda-declarative-state-projection.v1",
-    "sda-fixture-contract-validator.v1",
-    "sda-schema-contract-admission.v1",
-    "sda-authority-transformation-port.v1",
     "sda-authority-state-projection.v1",
-    "sda-filesystem-artifact-store.v1",
-    "sda-external-observation-port.v1",
-    "sda-projected-capability-invocation-port.v1",
-    "sda-json-query-cli.v1",
-    "sda-fixture-contract-validator.v1",
-    "sda-declarative-value-port.v1",
-    "sda-declarative-state-projection.v1",
+    "sda-authority-transformation-port.v1",
     "sda-csharp-admitted-consumer-platform.v1",
-    "sda-json-cli.v1",
-    "sda-schema-contract-admission.v1",
-    "sda-authority-transformation-port.v1",
-    "sda-authority-state-projection.v1",
-    "sda-filesystem-artifact-store.v1",
-    "sda-csharp-json-representation.v1",
-    "sda-csharp-json-schema-contract-validator.v1",
-    "sda-csharp-in-memory-authority-resolver.v1",
-    "sda-csharp-in-memory-semantic-executor.v1",
-    "sda-csharp-in-memory-execution-observer.v1",
     "sda-csharp-consumer-runtime.v1",
     "sda-csharp-declarative-consumer-mechanics.v1",
-    "sda-csharp-semantic-transformation.v1",
     "sda-csharp-filesystem-artifact-store.v1",
-    "sda-python-admitted-consumer-platform.v1",
-    "sda-json-cli.v1",
-    "sda-fixture-contract-validator.v1",
-    "sda-schema-contract-admission.v1",
-    "sda-declarative-value-port.v1",
-    "sda-authority-transformation-port.v1",
+    "sda-csharp-in-memory-authority-resolver.v1",
+    "sda-csharp-in-memory-execution-observer.v1",
+    "sda-csharp-in-memory-semantic-executor.v1",
+    "sda-csharp-json-representation.v1",
+    "sda-csharp-json-schema-contract-validator.v1",
+    "sda-csharp-semantic-transformation.v1",
     "sda-declarative-state-projection.v1",
-    "sda-authority-state-projection.v1",
+    "sda-declarative-value-port.v1",
+    "sda-external-observation-port.v1",
+    "sda-filesystem-artifact-store.v1",
+    "sda-fixture-contract-validator.v1",
+    "sda-json-cli.v1",
+    "sda-json-query-cli.v1",
+    "sda-node-consumer-runtime.v1",
+    "sda-projected-capability-invocation-port.v1",
+    "sda-python-admitted-consumer-platform.v1",
     "sda-python-consumer-runtime.v1",
-    "sda-python-predicate-contract-validator.v1",
-    "sda-python-json-document-mechanics.v1",
-    "sda-python-json-schema-contract-validator.v1",
     "sda-python-declarative-consumer-mechanics.v1",
-    "sda-python-semantic-transformation.v1",
     "sda-python-filesystem-artifact-store.v1",
     "sda-python-in-memory-authority-resolver.v1",
+    "sda-python-in-memory-execution-observer.v1",
     "sda-python-in-memory-semantic-executor.v1",
-    "sda-python-in-memory-execution-observer.v1"
+    "sda-python-json-document-mechanics.v1",
+    "sda-python-json-schema-contract-validator.v1",
+    "sda-python-predicate-contract-validator.v1",
+    "sda-python-semantic-transformation.v1",
+    "sda-schema-contract-admission.v1"
   ],
   "files": [
     {
@@ -141,42 +126,42 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "3bfd2110e225c9b30f0583228343468b9a350c1c38086b9527b41880ec8fb19f"
+      "sha256": "ef8dc20b35b8459cf16454fd77b01605754d7f54e969ab4772920897c388a12c"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "c57ba1764836a58f9442e2903a1b6294d9a20fcb8369cc6831a1e4e7c50bd371"
+      "sha256": "b656e87ff85e9d311a1c2a001b7109c6bbafcd2b6a42aab4581bbf193e772be3"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "c57ba1764836a58f9442e2903a1b6294d9a20fcb8369cc6831a1e4e7c50bd371"
+      "sha256": "b656e87ff85e9d311a1c2a001b7109c6bbafcd2b6a42aab4581bbf193e772be3"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "5dd55f3e208ddd2d9c4e303d1a723c63d5a9fc36c9c94a1d5631ee85fa9c9afa"
+      "sha256": "af836ffeaeed00142057ddb1cddf8620b4d3e1ad7743d9423c66a040a5217c21"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "db722429d08a243ad8e05afe0ae1cdf7dbae39748ee84be4f6e9e0470b4ba08e"
+      "sha256": "be48a259ce32004de1590426b56308ffb91f43294e71878e612656e0925b28b4"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "cac21eb7d04cc54e7ebfef51b78fd81264a5b09c57ee342db989348148e3ceae"
+      "sha256": "9a17c3042fcc28c593623163b6eb9cef3544a0c51a33e4a65d913e9ebe4dd181"
     },
     {
       "path": "query/platform-mechanic-resolution.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "cac21eb7d04cc54e7ebfef51b78fd81264a5b09c57ee342db989348148e3ceae"
+      "sha256": "9a17c3042fcc28c593623163b6eb9cef3544a0c51a33e4a65d913e9ebe4dd181"
     },
     {
       "path": "query/platform-mechanic-resolution.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "4801f07340331fd67f1f6360f9886b8eb9a64374ed120925d152750bf563972e"
+      "sha256": "22ae5022d24f433534dc574537048c9c7871328837faafacdae83c29f5437138"
     },
     {
       "path": "scenarios/scenario-a.json",

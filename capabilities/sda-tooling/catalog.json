@@ -39,12 +39,14 @@
     },
     {
       "capabilityId": "consumer-capability-compilation",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "consumer-capability-compilation/capability.json",
       "promisedExperience": "A consumer receives executable surfaces generated from unchanged semantic authority."
     },
     {
       "capabilityId": "consumer-assurance",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "consumer-assurance/capability.json",
       "promisedExperience": "A consumer can see that the projected capability is mechanical, equivalent, and observably useful."
     }
   ]

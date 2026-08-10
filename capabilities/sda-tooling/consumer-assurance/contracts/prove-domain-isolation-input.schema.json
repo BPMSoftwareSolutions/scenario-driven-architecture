@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://schemas.scenario-driven.dev/tooling/prove-domain-isolation-input.v1.schema.json","type":"object","additionalProperties":false,"required":["sources"],"properties":{"sources":{"type":"object"}}}

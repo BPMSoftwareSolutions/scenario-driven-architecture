@@ -29,7 +29,7 @@ export function runReferenceGate(repositoryRoot: string): void {
     }
   }
   const restore = spawnSync(process.execPath, [
-    path.join(repositoryRoot, "tools", "consumer-projection", "projects-consumer-capability.js"),
+    path.join(repositoryRoot, "artifacts", "tools", "dist", "interfaces", "consumer-projection", "project.js"),
     path.join(repositoryRoot, "examples", "generic-capability"),
     "--targets=node,csharp,python"
   ], {

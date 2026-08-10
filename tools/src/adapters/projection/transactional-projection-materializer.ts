@@ -32,15 +32,8 @@ export class TransactionalProjectionMaterializer {
     if (destination !== languageRoot && !destination.startsWith(`${languageRoot}${path.sep}`)) {
       throw new Error(`Projection output '${plan.outputDirectory}' escapes languages/${plan.target}.`);
     }
-    const parent = path.dirname(destination);
-    fs.mkdirSync(parent, { recursive: true });
-    const token = randomUUID();
-    const stagingDirectory = path.join(parent, `.${path.basename(destination)}.sda-stage-${token}`);
-    const backupDirectory = path.join(parent, `.${path.basename(destination)}.sda-backup-${token}`);
-    fs.mkdirSync(stagingDirectory, { recursive: false });
-
-    const seen = new Set<string>();
-    try {
+    return this.stageDirectory(destination, (stagingDirectory) => {
+      const seen = new Set<string>();
       if (options.preserveExistingFiles && fs.existsSync(destination)) {
         fs.cpSync(destination, stagingDirectory, { recursive: true, force: true });
         for (const entry of fs.readdirSync(stagingDirectory, { withFileTypes: true })) {
@@ -71,24 +64,44 @@ export class TransactionalProjectionMaterializer {
         `${JSON.stringify(manifest, null, 2)}\n`,
         "utf8"
       );
+    });
+  }
+
+  stageDirectory(
+    destination: string,
+    populate: (stagingDirectory: string) => void,
+    allowedRoot: string = this.repositoryRoot
+  ): ProjectionTransaction {
+    const resolvedDestination = path.resolve(destination);
+    const resolvedAllowedRoot = path.resolve(allowedRoot);
+    if (resolvedDestination === resolvedAllowedRoot || !resolvedDestination.startsWith(`${resolvedAllowedRoot}${path.sep}`)) {
+      throw new Error(`Transactional projection destination '${resolvedDestination}' escapes '${resolvedAllowedRoot}'.`);
+    }
+    const parent = path.dirname(resolvedDestination);
+    fs.mkdirSync(parent, { recursive: true });
+    const token = randomUUID();
+    const stagingDirectory = path.join(parent, `.${path.basename(resolvedDestination)}.sda-stage-${token}`);
+    const backupDirectory = path.join(parent, `.${path.basename(resolvedDestination)}.sda-backup-${token}`);
+    fs.mkdirSync(stagingDirectory, { recursive: false });
+    try {
+      populate(stagingDirectory);
     } catch (error) {
       fs.rmSync(stagingDirectory, { recursive: true, force: true });
       throw error;
     }
-
     let activated = false;
     let completed = false;
     return {
-      destination,
+      destination: resolvedDestination,
       stagingDirectory,
       activate(): void {
         if (completed || activated) throw new Error("Projection transaction cannot be activated twice.");
-        if (fs.existsSync(destination)) fs.renameSync(destination, backupDirectory);
+        if (fs.existsSync(resolvedDestination)) fs.renameSync(resolvedDestination, backupDirectory);
         try {
-          fs.renameSync(stagingDirectory, destination);
+          fs.renameSync(stagingDirectory, resolvedDestination);
           activated = true;
         } catch (error) {
-          if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, destination);
+          if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, resolvedDestination);
           throw error;
         }
       },
@@ -99,8 +112,8 @@ export class TransactionalProjectionMaterializer {
       },
       rollback(): void {
         if (completed) return;
-        if (activated && fs.existsSync(destination)) fs.rmSync(destination, { recursive: true, force: true });
-        if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, destination);
+        if (activated && fs.existsSync(resolvedDestination)) fs.rmSync(resolvedDestination, { recursive: true, force: true });
+        if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, resolvedDestination);
         if (fs.existsSync(stagingDirectory)) fs.rmSync(stagingDirectory, { recursive: true, force: true });
         completed = true;
       }

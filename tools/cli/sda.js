@@ -87,6 +87,12 @@ const IMPLEMENTATION_ADMISSION_PATH = path.join(
 const CONFORMANCE_REPORT_PATH = path.join(
   REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "conformance", "report.js"
 );
+const CONSUMER_PROJECTION_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "consumer-projection", "project.js"
+);
+const CONSUMER_PLATFORM_OBSERVER_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "consumer-projection", "observe-platform.js"
+);
 
 function usage() {
   return [
@@ -104,6 +110,8 @@ function usage() {
     "  sda observe-structural-projection",
     "  sda observe-execution-projection",
     "  sda promote-proven-projection --language <target> --plane <structural|execution>",
+    "  sda consumer-capability-projection --workspace <path> [--targets <node,csharp,python>]",
+    "  sda observe-consumer-platform",
     "  sda capability-catalog"
   ].join("\n");
 }
@@ -244,6 +252,26 @@ async function main() {
     ensureBuild(PROJECTION_PROMOTION_PATH);
     const { promoteProvenProjection } = await import(pathToFileURL(PROJECTION_PROMOTION_PATH).href);
     const result = await promoteProvenProjection({ repositoryRoot: REPO_ROOT, target: language, plane });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "consumer-capability-projection") {
+    const workspace = argument("workspace");
+    if (!workspace) throw new Error(`--workspace is required.\n\n${usage()}`);
+    ensureBuild(CONSUMER_PROJECTION_PATH);
+    const { projectConsumerCapability } = await import(pathToFileURL(CONSUMER_PROJECTION_PATH).href);
+    const targets = argument("targets");
+    const result = await projectConsumerCapability(path.resolve(workspace), {
+      repositoryRoot: REPO_ROOT,
+      ...(targets ? { projectionTargets: targets.split(",").filter(Boolean) } : {})
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "observe-consumer-platform") {
+    ensureBuild(CONSUMER_PLATFORM_OBSERVER_PATH);
+    const { observeLanguageMechanicProfiles } = await import(pathToFileURL(CONSUMER_PLATFORM_OBSERVER_PATH).href);
+    const result = await observeLanguageMechanicProfiles(REPO_ROOT);
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }

@@ -119,7 +119,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "canonicalization",
@@ -129,7 +129,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "schema-admission",
@@ -139,7 +139,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "authority-resolution",
@@ -149,7 +149,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "semantic-execution",
@@ -159,7 +159,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "telemetry-observation",
@@ -169,7 +169,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "scenario-invocation",
@@ -179,7 +179,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "transition-binding-projection",
@@ -189,7 +189,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "interface-delivery",
@@ -199,7 +199,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "runtime-projection",
@@ -209,7 +209,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "artifact-result-delivery",
@@ -219,7 +219,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "authority-driven-transformation",
@@ -229,7 +229,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "durable-artifact-materialization",
@@ -239,7 +239,7 @@
       "capabilityId": "sda-python-admitted-consumer-platform.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "contract-validation",
@@ -250,7 +250,7 @@
       "capabilityId": "sda-fixture-contract-validator.v1",
       "provider": "scenario_kernel.adapters.PredicateContractValidator",
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "cli-delivery",
@@ -261,7 +261,7 @@
       "capabilityId": "sda-json-cli.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "json-reading",
@@ -272,7 +272,7 @@
       "capabilityId": "sda-json-cli.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "json-serialization",
@@ -283,7 +283,7 @@
       "capabilityId": "sda-json-cli.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "event-port-invocation",
@@ -294,7 +294,7 @@
       "capabilityId": "sda-declarative-value-port.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "event-port-invocation",
@@ -305,7 +305,7 @@
       "capabilityId": "sda-declarative-value-port.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
     {
       "mechanicId": "state-projection",
@@ -316,7 +316,7 @@
       "capabilityId": "sda-declarative-state-projection.v1",
       "provider": "scenario_kernel.platform.consumer",
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
-      "conformanceRef": "tools/consumer-projection/tests/python-consumer-projection.test.js"
+      "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     }
   ],
   "disposition": "RESOLVED"

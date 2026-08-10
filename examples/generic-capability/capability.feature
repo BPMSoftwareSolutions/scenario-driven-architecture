@@ -1,8 +1,8 @@
 Feature: Generic example capability
 
-  Domain-neutral proof fixture for tools/consumer-projection/. Deliberately
+  Domain-neutral proof fixture for tools/src/consumer-projection/. Deliberately
   generic vocabulary (scenario-a/b, input-a/b, event-a/b, outcome-a/b) —
-  see tools/consumer-projection/tests/no-domain-leakage.test.js, which
+  see tools/tests/consumer-projection/no-domain-leakage.test.js, which
   fails this workspace's own build if any external consumer's domain
   vocabulary ever appears here.
 

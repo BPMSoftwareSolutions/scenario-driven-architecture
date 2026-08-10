@@ -97,7 +97,7 @@ canonical consumer authority. Target selection is an operator concern and does
 not require changing domain authority:
 
 ```powershell
-node tools\consumer-projection\projects-consumer-capability.js <consumer-workspace> --targets=node,csharp,python
+npm run project:consumer-capability -- <consumer-workspace> --targets=node,csharp,python
 ```
 
 Generated C# consumers contain a mechanically sterile program seam and project

@@ -1,0 +1,55 @@
+import type { CanonicalConsumerCapability } from "../../model/canonical-consumer-capability.js";
+import type { PlatformResponsibilityResolution } from "../../model/platform-responsibility-resolution.js";
+import type {
+  ConsumerContractAuthorities,
+  ConsumerExecutableOrigin,
+  ConsumerInterfaceAuthority,
+  JsonRecord,
+  PlatformCapabilityCatalog
+} from "../../model/consumer-workspace-facts.js";
+
+export interface ConsumerQueryProjectionInput {
+  readonly queryAuthority: JsonRecord;
+  readonly capability: CanonicalConsumerCapability;
+  readonly executionAuthorities: JsonRecord;
+  readonly projectionAuthorities: JsonRecord;
+  readonly interfaceAuthority: ConsumerInterfaceAuthority;
+  readonly contractAuthorities: ConsumerContractAuthorities | null;
+  readonly platformCapabilityCatalog: PlatformCapabilityCatalog;
+  readonly mechanicResolution: PlatformResponsibilityResolution;
+  readonly expectedTelemetry: JsonRecord;
+  readonly executableOrigin: ConsumerExecutableOrigin;
+}
+
+export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonRecord {
+  const requiredClosures = Array.isArray(input.queryAuthority.requiredClosures)
+    ? input.queryAuthority.requiredClosures as readonly string[]
+    : [];
+  return {
+    queryType: "projected-consumer-conformance-query.v1",
+    queryId: input.queryAuthority.queryId,
+    capabilityId: input.capability.capabilityId,
+    subjects: input.queryAuthority.subjects,
+    requiredClosures: [...new Set([...requiredClosures, ...(input.interfaceAuthority.requiredPlatformObligations ?? [])])],
+    dispositionPolicy: input.queryAuthority.dispositionPolicy,
+    authorityGraph: {
+      rootScenarioId: input.capability.rootScenarioId,
+      scenarios: input.capability.scenarios,
+      transitions: input.capability.transitions,
+      executionAuthorities: input.executionAuthorities.executionAuthorities,
+      projectionAuthorities: input.projectionAuthorities.projectionAuthorities,
+      interfaceAuthority: input.interfaceAuthority,
+      contractAuthorities: input.contractAuthorities,
+      admittedPlatformCapabilities: input.platformCapabilityCatalog.capabilities
+    },
+    expectedTelemetry: input.expectedTelemetry,
+    mechanicResolution: input.mechanicResolution,
+    executableOrigin: input.executableOrigin
+  };
+}
+
+export class ConsumerQueryProjector {
+  project(input: ConsumerQueryProjectionInput): JsonRecord {
+    return projectConsumerQuery(input);
+  }
+}
