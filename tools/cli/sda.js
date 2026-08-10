@@ -37,6 +37,26 @@ const LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH = path.join(
   "run.js"
 );
 
+const WORKSPACE_PLACEMENT_VERIFICATION_RUNNER_PATH = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "tools",
+  "dist",
+  "interfaces",
+  "workspace-placement-verification",
+  "run.js"
+);
+
+const LANGUAGE_DECLARATION_ADMISSION_RUNNER_PATH = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "tools",
+  "dist",
+  "interfaces",
+  "language-declaration-admission",
+  "run.js"
+);
+
 const STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH = path.join(
   REPO_ROOT,
   "artifacts",
@@ -65,6 +85,8 @@ function usage() {
     "  sda authority-conformance --language <csharp|go|java|node|python>",
     "  sda language-binding-discovery",
     "  sda language-obligation-determination",
+    "  sda workspace-placement-verification",
+    "  sda language-declaration-admission --language <csharp|go|java|node|python>",
     "  sda structural-model-projection --language <csharp|go|java|node|python>",
     "  sda execution-vector-projection --language <csharp|go|java|node|python>",
     "  sda observe-structural-projection",
@@ -118,6 +140,26 @@ async function main() {
       pathToFileURL(LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH).href
     );
     const result = await runLanguageObligationDetermination({ repositoryRoot: REPO_ROOT });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "workspace-placement-verification") {
+    ensureBuild(WORKSPACE_PLACEMENT_VERIFICATION_RUNNER_PATH);
+    const { runWorkspacePlacementVerification } = await import(
+      pathToFileURL(WORKSPACE_PLACEMENT_VERIFICATION_RUNNER_PATH).href
+    );
+    const result = await runWorkspacePlacementVerification({ repositoryRoot: REPO_ROOT });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "language-declaration-admission") {
+    const language = argument("language");
+    if (!language) throw new Error(`--language is required.\n\n${usage()}`);
+    ensureBuild(LANGUAGE_DECLARATION_ADMISSION_RUNNER_PATH);
+    const { runLanguageDeclarationAdmission } = await import(
+      pathToFileURL(LANGUAGE_DECLARATION_ADMISSION_RUNNER_PATH).href
+    );
+    const result = await runLanguageDeclarationAdmission({ repositoryRoot: REPO_ROOT, language });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }

@@ -12,6 +12,18 @@
       "evaluatorId": "typescript-language-obligation-determination-obligation-evaluator.v1",
       "evidenceContractId": "language-obligation-determination-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/determine-active-language-obligations/obligation.js"
+    },
+    {
+      "conditionId": "every-governed-document-is-correctly-placed-and-paired",
+      "evaluatorId": "typescript-governed-placement-obligation-evaluator.v1",
+      "evidenceContractId": "governed-placement-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/verify-governed-placement/obligation.js"
+    },
+    {
+      "conditionId": "every-required-declaration-element-has-an-explicit-disposition",
+      "evaluatorId": "typescript-language-declaration-obligation-evaluator.v1",
+      "evidenceContractId": "language-declaration-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/admit-language-declaration/obligation.js"
     }
   ]
 }

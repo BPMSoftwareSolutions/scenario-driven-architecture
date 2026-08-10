@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/language-declaration-admission-input.v1.schema.json",
+  "title": "Language Declaration Admission Input",
+  "description": "Provenance-bearing binding, conformance claim, and schema-admission facts.",
+  "type": "object"
+}

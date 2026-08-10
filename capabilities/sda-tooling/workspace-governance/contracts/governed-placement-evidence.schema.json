@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/governed-placement-evidence.v1.schema.json",
+  "title": "Governed Placement Evidence",
+  "description": "Explicit placement, role, and fixture-reference findings for every governed document.",
+  "type": "object"
+}

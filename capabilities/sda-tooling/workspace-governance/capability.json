@@ -91,6 +91,90 @@
           "promise": "the maintainer knows which implementations are expected to prove conformance"
         }
       }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "verify-governed-placement",
+      "name": "Verify governed placement",
+      "input": {
+        "inputId": "governed-placement-input",
+        "contract": {
+          "contractId": "governed-placement-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "governed-placement-verification-requested",
+        "responsibility": {
+          "responsibilityId": "evaluate-placement-and-reference-integrity",
+          "statement": "evaluate governed document placement and fixture-to-expectation reference integrity"
+        },
+        "executionAuthorityId": "governed-placement-verification.v1"
+      },
+      "outcome": {
+        "outcomeId": "governed-placement-conformance-known",
+        "obligation": {
+          "obligationId": "every-governed-document-is-correctly-placed-and-paired-or-has-a-finding",
+          "statement": "every governed document is correctly placed and paired or has an explicit finding",
+          "observableConditions": [
+            {
+              "conditionId": "every-governed-document-is-correctly-placed-and-paired",
+              "statement": "canonical fixtures, expectations, and language claims remain on their governed side and all references resolve"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "governed-placement-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "governed-authority-boundaries-are-trustworthy",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer trusts that canonical and implementation authority remain separated"
+        }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "admit-language-declaration",
+      "name": "Admit language declaration",
+      "input": {
+        "inputId": "language-declaration-admission-input",
+        "contract": {
+          "contractId": "language-declaration-admission-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "language-declaration-admission-requested",
+        "responsibility": {
+          "responsibilityId": "validate-declared-implementation-identity-and-claim",
+          "statement": "validate the declared implementation identity and its conformance claim"
+        },
+        "executionAuthorityId": "language-declaration-admission.v1"
+      },
+      "outcome": {
+        "outcomeId": "language-declaration-admission-known",
+        "obligation": {
+          "obligationId": "every-required-declaration-element-has-an-explicit-disposition",
+          "statement": "every required declaration element has an explicit validity or observability disposition",
+          "observableConditions": [
+            {
+              "conditionId": "every-required-declaration-element-has-an-explicit-disposition",
+              "statement": "the binding and conformance claim are admitted, rejected, or explicitly unavailable"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "language-declaration-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "language-declaration-truthfulness-is-known",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer knows whether a language declaration is truthful enough to evaluate"
+        }
+      }
     }
   ]
 }

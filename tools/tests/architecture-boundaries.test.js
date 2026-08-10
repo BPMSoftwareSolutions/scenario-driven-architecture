@@ -9,6 +9,7 @@ const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 const CAPABILITY_ROOT = path.join(REPO_ROOT, "tools", "src", "capabilities");
 const PROHIBITED = [
   /from\s+["']node:/,
+  /from\s+["'][^"']*\/adapters\//,
   /require\s*\(\s*["']node:/,
   /\bprocess\./,
   /\bconsole\./

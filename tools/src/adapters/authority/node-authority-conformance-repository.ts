@@ -1,27 +1,14 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
 import type { SourceFact } from "../../model/semantic-model.js";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
+import { AjvSchemaAdmission } from "../contracts/ajv-schema-admission.js";
+import { NodeAuthoritySourceInspector } from "./node-authority-source-inspector.js";
 import type {
   AuthorityAssertion,
-  AuthorityConformanceInput,
-  AuthoritySourceInspection
+  AuthorityConformanceInput
 } from "../../capabilities/kernel-implementation-admission/determine-authority-conformance/model.js";
-
-interface ValidationResult {
-  readonly errors: readonly { readonly instancePath: string }[];
-}
-
-interface ValidationModule {
-  validate(instance: unknown, schemaFile: string): ValidationResult;
-  errorsWithinScope(errors: readonly { readonly instancePath: string }[], scope: readonly string[]): readonly unknown[];
-}
-
-interface SourceInspectionModule {
-  inspectAuthoritySource(language: string, manifest: Record<string, unknown>): AuthoritySourceInspection;
-}
 
 function digest(content: string): string {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
@@ -99,25 +86,14 @@ export class NodeAuthorityConformanceRepository {
     }
 
     const manifest = jsonFact<Record<string, unknown>>(manifestPath, observedAt);
-    const require = createRequire(import.meta.url);
-    const validation = require(path.join(
-      this.repositoryRoot,
-      "tools",
-      "conformance",
-      "validates-schema-instance.js"
-    )) as ValidationModule;
-    const validationResult = validation.validate(
+    const schemas = new AjvSchemaAdmission(path.join(this.repositoryRoot, "kernel", "schemas"));
+    const validationResult = schemas.validate(
       manifest.value,
       "scenario-kernel-implementation-conformance.schema.json"
     );
-    const manifestValid = validation.errorsWithinScope(validationResult.errors, ["/dataAuthority"]).length === 0;
-    const sourceInspector = require(path.join(
-      this.repositoryRoot,
-      "tools",
-      "conformance",
-      "inspects-authority-source.js"
-    )) as SourceInspectionModule;
-    const sourceInspection = sourceInspector.inspectAuthoritySource(language, manifest.value);
+    const manifestValid = validationResult.errors.filter((error) =>
+      error.instancePath === "/dataAuthority" || error.instancePath.startsWith("/dataAuthority/")).length === 0;
+    const sourceInspection = new NodeAuthoritySourceInspector(this.repositoryRoot).inspect(language, manifest.value);
 
     return {
       language,

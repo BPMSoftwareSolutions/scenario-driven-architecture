@@ -1,9 +1,21 @@
 # SDA tooling capability refactoring strategy
 
-**Status:** Phase 5 implemented; later phases remain the implementation plan
+**Status:** Phase 5 implemented; Phase 4 conformance body migration in progress; Phases 6–7 remain the implementation plan
 **Research date:** 2026-08-09  
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and direct replacement with TypeScript
+
+## Implementation status — 2026-08-10 (Workspace Governance scenario group complete)
+
+All four Workspace Governance scenarios now have native v2 authority and strict TypeScript execution through `ToolCapabilityHost`.
+
+- Verify Governed Placement consumes one provenance-bearing set of corpus, expectation, shared-authority, and implementation-claim facts. Its provider performs no filesystem or schema I/O and preserves exact result parity with `evaluateWorkspacePlacement()` while exposing K006A–K006E findings as scenario evidence.
+- Admit Language Declaration consumes binding, manifest, and schema-admission facts loaded once by `NodeWorkspaceGovernanceRepository`. Missing conformance evidence closes as `NOT_OBSERVABLE`; invalid admitted facts close as `NOT_SATISFIED`; current C#, Go, Java, Node, and Python results retain exact legacy evidence parity.
+- `AjvSchemaAdmission` establishes the strict TypeScript schema-adapter seam needed by the remaining conformance scenarios instead of adding new capability-side AJV access.
+- The already-migrated Determine Authority Conformance scenario now uses that adapter plus `NodeAuthoritySourceInspector`; its TypeScript repository no longer reaches back into `validates-schema-instance.js` or `inspects-authority-source.js` through `createRequire`.
+- `sda workspace-placement-verification` and `sda language-declaration-admission --language <target>` are supported interfaces, and the targeted workspace/binding package scripts now invoke compiled TypeScript scenario tests directly.
+
+The canonical-authority, implementation-proof, toolchain-observation, admission-decision, and evidence-publication groups remain to be migrated before `tools/conformance/` can be deleted. Their legacy bodies remain active only where those later groups still import them.
 
 ## Implementation status — 2026-08-10 (Phase 5 complete)
 

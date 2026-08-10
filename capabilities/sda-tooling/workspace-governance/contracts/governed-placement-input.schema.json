@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/governed-placement-input.v1.schema.json",
+  "title": "Governed Placement Input",
+  "description": "Provenance-bearing corpus, expectation, and implementation-claim facts admitted by governed placement verification.",
+  "type": "object"
+}

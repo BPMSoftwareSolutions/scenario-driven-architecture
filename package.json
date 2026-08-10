@@ -6,10 +6,10 @@
   "scripts": {
     "test": "npm run test:kernel",
     "test:kernel": "npm run build:tools && node tools/conformance/observes-behavioral-conformance.js && node --test tools/conformance/tests/",
-    "test:workspace": "node --test tools/conformance/tests/workspace-placement.test.js",
+    "test:workspace": "npm run build:tools && node --test tools/tests/workspace-placement-verification-capability.test.js",
     "test:schemas": "node --test tools/conformance/tests/schema-conformance.test.js",
     "test:specification": "node --test tools/conformance/tests/specification-conformance.test.js",
-    "test:bindings": "node --test tools/conformance/tests/language-bindings.test.js",
+    "test:bindings": "npm run build:tools && node --test tools/tests/language-binding-discovery-capability.test.js tools/tests/language-obligation-determination-capability.test.js tools/tests/language-declaration-admission-capability.test.js",
     "test:shape": "node --test tools/conformance/tests/shape-conformance.test.js",
     "test:execution": "node --test tools/conformance/tests/execution-conformance.test.js",
     "test:authority": "node --test tools/conformance/tests/authority-conformance.test.js",
