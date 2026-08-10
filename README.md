@@ -12,6 +12,10 @@ For the capability-first strategy to refactor SDA's JavaScript tools into
 scenario-aligned TypeScript responsibilities, providers, obligations, and
 evidence, see [SDA tooling capability refactoring strategy](docs/sda-tooling-capability-refactoring-strategy.md).
 
+For the north-star model in which SDA governs enterprise capability meaning
+and proof while Kubernetes reconciles admitted provider realization, see
+[SDA as an enterprise capability operating system](docs/enterprise-capability-operating-system.md).
+
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 
 ```
