@@ -4,6 +4,9 @@
   "private": true,
   "description": "Node/TypeScript embodiment of the language-neutral Scenario Kernel.",
   "type": "module",
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",

@@ -41,13 +41,17 @@ for (const language of Object.keys(LANGUAGES)) {
     assert.ok(valid, `${language} projection-conformance result is invalid: ${JSON.stringify(errors)}`);
   });
 
-  test(`${language}: structural projection reproduces the admitted hand-written shape`, () => {
+  test(`${language}: structural projection reproduces the admitted hand-written shape`, (t) => {
     const evaluation = evaluateProjectionConformance(language);
     assert.ok(evaluation.observed, evaluation.reason);
     console.log(
       `  [${language}] structural=${evaluation.result.structuralComparison.matched}/${evaluation.result.structuralComparison.totalTypes} ` +
         `toolchain=${evaluation.result.toolchainValidation.conforming}`
     );
+    if (evaluation.result.disposition === "NOT_OBSERVABLE") {
+      t.skip(evaluation.result.toolchainValidation.reason);
+      return;
+    }
     assert.strictEqual(
       evaluation.conforming,
       true,

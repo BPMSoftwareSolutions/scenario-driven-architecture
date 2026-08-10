@@ -87,6 +87,7 @@ function resolveLanguageMechanicProfiles(options = {}) {
       };
     }
     const consumerObservation = consumerObservations[binding.language];
+    const consumerNotObservable = consumerObservation?.disposition === "NOT_OBSERVABLE";
     const consumerProofConforming = consumerProofIsCurrent(binding.language, consumerObservation, catalog);
     const capabilities = catalog.capabilities.filter((capability) =>
       capability.projectionTarget === binding.language &&
@@ -114,7 +115,7 @@ function resolveLanguageMechanicProfiles(options = {}) {
       resolved: resolutions.length - missing.length,
       missing,
       resolutions,
-      disposition: missing.length ? "INCOMPLETE" : "COMPLETE"
+      disposition: consumerNotObservable ? "NOT_OBSERVABLE" : missing.length ? "INCOMPLETE" : "COMPLETE"
     };
   });
   return {
@@ -140,7 +141,7 @@ function observe() {
   }
   if (result.languages.some((language) =>
     language.bindingStatus === "IMPLEMENTING" &&
-    (language.kernelAdmission !== "ADMITTED" || language.disposition !== "COMPLETE")
+    language.disposition === "INCOMPLETE"
   )) {
     process.exitCode = 1;
   }

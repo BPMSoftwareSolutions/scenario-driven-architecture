@@ -13,6 +13,7 @@ from .interface_kind import InterfaceKind
 from .interface_binding import InterfaceBinding
 from .scenario_input import ScenarioInput
 from .scenario_event import ScenarioEvent
+from .scenario_outcome_experience import ScenarioOutcomeExperience
 from .scenario_outcome import ScenarioOutcome
 from .scenario import Scenario
 from .scenario_transition_from import ScenarioTransitionFrom
@@ -21,6 +22,8 @@ from .semantic_progress import SemanticProgress
 from .scenario_transition import ScenarioTransition
 from .disposition import Disposition
 from .scenario_execution import ScenarioExecution
+from .promised_experience_observable_condition import PromisedExperienceObservableCondition
+from .promised_experience import PromisedExperience, EXPERIENCE_TYPE
 from .scenario_reference import ScenarioReference
 from .capability_mode import CapabilityMode
 from .capability_background import CapabilityBackground
@@ -40,6 +43,7 @@ __all__ = [
     "InterfaceBinding",
     "ScenarioInput",
     "ScenarioEvent",
+    "ScenarioOutcomeExperience",
     "ScenarioOutcome",
     "Scenario",
     "ScenarioTransitionFrom",
@@ -48,6 +52,9 @@ __all__ = [
     "ScenarioTransition",
     "Disposition",
     "ScenarioExecution",
+    "PromisedExperienceObservableCondition",
+    "PromisedExperience",
+    "EXPERIENCE_TYPE",
     "ScenarioReference",
     "CapabilityMode",
     "CapabilityBackground",

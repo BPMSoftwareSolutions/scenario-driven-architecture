@@ -9,6 +9,7 @@
     "executionVectorProjectionConformanceType",
     "language",
     "observedAt",
+    "disposition",
     "toolchainValidation",
     "behavioralValidation",
     "conforming"
@@ -24,6 +25,10 @@
     "observedAt": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "disposition": {
+      "type": "string",
+      "enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE"]
     },
     "toolchainValidation": { "$ref": "#/$defs/commandResult" },
     "behavioralValidation": {

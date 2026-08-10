@@ -5,6 +5,7 @@ package scenario.kernel.generated;
 public record ScenarioOutcome(
     String outcomeId,
     ContractReference contract,
+    ScenarioOutcomeExperience experience,
     String semanticType,
     Boolean terminal
 ) {}

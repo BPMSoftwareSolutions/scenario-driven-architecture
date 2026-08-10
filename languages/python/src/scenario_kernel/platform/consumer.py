@@ -6,6 +6,7 @@ import asyncio
 import copy
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -19,7 +20,10 @@ from ..adapters import (
     SemanticTransformationEngine,
 )
 from ..contracts import ContractReference, Scenario, ScenarioEvent, ScenarioInput, ScenarioOutcome
+from ..execution import ContractValidator
 from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
+
+ConsumerHandler = Callable[[object], object]
 
 
 def _read_object(path: Path) -> dict[str, object]:
@@ -59,7 +63,7 @@ def _resolve_schema_references(value: object, contracts: Mapping[str, object]) -
     return {key: _resolve_schema_references(item, contracts) for key, item in value.items()}
 
 
-def _contract_validator(graph: dict[str, object], scenarios: Sequence[Scenario]) -> object:
+def _contract_validator(graph: dict[str, object], scenarios: Sequence[Scenario]) -> ContractValidator:
     authorities = graph.get("contractAuthorities")
     if not isinstance(authorities, dict):
         return PredicateContractValidator({
@@ -108,11 +112,11 @@ def _parse_scenario(value: object) -> Scenario:
     )
 
 
-def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, object]:
+def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, ConsumerHandler]:
     interface = graph["interfaceAuthority"]
     if not isinstance(interface, dict) or not isinstance(interface.get("portBindings"), list):
         raise TypeError("Interface port authority is invalid")
-    handlers: dict[str, object] = {}
+    handlers: dict[str, ConsumerHandler] = {}
     for binding_value in interface["portBindings"]:
         if not isinstance(binding_value, dict):
             raise TypeError("Port binding is invalid")
@@ -122,31 +126,48 @@ def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, ob
         if not isinstance(configuration, dict):
             raise TypeError("Port configuration is invalid")
         if capability == "sda-declarative-value-port.v1":
-            handlers[str(binding["portId"])] = lambda _input, outcome=copy.deepcopy(configuration.get("outcome")): copy.deepcopy(outcome)
+            declared_outcome = copy.deepcopy(configuration.get("outcome"))
+
+            def return_declared_outcome(_input: object, outcome: object = declared_outcome) -> object:
+                return copy.deepcopy(outcome)
+
+            handlers[str(binding["portId"])] = return_declared_outcome
         elif capability == "sda-authority-transformation-port.v1":
             expression = configuration.get("expression")
             if not isinstance(expression, dict):
                 raise TypeError("Transformation expression is invalid")
-            handlers[str(binding["portId"])] = lambda input_value, authority=copy.deepcopy(expression): SemanticTransformationEngine().transform(authority, input_value, root_input)
+            transformation_authority = copy.deepcopy(expression)
+
+            def transform(
+                input_value: object,
+                authority: dict[str, object] = transformation_authority,
+            ) -> object:
+                return SemanticTransformationEngine().transform(authority, input_value, root_input)
+
+            handlers[str(binding["portId"])] = transform
         else:
             raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
     return handlers
 
 
-def _execution_handlers(graph: dict[str, object], ports: Mapping[str, object]) -> dict[str, object]:
+def _execution_handlers(
+    graph: dict[str, object],
+    ports: Mapping[str, ConsumerHandler],
+) -> dict[str, ConsumerHandler]:
     authorities = graph.get("executionAuthorities")
     if not isinstance(authorities, list):
         raise TypeError("Execution authority catalog is invalid")
-    handlers: dict[str, object] = {}
+    handlers: dict[str, ConsumerHandler] = {}
     for authority in authorities:
         if not isinstance(authority, dict) or not isinstance(authority.get("operations"), list):
             raise TypeError("Execution authority is invalid")
         operation_handlers = [ports[str(operation["portId"])] for operation in authority["operations"] if isinstance(operation, dict)]
-        async def execute(input_value: object, admitted_handlers: Sequence[object] = operation_handlers) -> object:
+        async def execute(
+            input_value: object,
+            admitted_handlers: Sequence[ConsumerHandler] = operation_handlers,
+        ) -> object:
             outcome = input_value
             for handler in admitted_handlers:
-                if not callable(handler):
-                    raise TypeError("Execution handler is not callable")
                 result = handler(outcome)
                 outcome = await result if asyncio.iscoroutine(result) else result
             return outcome
@@ -275,16 +296,22 @@ def _fixture_findings(result: dict[str, object], expected: dict[str, object]) ->
     findings: list[str] = []
     if result["disposition"] != expected["disposition"]:
         findings.append("DISPOSITION_MISMATCH")
-    actual_sequence = [execution["scenarioId"] for execution in result["executions"] if isinstance(execution, dict)]
+    executions_value = result.get("executions")
+    observations = result.get("observations")
+    if not isinstance(executions_value, list) or not isinstance(observations, list):
+        raise TypeError("Consumer result lineage is invalid")
+    executions = [execution for execution in executions_value if isinstance(execution, dict)]
+    actual_sequence = [execution["scenarioId"] for execution in executions]
     if actual_sequence != expected["scenarioSequence"]:
         findings.append("SCENARIO_SEQUENCE_MISMATCH")
-    observations = result["observations"]
-    for execution in result["executions"]:
-        if isinstance(execution, dict) and isinstance(observations, list):
-            count = sum(1 for observation in observations if isinstance(observation, dict) and observation.get("execution_id") == execution["executionId"])
-            if count != 5:
-                findings.append(f"EXECUTION_LINEAGE_GAP:{execution['executionId']}")
-    for assertion in expected.get("outcomeAssertions", []):
+    for execution in executions:
+        count = sum(1 for observation in observations if isinstance(observation, dict) and observation.get("execution_id") == execution["executionId"])
+        if count != 5:
+            findings.append(f"EXECUTION_LINEAGE_GAP:{execution['executionId']}")
+    assertions = expected.get("outcomeAssertions", [])
+    if not isinstance(assertions, list):
+        raise TypeError("Outcome assertion authority is invalid")
+    for assertion in assertions:
         if not isinstance(assertion, dict):
             continue
         actual = _at_path(result["outcome"], str(assertion["path"]))
@@ -316,8 +343,12 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
             "findings": findings,
         })
     query = application["query"]
-    resolution = query["mechanicResolution"]["disposition"]
-    origin = query["executableOrigin"]["disposition"]
+    mechanic_resolution = query.get("mechanicResolution")
+    executable_origin = query.get("executableOrigin")
+    if not isinstance(mechanic_resolution, dict) or not isinstance(executable_origin, dict):
+        raise TypeError("Projection admission authority is invalid")
+    resolution = mechanic_resolution["disposition"]
+    origin = executable_origin["disposition"]
     admitted = admitted and resolution == "RESOLVED" and origin == "PROJECTED_ONLY"
     return {
         "proofType": "projected-python-consumer-conformance.v1",

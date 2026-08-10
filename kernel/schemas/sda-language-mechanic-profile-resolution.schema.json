@@ -43,7 +43,7 @@
               }
             }
           },
-          "disposition": { "type": "string", "enum": ["COMPLETE", "INCOMPLETE", "NOT_APPLICABLE"] }
+          "disposition": { "type": "string", "enum": ["COMPLETE", "INCOMPLETE", "NOT_OBSERVABLE", "NOT_APPLICABLE"] }
         }
       }
     }

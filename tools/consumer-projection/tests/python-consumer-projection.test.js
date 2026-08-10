@@ -16,7 +16,12 @@ function pythonExecutable() {
   return fs.existsSync(local) ? local : "python";
 }
 
-test("Python projects and executes the unchanged generic consumer authority", { timeout: 120000 }, () => {
+test("Python projects and executes the unchanged generic consumer authority", { timeout: 120000 }, (t) => {
+  const executable = pythonExecutable();
+  const availability = spawnSync(executable, ["-c", "pass"], { cwd: REPO_ROOT, encoding: "utf8" });
+  if (availability.error || availability.status !== 0 || executable === "python") {
+    return t.skip("required project Python toolchain is not available");
+  }
   const projection = projectConsumerCapability(WORKSPACE_ROOT, {
     projectionTargets: ["node", "python"]
   });
@@ -24,7 +29,7 @@ test("Python projects and executes the unchanged generic consumer authority", { 
   assert.ok(fs.existsSync(PYTHON_SEAM));
 
   const sourceRoot = path.join(REPO_ROOT, "languages", "python", "src");
-  const execution = spawnSync(pythonExecutable(), [PYTHON_SEAM, "--test"], {
+  const execution = spawnSync(executable, [PYTHON_SEAM, "--test"], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     timeout: 120000,

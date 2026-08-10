@@ -126,3 +126,25 @@ test("acceptance criterion: delete all projected artifacts, rerun, reconstruct i
 
   assert.ok(mapsEqual(before, after), "regenerated projected artifacts differ from the pre-deletion baseline");
 });
+
+test("partial targets preserve untargeted artifacts and failed publication preserves the admitted projection", () => {
+  projectConsumerCapability(WORKSPACE_ROOT, { projectionTargets: ["node", "csharp", "python"] });
+  const csharpBefore = snapshot(path.join(PROJECTED_DIR, "csharp"));
+  const pythonBefore = snapshot(path.join(PROJECTED_DIR, "python"));
+
+  projectConsumerCapability(WORKSPACE_ROOT, { projectionTargets: ["node"] });
+  assert.ok(mapsEqual(csharpBefore, snapshot(path.join(PROJECTED_DIR, "csharp"))));
+  assert.ok(mapsEqual(pythonBefore, snapshot(path.join(PROJECTED_DIR, "python"))));
+
+  const beforeFailure = snapshot(PROJECTED_DIR);
+  assert.throws(
+    () => projectConsumerCapability(WORKSPACE_ROOT, {
+      projectionTargets: ["node"],
+      failureInjection: "before-publish"
+    }),
+    /INJECTED_PROJECTION_FAILURE/
+  );
+  assert.ok(mapsEqual(beforeFailure, snapshot(PROJECTED_DIR)), "failed projection changed admitted artifacts");
+  const leakedStages = fs.readdirSync(WORKSPACE_ROOT).filter((name) => name.startsWith(".projected.stage-"));
+  assert.deepEqual(leakedStages, []);
+});

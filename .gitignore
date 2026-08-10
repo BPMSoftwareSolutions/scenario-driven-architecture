@@ -36,3 +36,4 @@ artifacts/projection/execution-vector-observations.json
 # every test:execution-closure run, never a durable proof artifact.
 artifacts/conformance/execution-closure-observations.json
 artifacts/conformance/consumer-platform-observations.json
+artifacts/conformance/consumer-platform-mechanic-resolutions.json

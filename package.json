@@ -27,9 +27,16 @@
     "test:consumer-projection": "node tools/consumer-projection/observes-language-mechanic-profiles.js && node --test --test-concurrency=1 tools/consumer-projection/tests/",
     "observe:consumer-platform-parity": "node tools/consumer-projection/observes-language-mechanic-profiles.js",
     "project:consumer-capability": "node tools/consumer-projection/projects-consumer-capability.js",
-    "test:projected-consumer": "node --test examples/generic-capability/projected/node/capability.projected.test.mjs"
+    "test:projected-consumer": "node --test examples/generic-capability/projected/node/capability.projected.test.mjs",
+    "build:tools": "npm --prefix languages/node run build && tsc -p tools/tsconfig.json",
+    "test:tools": "npm run build:tools && node --test tools/tests/",
+    "test:all": "node tools/conformance/runs-all-tests.js",
+    "test:pinned-toolchains": "node tools/conformance/asserts-pinned-reference-observability.js",
+    "sda": "node tools/cli/sda.js"
   },
   "devDependencies": {
-    "ajv": "^8.17.1"
+    "@types/node": "^24.3.0",
+    "ajv": "^8.17.1",
+    "typescript": "^5.9.3"
   }
 }

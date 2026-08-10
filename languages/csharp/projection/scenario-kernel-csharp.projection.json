@@ -16,7 +16,8 @@
   "nestedTypeOverridesDescription": "GherkinStep and ScenarioReference below are not mechanically derivable from the default <Parent><Field> rule — see referenceOrInlineStubFlattening for the second case.",
   "nestedTypeOverrides": {
     "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
-    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference",
+    "promised-experience.schema.json#/properties/observableConditions/items": "PromisedExperienceObservableCondition"
   },
   "referenceOrInlineStubFlattening": "A property whose schema is oneOf[ $ref to a full object schema, inline object requiring exactly one identifier property ] is flattened to one record: the identifier field (required) plus an optional field of the referenced type (default null). This is a declared pattern-match, not something the projector infers freely — it applies only when both oneOf branches match this exact shape. The result type's name is NOT mechanically derivable (it names the concept, not the parent+field pair) — always requires a nestedTypeOverrides entry, as capability.schema.json#/properties/scenarios/items -> ScenarioReference does above.",
 
@@ -81,6 +82,10 @@
     {
       "schemaRef": "scenario-execution.schema.json",
       "typeName": "ScenarioExecution"
+    },
+    {
+      "schemaRef": "promised-experience.schema.json",
+      "typeName": "PromisedExperience"
     },
     {
       "schemaRef": "capability.schema.json",

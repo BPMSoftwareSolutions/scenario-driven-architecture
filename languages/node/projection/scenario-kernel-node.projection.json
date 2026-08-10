@@ -19,7 +19,8 @@
 
   "nestedTypeOverrides": {
     "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
-    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference",
+    "promised-experience.schema.json#/properties/observableConditions/items": "PromisedExperienceObservableCondition"
   },
 
   "enumTypeOverridesDescription": "A closed-enum property is hoisted to its own named exported type alias ONLY when listed here; otherwise it stays plain `string` (language-binding.json's `implements` is just as closed as `status`, but stays string[] by hand — an open-ended/growing vocabulary vs. a small fixed category is a judgment call the schema's `enum` keyword alone doesn't encode). Where an entry exists, its name is a free naming choice too, not mechanically derivable from parent+field (InterfaceBinding.kind -> InterfaceKind, not InterfaceBindingKind; LanguageBinding.status -> BindingStatus, not LanguageBindingStatus).",
@@ -61,6 +62,7 @@
     { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
     { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
     { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "promised-experience.schema.json", "typeName": "PromisedExperience" },
     { "schemaRef": "capability.schema.json", "typeName": "Capability" },
     { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
   ]

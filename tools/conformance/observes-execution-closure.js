@@ -15,9 +15,8 @@
  * validates-execution-closure.js's own synthetic-trace unit tests (see
  * tools/conformance/tests/execution-closure.test.js).
  *
- * C# and Python instead run that language's own conformance suite via its
- * real toolchain (dotnet test / pytest) — ExecutionVectorFixtureTests.cs
- * and test_execution_vector.py both assert the identical canonical-order-
+ * C#, Go, Java, and Python instead run that language's own conformance suite
+ * via its real toolchain. Those suites assert the identical canonical-order
  * prefix + lineage closure check inline, against the real kernel and the
  * same shared corpus, so the toolchain's exit code already is the closure
  * verdict for that language. Same "exit code is the verdict" philosophy
@@ -41,6 +40,7 @@ const { evaluateExecutionClosure } = require("./validates-execution-closure");
 const { runJavaConformance } = require("./observes-behavioral-conformance");
 
 const NODE_DIR = path.join(REPO_ROOT, "languages", "node");
+const GO_DIR = path.join(REPO_ROOT, "languages", "go");
 const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
 const CORPUS_DIR = path.join(REPO_ROOT, "conformance", "corpus", "execution");
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "conformance", "execution-closure-observations.json");
@@ -54,6 +54,23 @@ const PYTHON_VENV_EXECUTABLE = [
 // Every argument here is a static literal, never interpolated from
 // dynamic input, so shell:true carries no injection risk.
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
+
+function commandAvailable(command, args = [], cwd = REPO_ROOT) {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout: 30000 });
+  return !result.error && result.status === 0;
+}
+
+function notObservable(language, command) {
+  return {
+    language,
+    command,
+    ran: false,
+    exitCode: null,
+    conforming: false,
+    disposition: "NOT_OBSERVABLE",
+    reason: "required toolchain is not available"
+  };
+}
 
 function importFromNodeDist(relativeDistPath) {
   return import(pathToFileURL(path.join(NODE_DIR, "dist", relativeDistPath)).href);
@@ -121,6 +138,7 @@ async function observeNodeExecutionClosure() {
     language: "node",
     ran: true,
     conforming: fixtures.every((f) => f.conforming),
+    disposition: fixtures.every((f) => f.conforming) ? "SATISFIED" : "NOT_SATISFIED",
     fixtures
   };
 }
@@ -134,12 +152,14 @@ function toolchainResult(language, command, spawnResult) {
     ran,
     exitCode: ran ? spawnResult.status : null,
     conforming,
+    disposition: conforming ? "SATISFIED" : "NOT_SATISFIED",
     ...(ran ? {} : { reason: spawnResult.error ? spawnResult.error.message : "did not run" })
   };
 }
 
 function observeCSharpExecutionClosure() {
   const command = "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --filter ExecutionVectorFixtureTests --nologo";
+  if (!commandAvailable("dotnet", ["--version"])) return notObservable("csharp", command);
   const result = spawnSync(
     "dotnet",
     [
@@ -156,6 +176,10 @@ function observeCSharpExecutionClosure() {
 
 function observePythonExecutionClosure() {
   const command = "python -m pytest tests/conformance/test_execution_vector.py -q";
+  if (!fs.existsSync(PYTHON_VENV_EXECUTABLE) ||
+      !commandAvailable(PYTHON_VENV_EXECUTABLE, ["-c", "pass"], PYTHON_DIR)) {
+    return notObservable("python", command);
+  }
   const result = spawnSync(
     PYTHON_VENV_EXECUTABLE,
     ["-m", "pytest", "tests/conformance/test_execution_vector.py", "-q"],
@@ -166,8 +190,20 @@ function observePythonExecutionClosure() {
 
 function observeJavaExecutionClosure() {
   const command = "javac --release 17 && java scenario.kernel.conformance.ConformanceSuite";
+  if (!commandAvailable("javac", ["-version"])) return notObservable("java", command);
   const result = runJavaConformance(path.join(REPO_ROOT, "languages", "java"));
   return toolchainResult("java", command, result);
+}
+
+function observeGoExecutionClosure() {
+  const command = "go test ./conformance -run ^TestSharedExecutionVector$";
+  if (!commandAvailable("go", ["version"])) return notObservable("go", command);
+  const result = spawnSync(
+    "go",
+    ["test", "./conformance", "-run", "^TestSharedExecutionVector$"],
+    { cwd: GO_DIR, encoding: "utf8", timeout: 120000 }
+  );
+  return toolchainResult("go", command, result);
 }
 
 async function recordObservations() {
@@ -192,6 +228,10 @@ async function recordObservations() {
   results.java = observeJavaExecutionClosure();
   console.log(`  [java] ran=${results.java.ran} conforming=${results.java.conforming}`);
 
+  console.log("\n--- observing execution closure: go ---");
+  results.go = observeGoExecutionClosure();
+  console.log(`  [go] ran=${results.go.ran} conforming=${results.go.conforming}`);
+
   const observation = { observedAt: new Date().toISOString(), results };
   fs.mkdirSync(path.dirname(OBSERVATION_PATH), { recursive: true });
   fs.writeFileSync(OBSERVATION_PATH, JSON.stringify(observation, null, 2) + "\n", "utf8");
@@ -213,5 +253,6 @@ module.exports = {
   observeCSharpExecutionClosure,
   observePythonExecutionClosure,
   observeJavaExecutionClosure,
+  observeGoExecutionClosure,
   OBSERVATION_PATH
 };

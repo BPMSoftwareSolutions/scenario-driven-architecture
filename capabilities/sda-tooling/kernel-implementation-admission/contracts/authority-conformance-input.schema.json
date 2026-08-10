@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/authority-conformance-input.v1.schema.json",
+  "title": "Authority Conformance Input",
+  "description": "Provenance-bearing authority, manifest, validation, and source-inspection facts admitted by the authority conformance scenario.",
+  "type": "object"
+}

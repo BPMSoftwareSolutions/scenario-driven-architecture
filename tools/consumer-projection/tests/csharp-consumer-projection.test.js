@@ -16,7 +16,9 @@ const CSHARP_PROJECT = path.join(
   "ProjectedConsumer.generated.csproj"
 );
 
-test("C# projects and executes the unchanged generic consumer authority", { timeout: 120000 }, () => {
+test("C# projects and executes the unchanged generic consumer authority", { timeout: 120000 }, (t) => {
+  const availability = spawnSync("dotnet", ["--version"], { cwd: REPO_ROOT, encoding: "utf8" });
+  if (availability.error || availability.status !== 0) return t.skip("required dotnet toolchain is not available");
   const projection = projectConsumerCapability(WORKSPACE_ROOT, {
     projectionTargets: ["node", "csharp"]
   });

@@ -34,6 +34,16 @@ const PYTHON_VENV_EXECUTABLE = [
 ].find((candidate) => fs.existsSync(candidate)) || path.join(REPO_ROOT, "languages", "python", ".venv", "bin", "python");
 const NPM_SPAWN_OPTIONS = { shell: true, encoding: "utf8" };
 
+function commandAvailable(command, args = [], options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || REPO_ROOT,
+    encoding: "utf8",
+    timeout: 30000,
+    ...(options.shell ? { shell: true } : {})
+  });
+  return !result.error && result.status === 0;
+}
+
 function javaMainSources() {
   const root = path.join(REPO_ROOT, "languages", "java", "src", "main", "java");
   const files = [];
@@ -66,6 +76,7 @@ const LANGUAGES = {
     comparator: () => require("./compares-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "csharp", "src", "ScenarioKernel.Contracts", "Generated"),
     toolchainCommand: "dotnet build languages/csharp/src/ScenarioKernel.Contracts --nologo",
+    toolchainAvailable: () => commandAvailable("dotnet", ["--version"]),
     runToolchain: () =>
       spawnSync("dotnet", ["build", "languages/csharp/src/ScenarioKernel.Contracts", "--nologo"], {
         cwd: REPO_ROOT,
@@ -79,6 +90,7 @@ const LANGUAGES = {
     comparator: () => require("./compares-java-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "java", "src", "main", "java", "scenario", "kernel", "generated"),
     toolchainCommand: "javac --release 17",
+    toolchainAvailable: () => commandAvailable("javac", ["-version"]),
     runToolchain: compileJavaProjection
   },
   go: {
@@ -87,6 +99,7 @@ const LANGUAGES = {
     comparator: () => require("./compares-go-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "go", "generated"),
     toolchainCommand: "go test ./...",
+    toolchainAvailable: () => commandAvailable("go", ["version"]),
     runToolchain: () =>
       spawnSync("go", ["test", "./..."], {
         cwd: path.join(REPO_ROOT, "languages", "go"),
@@ -100,6 +113,10 @@ const LANGUAGES = {
     comparator: () => require("./compares-node-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "node", "src", "generated"),
     toolchainCommand: "npx tsc --noEmit",
+    toolchainAvailable: () => commandAvailable("npx", ["tsc", "--version"], {
+      cwd: path.join(REPO_ROOT, "languages", "node"),
+      shell: true
+    }),
     runToolchain: () =>
       spawnSync("npx", ["tsc", "--noEmit"], {
         ...NPM_SPAWN_OPTIONS,
@@ -113,6 +130,10 @@ const LANGUAGES = {
     comparator: () => require("./compares-python-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "python", "src", "scenario_kernel", "generated"),
     toolchainCommand: ".venv/Scripts/python -m mypy",
+    toolchainAvailable: () => fs.existsSync(PYTHON_VENV_EXECUTABLE) &&
+      commandAvailable(PYTHON_VENV_EXECUTABLE, ["-c", "pass"], {
+        cwd: path.join(REPO_ROOT, "languages", "python")
+      }),
     runToolchain: () =>
       spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "mypy"], {
         cwd: path.join(REPO_ROOT, "languages", "python"),
@@ -125,11 +146,10 @@ const LANGUAGES = {
 function observeLanguage(language) {
   const spec = LANGUAGES[language];
 
-  const projector = spec.project().main();
-  const typesGenerated = projector.emissionOrder.length;
-
-  const toolchainResult = spec.runToolchain();
-  const toolchainRan = !toolchainResult.error;
+  const toolchainAvailable = spec.toolchainAvailable();
+  const projector = toolchainAvailable ? spec.project().main() : null;
+  const toolchainResult = toolchainAvailable ? spec.runToolchain() : null;
+  const toolchainRan = toolchainAvailable && !toolchainResult.error;
   const toolchainConforming = toolchainRan && toolchainResult.status === 0;
 
   const comparisonResults = spec.comparator().main();
@@ -142,6 +162,11 @@ function observeLanguage(language) {
 
   const conforming =
     toolchainConforming && mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
+  const disposition = !toolchainAvailable
+    ? "NOT_OBSERVABLE"
+    : conforming
+      ? "SATISFIED"
+      : "NOT_SATISFIED";
 
   return {
     projectionConformanceType: "scenario-kernel-projection-conformance.v1",
@@ -149,8 +174,9 @@ function observeLanguage(language) {
     implementationId: `scenario-kernel-${language}`,
     observedAt: new Date().toISOString(),
     profilePath: path.relative(REPO_ROOT, spec.profilePath),
+    disposition,
     generation: {
-      typesGenerated,
+      typesGenerated: projector ? projector.emissionOrder.length : comparisonResults.length,
       outputDirectory: path.relative(REPO_ROOT, spec.outputDirectory)
     },
     toolchainValidation: {
@@ -158,7 +184,11 @@ function observeLanguage(language) {
       ran: toolchainRan,
       exitCode: toolchainRan ? toolchainResult.status : null,
       conforming: toolchainConforming,
-      ...(toolchainRan ? {} : { reason: toolchainResult.error ? toolchainResult.error.message : "toolchain did not run" })
+      ...(toolchainRan
+        ? {}
+        : { reason: toolchainAvailable
+          ? (toolchainResult.error ? toolchainResult.error.message : "toolchain did not run")
+          : "required toolchain is not available" })
     },
     structuralComparison: {
       totalTypes: comparisonResults.length,

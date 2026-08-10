@@ -1,0 +1,11 @@
+{
+  "bindingType": "observation-bindings.v1",
+  "bindings": [
+    {
+      "conditionId": "no-authority-requirement-disappears",
+      "evaluatorId": "typescript-authority-obligation-evaluator.v1",
+      "evidenceContractId": "authority-conformance-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-authority-conformance/obligation.js"
+    }
+  ]
+}

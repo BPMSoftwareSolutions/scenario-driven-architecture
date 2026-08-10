@@ -32,7 +32,7 @@ This directory is protected from normal application development mutations. Chang
 
 ## Schemas
 
-All schema definitions are language-neutral JSON Schema (draft-07). These schemas are projected into language-specific implementations through binding processes.
+All schema definitions are language-neutral JSON Schema 2020-12. These schemas are projected into language-specific implementations through binding processes.
 
 ## Invariants
 

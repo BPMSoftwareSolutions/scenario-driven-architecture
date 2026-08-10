@@ -4,8 +4,9 @@ package generated
 
 // ScenarioOutcome is projected from kernel/schemas/scenario-outcome.schema.json.
 type ScenarioOutcome struct {
-	OutcomeId    string            `json:"outcomeId,omitempty"`
-	Contract     ContractReference `json:"contract,omitempty"`
-	SemanticType string            `json:"semanticType,omitempty"`
-	Terminal     *bool             `json:"terminal,omitempty"`
+	OutcomeId    string                    `json:"outcomeId,omitempty"`
+	Contract     ContractReference         `json:"contract,omitempty"`
+	Experience   ScenarioOutcomeExperience `json:"experience,omitempty"`
+	SemanticType string                    `json:"semanticType,omitempty"`
+	Terminal     *bool                     `json:"terminal,omitempty"`
 }

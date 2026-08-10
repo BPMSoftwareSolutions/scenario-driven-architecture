@@ -6,6 +6,20 @@
 **Repository baseline:** `534805d` (`main`)  
 **Scope:** canonical authority, projection, five language embodiments, consumer platform, conformance, runtime scale, security, operability, and enterprise ecosystem evolution
 
+## Implementation status — 2026-08-09
+
+This repository now contains an executable enterprise reference path for the architectural boundaries in this review:
+
+- immutable capability bundles use declared RFC 8785 canonicalization, SHA-256 content addresses, provenance/evidence references, and Ed25519 signing/verification;
+- tenant-, subject-, environment-, region-, purpose-, idempotency-, and bundle-scoped execution requests are canonical authority;
+- an outer orchestration layer deduplicates admission, resolves bound providers, retries failed attempts, quarantines exhaustion, and preserves orchestration testimony without changing the five-step kernel;
+- orchestration events cover policy denial, dispatch, attempts, retry, timeout, cancellation, throttling, compensation, waits, artifacts, approvals, duplicate suppression, and quarantine;
+- physical execution policy, provider profiles, policy decisions, and environment release admissions have versioned schemas;
+- named release-gate composition is executable and tested separately from kernel conformance;
+- reference adapters prove the circuit in process, while ports keep registry, repository, policy, provider, telemetry, broker, and durable-store implementations replaceable.
+
+This is not a claim of production-distributed scale. The checked-in runtime adapters are deterministic reference implementations, not a deployed broker/database/workflow engine, multi-region control plane, or SLO certification. Those external provider profiles and workload-class proofs remain the Phase 2–5 deployment work described below.
+
 ## Executive assessment
 
 Scenario-Driven Architecture (SDA) has a distinctive and valuable foundation: business capability meaning is expressed once as language-neutral authority, while C#, Node/TypeScript, Python, Java, and Go embody the same small execution law. The repository goes beyond ordinary code generation by attempting to prove semantic shape, execution behavior, origin, telemetry lineage, consumer mechanical sterility, and platform-mechanic closure.

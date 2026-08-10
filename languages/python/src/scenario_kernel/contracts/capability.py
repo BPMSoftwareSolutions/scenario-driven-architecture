@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from .capability_background import CapabilityBackground
 from .capability_mode import CapabilityMode
 from .interface_binding import InterfaceBinding
+from .promised_experience import PromisedExperience
 from .scenario_reference import ScenarioReference
 from .scenario_transition import ScenarioTransition
 from .user_story import UserStory
@@ -24,6 +25,7 @@ class Capability:
     scenarios: tuple[ScenarioReference, ...]
     name: str | None = None
     mode: tuple[CapabilityMode, ...] | None = None
+    experience: PromisedExperience | None = None
     background: CapabilityBackground | None = None
     interfaces: tuple[InterfaceBinding, ...] | None = None
     transitions: tuple[ScenarioTransition, ...] | None = None

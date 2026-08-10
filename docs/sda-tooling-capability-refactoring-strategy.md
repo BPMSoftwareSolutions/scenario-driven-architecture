@@ -5,6 +5,22 @@
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and the compatibility path to TypeScript
 
+## Implementation status — 2026-08-09
+
+The first end-to-end vertical slice and its prerequisite foundation are now implemented:
+
+- v2 capability, scenario, responsibility, obligation, evidence, and experience schemas coexist with v1;
+- the explicit v1-to-v2 adapter marks derived meaning as `legacy-derived`;
+- provider and observation bindings remain outside capability authority and are closure-checked;
+- a strict TypeScript `ToolCapabilityHost` delegates atomic execution to the existing Node Scenario Kernel;
+- Determine Authority Conformance is a native v2 tooling scenario with a typed provider, obligation evaluator, source facts, CLI, five-step testimony, and exact legacy-result parity tests;
+- structural projection covers promised experience and scenario outcome experience in all five profiles;
+- absent toolchains produce `NOT_OBSERVABLE` evidence without regenerating their target;
+- consumer compilation stages, proves, manifests, and atomically publishes, preserving untargeted outputs and the admitted projection on injected failure;
+- `npm run test:all` and the pinned CI workflow provide the consolidated reference gate.
+
+The remaining capability families continue to use their compatibility entrypoints and are intentionally cataloged as `DEFINED`, not falsely presented as migrated. Phases 4–7 remain incremental retirement work.
+
 ## Decision
 
 Refactor SDA tooling around this architectural law:

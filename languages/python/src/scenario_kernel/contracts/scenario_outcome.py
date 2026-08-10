@@ -6,10 +6,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from .contract_reference import ContractReference
+from .scenario_outcome_experience import ScenarioOutcomeExperience
 
 @dataclass(frozen=True)
 class ScenarioOutcome:
     outcome_id: str
     contract: ContractReference
+    experience: ScenarioOutcomeExperience | None = None
     semantic_type: str | None = None
     terminal: bool | None = None

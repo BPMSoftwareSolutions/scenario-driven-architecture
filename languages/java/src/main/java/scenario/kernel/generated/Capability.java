@@ -10,6 +10,7 @@ public record Capability(
     List<ScenarioReference> scenarios,
     String name,
     List<CapabilityMode> mode,
+    PromisedExperience experience,
     CapabilityBackground background,
     List<InterfaceBinding> interfaces,
     List<ScenarioTransition> transitions,

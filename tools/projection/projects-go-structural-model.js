@@ -4,6 +4,7 @@
 /** Projects canonical schemas into idiomatic Go structs and string vocabularies. */
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 const { Projector } = require("./projects-java-structural-model");
 
@@ -85,14 +86,21 @@ function main(overrides = {}) {
   for (const file of fs.readdirSync(outputDirectory)) {
     if (file.endsWith(".generated.go")) fs.unlinkSync(path.join(outputDirectory, file));
   }
+  const writtenFiles = [];
   for (const typeName of projector.emissionOrder) {
     const definition = projector.types.get(typeName);
     const source = definition.kind === "enum"
       ? renderEnum(typeName, definition)
       : renderStruct(typeName, definition);
     const fileName = `${typeName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()}.generated.go`;
-    fs.writeFileSync(path.join(outputDirectory, fileName), source, "utf8");
+    const outputPath = path.join(outputDirectory, fileName);
+    fs.writeFileSync(outputPath, source, "utf8");
+    writtenFiles.push(outputPath);
     console.log(`  wrote ${fileName} (${definition.kind})`);
+  }
+  const format = spawnSync("gofmt", ["-w", ...writtenFiles], { cwd: REPO_ROOT, encoding: "utf8" });
+  if (format.error || format.status !== 0) {
+    throw new Error(`gofmt failed: ${format.error?.message || format.stderr || `exit ${format.status}`}`);
   }
   console.log(`Projected ${projector.emissionOrder.length} Go types into ${path.relative(REPO_ROOT, outputDirectory)}`);
   return projector;

@@ -5,5 +5,6 @@ namespace ScenarioKernel.Contracts;
 public sealed record ScenarioOutcome(
     string OutcomeId,
     ContractReference Contract,
+    ScenarioOutcomeExperience? Experience = null,
     string? SemanticType = null,
     bool Terminal = false);

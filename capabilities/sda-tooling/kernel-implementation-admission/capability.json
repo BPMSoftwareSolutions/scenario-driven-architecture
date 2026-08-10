@@ -1,0 +1,54 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "kernel-implementation-admission",
+  "name": "Kernel Implementation Admission",
+  "purpose": "establish whether a language implementation satisfies current Scenario Kernel obligations",
+  "consumer": {
+    "actor": "SDA maintainer"
+  },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "determine-authority-conformance",
+      "name": "Determine authority conformance",
+      "input": {
+        "inputId": "authority-conformance-input",
+        "contract": {
+          "contractId": "authority-conformance-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "evaluate-authority-conformance",
+        "responsibility": {
+          "responsibilityId": "compare-observed-and-canonical-authority",
+          "statement": "compare every observed authority relationship with canonical authority"
+        },
+        "executionAuthorityId": "authority-conformance-evaluation.v1"
+      },
+      "outcome": {
+        "outcomeId": "authority-conformance-known",
+        "obligation": {
+          "obligationId": "every-authority-requirement-has-a-disposition",
+          "statement": "every required authority relationship has an explicit disposition",
+          "observableConditions": [
+            {
+              "conditionId": "no-authority-requirement-disappears",
+              "statement": "each canonical requirement is present in the evidence as satisfied, unsatisfied, or unresolved"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "authority-conformance-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "governance-integrity-is-understandable",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer knows whether canonical authority is honored and can see every gap"
+        }
+      }
+    }
+  ]
+}

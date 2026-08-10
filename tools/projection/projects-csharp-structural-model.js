@@ -95,7 +95,9 @@ class Projector {
       const override = this.overrides[context.pointer];
       const typeName = override || `${context.parentTypeName}${pascalCase(context.fieldName)}`;
       if (!this.types.has(typeName)) {
-        this.deriveObjectType(typeName, propSchema, context.schemaFileName, context.pointer);
+        const fragmentIndex = context.pointer.indexOf("#");
+        const pointerPrefix = fragmentIndex >= 0 ? context.pointer.slice(fragmentIndex) : context.pointer;
+        this.deriveObjectType(typeName, propSchema, context.schemaFileName, pointerPrefix);
       }
       return typeName;
     }

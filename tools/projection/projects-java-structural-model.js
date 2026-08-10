@@ -67,7 +67,11 @@ class Projector {
     if (schema.type === "object") {
       const typeName = this.overrides[context.pointer] ||
         `${context.parentTypeName}${context.fieldName.charAt(0).toUpperCase()}${context.fieldName.slice(1)}`;
-      if (!this.types.has(typeName)) this.deriveObjectType(typeName, schema, context.schemaFileName, context.pointer);
+      if (!this.types.has(typeName)) {
+        const fragmentIndex = context.pointer.indexOf("#");
+        const pointerPrefix = fragmentIndex >= 0 ? context.pointer.slice(fragmentIndex) : context.pointer;
+        this.deriveObjectType(typeName, schema, context.schemaFileName, pointerPrefix);
+      }
       return { type: typeName, deps: new Set([typeName]) };
     }
     if (schema.type === "array") {

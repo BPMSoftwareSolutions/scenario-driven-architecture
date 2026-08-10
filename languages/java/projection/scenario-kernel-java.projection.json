@@ -24,7 +24,8 @@
   "constNaming": "SCREAMING_SNAKE_CASE public static final field on the projected record",
   "nestedTypeOverrides": {
     "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
-    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference",
+    "promised-experience.schema.json#/properties/observableConditions/items": "PromisedExperienceObservableCondition"
   },
   "enumTypeOverrides": {
     "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
@@ -53,6 +54,7 @@
     { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
     { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
     { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "promised-experience.schema.json", "typeName": "PromisedExperience" },
     { "schemaRef": "capability.schema.json", "typeName": "Capability" },
     { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
   ]

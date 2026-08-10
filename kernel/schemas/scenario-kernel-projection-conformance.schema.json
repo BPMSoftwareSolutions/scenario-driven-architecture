@@ -11,6 +11,7 @@
     "implementationId",
     "observedAt",
     "profilePath",
+    "disposition",
     "generation",
     "toolchainValidation",
     "structuralComparison",
@@ -33,6 +34,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Repo-relative path to the scenario-kernel-language-projection-profile.v1 instance this observation used."
+    },
+    "disposition": {
+      "type": "string",
+      "enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE"],
+      "description": "Explicit evidence closure. NOT_OBSERVABLE means the required target toolchain could not be exercised; it is distinct from a projection defect."
     },
     "generation": {
       "type": "object",

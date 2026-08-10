@@ -52,7 +52,8 @@
   "constNaming": "SCREAMING_SNAKE_CASE module-level `NAME: Literal[\"value\"] = \"value\"` — dataclasses cannot hold class-wide constants shared cleanly across a frozen instance the way C# record consts do; hoisted to module scope, same placement decision as the Node profile.",
   "nestedTypeOverrides": {
     "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
-    "capability.schema.json#/properties/scenarios/items": "ScenarioReference"
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference",
+    "promised-experience.schema.json#/properties/observableConditions/items": "PromisedExperienceObservableCondition"
   },
   "enumTypeOverridesDescription": "Same policy and same names as the Node profile's enumTypeOverrides — a closed enum is hoisted to a named typing.Literal alias only when listed here (language-binding.json's `implements` stays plain tuple[str, ...] by hand, same exception as Node). Coincidence that the names match Node's, not a shared source of truth between the two profiles.",
   "enumTypeOverrides": {
@@ -129,6 +130,10 @@
     {
       "schemaRef": "scenario-execution.schema.json",
       "typeName": "ScenarioExecution"
+    },
+    {
+      "schemaRef": "promised-experience.schema.json",
+      "typeName": "PromisedExperience"
     },
     {
       "schemaRef": "capability.schema.json",

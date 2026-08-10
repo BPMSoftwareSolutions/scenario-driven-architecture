@@ -8,6 +8,7 @@ public sealed record Capability(
     IReadOnlyList<ScenarioReference> Scenarios,
     string? Name = null,
     IReadOnlyList<string>? Mode = null,
+    PromisedExperience? Experience = null,
     CapabilityBackground? Background = null,
     IReadOnlyList<InterfaceBinding>? Interfaces = null,
     IReadOnlyList<ScenarioTransition>? Transitions = null,

@@ -32,7 +32,7 @@ for (const language of Object.keys(LANGUAGES)) {
     assert.ok(valid, `${language} execution-vector projection-conformance result is invalid: ${JSON.stringify(errors)}`);
   });
 
-  test(`${language}: the generated kernel reproduces the admitted kernel's behavior on the shared fixture corpus`, () => {
+  test(`${language}: the generated kernel reproduces the admitted kernel's behavior on the shared fixture corpus`, (t) => {
     const evaluation = evaluateExecutionVectorProjection(language);
     assert.ok(evaluation.observed, evaluation.reason);
     console.log(
@@ -40,6 +40,10 @@ for (const language of Object.keys(LANGUAGES)) {
         `behavioral=${evaluation.result.behavioralValidation.conforming} ` +
         `(${evaluation.result.behavioralValidation.totalFixtures} fixtures)`
     );
+    if (evaluation.result.disposition === "NOT_OBSERVABLE") {
+      t.skip(evaluation.result.toolchainValidation.reason);
+      return;
+    }
     assert.strictEqual(
       evaluation.conforming,
       true,

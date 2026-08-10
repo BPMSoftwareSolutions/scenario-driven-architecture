@@ -11,6 +11,7 @@ type Capability struct {
 	Scenarios      []ScenarioReference  `json:"scenarios,omitempty"`
 	Name           string               `json:"name,omitempty"`
 	Mode           []CapabilityMode     `json:"mode,omitempty"`
+	Experience     PromisedExperience   `json:"experience,omitempty"`
 	Background     CapabilityBackground `json:"background,omitempty"`
 	Interfaces     []InterfaceBinding   `json:"interfaces,omitempty"`
 	Transitions    []ScenarioTransition `json:"transitions,omitempty"`

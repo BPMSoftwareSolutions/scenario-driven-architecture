@@ -39,6 +39,14 @@ The canonical authority for scenario-driven execution semantics lives in the **k
 - **tools/** - Validation, conformance, and governance tooling
 - **artifacts/** - Reports and generated outputs
 
+The tooling implementation is capability-oriented under
+`capabilities/sda-tooling/` and `tools/src/`. The first executable v2 slice,
+Determine Authority Conformance, runs through the existing Node Scenario
+Kernel while preserving the legacy evidence shape. Enterprise reference
+contracts cover immutable signed bundles, identity- and tenant-scoped
+execution requests, outer orchestration testimony, provider profiles,
+physical execution policy, policy decisions, and named release gates.
+
 ## Sequence
 
 1. Scaffold whole workspace
@@ -115,3 +123,17 @@ Run the conformance suites in a complete, pinned toolchain environment to
 compute admission for a specific commit. Do not treat a stale local report as
 a universal availability claim. The detailed review explains the current
 evidence gaps and proposes separately named enterprise gates.
+
+## Verification and tooling CLI
+
+```sh
+npm run test:all
+npm run sda -- capability-catalog
+npm run sda -- authority-conformance --language node
+```
+
+`test:all` runs the typed tooling host, kernel, structural projection,
+execution-vector projection, execution closure, and consumer projection
+suites. Missing local language toolchains produce explicit `NOT_OBSERVABLE`
+evidence; the pinned CI job installs all five reference toolchains and permits
+no required skip.

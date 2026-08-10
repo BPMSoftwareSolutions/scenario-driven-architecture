@@ -22,14 +22,25 @@ const PYTHON = [
   path.join(PYTHON_DIR, ".venv", "Scripts", "python.exe")
 ].find((interpreterPath) => fs.existsSync(interpreterPath)) || path.join(PYTHON_DIR, ".venv", "bin", "python");
 
+function commandAvailable(command, args = [], cwd = REPO_ROOT) {
+  const execution = spawnSync(command, args, { cwd, encoding: "utf8", timeout: 30000 });
+  return !execution.error && execution.status === 0;
+}
+
+function unavailableExecution() {
+  return { error: new Error("required toolchain is not available"), status: null, stderr: "" };
+}
+
 function result(language, command, execution, catalog) {
   const ran = !execution.error;
+  const conforming = ran && execution.status === 0;
   return {
     language,
     command,
     ran,
     exitCode: ran ? execution.status : null,
-    conforming: ran && execution.status === 0,
+    conforming,
+    disposition: !ran ? "NOT_OBSERVABLE" : conforming ? "SATISFIED" : "NOT_SATISFIED",
     proofInputDigest: consumerPlatformInputDigest(language, catalog),
     ...(ran ? {} : { reason: execution.error ? execution.error.message : "did not run" }),
     stderr: execution.stderr && execution.stderr.trim() ? execution.stderr.trim().slice(0, 2000) : undefined
@@ -69,15 +80,19 @@ function recordConsumerPlatformObservations() {
   const executions = {
     csharp: [
       "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --filter AdapterConformanceTests --nologo",
-      spawnSync(
+      commandAvailable("dotnet", ["--version"])
+        ? spawnSync(
         "dotnet",
         ["test", "languages/csharp/tests/ScenarioKernel.ConformanceTests", "--filter", "FullyQualifiedName~ScenarioKernel.ConformanceTests.AdapterConformanceTests", "--nologo"],
         { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 }
-      )
+        )
+        : unavailableExecution()
     ],
     java: [
       "java -ea scenario.kernel.conformance.ConformanceSuite consumer",
-      runJavaConformance(path.join(REPO_ROOT, "languages", "java"), "consumer")
+      commandAvailable("javac", ["-version"])
+        ? runJavaConformance(path.join(REPO_ROOT, "languages", "java"), "consumer")
+        : unavailableExecution()
     ],
     go: [
       "go test ./conformance -run TestConsumerPlatform",
@@ -93,7 +108,9 @@ function recordConsumerPlatformObservations() {
     ],
     python: [
       "python adapter and projected zero-code circuit tests",
-      runPython()
+      fs.existsSync(PYTHON) && commandAvailable(PYTHON, ["-c", "pass"], PYTHON_DIR)
+        ? runPython()
+        : unavailableExecution()
     ]
   };
   const results = Object.fromEntries(

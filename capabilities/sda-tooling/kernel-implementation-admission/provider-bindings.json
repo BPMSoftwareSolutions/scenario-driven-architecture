@@ -1,0 +1,15 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "compare-observed-and-canonical-authority",
+      "providerId": "typescript-authority-conformance-evaluator.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-authority-conformance/provider.js",
+      "requires": [
+        "authority-repository",
+        "schema-validator",
+        "source-inspector"
+      ]
+    }
+  ]
+}

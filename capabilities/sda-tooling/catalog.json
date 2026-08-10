@@ -1,0 +1,46 @@
+{
+  "catalogType": "sda-tooling-capability-catalog.v1",
+  "capabilities": [
+    {
+      "capabilityId": "workspace-governance",
+      "status": "DEFINED",
+      "promisedExperience": "Maintainers know which language obligations exist and whether authority is on the correct side of each boundary."
+    },
+    {
+      "capabilityId": "kernel-implementation-admission",
+      "status": "EXECUTABLE",
+      "authorityRef": "kernel-implementation-admission/capability.json",
+      "promisedExperience": "Maintainers know whether an implementation is governed and exactly which obligations block admission."
+    },
+    {
+      "capabilityId": "conformance-evidence-publication",
+      "status": "DEFINED",
+      "promisedExperience": "Release consumers receive current, attributable, coherent conformance evidence."
+    },
+    {
+      "capabilityId": "structural-model-projection",
+      "status": "DEFINED",
+      "promisedExperience": "A language maintainer can reproduce the canonical structural model and see every mismatch."
+    },
+    {
+      "capabilityId": "execution-vector-projection",
+      "status": "DEFINED",
+      "promisedExperience": "A language maintainer can reproduce the kernel circuit without semantic drift."
+    },
+    {
+      "capabilityId": "projected-implementation-promotion",
+      "status": "DEFINED",
+      "promisedExperience": "A maintainer can adopt generated implementation safely without losing the last admitted source."
+    },
+    {
+      "capabilityId": "consumer-capability-compilation",
+      "status": "DEFINED",
+      "promisedExperience": "A consumer receives executable surfaces generated from unchanged semantic authority."
+    },
+    {
+      "capabilityId": "consumer-assurance",
+      "status": "DEFINED",
+      "promisedExperience": "A consumer can see that the projected capability is mechanical, equivalent, and observably useful."
+    }
+  ]
+}

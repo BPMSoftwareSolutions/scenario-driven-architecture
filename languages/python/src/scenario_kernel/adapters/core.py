@@ -83,15 +83,23 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
         if not isinstance(pattern, str) or re.search(pattern, value) is None:
             return False
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        if "minimum" in schema and value < float(schema["minimum"]):
-            return False
-        if "maximum" in schema and value > float(schema["maximum"]):
-            return False
+        if "minimum" in schema:
+            minimum = schema["minimum"]
+            if not isinstance(minimum, (int, float)) or isinstance(minimum, bool) or value < minimum:
+                return False
+        if "maximum" in schema:
+            maximum = schema["maximum"]
+            if not isinstance(maximum, (int, float)) or isinstance(maximum, bool) or value > maximum:
+                return False
     if isinstance(value, list):
-        if "minItems" in schema and len(value) < int(schema["minItems"]):
-            return False
-        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
-            return False
+        if "minItems" in schema:
+            minimum_items = schema["minItems"]
+            if not isinstance(minimum_items, int) or isinstance(minimum_items, bool) or len(value) < minimum_items:
+                return False
+        if "maxItems" in schema:
+            maximum_items = schema["maxItems"]
+            if not isinstance(maximum_items, int) or isinstance(maximum_items, bool) or len(value) > maximum_items:
+                return False
         item_schema = schema.get("items")
         if isinstance(item_schema, dict) and not all(_matches_schema(item_schema, item) for item in value):
             return False

@@ -39,6 +39,27 @@ const PYTHON_DIR = path.join(REPO_ROOT, "languages", "python");
 const JAVA_DIR = path.join(REPO_ROOT, "languages", "java");
 const GO_DIR = path.join(REPO_ROOT, "languages", "go");
 
+function commandAvailable(command, args = [], options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || REPO_ROOT,
+    encoding: "utf8",
+    timeout: 30000,
+    ...(options.shell ? { shell: true } : {})
+  });
+  return !result.error && result.status === 0;
+}
+
+function unavailableResult(command, extra) {
+  return {
+    command,
+    ran: false,
+    exitCode: null,
+    conforming: false,
+    reason: "required toolchain is not available",
+    ...(extra || {})
+  };
+}
+
 function toResult(command, spawnResult, extra) {
   const ran = !spawnResult.error;
   const conforming = ran && spawnResult.status === 0;
@@ -63,6 +84,7 @@ function countFixtures() {
 const LANGUAGES = {
   csharp: {
     project: () => require("./projects-csharp-execution-vector"),
+    toolchainAvailable: () => commandAvailable("dotnet", ["--version"]),
     toolchainCommand: "dotnet build languages/csharp/src/ScenarioKernel --nologo",
     runToolchain: () =>
       spawnSync("dotnet", ["build", "languages/csharp/src/ScenarioKernel", "--nologo"], {
@@ -87,6 +109,7 @@ const LANGUAGES = {
   },
   node: {
     project: () => require("./projects-node-execution-vector"),
+    toolchainAvailable: () => commandAvailable("npx", ["tsc", "--version"], { cwd: NODE_DIR, shell: true }),
     toolchainCommand: "npx tsc --noEmit",
     runToolchain: () =>
       spawnSync("npx", ["tsc", "--noEmit"], { ...NPM_SPAWN_OPTIONS, cwd: NODE_DIR, timeout: 120000 }),
@@ -103,6 +126,7 @@ const LANGUAGES = {
   },
   java: {
     project: () => require("./projects-java-execution-vector"),
+    toolchainAvailable: () => commandAvailable("javac", ["-version"]),
     toolchainCommand: "javac --release 17 (main and conformance sources)",
     runToolchain: () =>
       compileJavaConformance(JAVA_DIR, path.join(JAVA_DIR, "target", "projection-conformance-classes")),
@@ -111,6 +135,7 @@ const LANGUAGES = {
   },
   go: {
     project: () => require("./projects-go-execution-vector"),
+    toolchainAvailable: () => commandAvailable("go", ["version"]),
     toolchainCommand: "go test ./... -run '^$'",
     runToolchain: () =>
       spawnSync("go", ["test", "./...", "-run", "^$"], { cwd: GO_DIR, encoding: "utf8", timeout: 120000 }),
@@ -124,6 +149,8 @@ const LANGUAGES = {
   },
   python: {
     project: () => require("./projects-python-execution-vector"),
+    toolchainAvailable: () => fs.existsSync(PYTHON_VENV_EXECUTABLE) &&
+      commandAvailable(PYTHON_VENV_EXECUTABLE, ["-c", "pass"], { cwd: PYTHON_DIR }),
     toolchainCommand: ".venv/Scripts/python -m mypy",
     runToolchain: () =>
       spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "mypy"], { cwd: PYTHON_DIR, encoding: "utf8", timeout: 120000 }),
@@ -139,20 +166,25 @@ const LANGUAGES = {
 
 function observeLanguage(language) {
   const spec = LANGUAGES[language];
-  spec.project().main();
+  const toolchainAvailable = spec.toolchainAvailable();
+  if (toolchainAvailable) spec.project().main();
 
-  const toolchainResult = toResult(spec.toolchainCommand, spec.runToolchain());
-  const behavioralResult = toResult(spec.behavioralCommand, spec.runBehavioral(), {
-    totalFixtures: countFixtures()
-  });
+  const toolchainResult = toolchainAvailable
+    ? toResult(spec.toolchainCommand, spec.runToolchain())
+    : unavailableResult(spec.toolchainCommand);
+  const behavioralResult = toolchainAvailable
+    ? toResult(spec.behavioralCommand, spec.runBehavioral(), { totalFixtures: countFixtures() })
+    : unavailableResult(spec.behavioralCommand, { totalFixtures: countFixtures() });
+  const conforming = toolchainResult.conforming && behavioralResult.conforming;
 
   return {
     executionVectorProjectionConformanceType: "scenario-kernel-execution-vector-projection-conformance.v1",
     language,
     observedAt: new Date().toISOString(),
+    disposition: !toolchainAvailable ? "NOT_OBSERVABLE" : conforming ? "SATISFIED" : "NOT_SATISFIED",
     toolchainValidation: toolchainResult,
     behavioralValidation: behavioralResult,
-    conforming: toolchainResult.conforming && behavioralResult.conforming
+    conforming
   };
 }
 

@@ -148,6 +148,59 @@ function cleanProjectionDirectory(directory) {
   preserveBuildOutput(directory);
 }
 
+function stagingDirectoryFor(finalDirectory, label) {
+  return path.join(
+    path.dirname(finalDirectory),
+    `.${path.basename(finalDirectory)}.${label}-${process.pid}-${crypto.randomUUID()}`
+  );
+}
+
+function prepareProjectionStage(finalDirectory, projectionTargets, preserveUntargeted = false) {
+  const stageDirectory = stagingDirectoryFor(finalDirectory, "stage");
+  if (preserveUntargeted && fs.existsSync(finalDirectory)) {
+    fs.cpSync(finalDirectory, stageDirectory, {
+      recursive: true,
+      filter: (source) => !["bin", "obj"].includes(path.basename(source))
+    });
+  } else {
+    fs.mkdirSync(stageDirectory, { recursive: true });
+  }
+
+  for (const sharedDirectory of ["scenarios", "transitions", "telemetry", "fixtures"]) {
+    cleanProjectionDirectory(path.join(stageDirectory, sharedDirectory));
+  }
+  for (const projectionTarget of projectionTargets) {
+    cleanProjectionDirectory(path.join(stageDirectory, projectionTarget));
+  }
+  const queryDirectory = path.join(stageDirectory, "query");
+  for (const file of [
+    "conformance-query.json",
+    "platform-mechanic-resolution.json",
+    ...projectionTargets.flatMap((target) => [
+      `conformance-query.${target}.json`,
+      `platform-mechanic-resolution.${target}.json`
+    ])
+  ]) {
+    fs.rmSync(path.join(queryDirectory, file), { force: true });
+  }
+  return stageDirectory;
+}
+
+function publishProjectionStage(stageDirectory, finalDirectory) {
+  const backupDirectory = stagingDirectoryFor(finalDirectory, "backup");
+  const hadPreviousProjection = fs.existsSync(finalDirectory);
+  if (hadPreviousProjection) fs.renameSync(finalDirectory, backupDirectory);
+  try {
+    fs.renameSync(stageDirectory, finalDirectory);
+  } catch (error) {
+    if (hadPreviousProjection && fs.existsSync(backupDirectory)) {
+      fs.renameSync(backupDirectory, finalDirectory);
+    }
+    throw error;
+  }
+  cleanProjectionDirectory(backupDirectory);
+}
+
 function observeConsumerExecutableOrigin(workspaceRoot) {
   const unauthorizedFiles = [];
   const walk = (directory) => {
@@ -265,7 +318,16 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
   const query = queries[primaryProjectionTarget];
   const mechanicResolution = mechanicResolutions[primaryProjectionTarget];
 
-  const outDir = path.join(root, "projected");
+  const finalOutDir = path.join(root, "projected");
+  const preserveUntargeted = options.projectionTargets !== undefined;
+  const outDir = prepareProjectionStage(finalOutDir, projectionTargets, preserveUntargeted);
+  let priorPlatformCapabilities = [];
+  const priorManifestPath = path.join(outDir, "projection-manifest.json");
+  if (preserveUntargeted && fs.existsSync(priorManifestPath)) {
+    priorPlatformCapabilities = readJson(priorManifestPath).admittedPlatformCapabilities || [];
+  }
+  fs.rmSync(priorManifestPath, { force: true });
+  try {
   const scenariosDir = path.join(outDir, "scenarios");
   const transitionsDir = path.join(outDir, "transitions");
   const queryDir = path.join(outDir, "query");
@@ -274,7 +336,6 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
   const nodeDir = path.join(outDir, "node");
   const csharpDir = path.join(outDir, "csharp");
   const pythonDir = path.join(outDir, "python");
-  cleanProjectionDirectory(outDir);
   const targetDirectories = [
     ...(projectionTargets.includes("node") ? [nodeDir] : []),
     ...(projectionTargets.includes("csharp") ? [csharpDir] : []),
@@ -382,10 +443,33 @@ function projectConsumerCapability(workspaceRoot, options = {}) {
       workspaceAuthority.conformanceQuery,
       workspaceAuthority.telemetryAuthority
     ],
-    activePlatformCapabilityCatalog.capabilities
+    [
+      ...activePlatformCapabilityCatalog.capabilities,
+      ...priorPlatformCapabilities
+        .filter((capabilityId) => !activePlatformCapabilityCatalog.capabilities.some((item) => item.capabilityId === capabilityId))
+        .map((capabilityId) => ({ capabilityId }))
+    ]
   );
 
-  return { scenarios, transitions, capability, query, queries, mechanicResolution, mechanicResolutions, expectedTelemetry, outDir };
+  if (options.failureInjection === "before-publish") {
+    throw new Error("INJECTED_PROJECTION_FAILURE: before-publish");
+  }
+  publishProjectionStage(outDir, finalOutDir);
+  return {
+    scenarios,
+    transitions,
+    capability,
+    query,
+    queries,
+    mechanicResolution,
+    mechanicResolutions,
+    expectedTelemetry,
+    outDir: finalOutDir
+  };
+  } catch (error) {
+    cleanProjectionDirectory(outDir);
+    throw error;
+  }
 }
 
 if (require.main === module) {
@@ -411,4 +495,9 @@ if (require.main === module) {
   }
 }
 
-module.exports = { projectConsumerCapability, observeConsumerExecutableOrigin };
+module.exports = {
+  projectConsumerCapability,
+  observeConsumerExecutableOrigin,
+  prepareProjectionStage,
+  publishProjectionStage
+};

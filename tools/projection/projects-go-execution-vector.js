@@ -3,6 +3,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 
 const PROFILE_PATH = path.join(REPO_ROOT, "languages", "go", "projection", "scenario-kernel-go.projection.json");
@@ -45,6 +46,10 @@ function main() {
   fs.mkdirSync(outputDirectory, { recursive: true });
   const outputPath = path.join(outputDirectory, "scenario_kernel_execution.generated.go");
   fs.writeFileSync(outputPath, goSource(), "utf8");
+  const format = spawnSync("gofmt", ["-w", outputPath], { cwd: REPO_ROOT, encoding: "utf8" });
+  if (format.error || format.status !== 0) {
+    throw new Error(`gofmt failed: ${format.error?.message || format.stderr || `exit ${format.status}`}`);
+  }
   console.log(`  wrote ${path.relative(REPO_ROOT, outputPath)}`);
   return outputPath;
 }
