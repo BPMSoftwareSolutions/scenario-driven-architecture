@@ -3,20 +3,21 @@
 **Status:** proposed implementation plan  
 **Research date:** 2026-08-09  
 **Repository baseline:** `93a1c34` (`main`)  
-**Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and the compatibility path to TypeScript
+**Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and direct replacement with TypeScript
 
 ## Implementation status — 2026-08-10 (Structural Model Projection, Node)
 
-Phase 5 has a real, verified first slice — Node structural projection, the target the migration order names first:
+Phase 5 has a real, verified first slice — Node structural projection, the target the migration order names first. Per the simplified migration protocol (implement → repoint → run targeted suite and `test:all` → delete when green, no forwarding wrappers or deprecation window), the legacy Node files are **deleted**, not kept:
 
-- `tools/src/projection/ir/schema-mechanics.ts` ports the target-neutral JSON-Schema mechanics (`walks-canonical-schemas.js`) unchanged;
-- `NodeTargetProjectionGraphBuilder` and `NodeStructuralProjectionProvider` port the Node projector's walk and render logic into strict TypeScript, producing an in-memory `ProjectionPlan` — **byte-identical** to the legacy generator's output, verified against all 28 real types in the current schema corpus, not a synthetic fixture;
-- `NodeProjectedShapeObserver` ports the shape-comparison logic and confirms all 28 types MATCH the hand-written `languages/node/src/contracts`, same result as the legacy `compares-node-projected-shape.js`;
-- both scenarios execute through the existing `ToolCapabilityHost` and Node Scenario Kernel — no second engine;
-- a determinism test proves two runs produce identical plan bytes;
-- `sda structural-model-projection` is the new CLI entrypoint; `structural-model-projection` is now `EXECUTABLE` in the catalog.
+- `tools/src/projection/ir/schema-mechanics.ts` ports the target-neutral JSON-Schema mechanics unchanged;
+- `NodeTargetProjectionGraphBuilder` and `NodeStructuralProjectionProvider` (`tools/src/projection/providers/node/`) port the Node projector's walk and render logic into strict TypeScript, producing an in-memory `ProjectionPlan`, verified byte-identical to the deleted generator's output across all 28 real types before deletion;
+- `NodeProjectedShapeObserver` ports the shape-comparison logic and confirms all 28 types MATCH the hand-written `languages/node/src/contracts`;
+- `tools/projection/projects-node-structural-model.js` and `tools/projection/compares-node-projected-shape.js` are **deleted**;
+- `tools/projection/observes-projection-conformance.js` and `tools/projection/promotes-structural-implementation.js` — both real, still-active production consumers of the deleted files — are repointed to the TypeScript replacement via `tools/projection/loads-node-structural-model-module.js` (a thin dynamic-`import()` bridge from the still-CommonJS orchestration layer) and `tools/src/interfaces/structural-model-projection/generate-node-structural-model.ts`; both functions are now `async`, verified by running the full `test:projection` suite (node passes; csharp/go unaffected; the pre-existing java-toolchain-unavailable skip and python shape gap are unchanged, confirmed pre-existing on a clean baseline before this work started) and `npm run test:all`;
+- `walks-canonical-schemas.js` is **not** deleted — it is still a live, required dependency of the four not-yet-migrated language projectors (csharp/go/java/python). Deleting it now would break those languages' currently-passing structural projection. It is deleted once all five targets migrate, same rule as everything else — this is a factual dependency constraint, not a compatibility choice;
+- both scenarios execute through the existing `ToolCapabilityHost` and Node Scenario Kernel — no second engine; `sda structural-model-projection` is the CLI entrypoint; `structural-model-projection` is `EXECUTABLE` in the catalog.
 
-**Known simplification, stated plainly:** the doc's bootstrap catalog names four scenarios (`derive-canonical-type-graph`, `derive-target-projection-graph`, `reproduce-target-structural-model`, `determine-projected-shape-equivalence`). This slice implements the latter two; canonical-graph derivation and target-policy application still happen inside one combined walk (`NodeTargetProjectionGraphBuilder`), matching the legacy generator's own structure rather than the doc's aspirational four-scenario split. Splitting them cleanly needs `CanonicalTypeGraph` to hold un-named nested/flattened structures that only get type names once a profile is applied — a real design step, not done here. Only the Node target is implemented; C#, Go, Java, and Python remain, per the doc's own "one target at a time" order.
+**Known simplification, stated plainly:** the doc's bootstrap catalog names four scenarios (`derive-canonical-type-graph`, `derive-target-projection-graph`, `reproduce-target-structural-model`, `determine-projected-shape-equivalence`). This slice implements the latter two; canonical-graph derivation and target-policy application still happen inside one combined walk (`NodeTargetProjectionGraphBuilder`), matching the deleted generator's own structure rather than the doc's aspirational four-scenario split. Splitting them cleanly needs `CanonicalTypeGraph` to hold un-named nested/flattened structures that only get type names once a profile is applied — a real design step, not done here. Only the Node target is implemented; C#, Go, Java, and Python remain, per the doc's own "one target at a time" order — each migration will repoint the same two shared orchestration files and delete that target's own generator/comparator, and `walks-canonical-schemas.js` gets deleted the moment the last of the four stops needing it.
 
 ## Implementation status — 2026-08-09
 
@@ -32,7 +33,7 @@ The first end-to-end vertical slice and its prerequisite foundation are now impl
 - consumer compilation stages, proves, manifests, and atomically publishes, preserving untargeted outputs and the admitted projection on injected failure;
 - `npm run test:all` and the pinned CI workflow provide the consolidated reference gate.
 
-The remaining capability families continue to use their compatibility entrypoints and are intentionally cataloged as `DEFINED`, not falsely presented as migrated. Phases 4–7 remain incremental retirement work.
+The remaining capability families continue to use their current entrypoints and are intentionally cataloged as `DEFINED`, not falsely presented as migrated. Phases 4–7 replace those entrypoints incrementally and delete each superseded implementation as its replacement passes.
 
 ## Implementation status — 2026-08-10
 
@@ -402,10 +403,10 @@ capabilities/
     execution-vector-projection/
     consumer-capability-compilation/
     consumer-assurance/
-    tooling-migration-assurance/
+    tooling-replacement-assurance/
 
 tools/
-  cli/                         # final TypeScript CLIs; stable legacy wrappers remain during migration
+  cli/                         # supported TypeScript CLIs pointing directly to capability interfaces
   src/
     model/                     # versioned semantic types, evidence, dispositions
     primitives/                # pure deterministic mechanics only; no I/O or policy
@@ -434,7 +435,6 @@ tools/
         java/
         node/
         python/
-  legacy/                      # compatibility adapters only; removed at the final gate
   tsconfig.json
 
 artifacts/
@@ -458,9 +458,9 @@ The following map turns the existing procedures into a behavioral catalog. Canon
 | Projected Implementation Promotion | stage a candidate; prove its origin and conformance; atomically promote or leave the admitted implementation untouched | `promotes-structural-implementation`, `determines-implementation-origin`, `validates-output-isolation` | A maintainer can adopt generated implementation safely without losing the last admitted source. |
 | Consumer Capability Compilation | admit consumer source facts; compose scenario graph; resolve required mechanics; construct a projection plan; materialize target embodiments | `parses-annotated-gherkin`, `projects-scenarios-*`, `projects-transitions-*`, `composes-capability`, `resolves-platform-mechanics`, `projects-consumer-capability`, target application projectors | A consumer receives executable surfaces generated from unchanged semantic authority. |
 | Consumer Assurance | prove platform profile, mechanical sterility, domain isolation, projection equivalence, query closure, and experience closure | `observes-consumer-*`, `observes-language-mechanic-profiles`, `validates-no-domain-leakage`, `validates-projected-mechanical-sterility` | A consumer can see that the projected capability is mechanical, equivalent, and observably useful. |
-| Tooling Migration Assurance | prove legacy/new parity; preserve interface compatibility; authorize legacy retirement | compatibility wrappers and new dual-run/parity harnesses | Maintainers can improve SDA tooling without silently changing established behavior. |
+| Tooling Replacement Assurance | replace a proven implementation and delete the superseded files | existing behavioral tests, supported interface tests, and source control | Maintainers can improve SDA tooling through a direct, reversible cutover without maintaining two implementations. |
 
-The existing verb-named files become either providers for these scenarios or compatibility entrypoints. They do not each become a class or capability.
+The existing verb-named files either become providers for these scenarios or are deleted when their replacement passes the existing behavioral gate. They do not each become a class, capability, or forwarding wrapper.
 
 ### Scenario-complete bootstrap catalog
 
@@ -546,13 +546,11 @@ The capability summary is not sufficient authority. Every capability must expand
 | `prove-query-closure` | declared query catalog, fixtures, and observed query facts | `query-closure-proof-requested` | evaluate every implemented query against required assertions | `query-closure-known` | consumer knows the promised inspectable questions are actually answerable | every declared implemented query is observed or explicitly unproven | query-closure evidence |
 | `prove-experience-closure` | promised experience, obligation conditions, and execution evidence | `experience-closure-proof-requested` | evaluate every condition and derive experience disposition | `experience-closure-known` | consumer knows whether the capability delivered its promised value | every promised condition is satisfied, unsatisfied, or not observable | experience-closure evidence |
 
-#### Tooling Migration Assurance
+#### Tooling Replacement Assurance
 
 | ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `prove-legacy-new-provider-parity` | identical admitted inputs plus legacy and candidate provider bindings | `provider-parity-proof-requested` | execute both providers and compare normalized observable behavior | `legacy-new-provider-parity-known` | maintainer can migrate one responsibility without hidden behavior drift | return values, artifacts, diagnostics, and exit behavior have explicit parity dispositions | provider-parity evidence |
-| `preserve-legacy-interface-compatibility` | legacy CLI/API contract and candidate interface observations | `legacy-interface-compatibility-proof-requested` | compare arguments, exports, stdout, stderr, exit status, and files | `legacy-interface-compatibility-known` | existing automation continues to work during migration | every declared compatibility surface matches or has an approved breaking disposition | interface-compatibility evidence |
-| `authorize-legacy-retirement` | current parity, compatibility, deprecation, and usage evidence | `legacy-retirement-decision-requested` | decide whether the legacy provider and wrapper may be removed | `legacy-retirement-authorization-known` | maintainer can remove old code without losing a still-required behavior | every retirement precondition is satisfied and attributable | legacy-retirement decision evidence |
+| `replace-proven-tooling-implementation` | candidate implementation, existing behavioral tests, supported interface facts, and replaced-file inventory | `tooling-implementation-replacement-requested` | install the candidate, run the existing gate, and delete every superseded file | `tooling-implementation-replaced` | maintainer can refactor directly without carrying a legacy architecture | the existing gate passes through the replacement and no superseded implementation file remains | test results, deletion diff, and clean source-control status |
 
 These tables are navigability views, not a second authority. The generated form must expose the complete behavioral path (capability → scenario → input/event → responsibility → provider → outcome), the causal path (experience → obligation → conditions → evidence contract), the runtime proof path in reverse, and sideways lineage from an interface, test, or SourceFact to the semantic object it reaches or proves.
 
@@ -583,7 +581,7 @@ Their promised experiences are respectively: projection can be run fearlessly, g
 
 Projection is the largest tooling area and the clearest place to separate shared responsibility from target policy.
 
-The final implementation is strict TypeScript. Migrate the structural projectors, execution-vector projectors, projected-shape comparers, conformance observers, projection-plan construction, and transactional publication logic into `tools/src/projection/`. Existing JavaScript projection entrypoints remain only as compatibility wrappers during migration and are removed in the declared breaking release.
+The final implementation is strict TypeScript. Migrate the structural projectors, execution-vector projectors, projected-shape comparers, conformance observers, projection-plan construction, and transactional publication logic into `tools/src/projection/`. This is a direct replacement: once a TypeScript slice passes the existing behavioral gate, update its supported imports/commands and delete the superseded JavaScript files in the same change. Do not create a compatibility-wrapper stage or wait for a later breaking release. Source control is the rollback mechanism.
 
 ### Projection tooling file-body transformation
 
@@ -711,13 +709,9 @@ BEFORE
 tools/projection/projects-csharp-structural-model.js
     [CLI + schema loading + graph derivation + C# rendering + file writes]
 
-AFTER
+CUTOVER IN THE SAME CHANGE
 
-tools/projection/projects-csharp-structural-model.js
-    [temporary compatibility wrapper only]
-                 |
-                 v
-tools/cli/... legacy argument/result adapter
+supported CLI/import
                  |
                  v
 Structural Model Projection scenario via ToolCapabilityHost
@@ -738,8 +732,15 @@ Structural Model Projection scenario via ToolCapabilityHost
                  +--> ProjectedShapeObserver
                  |
                  `--> TransactionalProjectionMaterializer
+                 |
+                 v
+existing behavioral and projection tests
+                 |
+                 +--> fail: fix the TypeScript implementation from the signal
+                 |
+                 `--> pass: delete the superseded JavaScript file
 
-FINAL BREAKING RELEASE
+END STATE
 
 tools/projection/projects-csharp-structural-model.js  [removed]
 tools/cli/sda project structure --target=csharp      [supported interface]
@@ -787,11 +788,11 @@ tools/projection/determines-implementation-origin.js
 
 tools/projection/tests/projection-conformance.test.js
 tools/projection/tests-execution-vector/execution-vector-projection.test.js
-  --> scenario/obligation fixtures + legacy parity gates during migration
-      --> strict TypeScript capability tests after wrapper retirement
+  --> existing executable behavioral specification for the replacement
+      --> strict TypeScript capability tests; old JavaScript test files deleted in the cutover
 ```
 
-No final TypeScript provider may read `process.argv`, print to `console`, call `process.exit`, depend on `REPO_ROOT`, or write directly to the admitted destination. Those mechanics belong to interfaces and injected adapters. No compatibility wrapper may retain schema traversal, target rendering, comparison, observation, evaluation, or publication logic.
+No final TypeScript provider may read `process.argv`, print to `console`, call `process.exit`, depend on `REPO_ROOT`, or write directly to the admitted destination. Those mechanics belong to interfaces and injected adapters. Do not preserve an old file merely to delegate to the replacement; supported entrypoints point directly to the new implementation.
 
 ### Build one canonical intermediate representation
 
@@ -932,7 +933,19 @@ Keep SDA's bounded scenario semantics even if the parser becomes standards-compl
 
 When this richer profile is implemented, replace the handwritten line parser with the official Gherkin AST parser and apply SDA restrictions as a validation profile over that AST. Do not adopt the full Cucumber runtime merely to parse documents.
 
-## Migration strategy
+## Direct replacement strategy
+
+Use one rule for every tooling slice:
+
+```text
+implement TypeScript replacement
+        -> point supported imports/commands at it
+        -> run the existing tests
+             -> failure: fix what the test signal identifies
+             -> success: delete every superseded source and test file
+```
+
+Do not spend a migration slice preserving comments, building forwarding wrappers, maintaining dual implementations, or designing a future retirement ceremony. Tests are the executable documentation of required behavior; Git history preserves the removed implementation when investigation is needed. Add or change a test only when a required behavior is genuinely unobserved or intentionally changed.
 
 ### Phase 0 — Restore a trustworthy baseline
 
@@ -981,7 +994,7 @@ Deliver:
 - initial JavaScript inclusion through `allowJs`; enable `checkJs` per migrated boundary before enabling it globally;
 - a stable local package/API for the Node Scenario Kernel;
 - ports for authority reads, filesystem plans, subprocess execution, schema validation, clock, and artifact publication;
-- legacy CommonJS wrappers that preserve current filenames, arguments, stdout/stderr, JSON shapes, and exit codes;
+- supported CommonJS commands and programmatic imports pointed directly at the new TypeScript implementation while unmigrated areas continue to run as JavaScript;
 - dependency tests preventing capability modules from importing Node infrastructure;
 - static and behavioral conformance fixtures for `TCH001` through `TCH008`.
 
@@ -1013,13 +1026,13 @@ Implementation sequence:
 4. Implement `AuthorityConformanceProvider` against authority-repository and source-inspection ports.
 5. Implement the obligation evaluator that requires an explicit disposition for every canonical assertion.
 6. Execute it through the Node Scenario Kernel and Tool Capability Host.
-7. Adapt the new evidence back to the legacy return shape.
-8. Dual-run old and new providers in tests and require normalized deep equality.
-9. Switch `evaluateAdmission` to the compatibility adapter only after parity holds.
+7. Point `evaluateAdmission` and supported entrypoints directly at the new provider.
+8. Run the existing characterization and repository gates.
+9. Delete the replaced JavaScript implementation and any temporary comparison fixture in the same change.
 
 Exit criteria:
 
-- old and new outputs are equivalent for every characterization fixture;
+- the replacement satisfies every existing characterization fixture;
 - the scenario emits admitted evidence for all three closure dispositions;
 - the capability promise is traceable to concrete condition evidence;
 - no existing command or report changes unintentionally.
@@ -1042,7 +1055,7 @@ Exit criteria:
 - every admission row points to a scenario obligation and evidence reference;
 - report generation consumes one coherent `ConformanceEvidenceSet` input;
 - timestamps and environment metadata are injected, not read globally;
-- old conformance scripts are wrappers only.
+- every replaced conformance script is deleted after its existing tests pass through the TypeScript implementation.
 
 ### Phase 5 — Refactor structural and execution projection
 
@@ -1057,9 +1070,9 @@ Deliver target-neutral canonical type/execution IRs, profile-derived target proj
 - structural and execution projection observers and evaluators;
 - output-isolation validation, projection-plan construction, manifests, staging, and transactional publication.
 
-Migrate one target at a time behind parity comparison, starting with Node, then C#, Java, Python, and Go.
+Migrate one target at a time, starting with Node, then C#, Java, Python, and Go. For each target, point the existing tests and supported entrypoints at the TypeScript implementation, make the gate green, and delete that target's superseded JavaScript files immediately.
 
-Do not delete a legacy projector until its generated file set, normalized contents, compiler result, and shape evidence match the new provider on the full schema corpus.
+The deletion condition is intentionally simple: the generated file set, normalized contents, compiler result, shape evidence, and existing repository gate pass through the replacement. Once they pass, delete the old projector in that same change. If a later failure appears, use the failing test and Git history to recover the missing behavior rather than restoring a parallel implementation.
 
 Exit criteria:
 
@@ -1069,7 +1082,7 @@ Exit criteria:
 - the preservation-on-failure and deterministic-regeneration scenarios close with admitted evidence for every target;
 - the admitted Python `NOT_SATISFIED` projected-shape evidence is replaced by `SATISFIED` evidence with an explicit match for all nine formerly missing types;
 - every production module under the projection capability compiles with the strict TypeScript gate and no unchecked `any`;
-- remaining `tools/projection/*.js` entrypoints contain compatibility adaptation only—no projection, comparison, observation, evaluation, or publication responsibility—and are removed in the declared breaking release.
+- `tools/projection/` no longer exists: all superseded production and test files in that directory have been deleted, and supported interfaces point directly to `tools/src/projection/`.
 
 ### Phase 6 — Refactor consumer compilation and assurance
 
@@ -1083,15 +1096,15 @@ Exit criteria:
 - scenario obligation and experience closure are proven per fixture, not inferred from successful JSON production;
 - consumer assurance reports reference capability, scenario, obligation, condition, evidence, and provider identities.
 
-### Phase 7 — Enforce and retire
+### Phase 7 — Enforce the final structure
 
 Deliver:
 
 - one supported `sda` tooling CLI with subcommands mapped to capability interfaces;
 - generated documentation/catalog views from tooling capability authority;
 - architecture checks that reject unowned production modules;
-- removal of dual-run flags and legacy implementations after a deprecation window;
-- removal of compatibility wrappers only in a declared breaking release.
+- an architecture check that rejects reintroduction of forwarding wrappers or superseded implementation trees;
+- direct supported imports and commands for every migrated TypeScript capability.
 
 Every production tooling module must then have exactly one primary role:
 
@@ -1109,18 +1122,9 @@ Every production tooling module must then have exactly one primary role:
 
 ## Verification strategy
 
-### Characterization before restructuring
+### Existing tests are the migration specification
 
-For every migrated entrypoint, capture:
-
-- accepted arguments and environment inputs;
-- stdout, stderr, and exit code;
-- returned JavaScript value when imported;
-- files created, changed, preserved, and deleted;
-- normalized artifact content and digest;
-- behavior when authority, schema, toolchain, or destination is unavailable.
-
-Normalize only known volatile evidence such as timestamps and absolute local paths. Do not normalize semantic differences away.
+Run the targeted existing suite before the change, point it at the TypeScript replacement, and run it again with `npm run test:all`. Do not create comment inventories, forwarding files, or speculative parity machinery. When a required observable is missing from the existing suite, add the smallest failing test that states it; otherwise, the current tests are the documentation and deletion gate. Normalize only known volatile evidence such as timestamps and absolute local paths—never semantic differences.
 
 ### Test layers
 
@@ -1131,7 +1135,7 @@ Normalize only known volatile evidence such as timestamps and absolute local pat
 | Obligation tests | every observable condition receives an explicit disposition |
 | Scenario tests | input admission, provider execution, outcome admission, disposition, and experience closure work together |
 | Adapter tests | filesystem, process, AJV, clock, and artifact behavior honor their ports |
-| Legacy parity tests | old command/API and new scenario produce equivalent observable behavior |
+| Supported interface tests | commands and programmatic imports reach the TypeScript implementation with required observable behavior |
 | Projection golden tests | file set and normalized content remain deterministic per target |
 | Failure-injection tests | missing toolchain, busy files, invalid authority, and partial targets never corrupt admitted output |
 | Architecture tests | dependency direction, module ownership, and `ToolCapabilityHost` conformance laws remain enforced |
@@ -1139,18 +1143,14 @@ Normalize only known volatile evidence such as timestamps and absolute local pat
 
 ### Pull-request gate
 
-Each migration PR should contain one scenario or one provider family and must satisfy:
+Each replacement change should contain one scenario or provider family and must satisfy only this cutover gate:
 
-1. authority/schema change, if any;
-2. characterization fixture;
-3. new typed implementation;
-4. legacy adapter;
-5. parity evidence;
-6. architecture boundary test;
-7. clean-worktree success and failure proof;
-8. updated capability catalog entry.
+1. implement the typed replacement and point supported imports/commands at it;
+2. run the targeted existing suite and `npm run test:all`;
+3. delete every superseded implementation, test file, and temporary comparison artifact in the same change;
+4. confirm the remaining diff and worktree contain only the intended new architecture and generated outputs.
 
-Avoid a repository-wide rename PR. Renames should happen only after behavioral ownership is represented and proven.
+Do not postpone deletion to a cleanup PR. Avoid a repository-wide rename; make bounded replacements whose failures identify the next concrete correction.
 
 ## Risks and controls
 
@@ -1159,13 +1159,13 @@ Avoid a repository-wide rename PR. Renames should happen only after behavioral o
 | Turning every noun into a class | enforce the type/class rule; review class invariants and dependencies |
 | Building a second execution framework | route atomic scenarios through the packaged Node Scenario Kernel and enforce `TCH001`–`TCH008` with static and behavioral proof |
 | Polluting capability authority with implementation | separate responsibility, execution authority, provider binding, and observation binding schemas |
-| Big-bang TypeScript conversion | `allowJs`, compatibility wrappers, vertical slices, and dual-run parity |
+| Big-bang TypeScript conversion | bounded target/scenario replacements; unmigrated JavaScript may coexist, but replaced JavaScript is deleted immediately |
 | Preserving current hidden defects as “parity” | establish the green/non-destructive Phase 0 baseline first |
 | Changing JSON Schema v1 semantics in place | introduce explicit v2 schema identities and adapters |
 | Moving procedure names without clarifying experience | require purpose, consumer, obligation, observable conditions, evidence, and promise before implementation |
 | Generic abstractions erasing target-specific language policy | share only canonical IR and ports; keep syntax and idiom in target providers |
 | More indirection with no navigability | generate a capability-to-scenario-to-provider-to-evidence catalog and enforce ownership |
-| Tooling refactor blocking feature work for months | keep old entrypoints live and migrate one bounded scenario per PR |
+| Tooling refactor blocking feature work for months | make one bounded direct replacement per change and avoid maintaining parallel implementations |
 
 ## Definition of done
 
@@ -1177,7 +1177,7 @@ The tooling refactor is complete when:
 - providers are replaceable without changing capability meaning;
 - capability code is isolated from Node infrastructure by tested ports;
 - the Node Scenario Kernel executes the atomic tooling scenarios and the Tool Capability Host conforms to `TCH001` through `TCH008`;
-- all old commands either delegate to the new implementation or have been removed in a declared breaking release;
+- all supported commands and imports point directly to TypeScript implementations; superseded JavaScript entrypoints and implementation directories are absent;
 - every current suite is green in the pinned reference environment with no required skips;
 - successful and failed runs leave the worktree and previously admitted artifacts in a deterministic, intentional state;
 - generated structures, execution vectors, and consumer projections are reproducible across all advertised targets;

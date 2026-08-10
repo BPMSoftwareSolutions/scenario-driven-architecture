@@ -25,6 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const { loadNodeStructuralModelModule } = require("./loads-node-structural-model-module");
 
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "projection", "projection-observations.json");
 
@@ -109,8 +110,6 @@ const LANGUAGES = {
   },
   node: {
     profilePath: path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json"),
-    project: () => require("./projects-node-structural-model"),
-    comparator: () => require("./compares-node-projected-shape"),
     outputDirectory: path.join(REPO_ROOT, "languages", "node", "src", "generated"),
     toolchainCommand: "npx tsc --noEmit",
     toolchainAvailable: () => commandAvailable("npx", ["tsc", "--version"], {
@@ -143,16 +142,53 @@ const LANGUAGES = {
   }
 };
 
-function observeLanguage(language) {
+function readGeneratedTsFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => ({ relativePath: f, content: fs.readFileSync(path.join(dir, f), "utf8") }));
+}
+
+async function observeNodeLanguage(spec, toolchainAvailable) {
+  const mod = await loadNodeStructuralModelModule();
+
+  let typesGenerated = null;
+  let toolchainResult = null;
+  if (toolchainAvailable) {
+    const { graph, plan } = mod.generateNodeStructuralModel(REPO_ROOT);
+    mod.materializeNodeStructuralModel(REPO_ROOT, plan);
+    typesGenerated = graph.emissionOrder.length;
+    toolchainResult = spec.runToolchain();
+  }
+
+  const currentFiles = readGeneratedTsFiles(spec.outputDirectory);
+  const shapeEvidence = mod.compareNodeStructuralShape(REPO_ROOT, { outputDirectory: "src/generated", files: currentFiles });
+  const comparisonResults = shapeEvidence.results;
+  if (typesGenerated === null) typesGenerated = comparisonResults.length;
+
+  return { typesGenerated, toolchainResult, comparisonResults };
+}
+
+async function observeLanguage(language) {
   const spec = LANGUAGES[language];
 
   const toolchainAvailable = spec.toolchainAvailable();
-  const projector = toolchainAvailable ? spec.project().main() : null;
-  const toolchainResult = toolchainAvailable ? spec.runToolchain() : null;
+  let typesGenerated;
+  let toolchainResult;
+  let comparisonResults;
+
+  if (language === "node") {
+    ({ typesGenerated, toolchainResult, comparisonResults } = await observeNodeLanguage(spec, toolchainAvailable));
+  } else {
+    const projector = toolchainAvailable ? spec.project().main() : null;
+    toolchainResult = toolchainAvailable ? spec.runToolchain() : null;
+    comparisonResults = spec.comparator().main();
+    typesGenerated = projector ? projector.emissionOrder.length : comparisonResults.length;
+  }
+
   const toolchainRan = toolchainAvailable && !toolchainResult.error;
   const toolchainConforming = toolchainRan && toolchainResult.status === 0;
 
-  const comparisonResults = spec.comparator().main();
   const matched = comparisonResults.filter((r) => r.status === "MATCH");
   const mismatched = comparisonResults
     .filter((r) => r.status === "MISMATCH")
@@ -176,7 +212,7 @@ function observeLanguage(language) {
     profilePath: path.relative(REPO_ROOT, spec.profilePath),
     disposition,
     generation: {
-      typesGenerated: projector ? projector.emissionOrder.length : comparisonResults.length,
+      typesGenerated,
       outputDirectory: path.relative(REPO_ROOT, spec.outputDirectory)
     },
     toolchainValidation: {
@@ -201,11 +237,11 @@ function observeLanguage(language) {
   };
 }
 
-function recordObservations() {
+async function recordObservations() {
   const results = {};
   for (const language of Object.keys(LANGUAGES)) {
     console.log(`\n--- observing projection conformance: ${language} ---`);
-    results[language] = observeLanguage(language);
+    results[language] = await observeLanguage(language);
     const r = results[language];
     console.log(
       `  [${language}] conforming=${r.conforming} ` +
@@ -226,7 +262,10 @@ function recordObservations() {
 }
 
 if (require.main === module) {
-  recordObservations();
+  recordObservations().catch((error) => {
+    console.error(error.stack || error.message);
+    process.exitCode = 1;
+  });
 }
 
 module.exports = { recordObservations, observeLanguage, OBSERVATION_PATH, LANGUAGES };

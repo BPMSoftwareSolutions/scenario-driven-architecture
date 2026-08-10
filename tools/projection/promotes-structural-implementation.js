@@ -41,9 +41,9 @@ const { conformanceManifestPath } = require("../conformance/evaluates-shape-conf
 const { recordObservations: recordBehavioralObservations } = require("../conformance/observes-behavioral-conformance");
 const { determineImplementationOrigin } = require("./determines-implementation-origin");
 const { observeLanguage: observeStructuralProjection } = require("./observes-projection-conformance");
+const { loadNodeStructuralModelModule } = require("./loads-node-structural-model-module");
 
 const csharpProjector = require("./projects-csharp-structural-model");
-const nodeProjector = require("./projects-node-structural-model");
 const pythonProjector = require("./projects-python-structural-model");
 
 function readProfile(profilePath) {
@@ -100,7 +100,6 @@ function csharpAdapter() {
 }
 
 function nodeAdapter() {
-  const profilePath = path.join(REPO_ROOT, "languages", "node", "projection", "scenario-kernel-node.projection.json");
   const realOutputDirectory = "src/contracts";
 
   return {
@@ -109,10 +108,15 @@ function nodeAdapter() {
     realOutputDirectory,
     hasBarrel: true,
     barrelPath: path.join(REPO_ROOT, "languages", "node", realOutputDirectory, "index.ts"),
-    generate: () => nodeProjector.main({ outputDirectory: realOutputDirectory }),
-    filenameFor: (typeName) => `${nodeProjector.kebabCase(typeName)}.ts`,
+    generate: async () => {
+      const mod = await loadNodeStructuralModelModule();
+      const { graph, plan } = mod.generateNodeStructuralModel(REPO_ROOT, { outputDirectory: realOutputDirectory });
+      mod.materializeNodeStructuralModel(REPO_ROOT, plan);
+      return { emissionOrder: graph.emissionOrder, types: graph.types, kebabCase: mod.kebabCase };
+    },
+    filenameFor: (typeName, projector) => `${projector.kebabCase(typeName)}.ts`,
     generateBarrel: (projector) =>
-      projector.emissionOrder.map((typeName) => `export * from "./${nodeProjector.kebabCase(typeName)}.js";`).join("\n") +
+      projector.emissionOrder.map((typeName) => `export * from "./${projector.kebabCase(typeName)}.js";`).join("\n") +
       "\n"
   };
 }
@@ -168,7 +172,7 @@ function freshAdmission(obligation) {
   return evaluateAdmission(obligation);
 }
 
-function promoteStructuralImplementation(language) {
+async function promoteStructuralImplementation(language) {
   const adapter = ADAPTERS[language]();
   const obligation = findObligation(language);
   if (!obligation) {
@@ -190,7 +194,7 @@ function promoteStructuralImplementation(language) {
 
   // 2. CANDIDATE — structural projection conformance, using the existing
   // sandboxed pipeline (does not touch the real directory at all).
-  const candidate = observeStructuralProjection(language);
+  const candidate = await observeStructuralProjection(language);
   if (!candidate.conforming) {
     return { promoted: false, stage: "candidate", reason: "structural projection is not conforming", detail: candidate };
   }
@@ -218,7 +222,7 @@ function promoteStructuralImplementation(language) {
   // half-completes because of an unanticipated error is exactly the
   // "left half-promoted" outcome this contract exists to prevent.
   try {
-    const projector = adapter.generate();
+    const projector = await adapter.generate();
 
     if (adapter.hasBarrel) {
       fs.writeFileSync(adapter.barrelPath, adapter.generateBarrel(projector), "utf8");
@@ -227,7 +231,7 @@ function promoteStructuralImplementation(language) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     for (const obj of manifest.semanticObjects) {
       const typeName = obj.embodiment.typeName.split(".").pop();
-      obj.embodiment.sourceRef = `languages/${language}/${adapter.realOutputDirectory}/${adapter.filenameFor(typeName)}`;
+      obj.embodiment.sourceRef = `languages/${language}/${adapter.realOutputDirectory}/${adapter.filenameFor(typeName, projector)}`;
     }
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
@@ -267,9 +271,15 @@ if (require.main === module) {
     console.error(`Usage: node promotes-structural-implementation.js <${Object.keys(ADAPTERS).join("|")}>`);
     process.exit(1);
   }
-  const result = promoteStructuralImplementation(language);
-  console.log(JSON.stringify(result, null, 2));
-  process.exit(result.promoted ? 0 : 1);
+  promoteStructuralImplementation(language)
+    .then((result) => {
+      console.log(JSON.stringify(result, null, 2));
+      process.exitCode = result.promoted ? 0 : 1;
+    })
+    .catch((error) => {
+      console.error(error.stack || error.message);
+      process.exitCode = 1;
+    });
 }
 
 module.exports = { promoteStructuralImplementation };
