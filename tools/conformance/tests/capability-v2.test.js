@@ -113,3 +113,17 @@ test("the executable structural model projection capability is valid and complet
     issues: []
   });
 });
+
+for (const capabilityId of ["execution-vector-projection", "projected-implementation-promotion"]) {
+  test(`the executable ${capabilityId} capability is valid and completely bound`, () => {
+    const root = path.join(REPO_ROOT, "capabilities", "sda-tooling", capabilityId);
+    const capability = JSON.parse(fs.readFileSync(path.join(root, "capability.json"), "utf8"));
+    const providers = JSON.parse(fs.readFileSync(path.join(root, "provider-bindings.json"), "utf8"));
+    const observations = JSON.parse(fs.readFileSync(path.join(root, "observation-bindings.json"), "utf8"));
+    assert.ok(validate(capability, "capability.v2.schema.json").valid);
+    assert.deepEqual(evaluateCapabilityAuthorityV2(capability, providers, observations), {
+      disposition: "SATISFIED",
+      issues: []
+    });
+  });
+}

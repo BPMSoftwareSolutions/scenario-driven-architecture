@@ -10,6 +10,48 @@
   "scenarios": [
     {
       "scenarioType": "scenario.v2",
+      "scenarioId": "derive-canonical-type-graph",
+      "name": "Derive canonical type graph",
+      "input": { "inputId": "canonical-schema-facts", "contract": { "contractId": "derive-canonical-type-graph-input.v1" } },
+      "event": {
+        "eventId": "canonical-type-graph-derivation-requested",
+        "responsibility": { "responsibilityId": "resolve-schemas-into-target-neutral-type-graph", "statement": "resolve every reachable schema reference into target-neutral structural meaning" },
+        "executionAuthorityId": "canonical-type-graph-derivation.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-type-graph-known",
+        "obligation": {
+          "obligationId": "every-reachable-type-and-reference-is-resolved-before-target-policy",
+          "statement": "every reachable type and reference is represented or rejected before target policy",
+          "observableConditions": [{ "conditionId": "canonical-type-graph-is-complete-and-target-neutral", "statement": "the complete graph contains no target mechanics" }]
+        },
+        "evidence": { "contract": { "contractId": "canonical-type-graph-evidence.v1" } },
+        "experience": { "experienceId": "one-complete-structural-meaning", "actor": "projector author", "promise": "projector authors work from one complete structural meaning" }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "derive-target-projection-graph",
+      "name": "Derive target projection graph",
+      "input": { "inputId": "canonical-graph-and-profile-facts", "contract": { "contractId": "derive-target-projection-graph-input.v1" } },
+      "event": {
+        "eventId": "target-projection-graph-derivation-requested",
+        "responsibility": { "responsibilityId": "apply-target-structural-projection-policy", "statement": "apply target naming, type, default, and file policy without changing canonical meaning" },
+        "executionAuthorityId": "target-projection-graph-derivation.v1"
+      },
+      "outcome": {
+        "outcomeId": "target-projection-graph-known",
+        "obligation": {
+          "obligationId": "every-canonical-type-has-one-attributable-target-policy-disposition",
+          "statement": "every canonical type has an attributable target decision",
+          "observableConditions": [{ "conditionId": "target-policy-decisions-cover-the-canonical-graph", "statement": "all target choices retain canonical source lineage" }]
+        },
+        "evidence": { "contract": { "contractId": "target-projection-graph-evidence.v1" } },
+        "experience": { "experienceId": "target-decisions-are-inspectable", "actor": "language maintainer", "promise": "the maintainer can inspect every target decision before rendering" }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
       "scenarioId": "reproduce-target-structural-model",
       "name": "Reproduce target structural model",
       "input": {
@@ -21,8 +63,8 @@
       "event": {
         "eventId": "target-structural-model-reproduction-requested",
         "responsibility": {
-          "responsibilityId": "render-target-structural-model-from-canonical-schema-and-profile",
-          "statement": "resolve canonical schemas under one projection profile and render an in-memory target projection plan"
+          "responsibilityId": "render-target-structural-model-from-target-graph",
+          "statement": "render an admitted target projection graph into an in-memory target projection plan"
         },
         "executionAuthorityId": "structural-model-reproduction.v1"
       },

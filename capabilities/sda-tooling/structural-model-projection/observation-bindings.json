@@ -2,6 +2,18 @@
   "bindingType": "observation-bindings.v1",
   "bindings": [
     {
+      "conditionId": "canonical-type-graph-is-complete-and-target-neutral",
+      "evaluatorId": "typescript-canonical-type-graph-obligation-evaluator.v1",
+      "evidenceContractId": "canonical-type-graph-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/structural-model-projection/derive-canonical-type-graph/obligation.js"
+    },
+    {
+      "conditionId": "target-policy-decisions-cover-the-canonical-graph",
+      "evaluatorId": "typescript-target-projection-graph-obligation-evaluator.v1",
+      "evidenceContractId": "target-projection-graph-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/structural-model-projection/derive-target-projection-graph/obligation.js"
+    },
+    {
       "conditionId": "every-canonical-type-has-a-target-embodiment-with-no-duplicate-path",
       "evaluatorId": "typescript-reproduce-structural-model-obligation-evaluator.v1",
       "evidenceContractId": "structural-projection-plan-evidence.v1",

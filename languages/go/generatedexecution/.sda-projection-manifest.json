@@ -1,0 +1,18 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "go",
+  "outputDirectory": "generatedexecution",
+  "files": [
+    {
+      "relativePath": "scenario_kernel_execution.generated.go",
+      "digest": "sha256:e825009cb97e79d9ad3f7cd0bc789ad9cf850a285fa990939ac9bb1b8b5e55bf",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    }
+  ]
+}

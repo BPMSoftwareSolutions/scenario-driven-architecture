@@ -26,12 +26,14 @@
     },
     {
       "capabilityId": "execution-vector-projection",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "execution-vector-projection/capability.json",
       "promisedExperience": "A language maintainer can reproduce the kernel circuit without semantic drift."
     },
     {
       "capabilityId": "projected-implementation-promotion",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "projected-implementation-promotion/capability.json",
       "promisedExperience": "A maintainer can adopt generated implementation safely without losing the last admitted source."
     },
     {

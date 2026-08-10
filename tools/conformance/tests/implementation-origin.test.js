@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { evaluateObligations } = require("../evaluates-language-obligations");
-const { determineImplementationOrigin } = require("../../projection/determines-implementation-origin");
+const { determineImplementationOrigin } = require("../../../artifacts/tools/dist/adapters/projection/determines-implementation-origin.cjs");
 
 // Mirrors admission.test.js's ADMITTED_LANGUAGES pattern: languages whose
 // ADMITTED embodiment origin is known get a pinned expectation here. That

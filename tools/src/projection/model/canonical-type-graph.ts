@@ -1,31 +1,79 @@
-export interface FieldDef {
-  readonly name: string;
-  readonly tsType: string;
-  readonly optional: boolean;
-  readonly deps: ReadonlySet<string>;
+export type CanonicalPrimitiveKind = "string" | "boolean" | "integer" | "number" | "unknown";
+
+export interface CanonicalPrimitiveNode {
+  readonly kind: "primitive";
+  readonly primitive: CanonicalPrimitiveKind;
+  readonly sourcePointer: string;
 }
 
-export interface ConstDef {
-  readonly name: string;
-  readonly value: string | number | boolean;
-}
-
-export interface ObjectTypeDef {
-  readonly kind: "object";
-  readonly comment: string;
-  readonly fields: readonly FieldDef[];
-  readonly consts: readonly ConstDef[];
-}
-
-export interface EnumTypeDef {
+export interface CanonicalEnumNode {
   readonly kind: "enum";
-  readonly comment: string;
   readonly values: readonly (string | number | boolean)[];
+  readonly sourcePointer: string;
 }
 
-export type TypeDef = ObjectTypeDef | EnumTypeDef;
+export interface CanonicalReferenceNode {
+  readonly kind: "reference";
+  readonly targetPointer: string;
+  readonly sourcePointer: string;
+}
 
-export interface TargetProjectionGraph {
-  readonly types: ReadonlyMap<string, TypeDef>;
-  readonly emissionOrder: readonly string[];
+export interface CanonicalArrayNode {
+  readonly kind: "array";
+  readonly item: CanonicalTypeNode;
+  readonly sourcePointer: string;
+}
+
+export interface CanonicalNullableNode {
+  readonly kind: "nullable";
+  readonly value: CanonicalTypeNode;
+  readonly sourcePointer: string;
+}
+
+export interface CanonicalReferenceOrStubNode {
+  readonly kind: "reference-or-inline-stub";
+  readonly targetPointer: string;
+  readonly identifierField: string;
+  readonly sourcePointer: string;
+}
+
+export interface CanonicalProperty {
+  readonly name: string;
+  readonly value: CanonicalTypeNode;
+  readonly required: boolean;
+  readonly defaultValue?: string | number | boolean;
+  readonly constantValue?: string | number | boolean;
+  readonly sourcePointer: string;
+}
+
+export interface CanonicalObjectNode {
+  readonly kind: "object";
+  readonly properties: readonly CanonicalProperty[];
+  readonly requiredOrder: readonly string[];
+  readonly sourcePointer: string;
+}
+
+export type CanonicalTypeNode =
+  | CanonicalPrimitiveNode
+  | CanonicalEnumNode
+  | CanonicalReferenceNode
+  | CanonicalArrayNode
+  | CanonicalNullableNode
+  | CanonicalReferenceOrStubNode
+  | CanonicalObjectNode;
+
+export interface CanonicalTypeDefinition {
+  readonly sourcePointer: string;
+  readonly node: CanonicalTypeNode;
+}
+
+export interface CanonicalTypeRoot {
+  readonly schemaRef: string;
+  readonly sourcePointer: string;
+}
+
+export interface CanonicalTypeGraph {
+  readonly graphType: "canonical-type-graph.v1";
+  readonly roots: readonly CanonicalTypeRoot[];
+  readonly definitions: readonly CanonicalTypeDefinition[];
 }

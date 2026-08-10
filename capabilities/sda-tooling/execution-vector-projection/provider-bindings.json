@@ -1,0 +1,34 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "resolve-canonical-execution-vector-meaning",
+      "providerId": "typescript-canonical-execution-graph-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-canonical-execution-graph/provider.js",
+      "requires": [
+        "projection-source-repository"
+      ]
+    },
+    {
+      "responsibilityId": "apply-target-execution-mechanics",
+      "providerId": "typescript-target-execution-graph-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-target-execution-graph/provider.js",
+      "requires": []
+    },
+    {
+      "responsibilityId": "render-target-execution-projection-plan",
+      "providerId": "typescript-execution-projection-provider-registry.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/reproduce-target-execution-vector/provider.js",
+      "requires": []
+    },
+    {
+      "responsibilityId": "evaluate-target-toolchain-and-behavior-facts",
+      "providerId": "typescript-projected-execution-proof-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/prove-projected-execution-behavior/provider.js",
+      "requires": [
+        "target-toolchain"
+      ]
+    }
+  ]
+}
+

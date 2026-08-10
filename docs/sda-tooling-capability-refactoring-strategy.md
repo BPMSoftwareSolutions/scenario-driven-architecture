@@ -1,23 +1,22 @@
 # SDA tooling capability refactoring strategy
 
-**Status:** proposed implementation plan  
+**Status:** Phase 5 implemented; later phases remain the implementation plan
 **Research date:** 2026-08-09  
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and direct replacement with TypeScript
 
-## Implementation status — 2026-08-10 (Structural Model Projection, Node)
+## Implementation status — 2026-08-10 (Phase 5 complete)
 
-Phase 5 has a real, verified first slice — Node structural projection, the target the migration order names first. Per the simplified migration protocol (implement → repoint → run targeted suite and `test:all` → delete when green, no forwarding wrappers or deprecation window), the legacy Node files are **deleted**, not kept:
+Phase 5 is implemented end to end and the superseded `tools/projection/` tree has been deleted. Supported commands and imports now reach strict TypeScript modules directly.
 
-- `tools/src/projection/ir/schema-mechanics.ts` ports the target-neutral JSON-Schema mechanics unchanged;
-- `NodeTargetProjectionGraphBuilder` and `NodeStructuralProjectionProvider` (`tools/src/projection/providers/node/`) port the Node projector's walk and render logic into strict TypeScript, producing an in-memory `ProjectionPlan`, verified byte-identical to the deleted generator's output across all 28 real types before deletion;
-- `NodeProjectedShapeObserver` ports the shape-comparison logic and confirms all 28 types MATCH the hand-written `languages/node/src/contracts`;
-- `tools/projection/projects-node-structural-model.js` and `tools/projection/compares-node-projected-shape.js` are **deleted**;
-- `tools/projection/observes-projection-conformance.js` and `tools/projection/promotes-structural-implementation.js` — both real, still-active production consumers of the deleted files — are repointed to the TypeScript replacement via `tools/projection/loads-node-structural-model-module.js` (a thin dynamic-`import()` bridge from the still-CommonJS orchestration layer) and `tools/src/interfaces/structural-model-projection/generate-node-structural-model.ts`; both functions are now `async`, verified by running the full `test:projection` suite (node passes; csharp/go unaffected; the pre-existing java-toolchain-unavailable skip and python shape gap are unchanged, confirmed pre-existing on a clean baseline before this work started) and `npm run test:all`;
-- `walks-canonical-schemas.js` is **not** deleted — it is still a live, required dependency of the four not-yet-migrated language projectors (csharp/go/java/python). Deleting it now would break those languages' currently-passing structural projection. It is deleted once all five targets migrate, same rule as everything else — this is a factual dependency constraint, not a compatibility choice;
-- both scenarios execute through the existing `ToolCapabilityHost` and Node Scenario Kernel — no second engine; `sda structural-model-projection` is the CLI entrypoint; `structural-model-projection` is `EXECUTABLE` in the catalog.
-
-**Known simplification, stated plainly:** the doc's bootstrap catalog names four scenarios (`derive-canonical-type-graph`, `derive-target-projection-graph`, `reproduce-target-structural-model`, `determine-projected-shape-equivalence`). This slice implements the latter two; canonical-graph derivation and target-policy application still happen inside one combined walk (`NodeTargetProjectionGraphBuilder`), matching the deleted generator's own structure rather than the doc's aspirational four-scenario split. Splitting them cleanly needs `CanonicalTypeGraph` to hold un-named nested/flattened structures that only get type names once a profile is applied — a real design step, not done here. Only the Node target is implemented; C#, Go, Java, and Python remain, per the doc's own "one target at a time" order — each migration will repoint the same two shared orchestration files and delete that target's own generator/comparator, and `walks-canonical-schemas.js` gets deleted the moment the last of the four stops needing it.
+- `CanonicalTypeGraph` and `CanonicalExecutionGraph` are serializable, target-neutral IRs. Canonical schema references resolve before a plan exists, and execution protection/failure semantics now live in `kernel/contracts/execution/scenario-kernel-execution-vector.json` rather than a hidden JavaScript constant.
+- `TargetProjectionGraphBuilder` and `TargetExecutionGraphBuilder` apply profile policy after canonical meaning is complete. C#, Go, Java, Node, and Python each have structural and execution providers under `tools/src/projection/providers/`.
+- All five structural shape observers operate on in-memory plans and admitted facts. Current results are C# 22/22 and Go, Java, Node, and Python 28/28; the former nine-type Python gap is closed.
+- Renderers perform no filesystem or subprocess I/O. `NodeTargetToolchain` owns compiler/runtime invocation, while `TransactionalProjectionMaterializer` validates paths and digests, writes an isolated stage and manifest, atomically activates the candidate, commits only proven output, and restores the prior destination on failure.
+- Every structural and execution plan is deterministic for identical authority/profile facts and carries per-file SHA-256 digests plus canonical source pointers. Failure-injection tests prove rollback preserves admitted bytes and removes staging/backup residue.
+- Structural Model Projection, Execution Vector Projection, and Projected Implementation Promotion now have native v2 capability authority, provider bindings, observation bindings, evidence contracts, and `EXECUTABLE` catalog entries. Structural and execution derivation/rendering scenarios execute through `ToolCapabilityHost`; no second scenario engine was introduced.
+- `sda structural-model-projection --language <target>`, `sda execution-vector-projection --language <target>`, both observation commands, and `sda promote-proven-projection` are the supported interfaces. Package projection gates invoke compiled TypeScript interfaces directly.
+- Local verification proves Go and Node with their real compilers and shared execution fixtures. C#, Java, and Python are recorded as `NOT_OBSERVABLE` when their required local toolchains are absent; deterministic plans, output isolation, and shape equivalence still run for all five targets. The pinned-toolchain gate remains responsible for proving all five compiler/runtime environments.
 
 ## Implementation status — 2026-08-09
 
@@ -48,7 +47,7 @@ Two portability defects were found and fixed while proving this slice, both pre-
 - dynamic `import()` of `dist` module paths failed under Node's ESM loader on Windows (`ERR_UNSUPPORTED_ESM_URL_SCHEME`) in `authority-conformance-capability.test.js`, `enterprise-execution-platform.test.js`, and the new parity test; fixed by routing through `pathToFileURL`, matching the pattern `run.ts`/`sda.js` already used;
 - `spawnSync("npm.cmd", …)` without `shell: true` fails with `EINVAL` on current Node (a Node 18+ Windows hardening change for batch-file spawning); fixed in `runs-all-tests.js` and `sda.js`'s `ensureBuild`.
 
-One pre-existing gap surfaced by running the full reference gate and was confirmed on a clean baseline: Python's hand-written structural model is missing nine types present in the other four language projections (`Capability`, `CapabilityBackground`, `LanguageBindingProjectReferences`, `PromisedExperience`, `PromisedExperienceObservableCondition`, `ScenarioOutcome`, `ScenarioOutcomeExperience`, `ScenarioTransitionFrom`, `ScenarioTransitionTo`). The current observation is governed migration evidence, not free-form defect prose: the Structural Model Projection scenario `determine-projected-shape-equivalence`, admitted with target `python`, has outcome `projected-shape-equivalence-known`, disposition `NOT_SATISFIED`, and nine attributable missing-type findings. Phase 5 preserves that evidence until a candidate closes the obligation; it must not hide the finding behind a baseline exception.
+One pre-existing gap surfaced during the earlier slice: Python's admitted structural model was missing nine canonical types. That gap is now closed. The all-target observer reports 28/28 explicit Python matches, so the current `determine-projected-shape-equivalence` evidence is `SATISFIED`; no baseline exception or skipped-type list remains.
 
 Re-running the observation/projection scripts during verification also regenerates several checked-in generated files (`languages/*/generated`, `examples/generic-capability/projected`) even when their source inputs haven't changed, which the "Baseline evidence" section above already flagged as a known risk. That regeneration was discarded before finishing this slice; it is not part of this change.
 
@@ -757,13 +756,14 @@ target naming/type/file rules embedded in projects-*.js
       + tools/src/projection/ir/target-projection-graph-builder.ts
 
 tools/projection/describes-execution-vector.js
-  --> tools/src/projection/ir/execution-vector-graph-builder.ts
+  --> canonical fields in kernel/contracts/execution/scenario-kernel-execution-vector.json
+      + tools/src/projection/ir/execution-graph-builder.ts
 
 tools/projection/projects-*-structural-model.js
   --> tools/src/projection/providers/<target>/structural-projection-provider.ts
 
 tools/projection/projects-*-execution-vector.js
-  --> tools/src/projection/providers/<target>/execution-vector-projection-provider.ts
+  --> tools/src/projection/providers/<target>/execution-projection-provider.ts
 
 tools/projection/compares-projected-shape.js          (legacy C#)
 tools/projection/compares-*-projected-shape.js        (Go/Java/Node/Python)
@@ -778,10 +778,10 @@ tools/projection/evaluates-execution-vector-projection.js
   --> typed obligation evaluators consuming explicit ProjectionEvidence
 
 tools/projection/validates-output-isolation.js
-  --> tools/src/projection/publication/output-isolation-validator.ts
+  --> tools/src/projection/proof/output-isolation.ts
 
 tools/projection/promotes-structural-implementation.js
-  --> promotion scenarios + staged writer + transactional materializer
+  --> promotion scenarios + tools/src/adapters/projection/transactional-projection-materializer.ts
 
 tools/projection/determines-implementation-origin.js
   --> typed candidate-origin evidence provider
@@ -879,7 +879,7 @@ Projection profiles own target naming, reserved-word policy, target type mapping
 
 ### Govern projection mismatches as scenario evidence
 
-Existing projection mismatches become inputs to the same scenario model used for future regressions. The current Python gap is represented as:
+Projection mismatches become inputs to the same scenario model used for future regressions. The former Python gap demonstrates the closure path:
 
 | Field | Governed value |
 | --- | --- |
@@ -887,10 +887,10 @@ Existing projection mismatches become inputs to the same scenario model used for
 | `Input` | canonical type graph, Python projection profile, projection plan, and admitted Python implementation facts |
 | `EventId` | `projected-shape-equivalence-evaluation-requested` |
 | `OutcomeId` | `projected-shape-equivalence-known` |
-| `Disposition` | `NOT_SATISFIED` |
-| `Evidence` | projected-shape evidence with nine `missing-type` findings |
+| `Disposition` | `SATISFIED` |
+| `Evidence` | projected-shape evidence with 28 explicit `MATCH` findings |
 
-The evidence names all nine missing type identities and their canonical source pointers. A corrected candidate changes the disposition only by producing admitted comparison evidence in which every canonical type has an explicit match; no prose exception, skipped target, or updated golden file may close the obligation.
+The historical evidence named all nine missing identities. The corrected candidate changed the disposition only by producing comparison evidence in which every canonical type has an explicit match; no prose exception, skipped target, or updated golden file closed the obligation.
 
 ### Plan first, publish last
 

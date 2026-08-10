@@ -68,12 +68,11 @@ function runJavaConformance(packageRoot, suite = "kernel") {
 // pytest takes a test directory directly, same shape as dotnet test.
 const RUNNERS = {
   // Excludes GeneratedExecutionVectorFixtureTests — those exercise the
-  // execution-vector PROJECTOR's output (tools/projection/projects-csharp-
-  // execution-vector.js), not the hand-written kernel this obligation is
+  // strict-TypeScript execution projection provider's output, not the hand-written kernel this obligation is
   // actually proving. Same project, same fixtures, isolated by test-name
   // filter rather than a separate project so the fixture-loading
   // infrastructure stays shared — see
-  // tools/projection/observes-execution-vector-projection.js for the
+  // tools/src/interfaces/projection/observe-execution.ts for the
   // (non-admission-gating) inverse filter that runs ONLY these tests.
   csharp: ({ projectPath }) =>
     spawnSync(
@@ -102,7 +101,7 @@ const RUNNERS = {
   // tests — those exercise the execution-vector PROJECTOR's output, not
   // the hand-written kernel this obligation is actually proving. See the
   // csharp entry above for the equivalent exclusion and
-  // tools/projection/observes-execution-vector-projection.js for the
+  // tools/src/interfaces/projection/observe-execution.ts for the
   // (non-admission-gating) inverse selection.
   python: ({ projectPath, packageRoot }) =>
     spawnSync(PYTHON_VENV_EXECUTABLE, ["-m", "pytest", path.join(projectPath, "test_execution_vector.py"), "-q"], {

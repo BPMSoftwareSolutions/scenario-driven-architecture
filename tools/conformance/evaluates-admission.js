@@ -9,7 +9,7 @@ const { evaluateExecutionConformance } = require("./evaluates-execution-conforma
 const { evaluateAuthorityConformance } = require("./evaluates-authority-conformance");
 const { evaluateBehavioralConformance } = require("./evaluates-behavioral-conformance");
 const { evaluateExecutionClosure } = require("./evaluates-execution-closure");
-const { determineImplementationOrigin } = require("../projection/determines-implementation-origin");
+const { determineImplementationOrigin } = require("../../artifacts/tools/dist/adapters/projection/determines-implementation-origin.cjs");
 
 /**
  * Consumes every independent evaluator and answers one deterministic

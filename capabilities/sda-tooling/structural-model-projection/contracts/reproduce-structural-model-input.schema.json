@@ -2,6 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/reproduce-structural-model-input.v1.schema.json",
   "title": "Reproduce Structural Model Input",
-  "description": "Admitted canonical schema and projection-profile facts consumed by the reproduce-target-structural-model scenario.",
+  "description": "An admitted target projection graph and projection-profile fact consumed only by the rendering scenario.",
   "type": "object"
 }

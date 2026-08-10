@@ -46,6 +46,18 @@ const STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH = path.join(
   "structural-model-projection",
   "run.js"
 );
+const EXECUTION_VECTOR_PROJECTION_RUNNER_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "execution-vector-projection", "run.js"
+);
+const STRUCTURAL_PROJECTION_OBSERVER_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "projection", "observe-structural.js"
+);
+const EXECUTION_PROJECTION_OBSERVER_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "projection", "observe-execution.js"
+);
+const PROJECTION_PROMOTION_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "projected-implementation-promotion", "promote-proven-projection.js"
+);
 
 function usage() {
   return [
@@ -53,7 +65,11 @@ function usage() {
     "  sda authority-conformance --language <csharp|go|java|node|python>",
     "  sda language-binding-discovery",
     "  sda language-obligation-determination",
-    "  sda structural-model-projection",
+    "  sda structural-model-projection --language <csharp|go|java|node|python>",
+    "  sda execution-vector-projection --language <csharp|go|java|node|python>",
+    "  sda observe-structural-projection",
+    "  sda observe-execution-projection",
+    "  sda promote-proven-projection --language <target> --plane <structural|execution>",
     "  sda capability-catalog"
   ].join("\n");
 }
@@ -108,7 +124,38 @@ async function main() {
   if (command === "structural-model-projection") {
     ensureBuild(STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH);
     const { runStructuralModelProjection } = await import(pathToFileURL(STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH).href);
-    const result = await runStructuralModelProjection({ repositoryRoot: REPO_ROOT });
+    const result = await runStructuralModelProjection({ repositoryRoot: REPO_ROOT, target: argument("language") || "node" });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "execution-vector-projection") {
+    ensureBuild(EXECUTION_VECTOR_PROJECTION_RUNNER_PATH);
+    const { runExecutionVectorProjection } = await import(pathToFileURL(EXECUTION_VECTOR_PROJECTION_RUNNER_PATH).href);
+    const result = await runExecutionVectorProjection({ repositoryRoot: REPO_ROOT, target: argument("language") || "node" });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "observe-structural-projection") {
+    ensureBuild(STRUCTURAL_PROJECTION_OBSERVER_PATH);
+    const { recordStructuralProjectionObservations } = await import(pathToFileURL(STRUCTURAL_PROJECTION_OBSERVER_PATH).href);
+    const result = recordStructuralProjectionObservations(REPO_ROOT);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "observe-execution-projection") {
+    ensureBuild(EXECUTION_PROJECTION_OBSERVER_PATH);
+    const { recordExecutionProjectionObservations } = await import(pathToFileURL(EXECUTION_PROJECTION_OBSERVER_PATH).href);
+    const result = recordExecutionProjectionObservations(REPO_ROOT);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "promote-proven-projection") {
+    const language = argument("language");
+    const plane = argument("plane");
+    if (!language || !["structural", "execution"].includes(plane)) throw new Error(`--language and --plane <structural|execution> are required.\n\n${usage()}`);
+    ensureBuild(PROJECTION_PROMOTION_PATH);
+    const { promoteProvenProjection } = await import(pathToFileURL(PROJECTION_PROMOTION_PATH).href);
+    const result = await promoteProvenProjection({ repositoryRoot: REPO_ROOT, target: language, plane });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }

@@ -1,0 +1,34 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "derive-candidate-source-origin",
+      "providerId": "typescript-determine-candidate-origin-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/determine-candidate-origin/provider.js",
+      "requires": []
+    },
+    {
+      "responsibilityId": "evaluate-isolated-candidate-staging",
+      "providerId": "typescript-stage-projected-candidate-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/stage-projected-candidate/provider.js",
+      "requires": [
+        "transactional-projection-materializer"
+      ]
+    },
+    {
+      "responsibilityId": "verify-admitted-bytes-survive-incomplete-regeneration",
+      "providerId": "typescript-preserve-admitted-projection-on-incomplete-regeneration-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/preserve-admitted-projection-on-incomplete-regeneration/provider.js",
+      "requires": []
+    },
+    {
+      "responsibilityId": "evaluate-transactional-projection-publication",
+      "providerId": "typescript-promote-proven-implementation-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/promote-proven-implementation/provider.js",
+      "requires": [
+        "transactional-projection-materializer"
+      ]
+    }
+  ]
+}
+

@@ -130,6 +130,8 @@ evidence gaps and proposes separately named enterprise gates.
 npm run test:all
 npm run sda -- capability-catalog
 npm run sda -- authority-conformance --language node
+npm run sda -- structural-model-projection --language node
+npm run sda -- execution-vector-projection --language node
 ```
 
 `test:all` runs the typed tooling host, kernel, structural projection,

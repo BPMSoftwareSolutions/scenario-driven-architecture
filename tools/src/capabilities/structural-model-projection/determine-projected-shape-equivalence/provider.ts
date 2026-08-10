@@ -1,5 +1,5 @@
 import type { ResponsibilityProvider } from "../../../ports/capability-ports.js";
-import { NodeProjectedShapeObserver } from "../../../projection/proof/node-projected-shape-observer.js";
+import { projectedShapeObserver } from "../../../projection/proof/projected-shape-observer-registry.js";
 import type { DetermineShapeEquivalenceEvidence, DetermineShapeEquivalenceInput } from "./model.js";
 
 export class DetermineProjectedShapeEquivalenceProvider implements ResponsibilityProvider<
@@ -9,7 +9,6 @@ export class DetermineProjectedShapeEquivalenceProvider implements Responsibilit
   readonly responsibilityId = "compare-projected-and-admitted-structural-shape";
 
   async execute(input: DetermineShapeEquivalenceInput): Promise<DetermineShapeEquivalenceEvidence> {
-    const observer = new NodeProjectedShapeObserver();
-    return observer.observe(input.admittedSource.value, input.plan);
+    return projectedShapeObserver(input.plan.target).observe(input.admittedSource.value, input.plan);
   }
 }

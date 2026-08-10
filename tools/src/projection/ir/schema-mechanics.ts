@@ -1,8 +1,5 @@
-// Direct TypeScript port of tools/projection/walks-canonical-schemas.js —
-// the genuinely target-neutral JSON-Schema mechanics (schema loading and
-// detection of the two recurring patterns) shared by every language
-// projector. Deliberately does not decide how a detected pattern renders —
-// that stays target policy, in each target's own graph builder.
+// Target-neutral JSON Schema mechanics shared by canonical IR construction.
+// This layer detects meaning but never makes a target rendering decision.
 
 export type JsonSchema = Record<string, unknown>;
 

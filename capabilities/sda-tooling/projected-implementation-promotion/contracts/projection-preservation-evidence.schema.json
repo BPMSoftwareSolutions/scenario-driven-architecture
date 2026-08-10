@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/projection-preservation-evidence.v1.schema.json",
+  "title": "Projection Preservation Evidence",
+  "type": "object"
+}
+

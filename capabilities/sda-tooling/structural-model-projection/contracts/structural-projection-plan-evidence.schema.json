@@ -2,6 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/structural-projection-plan-evidence.v1.schema.json",
   "title": "Structural Projection Plan Evidence",
-  "description": "An in-memory target projection plan rendered from the canonical schema and projection profile.",
+  "description": "An in-memory target projection plan rendered from an admitted target projection graph.",
   "type": "object"
 }

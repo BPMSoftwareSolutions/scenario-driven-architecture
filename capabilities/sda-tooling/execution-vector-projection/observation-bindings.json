@@ -1,0 +1,30 @@
+{
+  "bindingType": "observation-bindings.v1",
+  "bindings": [
+    {
+      "conditionId": "canonical-execution-graph-is-complete",
+      "evaluatorId": "typescript-derive-canonical-execution-graph-obligation-evaluator.v1",
+      "evidenceContractId": "canonical-execution-graph-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-canonical-execution-graph/obligation.js"
+    },
+    {
+      "conditionId": "target-execution-decisions-preserve-canonical-steps",
+      "evaluatorId": "typescript-derive-target-execution-graph-obligation-evaluator.v1",
+      "evidenceContractId": "target-execution-graph-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-target-execution-graph/obligation.js"
+    },
+    {
+      "conditionId": "execution-plan-is-complete-and-deterministic",
+      "evaluatorId": "typescript-reproduce-target-execution-vector-obligation-evaluator.v1",
+      "evidenceContractId": "execution-projection-plan-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/reproduce-target-execution-vector/obligation.js"
+    },
+    {
+      "conditionId": "projected-execution-compiles-and-preserves-fixture-behavior",
+      "evaluatorId": "typescript-prove-projected-execution-behavior-obligation-evaluator.v1",
+      "evidenceContractId": "projected-execution-proof-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/prove-projected-execution-behavior/obligation.js"
+    }
+  ]
+}
+

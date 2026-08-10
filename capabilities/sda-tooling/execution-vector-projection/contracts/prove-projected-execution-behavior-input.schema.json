@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/prove-projected-execution-behavior-input.v1.schema.json",
+  "title": "Prove Projected Execution Behavior Input",
+  "type": "object"
+}
+

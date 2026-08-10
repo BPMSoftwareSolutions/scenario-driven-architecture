@@ -119,7 +119,7 @@
 
     "executionMechanics": {
       "type": "object",
-      "description": "Execution-vector projection's language-specific embodiment mechanics — async/await syntax, cancellation handling, exception type names, construction style. Deliberately left open-shaped (unlike every other section of this schema) because the real mechanics genuinely differ in KIND by language, not just by value: C#'s typed catch clauses, Node's lack of typed catches (forcing an explicit instanceof-and-rethrow shape), and Python's port signatures carrying no cancellation parameter at all (asyncio cancellation doesn't need one) are different control-flow SHAPES, not the same template with different strings substituted in. What this section documents, tools/projection/projects-<language>-execution-vector.js is what actually consumes. The canonical, language-neutral part — step order, which steps are admission/execution-protected, which disposition each failure resolves to — is NOT here; it lives in tools/projection/describes-execution-vector.js, verified identical across all three hand-written kernels before extraction."
+      "description": "Language-specific execution embodiment mechanics such as async shape, cancellation, exception identity, construction style, and delegation policy. This section is open-shaped because these mechanics differ in kind by target. Strict-TypeScript target execution providers consume it only after canonical step order, protection kind, and failure disposition have been resolved from scenario-kernel-execution-vector.json into a target-neutral CanonicalExecutionGraph."
     },
 
     "objects": {

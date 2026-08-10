@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { NodeProjectionSourceRepository } from "../../adapters/projection/node-projection-source-repository.js";
+import { NodeProjectionRepository } from "../../adapters/projection/node-projection-repository.js";
 import { SystemClock } from "../../adapters/clock/system-clock.js";
 import {
   FunctionContractAdmission,
@@ -24,8 +24,25 @@ import {
 } from "../../capabilities/structural-model-projection/determine-projected-shape-equivalence/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
+import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
+import { DeriveCanonicalTypeGraphProvider } from "../../capabilities/structural-model-projection/derive-canonical-type-graph/provider.js";
+import { DeriveCanonicalTypeGraphObligation } from "../../capabilities/structural-model-projection/derive-canonical-type-graph/obligation.js";
+import {
+  isCanonicalTypeGraphEvidence,
+  isDeriveCanonicalTypeGraphInput,
+  type DeriveCanonicalTypeGraphEvidence
+} from "../../capabilities/structural-model-projection/derive-canonical-type-graph/model.js";
+import { DeriveTargetProjectionGraphProvider } from "../../capabilities/structural-model-projection/derive-target-projection-graph/provider.js";
+import { DeriveTargetProjectionGraphObligation } from "../../capabilities/structural-model-projection/derive-target-projection-graph/obligation.js";
+import {
+  isDeriveTargetProjectionGraphInput,
+  isTargetProjectionGraphEvidence,
+  type DeriveTargetProjectionGraphEvidence
+} from "../../capabilities/structural-model-projection/derive-target-projection-graph/model.js";
 
 export interface StructuralModelProjectionRun {
+  readonly canonical: ScenarioClosure<DeriveCanonicalTypeGraphEvidence>;
+  readonly targetGraph: ScenarioClosure<DeriveTargetProjectionGraphEvidence>;
   readonly reproduction: ScenarioClosure<ReproduceStructuralModelEvidence>;
   readonly equivalence: ScenarioClosure<DetermineShapeEquivalenceEvidence>;
 }
@@ -48,7 +65,11 @@ function host(repositoryRoot: string): { readonly host: ToolCapabilityHost; read
     ["reproduce-structural-model-input.v1", isReproduceStructuralModelInput],
     ["structural-projection-plan-evidence.v1", isReproduceStructuralModelEvidence],
     ["determine-shape-equivalence-input.v1", isDetermineShapeEquivalenceInput],
-    ["projected-shape-evidence.v1", isDetermineShapeEquivalenceEvidence]
+    ["projected-shape-evidence.v1", isDetermineShapeEquivalenceEvidence],
+    ["derive-canonical-type-graph-input.v1", isDeriveCanonicalTypeGraphInput],
+    ["canonical-type-graph-evidence.v1", isCanonicalTypeGraphEvidence],
+    ["derive-target-projection-graph-input.v1", isDeriveTargetProjectionGraphInput],
+    ["target-projection-graph-evidence.v1", isTargetProjectionGraphEvidence]
   ]));
   const observer = new InMemoryExecutionObserver();
   return {
@@ -60,15 +81,40 @@ function host(repositoryRoot: string): { readonly host: ToolCapabilityHost; read
 export async function runStructuralModelProjection(options: {
   readonly repositoryRoot: string;
   readonly executionId?: string;
+  readonly target?: ProjectionTarget;
 }): Promise<StructuralModelProjectionRun> {
   const scenarios = loadCapability(options.repositoryRoot).scenarios;
-  const repository = new NodeProjectionSourceRepository(options.repositoryRoot, new SystemClock());
+  const repository = new NodeProjectionRepository(options.repositoryRoot, new SystemClock());
   const { host: capabilityHost } = host(options.repositoryRoot);
+  const target = options.target ?? "node";
+  const profile = repository.loadProfile(target);
+  const rootExecutionId = options.executionId ?? `${target}-structural-model-projection`;
 
-  const reproductionExecutionId = options.executionId ?? "reproduce-target-structural-model";
+  const canonical = await capabilityHost.executeScenario({
+    scenario: findScenario(scenarios, "derive-canonical-type-graph"),
+    input: { schemas: repository.loadSchemas(), roots: profile.value.objects.map(({ schemaRef }) => schemaRef) },
+    provider: new DeriveCanonicalTypeGraphProvider(),
+    obligation: new DeriveCanonicalTypeGraphObligation(),
+    executionId: `${rootExecutionId}-canonical`,
+    rootExecutionId
+  });
+
+  const targetGraph = await capabilityHost.executeScenario({
+    scenario: findScenario(scenarios, "derive-target-projection-graph"),
+    input: { canonical: canonical.evidence ?? { roots: [], definitions: [] }, profile },
+    provider: new DeriveTargetProjectionGraphProvider(),
+    obligation: new DeriveTargetProjectionGraphObligation(),
+    executionId: `${rootExecutionId}-target`,
+    rootExecutionId
+  });
+
+  const reproductionExecutionId = `${rootExecutionId}-render`;
   const reproduction = await capabilityHost.executeScenario({
     scenario: findScenario(scenarios, "reproduce-target-structural-model"),
-    input: { schemas: repository.loadSchemas(), profile: repository.loadProfile() },
+    input: {
+      targetGraph: targetGraph.evidence ?? { graphType: "target-projection-graph.v1", target, definitions: [] },
+      profile
+    },
     provider: new ReproduceTargetStructuralModelProvider(),
     obligation: new ReproduceTargetStructuralModelObligation(),
     executionId: reproductionExecutionId
@@ -79,7 +125,7 @@ export async function runStructuralModelProjection(options: {
     scenario: findScenario(scenarios, "determine-projected-shape-equivalence"),
     input: {
       plan: reproduction.evidence ?? { outputDirectory: "", files: [] },
-      admittedSource: repository.loadAdmittedSource()
+      admittedSource: repository.loadAdmittedSource(target)
     },
     provider: new DetermineProjectedShapeEquivalenceProvider(),
     obligation: new DetermineProjectedShapeEquivalenceObligation(),
@@ -87,5 +133,5 @@ export async function runStructuralModelProjection(options: {
     rootExecutionId: reproductionExecutionId
   });
 
-  return { reproduction, equivalence };
+  return { canonical, targetGraph, reproduction, equivalence };
 }
