@@ -23,6 +23,20 @@ function assertRelativeFile(relativePath: string): void {
   }
 }
 
+function renameWithRetry(source: string, destination: string): void {
+  const retryable = new Set(["EACCES", "EBUSY", "ENOTEMPTY", "EPERM"]);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      fs.renameSync(source, destination);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 10 || !code || !retryable.has(code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+    }
+  }
+}
+
 export class TransactionalProjectionMaterializer {
   constructor(private readonly repositoryRoot: string) {}
 
@@ -96,12 +110,12 @@ export class TransactionalProjectionMaterializer {
       stagingDirectory,
       activate(): void {
         if (completed || activated) throw new Error("Projection transaction cannot be activated twice.");
-        if (fs.existsSync(resolvedDestination)) fs.renameSync(resolvedDestination, backupDirectory);
+        if (fs.existsSync(resolvedDestination)) renameWithRetry(resolvedDestination, backupDirectory);
         try {
-          fs.renameSync(stagingDirectory, resolvedDestination);
+          renameWithRetry(stagingDirectory, resolvedDestination);
           activated = true;
         } catch (error) {
-          if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, resolvedDestination);
+          if (fs.existsSync(backupDirectory)) renameWithRetry(backupDirectory, resolvedDestination);
           throw error;
         }
       },
@@ -113,7 +127,7 @@ export class TransactionalProjectionMaterializer {
       rollback(): void {
         if (completed) return;
         if (activated && fs.existsSync(resolvedDestination)) fs.rmSync(resolvedDestination, { recursive: true, force: true });
-        if (fs.existsSync(backupDirectory)) fs.renameSync(backupDirectory, resolvedDestination);
+        if (fs.existsSync(backupDirectory)) renameWithRetry(backupDirectory, resolvedDestination);
         if (fs.existsSync(stagingDirectory)) fs.rmSync(stagingDirectory, { recursive: true, force: true });
         completed = true;
       }

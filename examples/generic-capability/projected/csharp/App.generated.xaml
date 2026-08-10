@@ -1,0 +1,7 @@
+<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->
+<Application x:Class="Sda.ProjectedConsumer.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.generated.xaml">
+  <Application.Resources />
+</Application>

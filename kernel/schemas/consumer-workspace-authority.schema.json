@@ -30,11 +30,12 @@
     "conformanceQuery": { "type": "string", "minLength": 1 },
     "telemetryAuthority": { "type": "string", "minLength": 1 },
     "platformCapabilityCatalog": { "type": "string", "minLength": 1 },
+    "queryCatalog": { "type": "string", "minLength": 1 },
     "projectionTargets": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["node"] }
+      "items": { "type": "string", "enum": ["node", "csharp", "python"] }
     },
     "capabilities": {
       "type": "array",

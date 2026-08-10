@@ -11,6 +11,7 @@
     "conformancePolicy": "all-closures-must-conform"
   },
   "conformanceQuery": "../../kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json",
+  "queryCatalog": "query-catalog.authority.json",
   "telemetryAuthority": "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json",
   "platformCapabilityCatalog": "../../kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json",
   "projectionTargets": ["node"],

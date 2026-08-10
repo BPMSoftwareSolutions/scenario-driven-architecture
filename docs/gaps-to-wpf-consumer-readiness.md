@@ -1,115 +1,123 @@
-## Conclusion
+# WPF consumer readiness: strict zero-code status
 
-SDA’s C# runtime can support WPF without changing the Scenario Kernel or JMI’s four-scenario circuit. It is not yet ready for direct WPF consumption, however: the generated C# application is currently a console executable, not an embeddable SDK.
+## Outcome
 
-A fresh validation passed:
+SDA now supports a generated, file/fixture-backed WPF consumer without
+consumer-authored C#, XAML, ViewModels, commands, converters, or event handlers.
+Job Market Intelligence is the first downstream workspace using this path.
 
-- C# projection: `ADMITTED`
-- Fixtures: 3/3 passed
-- Mechanics: `RESOLVED`
-- Executable origin: `PROJECTED_ONLY`
+The supported chain is:
 
-## Current readiness
+```text
+consumer UI authority + interface binding + query catalog
+  -> consumer compiler
+  -> sterile generated WPF project/XAML/ViewModel seam
+  -> admitted ScenarioKernel.Wpf runtime
+  -> admitted C# execution and query platform
+```
+
+The Scenario Kernel and the consumer scenario circuit remain presentation
+neutral. UI mechanics are platform mechanics, not application behavior.
+The framework-neutral parity model and its honest current boundary are defined
+in [ui-authority-and-parity.md](ui-authority-and-parity.md).
+
+## Readiness
 
 | Area | Status |
 |---|---|
 | JMI scenario execution in C# | Ready |
-| Contract validation and cancellation token propagation | Ready |
-| Console/JSON delivery | Ready |
-| Public in-process execution API | Missing |
-| WPF/SDK delivery provider | Missing |
-| C# query execution | Missing; all ten queries are currently observed only on Node |
-| Strongly typed JMI models | Missing/incomplete |
-| Live HTTP acquisition from C# | Missing |
-| WPF packaging, DI, progress, and lifecycle | Missing |
+| Public in-process execution and query APIs | Ready |
+| Target-scoped C# `ui` interface bindings | Ready |
+| Admitted generic WPF platform capability | Ready |
+| Projected application, XAML, ViewModel, commands, and bindings | Ready |
+| Fixture loading, execution, cancellation, status, errors, and JSON output | Ready |
+| Inspectable-query command dispatch | Ready |
+| Authority-projected tabular collections | Ready |
+| Mechanical rejection of XAML behavior escape hatches | Ready |
+| JMI file/fixture-backed analyst desktop | Ready |
+| Strongly typed consumer-specific ViewModels and DTOs | Intentionally absent; the platform is authority/data driven |
+| Live HTTP acquisition and nested capability invocation from C# | Not yet admitted |
+| Multi-view navigation, themes, dialogs, and richer control vocabulary | Not yet admitted |
+| Cross-framework semantic UI parity | Ready for WPF ↔ React; all 15 gates pass over the same JMI authority and vectors |
 
-The architecture already recognizes `sdk` and `ui` interface kinds, and the compiler derives `sdk-delivery` or `ui-delivery` obligations from them ([interface schema](C:/lab/repos/scenario-driven-architecture/kernel/schemas/consumer-interface-authority.schema.json:27), [mechanic resolver](C:/lab/repos/scenario-driven-architecture/tools/src/consumer-projection/authority/platform-responsibility-resolver.ts:37)). No admitted provider currently satisfies those obligations.
+## Consumer-authored surface
 
-The C# host exposes only `RunAsync`, writes to `Console`, and keeps the useful `ExecuteAsync` method private ([AdmittedConsumerPlatform.cs](C:/lab/repos/scenario-driven-architecture/languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs:18)). The projector always emits an executable project ([consumer-application-provider.ts](C:/lab/repos/scenario-driven-architecture/tools/src/consumer-projection/providers/csharp/consumer-application-provider.ts:15)).
+A conforming consumer may author:
 
-## Recommended implementation path
+- `consumer-ui-authority.v1` documents;
+- a target-scoped `ui` interface binding with `authorityRef`;
+- scenario, contract, fixture, projection, and inspectable-query authority;
+- documentation.
 
-1. **Add a presentation-neutral C# SDK capability**
+It may not author application code. The compiler produces these disposable C#
+artifacts when the UI binding targets C#:
 
-   Introduce an admitted `sda-csharp-sdk.v1` provider with a public API conceptually like:
+- `App.generated.xaml`;
+- `MainWindow.generated.xaml`;
+- `ProjectedUiViewModel.generated.cs`;
+- `ProjectedConsumerWpf.generated.csproj`;
+- the copied, digested UI authority used at runtime.
 
-   ```csharp
-   Task<ConsumerExecutionResult> ExecuteAsync(
-       JsonNode input,
-       CancellationToken cancellationToken = default);
+The generated ViewModel is only an authority-path seam. Observable state,
+command dispatch, cancellation, fixture loading, capability execution, query
+execution, and collection adaptation live in `ScenarioKernel.Wpf`.
 
-   ValueTask<JsonNode?> QueryAsync(
-       JsonNode profile,
-       string queryId,
-       JsonObject? parameters,
-       CancellationToken cancellationToken = default);
-   ```
+## Admission and sterility
 
-   The result should expose the outcome, disposition, execution lineage, observations, and structured diagnostics. It must not use `Console`, command-line arguments, or global application state.
+The `sda-wpf-ui.v1` catalog capability supplies the UI mechanic set. Required
+mechanics are derived from the declared UI command kinds rather than from a
+hard-coded consumer. Query, fixture, execution, and cancellation mechanics are
+required only when their corresponding commands are present.
 
-2. **Make the C# projector emit a class library**
+Generated XAML is mechanically inspected before publication. Event handlers,
+`x:Code`, converters, object data providers, method invocation, multi-bindings,
+and data/event triggers are rejected as meaning-bearing escape hatches. The
+generated C# facade is admitted only when it exactly matches the sterile
+authority-path template.
 
-   Generate:
+Conformance executes the generic WPF ViewModel through the same command path
+used by bindings and also launches the projected WPF executable for native UI
+Automation. Shared semantic vectors load fixtures, execute the scenario
+circuit, invoke an inspectable query, enforce validation, inspect native
+collections and feedback, and prove bidirectional input/action wiring. A
+separate test rejects unknown commands at the platform boundary.
 
-   - A reusable capability library.
-   - A capability-specific facade such as `JobMarketIntelligenceClient`.
-   - Embedded or reliably copied authority documents.
-   - An optional CLI executable referencing the same library, preserving current behavior.
-   - An immutable, concurrency-safe client suitable for DI registration.
+## JMI implementation
 
-3. **Port inspectable-query delivery to C#**
+JMI declares `semantic-authority/job-market-intelligence.ui-authority.json` on
+a C#-scoped `ui` interface. Its projected window provides:
 
-   JMI’s ten queries are important UI surfaces—filters, rankings, and evidence drill-downs—but query conformance is explicitly Node-only today ([query-closure-observer.ts](C:/lab/repos/scenario-driven-architecture/tools/src/consumer-projection/proof/query-closure-observer.ts:15)). The existing C# transformation engine can underpin a generic query executor.
+- canonical observation input and fixture loading;
+- market-intelligence execution and cancellation;
+- organizational-investment, capability-demand, and bounded-change tables;
+- company, technology, compensation, GTM-whitespace, and evidence queries;
+- execution status, errors, query results, and canonical testimony.
 
-   Add C# query equivalence tests so all ten query results match Node canonically.
+Fresh verification on Windows produced:
 
-4. **Add target-scoped interface declarations**
+- C# fixture proof: `ADMITTED`, 3/3 fixtures passed;
+- WPF build: 0 warnings, 0 errors;
+- cross-runtime outcome and lineage: `BEHAVIORALLY_EQUIVALENT` for Node, C#, and Python;
+- analyst experience: `OBSERVABLY_TRUE`;
+- inspectable queries: 10/10 observed;
+- executable origin: `PROJECTED_ONLY`.
 
-   Interface declarations currently apply to every requested projection target. Adding a WPF-only binding to the existing multi-target workspace would therefore demand WPF delivery from Node and Python too.
+The WPF ↔ React cross-apply run additionally produced:
 
-   Either:
+- authority identity: `PASS` at digest
+  `sha256:44bdcfd3217f74df2bdeea391d6dbb29a1e18a9fa638f9080737bc3b990661dd`;
+- vector corpus identity: `PASS`, four shared vectors;
+- information, availability, state, action, validation, feedback, navigation,
+  and accessibility parity: `PASS`;
+- native WPF wiring and native React wiring: `PASS`;
+- WPF and React executable origin: `PROJECTED_ONLY`;
+- `CROSS_APPLY_UI_CONFORMANT` and `EXPERIENCE_PARITY: PASS`.
 
-   - Add `projectionTargets: ["csharp"]` to interface bindings and filter mechanics accordingly; or
-   - Create a separate C#-only WPF interface workspace over the same capability.
+## Remaining boundary
 
-   The second option is the safer initial design.
-
-5. **Decide the type boundary**
-
-   A JSON-based SDK is enough for an MVP. A comfortable WPF API needs generated DTOs or query-result types. The terminal profile schema currently leaves organizations, opportunities, inferences, and trends as generic objects ([profile schema](C:/lab/repos/job-market-intelligence/schemas/job-market-intelligence-profile.schema.json:20)), so useful type generation will require tightening those schemas.
-
-6. **Build the WPF shell**
-
-   The WPF project can target `net10.0-windows` and reference the generated `net10.0` library. It should own presentation concerns only:
-
-   - View state and navigation
-   - `ObservableCollection` adaptation
-   - Async commands and cancellation
-   - Loading/error/empty states
-   - Dispatcher marshaling
-
-   Domain filtering, inference, lineage resolution, and rankings must continue to come from the projected query catalog.
-
-## Governance decision
-
-The current invariant says there are no consumer-side coding surfaces and that UI bindings must be projected or supplied by an admitted platform capability ([consumer-platform-invariants.md](C:/lab/repos/scenario-driven-architecture/docs/consumer-platform-invariants.md:3)).
-
-Therefore a normal handwritten WPF application inside the projection-only JMI workspace would currently be nonconformant. We should explicitly choose one of these boundaries:
-
-- **Recommended for the first frontend:** treat WPF as a separate presentation client of the admitted C# SDK, and clarify that presentation-only code may not introduce domain or execution semantics.
-- **Strict zero-code interpretation:** create a generic admitted WPF platform capability and project XAML, ViewModels, commands, and bindings from richer UI authority. This is substantially larger.
-
-## JMI scope distinction
-
-The first WPF slice can execute the existing root capability using imported or caller-supplied `publicSourceObservations`.
-
-A WPF application that performs live market observation needs another increment. The live observation workspace depends on external HTTP observation ports ([public observation interfaces](C:/lab/repos/job-market-intelligence/semantic-authority/public-market-observation-interfaces.authority.json:13)) and nested projected-capability invocation ([bridge interfaces](C:/lab/repos/job-market-intelligence/semantic-authority/observe-and-resolve-interfaces.authority.json:11)); those providers currently exist only for Node.
-
-So the practical sequence is:
-
-1. Generated C# SDK and C# query surface.
-2. File/fixture-backed WPF analyst experience.
-3. Typed models and polished presentation.
-4. C# live-observation and nested-capability providers—or an admitted remote API.
-
-A subprocess wrapper around the existing CLI could produce a quick prototype, but it should not become the supported WPF integration surface.
+This increment intentionally starts from admitted JSON or canonical fixtures.
+JMI live observation still depends on HTTP observation ports and nested
+projected-capability invocation that are currently supplied only by Node.
+Supporting that directly in the desktop requires admitting equivalent C#
+platform providers or an admitted remote API; it does not permit a handwritten
+WPF workaround.

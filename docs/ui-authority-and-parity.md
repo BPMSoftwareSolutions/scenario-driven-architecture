@@ -1,0 +1,155 @@
+# Canonical UI authority and parity
+
+## Governing definition
+
+UI parity does not mean identical markup, widget classes, or pixels. It means
+that the same canonical UI authority produces semantically equivalent
+interaction and experience across admitted embodiments:
+
+```text
+same information
++ same available actions
++ same state transitions
++ same validation semantics
++ same accessibility intent
++ same promised experience
+= UI parity
+```
+
+Appearance is governed separately by an optional visual-conformance profile.
+CSS, XAML, framework components, and native control types are never canonical
+authority.
+
+## Three authority layers
+
+`consumer-ui-authority.v1` separates three concerns.
+
+1. `experienceAuthority` declares the actor, promise, and observable experience
+   conditions.
+2. `interactionAuthority` declares views, information, inputs, semantic
+   actions, state bindings, operations, collections, feedback, validation,
+   navigation, and accessibility intent.
+3. `presentationProfile` declares semantic size, density, regions, importance,
+   ordering, and layout intent.
+
+The presentation vocabulary is bounded to concepts such as `stack`, `row`,
+`column`, `split`, `group`, `primary-action-region`, and
+`supporting-information`. It does not contain `Grid.Row`, CSS flex classes, or
+framework component names.
+
+Similarly, interaction uses intent such as `action`, `structured-text`,
+`single-choice`, `collection`, `status`, and `feedback`. A projector chooses
+whether those become a WPF `Button`, an HTML element, a React component, a
+JavaFX node, a SwiftUI view, or another admitted embodiment.
+
+## Projector responsibility
+
+A framework projector must map canonical meaning into native mechanics without
+adding domain or interaction semantics. For the first admitted embodiment:
+
+- semantic actions become WPF commands and native action controls;
+- text and structured-text input intent becomes native text entry;
+- collections and fields become a native tabular projection;
+- state bindings become observable ViewModel state;
+- accessibility names and live-feedback intent become WPF automation metadata;
+- semantic regions and layout intent become native WPF layout containers.
+
+Those WPF terms appear only in the projector and admitted runtime. React uses
+the same rule: components, hooks, DOM events, and browser state live in the
+generic React platform. The projected consumer contains only an exact mount
+seam and copied, digest-bound authority data.
+
+## Cross-apply evidence model
+
+The parity harness uses four canonical artifact families plus native-wiring
+evidence:
+
+- `consumer-ui-authority-identity.v1` freezes the recursive-key-order canonical
+  digest of the unchanged UI authority;
+- `consumer-ui-vector-corpus.v1` declares semantic interactions such as
+  `set-state`, `invoke-action`, and `observe` and binds them to that digest;
+- `consumer-ui-testimony.v1` records information, availability, validation,
+  state, feedback, navigation, accessibility, and interaction disposition;
+- `consumer-ui-wiring-conformance.v1` proves every required input and action has
+  a native realization and that the projector invented none;
+- `consumer-ui-experience-coverage.v1` binds every declared experience
+  condition to one or more vectors without changing the already-executed vector
+  corpus digest;
+- `consumer-ui-parity-evidence.v1` compares canonical testimony and emits an
+  independent disposition for every gate.
+
+The governing equation is:
+
+```text
+same canonical authority digest
++ same admitted UI vector corpus
++ equivalent semantic testimony
++ native wiring conformance
++ PROJECTED_ONLY executable origin
+= CROSS_APPLY_UI_CONFORMANT
+
+CROSS_APPLY_UI_CONFORMANT
++ every declared vector reaches its expected disposition
+= EXPERIENCE_PARITY
+```
+
+WPF vectors execute against the launched projected window through native UI
+Automation patterns. React vectors execute in the in-app browser against the
+rendered DOM through native browser interactions. Neither collector treats a
+ViewModel instance, React state object, XAML tree, or JSX tree as parity
+testimony.
+
+## Conformance family
+
+Each framework target is expected to publish evidence for these dimensions:
+
+| Dimension | Required proof |
+|---|---|
+| UI authority | The canonical authority is schema-admitted and framework-neutral. |
+| Information | Every required information item is observable. |
+| Action | Every semantic action is available under the same eligibility conditions and emits the same operation. |
+| State | Declared state bindings and transitions are preserved. |
+| Validation | The same admission and rejection rules and feedback are observed. |
+| Navigation | The same experience topology is reachable. |
+| Accessibility | Names, descriptions, roles, and live-feedback intent are preserved. |
+| Experience | Every promised interaction condition closes against runtime evidence. |
+| Visual profile | Optional semantic token and visual-intent checks pass. |
+
+Cross-framework UI parity exists only when every required dimension is
+conformant for every compared target over the same canonical UI vectors.
+
+## Current status
+
+WPF and React are the first two cross-apply claimants. Job Market Intelligence
+freezes one unchanged authority digest, applies four shared UI vectors through
+both native frameworks, and emits `CROSS_APPLY_UI_CONFORMANT` with
+`EXPERIENCE_PARITY: PASS`. Every information, availability, state, action,
+validation, feedback, navigation, accessibility, native-wiring, and executable
+origin gate passes independently.
+
+React remains a UI embodiment rather than a new scenario-runtime target. The
+canonical scenario circuit is still projected to Node, C#, and Python; the
+generic React server bridges browser delivery to the already-admitted Node
+execution and query platform. This preserves the distinction between language
+runtime parity and interface embodiment parity.
+
+`sda-ui-embodiment-capabilities.semantic-authority.json` therefore admits WPF
+and React in a dedicated UI-embodiment catalog. It deliberately does not add
+`react` to the consumer execution-target union or the language platform
+capability catalog.
+
+Vanilla HTML, JavaFX, SwiftUI, and Android Compose remain future claimants
+against the now-frozen harness. A separate optional visual profile may add
+brand and layout comparison without making a rendering technology
+authoritative.
+
+The repeatable sequence is:
+
+```powershell
+npm run project:consumer-capability -- C:\lab\repos\job-market-intelligence --targets=node,csharp,python
+npm run project:ui-parity -- C:\lab\repos\job-market-intelligence
+npm run collect:wpf-ui-testimony -- C:\lab\repos\job-market-intelligence
+npm run serve:react-ui -- C:\lab\repos\job-market-intelligence --port=43137
+# apply projected/ui-parity/vectors.json in an actual browser using the generic browser vector driver
+npm run evaluate:ui-parity -- C:\lab\repos\job-market-intelligence
+```

@@ -20,6 +20,7 @@ export interface ConsumerWorkspaceAuthority extends JsonRecord {
   readonly conformanceQuery: string;
   readonly telemetryAuthority: string;
   readonly platformCapabilityCatalog: string;
+  readonly queryCatalog?: string;
   readonly projectionTargets: readonly ConsumerProjectionTarget[];
   readonly capabilities: readonly ConsumerCapabilityDeclaration[];
 }
@@ -30,6 +31,12 @@ export interface ConsumerInterfaceBinding extends JsonRecord {
   readonly rootScenarioId: string;
   readonly platformCapabilityId: string;
   readonly projectionTargets?: readonly ConsumerProjectionTarget[];
+  readonly configuration?: JsonRecord;
+}
+
+export interface ConsumerUiAuthorityFact {
+  readonly authorityRef: string;
+  readonly fact: SourceFact<JsonRecord>;
 }
 
 export interface ConsumerPortBinding extends JsonRecord {
@@ -109,7 +116,9 @@ export interface ConsumerWorkspaceFacts {
   readonly projectionAuthorities: SourceFact<JsonRecord>;
   readonly interfaceAuthority: SourceFact<ConsumerInterfaceAuthority>;
   readonly resolvedInterfaceAuthority: ConsumerInterfaceAuthority;
+  readonly uiAuthorities: readonly ConsumerUiAuthorityFact[];
   readonly contractAuthorities: ConsumerContractAuthorities | null;
+  readonly inspectableQueryCatalog: SourceFact<JsonRecord> | null;
   readonly fixtures: SourceFact<JsonRecord>;
   readonly queryAuthority: SourceFact<JsonRecord>;
   readonly telemetryAuthority: SourceFact<JsonRecord>;

@@ -28,6 +28,12 @@ import { isProveQueryClosureEvidence, isProveQueryClosureInput } from "../../cap
 import { ProveExperienceClosureObligation } from "../../capabilities/consumer-assurance/prove-experience-closure/obligation.js";
 import { ProveExperienceClosureProvider } from "../../capabilities/consumer-assurance/prove-experience-closure/provider.js";
 import { isProveExperienceClosureEvidence, isProveExperienceClosureInput } from "../../capabilities/consumer-assurance/prove-experience-closure/model.js";
+import { ProveCrossApplyUiParityObligation } from "../../capabilities/consumer-assurance/prove-cross-apply-ui-parity/obligation.js";
+import { ProveCrossApplyUiParityProvider } from "../../capabilities/consumer-assurance/prove-cross-apply-ui-parity/provider.js";
+import {
+  isProveCrossApplyUiParityEvidence, isProveCrossApplyUiParityInput,
+  type ProveCrossApplyUiParityEvidence, type ProveCrossApplyUiParityInput
+} from "../../capabilities/consumer-assurance/prove-cross-apply-ui-parity/model.js";
 import type { ConsumerCompilationResult } from "./consumer-capability-compiler.js";
 import type { QueryObservationFact } from "../proof/query-closure-observer.js";
 import type { ConsumerTargetExecutionFact } from "../proof/projection-equivalence-observer.js";
@@ -210,6 +216,23 @@ export class ConsumerAssuranceService {
     );
     const destination = result.closure.evidence
       ? this.evidenceStore.write(workspaceRoot, "projected/experience/experience-closure.json", result.closure.evidence)
+      : undefined;
+    return destination ? { ...result, destination } : result;
+  }
+
+  async proveCrossApplyUiParity(
+    workspaceRoot: string,
+    input: ProveCrossApplyUiParityInput
+  ): Promise<AttributedAssurance<ProveCrossApplyUiParityEvidence>> {
+    const result = await this.execute(
+      "prove-cross-apply-ui-parity", input,
+      new ProveCrossApplyUiParityProvider(), new ProveCrossApplyUiParityObligation(),
+      [["prove-cross-apply-ui-parity-input.v1", isProveCrossApplyUiParityInput],
+        ["consumer-ui-parity-evidence.v1", isProveCrossApplyUiParityEvidence]],
+      "typescript-cross-apply-ui-parity-provider.v1"
+    );
+    const destination = result.closure.evidence
+      ? this.evidenceStore.write(workspaceRoot, "projected/ui-parity/ui-parity-evidence.json", result.closure.evidence)
       : undefined;
     return destination ? { ...result, destination } : result;
   }

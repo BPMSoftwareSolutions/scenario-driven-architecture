@@ -29,6 +29,37 @@ function appliesToTarget(bindingTargets: readonly ConsumerProjectionTarget[] | u
   return !bindingTargets || bindingTargets.includes(target);
 }
 
+function uiMechanics(binding: ConsumerInterfaceAuthority["interfaces"][number]): readonly string[] {
+  if (binding.kind !== "ui") return [];
+  const mechanics = new Set([
+    "wpf-application-hosting",
+    "declarative-view-materialization",
+    "observable-view-state",
+    "authority-binding-projection",
+    "generic-command-dispatch",
+    "experience-authority-projection",
+    "interaction-authority-projection",
+    "semantic-layout-projection",
+    "accessibility-intent-projection"
+  ]);
+  const authority = binding.configuration?.authority as Readonly<Record<string, unknown>> | undefined;
+  const interaction = authority?.interactionAuthority as Readonly<Record<string, unknown>> | undefined;
+  const operations = Array.isArray(interaction?.operations)
+    ? interaction.operations as readonly Readonly<Record<string, unknown>>[]
+    : [];
+  for (const operation of operations) {
+    if (operation.kind === "load-fixture") mechanics.add("fixture-input-delivery");
+    if (operation.kind === "execute-capability") mechanics.add("scenario-command-dispatch");
+    if (operation.kind === "execute-query") mechanics.add("query-command-dispatch");
+    if (operation.kind === "cancel") mechanics.add("cancellation-command-dispatch");
+  }
+  const validation = Array.isArray(interaction?.validation) ? interaction.validation : [];
+  if (validation.length > 0) mechanics.add("validation-semantic-enforcement");
+  const navigation = Array.isArray(interaction?.navigation) ? interaction.navigation : [];
+  if (navigation.length > 0) mechanics.add("navigation-semantic-projection");
+  return Object.freeze([...mechanics]);
+}
+
 export function deriveMechanicRequirements(
   interfaceAuthority: ConsumerInterfaceAuthority,
   mandatoryProfile: MandatoryMechanicProfile,
@@ -41,6 +72,9 @@ export function deriveMechanicRequirements(
   ];
   for (const binding of interfaceAuthority.interfaces.filter((item) => appliesToTarget(item.projectionTargets, projectionTarget))) {
     requirements.push(requirement(`${binding.kind}-delivery`, "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));
+    for (const mechanicId of uiMechanics(binding)) {
+      requirements.push(requirement(mechanicId, "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));
+    }
     if (binding.kind === "cli") {
       requirements.push(requirement("json-reading", "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));
       requirements.push(requirement("json-serialization", "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));

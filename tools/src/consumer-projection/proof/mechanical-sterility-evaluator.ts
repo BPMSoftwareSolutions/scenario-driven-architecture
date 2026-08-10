@@ -45,8 +45,14 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
   if (base === "ProjectedConsumerClient.generated.cs") {
     return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\n#nullable enable\nusing System\.Text\.Json\.Nodes;\nusing ScenarioKernel\.Adapters\.Consumer;\n\nnamespace ScenarioKernel\.ProjectedConsumer;\n\npublic sealed class ProjectedConsumerClient\n\{[\s\S]*public Task<AdmittedConsumerPlatform\.ConsumerExecutionResult> ExecuteAsync\(JsonNode input, CancellationToken cancellationToken = default\) =>\n        AdmittedConsumerPlatform\.ExecuteAsync\(_bindingPath, input, cancellationToken\);[\s\S]*public ValueTask<JsonNode\?> QueryAsync\([\s\S]*AdmittedConsumerPlatform\.QueryAsync\(_bindingPath, profile, queryId, parameters, cancellationToken\);\n\}\n$/.test(file.content);
   }
+  if (base === "ProjectedUiViewModel.generated.cs") {
+    return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\n#nullable enable\nusing System\.IO;\nusing ScenarioKernel\.Wpf;\n\nnamespace Sda\.ProjectedConsumer;\n\npublic sealed class ProjectedUiViewModel : AuthorityBackedViewModel\n\{\n    public ProjectedUiViewModel\(\)\n        : base\(\n            Path\.Combine\(AppContext\.BaseDirectory, "authority", "application-binding\.csharp\.json"\),\n            Path\.Combine\(AppContext\.BaseDirectory, "authority", "ui-authority\.csharp\.json"\)\)\n    \{\n    \}\n\}\n$/.test(file.content);
+  }
   if (base === "consumer.generated.py") {
     return /^# GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nfrom scenario_kernel\.platform\.consumer import main\n\nraise SystemExit\(main\(__file__\)\)\n$/.test(file.content);
+  }
+  if (base === "application.generated.mjs") {
+    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountAuthorityApplication from "\/__sda\/react\/authority-backed-application\.mjs";\nmountAuthorityApplication\("sda-root", "\.\/authority\/ui-authority\.react\.json"\);\n$/.test(file.content);
   }
   if (base.endsWith(".generated.mjs") || base === "capability.projected.test.mjs") {
     return /^(?:#!\/usr\/bin\/env node\n)?\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nimport [A-Za-z]+ from "[^"]+";\n(?:export const [A-Za-z]+ = [^\n]+;|[A-Za-z]+\.[A-Za-z]+\([^\n]+\);)\n$/.test(file.content);
@@ -56,6 +62,14 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
 
 export function evaluateMechanicalSterility(files: readonly ConsumerProjectionPlanFile[]): MechanicalSterilityEvidence {
   const violations: { file: string; mechanic: ForbiddenMechanic; count: number }[] = [];
+  const forbiddenMarkup = /(?:x:Code|ObjectDataProvider|EventSetter|MethodName\s*=|Converter\s*=|MultiBinding|DataTrigger|EventTrigger|Click\s*=|Loaded\s*=|SelectionChanged\s*=)/g;
+  for (const file of files.filter((candidate) => candidate.relativePath.endsWith(".xaml"))) {
+    const marker = "<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n";
+    const count = file.content.match(forbiddenMarkup)?.length ?? 0;
+    if (!file.content.startsWith(marker) || count > 0) {
+      violations.push({ file: file.relativePath, mechanic: "meaning-hidden-in-text", count: Math.max(1, count) });
+    }
+  }
   for (const file of files.filter(executable)) {
     if (recognizedSeam(file)) continue;
     for (const [mechanic, pattern] of Object.entries(FORBIDDEN_EXECUTABLE_MECHANICS) as readonly [ForbiddenMechanic, RegExp][]) {

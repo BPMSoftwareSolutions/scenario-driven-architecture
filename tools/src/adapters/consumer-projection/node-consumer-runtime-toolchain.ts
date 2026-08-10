@@ -42,7 +42,9 @@ export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
     const result = spawnSync("dotnet", ["build", project, "--nologo"], {
       cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000
     });
-    if (result.error || result.status !== 0) throw new Error(result.error?.message ?? result.stderr ?? result.stdout);
+    if (result.error || result.status !== 0) {
+      throw new Error(result.error?.message || result.stderr || result.stdout || "C# consumer build failed");
+    }
   }
 
   execute(target: ConsumerProjectionTarget, workspaceRoot: string, interfaceId: string, input: unknown): JsonRecord {

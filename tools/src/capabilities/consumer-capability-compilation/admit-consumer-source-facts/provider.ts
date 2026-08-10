@@ -9,7 +9,9 @@ export class AdmitConsumerSourceFactsProvider implements ResponsibilityProvider<
     const sources = [
       facts.workspace, facts.feature, facts.semanticGraph, facts.capabilityAuthority, facts.executionAuthorities,
       facts.projectionAuthorities, facts.interfaceAuthority, facts.fixtures, facts.queryAuthority,
-      facts.telemetryAuthority, facts.platformCapabilityCatalog, facts.mandatoryMechanicProfile, facts.executionVector
+      facts.telemetryAuthority, facts.platformCapabilityCatalog, facts.mandatoryMechanicProfile, facts.executionVector,
+      ...facts.uiAuthorities.map((authority) => authority.fact),
+      ...(facts.inspectableQueryCatalog ? [facts.inspectableQueryCatalog] : [])
     ];
     return Object.freeze({
       evidenceType: "consumer-source-admission-evidence.v1",

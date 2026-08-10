@@ -24,6 +24,13 @@ test("a projected branch, loop, throw, or serializer is an admission violation",
   }
 });
 
+test("projected WPF markup rejects behavioral escape hatches", () => {
+  const content = `<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<Button Click="RunDomainLogic" />\n`;
+  const evidence = evaluateMechanicalSterility([{ relativePath: "csharp/MainWindow.generated.xaml", content, digest: "unused", sourcePointers: ["test"], target: "csharp" }]);
+  assert.equal(evidence.disposition, "PROJECTED_EXECUTION_MECHANIC_VIOLATION");
+  assert.ok(evidence.forbiddenExecutableMechanics["meaning-hidden-in-text"] > 0);
+});
+
 test("sterile seams resolve the admitted platform from an external consumer workspace", () => {
   const externalRoot = path.join(path.parse(REPO_ROOT).root, "external-consumer-workspace");
   const nodeDir = path.join(externalRoot, "projected", "node");

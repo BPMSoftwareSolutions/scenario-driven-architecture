@@ -10,11 +10,24 @@
     "interfaces.authority.json",
     "fixtures.authority.json",
     "../../kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json",
-    "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json"
+    "../../kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json",
+    "ui.authority.json",
+    "query-catalog.authority.json"
   ],
   "admittedPlatformCapabilities": [
     "sda-authority-state-projection.v1",
     "sda-authority-transformation-port.v1",
+    "sda-csharp-admitted-consumer-platform.v1",
+    "sda-csharp-consumer-runtime.v1",
+    "sda-csharp-declarative-consumer-mechanics.v1",
+    "sda-csharp-filesystem-artifact-store.v1",
+    "sda-csharp-in-memory-authority-resolver.v1",
+    "sda-csharp-in-memory-execution-observer.v1",
+    "sda-csharp-in-memory-semantic-executor.v1",
+    "sda-csharp-json-representation.v1",
+    "sda-csharp-json-schema-contract-validator.v1",
+    "sda-csharp-sdk.v1",
+    "sda-csharp-semantic-transformation.v1",
     "sda-declarative-state-projection.v1",
     "sda-declarative-value-port.v1",
     "sda-external-observation-port.v1",
@@ -36,9 +49,15 @@
     "sda-python-json-schema-contract-validator.v1",
     "sda-python-predicate-contract-validator.v1",
     "sda-python-semantic-transformation.v1",
-    "sda-schema-contract-admission.v1"
+    "sda-schema-contract-admission.v1",
+    "sda-wpf-ui.v1"
   ],
   "files": [
+    {
+      "path": "application-binding.csharp.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "5b6cb261822e2e10f8aefe9a47b72cf02c76942a18c405da69b4511ee43e7c49"
+    },
     {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
@@ -58,6 +77,56 @@
       "path": "capability.json",
       "executableOrigin": "PROJECTED",
       "sha256": "9a9e7a9ea828c08163c176c5a8864c6f8e689d204d26f095e0a4c54e595308ac"
+    },
+    {
+      "path": "csharp/App.generated.xaml",
+      "executableOrigin": "PROJECTED",
+      "sha256": "11df704bddac58ecd9b0766cade3ee6ac41238562be05db755205289b4aa316f"
+    },
+    {
+      "path": "csharp/Directory.Build.props",
+      "executableOrigin": "PROJECTED",
+      "sha256": "1f4f59b35241b40af4f9c8c958314b1fe0f5b7d64a688d8ac9d04397f1c60406"
+    },
+    {
+      "path": "csharp/MainWindow.generated.xaml",
+      "executableOrigin": "PROJECTED",
+      "sha256": "bcfd1685265c205e12fd1f9d2db9f35fb32923a606018d3ada48af29522105bf"
+    },
+    {
+      "path": "csharp/Program.generated.cs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "f90f5c3813eee6ac4d18e0303e54196cd36c6ea5fa72e9d8701a50ff91f7db88"
+    },
+    {
+      "path": "csharp/ProjectedConsumerCli.generated.csproj",
+      "executableOrigin": "PROJECTED",
+      "sha256": "0994fe0b5ea1b8f2eb7f64a48622edd6249fb4c751ea31bef19a1bcbd73fd092"
+    },
+    {
+      "path": "csharp/ProjectedConsumerClient.generated.cs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "9176a9261d3b3b008fd26edf4cfa27eb680904588be4ba6c9cf251d8ee0b18e6"
+    },
+    {
+      "path": "csharp/ProjectedConsumerSdk.generated.csproj",
+      "executableOrigin": "PROJECTED",
+      "sha256": "e58821c67bd5fe511519c8ba1d12e72d6ba2d2c1c65d1647a34f004525974015"
+    },
+    {
+      "path": "csharp/ProjectedConsumerWpf.generated.csproj",
+      "executableOrigin": "PROJECTED",
+      "sha256": "813110a73179f79575e39ccfc0fb2bd90d1ac672aee8cffad91a0465bfdcc712"
+    },
+    {
+      "path": "csharp/ProjectedUiViewModel.generated.cs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "3da5397d45681b1bebe87268ec178b411e6036771bcb69b19bbdc2cc2ead3a59"
+    },
+    {
+      "path": "csharp/ui/ui-authority.csharp.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "d2fbf3ed04544559b195b3d1744d4aee1e499f9f2a26b5cfc67b82318aed022c"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -95,19 +164,29 @@
       "sha256": "fa923fa52e33db166fe7293894dc7e3bfe3002fa405943661b3c68e452d9a4ea"
     },
     {
+      "path": "query/conformance-query.csharp.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "e1708b485df7a581fdacbfef8adc07a84cadc558ea28b836b48733f613868675"
+    },
+    {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "04ff3e1ad9a7f7da34603020d8badb1dd61ec6cf22f749ebd4ff22b041e1e00e"
+      "sha256": "c2fe05303155b6864a91171deee84b232fa6387ca555abaf8ed72296372c7b08"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "04ff3e1ad9a7f7da34603020d8badb1dd61ec6cf22f749ebd4ff22b041e1e00e"
+      "sha256": "c2fe05303155b6864a91171deee84b232fa6387ca555abaf8ed72296372c7b08"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "f3d4148f643a0a617e2149075e3b0d99153efe703247388d70cb5ea73e21eeba"
+      "sha256": "80d3bac721867a6a02f9a98e3d0b57cf9360ceaa495698bfde1fafb965f1b7cc"
+    },
+    {
+      "path": "query/platform-mechanic-resolution.csharp.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "eb445689e7d6e81c10542d1f6bfc89a368f39ed596ffd2580b59af3dd0ccce0d"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
@@ -123,6 +202,41 @@
       "path": "query/platform-mechanic-resolution.python.json",
       "executableOrigin": "PROJECTED",
       "sha256": "22ae5022d24f433534dc574537048c9c7871328837faafacdae83c29f5437138"
+    },
+    {
+      "path": "react/application.generated.mjs",
+      "executableOrigin": "PROJECTED",
+      "sha256": "8621d72dac572409215332634082476f86de88fb3a76ee726d6ec15abeec3768"
+    },
+    {
+      "path": "react/authority/ui-authority.identity.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "54b8cd389bb463f40406cca705d97ceb5a91b2c6a5df76b477657d1566f4aecc"
+    },
+    {
+      "path": "react/authority/ui-authority.react.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "d2fbf3ed04544559b195b3d1744d4aee1e499f9f2a26b5cfc67b82318aed022c"
+    },
+    {
+      "path": "react/authority/ui-experience-coverage.react.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "69e57eba9217c82ebf7d53636269fca7bd03f8644c8448abd0fc18ea6d19cec2"
+    },
+    {
+      "path": "react/authority/ui-vectors.react.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "7a8f5faae2159675db3498c7f1f95c80104f84c17961d4f7a37bdccfb2ca349c"
+    },
+    {
+      "path": "react/index.generated.html",
+      "executableOrigin": "PROJECTED",
+      "sha256": "031b1d44c1be874041a55cc418b0c42a135ca1133e4e40b8f5d84e92b777f07d"
+    },
+    {
+      "path": "react/projection-conformance.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
     },
     {
       "path": "scenarios/scenario-a.json",
@@ -143,6 +257,26 @@
       "path": "transitions/transition-a-to-b.json",
       "executableOrigin": "PROJECTED",
       "sha256": "b0a8dda6f6d6ccc3d7bac235a6109d2a476b95a696853932ad3f77d66db44c77"
+    },
+    {
+      "path": "ui-parity/authority-identity.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "54b8cd389bb463f40406cca705d97ceb5a91b2c6a5df76b477657d1566f4aecc"
+    },
+    {
+      "path": "ui-parity/experience-coverage.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "69e57eba9217c82ebf7d53636269fca7bd03f8644c8448abd0fc18ea6d19cec2"
+    },
+    {
+      "path": "ui-parity/ui-parity-evidence.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "f24bb7db905b0312a4ebddb247c078384d0b1f8637f7f6aa3b6f93d5a98029de"
+    },
+    {
+      "path": "ui-parity/vectors.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "7a8f5faae2159675db3498c7f1f95c80104f84c17961d4f7a37bdccfb2ca349c"
     }
   ]
 }

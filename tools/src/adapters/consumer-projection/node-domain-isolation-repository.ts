@@ -19,14 +19,20 @@ export class NodeDomainIsolationRepository implements DomainIsolationRepository 
       "tools/src/capabilities/consumer-capability-compilation",
       "tools/src/capabilities/consumer-assurance",
       "tools/src/interfaces/consumer-projection",
+      "tools/src/ui-parity",
+      "tools/src/interfaces/ui-parity",
       "tools/tests/consumer-projection",
+      "languages/react/runtime",
+      "languages/react/conformance",
+      "languages/csharp/src/ScenarioKernel.Wpf",
+      "languages/csharp/src/ScenarioKernel.Wpf.Conformance",
       "examples/generic-capability"
     ];
     const files: DomainIsolationSourceFile[] = [];
     const walk = (directory: string): void => {
       if (!fs.existsSync(directory)) return;
       for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-        if (entry.name === "projected" || excluded.has(entry.name)) continue;
+        if (["projected", "node_modules", "bin", "obj"].includes(entry.name) || excluded.has(entry.name)) continue;
         const full = path.join(directory, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (/\.(?:ts|js|json|feature|md)$/.test(entry.name)) {

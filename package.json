@@ -32,7 +32,11 @@
     "test:tools": "npm run build:tools && node tools/tests/run-top-level-tests.cjs",
     "test:all": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/run-reference-gate.js .",
     "test:pinned-toolchains": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/assert-pinned-reference-observability.js .",
-    "sda": "node tools/cli/sda.js"
+    "sda": "node tools/cli/sda.js",
+    "project:ui-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/project.js",
+    "serve:react-ui": "npm run build:tools && npm --prefix languages/react install --ignore-scripts --no-audit --no-fund && node artifacts/tools/dist/interfaces/ui-parity/serve-react.js",
+    "collect:wpf-ui-testimony": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/collect-wpf.js",
+    "evaluate:ui-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/evaluate.js"
   },
   "devDependencies": {
     "@types/node": "^24.3.0",

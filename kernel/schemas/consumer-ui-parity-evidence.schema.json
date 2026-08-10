@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/consumer-ui-parity-evidence.v1.schema.json",
+  "title": "Consumer UI Cross-Apply Parity Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["parityEvidenceType", "applicationId", "targets", "authorityDigest", "vectorCorpusDigest", "experienceCoverageDigest", "gates", "crossApplyDisposition", "experienceParity"],
+  "properties": {
+    "parityEvidenceType": { "const": "consumer-ui-parity-evidence.v1" },
+    "applicationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "targets": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["wpf", "react"] }
+    },
+    "authorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "vectorCorpusDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "experienceCoverageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "gates": { "$ref": "#/$defs/gates" },
+    "crossApplyDisposition": { "type": "string", "enum": ["CROSS_APPLY_UI_CONFORMANT", "CROSS_APPLY_UI_DIVERGENT"] },
+    "experienceParity": { "type": "string", "enum": ["PASS", "FAIL"] }
+  },
+  "$defs": {
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disposition", "findings"],
+      "properties": {
+        "disposition": { "type": "string", "enum": ["PASS", "FAIL", "PROJECTED_ONLY"] },
+        "findings": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "AUTHORITY_IDENTITY", "VECTOR_CORPUS_IDENTITY", "INFORMATION_PARITY", "AVAILABILITY_PARITY",
+        "STATE_PARITY", "ACTION_PARITY", "VALIDATION_PARITY", "FEEDBACK_PARITY", "NAVIGATION_PARITY",
+        "ACCESSIBILITY_PARITY", "FRAMEWORK_WIRING_WPF", "FRAMEWORK_WIRING_REACT",
+        "EXECUTABLE_ORIGIN_WPF", "EXECUTABLE_ORIGIN_REACT", "EXPERIENCE_PARITY"
+      ],
+      "properties": {
+        "AUTHORITY_IDENTITY": { "$ref": "#/$defs/gate" },
+        "VECTOR_CORPUS_IDENTITY": { "$ref": "#/$defs/gate" },
+        "INFORMATION_PARITY": { "$ref": "#/$defs/gate" },
+        "AVAILABILITY_PARITY": { "$ref": "#/$defs/gate" },
+        "STATE_PARITY": { "$ref": "#/$defs/gate" },
+        "ACTION_PARITY": { "$ref": "#/$defs/gate" },
+        "VALIDATION_PARITY": { "$ref": "#/$defs/gate" },
+        "FEEDBACK_PARITY": { "$ref": "#/$defs/gate" },
+        "NAVIGATION_PARITY": { "$ref": "#/$defs/gate" },
+        "ACCESSIBILITY_PARITY": { "$ref": "#/$defs/gate" },
+        "FRAMEWORK_WIRING_WPF": { "$ref": "#/$defs/gate" },
+        "FRAMEWORK_WIRING_REACT": { "$ref": "#/$defs/gate" },
+        "EXECUTABLE_ORIGIN_WPF": { "$ref": "#/$defs/gate" },
+        "EXECUTABLE_ORIGIN_REACT": { "$ref": "#/$defs/gate" },
+        "EXPERIENCE_PARITY": { "$ref": "#/$defs/gate" }
+      }
+    }
+  }
+}

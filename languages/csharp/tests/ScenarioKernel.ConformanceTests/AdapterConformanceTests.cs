@@ -345,7 +345,7 @@ public sealed class AdapterConformanceTests
 
                         var bindingPath = Path.Combine(root, "authority", "application-binding.csharp.json");
                         var execution = await AdmittedConsumerPlatform.ExecuteAsync(bindingPath, JsonNode.Parse("""{"seed":"value"}""")!);
-                        Assert.Equal("completed", execution.Disposition);
+                        Assert.Equal("terminated", execution.Disposition);
                         Assert.Equal("\"sdk-outcome\"", execution.Outcome?["value"]?.ToJsonString());
 
                         var query = await AdmittedConsumerPlatform.QueryAsync(

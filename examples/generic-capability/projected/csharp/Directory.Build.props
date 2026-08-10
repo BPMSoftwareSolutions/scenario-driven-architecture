@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerSdk.generated'))">
+    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\sdk\</BaseOutputPath>
+    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\sdk\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\sdk\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerCli.generated'))">
+    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\cli\</BaseOutputPath>
+    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\cli\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\cli\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerWpf.generated'))">
+    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\wpf\</BaseOutputPath>
+    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\wpf\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\wpf\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+</Project>

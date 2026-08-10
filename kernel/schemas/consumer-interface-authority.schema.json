@@ -29,8 +29,37 @@
           "interfaceId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "kind": { "type": "string", "enum": ["cli", "api", "mcp", "agent", "sdk", "ui"] },
           "rootScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-          "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
-        }
+          "platformCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "projectionTargets": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "enum": ["node", "csharp", "python"] }
+          },
+          "configuration": {}
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "kind": { "const": "ui" } },
+              "required": ["kind"]
+            },
+            "then": {
+              "required": ["configuration"],
+              "properties": {
+                "configuration": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["authorityRef", "vectorRef"],
+                  "properties": {
+                    "authorityRef": { "type": "string", "minLength": 1 },
+                    "vectorRef": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "portBindings": {

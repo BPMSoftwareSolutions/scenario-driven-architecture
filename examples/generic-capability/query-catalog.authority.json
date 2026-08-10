@@ -1,0 +1,18 @@
+{
+  "contractType": "inspectable-query-catalog.v1",
+  "catalogId": "generic-consumer-queries.v1",
+  "queries": [
+    {
+      "queryId": "terminal-outcome-value",
+      "question": "What value was produced by the terminal scenario?",
+      "status": "IMPLEMENTED",
+      "parameters": [],
+      "resultShape": "string",
+      "expression": {
+        "op": "path",
+        "from": "input",
+        "path": "profile.value"
+      }
+    }
+  ]
+}

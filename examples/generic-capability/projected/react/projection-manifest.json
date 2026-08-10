@@ -1,0 +1,83 @@
+{
+  "projectionManifestType": "consumer-ui-embodiment-projection-manifest.v1",
+  "generator": "scenario-driven-architecture/tools/src/ui-parity",
+  "admittedUiEmbodimentCapabilities": [
+    "sda-wpf-ui.v1",
+    "sda-react-ui.v1"
+  ],
+  "authorityDigest": "sha256:1044142185700ae4f8eee20340a0939e03463d43b9cedc5af53ff3fd507ca181",
+  "vectorCorpusDigest": "sha256:06a1676be5c6c5d1068dc271644bb54299c66a8af2fb48df03586a3f51ca3881",
+  "executableOrigin": "PROJECTED_ONLY",
+  "files": [
+    {
+      "path": "ui-parity/authority-identity.json",
+      "digest": "sha256:54b8cd389bb463f40406cca705d97ceb5a91b2c6a5df76b477657d1566f4aecc",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "ui-parity/vectors.json",
+      "digest": "sha256:7a8f5faae2159675db3498c7f1f95c80104f84c17961d4f7a37bdccfb2ca349c",
+      "sourcePointers": [
+        "ui.vectors.json"
+      ]
+    },
+    {
+      "path": "ui-parity/experience-coverage.json",
+      "digest": "sha256:69e57eba9217c82ebf7d53636269fca7bd03f8644c8448abd0fc18ea6d19cec2",
+      "sourcePointers": [
+        "ui.experience-coverage.json"
+      ]
+    },
+    {
+      "path": "react/authority/ui-authority.react.json",
+      "digest": "sha256:d2fbf3ed04544559b195b3d1744d4aee1e499f9f2a26b5cfc67b82318aed022c",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "react/authority/ui-authority.identity.json",
+      "digest": "sha256:54b8cd389bb463f40406cca705d97ceb5a91b2c6a5df76b477657d1566f4aecc",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "react/authority/ui-vectors.react.json",
+      "digest": "sha256:7a8f5faae2159675db3498c7f1f95c80104f84c17961d4f7a37bdccfb2ca349c",
+      "sourcePointers": [
+        "ui.vectors.json"
+      ]
+    },
+    {
+      "path": "react/authority/ui-experience-coverage.react.json",
+      "digest": "sha256:69e57eba9217c82ebf7d53636269fca7bd03f8644c8448abd0fc18ea6d19cec2",
+      "sourcePointers": [
+        "ui.experience-coverage.json"
+      ]
+    },
+    {
+      "path": "react/index.generated.html",
+      "digest": "sha256:031b1d44c1be874041a55cc418b0c42a135ca1133e4e40b8f5d84e92b777f07d",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "react/application.generated.mjs",
+      "digest": "sha256:8621d72dac572409215332634082476f86de88fb3a76ee726d6ec15abeec3768",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "react/projection-conformance.json",
+      "digest": "sha256:eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    }
+  ]
+}

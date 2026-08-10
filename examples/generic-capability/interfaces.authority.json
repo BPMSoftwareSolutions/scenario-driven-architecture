@@ -7,6 +7,17 @@
       "kind": "cli",
       "rootScenarioId": "scenario-a",
       "platformCapabilityId": "sda-json-cli.v1"
+    },
+    {
+      "interfaceId": "generic-wpf",
+      "kind": "ui",
+      "rootScenarioId": "scenario-a",
+      "platformCapabilityId": "sda-wpf-ui.v1",
+      "projectionTargets": ["csharp"],
+      "configuration": {
+        "authorityRef": "ui.authority.json",
+        "vectorRef": "ui.vectors.json"
+      }
     }
   ],
   "portBindings": [

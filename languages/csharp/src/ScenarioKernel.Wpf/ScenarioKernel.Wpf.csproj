@@ -2,13 +2,13 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <OutputType>WinExe</OutputType>
-    <RootNamespace>ScenarioKernelWpf</RootNamespace>
-    <AssemblyName>ScenarioKernelWpf</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ScenarioKernel.ProjectedConsumer\ScenarioKernel.ProjectedConsumer.csproj" />
+    <ProjectReference Include="..\ScenarioKernel.Platform\ScenarioKernel.Platform.csproj" />
   </ItemGroup>
 </Project>

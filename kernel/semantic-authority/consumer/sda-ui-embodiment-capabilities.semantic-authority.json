@@ -1,0 +1,49 @@
+{
+  "catalogType": "consumer-ui-embodiment-capability-catalog.v1",
+  "capabilities": [
+    {
+      "capabilityId": "sda-wpf-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "ADMITTED",
+      "embodimentTarget": "wpf",
+      "provider": "ScenarioKernel.Wpf.AuthorityBackedViewModel",
+      "providesMechanics": [
+        "ui-delivery",
+        "native-application-hosting",
+        "native-control-materialization",
+        "observable-view-state",
+        "authority-binding-projection",
+        "generic-command-dispatch",
+        "semantic-layout-projection",
+        "accessibility-intent-projection",
+        "validation-semantic-enforcement",
+        "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Wpf/AuthorityBackedViewModel.cs",
+      "conformanceRef": "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs"
+    },
+    {
+      "capabilityId": "sda-react-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "ADMITTED",
+      "embodimentTarget": "react",
+      "provider": "AuthorityBackedApplication",
+      "providesMechanics": [
+        "ui-delivery",
+        "native-application-hosting",
+        "native-control-materialization",
+        "observable-view-state",
+        "authority-binding-projection",
+        "generic-command-dispatch",
+        "semantic-layout-projection",
+        "accessibility-intent-projection",
+        "validation-semantic-enforcement",
+        "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/react/runtime/authority-backed-application.mjs",
+      "conformanceRef": "languages/react/conformance/browser-vector-driver.mjs"
+    }
+  ]
+}

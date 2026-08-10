@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #152033;
+  background: #eef2f7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, textarea { font: inherit; }
+
+.sda-application { max-width: 1480px; margin: 0 auto; padding: 28px; }
+.sda-application header { padding: 4px 2px 12px; }
+.sda-application h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.6rem); }
+.sda-region { background: #fff; border: 1px solid #d7dfeb; border-radius: 10px; box-shadow: 0 4px 18px rgba(25, 42, 70, .06); margin: 0 0 18px; padding: 20px; }
+.sda-region h2 { margin: 0 0 16px; font-size: 1.2rem; }
+.sda-region-content { display: flex; flex-direction: column; gap: 12px; }
+.sda-layout-row .sda-region-content, .sda-layout-primary-action-region .sda-region-content { flex-flow: row wrap; align-items: end; }
+.sda-field { display: grid; gap: 6px; }
+.sda-field label, .sda-feedback h3, .sda-collection h3 { font-size: .92rem; font-weight: 650; margin: 0; }
+input, textarea { width: 100%; border: 1px solid #aebbd0; border-radius: 7px; padding: 10px 12px; background: #fbfcfe; }
+textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; }
+.sda-action { align-self: start; border: 0; border-radius: 7px; padding: 9px 14px; cursor: pointer; background: #dfe8f5; color: #17243a; }
+.sda-action.sda-primary { background: #1e5cb3; color: #fff; }
+.sda-action.sda-destructive { background: #ffe2df; color: #8d1a13; }
+.sda-action:disabled { opacity: .45; cursor: not-allowed; }
+.sda-validation { color: #a4231c; font-size: .88rem; }
+.sda-feedback, .sda-collection { display: grid; gap: 7px; }
+.sda-feedback pre { overflow: auto; max-height: 320px; background: #f4f7fb; border-radius: 7px; margin: 0; padding: 11px; white-space: pre-wrap; }
+.sda-status output { display: block; border-left: 4px solid #1e5cb3; padding: 8px 11px; background: #edf4ff; }
+.sda-error pre { color: #9e1e17; background: #fff1ef; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { border-bottom: 1px solid #dfe5ee; padding: 9px 10px; text-align: left; vertical-align: top; }
+th { background: #f3f6fa; }
+
+@media (max-width: 720px) {
+  .sda-application { padding: 14px; }
+  .sda-region { padding: 14px; overflow-x: auto; }
+}

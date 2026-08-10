@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/consumer-ui-embodiment-capability-catalog.v1.schema.json",
+  "title": "Consumer UI Embodiment Capability Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogType", "capabilities"],
+  "properties": {
+    "catalogType": { "const": "consumer-ui-embodiment-capability-catalog.v1" },
+    "capabilities": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId", "kind", "status", "embodimentTarget", "provider", "providesMechanics", "implementationRef", "conformanceRef"],
+        "properties": {
+          "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "kind": { "const": "ui-embodiment" },
+          "status": { "type": "string", "enum": ["ADMITTED", "DECLARED"] },
+          "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
+          "provider": { "type": "string", "minLength": 1 },
+          "providesMechanics": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          },
+          "implementationRef": { "type": "string", "minLength": 1 },
+          "conformanceRef": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -28,6 +28,22 @@ construction, serialization, normalization, validation, fallback, retry,
 state mutation, or meaning hidden in text. Those mechanics live once in the
 admitted platform and are parameterized by authority data.
 
+For UI delivery, consumers author UI authority rather than views or
+ViewModels. Projected XAML may contain only declarative layout and bindings to
+the admitted UI platform. Event handlers, code blocks, converters, object data
+providers, method calls, triggers, or other meaning-bearing escape hatches are
+mechanical-sterility violations. Observable state, command dispatch,
+cancellation, and data adaptation remain generic admitted platform mechanics.
+
+Cross-apply UI claims are digest-bound. A framework embodiment is compared only
+when it executes the same frozen `consumer-ui-authority.v1` digest and the same
+`consumer-ui-vector-corpus.v1` digest. Parity compares canonical semantic
+testimony, never XAML, JSX, native widget trees, DOM snapshots, or pixels.
+Native wiring is proven separately and bidirectionally: every authority input
+and action must have one native realization, and every projected interactive
+element must trace to authority. Both embodiment origins must remain
+`PROJECTED_ONLY` before `EXPERIENCE_PARITY` can pass.
+
 The consumer compiler emits a machine-readable mechanical-sterility result.
 Any forbidden mechanic produces `PROJECTED_EXECUTION_MECHANIC_VIOLATION` and
 prevents admission. Runtime admission additionally requires observed telemetry

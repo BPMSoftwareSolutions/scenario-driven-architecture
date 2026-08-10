@@ -1,0 +1,111 @@
+{
+  "vectorCorpusType": "consumer-ui-vector-corpus.v1",
+  "corpusId": "generic-consumer-ui-vectors",
+  "authorityIdentity": {
+    "authorityRef": "ui.authority.json",
+    "authorityDigest": "sha256:1044142185700ae4f8eee20340a0939e03463d43b9cedc5af53ff3fd507ca181"
+  },
+  "vectors": [
+    {
+      "vectorId": "required-input-is-enforced",
+      "purpose": "prove that an empty canonical input is blocked by declared validation",
+      "expectedDisposition": "BLOCKED_BY_VALIDATION",
+      "steps": [
+        {
+          "stepId": "invoke-empty-execution",
+          "action": "invoke-action",
+          "target": "execute-generic-capability"
+        },
+        {
+          "stepId": "observe-required-validation",
+          "action": "observe",
+          "target": "canonical-input-required",
+          "dimension": "validation"
+        },
+        {
+          "stepId": "observe-validation-feedback",
+          "action": "observe",
+          "target": "execution-error-feedback",
+          "dimension": "feedback"
+        }
+      ]
+    },
+    {
+      "vectorId": "capability-and-query-close",
+      "purpose": "prove fixture loading, execution outcome, and terminal query feedback",
+      "expectedDisposition": "COMPLETED",
+      "steps": [
+        {
+          "stepId": "load-fixture",
+          "action": "invoke-action",
+          "target": "load-generic-fixture"
+        },
+        {
+          "stepId": "observe-loaded-input",
+          "action": "observe",
+          "target": "canonical-input",
+          "dimension": "state"
+        },
+        {
+          "stepId": "execute-capability",
+          "action": "invoke-action",
+          "target": "execute-generic-capability"
+        },
+        {
+          "stepId": "observe-execution-status",
+          "action": "observe",
+          "target": "execution-status-feedback",
+          "dimension": "feedback"
+        },
+        {
+          "stepId": "observe-execution-result",
+          "action": "observe",
+          "target": "execution-result-feedback",
+          "dimension": "feedback"
+        },
+        {
+          "stepId": "query-terminal",
+          "action": "invoke-action",
+          "target": "query-terminal-outcome"
+        },
+        {
+          "stepId": "observe-query-result",
+          "action": "observe",
+          "target": "query-result-feedback",
+          "dimension": "feedback"
+        }
+      ]
+    },
+    {
+      "vectorId": "native-semantic-wiring-is-observable",
+      "purpose": "prove action availability and accessibility survive native projection",
+      "expectedDisposition": "COMPLETED",
+      "steps": [
+        {
+          "stepId": "observe-execute-availability",
+          "action": "observe",
+          "target": "execute-generic-capability",
+          "dimension": "availability"
+        },
+        {
+          "stepId": "observe-cancel-availability",
+          "action": "observe",
+          "target": "cancel-execution",
+          "dimension": "availability"
+        },
+        {
+          "stepId": "observe-input-accessibility",
+          "action": "observe",
+          "target": "canonical-input-entry",
+          "dimension": "accessibility"
+        },
+        {
+          "stepId": "observe-action-accessibility",
+          "action": "observe",
+          "target": "execute-generic-capability",
+          "dimension": "accessibility"
+        }
+      ]
+    }
+  ]
+}

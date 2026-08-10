@@ -8,6 +8,7 @@ import type { ConsumerWorkspaceRepository } from "../../ports/consumer-projectio
 import type {
   ConsumerContractAuthorities,
   ConsumerInterfaceAuthority,
+  ConsumerInterfaceBinding,
   ConsumerProjectionBinding,
   ConsumerPortBinding,
   ConsumerWorkspaceAuthority,
@@ -89,6 +90,46 @@ function materializeBinding(
   return { ...binding, configuration: { expression: transformation.expression } };
 }
 
+function uiAuthorityFacts(
+  repositoryRoot: string,
+  workspaceRoot: string,
+  authority: ConsumerInterfaceAuthority,
+  admission: SchemaAdmissionPort,
+  clock: ClockPort
+): ConsumerWorkspaceFacts["uiAuthorities"] {
+  const references = [...new Set(authority.interfaces
+    .filter((binding) => binding.kind === "ui")
+    .map((binding) => binding.configuration?.authorityRef)
+    .filter((reference): reference is string => typeof reference === "string"))];
+  return Object.freeze(references.map((authorityRef) => {
+    const fact = readFact<JsonRecord>(
+      repositoryRoot,
+      requireFile(workspaceRoot, authorityRef, "consumer UI authority"),
+      clock
+    );
+    validateOrThrow(admission, fact.value, "consumer-ui-authority.schema.json", "Consumer UI authority");
+    return Object.freeze({ authorityRef, fact });
+  }));
+}
+
+function materializeInterfaceBinding(
+  binding: ConsumerInterfaceBinding,
+  authorities: ConsumerWorkspaceFacts["uiAuthorities"]
+): ConsumerInterfaceBinding {
+  if (binding.kind !== "ui") return binding;
+  const authorityRef = binding.configuration?.authorityRef;
+  const found = authorities.find((candidate) => candidate.authorityRef === authorityRef);
+  if (!found) throw new Error(`Missing consumer UI authority '${String(authorityRef)}'.`);
+  return {
+    ...binding,
+    configuration: {
+      authorityRef: found.authorityRef,
+      authorityDigest: found.fact.digest,
+      authority: found.fact.value
+    }
+  };
+}
+
 function contractAuthorities(workspaceRoot: string, authority: ConsumerInterfaceAuthority): ConsumerContractAuthorities | null {
   if (!authority.contractCatalog) return null;
   const catalogPath = requireFile(workspaceRoot, authority.contractCatalog, "contract catalog authority");
@@ -162,8 +203,17 @@ export class NodeConsumerWorkspaceRepository implements ConsumerWorkspaceReposit
     validateOrThrow(this.admission, queryAuthority.value, "consumer-conformance-query-authority.schema.json", "Conformance query authority");
     validateOrThrow(this.admission, telemetryAuthority.value, "consumer-telemetry-authority.schema.json", "Telemetry authority");
 
+    const uiAuthorities = uiAuthorityFacts(this.repositoryRoot, root, interfaceAuthority.value, this.admission, this.clock);
+    const inspectableQueryCatalog = workspace.value.queryCatalog
+      ? readFact<JsonRecord>(this.repositoryRoot, requireFile(root, workspace.value.queryCatalog, "inspectable query catalog"), this.clock)
+      : null;
+    if (inspectableQueryCatalog) {
+      validateOrThrow(this.admission, inspectableQueryCatalog.value, "inspectable-query-catalog.schema.json", "Inspectable query catalog");
+    }
+
     const resolvedInterfaceAuthority: ConsumerInterfaceAuthority = {
       ...interfaceAuthority.value,
+      interfaces: interfaceAuthority.value.interfaces.map((binding) => materializeInterfaceBinding(binding, uiAuthorities)),
       portBindings: interfaceAuthority.value.portBindings.map((binding) => materializeBinding(root, binding, this.admission) as ConsumerPortBinding),
       projectionBindings: interfaceAuthority.value.projectionBindings.map((binding) => materializeBinding(root, binding, this.admission) as ConsumerProjectionBinding)
     };
@@ -180,7 +230,9 @@ export class NodeConsumerWorkspaceRepository implements ConsumerWorkspaceReposit
       projectionAuthorities,
       interfaceAuthority,
       resolvedInterfaceAuthority,
+      uiAuthorities,
       contractAuthorities: contractAuthorities(root, interfaceAuthority.value),
+      inspectableQueryCatalog,
       fixtures,
       queryAuthority,
       telemetryAuthority,

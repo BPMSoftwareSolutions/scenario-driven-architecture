@@ -1,0 +1,13 @@
+{
+  "identityType": "consumer-ui-authority-identity.v1",
+  "authorityRef": "ui.authority.json",
+  "uiAuthorityType": "consumer-ui-authority.v1",
+  "applicationId": "generic-consumer-ui",
+  "experienceConditionIds": [
+    "admitted-input-is-provideable",
+    "capability-outcome-is-observable",
+    "terminal-value-is-queryable"
+  ],
+  "canonicalization": "recursive-key-order.v1",
+  "authorityDigest": "sha256:1044142185700ae4f8eee20340a0939e03463d43b9cedc5af53ff3fd507ca181"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@scenario-driven-architecture/react-platform",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generic authority-backed React UI embodiment for Scenario Driven Architecture.",
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

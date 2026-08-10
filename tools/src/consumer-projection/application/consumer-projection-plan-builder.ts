@@ -70,7 +70,8 @@ export class ConsumerProjectionPlanBuilder {
         mechanicResolution,
         expectedTelemetry,
         executableOrigin: facts.executableOrigin,
-        projectionTarget: target
+        projectionTarget: target,
+        inspectableQueryCatalog: facts.inspectableQueryCatalog?.value ?? null
       });
     }
     const query = queries[primaryTarget];
@@ -85,7 +86,9 @@ export class ConsumerProjectionPlanBuilder {
       facts.interfaceAuthority.sourceRef,
       facts.fixtures.sourceRef,
       facts.queryAuthority.sourceRef,
-      facts.telemetryAuthority.sourceRef
+      facts.telemetryAuthority.sourceRef,
+      ...facts.uiAuthorities.map((authority) => authority.fact.sourceRef),
+      ...(facts.inspectableQueryCatalog ? [facts.inspectableQueryCatalog.sourceRef] : [])
     ];
     const files: ConsumerProjectionPlanFile[] = [];
     for (const scenario of graph.scenarios) files.push(file(`scenarios/${scenario.scenarioId}.json`, json(scenario), [facts.feature.sourceRef]));
@@ -145,7 +148,9 @@ export class ConsumerProjectionPlanBuilder {
         facts.declaration.interfaces,
         facts.declaration.fixtures,
         facts.workspace.value.conformanceQuery,
-        facts.workspace.value.telemetryAuthority
+        facts.workspace.value.telemetryAuthority,
+        ...facts.uiAuthorities.map((authority) => authority.authorityRef),
+        ...(facts.workspace.value.queryCatalog ? [facts.workspace.value.queryCatalog] : [])
       ]),
       admittedPlatformCapabilityIds: Object.freeze(activeCatalog.capabilities.map((capability) => capability.capabilityId).sort()),
       files: Object.freeze(files)

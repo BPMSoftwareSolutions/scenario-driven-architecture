@@ -21,6 +21,7 @@ export interface ConsumerQueryProjectionInput {
   readonly expectedTelemetry: JsonRecord;
   readonly executableOrigin: ConsumerExecutableOrigin;
   readonly projectionTarget: ConsumerProjectionTarget;
+  readonly inspectableQueryCatalog: JsonRecord | null;
 }
 
 export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonRecord {
@@ -47,6 +48,7 @@ export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonR
       admittedPlatformCapabilities: input.platformCapabilityCatalog.capabilities
     },
     expectedTelemetry: input.expectedTelemetry,
+    ...(input.inspectableQueryCatalog ? { inspectableQueryCatalog: input.inspectableQueryCatalog } : {}),
     mechanicResolution: input.mechanicResolution,
     executableOrigin: input.executableOrigin
   };

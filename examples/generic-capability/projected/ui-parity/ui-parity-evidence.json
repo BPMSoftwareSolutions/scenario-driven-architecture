@@ -1,0 +1,75 @@
+{
+  "parityEvidenceType": "consumer-ui-parity-evidence.v1",
+  "applicationId": "generic-consumer-ui",
+  "targets": [
+    "wpf",
+    "react"
+  ],
+  "authorityDigest": "sha256:1044142185700ae4f8eee20340a0939e03463d43b9cedc5af53ff3fd507ca181",
+  "vectorCorpusDigest": "sha256:06a1676be5c6c5d1068dc271644bb54299c66a8af2fb48df03586a3f51ca3881",
+  "experienceCoverageDigest": "sha256:833903432bf0703f9cbed66ec8107702955336357fd5b6dcb2ec4c35329f45f3",
+  "gates": {
+    "AUTHORITY_IDENTITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "VECTOR_CORPUS_IDENTITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "INFORMATION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "AVAILABILITY_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "VALIDATION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "STATE_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "FEEDBACK_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "NAVIGATION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "ACCESSIBILITY_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "ACTION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "FRAMEWORK_WIRING_WPF": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "FRAMEWORK_WIRING_REACT": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "EXECUTABLE_ORIGIN_WPF": {
+      "disposition": "PROJECTED_ONLY",
+      "findings": []
+    },
+    "EXECUTABLE_ORIGIN_REACT": {
+      "disposition": "PROJECTED_ONLY",
+      "findings": []
+    },
+    "EXPERIENCE_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    }
+  },
+  "crossApplyDisposition": "CROSS_APPLY_UI_CONFORMANT",
+  "experienceParity": "PASS"
+}
