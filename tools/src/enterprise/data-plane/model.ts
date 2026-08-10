@@ -44,6 +44,7 @@ export interface OrchestrationEvent {
   readonly bundleDigest: string;
   readonly scenarioId: string;
   readonly providerId?: string;
+  readonly evaluatorIds?: readonly string[];
   readonly attempt: number;
   readonly kind: OrchestrationEventKind;
   readonly occurredAt: string;
@@ -53,15 +54,28 @@ export interface OrchestrationEvent {
 
 export interface PhysicalExecutionPolicy {
   readonly maximumAttempts: number;
+  readonly claimLeaseMilliseconds?: number;
+  readonly retryDelayMilliseconds?: number;
 }
 
 export interface ExecutionRecord {
   readonly request: ExecutionRequest;
+  readonly version: number;
   readonly status: "ADMITTED" | "RUNNING" | "RETRY_PENDING" | "COMPLETED" | "QUARANTINED" | "POLICY_DENIED";
   readonly attempt: number;
   readonly providerId?: string;
+  readonly evaluatorIds?: readonly string[];
+  readonly nextAttemptAt?: string;
   readonly closure?: ScenarioClosure<unknown>;
   readonly reasonCode?: string;
+}
+
+export type OrchestrationEventInput = Omit<OrchestrationEvent, "eventId">;
+
+export interface ClaimedExecution {
+  readonly record: ExecutionRecord;
+  readonly fencingToken: string;
+  readonly leaseExpiresAt: string;
 }
 
 export interface SubmissionResult {

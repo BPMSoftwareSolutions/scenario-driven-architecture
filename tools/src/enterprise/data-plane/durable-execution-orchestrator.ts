@@ -1,20 +1,30 @@
+import type { ObligationDisposition, ScenarioV2 } from "../../model/semantic-model.js";
 import type { ToolCapabilityHost } from "../../host/tool-capability-host.js";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
+import type { ObligationEvaluator } from "../../ports/capability-ports.js";
 import type { CapabilityBundle } from "../control-plane/capability-bundle.js";
 import type {
+  ClaimedExecution,
   ExecutionRecord,
   ExecutionRequest,
-  OrchestrationEvent,
+  OrchestrationEventInput,
   OrchestrationEventKind,
   PhysicalExecutionPolicy,
   SubmissionResult
 } from "./model.js";
 import type {
   CapabilityBundleRegistry,
+  EnterpriseObservationEvaluator,
   EnterpriseProviderRegistry,
+  EnterpriseResponsibilityProvider,
   ExecutionRepository,
   InvocationPolicyPort
 } from "./ports.js";
+
+interface ObservationPlan {
+  readonly evaluatorIds: readonly string[];
+  readonly obligation: ObligationEvaluator<unknown>;
+}
 
 export class DurableExecutionOrchestrator {
   constructor(
@@ -32,19 +42,19 @@ export class DurableExecutionOrchestrator {
     readonly kind: OrchestrationEventKind;
     readonly attempt: number;
     readonly providerId?: string;
+    readonly evaluatorIds?: readonly string[];
     readonly reasonCode?: string;
     readonly detail?: string;
-  }): OrchestrationEvent {
-    const ordinal = this.executions.events(options.request.executionId).length + 1;
+  }): OrchestrationEventInput {
     return {
       eventType: "sda-orchestration-event.v1",
-      eventId: `${options.request.executionId}.event-${ordinal}`,
       executionId: options.request.executionId,
       rootExecutionId: options.request.executionId,
       tenantId: options.request.tenant.tenantId,
       bundleDigest: options.request.bundleDigest,
       scenarioId: options.request.scenarioId,
       ...(options.providerId ? { providerId: options.providerId } : {}),
+      ...(options.evaluatorIds ? { evaluatorIds: options.evaluatorIds } : {}),
       attempt: options.attempt,
       kind: options.kind,
       occurredAt: this.clock.now(),
@@ -77,134 +87,285 @@ export class DurableExecutionOrchestrator {
       request,
       this.event({ request, kind: "REQUEST_ADMITTED", attempt: 0 })
     );
-    if (result.duplicate) {
-      const original = result.record.request;
-      this.executions.appendEvent(this.event({
-        request: original,
-        kind: "DUPLICATE_SUPPRESSED",
-        attempt: result.record.attempt,
-        reasonCode: "idempotency-key-reused"
-      }));
-    }
+    if (!result.duplicate) return result;
+
+    const original = result.record.request;
+    this.executions.appendTestimony(original.executionId, this.event({
+      request: original,
+      kind: "DUPLICATE_SUPPRESSED",
+      attempt: result.record.attempt,
+      reasonCode: "idempotency-key-reused"
+    }));
     return result;
   }
 
   async processNext(): Promise<ExecutionRecord | null> {
-    const record = this.executions.claimNext();
-    if (!record) return null;
-    const request = record.request;
+    const claimedAt = this.clock.now();
+    const leaseMilliseconds = this.executionPolicy.claimLeaseMilliseconds ?? 60_000;
+    const claim = this.executions.claimNext({
+      claimedAt,
+      leaseExpiresAt: new Date(Date.parse(claimedAt) + leaseMilliseconds).toISOString()
+    });
+    if (!claim) return null;
+
+    const request = claim.record.request;
+    const attemptRecord: ExecutionRecord = {
+      ...claim.record,
+      status: "RUNNING",
+      attempt: claim.record.attempt + 1
+    };
     const bundle = this.requireBundle(request.bundleDigest);
     const scenario = bundle.capability.scenarios.find((candidate) => candidate.scenarioId === request.scenarioId);
     if (!scenario) throw new Error(`Pinned scenario '${request.scenarioId}' disappeared from immutable bundle.`);
-    const providerBinding = bundle.providerBindings.bindings.find((binding) =>
-      binding.responsibilityId === scenario.event.responsibility.responsibilityId);
-    const provider = this.providers.resolveProvider(scenario.event.responsibility.responsibilityId);
-    const obligation = this.providers.resolveObligation(scenario.outcome.obligation.obligationId);
-    if (!providerBinding || !provider || !obligation) {
-      return this.failOrRetry(record, providerBinding?.providerId, "provider-resolution-failed");
+
+    const providerResolution = this.resolveProvider(bundle, scenario);
+    if ("error" in providerResolution) {
+      return this.failOrRetry(claim, attemptRecord, undefined, [], providerResolution.error, providerResolution.detail);
+    }
+    const observationResolution = this.resolveObservationPlan(bundle, scenario);
+    if ("error" in observationResolution) {
+      return this.failOrRetry(
+        claim,
+        attemptRecord,
+        undefined,
+        [],
+        observationResolution.error,
+        observationResolution.detail
+      );
     }
 
-    this.executions.appendEvent(this.event({
-      request,
-      kind: "DISPATCHED",
-      attempt: record.attempt,
-      providerId: providerBinding.providerId
-    }));
-    this.executions.appendEvent(this.event({
-      request,
-      kind: "ATTEMPT_STARTED",
-      attempt: record.attempt,
-      providerId: providerBinding.providerId
-    }));
+    const provider = providerResolution.provider;
+    const plan = observationResolution.plan;
+    const running = this.executions.commit({
+      executionId: request.executionId,
+      expectedVersion: claim.record.version,
+      committedAt: this.clock.now(),
+      fencingToken: claim.fencingToken,
+      next: this.withoutVersion({
+        ...attemptRecord,
+        providerId: provider.providerId,
+        evaluatorIds: plan.evaluatorIds
+      }),
+      events: [
+        this.event({
+          request,
+          kind: "DISPATCHED",
+          attempt: attemptRecord.attempt,
+          providerId: provider.providerId,
+          evaluatorIds: plan.evaluatorIds
+        }),
+        this.event({
+          request,
+          kind: "ATTEMPT_STARTED",
+          attempt: attemptRecord.attempt,
+          providerId: provider.providerId,
+          evaluatorIds: plan.evaluatorIds
+        })
+      ]
+    });
 
     try {
       const closure = await this.host.executeScenario({
         scenario,
         input: request.input,
         provider,
-        obligation,
-        executionId: `${request.executionId}.attempt-${record.attempt}`,
+        obligation: plan.obligation,
+        executionId: `${request.executionId}.attempt-${running.attempt}`,
         rootExecutionId: request.executionId
       });
       if ((closure.kernelDisposition === "completed" || closure.kernelDisposition === "terminated") &&
           closure.obligationDisposition.kind === "SATISFIED") {
-        const completed: ExecutionRecord = {
-          ...record,
-          status: "COMPLETED",
-          providerId: providerBinding.providerId,
-          closure
-        };
-        this.executions.save(completed);
-        this.executions.appendEvent(this.event({
-          request,
-          kind: "ATTEMPT_COMPLETED",
-          attempt: record.attempt,
-          providerId: providerBinding.providerId
-        }));
-        return completed;
+        return this.executions.commit({
+          executionId: request.executionId,
+          expectedVersion: running.version,
+          committedAt: this.clock.now(),
+          fencingToken: claim.fencingToken,
+          releaseClaim: true,
+          next: this.withoutVersion({
+            ...running,
+            status: "COMPLETED",
+            providerId: provider.providerId,
+            evaluatorIds: plan.evaluatorIds,
+            closure
+          }),
+          events: [this.event({
+            request,
+            kind: "ATTEMPT_COMPLETED",
+            attempt: running.attempt,
+            providerId: provider.providerId,
+            evaluatorIds: plan.evaluatorIds
+          })]
+        });
       }
       return this.failOrRetry(
-        { ...record, closure },
-        providerBinding.providerId,
+        { ...claim, record: running },
+        { ...running, closure },
+        provider.providerId,
+        plan.evaluatorIds,
         closure.kernelDisposition === "failed" ? "scenario-execution-failed" : "obligation-not-satisfied"
       );
     } catch (error) {
       return this.failOrRetry(
-        record,
-        providerBinding.providerId,
+        { ...claim, record: running },
+        running,
+        provider.providerId,
+        plan.evaluatorIds,
         "orchestration-attempt-failed",
         error instanceof Error ? error.message : String(error)
       );
     }
   }
 
+  private resolveProvider(
+    bundle: CapabilityBundle,
+    scenario: ScenarioV2
+  ): { readonly provider: EnterpriseResponsibilityProvider } | { readonly error: string; readonly detail: string } {
+    const responsibilityId = scenario.event.responsibility.responsibilityId;
+    const bindings = bundle.providerBindings.bindings.filter((binding) =>
+      binding.responsibilityId === responsibilityId);
+    if (bindings.length !== 1) {
+      return {
+        error: "provider-binding-incomplete",
+        detail: `Responsibility '${responsibilityId}' requires exactly one provider binding; found ${bindings.length}.`
+      };
+    }
+    const binding = bindings[0];
+    if (!binding) throw new Error("Provider binding resolution invariant failed.");
+    const provider = this.providers.resolveProvider(binding.providerId);
+    if (!provider) {
+      return { error: "provider-resolution-failed", detail: `Provider '${binding.providerId}' is not registered.` };
+    }
+    const requirementsMatch = JSON.stringify([...provider.requires].sort()) ===
+      JSON.stringify([...binding.requires].sort());
+    if (provider.providerId !== binding.providerId ||
+        provider.responsibilityId !== binding.responsibilityId ||
+        provider.implementationRef !== binding.implementationRef ||
+        !requirementsMatch) {
+      return {
+        error: "provider-binding-mismatch",
+        detail: `Resolved provider '${provider.providerId}' does not match bundle binding '${binding.providerId}'.`
+      };
+    }
+    return { provider };
+  }
+
+  private resolveObservationPlan(
+    bundle: CapabilityBundle,
+    scenario: ScenarioV2
+  ): { readonly plan: ObservationPlan } | { readonly error: string; readonly detail: string } {
+    const evaluators: { readonly conditionId: string; readonly evaluator: EnterpriseObservationEvaluator; readonly configurationRef?: string }[] = [];
+    for (const condition of scenario.outcome.obligation.observableConditions) {
+      const bindings = bundle.observationBindings.bindings.filter((binding) =>
+        binding.conditionId === condition.conditionId);
+      if (bindings.length !== 1) {
+        return {
+          error: "observation-binding-incomplete",
+          detail: `Condition '${condition.conditionId}' requires exactly one observation binding; found ${bindings.length}.`
+        };
+      }
+      const binding = bindings[0];
+      if (!binding) throw new Error("Observation binding resolution invariant failed.");
+      if (binding.evidenceContractId !== scenario.outcome.evidence.contract.contractId) {
+        return {
+          error: "observation-contract-mismatch",
+          detail: `Condition '${condition.conditionId}' binds evidence contract '${binding.evidenceContractId}', expected '${scenario.outcome.evidence.contract.contractId}'.`
+        };
+      }
+      const evaluator = this.providers.resolveEvaluator(binding.evaluatorId);
+      if (!evaluator || evaluator.evaluatorId !== binding.evaluatorId ||
+          evaluator.evidenceContractId !== binding.evidenceContractId ||
+          !evaluator.conditionIds.includes(condition.conditionId)) {
+        return {
+          error: "evaluator-binding-mismatch",
+          detail: `Evaluator '${binding.evaluatorId}' does not match the binding for condition '${condition.conditionId}'.`
+        };
+      }
+      evaluators.push({
+        conditionId: condition.conditionId,
+        evaluator,
+        ...(binding.configurationRef ? { configurationRef: binding.configurationRef } : {})
+      });
+    }
+
+    const evaluatorIds = [...new Set(evaluators.map(({ evaluator }) => evaluator.evaluatorId))];
+    return {
+      plan: {
+        evaluatorIds,
+        obligation: {
+          obligationId: scenario.outcome.obligation.obligationId,
+          evaluate: (evidence): ObligationDisposition => {
+            const results = evaluators.map(({ conditionId, evaluator, configurationRef }) =>
+              evaluator.evaluateCondition(conditionId, evidence, configurationRef));
+            if (results.some((result) => result.disposition === "NOT_SATISFIED")) {
+              return { kind: "NOT_SATISFIED", conditionEvidence: results };
+            }
+            if (results.some((result) => result.disposition === "NOT_OBSERVABLE")) {
+              return {
+                kind: "NOT_OBSERVABLE",
+                reasons: results
+                  .filter((result) => result.disposition === "NOT_OBSERVABLE")
+                  .map((result) => ({ conditionId: result.conditionId, reason: result.detail ?? "condition was not observable" }))
+              };
+            }
+            return { kind: "SATISFIED", conditionEvidence: results };
+          }
+        }
+      }
+    };
+  }
+
   private failOrRetry(
+    claim: ClaimedExecution,
     record: ExecutionRecord,
     providerId: string | undefined,
+    evaluatorIds: readonly string[],
     reasonCode: string,
     detail?: string
   ): ExecutionRecord {
     const request = record.request;
-    this.executions.appendEvent(this.event({
-      request,
-      kind: "ATTEMPT_FAILED",
-      attempt: record.attempt,
-      ...(providerId ? { providerId } : {}),
-      reasonCode,
-      ...(detail ? { detail } : {})
-    }));
-    if (record.attempt < this.executionPolicy.maximumAttempts) {
-      const retry: ExecutionRecord = {
-        ...record,
-        status: "RETRY_PENDING",
-        ...(providerId ? { providerId } : {}),
-        reasonCode
-      };
-      this.executions.save(retry);
-      this.executions.appendEvent(this.event({
-        request,
-        kind: "RETRY_SCHEDULED",
-        attempt: record.attempt,
-        ...(providerId ? { providerId } : {}),
-        reasonCode
-      }));
-      return retry;
-    }
-    const quarantined: ExecutionRecord = {
+    const retry = record.attempt < this.executionPolicy.maximumAttempts;
+    const committedAt = this.clock.now();
+    const retryDelay = this.executionPolicy.retryDelayMilliseconds ?? 0;
+    const next: Omit<ExecutionRecord, "version"> = this.withoutVersion({
       ...record,
-      status: "QUARANTINED",
+      status: retry ? "RETRY_PENDING" : "QUARANTINED",
       ...(providerId ? { providerId } : {}),
+      ...(evaluatorIds.length > 0 ? { evaluatorIds } : {}),
+      ...(retry ? { nextAttemptAt: new Date(Date.parse(committedAt) + retryDelay).toISOString() } : {}),
       reasonCode
-    };
-    this.executions.save(quarantined);
-    this.executions.appendEvent(this.event({
-      request,
-      kind: "QUARANTINED",
-      attempt: record.attempt,
-      ...(providerId ? { providerId } : {}),
-      reasonCode: "attempts-exhausted"
-    }));
-    return quarantined;
+    });
+    return this.executions.commit({
+      executionId: request.executionId,
+      expectedVersion: claim.record.version,
+      committedAt,
+      fencingToken: claim.fencingToken,
+      releaseClaim: true,
+      next,
+      events: [
+        this.event({
+          request,
+          kind: "ATTEMPT_FAILED",
+          attempt: record.attempt,
+          ...(providerId ? { providerId } : {}),
+          ...(evaluatorIds.length > 0 ? { evaluatorIds } : {}),
+          reasonCode,
+          ...(detail ? { detail } : {})
+        }),
+        this.event({
+          request,
+          kind: retry ? "RETRY_SCHEDULED" : "QUARANTINED",
+          attempt: record.attempt,
+          ...(providerId ? { providerId } : {}),
+          ...(evaluatorIds.length > 0 ? { evaluatorIds } : {}),
+          reasonCode: retry ? reasonCode : "attempts-exhausted"
+        })
+      ]
+    });
+  }
+
+  private withoutVersion(record: ExecutionRecord): Omit<ExecutionRecord, "version"> {
+    const { version: _version, ...withoutVersion } = record;
+    return withoutVersion;
   }
 
   private requireBundle(digest: string): CapabilityBundle {

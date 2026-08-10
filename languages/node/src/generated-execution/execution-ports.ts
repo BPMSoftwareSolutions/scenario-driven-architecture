@@ -52,6 +52,10 @@ export interface DispositionResolver {
 /** Runtime testimony for one canonical execution-vector step — see kernel/schemas/scenario-execution-observation.schema.json. */
 export type ExecutionObservationStatus = "observed" | "admission-rejected" | "execution-failed";
 
+export interface ExecutionClock {
+  now(): string;
+}
+
 export interface ExecutionStepObservation {
   observationType: "scenario-execution-observation.v1";
   executionId: string;

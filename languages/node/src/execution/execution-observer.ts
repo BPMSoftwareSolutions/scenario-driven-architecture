@@ -6,6 +6,10 @@
  */
 export type ExecutionObservationStatus = "observed" | "admission-rejected" | "execution-failed";
 
+export interface ExecutionClock {
+  now(): string;
+}
+
 export interface ExecutionStepObservation {
   observationType: "scenario-execution-observation.v1";
   executionId: string;

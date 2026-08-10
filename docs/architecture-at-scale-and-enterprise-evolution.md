@@ -75,7 +75,7 @@ The key authority is distributed across:
 - [`kernel/schemas/`](../kernel/schemas/)
 - [`kernel/semantic-authority/`](../kernel/semantic-authority/)
 
-The repository currently contains 40 JSON schemas, all declaring the 2020-12 dialect. The prose in `kernel/README.md` that still says draft-07 is stale.
+The repository currently contains 59 JSON schemas, all declaring the 2020-12 dialect. This count is a repository inventory and should be regenerated whenever the schema family changes.
 
 ### Language embodiments
 
@@ -717,7 +717,7 @@ A commit message or README table cannot replace a current, hermetic release gate
 
 ### F3 — Documentation and checked-in reports make conflicting availability claims (`high`)
 
-At the reviewed baseline, the README said all five kernels were `ADMITTED` and all five consumer platforms were `COMPLETE`, while the checked-in per-language reports marked only Go and Node admitted. This review corrects that top-level table to report implementation scope instead of unsupported universal availability. The reports remain environment snapshots generated under different local toolchain availability. The Node README still says `DECLARED`, even though its binding is `IMPLEMENTING` and its runtime passes current behavioral tests. Kernel prose says draft-07 while all 40 schemas declare 2020-12.
+At the reviewed baseline, the README said all five kernels were `ADMITTED` and all five consumer platforms were `COMPLETE`, while the checked-in per-language reports marked only Go and Node admitted. This review corrects that top-level table to report implementation scope instead of unsupported universal availability. The reports remain environment snapshots generated under different local toolchain availability. The Node README and binding now say `IMPLEMENTING`, and the kernel documentation and all 59 schemas use JSON Schema 2020-12.
 
 Availability must be generated from current signed CI evidence or omitted from hand-authored prose.
 

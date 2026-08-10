@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { ScenarioKernel } from "../../src/generated-execution/scenario-kernel-execution.js";
-import { DispositionResolver } from "../../src/generated-execution/disposition-resolver.js";
+import { ScenarioKernel as GeneratedScenarioKernel } from "../../src/generated-execution/scenario-kernel-execution.js";
+import { ScenarioKernel as HandwrittenScenarioKernel } from "../../src/kernel/scenario-kernel.js";
 import { FixtureDrivenContractValidator } from "../conformance/fixture-driven-contract-validator.js";
 import { FixtureDrivenSemanticExecutor } from "../conformance/fixture-driven-semantic-executor.js";
 import { PassthroughExecutionAuthorityResolver } from "../conformance/passthrough-execution-authority-resolver.js";
@@ -48,26 +48,36 @@ for (const file of fixtureFiles) {
       admissionBehaviors.push(fixture.admitOutcome);
     }
 
-    const observer = new InMemoryExecutionObserver();
-    const kernel = new ScenarioKernel(
-      new FixtureDrivenContractValidator(admissionBehaviors),
-      new PassthroughExecutionAuthorityResolver(),
-      new FixtureDrivenSemanticExecutor(fixture.executeEventAuthority ?? { outcome: "succeed" }),
-      new DispositionResolver(),
-      observer
-    );
-
     const executionId = `${fixture.fixtureId}.execution`;
-    const result = await kernel.execute(fixture.scenario, {
-      executionId,
-      rootExecutionId: executionId,
-      input: fixture.input
-    });
+    const execute = async (generated: boolean) => {
+      const observer = new InMemoryExecutionObserver();
+      const contracts = new FixtureDrivenContractValidator([...admissionBehaviors]);
+      const authority = new PassthroughExecutionAuthorityResolver();
+      const executor = new FixtureDrivenSemanticExecutor(fixture.executeEventAuthority ?? { outcome: "succeed" });
+      const dispositions = { resolve: () => fixture.scenario.outcome.terminal ? "terminated" as const : "completed" as const };
+      const clock = { now: () => "2026-08-10T00:00:00.000Z" };
+      const kernel = generated
+        ? new GeneratedScenarioKernel(contracts, authority, executor, dispositions, observer, clock)
+        : new HandwrittenScenarioKernel(contracts, authority, executor, dispositions, observer, clock);
+      const result = await kernel.execute(fixture.scenario, {
+        executionId,
+        rootExecutionId: executionId,
+        input: fixture.input
+      });
+      return { result, observations: observer.observations };
+    };
 
-    assert.equal(result.disposition, expectation.expected.disposition);
+    const generated = await execute(true);
+    const handwritten = await execute(false);
+    assert.equal(generated.result.disposition, expectation.expected.disposition);
     assert.ok(
-      observer.observations.length > 0,
+      generated.observations.length > 0,
       "the generated kernel must emit execution-vector observations just like the hand-written one"
+    );
+    assert.deepEqual(generated.result, handwritten.result);
+    assert.deepEqual(
+      generated.observations,
+      handwritten.observations
     );
   });
 }

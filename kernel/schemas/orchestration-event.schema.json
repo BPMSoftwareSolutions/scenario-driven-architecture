@@ -15,6 +15,12 @@
     "bundleDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
     "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "providerId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "evaluatorIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+    },
     "attempt": { "type": "integer", "minimum": 0 },
     "kind": {
       "type": "string",

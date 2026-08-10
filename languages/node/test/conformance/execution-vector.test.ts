@@ -60,7 +60,8 @@ for (const file of fixtureFiles) {
       new PassthroughExecutionAuthorityResolver(),
       new FixtureDrivenSemanticExecutor(fixture.executeEventAuthority ?? { outcome: "succeed" }),
       new DispositionResolver(),
-      observer
+      observer,
+      { now: () => "2026-08-10T00:00:00.000Z" }
     );
 
     const executionId = `${fixture.fixtureId}.execution`;

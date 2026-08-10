@@ -92,13 +92,13 @@ const observationBindings = {
   }]
 };
 
-function bundleInput(digest) {
+function bundleInput(digest, overrides = {}) {
   return {
     bundleId: "enterprise-reference-bundle",
     version: "1.0.0",
-    capability,
-    providerBindings,
-    observationBindings,
+    capability: overrides.capability ?? capability,
+    providerBindings: overrides.providerBindings ?? providerBindings,
+    observationBindings: overrides.observationBindings ?? observationBindings,
     authorities: [{
       authorityId: "enterprise-reference-authority",
       mediaType: "application/json",
@@ -122,6 +122,62 @@ function bundleInput(digest) {
       digest: `sha256:${"2".repeat(64)}`
     }]
   };
+}
+
+async function executionHarness(bundle, registry, maximumAttempts = 1) {
+  const {
+    InMemoryBundleRegistry,
+    InMemoryExecutionRepository,
+    AllowAllInvocationPolicy,
+    DurableExecutionOrchestrator,
+    NodeScenarioKernelRunner,
+    FunctionContractAdmission,
+    InMemoryExecutionObserver,
+    ToolCapabilityHost
+  } = await platform();
+  const bundles = new InMemoryBundleRegistry();
+  bundles.register(bundle);
+  const executions = new InMemoryExecutionRepository();
+  const contracts = new FunctionContractAdmission(new Map([
+    ["reference-input.v1", (value) => Boolean(value && typeof value === "object")],
+    ["reference-evidence.v1", (value) => Boolean(value && typeof value === "object")]
+  ]));
+  const observer = new InMemoryExecutionObserver();
+  const host = new ToolCapabilityHost(new NodeScenarioKernelRunner(REPO_ROOT), contracts, observer);
+  let tick = 0;
+  const clock = { now: () => new Date(Date.parse("2026-08-09T00:00:00.000Z") + tick++).toISOString() };
+  return {
+    executions,
+    observer,
+    orchestrator: new DurableExecutionOrchestrator(
+      bundles,
+      executions,
+      registry,
+      new AllowAllInvocationPolicy(),
+      host,
+      { maximumAttempts },
+      clock
+    )
+  };
+}
+
+function registeredReferenceProvider(registry, execute = async (input) => input) {
+  registry.registerProvider({
+    providerId: "node-reference-provider.v1",
+    responsibilityId: "perform-reference-work",
+    implementationRef: "artifacts/tools/dist/tests/reference-provider.js",
+    requires: ["durable-orchestration"],
+    execute
+  });
+}
+
+function registeredReferenceEvaluator(registry, disposition = "SATISFIED", evaluatorId = "reference-evidence-evaluator.v1") {
+  registry.registerEvaluator({
+    evaluatorId,
+    evidenceContractId: "reference-evidence.v1",
+    conditionIds: ["reference-value-observed"],
+    evaluateCondition: (conditionId) => ({ conditionId, disposition })
+  });
 }
 
 function request(bundleDigest, executionId = "execution-001") {
@@ -176,18 +232,25 @@ test("capability bundles are deterministic, signed, content-addressed, and schem
 
 test("environment release admission composes named gates without overloading kernel conformance", async () => {
   const { evaluateReleaseAdmission } = await platform();
+  const bundleDigest = `sha256:${"a".repeat(64)}`;
   const gates = ["KERNEL_CONFORMANT", "SECURITY_ACCEPTED", "OPERABILITY_ACCEPTED"];
   const evidence = gates.map((gate, index) => ({
     gate,
+    subjectDigest: bundleDigest,
+    evidenceType: "sda-gate-evidence",
+    evidenceVersion: "1.0.0",
+    issuer: "test-release-authority",
+    observedAt: "2026-08-08T23:59:00.000Z",
     disposition: "SATISFIED",
     evidenceRef: `evidence/${gate.toLowerCase()}.json`,
     digest: `sha256:${String(index + 3).repeat(64)}`
   }));
   const admitted = evaluateReleaseAdmission({
     environment: "test",
-    bundleDigest: `sha256:${"a".repeat(64)}`,
+    bundleDigest,
     requiredGates: gates,
     gateEvidence: evidence,
+    maximumEvidenceAgeMilliseconds: 120_000,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(admitted.disposition, "RELEASE_ADMITTED");
@@ -198,9 +261,38 @@ test("environment release admission composes named gates without overloading ker
     bundleDigest: admitted.bundleDigest,
     requiredGates: [...gates, "DR_ACCEPTED:us-east+us-west"],
     gateEvidence: evidence,
+    maximumEvidenceAgeMilliseconds: 120_000,
     clock: { now: () => "2026-08-09T00:00:00.000Z" }
   });
   assert.equal(blocked.disposition, "RELEASE_BLOCKED");
+
+  const wrongSubject = evaluateReleaseAdmission({
+    environment: "test",
+    bundleDigest: `sha256:${"b".repeat(64)}`,
+    requiredGates: gates,
+    gateEvidence: evidence,
+    maximumEvidenceAgeMilliseconds: 120_000,
+    clock: { now: () => "2026-08-09T00:00:00.000Z" }
+  });
+  assert.equal(wrongSubject.disposition, "RELEASE_BLOCKED");
+
+  const stale = evaluateReleaseAdmission({
+    environment: "test",
+    bundleDigest,
+    requiredGates: gates,
+    gateEvidence: evidence,
+    maximumEvidenceAgeMilliseconds: 30_000,
+    clock: { now: () => "2026-08-09T00:00:00.000Z" }
+  });
+  assert.equal(stale.disposition, "RELEASE_BLOCKED");
+  assert.throws(() => evaluateReleaseAdmission({
+    environment: "test",
+    bundleDigest,
+    requiredGates: gates,
+    gateEvidence: [...evidence, evidence[0]],
+    maximumEvidenceAgeMilliseconds: 120_000,
+    clock: { now: () => "2026-08-09T00:00:00.000Z" }
+  }), /duplicate gate identities/);
 });
 
 test("the outer runtime deduplicates, retries, and preserves tenant/bundle lineage around the five-step kernel", async () => {
@@ -223,24 +315,35 @@ test("the outer runtime deduplicates, retries, and preserves tenant/bundle linea
   const providers = new InMemoryProviderRegistry();
   let invocations = 0;
   providers.registerProvider({
+    providerId: "decoy-reference-provider.v1",
     responsibilityId: "perform-reference-work",
+    implementationRef: "artifacts/tools/dist/tests/decoy-provider.js",
+    requires: ["durable-orchestration"],
+    execute: async () => {
+      throw new Error("the responsibility-level decoy must never be selected");
+    }
+  });
+  providers.registerProvider({
+    providerId: "node-reference-provider.v1",
+    responsibilityId: "perform-reference-work",
+    implementationRef: "artifacts/tools/dist/tests/reference-provider.js",
+    requires: ["durable-orchestration"],
     execute: async (input) => {
       invocations += 1;
       if (invocations === 1) throw new Error("transient provider failure");
       return input;
     }
   });
-  providers.registerObligation({
-    obligationId: "reference-evidence-is-present",
-    evaluate: (evidence) => evidence && typeof evidence === "object" && typeof evidence.value === "string"
-      ? {
-          kind: "SATISFIED",
-          conditionEvidence: [{ conditionId: "reference-value-observed", disposition: "SATISFIED" }]
-        }
-      : {
-          kind: "NOT_SATISFIED",
-          conditionEvidence: [{ conditionId: "reference-value-observed", disposition: "NOT_SATISFIED" }]
-        }
+  providers.registerEvaluator({
+    evaluatorId: "reference-evidence-evaluator.v1",
+    evidenceContractId: "reference-evidence.v1",
+    conditionIds: ["reference-value-observed"],
+    evaluateCondition: (conditionId, evidence) => ({
+      conditionId,
+      disposition: evidence && typeof evidence === "object" && typeof evidence.value === "string"
+        ? "SATISFIED"
+        : "NOT_SATISFIED"
+    })
   });
   const contracts = new FunctionContractAdmission(new Map([
     ["reference-input.v1", (value) => Boolean(value && typeof value === "object")],
@@ -253,7 +356,7 @@ test("the outer runtime deduplicates, retries, and preserves tenant/bundle linea
     kernelObserver
   );
   let tick = 0;
-  const clock = { now: () => `2026-08-09T00:00:0${tick++}.000Z` };
+  const clock = { now: () => new Date(Date.parse("2026-08-09T00:00:00.000Z") + tick++).toISOString() };
   const orchestrator = new DurableExecutionOrchestrator(
     bundles,
     executions,
@@ -279,6 +382,8 @@ test("the outer runtime deduplicates, retries, and preserves tenant/bundle linea
   assert.equal(secondAttempt.attempt, 2);
   assert.equal(secondAttempt.request.tenant.tenantId, "tenant-a");
   assert.equal(secondAttempt.request.bundleDigest, bundle.bundleDigest);
+  assert.equal(secondAttempt.providerId, "node-reference-provider.v1");
+  assert.deepEqual(secondAttempt.evaluatorIds, ["reference-evidence-evaluator.v1"]);
 
   const events = executions.events("execution-001");
   assert.deepEqual(events.map((event) => event.kind), [
@@ -296,6 +401,10 @@ test("the outer runtime deduplicates, retries, and preserves tenant/bundle linea
     const validation = validate(event, "orchestration-event.schema.json");
     assert.equal(validation.valid, true, JSON.stringify(validation.errors, null, 2));
   }
+  assert.deepEqual(
+    events.filter((event) => event.providerId).map((event) => event.providerId),
+    Array(7).fill("node-reference-provider.v1")
+  );
   assert.deepEqual(kernelObserver.observations.map((item) => item.stepId), [
     "admit-input",
     "resolve-event-authority",
@@ -306,4 +415,210 @@ test("the outer runtime deduplicates, retries, and preserves tenant/bundle linea
     "admit-outcome",
     "resolve-disposition"
   ]);
+});
+
+test("dispatch rejects a provider whose runtime identity differs from the bundle binding", async () => {
+  const { compileCapabilityBundle } = await platform();
+  const bundle = compileCapabilityBundle(bundleInput(`sha256:${"c".repeat(64)}`));
+  let invocations = 0;
+  const registry = {
+    resolveProvider: () => ({
+      providerId: "substituted-provider.v1",
+      responsibilityId: "perform-reference-work",
+      implementationRef: "artifacts/tools/dist/tests/substituted-provider.js",
+      requires: ["durable-orchestration"],
+      execute: async (input) => {
+        invocations += 1;
+        return input;
+      }
+    }),
+    resolveEvaluator: () => ({
+      evaluatorId: "reference-evidence-evaluator.v1",
+      evidenceContractId: "reference-evidence.v1",
+      conditionIds: ["reference-value-observed"],
+      evaluateCondition: (conditionId) => ({ conditionId, disposition: "SATISFIED" })
+    })
+  };
+  const { orchestrator, executions } = await executionHarness(bundle, registry);
+  await orchestrator.submit(request(bundle.bundleDigest, "provider-mismatch"));
+  const result = await orchestrator.processNext();
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCode, "provider-binding-mismatch");
+  assert.equal(invocations, 0);
+  assert.equal(executions.events("provider-mismatch").some((event) => event.providerId), false);
+});
+
+test("missing or mismatched observation authority prevents dispatch", async () => {
+  const { compileCapabilityBundle, InMemoryProviderRegistry } = await platform();
+  const missingBundle = compileCapabilityBundle(bundleInput(`sha256:${"d".repeat(64)}`, {
+    observationBindings: { bindingType: "observation-bindings.v1", bindings: [] }
+  }));
+  const missingRegistry = new InMemoryProviderRegistry();
+  let invocations = 0;
+  registeredReferenceProvider(missingRegistry, async (input) => {
+    invocations += 1;
+    return input;
+  });
+  registeredReferenceEvaluator(missingRegistry);
+  const missingHarness = await executionHarness(missingBundle, missingRegistry);
+  await missingHarness.orchestrator.submit(request(missingBundle.bundleDigest, "missing-observation"));
+  const missing = await missingHarness.orchestrator.processNext();
+  assert.equal(missing.reasonCode, "observation-binding-incomplete");
+  assert.equal(invocations, 0);
+  assert.equal(missingHarness.executions.events("missing-observation").some((event) => event.providerId), false);
+
+  const validBundle = compileCapabilityBundle(bundleInput(`sha256:${"e".repeat(64)}`));
+  const mismatchedRegistry = {
+    resolveProvider: (providerId) => providerId === "node-reference-provider.v1" ? {
+      providerId,
+      responsibilityId: "perform-reference-work",
+      implementationRef: "artifacts/tools/dist/tests/reference-provider.js",
+      requires: ["durable-orchestration"],
+      execute: async (input) => input
+    } : null,
+    resolveEvaluator: () => ({
+      evaluatorId: "substituted-evaluator.v1",
+      evidenceContractId: "reference-evidence.v1",
+      conditionIds: ["reference-value-observed"],
+      evaluateCondition: (conditionId) => ({ conditionId, disposition: "SATISFIED" })
+    })
+  };
+  const mismatchedHarness = await executionHarness(validBundle, mismatchedRegistry);
+  await mismatchedHarness.orchestrator.submit(request(validBundle.bundleDigest, "evaluator-mismatch"));
+  const mismatched = await mismatchedHarness.orchestrator.processNext();
+  assert.equal(mismatched.reasonCode, "evaluator-binding-mismatch");
+  assert.equal(mismatchedHarness.executions.events("evaluator-mismatch").some((event) => event.evaluatorIds), false);
+});
+
+test("changing only observation bindings changes evaluation behavior and testimony", async () => {
+  const { compileCapabilityBundle, InMemoryProviderRegistry } = await platform();
+  const rejectingBindings = {
+    bindingType: "observation-bindings.v1",
+    bindings: [{
+      conditionId: "reference-value-observed",
+      evaluatorId: "rejecting-reference-evaluator.v1",
+      evidenceContractId: "reference-evidence.v1",
+      configurationRef: "policy/reject-reference.v1"
+    }]
+  };
+  const bundle = compileCapabilityBundle(bundleInput(`sha256:${"f".repeat(64)}`, {
+    observationBindings: rejectingBindings
+  }));
+  const registry = new InMemoryProviderRegistry();
+  registeredReferenceProvider(registry);
+  let configurationObserved = null;
+  registry.registerEvaluator({
+    evaluatorId: "rejecting-reference-evaluator.v1",
+    evidenceContractId: "reference-evidence.v1",
+    conditionIds: ["reference-value-observed"],
+    evaluateCondition: (conditionId, _evidence, configurationRef) => {
+      configurationObserved = configurationRef;
+      return { conditionId, disposition: "NOT_SATISFIED" };
+    }
+  });
+  const { orchestrator, executions } = await executionHarness(bundle, registry);
+  await orchestrator.submit(request(bundle.bundleDigest, "rejecting-observation"));
+  const result = await orchestrator.processNext();
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCode, "obligation-not-satisfied");
+  assert.equal(configurationObserved, "policy/reject-reference.v1");
+  assert.deepEqual(result.evaluatorIds, ["rejecting-reference-evaluator.v1"]);
+  assert.deepEqual(
+    executions.events("rejecting-observation").filter((event) => event.evaluatorIds).map((event) => event.evaluatorIds),
+    Array(4).fill(["rejecting-reference-evaluator.v1"])
+  );
+});
+
+test("repository commits state and ordered testimony under version and lease fencing", async () => {
+  const { InMemoryExecutionRepository } = await platform();
+  const repository = new InMemoryExecutionRepository();
+  const executionRequest = request(`sha256:${"9".repeat(64)}`, "atomic-transition");
+  const event = (kind, attempt, occurredAt) => ({
+    eventType: "sda-orchestration-event.v1",
+    executionId: executionRequest.executionId,
+    rootExecutionId: executionRequest.executionId,
+    tenantId: executionRequest.tenant.tenantId,
+    bundleDigest: executionRequest.bundleDigest,
+    scenarioId: executionRequest.scenarioId,
+    attempt,
+    kind,
+    occurredAt
+  });
+  const admitted = repository.admit(
+    executionRequest,
+    event("REQUEST_ADMITTED", 0, "2026-08-09T00:00:00.000Z")
+  ).record;
+  const claim = repository.claimNext({
+    claimedAt: "2026-08-09T00:00:01.000Z",
+    leaseExpiresAt: "2026-08-09T00:01:01.000Z"
+  });
+  assert.ok(claim);
+  const { version: _version, ...admittedState } = admitted;
+  const completed = repository.commit({
+    executionId: executionRequest.executionId,
+    expectedVersion: admitted.version,
+    committedAt: "2026-08-09T00:00:02.000Z",
+    fencingToken: claim.fencingToken,
+    releaseClaim: true,
+    next: { ...admittedState, status: "COMPLETED", attempt: 1 },
+    events: [
+      event("ATTEMPT_STARTED", 1, "2026-08-09T00:00:02.000Z"),
+      event("ATTEMPT_COMPLETED", 1, "2026-08-09T00:00:03.000Z")
+    ]
+  });
+  assert.equal(completed.version, 2);
+  assert.deepEqual(repository.events(executionRequest.executionId).map((item) => item.eventId), [
+    "atomic-transition.event-1",
+    "atomic-transition.event-2",
+    "atomic-transition.event-3"
+  ]);
+  assert.throws(() => repository.commit({
+    executionId: executionRequest.executionId,
+    expectedVersion: admitted.version,
+    committedAt: "2026-08-09T00:00:04.000Z",
+    fencingToken: claim.fencingToken,
+    next: admittedState,
+    events: [event("ATTEMPT_FAILED", 1, "2026-08-09T00:00:04.000Z")]
+  }), /version conflict/);
+  assert.equal(repository.get(executionRequest.executionId).status, "COMPLETED");
+  assert.equal(repository.events(executionRequest.executionId).length, 3);
+
+  const fencedRepository = new InMemoryExecutionRepository();
+  const fencedRequest = request(`sha256:${"8".repeat(64)}`, "fenced-transition");
+  const fencedEvent = {
+    ...event("REQUEST_ADMITTED", 0, "2026-08-09T00:00:00.000Z"),
+    executionId: fencedRequest.executionId,
+    rootExecutionId: fencedRequest.executionId,
+    bundleDigest: fencedRequest.bundleDigest
+  };
+  const fencedRecord = fencedRepository.admit(fencedRequest, fencedEvent).record;
+  const fencedClaim = fencedRepository.claimNext({
+    claimedAt: "2026-08-09T00:00:01.000Z",
+    leaseExpiresAt: "2026-08-09T00:00:02.000Z"
+  });
+  assert.ok(fencedClaim);
+  const { version: _fencedVersion, ...fencedState } = fencedRecord;
+  const fencedTransition = {
+    executionId: fencedRequest.executionId,
+    expectedVersion: fencedRecord.version,
+    next: { ...fencedState, status: "COMPLETED", attempt: 1 },
+    events: []
+  };
+  assert.throws(() => fencedRepository.commit({
+    ...fencedTransition,
+    committedAt: "2026-08-09T00:00:01.500Z",
+    fencingToken: "stale-fence"
+  }), /stale or missing fencing token/);
+  assert.throws(() => fencedRepository.commit({
+    ...fencedTransition,
+    committedAt: "2026-08-09T00:00:02.000Z",
+    fencingToken: fencedClaim.fencingToken
+  }), /claim lease has expired/);
+  assert.equal(fencedRepository.get(fencedRequest.executionId).version, 1);
+  const recoveredClaim = fencedRepository.claimNext({
+    claimedAt: "2026-08-09T00:00:03.000Z",
+    leaseExpiresAt: "2026-08-09T00:01:03.000Z"
+  });
+  assert.ok(recoveredClaim);
+  assert.notEqual(recoveredClaim.fencingToken, fencedClaim.fencingToken);
 });

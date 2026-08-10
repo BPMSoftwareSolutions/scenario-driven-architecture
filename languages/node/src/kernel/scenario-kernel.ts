@@ -5,6 +5,7 @@ import type {
   SemanticExecutor,
   DispositionResolver,
   ExecutionObserver,
+  ExecutionClock,
   ExecutionObservationStatus
 } from "../execution/index.js";
 import { ContractAdmissionException } from "../execution/index.js";
@@ -55,7 +56,8 @@ export class ScenarioKernel {
     private readonly authorityResolver: ExecutionAuthorityResolver,
     private readonly executor: SemanticExecutor,
     private readonly dispositions: DispositionResolver,
-    private readonly observer: ExecutionObserver
+    private readonly observer: ExecutionObserver,
+    private readonly clock: ExecutionClock
   ) {}
 
   async execute(scenario: Scenario, options: ExecuteOptions): Promise<ScenarioExecution> {
@@ -71,7 +73,7 @@ export class ScenarioKernel {
         stepId,
         sequence,
         status,
-        observedAt: new Date().toISOString()
+        observedAt: this.clock.now()
       });
     };
 

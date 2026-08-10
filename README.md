@@ -38,7 +38,6 @@ The canonical authority for scenario-driven execution semantics lives in the **k
 - **languages/** - Language-specific implementations (C#, Node, Python, Java, Go)
 - **conformance/** - Shared conformance test corpus and validation
 - **capabilities/** - Scenario application domain definitions (independent of runtime)
-- **projections/** - Generated artifacts per language
 - **governance/** - Workspace governance rules and policies
 - **tools/** - Validation, conformance, and governance tooling
 - **artifacts/** - Reports and generated outputs

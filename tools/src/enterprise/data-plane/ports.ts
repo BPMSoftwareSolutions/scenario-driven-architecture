@@ -1,6 +1,14 @@
 import type { CapabilityBundle } from "../control-plane/capability-bundle.js";
-import type { ObligationEvaluator, ResponsibilityProvider } from "../../ports/capability-ports.js";
-import type { ExecutionRecord, ExecutionRequest, OrchestrationEvent, SubmissionResult } from "./model.js";
+import type { ConditionEvidence } from "../../model/semantic-model.js";
+import type { ResponsibilityProvider } from "../../ports/capability-ports.js";
+import type {
+  ClaimedExecution,
+  ExecutionRecord,
+  ExecutionRequest,
+  OrchestrationEvent,
+  OrchestrationEventInput,
+  SubmissionResult
+} from "./model.js";
 
 export interface CapabilityBundleRegistry {
   resolve(bundleDigest: string): CapabilityBundle | null;
@@ -15,16 +23,37 @@ export interface InvocationPolicyPort {
 }
 
 export interface ExecutionRepository {
-  admit(request: ExecutionRequest, admittedEvent: OrchestrationEvent): SubmissionResult;
-  deny(request: ExecutionRequest, deniedEvent: OrchestrationEvent, reasonCode: string): ExecutionRecord;
-  appendEvent(event: OrchestrationEvent): void;
-  claimNext(): ExecutionRecord | null;
-  save(record: ExecutionRecord): void;
+  admit(request: ExecutionRequest, admittedEvent: OrchestrationEventInput): SubmissionResult;
+  deny(request: ExecutionRequest, deniedEvent: OrchestrationEventInput, reasonCode: string): ExecutionRecord;
+  appendTestimony(executionId: string, event: OrchestrationEventInput): void;
+  claimNext(options: { readonly claimedAt: string; readonly leaseExpiresAt: string }): ClaimedExecution | null;
+  commit(options: {
+    readonly executionId: string;
+    readonly expectedVersion: number;
+    readonly committedAt: string;
+    readonly fencingToken: string;
+    readonly next: Omit<ExecutionRecord, "version">;
+    readonly events: readonly OrchestrationEventInput[];
+    readonly releaseClaim?: boolean;
+  }): ExecutionRecord;
   get(executionId: string): ExecutionRecord | null;
   events(executionId: string): readonly OrchestrationEvent[];
 }
 
+export interface EnterpriseResponsibilityProvider extends ResponsibilityProvider<unknown, unknown> {
+  readonly providerId: string;
+  readonly implementationRef: string;
+  readonly requires: readonly string[];
+}
+
+export interface EnterpriseObservationEvaluator {
+  readonly evaluatorId: string;
+  readonly evidenceContractId: string;
+  readonly conditionIds: readonly string[];
+  evaluateCondition(conditionId: string, evidence: unknown, configurationRef?: string): ConditionEvidence;
+}
+
 export interface EnterpriseProviderRegistry {
-  resolveProvider(responsibilityId: string): ResponsibilityProvider<unknown, unknown> | null;
-  resolveObligation(obligationId: string): ObligationEvaluator<unknown> | null;
+  resolveProvider(providerId: string): EnterpriseResponsibilityProvider | null;
+  resolveEvaluator(evaluatorId: string): EnterpriseObservationEvaluator | null;
 }

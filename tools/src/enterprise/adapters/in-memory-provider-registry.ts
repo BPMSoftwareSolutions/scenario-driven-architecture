@@ -1,23 +1,26 @@
-import type { ObligationEvaluator, ResponsibilityProvider } from "../../ports/capability-ports.js";
-import type { EnterpriseProviderRegistry } from "../data-plane/ports.js";
+import type {
+  EnterpriseObservationEvaluator,
+  EnterpriseProviderRegistry,
+  EnterpriseResponsibilityProvider
+} from "../data-plane/ports.js";
 
 export class InMemoryProviderRegistry implements EnterpriseProviderRegistry {
-  private readonly providers = new Map<string, ResponsibilityProvider<unknown, unknown>>();
-  private readonly obligations = new Map<string, ObligationEvaluator<unknown>>();
+  private readonly providers = new Map<string, EnterpriseResponsibilityProvider>();
+  private readonly evaluators = new Map<string, EnterpriseObservationEvaluator>();
 
-  registerProvider(provider: ResponsibilityProvider<unknown, unknown>): void {
-    this.providers.set(provider.responsibilityId, provider);
+  registerProvider(provider: EnterpriseResponsibilityProvider): void {
+    this.providers.set(provider.providerId, provider);
   }
 
-  registerObligation(evaluator: ObligationEvaluator<unknown>): void {
-    this.obligations.set(evaluator.obligationId, evaluator);
+  registerEvaluator(evaluator: EnterpriseObservationEvaluator): void {
+    this.evaluators.set(evaluator.evaluatorId, evaluator);
   }
 
-  resolveProvider(responsibilityId: string): ResponsibilityProvider<unknown, unknown> | null {
-    return this.providers.get(responsibilityId) ?? null;
+  resolveProvider(providerId: string): EnterpriseResponsibilityProvider | null {
+    return this.providers.get(providerId) ?? null;
   }
 
-  resolveObligation(obligationId: string): ObligationEvaluator<unknown> | null {
-    return this.obligations.get(obligationId) ?? null;
+  resolveEvaluator(evaluatorId: string): EnterpriseObservationEvaluator | null {
+    return this.evaluators.get(evaluatorId) ?? null;
   }
 }

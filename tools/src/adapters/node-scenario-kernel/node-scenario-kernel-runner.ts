@@ -48,7 +48,8 @@ interface NodeKernelModule {
     authorityResolver: { resolve(event: KernelScenarioV1["event"], signal?: AbortSignal): Promise<unknown> },
     executor: { execute(authority: unknown, input: unknown, signal?: AbortSignal): Promise<unknown> },
     dispositions: { resolve(scenario: KernelScenarioV1, outcome: unknown): "completed" | "terminated" },
-    observer: ExecutionObservationPort
+    observer: ExecutionObservationPort,
+    clock: { now(): string }
   ) => NodeKernelInstance;
 }
 
@@ -75,7 +76,10 @@ function toKernelScenario(scenario: ScenarioV2): KernelScenarioV1 {
 }
 
 export class NodeScenarioKernelRunner implements AtomicScenarioRunner {
-  constructor(private readonly repositoryRoot: string) {}
+  constructor(
+    private readonly repositoryRoot: string,
+    private readonly clock: { now(): string } = { now: () => new Date().toISOString() }
+  ) {}
 
   async run<TInput, TEvidence>(options: {
     readonly scenario: ScenarioV2;
@@ -118,7 +122,8 @@ export class NodeScenarioKernelRunner implements AtomicScenarioRunner {
         execute: async (_resolved, input, signal) => options.provider.execute(input as TInput, signal)
       },
       { resolve: (scenario) => scenario.outcome.terminal ? "terminated" : "completed" },
-      options.observer
+      options.observer,
+      this.clock
     );
     const execution = await kernel.execute(toKernelScenario(options.scenario), {
       executionId: options.executionId,
