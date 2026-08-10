@@ -1,7 +1,6 @@
 <Window x:Class="ScenarioKernelWpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="clr-namespace:ScenarioKernelWpf"
         Title="Scenario Kernel WPF Shell"
         Width="1000"
         Height="700"
@@ -9,6 +8,7 @@
         Foreground="#F9FAFB">
     <Grid Margin="32">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -19,10 +19,19 @@
             <TextBlock Text="{Binding Status}" Margin="0,12,0,0" Foreground="#FBBF24" />
         </StackPanel>
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,24,0,24">
-            <Button Content="Load live observations" Width="180" Height="40" Margin="0,0,16,0" Click="LoadLiveObservationsClick" />
-            <Button Content="Run consumer" Width="120" Height="40" Click="RunConsumerClick" />
+            <Button Content="Load live observations" Width="180" Height="40" Margin="0,0,16,0" Command="{Binding LoadLiveObservationsCommand}" />
+            <Button Content="Run projected consumer" Width="180" Height="40" Command="{Binding RunProjectedConsumerCommand}" />
         </StackPanel>
-        <Border Grid.Row="2" Background="#1F2937" CornerRadius="16" Padding="24">
+        <StackPanel Grid.Row="2" Margin="0,0,0,24">
+            <TextBlock Text="Observation source" Foreground="#CBD5E1" Margin="0,0,0,8" />
+            <TextBox Text="{Binding ObservationSourceUri, UpdateSourceTrigger=PropertyChanged}"
+                     Height="36"
+                     Padding="12,6"
+                     Background="#0F172A"
+                     Foreground="#F9FAFB"
+                     BorderBrush="#334155" />
+        </StackPanel>
+        <Border Grid.Row="3" Background="#1F2937" CornerRadius="16" Padding="24">
             <DockPanel>
                 <TextBlock Text="Execution result" FontSize="18" FontWeight="SemiBold" />
                 <ListBox ItemsSource="{Binding Observations}" Margin="0,12,0,0" Background="#111827" Foreground="#F9FAFB" BorderThickness="0" />

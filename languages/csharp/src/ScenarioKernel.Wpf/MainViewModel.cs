@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows.Input;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
@@ -14,6 +15,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly NestedCapabilityExecutor _nestedCapabilityExecutor;
 
     public ObservableCollection<string> Observations { get; } = new();
+    public ICommand LoadLiveObservationsCommand { get; }
+    public ICommand RunProjectedConsumerCommand { get; }
+    private string _observationSourceUri = "https://localhost/observations";
+    public string ObservationSourceUri
+    {
+        get => _observationSourceUri;
+        set
+        {
+            if (_observationSourceUri == value) return;
+            _observationSourceUri = value;
+            OnPropertyChanged();
+        }
+    }
+
     private string _status = "Ready";
     public string Status
     {
@@ -33,11 +48,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _client = ProjectedConsumerClient.CreateDefault();
         _observationSourceClient = new ObservationSourceClient(new HttpClient());
         _nestedCapabilityExecutor = new NestedCapabilityExecutor(_client);
+        LoadLiveObservationsCommand = new AsyncRelayCommand(LoadLiveObservationsAsync);
+        RunProjectedConsumerCommand = new AsyncRelayCommand(RunDefaultScenarioAsync);
     }
 
-    public async Task LoadLiveObservationsAsync(Uri source, CancellationToken cancellationToken = default)
+    public async Task LoadLiveObservationsAsync(CancellationToken cancellationToken = default)
     {
         Status = "Loading live observations";
+        if (!Uri.TryCreate(ObservationSourceUri, UriKind.Absolute, out var source))
+        {
+            Status = "Observation source URI is invalid";
+            return;
+        }
+
         var value = await _observationSourceClient.ReadAsync(source, cancellationToken);
         Observations.Clear();
         if (value is JsonArray array)
