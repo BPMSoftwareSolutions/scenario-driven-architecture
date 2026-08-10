@@ -398,6 +398,7 @@ capabilities/
   sda-tooling/
     workspace-governance/
     kernel-implementation-admission/
+    conformance-evidence-publication/
     structural-model-projection/
     execution-vector-projection/
     consumer-capability-compilation/
@@ -426,14 +427,19 @@ tools/
             evidence.ts
             obligation.ts
             provider.ts
+    conformance/                # coherent evidence, proof mechanics, report construction
     projection/
-      schema-ir/
+      ir/
       providers/
         csharp/
         go/
         java/
         node/
         python/
+    consumer-projection/        # source graph, target planning, assurance observers
+  tests/
+    conformance/                 # executable specification after direct cutover
+    consumer-projection/         # executable specification after direct cutover
   tsconfig.json
 
 artifacts/
@@ -568,13 +574,202 @@ Scenario: Reproduce a projection deterministically
   When the target projection is generated twice
   Then both projection plans contain the same paths, bytes, and digests
 
-Scenario: Preserve observable behavior while migrating a responsibility
-  Given identical admitted input and legacy and candidate provider bindings
-  When both providers exercise the same responsibility
-  Then every declared observable has an explicit parity disposition
+Scenario: Replace a tooling implementation directly
+  Given an existing behavioral gate and a typed replacement
+  When supported entrypoints use the replacement and the gate passes
+  Then every superseded implementation file is deleted in the same change
 ```
 
-Their promised experiences are respectively: projection can be run fearlessly, generated output can be trusted as reproducible, and implementation structure can improve without silently changing consumer behavior.
+Their promised experiences are respectively: projection can be run fearlessly, generated output can be trusted as reproducible, and implementation structure can improve without carrying a parallel legacy architecture.
+
+## Conformance tooling file-body transformation
+
+The `tools/conformance` refactor is also a body-system replacement, not a file-extension exercise. Today, admission and reporting are assembled from evaluators that frequently reopen repository files or process-global observation artifacts:
+
+```text
+CURRENT: tools/conformance/evaluates-admission.js
+
+language binding discovery ------------------------------+
+workspace/specification/schema/shape evaluators ---------+
+execution/authority/behavior/closure evaluators ----------+--> admission object
+implementation-origin adapter ----------------------------+        |
+                                                                    v
+observes-*.js -> spawn toolchains -> write global JSON       generate-conformance-report.js
+                                                                    |
+                                                                    +--> console + report file
+
+Common body problems:
+
+  SourceFacts are reopened inside evaluators
+  observation freshness depends on a global file
+  target commands and stdout parsers live in observers
+  admission composition owns repository knowledge
+  report construction, persistence, CLI, and exit behavior share a file
+```
+
+The target body assigns each responsibility once and passes one coherent evidence set through admission and publication:
+
+```text
+TARGET: admitted facts + scenario providers + explicit evidence
+
+capabilities/sda-tooling/
+|-- workspace-governance/
+|-- kernel-implementation-admission/
+`-- conformance-evidence-publication/
+          |
+          v
+tools/src/capabilities/
+|-- workspace-governance/
+|   |-- discover-language-bindings/
+|   |-- determine-active-language-obligations/
+|   |-- verify-governed-placement/
+|   `-- admit-language-declaration/
+|-- kernel-implementation-admission/
+|   |-- admit-kernel-specification/
+|   |-- admit-schema-family/
+|   |-- admit-execution-vector/
+|   |-- determine-shape-conformance/
+|   |-- determine-execution-conformance/
+|   |-- determine-authority-conformance/
+|   |-- determine-behavioral-conformance/
+|   |-- determine-execution-closure/
+|   `-- decide-implementation-admission/
+`-- conformance-evidence-publication/
+    |-- observe-language-behavior/
+    |-- publish-implementation-evidence/
+    `-- derive-cross-language-equivalence/
+          |
+          v
+tools/src/conformance/
+|-- model/
+|   |-- conformance-evidence-set.ts
+|   |-- implementation-admission.ts
+|   `-- toolchain-observation.ts
+|-- proof/
+|   |-- execution-closure-mechanics.ts
+|   `-- evidence-freshness.ts
+`-- publication/
+    `-- conformance-report-builder.ts
+          |
+          +--> tools/src/ports/conformance/
+          |    |-- conformance-authority-repository.ts
+          |    |-- schema-admission.ts
+          |    |-- language-toolchain.ts
+          |    `-- conformance-evidence-store.ts
+          |
+          +--> tools/src/adapters/conformance/
+          |    |-- node-conformance-authority-repository.ts
+          |    |-- ajv-schema-admission.ts
+          |    |-- <language>-toolchain.ts
+          |    `-- node-conformance-evidence-store.ts
+          |
+          `--> tools/src/interfaces/conformance/
+               |-- observe.ts
+               |-- admit.ts
+               |-- report.ts
+               `-- run-reference-gate.ts
+
+tools/tests/conformance/          [existing behavioral tests, moved as needed]
+```
+
+Runtime composition is linear and explicit:
+
+```text
+Authority/implementation/environment SourceFacts
+                       |
+                       v
+            bounded scenario providers
+                       |
+                       v
+             admitted scenario evidence
+                       |
+                       v
+             ConformanceEvidenceSet
+                       |
+                       v
+       decide-implementation-admission
+                       |
+                       v
+            ImplementationAdmission
+                       |
+                       v
+       conformance-report-builder -> evidence store
+```
+
+Every current production file has a target owner:
+
+```text
+tools/conformance/discovers-language-bindings.js
+  --> workspace-governance/discover-language-bindings
+      + NodeLanguageBindingRepository
+
+tools/conformance/evaluates-language-obligations.js
+  --> workspace-governance/determine-active-language-obligations
+
+tools/conformance/evaluates-workspace-placement.js
+  --> workspace-governance/verify-governed-placement
+
+tools/conformance/evaluates-language-declaration.js
+  --> workspace-governance/admit-language-declaration
+
+tools/conformance/evaluates-specification-conformance.js
+  --> kernel-implementation-admission/admit-kernel-specification
+
+tools/conformance/evaluates-canonical-authority.js
+  --> kernel-implementation-admission/admit-schema-family
+      + kernel-implementation-admission/admit-execution-vector
+
+tools/conformance/evaluates-shape-conformance.js
+  --> kernel-implementation-admission/determine-shape-conformance
+
+tools/conformance/evaluates-execution-conformance.js
+  --> kernel-implementation-admission/determine-execution-conformance
+
+tools/conformance/evaluates-authority-conformance.js
+tools/conformance/inspects-authority-source.js
+  --> kernel-implementation-admission/determine-authority-conformance
+      + conformance authority repository/source-inspection adapter
+
+tools/conformance/observes-behavioral-conformance.js
+tools/conformance/evaluates-behavioral-conformance.js
+  --> conformance-evidence-publication/observe-language-behavior
+      + LanguageToolchain adapters
+      + kernel-implementation-admission/determine-behavioral-conformance
+
+tools/conformance/observes-execution-closure.js
+tools/conformance/validates-execution-closure.js
+tools/conformance/evaluates-execution-closure.js
+  --> LanguageToolchain adapters
+      + conformance/proof/execution-closure-mechanics.ts
+      + kernel-implementation-admission/determine-execution-closure
+
+tools/conformance/evaluates-admission.js
+  --> kernel-implementation-admission/decide-implementation-admission
+
+tools/conformance/evaluates-cross-language-conformance.js
+  --> conformance-evidence-publication/derive-cross-language-equivalence
+
+tools/conformance/computes-admission-input-digest.js
+  --> SourceFact digests + deterministic canonical JSON/hash primitives
+      + conformance/proof/evidence-freshness.ts
+
+tools/conformance/validates-schema-instance.js
+  --> SchemaAdmission port + AJV adapter
+
+tools/conformance/generate-conformance-report.js
+  --> conformance-evidence-publication/publish-implementation-evidence
+      + conformance-report-builder.ts + evidence store + report interface
+
+tools/conformance/asserts-pinned-reference-observability.js
+tools/conformance/runs-all-tests.js
+  --> compiled reference-gate interfaces invoked by package.json and CI
+
+tools/conformance/tests/**/*.test.js
+tools/conformance/tests-execution-closure/**/*.test.js
+  --> tools/tests/conformance/ with imports pointed at compiled TypeScript
+```
+
+No evaluator may read an observation artifact or repository path that was not admitted as a `SourceFact`. No observer may decide admission, and no report interface may recompute evidence. Tests may move mechanically to leave the old directory, but their behavioral assertions are retained rather than rewritten. When the targeted conformance suites and `npm run test:all` pass through the TypeScript entrypoints, delete the corresponding JavaScript files immediately. Phase 4 ends with no `tools/conformance/` directory.
 
 ## Projection-specific redesign
 
@@ -920,6 +1115,211 @@ Replace the single `projectConsumerCapability` body with explicit scenarios and 
 
 Authority loading should produce one immutable `ConsumerWorkspaceFacts` input. Downstream scenarios must not reopen global files or rediscover repository paths.
 
+### Consumer-projection tooling file-body transformation
+
+The current `projects-consumer-capability.js` body is the central coupling point:
+
+```text
+CURRENT: tools/consumer-projection/projects-consumer-capability.js
+
++------------------------------------------------------------------+
+| CLI arguments, console output, process exit                       |
++------------------------------------------------------------------+
+| workspace paths, JSON reads, schema validation, authority loading |
++------------------------------------------------------------------+
+| Gherkin scenario projection + semantic transition composition     |
++------------------------------------------------------------------+
+| mechanic discovery and platform-provider resolution               |
++------------------------------------------------------------------+
+| Node/C#/Python rendering + queries + expected telemetry           |
++------------------------------------------------------------------+
+| sterility checks + origin observation                             |
++------------------------------------------------------------------+
+| staging, cleanup, manifest construction, publication              |
++------------------------------------------------------------------+
+
+Sibling observes-*.js files reopen the projection, spawn runtimes,
+interpret results, write evidence, print status, and set exit codes.
+```
+
+The target body separates consumer compilation from consumer assurance while reusing projection publication and toolchain boundaries:
+
+```text
+TARGET: ConsumerWorkspaceFacts -> ProjectionPlan -> Evidence -> Publish
+
+capabilities/sda-tooling/
+|-- consumer-capability-compilation/
+`-- consumer-assurance/
+          |
+          v
+tools/src/capabilities/
+|-- consumer-capability-compilation/
+|   |-- admit-consumer-source-facts/
+|   |-- compose-canonical-scenario-graph/
+|   |-- resolve-platform-responsibilities/
+|   |-- construct-consumer-projection-plan/
+|   |-- prove-projected-sterility-before-publication/
+|   `-- publish-projected-capability/
+`-- consumer-assurance/
+    |-- determine-platform-mechanic-conformance/
+    |-- prove-mechanical-sterility/
+    |-- prove-domain-isolation/
+    |-- prove-cross-target-projection-equivalence/
+    |-- prove-query-closure/
+    `-- prove-experience-closure/
+          |
+          v
+tools/src/consumer-projection/
+|-- model/
+|   |-- consumer-workspace-facts.ts
+|   |-- canonical-consumer-capability.ts
+|   |-- platform-responsibility-resolution.ts
+|   `-- consumer-projection-plan.ts
+|-- authority/
+|   |-- gherkin-scenario-graph-builder.ts
+|   |-- semantic-transition-graph-builder.ts
+|   `-- consumer-capability-composer.ts
+|-- providers/
+|   |-- common/
+|   |   |-- consumer-query-projector.ts
+|   |   `-- expected-telemetry-projector.ts
+|   |-- node/consumer-application-provider.ts
+|   |-- csharp/consumer-application-provider.ts
+|   `-- python/consumer-application-provider.ts
+|-- proof/
+|   |-- mechanic-conformance-observer.ts
+|   |-- projection-equivalence-observer.ts
+|   |-- query-closure-observer.ts
+|   |-- experience-closure-observer.ts
+|   |-- mechanical-sterility-evaluator.ts
+|   `-- domain-isolation-evaluator.ts
+`-- application/
+    `-- consumer-capability-compiler.ts
+          |
+          +--> tools/src/ports/consumer-projection/
+          |    |-- consumer-workspace-repository.ts
+          |    |-- gherkin-parser.ts
+          |    |-- platform-capability-repository.ts
+          |    `-- consumer-projection-artifact-store.ts
+          |
+          +--> tools/src/adapters/consumer-projection/
+          |    |-- node-consumer-workspace-repository.ts
+          |    |-- annotated-gherkin-parser.ts
+          |    |-- node-platform-capability-repository.ts
+          |    `-- node-consumer-projection-artifact-store.ts
+          |
+          +--> existing projection TargetToolchain ports
+          +--> existing transactional projection materializer
+          |
+          `--> tools/src/interfaces/consumer-projection/
+               |-- project.ts
+               `-- assure.ts
+
+tools/tests/consumer-projection/   [existing behavioral tests, moved as needed]
+```
+
+The file-body execution path becomes:
+
+```text
+workspace path supplied at interface
+              |
+              v
+ConsumerWorkspaceRepository -> ConsumerWorkspaceFacts
+              |
+              v
+admit sources -> compose graph -> resolve responsibilities
+              |
+              v
+target application providers -> ConsumerProjectionPlan
+              |
+              v
+sterility proof -> isolated stage -> TargetToolchain/observers
+              |
+              v
+admitted assurance evidence
+              |
+              v
+transactional materializer -> requested targets + manifest
+```
+
+Every current production file has a target owner:
+
+```text
+tools/consumer-projection/parses-annotated-gherkin.js
+tools/consumer-projection/projects-scenarios-from-gherkin.js
+  --> GherkinParser port/adapter
+      + authority/gherkin-scenario-graph-builder.ts
+      + admit-consumer-source-facts/compose-canonical-scenario-graph
+
+tools/consumer-projection/projects-transitions-from-semantic-graph.js
+tools/consumer-projection/composes-capability.js
+  --> authority/semantic-transition-graph-builder.ts
+      + authority/consumer-capability-composer.ts
+      + compose-canonical-scenario-graph
+
+tools/consumer-projection/resolves-platform-mechanics.js
+tools/consumer-projection/observes-language-mechanic-profiles.js
+  --> resolve-platform-responsibilities
+      + determine-platform-mechanic-conformance
+      + platform capability repository
+
+tools/consumer-projection/projects-consumer-query.js
+tools/consumer-projection/projects-expected-telemetry.js
+  --> providers/common/consumer-query-projector.ts
+      + providers/common/expected-telemetry-projector.ts
+
+tools/consumer-projection/projects-node-consumer-application.js
+  --> providers/node/consumer-application-provider.ts
+
+tools/consumer-projection/projects-csharp-consumer-application.js
+  --> providers/csharp/consumer-application-provider.ts
+
+tools/consumer-projection/projects-python-consumer-application.js
+  --> providers/python/consumer-application-provider.ts
+
+tools/consumer-projection/projects-consumer-capability.js
+  --> six consumer-capability-compilation scenarios
+      + application/consumer-capability-compiler.ts
+      + workspace/artifact adapters
+      + transactional projection materializer
+      + project interface
+
+tools/consumer-projection/validates-projected-mechanical-sterility.js
+  --> prove-projected-sterility-before-publication
+      + prove-mechanical-sterility
+      + proof/mechanical-sterility-evaluator.ts
+
+tools/consumer-projection/validates-no-domain-leakage.js
+  --> consumer-assurance/prove-domain-isolation
+      + proof/domain-isolation-evaluator.ts
+
+tools/consumer-projection/observes-consumer-platform-conformance.js
+  --> determine-platform-mechanic-conformance
+      + TargetToolchain adapters
+
+tools/consumer-projection/observes-consumer-projection-equivalence.js
+  --> prove-cross-target-projection-equivalence
+      + proof/projection-equivalence-observer.ts
+
+tools/consumer-projection/observes-consumer-query-catalog.js
+  --> prove-query-closure
+      + proof/query-closure-observer.ts
+
+tools/consumer-projection/observes-consumer-experience-closure.js
+  --> prove-experience-closure
+      + proof/experience-closure-observer.ts
+
+tools/consumer-projection/computes-consumer-platform-input-digest.js
+  --> ConsumerWorkspaceFacts digests
+      + existing canonical JSON/hash primitives
+      + explicit evidence-freshness evaluator
+
+tools/consumer-projection/tests/**/*.test.js
+  --> tools/tests/consumer-projection/ with imports pointed at compiled TypeScript
+```
+
+Target providers return plan entries only; they do not read the workspace, invoke runtimes, or publish files. Assurance observers consume the proven staged plan and explicit toolchain evidence; they do not silently regenerate it. The existing consumer-projection tests remain the executable specification and may be moved mechanically without comment cleanup. When those tests and `npm run test:all` pass through the new interfaces, delete the corresponding JavaScript files immediately. Phase 6 ends with no `tools/consumer-projection/` directory.
+
 ### Gherkin profile evolution
 
 Keep SDA's bounded scenario semantics even if the parser becomes standards-complete:
@@ -1039,7 +1439,7 @@ Exit criteria:
 
 ### Phase 4 — Migrate conformance and evidence publication
 
-Move the remaining conformance scenarios in dependency order:
+Deliver the conformance scenario providers, `ConformanceEvidenceSet`, toolchain and authority ports/adapters, report builder, evidence store, and compiled interfaces described in the conformance file-body map. Move the remaining scenarios in dependency order:
 
 1. Workspace Governance and language discovery.
 2. Canonical specification/schema/execution-vector admission.
@@ -1048,14 +1448,16 @@ Move the remaining conformance scenarios in dependency order:
 5. Admission decision.
 6. Report and cross-language evidence publication.
 
-Replace global observation-file reads with explicit observation facts. Artifact publication becomes an output adapter after scenario closure, not an implicit prerequisite discovered by an evaluator.
+For each bounded group, point the existing targeted tests and package scripts directly at the compiled TypeScript interfaces, make them green, and delete the replaced JavaScript files in the same change. Replace global observation-file reads with explicit observation facts. Artifact publication becomes an output adapter after scenario closure, not an implicit prerequisite discovered by an evaluator.
 
 Exit criteria:
 
 - every admission row points to a scenario obligation and evidence reference;
 - report generation consumes one coherent `ConformanceEvidenceSet` input;
 - timestamps and environment metadata are injected, not read globally;
-- every replaced conformance script is deleted after its existing tests pass through the TypeScript implementation.
+- `test:kernel`, the targeted conformance scripts, report generation, execution-closure proof, and `test:all` invoke compiled TypeScript interfaces directly;
+- existing behavioral assertions live under `tools/tests/conformance/` without a parallel legacy test suite;
+- `tools/conformance/` no longer exists: every production and test file has been replaced or mechanically moved and its superseded path deleted.
 
 ### Phase 5 — Refactor structural and execution projection
 
@@ -1086,15 +1488,20 @@ Exit criteria:
 
 ### Phase 6 — Refactor consumer compilation and assurance
 
-Move the consumer compiler through the seven scenarios described above. Add the richer Gherkin profile only after current generic capability parity is green.
+Deliver `ConsumerWorkspaceFacts`, the canonical consumer capability model, platform-responsibility resolution, target application providers, assurance observers/evaluators, compiler application service, ports/adapters, and direct interfaces described in the consumer-projection file-body map. Move the compiler through the six Consumer Capability Compilation scenarios and the proof surface through the six Consumer Assurance scenarios.
+
+Point `project:consumer-capability`, `test:consumer-projection`, and their programmatic imports directly at the compiled TypeScript interfaces. Keep the current Gherkin behavior unchanged during this replacement; consider the richer official-parser profile only after the existing consumer gate is green and `tools/consumer-projection/` has been deleted.
 
 Exit criteria:
 
 - compilation is a pure `ConsumerWorkspaceFacts -> ProjectionPlan` operation before publication;
-- Node, C#, and Python projections are behaviorally equivalent to the current compiler;
+- the existing Node, C#, and Python projection assertions pass through the replacement providers;
 - partial target runs preserve untargeted targets;
 - scenario obligation and experience closure are proven per fixture, not inferred from successful JSON production;
-- consumer assurance reports reference capability, scenario, obligation, condition, evidence, and provider identities.
+- consumer assurance reports reference capability, scenario, obligation, condition, evidence, and provider identities;
+- target providers only construct plan entries; filesystem access, runtime invocation, and publication occur behind ports/adapters;
+- existing behavioral assertions live under `tools/tests/consumer-projection/` without a parallel legacy test suite;
+- `tools/consumer-projection/` no longer exists: every production and test file has been replaced or mechanically moved and its superseded path deleted.
 
 ### Phase 7 — Enforce the final structure
 
@@ -1178,6 +1585,7 @@ The tooling refactor is complete when:
 - capability code is isolated from Node infrastructure by tested ports;
 - the Node Scenario Kernel executes the atomic tooling scenarios and the Tool Capability Host conforms to `TCH001` through `TCH008`;
 - all supported commands and imports point directly to TypeScript implementations; superseded JavaScript entrypoints and implementation directories are absent;
+- `tools/conformance/`, `tools/projection/`, and `tools/consumer-projection/` are absent; their retained tests live outside the deleted implementation trees and exercise compiled TypeScript directly;
 - every current suite is green in the pinned reference environment with no required skips;
 - successful and failed runs leave the worktree and previously admitted artifacts in a deterministic, intentional state;
 - generated structures, execution vectors, and consumer projections are reproducible across all advertised targets;
