@@ -15,7 +15,8 @@
     },
     {
       "capabilityId": "conformance-evidence-publication",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "conformance-evidence-publication/capability.json",
       "promisedExperience": "Release consumers receive current, attributable, coherent conformance evidence."
     },
     {

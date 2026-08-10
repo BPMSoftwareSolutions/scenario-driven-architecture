@@ -4,9 +4,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { runJavaConformance } = require("../conformance/observes-behavioral-conformance");
+const { runJavaConformance } = require("../../artifacts/tools/dist/adapters/conformance/language-toolchains.cjs");
 const { consumerPlatformInputDigest } = require("./computes-consumer-platform-input-digest");
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const OBSERVATION_PATH = path.join(REPO_ROOT, "artifacts", "conformance", "consumer-platform-observations.json");
 const CATALOG_PATH = path.join(

@@ -1,11 +1,11 @@
 "use strict";
 
 const path = require("node:path");
+const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { evaluateObligations } = require("../conformance/evaluates-language-obligations");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
@@ -40,15 +40,23 @@ function fact(sourceRef, value) {
   return { sourceRef, digest: `sha256:${"0".repeat(64)}`, observedAt: "2026-08-09T00:00:00.000Z", value };
 }
 
-test("TypeScript scenario evidence remains exactly compatible with the legacy obligation classification", async () => {
+test("TypeScript scenario classifies every repository binding from declared lifecycle intent", async () => {
   const { runLanguageObligationDetermination } = await modules();
-  const legacy = [...evaluateObligations()].sort(byLanguage);
+  const expected = fs.readdirSync(path.join(REPO_ROOT, "languages"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(REPO_ROOT, "languages", entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .filter((bindingPath) => fs.existsSync(bindingPath))
+    .map((bindingPath) => {
+      const binding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
+      return { language: binding.language, bindingPath, binding, status: binding.status, isActiveObligation: binding.status !== "DECLARED" };
+    })
+    .sort(byLanguage);
   const result = await runLanguageObligationDetermination({
     repositoryRoot: REPO_ROOT,
     executionId: "parity-language-obligation-determination"
   });
   const obligations = [...result.closure.evidence.obligations].sort(byLanguage);
-  assert.deepEqual(obligations, legacy);
+  assert.deepEqual(obligations, expected);
   assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
   assert.equal(result.closure.experienceDisposition, "REALIZED");
   assert.deepEqual(result.observations.map((item) => item.stepId), [

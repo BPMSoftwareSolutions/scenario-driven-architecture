@@ -1,4 +1,5 @@
 import type { SourceFact } from "../../../model/semantic-model.js";
+import { isNonEmptyString, isRecord, isSourceFact, isStringArray } from "../../../conformance/model/runtime-contracts.js";
 
 export type AuthorityAssertion = Readonly<Record<string, unknown>>;
 
@@ -34,20 +35,41 @@ export interface AuthorityConformanceEvidence {
 }
 
 export function isAuthorityConformanceInput(value: unknown): value is AuthorityConformanceInput {
-  if (!value || typeof value !== "object") return false;
-  const input = value as Partial<AuthorityConformanceInput>;
-  return typeof input.language === "string" &&
-    typeof input.manifestPath === "string" &&
-    (input.manifest === null || typeof input.manifest === "object") &&
-    typeof input.canonicalAuthority === "object";
+  const isValidation = (candidate: unknown): candidate is { readonly valid: boolean } =>
+    isRecord(candidate) && typeof candidate["valid"] === "boolean";
+  const isCanonical = (candidate: unknown): candidate is { readonly assertions: readonly AuthorityAssertion[] } =>
+    isRecord(candidate) && Array.isArray(candidate["assertions"]) && candidate["assertions"].every(isRecord);
+  if (!isRecord(value)) return false;
+  return isNonEmptyString(value["language"]) &&
+    isNonEmptyString(value["manifestPath"]) &&
+    (value["manifest"] === null || isSourceFact(value["manifest"], isRecord)) &&
+    (value["manifestValidation"] === null || isSourceFact(value["manifestValidation"], isValidation)) &&
+    isSourceFact(value["canonicalAuthority"], isCanonical) &&
+    (value["sourceInspection"] === null || isSourceFact(value["sourceInspection"], isAuthoritySourceInspection));
 }
 
 export function isAuthorityConformanceEvidence(value: unknown): value is AuthorityConformanceEvidence {
-  if (!value || typeof value !== "object") return false;
-  const evidence = value as Partial<AuthorityConformanceEvidence>;
-  return typeof evidence.language === "string" &&
-    typeof evidence.manifestPath === "string" &&
-    typeof evidence.manifestFound === "boolean" &&
-    typeof evidence.assertionCount === "number" &&
-    typeof evidence.conforming === "boolean";
+  if (!isRecord(value)) return false;
+  const assertionArray = (candidate: unknown): boolean => Array.isArray(candidate) && candidate.every(isRecord);
+  return isNonEmptyString(value["language"]) &&
+    isNonEmptyString(value["manifestPath"]) &&
+    typeof value["manifestFound"] === "boolean" &&
+    (value["manifestValid"] === undefined || typeof value["manifestValid"] === "boolean") &&
+    Number.isInteger(value["assertionCount"]) && Number(value["assertionCount"]) >= 0 &&
+    (value["canonicalAssertionCount"] === undefined || Number.isInteger(value["canonicalAssertionCount"])) &&
+    (value["assertionSetConforming"] === undefined || typeof value["assertionSetConforming"] === "boolean") &&
+    (value["missingAssertions"] === undefined || assertionArray(value["missingAssertions"])) &&
+    (value["unexpectedAssertions"] === undefined || assertionArray(value["unexpectedAssertions"])) &&
+    (value["sourceInspection"] === undefined || isAuthoritySourceInspection(value["sourceInspection"])) &&
+    typeof value["conforming"] === "boolean";
+}
+
+function isAuthoritySourceInspection(value: unknown): value is AuthoritySourceInspection {
+  return isRecord(value) &&
+    typeof value["conforming"] === "boolean" &&
+    isStringArray(value["sourceRefs"]) &&
+    (value["missingSourceRefs"] === undefined || isStringArray(value["missingSourceRefs"])) &&
+    Array.isArray(value["checks"]) && value["checks"].every((check) =>
+      isRecord(check) && isNonEmptyString(check["value"]) && typeof check["observed"] === "boolean") &&
+    (value["reason"] === undefined || typeof value["reason"] === "string");
 }

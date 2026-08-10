@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const RUNNER_PATH = path.join(
   REPO_ROOT,
@@ -78,6 +78,15 @@ const EXECUTION_PROJECTION_OBSERVER_PATH = path.join(
 const PROJECTION_PROMOTION_PATH = path.join(
   REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "projected-implementation-promotion", "promote-proven-projection.js"
 );
+const CONFORMANCE_OBSERVER_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "conformance", "observe.js"
+);
+const IMPLEMENTATION_ADMISSION_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "conformance", "admit.js"
+);
+const CONFORMANCE_REPORT_PATH = path.join(
+  REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "conformance", "report.js"
+);
 
 function usage() {
   return [
@@ -87,6 +96,9 @@ function usage() {
     "  sda language-obligation-determination",
     "  sda workspace-placement-verification",
     "  sda language-declaration-admission --language <csharp|go|java|node|python>",
+    "  sda observe-conformance [--mode <behavior|closure|all>]",
+    "  sda implementation-admission --language <csharp|go|java|node|python>",
+    "  sda conformance-report [--language <csharp|go|java|node|python>]",
     "  sda structural-model-projection --language <csharp|go|java|node|python>",
     "  sda execution-vector-projection --language <csharp|go|java|node|python>",
     "  sda observe-structural-projection",
@@ -161,6 +173,40 @@ async function main() {
     );
     const result = await runLanguageDeclarationAdmission({ repositoryRoot: REPO_ROOT, language });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "observe-conformance") {
+    ensureBuild(CONFORMANCE_OBSERVER_PATH);
+    const mode = argument("mode") || "all";
+    if (!["behavior", "closure", "all"].includes(mode)) {
+      throw new Error(`--mode must be behavior, closure, or all.\n\n${usage()}`);
+    }
+    const observer = await import(pathToFileURL(CONFORMANCE_OBSERVER_PATH).href);
+    const result = {};
+    if (mode === "behavior" || mode === "all") {
+      result.behavior = await observer.observeBehavioralConformance(REPO_ROOT);
+    }
+    if (mode === "closure" || mode === "all") {
+      result.executionClosure = await observer.observeExecutionClosure(REPO_ROOT);
+    }
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "implementation-admission") {
+    const language = argument("language");
+    if (!language) throw new Error(`--language is required.\n\n${usage()}`);
+    ensureBuild(IMPLEMENTATION_ADMISSION_PATH);
+    const { admitKernelImplementation } = await import(pathToFileURL(IMPLEMENTATION_ADMISSION_PATH).href);
+    const result = await admitKernelImplementation(REPO_ROOT, language);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "conformance-report") {
+    ensureBuild(CONFORMANCE_REPORT_PATH);
+    const { publishConformanceReport } = await import(pathToFileURL(CONFORMANCE_REPORT_PATH).href);
+    const language = argument("language");
+    const result = await publishConformanceReport(REPO_ROOT, language ? [language] : []);
+    process.stdout.write(result.report);
     return;
   }
   if (command === "structural-model-projection") {

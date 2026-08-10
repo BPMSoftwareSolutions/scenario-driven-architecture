@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const CAPABILITY_ROOT = path.join(REPO_ROOT, "tools", "src", "capabilities");
 const PROHIBITED = [
@@ -30,5 +30,26 @@ test("capability and scenario modules do not import Node infrastructure", () => 
       if (pattern.test(source)) violations.push(`${path.relative(REPO_ROOT, file)} matches ${pattern}`);
     }
   }
+  assert.deepEqual(violations, []);
+});
+
+test("the superseded conformance tree and legacy entrypoints cannot return", () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "tools", "conformance")), false);
+  const roots = [path.join(REPO_ROOT, "package.json"), path.join(REPO_ROOT, "tools")];
+  const legacyReference = /(?:tools\/conformance\/|(?:\.\.\/)+conformance\/(?:asserts|computes|discovers|evaluates|generate|inspects|observes|runs|validates))/;
+  const violations = [];
+  const inspect = (candidate) => {
+    const stat = fs.statSync(candidate);
+    if (stat.isDirectory()) {
+      if (candidate.includes(`${path.sep}artifacts${path.sep}`)) return;
+      for (const entry of fs.readdirSync(candidate)) inspect(path.join(candidate, entry));
+      return;
+    }
+    if (!/\.(?:cjs|js|json|mjs|ts)$/.test(candidate)) return;
+    if (legacyReference.test(fs.readFileSync(candidate, "utf8"))) {
+      violations.push(path.relative(REPO_ROOT, candidate));
+    }
+  };
+  for (const root of roots) inspect(root);
   assert.deepEqual(violations, []);
 });

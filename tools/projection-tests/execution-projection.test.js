@@ -4,9 +4,11 @@ const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
-const { validate } = require("../conformance/validates-schema-instance");
+const { AjvSchemaAdmission } = require("../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 const dist = (...parts) => import(pathToFileURL(path.join(REPO_ROOT, "artifacts", "tools", "dist", ...parts)).href);
 
 test("canonical execution IR owns order and failure semantics", async () => {

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/shape-conformance-evidence.v1.schema.json",
+  "title": "Shape Conformance Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "manifestPath", "manifestFound", "manifestValid", "objects", "conforming"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "manifestPath": { "type": "string", "minLength": 1 },
+    "manifestFound": { "type": "boolean" },
+    "manifestValid": { "type": "boolean" },
+    "errors": { "type": "array", "items": { "type": "string" } },
+    "objects": { "type": "array", "items": { "type": "object", "required": ["objectId", "status"], "properties": { "objectId": { "type": "string" }, "status": { "enum": ["PASS", "MISSING"] } } } },
+    "conforming": { "type": "boolean" }
+  }
+}

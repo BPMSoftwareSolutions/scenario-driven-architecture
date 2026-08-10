@@ -13,8 +13,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { validate } = require("../conformance/validates-schema-instance");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const { AjvSchemaAdmission } = require("../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 const { projectScenariosFromGherkin } = require("./projects-scenarios-from-gherkin");
 const { projectTransitionsFromSemanticGraph } = require("./projects-transitions-from-semantic-graph");
 const { composeCapability } = require("./composes-capability");
@@ -36,6 +35,10 @@ const {
 } = require("./projects-csharp-consumer-application");
 const { renderPythonProgram } = require("./projects-python-consumer-application");
 const { validateProjectedMechanicalSterility } = require("./validates-projected-mechanical-sterility");
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));

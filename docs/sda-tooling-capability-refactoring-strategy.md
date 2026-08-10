@@ -1,21 +1,26 @@
 # SDA tooling capability refactoring strategy
 
-**Status:** Phase 5 implemented; Phase 4 conformance body migration in progress; Phases 6–7 remain the implementation plan
+**Status:** Phases 4–5 implemented end to end; Phases 6–7 remain the implementation plan
 **Research date:** 2026-08-09  
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and direct replacement with TypeScript
 
-## Implementation status — 2026-08-10 (Workspace Governance scenario group complete)
+## Implementation status — 2026-08-10 (Phase 4 complete)
 
-All four Workspace Governance scenarios now have native v2 authority and strict TypeScript execution through `ToolCapabilityHost`.
+The conformance tooling body has been replaced end to end. All Workspace Governance, Kernel Implementation Admission, and Conformance Evidence Publication scenarios have native v2 authority and strict TypeScript execution through `ToolCapabilityHost`.
 
-- Verify Governed Placement consumes one provenance-bearing set of corpus, expectation, shared-authority, and implementation-claim facts. Its provider performs no filesystem or schema I/O and preserves exact result parity with `evaluateWorkspacePlacement()` while exposing K006A–K006E findings as scenario evidence.
-- Admit Language Declaration consumes binding, manifest, and schema-admission facts loaded once by `NodeWorkspaceGovernanceRepository`. Missing conformance evidence closes as `NOT_OBSERVABLE`; invalid admitted facts close as `NOT_SATISFIED`; current C#, Go, Java, Node, and Python results retain exact legacy evidence parity.
-- `AjvSchemaAdmission` establishes the strict TypeScript schema-adapter seam needed by the remaining conformance scenarios instead of adding new capability-side AJV access.
-- The already-migrated Determine Authority Conformance scenario now uses that adapter plus `NodeAuthoritySourceInspector`; its TypeScript repository no longer reaches back into `validates-schema-instance.js` or `inspects-authority-source.js` through `createRequire`.
-- `sda workspace-placement-verification` and `sda language-declaration-admission --language <target>` are supported interfaces, and the targeted workspace/binding package scripts now invoke compiled TypeScript scenario tests directly.
+- The four Workspace Governance scenarios consume provenance-bearing repository facts through `NodeLanguageBindingRepository` and `NodeWorkspaceGovernanceRepository`; their providers perform no filesystem or schema I/O.
+- Kernel specification, schema-family, execution-vector, shape, execution, authority, behavioral, execution-closure, and implementation-admission scenarios now produce independently attributable evidence. Every admission row names its scenario, obligation, and evidence reference.
+- `ConformanceService` assembles one explicit `ConformanceEvidenceSet`; observers do not decide admission, admission does not discover hidden process-global inputs, and reporting does not recompute evidence.
+- `NodeConformanceAuthorityRepository`, `NodeConformanceEvidenceStore`, `NodeLanguageToolchains`, `AjvSchemaAdmission`, and the admission-input digest adapter own filesystem, subprocess, schema, artifact, and freshness concerns behind ports.
+- Scenario runtime predicates now admit complete input/evidence structures rather than accepting any object with one discriminator; regression tests reject structurally partial facts and evidence at the host boundary.
+- Every Phase 4 input and evidence schema now declares required fields and a closed top-level shape; authority tests prove each scenario contract, provider, and observation binding resolves to a real artifact.
+- Conformance Evidence Publication observes behavior, publishes per-language evidence, and derives cross-language equivalence through declared scenarios. C#, Go, Java, Node, and Python are all admitted with 11/11 obligations passing and all canonical fixtures equivalent.
+- `sda observe-conformance`, `sda implementation-admission`, and `sda conformance-report` plus all conformance-related package scripts invoke compiled TypeScript interfaces directly.
+- The retained regression suite lives under `tools/tests/conformance/` and covers schema admission, execution-closure mechanics, capability binding closure, complete implementation admission, evidence freshness, and cross-language publication.
+- Every former production and test file under `tools/conformance/` has been replaced and deleted. No compatibility wrapper or legacy fallback remains.
 
-The canonical-authority, implementation-proof, toolchain-observation, admission-decision, and evidence-publication groups remain to be migrated before `tools/conformance/` can be deleted. Their legacy bodies remain active only where those later groups still import them.
+Reference verification executes all five language toolchains and the repository-wide gate without the deleted directory present.
 
 ## Implementation status — 2026-08-10 (Phase 5 complete)
 
@@ -597,10 +602,10 @@ Their promised experiences are respectively: projection can be run fearlessly, g
 
 ## Conformance tooling file-body transformation
 
-The `tools/conformance` refactor is also a body-system replacement, not a file-extension exercise. Today, admission and reporting are assembled from evaluators that frequently reopen repository files or process-global observation artifacts:
+The `tools/conformance` refactor was a body-system replacement, not a file-extension exercise. Before Phase 4, admission and reporting were assembled from evaluators that frequently reopened repository files or process-global observation artifacts:
 
 ```text
-CURRENT: tools/conformance/evaluates-admission.js
+PRE-REFACTOR: tools/conformance/evaluates-admission.js
 
 language binding discovery ------------------------------+
 workspace/specification/schema/shape evaluators ---------+
@@ -1450,9 +1455,9 @@ Exit criteria:
 - the capability promise is traceable to concrete condition evidence;
 - no existing command or report changes unintentionally.
 
-### Phase 4 — Migrate conformance and evidence publication
+### Phase 4 — Migrate conformance and evidence publication (complete 2026-08-10)
 
-Deliver the conformance scenario providers, `ConformanceEvidenceSet`, toolchain and authority ports/adapters, report builder, evidence store, and compiled interfaces described in the conformance file-body map. Move the remaining scenarios in dependency order:
+Delivered the conformance scenario providers, `ConformanceEvidenceSet`, toolchain and authority ports/adapters, report builder, evidence store, and compiled interfaces described in the conformance file-body map. The scenarios were moved in dependency order:
 
 1. Workspace Governance and language discovery.
 2. Canonical specification/schema/execution-vector admission.
@@ -1461,7 +1466,7 @@ Deliver the conformance scenario providers, `ConformanceEvidenceSet`, toolchain 
 5. Admission decision.
 6. Report and cross-language evidence publication.
 
-For each bounded group, point the existing targeted tests and package scripts directly at the compiled TypeScript interfaces, make them green, and delete the replaced JavaScript files in the same change. Replace global observation-file reads with explicit observation facts. Artifact publication becomes an output adapter after scenario closure, not an implicit prerequisite discovered by an evaluator.
+For each bounded group, the targeted tests and package scripts were pointed directly at compiled TypeScript interfaces before the replaced JavaScript files were deleted in the same change. Global observation-file reads were replaced with explicit observation facts. Artifact publication is now an output adapter after scenario closure, not an implicit prerequisite discovered by an evaluator.
 
 Exit criteria:
 

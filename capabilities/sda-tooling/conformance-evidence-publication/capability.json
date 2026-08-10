@@ -1,0 +1,31 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "conformance-evidence-publication",
+  "name": "Conformance Evidence Publication",
+  "purpose": "deliver current attributable coherent conformance evidence to release consumers",
+  "consumer": { "actor": "release consumer" },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "observe-language-behavior",
+      "input": { "inputId": "language-behavior-observation-input", "contract": { "contractId": "language-behavior-observation-input.v1" } },
+      "event": { "eventId": "language-behavior-observation-requested", "responsibility": { "responsibilityId": "invoke-real-language-suite-and-capture-attributable-results", "statement": "invoke the real language suite and capture attributable results" }, "executionAuthorityId": "language-behavior-observation.v1" },
+      "outcome": { "outcomeId": "language-behavior-observation-known", "obligation": { "obligationId": "every-targeted-language-produces-evidence-or-an-explicit-not-observable-reason", "statement": "every targeted language produces evidence or an explicit NOT_OBSERVABLE reason", "observableConditions": [{ "conditionId": "language-observation-has-a-result-or-environment-gap", "statement": "each language observation distinguishes implementation failure from environment absence" }] }, "evidence": { "contract": { "contractId": "language-behavior-observation-evidence.v1" } }, "experience": { "experienceId": "language-observation-is-attributable", "actor": "SDA maintainer", "promise": "the maintainer can distinguish implementation failure from environment absence" } }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "publish-implementation-evidence",
+      "input": { "inputId": "implementation-evidence-publication-input", "contract": { "contractId": "implementation-evidence-publication-input.v1" } },
+      "event": { "eventId": "implementation-evidence-publication-requested", "responsibility": { "responsibilityId": "construct-versioned-implementation-evidence-artifact", "statement": "construct a versioned implementation evidence artifact from one coherent evidence set" }, "executionAuthorityId": "implementation-evidence-publication.v1" },
+      "outcome": { "outcomeId": "implementation-evidence-publication-known", "obligation": { "obligationId": "published-evidence-includes-source-inputs-environment-dispositions-and-digest", "statement": "published evidence includes source, inputs, environment, dispositions, and digest", "observableConditions": [{ "conditionId": "published-artifact-is-current-attributable-and-complete", "statement": "the evidence artifact carries complete lineage, dispositions, time, and input digest" }] }, "evidence": { "contract": { "contractId": "published-implementation-evidence.v1" } }, "experience": { "experienceId": "current-admission-record-is-inspectable", "actor": "release consumer", "promise": "the release consumer receives an inspectable current admission record" } }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "derive-cross-language-equivalence",
+      "input": { "inputId": "cross-language-equivalence-input", "contract": { "contractId": "cross-language-equivalence-input.v1" } },
+      "event": { "eventId": "cross-language-equivalence-derivation-requested", "responsibility": { "responsibilityId": "compare-fixture-dispositions-across-languages", "statement": "compare each canonical fixture disposition across languages" }, "executionAuthorityId": "cross-language-equivalence-derivation.v1" },
+      "outcome": { "outcomeId": "cross-language-equivalence-known", "obligation": { "obligationId": "every-shared-fixture-has-an-explicit-per-language-equivalence-result", "statement": "every shared fixture has an explicit per-language equivalence result", "observableConditions": [{ "conditionId": "fixture-language-equivalence-matrix-is-complete", "statement": "the equivalence matrix contains every fixture and targeted language" }] }, "evidence": { "contract": { "contractId": "cross-language-equivalence-evidence.v1" } }, "experience": { "experienceId": "cross-language-agreement-is-visible", "actor": "release consumer", "promise": "the release consumer knows where language embodiments agree or diverge" } }
+    }
+  ]
+}

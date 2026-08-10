@@ -1,0 +1,142 @@
+"use strict";
+
+const path = require("node:path");
+const fs = require("node:fs");
+const os = require("node:os");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
+const {
+  admissionArtifactIsCurrent,
+  computeAdmissionInputDigest
+} = require("../../../artifacts/tools/dist/adapters/conformance/admission-input-digest.cjs");
+const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
+
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+
+async function service() {
+  const module = await import(pathToFileURL(path.join(
+    REPO_ROOT,
+    "artifacts",
+    "tools",
+    "dist",
+    "conformance",
+    "application",
+    "conformance-service.js"
+  )).href);
+  return new module.ConformanceService(REPO_ROOT);
+}
+
+async function equivalenceModules() {
+  const root = path.join(
+    REPO_ROOT,
+    "artifacts",
+    "tools",
+    "dist",
+    "capabilities",
+    "conformance-evidence-publication",
+    "derive-cross-language-equivalence"
+  );
+  const [provider, obligation] = await Promise.all([
+    import(pathToFileURL(path.join(root, "provider.js")).href),
+    import(pathToFileURL(path.join(root, "obligation.js")).href)
+  ]);
+  return { ...provider, ...obligation };
+}
+
+async function freshnessModule() {
+  return import(pathToFileURL(path.join(
+    REPO_ROOT,
+    "artifacts",
+    "tools",
+    "dist",
+    "conformance",
+    "proof",
+    "evidence-freshness.js"
+  )).href);
+}
+
+test("every active implementation is admitted, published, current, and cross-language equivalent", { timeout: 600000 }, async () => {
+  const conformance = await service();
+  const obligations = conformance.obligations().filter((item) => item.isActiveObligation);
+  assert.deepEqual(obligations.map((item) => item.language), ["csharp", "go", "java", "node", "python"]);
+  const publication = await conformance.report();
+  const publicationContracts = new AjvSchemaAdmission(path.join(
+    REPO_ROOT,
+    "capabilities",
+    "sda-tooling",
+    "conformance-evidence-publication",
+    "contracts"
+  ));
+  assert.equal(publication.admissions.length, obligations.length);
+  for (const result of publication.admissions) {
+    const obligation = obligations.find((item) => item.language === result.language);
+    assert.ok(obligation);
+    assert.equal(result.evaluationDisposition, "COMPLETE");
+    assert.equal(result.admissionDisposition, "ADMITTED", JSON.stringify(result, null, 2));
+    assert.equal(result.implementationOrigin.origin, "PROJECTED");
+    assert.deepEqual(result.blockingObligations, []);
+    assert.deepEqual(result.notReadyObligations, []);
+    assert.equal(result.obligations.length, 11);
+    assert.ok(result.obligations.every((item) =>
+      item.disposition === "PASS" && item.scenarioId && item.obligationId && item.evidenceRef));
+    assert.match(result.proofInputDigest, /^sha256:[0-9a-f]{64}$/);
+    assert.equal(admissionArtifactIsCurrent(REPO_ROOT, obligation, result), true);
+    const contractAdmission = publicationContracts.validate(result, "published-implementation-evidence.schema.json");
+    assert.equal(contractAdmission.valid, true, JSON.stringify(contractAdmission.errors, null, 2));
+    if (result.language === "node") {
+      assert.ok(result.details.executionClosure.fixtures.length > 0);
+      assert.ok(result.details.executionClosure.fixtures.every((fixture) => fixture.conforming === true));
+    }
+  }
+  assert.ok(publication.crossLanguage);
+  assert.equal(publication.crossLanguage.languages.length, 5);
+  assert.equal(publication.crossLanguage.equivalentCount, publication.crossLanguage.totalFixtures);
+  assert.ok(publication.crossLanguage.rows.every((row) =>
+    Object.values(row.perLanguage).every((disposition) => disposition === "PASS")));
+});
+
+test("cross-language equivalence preserves explicit aggregate proof gaps", async () => {
+  const { CrossLanguageEquivalenceProvider, CrossLanguageEquivalenceObligation } = await equivalenceModules();
+  const admission = (language, ran, conforming) => ({
+    language,
+    details: {
+      behavioral: { ran, conforming }
+    }
+  });
+  const evidence = await new CrossLanguageEquivalenceProvider().execute({
+    admissions: [admission("node", true, true), admission("java", true, false), admission("go", false, false)],
+    fixtures: [{ fixtureId: "fixture-a", label: "fixture a" }]
+  });
+  assert.deepEqual(evidence.rows[0].perLanguage, { node: "PASS", java: "UNVERIFIED", go: "NOT_READY" });
+  assert.equal(evidence.equivalentCount, 0);
+  assert.equal(new CrossLanguageEquivalenceObligation().evaluate(evidence).kind, "SATISFIED");
+});
+
+test("evidence freshness requires an exact well-formed proof-input digest", async () => {
+  const { evidenceIsCurrent } = await freshnessModule();
+  const digest = `sha256:${"a".repeat(64)}`;
+  assert.equal(evidenceIsCurrent(digest, { proofInputDigest: digest }), true);
+  assert.equal(evidenceIsCurrent(digest, { proofInputDigest: `sha256:${"b".repeat(64)}` }), false);
+  assert.equal(evidenceIsCurrent("not-a-digest", { proofInputDigest: "not-a-digest" }), false);
+  assert.equal(evidenceIsCurrent(digest, null), false);
+});
+
+test("admission freshness includes governed capability authority", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-admission-digest-"));
+  const authorityDirectory = path.join(root, "capabilities", "sda-tooling", "kernel-implementation-admission");
+  const bindingDirectory = path.join(root, "languages", "node", "binding");
+  fs.mkdirSync(authorityDirectory, { recursive: true });
+  fs.mkdirSync(bindingDirectory, { recursive: true });
+  const authorityPath = path.join(authorityDirectory, "capability.json");
+  const bindingPath = path.join(bindingDirectory, "scenario-kernel-node.binding.json");
+  const binding = { language: "node", implementationId: "scenario-kernel-node" };
+  fs.writeFileSync(authorityPath, '{"version":1}\n', "utf8");
+  fs.writeFileSync(bindingPath, `${JSON.stringify(binding)}\n`, "utf8");
+  const obligation = { language: "node", bindingPath, binding };
+  const first = computeAdmissionInputDigest(root, obligation);
+  fs.writeFileSync(authorityPath, '{"version":2}\n', "utf8");
+  const second = computeAdmissionInputDigest(root, obligation);
+  fs.rmSync(root, { recursive: true, force: true });
+  assert.notEqual(first, second);
+});

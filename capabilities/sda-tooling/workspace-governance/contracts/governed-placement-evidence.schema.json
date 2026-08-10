@@ -3,5 +3,11 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/governed-placement-evidence.v1.schema.json",
   "title": "Governed Placement Evidence",
   "description": "Explicit placement, role, and fixture-reference findings for every governed document.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["violations", "conforming"],
+  "properties": {
+    "violations": { "type": "array", "items": { "type": "object", "required": ["rule", "file", "reason"] } },
+    "conforming": { "type": "boolean" }
+  }
 }

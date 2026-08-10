@@ -6,7 +6,7 @@ const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { projectConsumerCapability } = require("../projects-consumer-capability");
-const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
+const REPO_ROOT = path.resolve(__dirname, "../../..");
 
 const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
 const PYTHON_SEAM = path.join(WORKSPACE_ROOT, "projected", "python", "consumer.generated.py");

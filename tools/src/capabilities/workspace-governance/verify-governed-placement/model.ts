@@ -1,5 +1,6 @@
 import type { SourceFact } from "../../../model/semantic-model.js";
 import type { SchemaAdmissionResult } from "../../../ports/conformance/schema-admission.js";
+import { isNonEmptyString, isRecord, isSchemaAdmissionResult, isSourceFact } from "../../../conformance/model/runtime-contracts.js";
 
 export interface GovernedDocumentFact {
   readonly fact: SourceFact<Record<string, unknown>>;
@@ -27,16 +28,19 @@ export interface GovernedPlacementEvidence {
 }
 
 export function isGovernedPlacementInput(value: unknown): value is GovernedPlacementInput {
-  if (!value || typeof value !== "object") return false;
-  const input = value as Partial<GovernedPlacementInput>;
-  return typeof input.corpusExecutionDirectory === "string" &&
-    typeof input.expectationsExecutionDirectory === "string" &&
-    Array.isArray(input.fixtures) && Array.isArray(input.expectations) &&
-    Array.isArray(input.languageConformanceClaims) && Array.isArray(input.sharedConformanceDocuments);
+  if (!isRecord(value)) return false;
+  const isDocument = (document: unknown): boolean => isRecord(document) &&
+    isSourceFact(document["fact"], isRecord) &&
+    (document["validation"] === undefined || isSourceFact(document["validation"], isSchemaAdmissionResult));
+  return isNonEmptyString(value["corpusExecutionDirectory"]) &&
+    isNonEmptyString(value["expectationsExecutionDirectory"]) &&
+    ["fixtures", "expectations", "languageConformanceClaims", "sharedConformanceDocuments"]
+      .every((field) => Array.isArray(value[field]) && value[field].every(isDocument));
 }
 
 export function isGovernedPlacementEvidence(value: unknown): value is GovernedPlacementEvidence {
-  if (!value || typeof value !== "object") return false;
-  const evidence = value as Partial<GovernedPlacementEvidence>;
-  return typeof evidence.conforming === "boolean" && Array.isArray(evidence.violations);
+  return isRecord(value) && typeof value["conforming"] === "boolean" &&
+    Array.isArray(value["violations"]) && value["violations"].every((violation) =>
+      isRecord(violation) && ["K006A", "K006B", "K006C", "K006D", "K006E"].includes(String(violation["rule"])) &&
+      isNonEmptyString(violation["file"]) && isNonEmptyString(violation["reason"]));
 }

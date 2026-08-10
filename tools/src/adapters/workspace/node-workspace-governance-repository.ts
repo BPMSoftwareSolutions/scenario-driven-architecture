@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
 import type { SourceFact } from "../../model/semantic-model.js";
-import { AjvSchemaAdmission } from "../contracts/ajv-schema-admission.js";
+import { AjvSchemaAdmission } from "../contracts/ajv-schema-admission.cjs";
 import type { SchemaAdmissionResult } from "../../ports/conformance/schema-admission.js";
 import type {
   GovernedDocumentFact,

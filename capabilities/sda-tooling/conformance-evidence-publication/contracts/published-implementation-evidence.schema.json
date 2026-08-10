@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/published-implementation-evidence.v1.schema.json",
+  "title": "Published Implementation Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conformanceType", "language", "implementationId", "generatedAt", "proofInputDigest", "evaluationDisposition", "admissionDisposition", "implementationOrigin", "obligations", "blockingObligations", "notReadyObligations", "details"],
+  "properties": {
+    "conformanceType": { "const": "scenario-kernel-admission-result.v1" },
+    "language": { "type": "string", "minLength": 1 },
+    "implementationId": { "type": "string", "minLength": 1 },
+    "generatedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "proofInputDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "evaluationDisposition": { "const": "COMPLETE" },
+    "admissionDisposition": { "enum": ["ADMITTED", "BLOCKED"] },
+    "implementationOrigin": { "type": "object", "required": ["origin"] },
+    "obligations": { "type": "array", "minItems": 11, "maxItems": 11, "items": { "type": "object", "required": ["id", "group", "label", "disposition", "scenarioId", "obligationId", "evidenceRef"] } },
+    "blockingObligations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "notReadyObligations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "details": { "type": "object" }
+  }
+}

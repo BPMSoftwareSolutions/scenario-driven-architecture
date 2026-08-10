@@ -21,7 +21,7 @@
     "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "stepId": {
       "$ref": "semantic-primitives.schema.json#/$defs/semanticId",
-      "description": "Must match a stepId from the admitted scenario-kernel-execution-vector.v1 instance at kernel/contracts/execution/scenario-kernel-execution-vector.json. Deliberately not a closed enum here: this schema stays valid as the canonical vector evolves under K010, and stepId membership/order is a semantic-authority/conformance concern (see tools/conformance/validates-execution-closure.js) rather than something this document validates alone — the same division of labor scenario-kernel-execution-vector.schema.json's own description draws for consumes/produces linkage."
+      "description": "Must match a stepId from the admitted scenario-kernel-execution-vector.v1 instance at kernel/contracts/execution/scenario-kernel-execution-vector.json. Deliberately not a closed enum here: this schema stays valid as the canonical vector evolves under K010, and stepId membership/order is a semantic-authority/conformance concern (see tools/src/conformance/proof/execution-closure-mechanics.ts) rather than something this document validates alone — the same division of labor scenario-kernel-execution-vector.schema.json's own description draws for consumes/produces linkage."
     },
     "sequence": {
       "type": "integer",

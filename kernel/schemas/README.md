@@ -39,7 +39,7 @@ The family is organized into three planes.
 - `language-binding.schema.json` — C#/Node/Python/Java binding manifest (declares WHAT a binding claims to implement)
 - `scenario-execution.schema.json` — runtime execution testimony envelope
 - `scenario-execution-observation.schema.json` — per-step execution testimony emitted by the kernel body itself, one per canonical execution-vector step (see K011-K012)
-- `scenario-kernel-execution-closure.schema.json` — verdict that one execution's observation trace fully accounts for the canonical vector, produced by `tools/conformance/validates-execution-closure.js` (see K013)
+- `scenario-kernel-execution-closure.schema.json` — verdict that one execution's observation trace fully accounts for the canonical vector, produced by `tools/src/conformance/proof/execution-closure-mechanics.ts` (see K013)
 - `scenario-kernel-implementation-conformance.schema.json` — proves HOW a language binding embodies the schema family: per-object type mapping, claimed execution vector, and declared data-authority (no hardcoded values where canonical authority should govern)
 
 These schemas intentionally govern the language-neutral contract surface. Language implementations must prove conformance separately using a shared canonical fixture corpus.

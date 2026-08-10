@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/kernel-specification-admission-evidence.v1.schema.json",
+  "title": "Kernel Specification Admission Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specificationPath", "found", "valid", "errors"],
+  "properties": {
+    "specificationPath": { "type": "string", "minLength": 1 },
+    "found": { "type": "boolean" },
+    "valid": { "type": "boolean" },
+    "errors": { "type": "array", "items": { "type": "string" } }
+  }
+}

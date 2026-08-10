@@ -8,14 +8,16 @@ const { pathToFileURL } = require("node:url");
 const crypto = require("node:crypto");
 const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
 const { resolveLanguageMechanicProfiles } = require("../observes-language-mechanic-profiles");
-const { validate } = require("../../conformance/validates-schema-instance");
+const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 const { consumerPlatformInputDigest } = require("../computes-consumer-platform-input-digest");
 const {
   computeAdmissionInputDigest,
   admissionArtifactIsCurrent
-} = require("../../conformance/computes-admission-input-digest");
+} = require("../../../artifacts/tools/dist/adapters/conformance/admission-input-digest.cjs");
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 const CATALOG_PATH = path.join(
   REPO_ROOT,
   "kernel",
@@ -153,10 +155,11 @@ test("language mechanic profile resolution separates kernel admission from consu
 test("consumer readiness rejects an admission artifact when its proof inputs change", () => {
   const binding = discoverBindings().find((languageBinding) => languageBinding.language === "java");
   const obligation = { language: binding.language, binding };
-  const artifact = { proofInputDigest: computeAdmissionInputDigest(obligation) };
-  assert.equal(admissionArtifactIsCurrent(obligation, artifact), true);
+  const artifact = { proofInputDigest: computeAdmissionInputDigest(REPO_ROOT, obligation) };
+  assert.equal(admissionArtifactIsCurrent(REPO_ROOT, obligation, artifact), true);
   assert.equal(
     admissionArtifactIsCurrent(
+      REPO_ROOT,
       { language: binding.language, binding: { ...binding, name: `${binding.name} stale mutation` } },
       artifact
     ),

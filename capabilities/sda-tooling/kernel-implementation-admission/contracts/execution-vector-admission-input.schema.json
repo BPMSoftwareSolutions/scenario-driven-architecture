@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/execution-vector-admission-input.v1.schema.json",
+  "title": "Execution Vector Admission Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["executionVectorPath", "executionVector", "validation"],
+  "properties": {
+    "executionVectorPath": { "type": "string", "minLength": 1 },
+    "executionVector": { "type": ["object", "null"] },
+    "validation": { "type": ["object", "null"] }
+  }
+}

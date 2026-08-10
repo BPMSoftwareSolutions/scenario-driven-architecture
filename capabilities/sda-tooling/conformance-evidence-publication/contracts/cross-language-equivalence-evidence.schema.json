@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/cross-language-equivalence-evidence.v1.schema.json",
+  "title": "Cross Language Equivalence Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["languages", "rows", "equivalentCount", "totalFixtures"],
+  "properties": {
+    "languages": { "type": "array", "minItems": 2, "items": { "type": "string" }, "uniqueItems": true },
+    "rows": { "type": "array", "items": { "type": "object", "required": ["fixtureId", "label", "perLanguage"] } },
+    "equivalentCount": { "type": "integer", "minimum": 0 },
+    "totalFixtures": { "type": "integer", "minimum": 0 }
+  }
+}

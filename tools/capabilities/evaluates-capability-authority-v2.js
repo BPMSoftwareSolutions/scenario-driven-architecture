@@ -1,6 +1,11 @@
 "use strict";
 
-const { validate } = require("../conformance/validates-schema-instance");
+const path = require("node:path");
+const { AjvSchemaAdmission } = require("../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 function duplicates(values) {
   const seen = new Set();

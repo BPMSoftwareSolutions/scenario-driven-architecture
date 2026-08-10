@@ -4,9 +4,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { evaluateObligations } = require("../conformance/evaluates-language-obligations");
-const { evaluateAuthorityConformance } = require("../conformance/evaluates-authority-conformance");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
@@ -60,17 +58,19 @@ function input(overrides = {}) {
   };
 }
 
-test("TypeScript scenario evidence remains exactly compatible with the legacy evaluator", async () => {
+test("repository authority is conforming through the TypeScript scenario", async () => {
   const { runAuthorityConformance } = await modules();
-  const obligation = evaluateObligations().find((candidate) => candidate.language === "node");
-  assert.ok(obligation);
-  const legacy = evaluateAuthorityConformance(obligation);
   const result = await runAuthorityConformance({
     repositoryRoot: REPO_ROOT,
     language: "node",
     executionId: "parity-node"
   });
-  assert.deepEqual(result.closure.evidence, legacy);
+  assert.equal(result.closure.evidence.language, "node");
+  assert.equal(result.closure.evidence.manifestFound, true);
+  assert.equal(result.closure.evidence.manifestValid, true);
+  assert.equal(result.closure.evidence.assertionSetConforming, true);
+  assert.equal(result.closure.evidence.sourceInspection.conforming, true);
+  assert.equal(result.closure.evidence.conforming, true);
   assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
   assert.equal(result.closure.experienceDisposition, "REALIZED");
   assert.deepEqual(result.observations.map((item) => item.stepId), [

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { SourceFact } from "../../model/semantic-model.js";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
-import { AjvSchemaAdmission } from "../contracts/ajv-schema-admission.js";
+import { AjvSchemaAdmission } from "../contracts/ajv-schema-admission.cjs";
 import { NodeAuthoritySourceInspector } from "./node-authority-source-inspector.js";
 import type {
   AuthorityAssertion,

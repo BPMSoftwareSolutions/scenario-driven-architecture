@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/kernel-specification-admission-input.v1.schema.json",
+  "title": "Kernel Specification Admission Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["specificationPath", "specification", "validation"],
+  "properties": {
+    "specificationPath": { "type": "string", "minLength": 1 },
+    "specification": { "type": ["object", "null"] },
+    "validation": { "type": ["object", "null"] }
+  }
+}

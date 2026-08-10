@@ -4,8 +4,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { validate } = require("../conformance/validates-schema-instance");
+const { AjvSchemaAdmission } = require("../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 const { projectConsumerCapability } = require("./projects-consumer-capability");
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 function valueAt(source, dottedPath) {
   return dottedPath.split(".").filter(Boolean).reduce((value, segment) => {

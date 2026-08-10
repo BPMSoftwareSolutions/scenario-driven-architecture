@@ -3,5 +3,8 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/language-obligation-determination-input.v1.schema.json",
   "title": "Language Obligation Determination Input",
   "description": "Admitted binding facts classified by the determine-active-language-obligations scenario.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bindingFiles"],
+  "properties": { "bindingFiles": { "type": "array", "items": { "type": "object" } } }
 }

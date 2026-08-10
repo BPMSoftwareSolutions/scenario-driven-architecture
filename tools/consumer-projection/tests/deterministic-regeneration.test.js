@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { projectConsumerCapability } = require("../projects-consumer-capability");
 const { resolvePlatformMechanics } = require("../resolves-platform-mechanics");
-const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
+const REPO_ROOT = path.resolve(__dirname, "../../..");
 
 const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
 const PROJECTED_DIR = path.join(WORKSPACE_ROOT, "projected");

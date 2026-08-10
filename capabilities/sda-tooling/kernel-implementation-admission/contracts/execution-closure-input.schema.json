@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/execution-closure-input.v1.schema.json",
+  "title": "Execution Closure Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "observationPath", "observation"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "observationPath": { "type": "string", "minLength": 1 },
+    "observation": { "type": ["object", "null"] }
+  }
+}

@@ -4,7 +4,8 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT, discoverLanguageBindings } = require("../conformance/discovers-language-bindings");
+const fs = require("node:fs");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
@@ -39,15 +40,24 @@ function fact(sourceRef, value) {
   return { sourceRef, digest: `sha256:${"0".repeat(64)}`, observedAt: "2026-08-09T00:00:00.000Z", value };
 }
 
-test("TypeScript scenario evidence remains exactly compatible with the legacy discovery", async () => {
+test("TypeScript scenario discovers every repository language binding", async () => {
   const { runLanguageBindingDiscovery } = await modules();
-  const legacy = [...discoverLanguageBindings()].sort(byBindingPath);
+  const expected = fs.readdirSync(path.join(REPO_ROOT, "languages"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(REPO_ROOT, "languages", entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .filter((bindingPath) => fs.existsSync(bindingPath))
+    .map((bindingPath) => ({
+      language: JSON.parse(fs.readFileSync(bindingPath, "utf8")).language,
+      bindingPath,
+      binding: JSON.parse(fs.readFileSync(bindingPath, "utf8"))
+    }))
+    .sort(byBindingPath);
   const result = await runLanguageBindingDiscovery({
     repositoryRoot: REPO_ROOT,
     executionId: "parity-language-binding-discovery"
   });
   const discovered = [...result.closure.evidence.discovered].sort(byBindingPath);
-  assert.deepEqual(discovered, legacy);
+  assert.deepEqual(discovered, expected);
   assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
   assert.equal(result.closure.experienceDisposition, "REALIZED");
   assert.deepEqual(result.observations.map((item) => item.stepId), [

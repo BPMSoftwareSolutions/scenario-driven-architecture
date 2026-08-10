@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/implementation-admission-evidence.v1.schema.json",
+  "title": "Implementation Admission Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "implementationId", "evaluationDisposition", "admissionDisposition", "implementationOrigin", "obligations", "blockingObligations", "notReadyObligations", "details"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "implementationId": { "type": "string", "minLength": 1 },
+    "evaluationDisposition": { "const": "COMPLETE" },
+    "admissionDisposition": { "enum": ["ADMITTED", "BLOCKED"] },
+    "implementationOrigin": { "type": "object", "required": ["origin"] },
+    "obligations": { "type": "array", "minItems": 11, "maxItems": 11, "items": { "type": "object", "required": ["id", "group", "label", "disposition", "scenarioId", "obligationId", "evidenceRef"] } },
+    "blockingObligations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "notReadyObligations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "details": { "type": "object" }
+  }
+}

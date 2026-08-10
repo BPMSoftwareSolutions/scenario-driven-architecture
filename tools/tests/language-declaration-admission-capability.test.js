@@ -4,9 +4,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { evaluateObligations } = require("../conformance/evaluates-language-obligations");
-const { evaluateLanguageDeclaration } = require("../conformance/evaluates-language-declaration");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
@@ -27,16 +25,18 @@ function fact(sourceRef, value) {
   return { sourceRef, digest: `sha256:${"0".repeat(64)}`, observedAt: "2026-08-10T00:00:00.000Z", value };
 }
 
-test("TypeScript language-declaration evidence remains exactly compatible with the legacy evaluator", async () => {
+test("every active repository language declaration is admitted by the TypeScript scenario", async () => {
   const { runLanguageDeclarationAdmission } = await modules();
-  for (const legacyObligation of evaluateObligations()) {
-    const legacy = evaluateLanguageDeclaration(legacyObligation);
+  for (const language of ["csharp", "go", "java", "node", "python"]) {
     const result = await runLanguageDeclarationAdmission({
       repositoryRoot: REPO_ROOT,
-      language: legacyObligation.language,
-      executionId: `parity-language-declaration-${legacyObligation.language}`
+      language,
+      executionId: `language-declaration-${language}`
     });
-    assert.deepEqual(result.closure.evidence, legacy);
+    assert.equal(result.closure.evidence.bindingValid, true);
+    assert.equal(result.closure.evidence.conformanceClaimValid, true);
+    assert.deepEqual(result.closure.evidence.bindingErrors, []);
+    assert.deepEqual(result.closure.evidence.conformanceClaimErrors, []);
     assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
     assert.equal(result.closure.experienceDisposition, "REALIZED");
     assert.deepEqual(result.observations.map((item) => item.stepId), [

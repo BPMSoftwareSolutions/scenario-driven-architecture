@@ -10,6 +10,14 @@
         "schema-validator",
         "source-inspector"
       ]
-    }
+    },
+    { "responsibilityId": "validate-canonical-kernel-specification", "providerId": "typescript-kernel-specification-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-kernel-specification/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "compile-and-resolve-canonical-schema-family", "providerId": "typescript-schema-family-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-schema-family/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "validate-canonical-execution-circuit", "providerId": "typescript-execution-vector-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-execution-vector/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "compare-declared-embodiments-with-required-semantic-objects", "providerId": "typescript-shape-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-shape-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "compare-declared-step-embodiments-with-canonical-vector", "providerId": "typescript-execution-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-execution-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "evaluate-attributable-language-behavior-observation", "providerId": "typescript-behavioral-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-behavioral-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "evaluate-order-lineage-failure-boundary-and-terminal-disposition", "providerId": "typescript-execution-closure-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-execution-closure/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "derive-admission-without-hiding-failed-or-unobservable-obligations", "providerId": "typescript-implementation-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/decide-implementation-admission/provider.js", "requires": [] }
   ]
 }

@@ -3,5 +3,10 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/language-obligation-determination-evidence.v1.schema.json",
   "title": "Language Obligation Determination Evidence",
   "description": "Every admitted binding classified as an active conformance obligation or informational intent.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["obligations"],
+  "properties": {
+    "obligations": { "type": "array", "items": { "type": "object", "required": ["language", "bindingPath", "binding", "status", "isActiveObligation"] } }
+  }
 }

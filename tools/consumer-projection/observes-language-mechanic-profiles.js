@@ -3,9 +3,8 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { validate } = require("../conformance/validates-schema-instance");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { admissionArtifactIsCurrent } = require("../conformance/computes-admission-input-digest");
+const { AjvSchemaAdmission } = require("../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
+const { admissionArtifactIsCurrent } = require("../../artifacts/tools/dist/adapters/conformance/admission-input-digest.cjs");
 const {
   consumerPlatformInputDigest,
   consumerProofIsCurrent
@@ -14,6 +13,10 @@ const {
   recordConsumerPlatformObservations,
   OBSERVATION_PATH: CONSUMER_OBSERVATION_PATH
 } = require("./observes-consumer-platform-conformance");
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -50,7 +53,7 @@ function kernelAdmission(binding) {
       `scenario-kernel-${binding.language}.binding.json`
     )
   };
-  return artifact.admissionDisposition === "ADMITTED" && admissionArtifactIsCurrent(obligation, artifact)
+  return artifact.admissionDisposition === "ADMITTED" && admissionArtifactIsCurrent(REPO_ROOT, obligation, artifact)
     ? "ADMITTED"
     : "NOT_ADMITTED";
 }

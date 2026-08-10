@@ -4,8 +4,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
-const { evaluateWorkspacePlacement } = require("../conformance/evaluates-workspace-placement");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
@@ -36,14 +35,14 @@ function document(sourceRef, value, valid = true) {
   };
 }
 
-test("TypeScript governed-placement evidence remains exactly compatible with the legacy evaluator", async () => {
+test("repository authority satisfies governed placement through the TypeScript scenario", async () => {
   const { runWorkspacePlacementVerification } = await modules();
-  const legacy = evaluateWorkspacePlacement();
   const result = await runWorkspacePlacementVerification({
     repositoryRoot: REPO_ROOT,
     executionId: "parity-governed-placement"
   });
-  assert.deepEqual(result.closure.evidence, legacy);
+  assert.equal(result.closure.evidence.conforming, true);
+  assert.deepEqual(result.closure.evidence.violations, []);
   assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
   assert.equal(result.closure.experienceDisposition, "REALIZED");
   assert.deepEqual(result.observations.map((item) => item.stepId), [

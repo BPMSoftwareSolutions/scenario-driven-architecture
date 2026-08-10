@@ -6,8 +6,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const { observeConsumerProjectionEquivalence } = require("../observes-consumer-projection-equivalence");
-const { REPO_ROOT } = require("../../conformance/discovers-language-bindings");
-const { validate } = require("../../conformance/validates-schema-instance");
+const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
+
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 test("cross-runtime equivalence authority is schema-admitted", () => {
   const authority = JSON.parse(fs.readFileSync(path.join(

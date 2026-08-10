@@ -1,4 +1,5 @@
 import type { SourceFact } from "../../../model/semantic-model.js";
+import { isNonEmptyString, isRecord, isSourceFact, isStringArray } from "../../../conformance/model/runtime-contracts.js";
 
 export interface BindingFileFact {
   readonly language: string;
@@ -25,18 +26,19 @@ export interface LanguageBindingDiscoveryEvidence {
 }
 
 export function isLanguageBindingDiscoveryInput(value: unknown): value is LanguageBindingDiscoveryInput {
-  if (!value || typeof value !== "object") return false;
-  const input = value as Partial<LanguageBindingDiscoveryInput>;
-  return typeof input.languagesDirectory === "string" &&
-    typeof input.languageDirectories === "object" &&
-    Array.isArray(input.bindingFiles);
+  if (!isRecord(value)) return false;
+  return isNonEmptyString(value["languagesDirectory"]) &&
+    isSourceFact(value["languageDirectories"], isStringArray) &&
+    Array.isArray(value["bindingFiles"]) && value["bindingFiles"].every((binding) =>
+      isRecord(binding) && isNonEmptyString(binding["language"]) && isSourceFact(binding["fact"], isRecord));
 }
 
 export function isLanguageBindingDiscoveryEvidence(value: unknown): value is LanguageBindingDiscoveryEvidence {
-  if (!value || typeof value !== "object") return false;
-  const evidence = value as Partial<LanguageBindingDiscoveryEvidence>;
-  return typeof evidence.languagesDirectory === "string" &&
-    typeof evidence.expectedBindingFileCount === "number" &&
-    Array.isArray(evidence.discovered) &&
-    Array.isArray(evidence.duplicateBindingPaths);
+  if (!isRecord(value)) return false;
+  return isNonEmptyString(value["languagesDirectory"]) &&
+    Number.isInteger(value["expectedBindingFileCount"]) && Number(value["expectedBindingFileCount"]) >= 0 &&
+    Array.isArray(value["discovered"]) && value["discovered"].every((binding) =>
+      isRecord(binding) && isNonEmptyString(binding["language"]) &&
+      isNonEmptyString(binding["bindingPath"]) && isRecord(binding["binding"])) &&
+    isStringArray(value["duplicateBindingPaths"]);
 }

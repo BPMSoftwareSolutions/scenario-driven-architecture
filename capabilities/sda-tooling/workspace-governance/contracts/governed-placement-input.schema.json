@@ -3,5 +3,15 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/governed-placement-input.v1.schema.json",
   "title": "Governed Placement Input",
   "description": "Provenance-bearing corpus, expectation, and implementation-claim facts admitted by governed placement verification.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["corpusExecutionDirectory", "expectationsExecutionDirectory", "fixtures", "expectations", "languageConformanceClaims", "sharedConformanceDocuments"],
+  "properties": {
+    "corpusExecutionDirectory": { "type": "string", "minLength": 1 },
+    "expectationsExecutionDirectory": { "type": "string", "minLength": 1 },
+    "fixtures": { "type": "array", "items": { "type": "object" } },
+    "expectations": { "type": "array", "items": { "type": "object" } },
+    "languageConformanceClaims": { "type": "array", "items": { "type": "object" } },
+    "sharedConformanceDocuments": { "type": "array", "items": { "type": "object" } }
+  }
 }

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/language-behavior-observation-input.v1.schema.json",
+  "title": "Language Behavior Observation Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["obligation"],
+  "properties": {
+    "obligation": { "type": "object", "required": ["language", "bindingPath", "binding", "status", "isActiveObligation"] }
+  }
+}

@@ -3,5 +3,20 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/authority-conformance-evidence.v1.schema.json",
   "title": "Authority Conformance Evidence",
   "description": "An explicit disposition for canonical authority assertions and their implementation source use.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "manifestPath", "manifestFound", "assertionCount", "conforming"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "manifestPath": { "type": "string", "minLength": 1 },
+    "manifestFound": { "type": "boolean" },
+    "manifestValid": { "type": "boolean" },
+    "assertionCount": { "type": "integer", "minimum": 0 },
+    "canonicalAssertionCount": { "type": "integer", "minimum": 0 },
+    "assertionSetConforming": { "type": "boolean" },
+    "missingAssertions": { "type": "array", "items": { "type": "object" } },
+    "unexpectedAssertions": { "type": "array", "items": { "type": "object" } },
+    "sourceInspection": { "type": "object" },
+    "conforming": { "type": "boolean" }
+  }
 }

@@ -3,5 +3,15 @@
   "$id": "https://schemas.scenario-driven.dev/tooling/authority-conformance-input.v1.schema.json",
   "title": "Authority Conformance Input",
   "description": "Provenance-bearing authority, manifest, validation, and source-inspection facts admitted by the authority conformance scenario.",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "manifestPath", "manifest", "manifestValidation", "canonicalAuthority", "sourceInspection"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "manifestPath": { "type": "string", "minLength": 1 },
+    "manifest": { "type": ["object", "null"] },
+    "manifestValidation": { "type": ["object", "null"] },
+    "canonicalAuthority": { "type": "object" },
+    "sourceInspection": { "type": ["object", "null"] }
+  }
 }

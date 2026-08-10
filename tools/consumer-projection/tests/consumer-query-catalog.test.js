@@ -2,8 +2,13 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validate } = require("../../conformance/validates-schema-instance");
+const path = require("node:path");
+const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 const { satisfies, valueAt } = require("../observes-consumer-query-catalog");
+
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 
 test("an implemented inspectable query is schema-admitted", () => {
   const catalog = {

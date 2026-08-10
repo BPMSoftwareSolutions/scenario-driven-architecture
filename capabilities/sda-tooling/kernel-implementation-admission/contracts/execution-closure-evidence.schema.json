@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/execution-closure-evidence.v1.schema.json",
+  "title": "Execution Closure Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language", "ran", "conforming"],
+  "properties": {
+    "language": { "type": "string", "minLength": 1 },
+    "ran": { "type": "boolean" },
+    "conforming": { "type": "boolean" },
+    "reason": { "type": "string" },
+    "fixtures": { "type": "array", "items": { "type": "object" } }
+  }
+}

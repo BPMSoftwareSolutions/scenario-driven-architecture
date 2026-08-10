@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 const EXCLUDED = new Set([".git", ".venv", "bin", "dist", "node_modules", "obj", "target", "__pycache__"]);
 
