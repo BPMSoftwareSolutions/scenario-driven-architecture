@@ -20,7 +20,8 @@
     },
     {
       "capabilityId": "structural-model-projection",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "structural-model-projection/capability.json",
       "promisedExperience": "A language maintainer can reproduce the canonical structural model and see every mismatch."
     },
     {

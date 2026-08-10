@@ -1,0 +1,96 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "structural-model-projection",
+  "name": "Structural Model Projection",
+  "purpose": "let a language maintainer reproduce the canonical structural model and see every mismatch",
+  "consumer": {
+    "actor": "language maintainer"
+  },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "reproduce-target-structural-model",
+      "name": "Reproduce target structural model",
+      "input": {
+        "inputId": "reproduce-structural-model-input",
+        "contract": {
+          "contractId": "reproduce-structural-model-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "target-structural-model-reproduction-requested",
+        "responsibility": {
+          "responsibilityId": "render-target-structural-model-from-canonical-schema-and-profile",
+          "statement": "resolve canonical schemas under one projection profile and render an in-memory target projection plan"
+        },
+        "executionAuthorityId": "structural-model-reproduction.v1"
+      },
+      "outcome": {
+        "outcomeId": "target-structural-model-plan-known",
+        "obligation": {
+          "obligationId": "every-canonical-type-has-a-target-embodiment-and-deterministic-plan-bytes",
+          "statement": "every target-projection node has an embodiment and identical input produces identical plan bytes",
+          "observableConditions": [
+            {
+              "conditionId": "every-canonical-type-has-a-target-embodiment-with-no-duplicate-path",
+              "statement": "every profile-declared type is represented exactly once in the plan"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "structural-projection-plan-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "structural-model-is-reproducible",
+          "actor": "language maintainer",
+          "promise": "the maintainer can regenerate the model deterministically without semantic drift"
+        }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "determine-projected-shape-equivalence",
+      "name": "Determine projected shape equivalence",
+      "input": {
+        "inputId": "determine-shape-equivalence-input",
+        "contract": {
+          "contractId": "determine-shape-equivalence-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "projected-shape-equivalence-evaluation-requested",
+        "responsibility": {
+          "responsibilityId": "compare-projected-and-admitted-structural-shape",
+          "statement": "compare semantic member shape between the projection plan and the admitted implementation, independently of file layout"
+        },
+        "executionAuthorityId": "projected-shape-equivalence-evaluation.v1"
+      },
+      "outcome": {
+        "outcomeId": "projected-shape-equivalence-known",
+        "obligation": {
+          "obligationId": "every-canonical-type-has-an-explicit-shape-disposition",
+          "statement": "every canonical type has an explicit match or finding",
+          "observableConditions": [
+            {
+              "conditionId": "every-canonical-type-has-an-explicit-match-or-finding",
+              "statement": "every type name present in either the plan or the admitted source has a MATCH, MISMATCH, HAND_WRITTEN_ONLY, or GENERATED_ONLY disposition"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "projected-shape-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "shape-drift-is-visible",
+          "actor": "language maintainer",
+          "promise": "the maintainer sees exactly where generated and admitted structure differ"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "bindingType": "observation-bindings.v1",
+  "bindings": [
+    {
+      "conditionId": "every-canonical-type-has-a-target-embodiment-with-no-duplicate-path",
+      "evaluatorId": "typescript-reproduce-structural-model-obligation-evaluator.v1",
+      "evidenceContractId": "structural-projection-plan-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/structural-model-projection/reproduce-target-structural-model/obligation.js"
+    },
+    {
+      "conditionId": "every-canonical-type-has-an-explicit-match-or-finding",
+      "evaluatorId": "typescript-determine-shape-equivalence-obligation-evaluator.v1",
+      "evidenceContractId": "projected-shape-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/structural-model-projection/determine-projected-shape-equivalence/obligation.js"
+    }
+  ]
+}

@@ -19,7 +19,7 @@
         }
       },
       "event": {
-        "eventId": "evaluate-authority-conformance",
+        "eventId": "authority-conformance-evaluation-requested",
         "responsibility": {
           "responsibilityId": "compare-observed-and-canonical-authority",
           "statement": "compare every observed authority relationship with canonical authority"

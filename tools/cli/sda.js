@@ -37,12 +37,23 @@ const LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH = path.join(
   "run.js"
 );
 
+const STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "tools",
+  "dist",
+  "interfaces",
+  "structural-model-projection",
+  "run.js"
+);
+
 function usage() {
   return [
     "Usage:",
     "  sda authority-conformance --language <csharp|go|java|node|python>",
     "  sda language-binding-discovery",
     "  sda language-obligation-determination",
+    "  sda structural-model-projection",
     "  sda capability-catalog"
   ].join("\n");
 }
@@ -91,6 +102,13 @@ async function main() {
       pathToFileURL(LANGUAGE_OBLIGATION_DETERMINATION_RUNNER_PATH).href
     );
     const result = await runLanguageObligationDetermination({ repositoryRoot: REPO_ROOT });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "structural-model-projection") {
+    ensureBuild(STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH);
+    const { runStructuralModelProjection } = await import(pathToFileURL(STRUCTURAL_MODEL_PROJECTION_RUNNER_PATH).href);
+    const result = await runStructuralModelProjection({ repositoryRoot: REPO_ROOT });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }

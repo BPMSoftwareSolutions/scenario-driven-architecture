@@ -5,6 +5,19 @@
 **Repository baseline:** `93a1c34` (`main`)  
 **Scope:** the JavaScript tooling under `tools/`, the canonical capability/scenario model that governs it, and the compatibility path to TypeScript
 
+## Implementation status — 2026-08-10 (Structural Model Projection, Node)
+
+Phase 5 has a real, verified first slice — Node structural projection, the target the migration order names first:
+
+- `tools/src/projection/ir/schema-mechanics.ts` ports the target-neutral JSON-Schema mechanics (`walks-canonical-schemas.js`) unchanged;
+- `NodeTargetProjectionGraphBuilder` and `NodeStructuralProjectionProvider` port the Node projector's walk and render logic into strict TypeScript, producing an in-memory `ProjectionPlan` — **byte-identical** to the legacy generator's output, verified against all 28 real types in the current schema corpus, not a synthetic fixture;
+- `NodeProjectedShapeObserver` ports the shape-comparison logic and confirms all 28 types MATCH the hand-written `languages/node/src/contracts`, same result as the legacy `compares-node-projected-shape.js`;
+- both scenarios execute through the existing `ToolCapabilityHost` and Node Scenario Kernel — no second engine;
+- a determinism test proves two runs produce identical plan bytes;
+- `sda structural-model-projection` is the new CLI entrypoint; `structural-model-projection` is now `EXECUTABLE` in the catalog.
+
+**Known simplification, stated plainly:** the doc's bootstrap catalog names four scenarios (`derive-canonical-type-graph`, `derive-target-projection-graph`, `reproduce-target-structural-model`, `determine-projected-shape-equivalence`). This slice implements the latter two; canonical-graph derivation and target-policy application still happen inside one combined walk (`NodeTargetProjectionGraphBuilder`), matching the legacy generator's own structure rather than the doc's aspirational four-scenario split. Splitting them cleanly needs `CanonicalTypeGraph` to hold un-named nested/flattened structures that only get type names once a profile is applied — a real design step, not done here. Only the Node target is implemented; C#, Go, Java, and Python remain, per the doc's own "one target at a time" order.
+
 ## Implementation status — 2026-08-09
 
 The first end-to-end vertical slice and its prerequisite foundation are now implemented:

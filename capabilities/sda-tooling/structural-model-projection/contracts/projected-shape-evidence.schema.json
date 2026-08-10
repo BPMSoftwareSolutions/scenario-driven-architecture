@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/projected-shape-evidence.v1.schema.json",
+  "title": "Projected Shape Evidence",
+  "description": "Every canonical type's explicit match or finding between projected and admitted structural shape.",
+  "type": "object"
+}

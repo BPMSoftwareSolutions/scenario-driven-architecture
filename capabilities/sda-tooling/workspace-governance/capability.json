@@ -19,7 +19,7 @@
         }
       },
       "event": {
-        "eventId": "discover-language-bindings",
+        "eventId": "language-binding-discovery-requested",
         "responsibility": {
           "responsibilityId": "enumerate-declared-binding-manifests",
           "statement": "enumerate every declared language binding manifest in the workspace"
@@ -27,7 +27,7 @@
         "executionAuthorityId": "language-binding-discovery.v1"
       },
       "outcome": {
-        "outcomeId": "language-bindings-known",
+        "outcomeId": "language-binding-inventory-known",
         "obligation": {
           "obligationId": "every-discoverable-manifest-is-represented-once",
           "statement": "every discoverable manifest is represented once with language and source lineage",
@@ -61,7 +61,7 @@
         }
       },
       "event": {
-        "eventId": "determine-active-language-obligations",
+        "eventId": "language-obligation-determination-requested",
         "responsibility": {
           "responsibilityId": "classify-binding-as-active-or-informational",
           "statement": "classify each admitted binding as an active conformance obligation or informational intent"
@@ -69,7 +69,7 @@
         "executionAuthorityId": "language-obligation-determination.v1"
       },
       "outcome": {
-        "outcomeId": "language-obligations-known",
+        "outcomeId": "active-language-obligations-known",
         "obligation": {
           "obligationId": "every-binding-has-an-explicit-recognized-lifecycle-disposition",
           "statement": "every binding receives an explicit obligation disposition drawn from a recognized lifecycle status",

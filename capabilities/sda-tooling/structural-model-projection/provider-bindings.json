@@ -1,0 +1,21 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "render-target-structural-model-from-canonical-schema-and-profile",
+      "providerId": "typescript-node-structural-projection-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/structural-model-projection/reproduce-target-structural-model/provider.js",
+      "requires": [
+        "projection-source-repository"
+      ]
+    },
+    {
+      "responsibilityId": "compare-projected-and-admitted-structural-shape",
+      "providerId": "typescript-node-projected-shape-observer.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/structural-model-projection/determine-projected-shape-equivalence/provider.js",
+      "requires": [
+        "projection-source-repository"
+      ]
+    }
+  ]
+}
