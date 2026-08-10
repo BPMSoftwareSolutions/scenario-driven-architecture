@@ -8,6 +8,10 @@ For a detailed assessment of the current implementation, its scale ceiling,
 polyglot runtime strategy, enterprise target architecture, and staged roadmap,
 see [Scenario-Driven Architecture at scale](docs/architecture-at-scale-and-enterprise-evolution.md).
 
+For the capability-first strategy to refactor SDA's JavaScript tools into
+scenario-aligned TypeScript responsibilities, providers, obligations, and
+evidence, see [SDA tooling capability refactoring strategy](docs/sda-tooling-capability-refactoring-strategy.md).
+
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 
 ```
