@@ -4,6 +4,8 @@
     <Project Path="src/ScenarioKernel.Execution/ScenarioKernel.Execution.csproj" />
     <Project Path="src/ScenarioKernel.Adapters/ScenarioKernel.Adapters.csproj" />
     <Project Path="src/ScenarioKernel/ScenarioKernel.csproj" />
+    <Project Path="src/ScenarioKernel.ProjectedConsumer/ScenarioKernel.ProjectedConsumer.csproj" />
+    <Project Path="src/ScenarioKernel.Wpf/ScenarioKernel.Wpf.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj" />

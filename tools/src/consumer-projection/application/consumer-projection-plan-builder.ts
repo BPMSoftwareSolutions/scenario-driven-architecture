@@ -69,7 +69,8 @@ export class ConsumerProjectionPlanBuilder {
         platformCapabilityCatalog: activeCatalog,
         mechanicResolution,
         expectedTelemetry,
-        executableOrigin: facts.executableOrigin
+        executableOrigin: facts.executableOrigin,
+        projectionTarget: target
       });
     }
     const query = queries[primaryTarget];

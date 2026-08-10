@@ -10,10 +10,10 @@ export class ResolvePlatformResponsibilitiesProvider implements ResponsibilityPr
 
   async execute(input: ResolvePlatformResponsibilitiesInput): Promise<ResolvePlatformResponsibilitiesEvidence> {
     const facts = input.sourceAdmission.facts;
-    const requirements = deriveMechanicRequirements(facts.resolvedInterfaceAuthority, facts.mandatoryMechanicProfile.value);
     const resolver = new PlatformResponsibilityResolver(this.repository);
     const resolutions = {} as Record<ConsumerProjectionTarget, ReturnType<PlatformResponsibilityResolver["resolve"]>>;
     for (const target of input.targets) {
+      const requirements = deriveMechanicRequirements(facts.resolvedInterfaceAuthority, facts.mandatoryMechanicProfile.value, target);
       resolutions[target] = resolver.resolve({ requirements, projectionTarget: target, platformCapabilityCatalog: facts.platformCapabilityCatalog.value });
     }
     const values = input.targets.map((target) => resolutions[target]);

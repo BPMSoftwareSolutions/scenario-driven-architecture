@@ -4,6 +4,7 @@ import type {
   ConsumerContractAuthorities,
   ConsumerExecutableOrigin,
   ConsumerInterfaceAuthority,
+  ConsumerProjectionTarget,
   JsonRecord,
   PlatformCapabilityCatalog
 } from "../../model/consumer-workspace-facts.js";
@@ -19,12 +20,15 @@ export interface ConsumerQueryProjectionInput {
   readonly mechanicResolution: PlatformResponsibilityResolution;
   readonly expectedTelemetry: JsonRecord;
   readonly executableOrigin: ConsumerExecutableOrigin;
+  readonly projectionTarget: ConsumerProjectionTarget;
 }
 
 export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonRecord {
   const requiredClosures = Array.isArray(input.queryAuthority.requiredClosures)
     ? input.queryAuthority.requiredClosures as readonly string[]
     : [];
+  const interfaces = input.interfaceAuthority.interfaces.filter((binding) =>
+    !binding.projectionTargets || binding.projectionTargets.includes(input.projectionTarget));
   return {
     queryType: "projected-consumer-conformance-query.v1",
     queryId: input.queryAuthority.queryId,
@@ -38,7 +42,7 @@ export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonR
       transitions: input.capability.transitions,
       executionAuthorities: input.executionAuthorities.executionAuthorities,
       projectionAuthorities: input.projectionAuthorities.projectionAuthorities,
-      interfaceAuthority: input.interfaceAuthority,
+      interfaceAuthority: { ...input.interfaceAuthority, interfaces },
       contractAuthorities: input.contractAuthorities,
       admittedPlatformCapabilities: input.platformCapabilityCatalog.capabilities
     },

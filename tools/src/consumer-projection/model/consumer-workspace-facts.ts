@@ -29,6 +29,7 @@ export interface ConsumerInterfaceBinding extends JsonRecord {
   readonly kind: string;
   readonly rootScenarioId: string;
   readonly platformCapabilityId: string;
+  readonly projectionTargets?: readonly ConsumerProjectionTarget[];
 }
 
 export interface ConsumerPortBinding extends JsonRecord {

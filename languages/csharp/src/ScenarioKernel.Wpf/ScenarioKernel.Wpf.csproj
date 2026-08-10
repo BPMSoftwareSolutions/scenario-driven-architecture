@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>ScenarioKernelWpf</RootNamespace>
+    <AssemblyName>ScenarioKernelWpf</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ScenarioKernel.ProjectedConsumer\ScenarioKernel.ProjectedConsumer.csproj" />
+  </ItemGroup>
+</Project>

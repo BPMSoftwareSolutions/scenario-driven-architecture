@@ -25,16 +25,21 @@ function requirement(
   };
 }
 
+function appliesToTarget(bindingTargets: readonly ConsumerProjectionTarget[] | undefined, target: ConsumerProjectionTarget): boolean {
+  return !bindingTargets || bindingTargets.includes(target);
+}
+
 export function deriveMechanicRequirements(
   interfaceAuthority: ConsumerInterfaceAuthority,
-  mandatoryProfile: MandatoryMechanicProfile
+  mandatoryProfile: MandatoryMechanicProfile,
+  projectionTarget: ConsumerProjectionTarget
 ): readonly MechanicRequirement[] {
   const requirements: MechanicRequirement[] = [
     ...mandatoryProfile.requiredMechanics.map((mechanicId) =>
       requirement(mechanicId, "consumer-runtime", `mandatory-profile:${mandatoryProfile.profileId}`)),
     requirement("contract-validation", "contract-validator", "scenario-contract-admission", interfaceAuthority.contractValidatorCapabilityId)
   ];
-  for (const binding of interfaceAuthority.interfaces) {
+  for (const binding of interfaceAuthority.interfaces.filter((item) => appliesToTarget(item.projectionTargets, projectionTarget))) {
     requirements.push(requirement(`${binding.kind}-delivery`, "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));
     if (binding.kind === "cli") {
       requirements.push(requirement("json-reading", "interface-delivery", `interface:${binding.interfaceId}`, binding.platformCapabilityId));
