@@ -44,6 +44,32 @@
                     "value": {}
                   }
                 }
+              },
+              "queryAssertions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["queryId", "params", "resultAssertions"],
+                  "properties": {
+                    "queryId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+                    "params": { "type": "object" },
+                    "resultAssertions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["path", "operator", "value"],
+                        "properties": {
+                          "path": { "type": "string" },
+                          "operator": { "type": "string", "enum": ["equals", "contains", "not-contains"] },
+                          "value": {}
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }

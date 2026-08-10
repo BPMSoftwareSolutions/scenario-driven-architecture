@@ -166,6 +166,21 @@ async function invokeExternalObservation(binding, input, context) {
   return result;
 }
 
+async function invokeProjectedCapability(binding, input, context, bindingUrl) {
+  const bindingRef = binding.configuration?.bindingRef;
+  if (typeof bindingRef !== "string" || bindingRef.length === 0) {
+    throw new Error("PROJECTED_CAPABILITY_BINDING_MISSING");
+  }
+  const application = loadApplication(bindingUrl, bindingRef);
+  const result = await execute(application, input, {
+    rootExecutionId: `${context.rootExecutionId}.${binding.portId}`
+  });
+  if (result.disposition !== "terminated" && result.disposition !== "completed") {
+    throw new Error(`PROJECTED_CAPABILITY_INVOCATION_FAILED: ${result.errorCode ?? result.disposition}`);
+  }
+  return result.outcome;
+}
+
 function finding(code, context = {}) {
   return { code, context };
 }
@@ -381,6 +396,9 @@ function createPlatformBindings(query, bindingUrl) {
     if (binding.platformCapabilityId === "sda-external-observation-port.v1") {
       return [binding.portId, async (input, context) => invokeExternalObservation(binding, input, context)];
     }
+    if (binding.platformCapabilityId === "sda-projected-capability-invocation-port.v1") {
+      return [binding.portId, async (input, context) => invokeProjectedCapability(binding, input, context, bindingUrl)];
+    }
     throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${binding.platformCapabilityId}'`);
   }));
   const projections = Object.fromEntries(authority.projectionBindings.map((binding) => {
@@ -492,8 +510,8 @@ bind.conformance = (baseUrl, bindingRef) => {
 
 bind.cli = async (baseUrl, bindingRef) => {
   const application = loadApplication(baseUrl, bindingRef);
-  const encodedInput = process.argv[2];
-  if (!encodedInput) throw new Error("Expected one JSON-encoded canonical input argument.");
+  const encodedInput = process.argv[2] ?? (!process.stdin.isTTY ? fs.readFileSync(0, "utf8").trim() : "");
+  if (!encodedInput) throw new Error("Expected canonical JSON input as one argument or on stdin.");
   const result = await execute(application, JSON.parse(encodedInput));
   process.stdout.write(JSON.stringify(result) + "\n");
 };
@@ -578,6 +596,10 @@ export const platformMechanics = Object.freeze({
   },
   observeExternalRepresentation(referenceUrl, options) {
     return observeExternalRepresentation(referenceUrl, options);
+  },
+  async invokeProjectedCapability(bindingRef, input, options = {}) {
+    const application = loadApplication(options.baseUrl ?? import.meta.url, bindingRef);
+    return execute(application, input, { rootExecutionId: options.rootExecutionId });
   },
   evaluateTransformation(expression, scope) {
     return evaluateExpression(expression, scope);

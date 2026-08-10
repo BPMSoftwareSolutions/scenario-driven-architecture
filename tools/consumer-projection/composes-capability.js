@@ -21,11 +21,9 @@ function composeCapability(authority, projectedScenarios, projectedTransitions) 
     capabilityType: CAPABILITY_TYPE,
     capabilityId: authority.capabilityId,
     userStory: authority.userStory,
-    scenarios: projectedScenarios
+    scenarios: projectedScenarios,
+    transitions: projectedTransitions ?? []
   };
-  if (projectedTransitions && projectedTransitions.length > 0) {
-    capability.transitions = projectedTransitions;
-  }
   if (authority.rootScenarioId) capability.rootScenarioId = authority.rootScenarioId;
   if (authority.name) capability.name = authority.name;
   if (authority.mode) capability.mode = authority.mode;

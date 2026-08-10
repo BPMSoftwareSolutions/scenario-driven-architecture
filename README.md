@@ -4,6 +4,10 @@ A polyglot monorepo implementing a language-neutral Scenario Kernel with conform
 
 ## Architecture Overview
 
+For a detailed assessment of the current implementation, its scale ceiling,
+polyglot runtime strategy, enterprise target architecture, and staged roadmap,
+see [Scenario-Driven Architecture at scale](docs/architecture-at-scale-and-enterprise-evolution.md).
+
 The canonical authority for scenario-driven execution semantics lives in the **kernel/**. All language implementations conform to this shared contract through language-specific bindings.
 
 ```
@@ -23,7 +27,7 @@ The canonical authority for scenario-driven execution semantics lives in the **k
 ## Directory Structure
 
 - **kernel/** - Language-neutral kernel authority (specification, schemas, contracts, fixtures)
-- **languages/** - Language-specific implementations (C#, Node, Python, Java)
+- **languages/** - Language-specific implementations (C#, Node, Python, Java, Go)
 - **conformance/** - Shared conformance test corpus and validation
 - **capabilities/** - Scenario application domain definitions (independent of runtime)
 - **projections/** - Generated artifacts per language
@@ -88,19 +92,22 @@ Generated C# consumers contain a mechanically sterile program seam and project
 file; orchestration, schema admission, transformation execution, telemetry,
 fixture proof, and CLI delivery remain admitted SDA platform mechanics.
 
-## Supported Languages
+## Language Scope
 
-Kernel admission and consumer-platform closure are independently proven. The
-current admitted platform fact is:
+All five language bindings declare active implementation intent. Computed
+kernel admission, structural projection, consumer-host conformance, and
+platform-profile conformance are separate facts; a binding manifest does not
+assert them.
 
-| Language | Kernel | Consumer Platform |
-| --- | --- | --- |
-| C# | ADMITTED | COMPLETE |
-| Java | ADMITTED | COMPLETE |
-| Node | ADMITTED | COMPLETE |
-| Python | ADMITTED | COMPLETE |
-| Go | ADMITTED | COMPLETE |
+| Language | Binding intent | Kernel embodiment | Consumer application projector |
+| --- | --- | --- | --- |
+| C# | IMPLEMENTING | Yes | Yes |
+| Java | IMPLEMENTING | Yes | No |
+| Node | IMPLEMENTING | Yes | Yes |
+| Python | IMPLEMENTING | Yes | Yes |
+| Go | IMPLEMENTING | Yes | No |
 
-The durable evidence lives in `artifacts/conformance/`; tests pin the active,
-admitted, and consumer-ready language sets so this table cannot drift into
-roadmap prose.
+Run the conformance suites in a complete, pinned toolchain environment to
+compute admission for a specific commit. Do not treat a stale local report as
+a universal availability claim. The detailed review explains the current
+evidence gaps and proposes separately named enterprise gates.
