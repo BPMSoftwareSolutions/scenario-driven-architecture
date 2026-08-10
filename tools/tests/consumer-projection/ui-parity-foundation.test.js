@@ -68,6 +68,41 @@ function wiring(target, authority, identity) {
   };
 }
 
+function presentation(target, authority, identity) {
+  const profile = authority.presentationProfile;
+  const observations = [
+    ["hierarchy", "application-hierarchy", profile.intent.hierarchy],
+    ["typography", "application-typography", profile.tokens.typography],
+    ["spacing-density", "application-density", { density: profile.density, spacing: profile.tokens.spacing }],
+    ["state-distinction", "application-states", profile.intent.stateDistinction],
+    ["responsive-adaptive", "application-adaptation", profile.adaptation],
+    ["focus", "application-focus", profile.intent.focus],
+    ["media", "application-media", profile.intent.media],
+    ["motion", "application-motion", profile.intent.motion],
+    ["platform-adaptation", "application-native-embodiment", profile.intent.platformAdaptation],
+    ...profile.views.flatMap((view) => view.regions.flatMap((region) => [
+      ["grouping", region.regionId, region.layoutIntent],
+      ["surface", region.regionId, profile.intent.surfaces.region]
+    ])),
+    ...authority.interactionAuthority.actions.map((action) => ["action-emphasis", action.actionId, profile.intent.actionEmphasis[action.importance]]),
+    ...authority.interactionAuthority.feedback.map((feedback) => ["surface", feedback.feedbackId, profile.intent.surfaces[feedback.feedbackIntent]]),
+    ...authority.interactionAuthority.collections.map((collection) => ["surface", collection.collectionId, profile.intent.surfaces.collection])
+  ].map(([dimension, targetId, declaredIntent]) => ({
+    dimension, target: targetId, declaredIntent, disposition: "OBSERVED",
+    nativeEvidence: { mechanism: `${target}-native`, locator: `${target}:${targetId}` }
+  }));
+  return {
+    presentationTestimonyType: "consumer-ui-presentation-testimony.v1",
+    applicationId: authority.applicationId,
+    embodimentTarget: target,
+    authorityDigest: identity.authorityDigest,
+    presentationProfileDigest: canonicalDigest(profile),
+    renderContexts: [{ contextId: "standard", viewport: { width: 900, height: 700 }, scale: 1, theme: "light", reducedMotion: false }],
+    observations,
+    platformNativeDisposition: "PASS"
+  };
+}
+
 test("UI parity projection freezes one authority and emits a sterile React claimant", async () => {
   await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
   const result = projectUiParity(WORKSPACE_ROOT);
@@ -92,8 +127,10 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
   const reactTestimony = testimony("react", identity, vectors);
   const wpfWiring = wiring("wpf", authority, identity);
   const reactWiring = wiring("react", authority, identity);
+  const wpfPresentation = presentation("wpf", authority, identity);
+  const reactPresentation = presentation("react", authority, identity);
   const assurance = await new ConsumerAssuranceService(REPO_ROOT).proveCrossApplyUiParity(WORKSPACE_ROOT, {
-    identity, vectors, coverage, wpfTestimony, reactTestimony, wpfWiring, reactWiring
+    identity, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation, wpfWiring, reactWiring
   });
   assert.equal(assurance.scenarioId, "prove-cross-apply-ui-parity");
   assert.equal(assurance.closure.obligationDisposition.kind, "SATISFIED");
@@ -105,20 +142,32 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
     .find((step) => step.observations.accessibility.length > 0);
   observed.observations.accessibility[0].value = "different-accessibility-intent";
   const evidence = new UiParityEvaluator().evaluate({
-    identity, vectors, coverage, wpfTestimony, reactTestimony: divergent, wpfWiring, reactWiring
+    identity, vectors, coverage, wpfTestimony, reactTestimony: divergent, wpfPresentation, reactPresentation, wpfWiring, reactWiring
   });
   assert.equal(evidence.gates.ACCESSIBILITY_PARITY.disposition, "FAIL");
   assert.equal(evidence.gates.STATE_PARITY.disposition, "PASS");
   assert.equal(evidence.experienceParity, "FAIL");
+
+  const presentationDivergence = structuredClone(reactPresentation);
+  presentationDivergence.observations.find((observation) => observation.dimension === "action-emphasis").declaredIntent = "quiet";
+  const presentationEvidence = new UiParityEvaluator().evaluate({
+    identity, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation: presentationDivergence, wpfWiring, reactWiring
+  });
+  assert.equal(presentationEvidence.gates.ACTION_EMPHASIS_PARITY.disposition, "FAIL");
+  assert.equal(presentationEvidence.gates.STATE_PARITY.disposition, "PASS");
+  assert.equal(presentationEvidence.experienceParity, "FAIL");
 });
 
 test("UI parity canonical artifacts are schema-admitted", () => {
   const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+  const authority = read("ui.authority.json");
+  const identity = read("ui.authority.identity.json");
   const values = [
     [read("ui.authority.identity.json"), "consumer-ui-authority-identity.schema.json"],
     [read("ui.vectors.json"), "consumer-ui-vector.schema.json"],
     [read("ui.experience-coverage.json"), "consumer-ui-experience-coverage.schema.json"],
-    [JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json"), "utf8")), "consumer-ui-embodiment-capability-catalog.schema.json"]
+    [JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json"), "utf8")), "consumer-ui-embodiment-capability-catalog.schema.json"],
+    [presentation("wpf", authority, identity), "consumer-ui-presentation-testimony.schema.json"]
   ];
   for (const [value, schema] of values) {
     const result = admission.validate(value, schema);

@@ -5,9 +5,10 @@
     "wpf",
     "react"
   ],
-  "authorityDigest": "sha256:1044142185700ae4f8eee20340a0939e03463d43b9cedc5af53ff3fd507ca181",
-  "vectorCorpusDigest": "sha256:06a1676be5c6c5d1068dc271644bb54299c66a8af2fb48df03586a3f51ca3881",
-  "experienceCoverageDigest": "sha256:833903432bf0703f9cbed66ec8107702955336357fd5b6dcb2ec4c35329f45f3",
+  "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
+  "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
+  "experienceCoverageDigest": "sha256:dfdf56264cbdc2e1a4e0749cbbcda4d66e8866bebe813f18bb0cfa0cfc42423a",
+  "presentationProfileDigest": "sha256:ebfd76bc19733453efa421da40143759a9b3944bae96347a49a507a02478df97",
   "gates": {
     "AUTHORITY_IDENTITY": {
       "disposition": "PASS",
@@ -46,6 +47,62 @@
       "findings": []
     },
     "ACTION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "PRESENTATION_PROFILE_IDENTITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "VISUAL_HIERARCHY_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "GROUPING_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "ACTION_EMPHASIS_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "TYPOGRAPHY_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "SPACING_DENSITY_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "SURFACE_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "STATE_DISTINCTION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "RESPONSIVE_ADAPTIVE_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "FOCUS_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "MEDIA_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "MOTION_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "PLATFORM_NATIVE_WPF": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "PLATFORM_NATIVE_REACT": {
       "disposition": "PASS",
       "findings": []
     },

@@ -122,25 +122,35 @@ function accessibilityName(value: RecordValue, fallback: unknown): string {
   return xml(accessibility?.name ?? fallback);
 }
 
-function renderSemanticItem(reference: RecordValue, interaction: RecordValue): string {
+function presentationIntent(presentation: RecordValue): RecordValue {
+  return presentation.intent as RecordValue;
+}
+
+function renderSemanticItem(reference: RecordValue, interaction: RecordValue, presentation: RecordValue): string {
   const semanticKind = String(reference.semanticKind);
   const refId = String(reference.refId);
   const item = definition(interaction, semanticKind, refId);
   const label = xml(item.label);
   const automation = accessibilityName(item, item.label ?? refId);
+  const intent = presentationIntent(presentation);
+  const surfaces = intent.surfaces as RecordValue;
+  const spacing = (presentation.tokens as RecordValue).spacing as RecordValue;
   if (semanticKind === "information") {
-    return `          <TextBlock Text="${xml(item.content)}" TextWrapping="Wrap" Margin="0,2,0,8" AutomationProperties.AutomationId="sda-information:${xml(refId)}" AutomationProperties.Name="${automation}" />`;
+    return `          <TextBlock Text="${xml(item.content)}" TextWrapping="Wrap" Style="{StaticResource SdaSupportingTextStyle}" AutomationProperties.AutomationId="sda-information:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="hierarchy:supporting;typography:supporting" />`;
   }
   if (semanticKind === "input") {
-    const intent = String(item.inputIntent);
-    if (!["text", "structured-text"].includes(intent)) {
-      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: WPF input intent '${intent}' is unsupported.`);
+    const inputIntent = String(item.inputIntent);
+    if (!["text", "structured-text"].includes(inputIntent)) {
+      throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: WPF input intent '${inputIntent}' is unsupported.`);
     }
-    const structured = intent === "structured-text";
-    return `          <StackPanel Margin="0,2,0,8">\n            <TextBlock Text="${label}" FontWeight="SemiBold" />\n            <TextBox Text="{Binding Inputs[${xml(item.stateId)}], UpdateSourceTrigger=PropertyChanged}"${structured ? ' AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180"' : ""} AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" />\n          </StackPanel>`;
+    const structured = inputIntent === "structured-text";
+    return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <TextBox Text="{Binding Inputs[${xml(item.stateId)}], UpdateSourceTrigger=PropertyChanged}"${structured ? ' AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180" FontFamily="Consolas"' : ""} AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)}" />\n          </StackPanel>`;
   }
   if (semanticKind === "action") {
-    return `          <Button Content="${label}" Command="{Binding Commands[${xml(item.actionId)}]}" Padding="12,6" Margin="0,2,8,8" HorizontalAlignment="Left" AutomationProperties.AutomationId="sda-action:${xml(refId)}" AutomationProperties.Name="${automation}" />`;
+    const emphasis = (intent.actionEmphasis as RecordValue)[String(item.importance)];
+    const style = item.importance === "primary" ? "SdaPrimaryActionStyle"
+      : item.importance === "destructive" ? "SdaDestructiveActionStyle" : "SdaSecondaryActionStyle";
+    return `            <Button Content="${label}" Command="{Binding Commands[${xml(item.actionId)}]}" Style="{StaticResource ${style}}" AutomationProperties.AutomationId="sda-action:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="action-emphasis:${xml(emphasis)};state-disabled:${xml((intent.stateDistinction as RecordValue).disabled)};focus:${xml(intent.focus)};adaptation:${xml((presentation.adaptation as RecordValue).actionFlow)}" />`;
   }
   if (semanticKind === "feedback") {
     const state = records(interaction.stateBindings).find((candidate) => candidate.stateId === item.stateId);
@@ -154,14 +164,17 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue): s
     const live = accessibility.live === "assertive" ? ' AutomationProperties.LiveSetting="Assertive"'
       : accessibility.live === "polite" ? ' AutomationProperties.LiveSetting="Polite"' : "";
     if (item.feedbackIntent === "status") {
-      return `          <TextBlock Text="{Binding ${source}}" FontWeight="SemiBold" Margin="0,2,0,8" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />`;
+      return `          <Border Style="{StaticResource SdaStatusSurfaceStyle}">\n            <StackPanel>\n              <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n              <TextBlock Text="{Binding ${source}}" FontWeight="SemiBold" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.status)};state-distinction:${xml((intent.stateDistinction as RecordValue).status)}" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n            </StackPanel>\n          </Border>`;
     }
-    return `          <StackPanel Margin="0,2,0,8">\n            <TextBlock Text="${label}" FontWeight="SemiBold" />\n            <TextBox Text="{Binding ${source}, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="140" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n          </StackPanel>`;
+    if (item.feedbackIntent === "error") {
+      return `          <Border Style="{StaticResource SdaErrorSurfaceStyle}">\n            <StackPanel>\n              <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" Foreground="{StaticResource SdaErrorAccentBrush}" />\n              <TextBlock Text="{Binding ${source}}" TextWrapping="Wrap" Foreground="{StaticResource SdaErrorAccentBrush}" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.error)};state-distinction:${xml((intent.stateDistinction as RecordValue).error)}" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n            </StackPanel>\n          </Border>`;
+    }
+    return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <TextBox Text="{Binding ${source}, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="120" Background="{StaticResource SdaSupportingSurfaceBrush}" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.result)};typography:body" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n          </StackPanel>`;
   }
   if (semanticKind === "collection") {
     const columns = records(item.fields).map((field) =>
       `              <DataGridTextColumn Header="${xml(field.label)}" Binding="{Binding Values[${xml(field.fieldId)}]}" />`).join("\n");
-    return `          <StackPanel Margin="0,2,0,12">\n            <TextBlock Text="${label}" FontWeight="SemiBold" Margin="0,0,0,4" />\n            <DataGrid ItemsSource="{Binding Collections[${xml(item.collectionId)}]}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" AutomationProperties.AutomationId="sda-collection:${xml(refId)}" AutomationProperties.Name="${automation}">\n              <DataGrid.Columns>\n${columns}\n              </DataGrid.Columns>\n            </DataGrid>\n          </StackPanel>`;
+    return `          <StackPanel Margin="0,0,0,${xml(spacing.lg)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <DataGrid ItemsSource="{Binding Collections[${xml(item.collectionId)}]}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="160" AutomationProperties.AutomationId="sda-collection:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.collection)};adaptation:${xml((presentation.adaptation as RecordValue).collectionOverflow)}">\n              <DataGrid.Columns>\n${columns}\n              </DataGrid.Columns>\n            </DataGrid>\n          </StackPanel>`;
   }
   throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: UI semantic kind '${semanticKind}' is unsupported.`);
 }
@@ -182,13 +195,62 @@ export function renderWpfWindow(authority: RecordValue): string {
   const [width, height] = profileView.sizeIntent === "workspace" ? [1500, 960]
     : profileView.sizeIntent === "compact" ? [700, 520] : [900, 700];
   const view: RecordValue = { ...viewDefinition, width, height };
+  const tokens = presentation.tokens as RecordValue;
+  const colors = tokens.colors as RecordValue;
+  const spacing = tokens.spacing as RecordValue;
+  const typography = tokens.typography as RecordValue;
+  const shape = tokens.shape as RecordValue;
+  const weight = (role: string): string => {
+    const value = ((typography[role] as RecordValue).weight);
+    return value === "strong" ? "Bold" : value === "medium" ? "SemiBold" : "Normal";
+  };
+  const size = (role: string): unknown => (typography[role] as RecordValue).size;
   const sections = records(profileView.regions).map((region) => {
-    const items = records(region.items).map((item) => renderSemanticItem(item, interaction)).join("\n");
+    const groups: string[] = [];
+    let actionRun: RecordValue[] = [];
+    const flushActions = () => {
+      if (actionRun.length === 0) return;
+      groups.push(`          <WrapPanel Margin="0,0,0,${xml(spacing.sm)}" AutomationProperties.HelpText="adaptation:${xml((presentation.adaptation as RecordValue).actionFlow)}">\n${actionRun.map((item) => renderSemanticItem(item, interaction, presentation)).join("\n")}\n          </WrapPanel>`);
+      actionRun = [];
+    };
+    for (const item of records(region.items)) {
+      if (item.semanticKind === "action") actionRun.push(item);
+      else {
+        flushActions();
+        groups.push(renderSemanticItem(item, interaction, presentation));
+      }
+    }
+    flushActions();
+    const items = groups.join("\n");
     const isRow = ["row", "primary-action-region"].includes(String(region.layoutIntent));
     const panel = isRow ? "WrapPanel" : "StackPanel";
-    return `      <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,12">\n        <StackPanel>\n          <TextBlock Text="${xml(region.title)}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />\n          <${panel}>\n${items}\n          </${panel}>\n        </StackPanel>\n      </Border>`;
+    return `      <Border Style="{StaticResource SdaPanelStyle}">\n        <StackPanel>\n          <TextBlock Text="${xml(region.title)}" Style="{StaticResource SdaRegionTitleStyle}" AutomationProperties.AutomationId="sda-region:${xml(region.regionId)}" AutomationProperties.Name="${xml(region.title)}" AutomationProperties.HelpText="hierarchy:${xml((presentation.intent as RecordValue).hierarchy && ((presentation.intent as RecordValue).hierarchy as RecordValue).regionTitle)};grouping:${xml(region.layoutIntent)};surface:${xml(((presentation.intent as RecordValue).surfaces as RecordValue).region)}" />\n          <${panel}>\n${items}\n          </${panel}>\n        </StackPanel>\n      </Border>`;
   }).join("\n");
-  return `<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<Window x:Class="Sda.ProjectedConsumer.MainWindow"\n        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n        xmlns:projected="clr-namespace:Sda.ProjectedConsumer"\n        Title="${xml(view.title ?? authority.title)}" Width="${xml(view.width)}" Height="${xml(view.height)}"\n        WindowStartupLocation="CenterScreen">\n  <Window.DataContext>\n    <projected:ProjectedUiViewModel />\n  </Window.DataContext>\n  <ScrollViewer VerticalScrollBarVisibility="Auto">\n    <StackPanel Margin="16">\n      <TextBlock Text="${xml(authority.title)}" FontSize="26" FontWeight="Bold" Margin="0,0,0,16" />\n${sections}\n    </StackPanel>\n  </ScrollViewer>\n</Window>\n`;
+  return `<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<Window x:Class="Sda.ProjectedConsumer.MainWindow"\n        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n        xmlns:projected="clr-namespace:Sda.ProjectedConsumer"\n        Title="${xml(view.title ?? authority.title)}" Width="${xml(view.width)}" Height="${xml(view.height)}" MinWidth="360" MinHeight="520"\n        Background="${xml(colors.pageSurface)}" Foreground="${xml(colors.textPrimary)}" FontFamily="Segoe UI" FontSize="${xml(size("body"))}"\n        WindowStartupLocation="CenterScreen" AutomationProperties.AutomationId="sda-view:${xml(profileView.viewId)}" AutomationProperties.HelpText="platform-adaptation:${xml((presentation.intent as RecordValue).platformAdaptation)}">\n  <Window.Resources>\n    <SolidColorBrush x:Key="SdaPageSurfaceBrush" Color="${xml(colors.pageSurface)}" />\n    <SolidColorBrush x:Key="SdaContentSurfaceBrush" Color="${xml(colors.contentSurface)}" />\n    <SolidColorBrush x:Key="SdaSupportingSurfaceBrush" Color="${xml(colors.supportingSurface)}" />\n    <SolidColorBrush x:Key="SdaBorderBrush" Color="${xml(colors.border)}" />\n    <SolidColorBrush x:Key="SdaTextPrimaryBrush" Color="${xml(colors.textPrimary)}" />\n    <SolidColorBrush x:Key="SdaTextSupportingBrush" Color="${xml(colors.textSupporting)}" />\n    <SolidColorBrush x:Key="SdaPrimaryActionBrush" Color="${xml(colors.primaryAction)}" />\n    <SolidColorBrush x:Key="SdaPrimaryActionContentBrush" Color="${xml(colors.primaryActionContent)}" />\n    <SolidColorBrush x:Key="SdaSecondaryActionBrush" Color="${xml(colors.secondaryAction)}" />\n    <SolidColorBrush x:Key="SdaSecondaryActionContentBrush" Color="${xml(colors.secondaryActionContent)}" />\n    <SolidColorBrush x:Key="SdaDestructiveActionBrush" Color="${xml(colors.destructiveAction)}" />\n    <SolidColorBrush x:Key="SdaDestructiveActionContentBrush" Color="${xml(colors.destructiveActionContent)}" />\n    <SolidColorBrush x:Key="SdaStatusSurfaceBrush" Color="${xml(colors.statusSurface)}" />\n    <SolidColorBrush x:Key="SdaStatusAccentBrush" Color="${xml(colors.statusAccent)}" />\n    <SolidColorBrush x:Key="SdaErrorSurfaceBrush" Color="${xml(colors.errorSurface)}" />\n    <SolidColorBrush x:Key="SdaErrorAccentBrush" Color="${xml(colors.errorAccent)}" />\n    <SolidColorBrush x:Key="SdaFocusBrush" Color="${xml(colors.focus)}" />\n    <system:Double x:Key="SdaSpaceXs" xmlns:system="clr-namespace:System;assembly=System.Runtime">${xml(spacing.xs)}</system:Double>\n    <system:Double x:Key="SdaSpaceSm" xmlns:system="clr-namespace:System;assembly=System.Runtime">${xml(spacing.sm)}</system:Double>\n    <system:Double x:Key="SdaSpaceMd" xmlns:system="clr-namespace:System;assembly=System.Runtime">${xml(spacing.md)}</system:Double>\n    <system:Double x:Key="SdaSpaceLg" xmlns:system="clr-namespace:System;assembly=System.Runtime">${xml(spacing.lg)}</system:Double>\n    <system:Double x:Key="SdaSpaceXl" xmlns:system="clr-namespace:System;assembly=System.Runtime">${xml(spacing.xl)}</system:Double>\n    <Style x:Key="SdaPageTitleStyle" TargetType="TextBlock">\n      <Setter Property="FontSize" Value="${xml(size("display"))}" /><Setter Property="FontWeight" Value="${weight("display")}" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,{StaticResource SdaSpaceXs}" />\n    </Style>\n    <Style x:Key="SdaRegionTitleStyle" TargetType="TextBlock">\n      <Setter Property="FontSize" Value="${xml(size("section"))}" /><Setter Property="FontWeight" Value="${weight("section")}" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,{StaticResource SdaSpaceMd}" />\n    </Style>\n    <Style x:Key="SdaLabelStyle" TargetType="TextBlock">\n      <Setter Property="FontSize" Value="${xml(size("label"))}" /><Setter Property="FontWeight" Value="${weight("label")}" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,{StaticResource SdaSpaceXs}" />\n    </Style>\n    <Style x:Key="SdaSupportingTextStyle" TargetType="TextBlock">\n      <Setter Property="FontSize" Value="${xml(size("supporting"))}" /><Setter Property="FontWeight" Value="${weight("supporting")}" /><Setter Property="Foreground" Value="{StaticResource SdaTextSupportingBrush}" /><Setter Property="Margin" Value="0,0,0,{StaticResource SdaSpaceMd}" />\n    </Style>\n    <Style x:Key="SdaPanelStyle" TargetType="Border">\n      <Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="${xml(shape.panelRadius)}" /><Setter Property="Padding" Value="${xml(spacing.lg)}" /><Setter Property="Margin" Value="0,0,0,${xml(spacing.lg)}" />\n      <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.08" /></Setter.Value></Setter>\n    </Style>\n    <Style TargetType="TextBox">\n      <Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="#AEBBD0" /><Setter Property="BorderThickness" Value="1" /><Setter Property="Padding" Value="10,8" /><Setter Property="MinHeight" Value="38" />\n      <Style.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource SdaFocusBrush}" /><Setter Property="BorderThickness" Value="2" /></Trigger></Style.Triggers>\n    </Style>\n    <Style x:Key="SdaActionStyle" TargetType="Button">\n      <Setter Property="Padding" Value="14,9" /><Setter Property="Margin" Value="0,0,${xml(spacing.sm)},${xml(spacing.sm)}" /><Setter Property="MinHeight" Value="38" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="HorizontalAlignment" Value="Left" />\n      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="ActionBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="${xml(shape.controlRadius)}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" /></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ActionBorder" Property="Opacity" Value="0.9" /></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="ActionBorder" Property="Opacity" Value="0.45" /></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ActionBorder" Property="BorderBrush" Value="{StaticResource SdaFocusBrush}" /><Setter TargetName="ActionBorder" Property="BorderThickness" Value="2" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>\n    </Style>\n    <Style x:Key="SdaPrimaryActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaPrimaryActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaPrimaryActionContentBrush}" /></Style>\n    <Style x:Key="SdaSecondaryActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaSecondaryActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaSecondaryActionContentBrush}" /></Style>\n    <Style x:Key="SdaDestructiveActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaDestructiveActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaDestructiveActionContentBrush}" /></Style>\n    <Style x:Key="SdaStatusSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SdaStatusSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaStatusAccentBrush}" /><Setter Property="BorderThickness" Value="4,0,0,0" /><Setter Property="Padding" Value="${xml(spacing.md)},${xml(spacing.sm)}" /><Setter Property="Margin" Value="0,0,0,${xml(spacing.md)}" /></Style>\n    <Style x:Key="SdaErrorSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SdaErrorSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaErrorAccentBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="${xml(shape.controlRadius)}" /><Setter Property="Padding" Value="${xml(spacing.md)}" /><Setter Property="Margin" Value="0,0,0,${xml(spacing.md)}" /></Style>\n    <Style TargetType="DataGrid"><Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="GridLinesVisibility" Value="Horizontal" /><Setter Property="HorizontalGridLinesBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="HeadersVisibility" Value="Column" /><Setter Property="RowHeight" Value="36" /><Setter Property="ColumnHeaderHeight" Value="38" /><Setter Property="AlternatingRowBackground" Value="{StaticResource SdaSupportingSurfaceBrush}" /></Style>\n    <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{StaticResource SdaSupportingSurfaceBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="10,8" /></Style>\n    <Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,7" /><Setter Property="BorderThickness" Value="0" /></Style>\n  </Window.Resources>\n  <Window.DataContext>\n    <projected:ProjectedUiViewModel />\n  </Window.DataContext>\n  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">\n    <StackPanel Margin="${xml(spacing.xl)}" MaxWidth="1480" HorizontalAlignment="Stretch">\n      <TextBlock Text="${xml(authority.title)}" Style="{StaticResource SdaPageTitleStyle}" AutomationProperties.AutomationId="sda-presentation:page-title" AutomationProperties.Name="${xml(authority.title)}" AutomationProperties.HelpText="hierarchy:${xml(((presentation.intent as RecordValue).hierarchy as RecordValue).pageTitle)};typography:display" />\n      <TextBlock Text="${xml((authority.experienceAuthority as RecordValue).promise)}" Style="{StaticResource SdaSupportingTextStyle}" AutomationProperties.AutomationId="sda-presentation:experience-promise" AutomationProperties.Name="${xml((authority.experienceAuthority as RecordValue).promise)}" />\n${sections}\n    </StackPanel>\n  </ScrollViewer>\n</Window>\n`;
+}
+
+function realizeScalarPresentationResources(xaml: string, authority: RecordValue): string {
+  const presentation = authority.presentationProfile as RecordValue;
+  const spacing = ((presentation.tokens as RecordValue).spacing as RecordValue);
+  const intent = presentation.intent as RecordValue;
+  const motion = intent.motion as RecordValue;
+  const stateDistinction = intent.stateDistinction as RecordValue;
+  const adaptation = presentation.adaptation as RecordValue;
+  const windowIntent = [
+    `platform-adaptation:${String(intent.platformAdaptation)}`,
+    `density:${String(presentation.density)}`,
+    `state-disabled:${String(stateDistinction.disabled)}`,
+    `state-status:${String(stateDistinction.status)}`,
+    `state-error:${String(stateDistinction.error)}`,
+    `adaptation:${String(adaptation.actionFlow)}+${String(adaptation.collectionOverflow)}`,
+    `focus:${String(intent.focus)}`,
+    `media:${String(intent.media)}`,
+    `motion:${String(motion.stateChange)}+${String(motion.reducedMotionBehavior)}`
+  ].join(";");
+  return Object.entries({ SdaSpaceXs: spacing.xs, SdaSpaceSm: spacing.sm, SdaSpaceMd: spacing.md, SdaSpaceLg: spacing.lg, SdaSpaceXl: spacing.xl })
+    .reduce((result, [key, value]) => result.replaceAll(`{StaticResource ${key}}`, String(value)), xaml)
+    .replace(`AutomationProperties.HelpText="platform-adaptation:${String(intent.platformAdaptation)}"`, `AutomationProperties.HelpText="${windowIntent}"`)
+    .replace(/^    <system:Double[^\n]*\n/gmu, "");
 }
 
 export function renderProjectedUiViewModel(): string {
@@ -237,7 +299,7 @@ export class CsharpConsumerApplicationProvider implements ConsumerApplicationPro
     if (ui) {
       files.push(
         entry("csharp/App.generated.xaml", renderWpfApp(), [ui.authorityRef]),
-        entry("csharp/MainWindow.generated.xaml", renderWpfWindow(ui.authority), [ui.authorityRef]),
+        entry("csharp/MainWindow.generated.xaml", realizeScalarPresentationResources(renderWpfWindow(ui.authority), ui.authority), [ui.authorityRef]),
         entry("csharp/ProjectedUiViewModel.generated.cs", renderProjectedUiViewModel(), [ui.authorityRef]),
         entry("csharp/ProjectedConsumerWpf.generated.csproj", renderWpfProject(resolveWpfProjectRef(input.repositoryRoot, directory)), [ui.authorityRef]),
         entry("csharp/ui/ui-authority.csharp.json", `${JSON.stringify(ui.authority, null, 2)}\n`, [ui.authorityRef])

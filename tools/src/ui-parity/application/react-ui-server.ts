@@ -103,6 +103,13 @@ export async function startReactUiServer(options: {
         fs.writeFileSync(destination, `${JSON.stringify(wiring, null, 2)}\n`, "utf8");
         return sendJson(response, 200, { disposition: "RECORDED", destination });
       }
+      if (request.method === "POST" && url.pathname === "/__sda/api/presentation/react") {
+        const presentation = await body(request);
+        const destination = path.join(projectedRoot, "ui-parity", "react-presentation-testimony.json");
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.writeFileSync(destination, `${JSON.stringify(presentation, null, 2)}\n`, "utf8");
+        return sendJson(response, 200, { disposition: "RECORDED", destination });
+      }
       if (request.method === "GET" && url.pathname === "/__sda/api/health") {
         return sendJson(response, 200, { status: "READY" });
       }

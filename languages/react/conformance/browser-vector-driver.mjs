@@ -80,7 +80,11 @@ async function observeState(tab, authority, target) {
   if (!state) return null;
   if (state.source === "user-input") {
     const input = authority.interactionAuthority.inputs.find((item) => item.stateId === target);
-    const value = await semanticLocator(tab, "input", input.inputId).evaluate((element) => element.value, undefined, { timeoutMs: 10000 });
+    const value = await tab.playwright.evaluate(({ inputId }) => {
+      const element = [...document.querySelectorAll("input,textarea,select")].find((candidate) => candidate.dataset.sdaKind === "input" && candidate.dataset.sdaId === inputId);
+      if (!element) throw new Error(`Projected input '${inputId}' is not rendered.`);
+      return element.value;
+    }, { inputId: input.inputId }, { timeoutMs: 10000 });
     return state.valueIntent === "structured" ? { canonicalDigest: digest(JSON.parse(value)) } : value;
   }
   return null;
@@ -192,6 +196,153 @@ async function observeWiring(tab, authority, identity) {
   };
 }
 
+function presentationObservation(dimension, target, declaredIntent, observed, nativeEvidence) {
+  return { dimension, target, declaredIntent, disposition: observed ? "OBSERVED" : "NOT_OBSERVED", nativeEvidence };
+}
+
+async function renderedSnapshot(locator) {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      tagName: element.tagName.toLowerCase(),
+      backgroundColor: style.backgroundColor,
+      color: style.color,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      display: style.display,
+      flexWrap: style.flexWrap,
+      overflowX: style.overflowX,
+      outlineStyle: style.outlineStyle,
+      outlineColor: style.outlineColor,
+      boundingRectangle: { x: element.getBoundingClientRect().x, y: element.getBoundingClientRect().y, width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height }
+    };
+  }, undefined, { timeoutMs: 10000 });
+}
+
+async function renderContext(tab) {
+  return tab.playwright.evaluate(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    scale: devicePixelRatio,
+    theme: getComputedStyle(document.documentElement).colorScheme === "dark" ? "dark" : "light",
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches
+  }), undefined, { timeoutMs: 10000 });
+}
+
+async function observePresentation(tab, authority, identity) {
+  const presentation = authority.presentationProfile;
+  const root = tab.playwright.locator('[data-sda-ready="true"]');
+  const context = await renderContext(tab);
+  const contextId = context.width <= presentation.adaptation.compactMaximumWidth ? "compact"
+    : context.width >= presentation.adaptation.wideMinimumWidth ? "wide" : "standard";
+  const observations = [];
+  const pageTitle = tab.playwright.locator('[data-sda-presentation-id="page-title"]');
+  const pageSnapshot = await renderedSnapshot(pageTitle);
+  observations.push(presentationObservation("hierarchy", "application-hierarchy", presentation.intent.hierarchy,
+    await pageTitle.getAttribute("data-sda-hierarchy", { timeoutMs: 10000 }) === presentation.intent.hierarchy.pageTitle && pageSnapshot.tagName === "h1",
+    { mechanism: "rendered-dom", locator: '[data-sda-presentation-id="page-title"]', ...pageSnapshot }));
+  const typographyEvidence = await root.evaluate((element) => ({
+    display: getComputedStyle(element.querySelector("h1")).fontSize,
+    section: getComputedStyle(element.querySelector("h2")).fontSize,
+    label: getComputedStyle(element.querySelector("label, h3")).fontSize,
+    body: getComputedStyle(element).fontSize
+  }), undefined, { timeoutMs: 10000 });
+  observations.push(presentationObservation("typography", "application-typography", presentation.tokens.typography,
+    typographyEvidence.display === `${presentation.tokens.typography.display.size}px` &&
+      typographyEvidence.section === `${presentation.tokens.typography.section.size}px` &&
+      typographyEvidence.label === `${presentation.tokens.typography.label.size}px`,
+    { mechanism: "computed-style", locator: '[data-sda-ready="true"]', ...typographyEvidence }));
+  const tokenEvidence = await root.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      pageSurface: style.getPropertyValue("--sda-color-page").trim(),
+      contentSurface: style.getPropertyValue("--sda-color-content").trim(),
+      spacingXs: style.getPropertyValue("--sda-space-xs").trim(),
+      spacingXl: style.getPropertyValue("--sda-space-xl").trim(),
+      density: element.getAttribute("data-sda-spacing-density")
+    };
+  }, undefined, { timeoutMs: 10000 });
+  observations.push(presentationObservation("spacing-density", "application-density",
+    { density: presentation.density, spacing: presentation.tokens.spacing },
+    tokenEvidence.density === presentation.density && tokenEvidence.spacingXs === `${presentation.tokens.spacing.xs}px` && tokenEvidence.spacingXl === `${presentation.tokens.spacing.xl}px`,
+    { mechanism: "computed-style", locator: '[data-sda-ready="true"]', ...tokenEvidence }));
+  const statusElement = tab.playwright.locator('[data-sda-kind="feedback"][data-sda-state-distinction="informative"]');
+  const errorElement = tab.playwright.locator('[data-sda-kind="feedback"][data-sda-state-distinction="assertive"]');
+  observations.push(presentationObservation("state-distinction", "application-states", presentation.intent.stateDistinction,
+    (await statusElement.count()) > 0 && (await errorElement.count()) > 0 &&
+      await root.getAttribute("data-sda-platform-adaptation", { timeoutMs: 10000 }) === presentation.intent.platformAdaptation,
+    { mechanism: "rendered-dom", locator: '[data-sda-state-distinction]', statusCount: await statusElement.count(), errorCount: await errorElement.count() }));
+  const actionGroup = tab.playwright.locator('.sda-action-group').first();
+  const collection = tab.playwright.locator('.sda-collection').first();
+  const actionGroupSnapshot = await renderedSnapshot(actionGroup);
+  const collectionSnapshot = await renderedSnapshot(collection);
+  const observedViewport = await root.getAttribute("data-sda-viewport-profile", { timeoutMs: 10000 });
+  observations.push(presentationObservation("responsive-adaptive", "application-adaptation", presentation.adaptation,
+    actionGroupSnapshot.flexWrap === "wrap" && collectionSnapshot.overflowX === "auto" && observedViewport === contextId,
+    { mechanism: "computed-layout", locator: '.sda-action-group,.sda-collection', viewportProfile: observedViewport, actionGroup: actionGroupSnapshot, collection: collectionSnapshot }));
+  const firstInput = tab.playwright.locator('[data-sda-kind="input"]:is(input,textarea)').first();
+  await firstInput.press("Tab", { timeoutMs: 10000 });
+  const focusTarget = tab.playwright.locator('[data-sda-focus="prominent"]:focus').first();
+  const focusEvidence = (await focusTarget.count()) === 1 ? await renderedSnapshot(focusTarget) : { outlineStyle: "none", outlineColor: "none" };
+  observations.push(presentationObservation("focus", "application-focus", presentation.intent.focus,
+    (await focusTarget.count()) === 1 && focusEvidence.outlineStyle !== "none",
+    { mechanism: "native-focus", locator: '[data-sda-kind="action"]:not([disabled])', ...focusEvidence }));
+  observations.push(presentationObservation("media", "application-media", presentation.intent.media,
+    presentation.intent.media === "none-required" || (await tab.playwright.locator('[data-sda-kind="media"]').count()) > 0,
+    { mechanism: "rendered-dom", locator: '[data-sda-kind="media"]', required: presentation.intent.media }));
+  observations.push(presentationObservation("motion", "application-motion", presentation.intent.motion,
+    await root.getAttribute("data-sda-motion", { timeoutMs: 10000 }) === presentation.intent.motion.stateChange &&
+      await root.getAttribute("data-sda-reduced-motion", { timeoutMs: 10000 }) === presentation.intent.motion.reducedMotionBehavior,
+    { mechanism: "rendered-dom+user-preference", locator: '[data-sda-ready="true"]', reducedMotion: context.reducedMotion }));
+  const nativeCounts = await root.evaluate((element) => ({
+    buttons: element.querySelectorAll("button").length,
+    textEntries: element.querySelectorAll("input,textarea").length,
+    tables: element.querySelectorAll("table").length
+  }), undefined, { timeoutMs: 10000 });
+  observations.push(presentationObservation("platform-adaptation", "application-native-embodiment", presentation.intent.platformAdaptation,
+    nativeCounts.buttons === authority.interactionAuthority.actions.length && nativeCounts.textEntries === authority.interactionAuthority.inputs.length && nativeCounts.tables === authority.interactionAuthority.collections.length,
+    { mechanism: "native-dom-roles", locator: 'button,input,textarea,table', ...nativeCounts }));
+  for (const view of presentation.views) for (const region of view.regions) {
+    const locator = tab.playwright.locator(`[data-sda-region-id="${attributeSelector(region.regionId)}"]`);
+    observations.push(presentationObservation("grouping", region.regionId, region.layoutIntent,
+      await locator.getAttribute("data-sda-grouping", { timeoutMs: 10000 }) === region.layoutIntent,
+      { mechanism: "rendered-dom", locator: `[data-sda-region-id="${region.regionId}"]`, ...await renderedSnapshot(locator) }));
+    observations.push(presentationObservation("surface", region.regionId, presentation.intent.surfaces.region,
+      await locator.getAttribute("data-sda-surface", { timeoutMs: 10000 }) === presentation.intent.surfaces.region,
+      { mechanism: "computed-style", locator: `[data-sda-region-id="${region.regionId}"]`, ...await renderedSnapshot(locator) }));
+  }
+  for (const action of authority.interactionAuthority.actions) {
+    const locator = semanticLocator(tab, "action", action.actionId);
+    const expected = presentation.intent.actionEmphasis[action.importance];
+    observations.push(presentationObservation("action-emphasis", action.actionId, expected,
+      await locator.getAttribute("data-sda-action-emphasis", { timeoutMs: 10000 }) === expected,
+      { mechanism: "native-button+computed-style", locator: `[data-sda-kind="action"][data-sda-id="${action.actionId}"]`, ...await renderedSnapshot(locator) }));
+  }
+  for (const feedback of authority.interactionAuthority.feedback) {
+    const locator = semanticLocator(tab, "feedback", feedback.feedbackId);
+    const expected = presentation.intent.surfaces[feedback.feedbackIntent];
+    observations.push(presentationObservation("surface", feedback.feedbackId, expected,
+      await locator.getAttribute("data-sda-surface", { timeoutMs: 10000 }) === expected,
+      { mechanism: "rendered-dom", locator: `[data-sda-kind="feedback"][data-sda-id="${feedback.feedbackId}"]`, ...await renderedSnapshot(locator) }));
+  }
+  for (const declaredCollection of authority.interactionAuthority.collections) {
+    const locator = semanticLocator(tab, "collection", declaredCollection.collectionId);
+    observations.push(presentationObservation("surface", declaredCollection.collectionId, presentation.intent.surfaces.collection,
+      await locator.getAttribute("data-sda-surface", { timeoutMs: 10000 }) === presentation.intent.surfaces.collection,
+      { mechanism: "native-table+computed-style", locator: `[data-sda-kind="collection"][data-sda-id="${declaredCollection.collectionId}"]`, ...await renderedSnapshot(locator) }));
+  }
+  return {
+    presentationTestimonyType: "consumer-ui-presentation-testimony.v1",
+    applicationId: authority.applicationId,
+    embodimentTarget: "react",
+    authorityDigest: identity.authorityDigest,
+    presentationProfileDigest: digest(presentation),
+    renderContexts: [{ contextId, viewport: { width: context.width, height: context.height }, scale: context.scale, theme: context.theme, reducedMotion: context.reducedMotion }],
+    observations,
+    platformNativeDisposition: observations.every((observation) => observation.disposition === "OBSERVED") ? "PASS" : "FAIL"
+  };
+}
+
 export async function runReactUiVectors(tab, options) {
   const workspaceRoot = path.resolve(options.workspaceRoot);
   const projected = path.join(workspaceRoot, "projected");
@@ -203,6 +354,7 @@ export async function runReactUiVectors(tab, options) {
   await tab.goto(`${options.origin}/`);
   await tab.playwright.locator('[data-sda-ready="true"]').waitFor({ state: "visible", timeoutMs: 15000 });
   const wiring = await observeWiring(tab, authority, identity);
+  const presentation = await observePresentation(tab, authority, identity);
   const testimony = {
     testimonyType: "consumer-ui-testimony.v1",
     applicationId: authority.applicationId,
@@ -218,6 +370,9 @@ export async function runReactUiVectors(tab, options) {
   const wiringResponse = await fetch(`${options.origin}/__sda/api/wiring/react`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(wiring)
   });
-  if (!testimonyResponse.ok || !wiringResponse.ok) throw new Error("React UI evidence could not be recorded.");
-  return { testimony, wiring };
+  const presentationResponse = await fetch(`${options.origin}/__sda/api/presentation/react`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(presentation)
+  });
+  if (!testimonyResponse.ok || !wiringResponse.ok || !presentationResponse.ok) throw new Error("React UI evidence could not be recorded.");
+  return { testimony, wiring, presentation };
 }

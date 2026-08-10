@@ -3,7 +3,7 @@ import { UiParityEvaluator } from "../../../ui-parity/proof/ui-parity-evaluator.
 import type { ProveCrossApplyUiParityEvidence, ProveCrossApplyUiParityInput } from "./model.js";
 
 export class ProveCrossApplyUiParityProvider implements ResponsibilityProvider<ProveCrossApplyUiParityInput, ProveCrossApplyUiParityEvidence> {
-  readonly responsibilityId = "compare-semantic-ui-testimony-and-native-wiring-across-embodiments";
+  readonly responsibilityId = "compare-semantic-presentation-and-native-ui-testimony-across-embodiments";
   async execute(input: ProveCrossApplyUiParityInput): Promise<ProveCrossApplyUiParityEvidence> {
     return new UiParityEvaluator().evaluate(input);
   }

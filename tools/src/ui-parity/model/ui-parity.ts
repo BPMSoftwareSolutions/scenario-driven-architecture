@@ -2,6 +2,9 @@ import type { JsonRecord } from "../../consumer-projection/model/consumer-worksp
 
 export type UiEmbodimentTarget = "wpf" | "react";
 export type UiDimension = "information" | "availability" | "validation" | "state" | "feedback" | "navigation" | "accessibility";
+export type UiPresentationDimension =
+  | "hierarchy" | "grouping" | "action-emphasis" | "typography" | "spacing-density" | "surface"
+  | "state-distinction" | "responsive-adaptive" | "focus" | "media" | "motion" | "platform-adaptation";
 export type UiInteractionDisposition = "COMPLETED" | "BLOCKED_BY_VALIDATION" | "UNAVAILABLE" | "FAILED_TO_REALIZE";
 
 export interface UiAuthorityIdentity extends JsonRecord {
@@ -80,6 +83,32 @@ export interface UiTestimony extends JsonRecord {
   readonly vectorResults: readonly UiVectorTestimony[];
 }
 
+export interface UiPresentationObservation extends JsonRecord {
+  readonly dimension: UiPresentationDimension;
+  readonly target: string;
+  readonly declaredIntent: unknown;
+  readonly disposition: "OBSERVED" | "NOT_OBSERVED";
+  readonly nativeEvidence: Readonly<Record<string, unknown>> & { readonly mechanism: string; readonly locator: string };
+}
+
+export interface UiPresentationTestimony extends JsonRecord {
+  readonly presentationTestimonyType: "consumer-ui-presentation-testimony.v1";
+  readonly applicationId: string;
+  readonly embodimentTarget: UiEmbodimentTarget;
+  readonly authorityDigest: `sha256:${string}`;
+  readonly presentationProfileDigest: `sha256:${string}`;
+  readonly renderContexts: readonly {
+    readonly contextId: "compact" | "standard" | "wide";
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly scale: number;
+    readonly theme: "light" | "dark" | "high-contrast";
+    readonly reducedMotion: boolean;
+    readonly screenshotDigest?: `sha256:${string}`;
+  }[];
+  readonly observations: readonly UiPresentationObservation[];
+  readonly platformNativeDisposition: "PASS" | "FAIL";
+}
+
 export interface UiRequiredInteraction extends JsonRecord {
   readonly semanticKind: "input" | "action";
   readonly refId: string;
@@ -105,7 +134,10 @@ export interface UiWiringConformance extends JsonRecord {
 export type UiParityGateId =
   | "AUTHORITY_IDENTITY" | "VECTOR_CORPUS_IDENTITY" | "INFORMATION_PARITY" | "AVAILABILITY_PARITY"
   | "STATE_PARITY" | "ACTION_PARITY" | "VALIDATION_PARITY" | "FEEDBACK_PARITY" | "NAVIGATION_PARITY"
-  | "ACCESSIBILITY_PARITY" | "FRAMEWORK_WIRING_WPF" | "FRAMEWORK_WIRING_REACT"
+  | "ACCESSIBILITY_PARITY" | "PRESENTATION_PROFILE_IDENTITY" | "VISUAL_HIERARCHY_PARITY" | "GROUPING_PARITY"
+  | "ACTION_EMPHASIS_PARITY" | "TYPOGRAPHY_PARITY" | "SPACING_DENSITY_PARITY" | "SURFACE_PARITY"
+  | "STATE_DISTINCTION_PARITY" | "RESPONSIVE_ADAPTIVE_PARITY" | "FOCUS_PARITY" | "MEDIA_PARITY" | "MOTION_PARITY"
+  | "PLATFORM_NATIVE_WPF" | "PLATFORM_NATIVE_REACT" | "FRAMEWORK_WIRING_WPF" | "FRAMEWORK_WIRING_REACT"
   | "EXECUTABLE_ORIGIN_WPF" | "EXECUTABLE_ORIGIN_REACT" | "EXPERIENCE_PARITY";
 
 export interface UiParityGate extends JsonRecord {
@@ -120,6 +152,7 @@ export interface UiParityEvidence extends JsonRecord {
   readonly authorityDigest: `sha256:${string}`;
   readonly vectorCorpusDigest: `sha256:${string}`;
   readonly experienceCoverageDigest: `sha256:${string}`;
+  readonly presentationProfileDigest: `sha256:${string}`;
   readonly gates: Readonly<Record<UiParityGateId, UiParityGate>>;
   readonly crossApplyDisposition: "CROSS_APPLY_UI_CONFORMANT" | "CROSS_APPLY_UI_DIVERGENT";
   readonly experienceParity: "PASS" | "FAIL";

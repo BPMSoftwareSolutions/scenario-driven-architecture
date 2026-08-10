@@ -3,40 +3,104 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:projected="clr-namespace:Sda.ProjectedConsumer"
-        Title="Generic Projected Consumer" Width="900" Height="700"
-        WindowStartupLocation="CenterScreen">
+        Title="Generic Projected Consumer" Width="900" Height="700" MinWidth="360" MinHeight="520"
+        Background="#EEF2F7" Foreground="#152033" FontFamily="Segoe UI" FontSize="14"
+        WindowStartupLocation="CenterScreen" AutomationProperties.AutomationId="sda-view:generic-main" AutomationProperties.HelpText="platform-adaptation:native-controls;density:comfortable;state-disabled:muted;state-status:informative;state-error:assertive;adaptation:wrap+horizontal-scroll;focus:prominent;media:none-required;motion:immediate+immediate">
+  <Window.Resources>
+    <SolidColorBrush x:Key="SdaPageSurfaceBrush" Color="#EEF2F7" />
+    <SolidColorBrush x:Key="SdaContentSurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SdaSupportingSurfaceBrush" Color="#F4F7FB" />
+    <SolidColorBrush x:Key="SdaBorderBrush" Color="#D7DFEB" />
+    <SolidColorBrush x:Key="SdaTextPrimaryBrush" Color="#152033" />
+    <SolidColorBrush x:Key="SdaTextSupportingBrush" Color="#526176" />
+    <SolidColorBrush x:Key="SdaPrimaryActionBrush" Color="#1E5CB3" />
+    <SolidColorBrush x:Key="SdaPrimaryActionContentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SdaSecondaryActionBrush" Color="#DFE8F5" />
+    <SolidColorBrush x:Key="SdaSecondaryActionContentBrush" Color="#17243A" />
+    <SolidColorBrush x:Key="SdaDestructiveActionBrush" Color="#FFE2DF" />
+    <SolidColorBrush x:Key="SdaDestructiveActionContentBrush" Color="#8D1A13" />
+    <SolidColorBrush x:Key="SdaStatusSurfaceBrush" Color="#EDF4FF" />
+    <SolidColorBrush x:Key="SdaStatusAccentBrush" Color="#1E5CB3" />
+    <SolidColorBrush x:Key="SdaErrorSurfaceBrush" Color="#FFF1EF" />
+    <SolidColorBrush x:Key="SdaErrorAccentBrush" Color="#A4231C" />
+    <SolidColorBrush x:Key="SdaFocusBrush" Color="#0B63CE" />
+    <Style x:Key="SdaPageTitleStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="36" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style x:Key="SdaRegionTitleStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style x:Key="SdaLabelStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style x:Key="SdaSupportingTextStyle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="Foreground" Value="{StaticResource SdaTextSupportingBrush}" /><Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style x:Key="SdaPanelStyle" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="20" /><Setter Property="Margin" Value="0,0,0,20" />
+      <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.08" /></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="#AEBBD0" /><Setter Property="BorderThickness" Value="1" /><Setter Property="Padding" Value="10,8" /><Setter Property="MinHeight" Value="38" />
+      <Style.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource SdaFocusBrush}" /><Setter Property="BorderThickness" Value="2" /></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="SdaActionStyle" TargetType="Button">
+      <Setter Property="Padding" Value="14,9" /><Setter Property="Margin" Value="0,0,8,8" /><Setter Property="MinHeight" Value="38" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="Transparent" /><Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="ActionBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" /></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ActionBorder" Property="Opacity" Value="0.9" /></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="ActionBorder" Property="Opacity" Value="0.45" /></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ActionBorder" Property="BorderBrush" Value="{StaticResource SdaFocusBrush}" /><Setter TargetName="ActionBorder" Property="BorderThickness" Value="2" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="SdaPrimaryActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaPrimaryActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaPrimaryActionContentBrush}" /></Style>
+    <Style x:Key="SdaSecondaryActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaSecondaryActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaSecondaryActionContentBrush}" /></Style>
+    <Style x:Key="SdaDestructiveActionStyle" TargetType="Button" BasedOn="{StaticResource SdaActionStyle}"><Setter Property="Background" Value="{StaticResource SdaDestructiveActionBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaDestructiveActionContentBrush}" /></Style>
+    <Style x:Key="SdaStatusSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SdaStatusSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaStatusAccentBrush}" /><Setter Property="BorderThickness" Value="4,0,0,0" /><Setter Property="Padding" Value="12,8" /><Setter Property="Margin" Value="0,0,0,12" /></Style>
+    <Style x:Key="SdaErrorSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SdaErrorSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaErrorAccentBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="7" /><Setter Property="Padding" Value="12" /><Setter Property="Margin" Value="0,0,0,12" /></Style>
+    <Style TargetType="DataGrid"><Setter Property="Background" Value="{StaticResource SdaContentSurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="GridLinesVisibility" Value="Horizontal" /><Setter Property="HorizontalGridLinesBrush" Value="{StaticResource SdaBorderBrush}" /><Setter Property="HeadersVisibility" Value="Column" /><Setter Property="RowHeight" Value="36" /><Setter Property="ColumnHeaderHeight" Value="38" /><Setter Property="AlternatingRowBackground" Value="{StaticResource SdaSupportingSurfaceBrush}" /></Style>
+    <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="{StaticResource SdaSupportingSurfaceBrush}" /><Setter Property="Foreground" Value="{StaticResource SdaTextPrimaryBrush}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="10,8" /></Style>
+    <Style TargetType="DataGridCell"><Setter Property="Padding" Value="10,7" /><Setter Property="BorderThickness" Value="0" /></Style>
+  </Window.Resources>
   <Window.DataContext>
     <projected:ProjectedUiViewModel />
   </Window.DataContext>
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="16">
-      <TextBlock Text="Generic Projected Consumer" FontSize="26" FontWeight="Bold" Margin="0,0,0,16" />
-      <Border BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,12">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="28" MaxWidth="1480" HorizontalAlignment="Stretch">
+      <TextBlock Text="Generic Projected Consumer" Style="{StaticResource SdaPageTitleStyle}" AutomationProperties.AutomationId="sda-presentation:page-title" AutomationProperties.Name="Generic Projected Consumer" AutomationProperties.HelpText="hierarchy:display;typography:display" />
+      <TextBlock Text="the operator can provide admitted input, execute the capability, inspect its outcome, and query the terminal value" Style="{StaticResource SdaSupportingTextStyle}" AutomationProperties.AutomationId="sda-presentation:experience-promise" AutomationProperties.Name="the operator can provide admitted input, execute the capability, inspect its outcome, and query the terminal value" />
+      <Border Style="{StaticResource SdaPanelStyle}">
         <StackPanel>
-          <TextBlock Text="Capability execution" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+          <TextBlock Text="Capability execution" Style="{StaticResource SdaRegionTitleStyle}" AutomationProperties.AutomationId="sda-region:execution" AutomationProperties.Name="Capability execution" AutomationProperties.HelpText="hierarchy:section;grouping:group;surface:elevated-panel" />
           <StackPanel>
-          <TextBlock Text="This application is projected entirely from canonical experience, interaction, and presentation authority." TextWrapping="Wrap" Margin="0,2,0,8" AutomationProperties.AutomationId="sda-information:capability-description" AutomationProperties.Name="Capability description" />
-          <StackPanel Margin="0,2,0,8">
-            <TextBlock Text="Canonical input" FontWeight="SemiBold" />
-            <TextBox Text="{Binding Inputs[canonical-input], UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180" AutomationProperties.AutomationId="sda-input:canonical-input-entry" AutomationProperties.Name="Canonical capability input" />
+          <TextBlock Text="This application is projected entirely from canonical experience, interaction, and presentation authority." TextWrapping="Wrap" Style="{StaticResource SdaSupportingTextStyle}" AutomationProperties.AutomationId="sda-information:capability-description" AutomationProperties.Name="Capability description" AutomationProperties.HelpText="hierarchy:supporting;typography:supporting" />
+          <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Canonical input" Style="{StaticResource SdaLabelStyle}" />
+            <TextBox Text="{Binding Inputs[canonical-input], UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180" FontFamily="Consolas" AutomationProperties.AutomationId="sda-input:canonical-input-entry" AutomationProperties.Name="Canonical capability input" AutomationProperties.HelpText="surface:control;typography:body;focus:prominent" />
           </StackPanel>
-          <Button Content="Load canonical fixture" Command="{Binding Commands[load-generic-fixture]}" Padding="12,6" Margin="0,2,8,8" HorizontalAlignment="Left" AutomationProperties.AutomationId="sda-action:load-generic-fixture" AutomationProperties.Name="Load canonical fixture" />
-          <Button Content="Execute capability" Command="{Binding Commands[execute-generic-capability]}" Padding="12,6" Margin="0,2,8,8" HorizontalAlignment="Left" AutomationProperties.AutomationId="sda-action:execute-generic-capability" AutomationProperties.Name="Execute capability" />
-          <Button Content="Cancel execution" Command="{Binding Commands[cancel-execution]}" Padding="12,6" Margin="0,2,8,8" HorizontalAlignment="Left" AutomationProperties.AutomationId="sda-action:cancel-execution" AutomationProperties.Name="Cancel execution" />
-          <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Margin="0,2,0,8" AutomationProperties.AutomationId="sda-feedback:execution-status-feedback" AutomationProperties.Name="Execution status" AutomationProperties.ItemStatus="{Binding Status}" AutomationProperties.LiveSetting="Assertive" />
-          <StackPanel Margin="0,2,0,8">
-            <TextBlock Text="Execution result" FontWeight="SemiBold" />
-            <TextBox Text="{Binding ResultJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="140" AutomationProperties.AutomationId="sda-feedback:execution-result-feedback" AutomationProperties.Name="Execution result" AutomationProperties.ItemStatus="{Binding ResultJson}" />
+          <WrapPanel Margin="0,0,0,8" AutomationProperties.HelpText="adaptation:wrap">
+            <Button Content="Load canonical fixture" Command="{Binding Commands[load-generic-fixture]}" Style="{StaticResource SdaSecondaryActionStyle}" AutomationProperties.AutomationId="sda-action:load-generic-fixture" AutomationProperties.Name="Load canonical fixture" AutomationProperties.HelpText="action-emphasis:standard;state-disabled:muted;focus:prominent;adaptation:wrap" />
+            <Button Content="Execute capability" Command="{Binding Commands[execute-generic-capability]}" Style="{StaticResource SdaPrimaryActionStyle}" AutomationProperties.AutomationId="sda-action:execute-generic-capability" AutomationProperties.Name="Execute capability" AutomationProperties.HelpText="action-emphasis:prominent;state-disabled:muted;focus:prominent;adaptation:wrap" />
+            <Button Content="Cancel execution" Command="{Binding Commands[cancel-execution]}" Style="{StaticResource SdaDestructiveActionStyle}" AutomationProperties.AutomationId="sda-action:cancel-execution" AutomationProperties.Name="Cancel execution" AutomationProperties.HelpText="action-emphasis:caution;state-disabled:muted;focus:prominent;adaptation:wrap" />
+          </WrapPanel>
+          <Border Style="{StaticResource SdaStatusSurfaceStyle}">
+            <StackPanel>
+              <TextBlock Text="Execution status" Style="{StaticResource SdaLabelStyle}" />
+              <TextBlock Text="{Binding Status}" FontWeight="SemiBold" AutomationProperties.AutomationId="sda-feedback:execution-status-feedback" AutomationProperties.Name="Execution status" AutomationProperties.HelpText="surface:status;state-distinction:informative" AutomationProperties.ItemStatus="{Binding Status}" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+          </Border>
+          <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Execution result" Style="{StaticResource SdaLabelStyle}" />
+            <TextBox Text="{Binding ResultJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="120" Background="{StaticResource SdaSupportingSurfaceBrush}" AutomationProperties.AutomationId="sda-feedback:execution-result-feedback" AutomationProperties.Name="Execution result" AutomationProperties.HelpText="surface:supporting;typography:body" AutomationProperties.ItemStatus="{Binding ResultJson}" />
           </StackPanel>
-          <Button Content="Query terminal outcome" Command="{Binding Commands[query-terminal-outcome]}" Padding="12,6" Margin="0,2,8,8" HorizontalAlignment="Left" AutomationProperties.AutomationId="sda-action:query-terminal-outcome" AutomationProperties.Name="Query terminal outcome" />
-          <StackPanel Margin="0,2,0,8">
-            <TextBlock Text="Query result" FontWeight="SemiBold" />
-            <TextBox Text="{Binding QueryResultJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="140" AutomationProperties.AutomationId="sda-feedback:query-result-feedback" AutomationProperties.Name="Query result" AutomationProperties.ItemStatus="{Binding QueryResultJson}" />
+          <WrapPanel Margin="0,0,0,8" AutomationProperties.HelpText="adaptation:wrap">
+            <Button Content="Query terminal outcome" Command="{Binding Commands[query-terminal-outcome]}" Style="{StaticResource SdaSecondaryActionStyle}" AutomationProperties.AutomationId="sda-action:query-terminal-outcome" AutomationProperties.Name="Query terminal outcome" AutomationProperties.HelpText="action-emphasis:standard;state-disabled:muted;focus:prominent;adaptation:wrap" />
+          </WrapPanel>
+          <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Query result" Style="{StaticResource SdaLabelStyle}" />
+            <TextBox Text="{Binding QueryResultJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="120" Background="{StaticResource SdaSupportingSurfaceBrush}" AutomationProperties.AutomationId="sda-feedback:query-result-feedback" AutomationProperties.Name="Query result" AutomationProperties.HelpText="surface:supporting;typography:body" AutomationProperties.ItemStatus="{Binding QueryResultJson}" />
           </StackPanel>
-          <StackPanel Margin="0,2,0,8">
-            <TextBlock Text="Execution error" FontWeight="SemiBold" />
-            <TextBox Text="{Binding Error, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="140" AutomationProperties.AutomationId="sda-feedback:execution-error-feedback" AutomationProperties.Name="Execution error" AutomationProperties.ItemStatus="{Binding Error}" AutomationProperties.LiveSetting="Assertive" />
-          </StackPanel>
+          <Border Style="{StaticResource SdaErrorSurfaceStyle}">
+            <StackPanel>
+              <TextBlock Text="Execution error" Style="{StaticResource SdaLabelStyle}" Foreground="{StaticResource SdaErrorAccentBrush}" />
+              <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource SdaErrorAccentBrush}" AutomationProperties.AutomationId="sda-feedback:execution-error-feedback" AutomationProperties.Name="Execution error" AutomationProperties.HelpText="surface:error;state-distinction:assertive" AutomationProperties.ItemStatus="{Binding Error}" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+          </Border>
           </StackPanel>
         </StackPanel>
       </Border>

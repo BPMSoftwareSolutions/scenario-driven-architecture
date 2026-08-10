@@ -181,7 +181,7 @@
           ],
           "configuration": {
             "authorityRef": "ui.authority.json",
-            "authorityDigest": "sha256:db3a84241c92ecd32bfd0da2f760d3fd42033512bc566406a1c6beb2d67cc803",
+            "authorityDigest": "sha256:8ab1f114c4ee6529a6f09a9f9da96a2a5457e611f5c825829ff9ae01d177983e",
             "authority": {
               "uiAuthorityType": "consumer-ui-authority.v1",
               "applicationId": "generic-consumer-ui",
@@ -450,6 +450,104 @@
               "presentationProfile": {
                 "profileId": "generic-desktop-presentation",
                 "density": "comfortable",
+                "tokens": {
+                  "colors": {
+                    "pageSurface": "#EEF2F7",
+                    "contentSurface": "#FFFFFF",
+                    "supportingSurface": "#F4F7FB",
+                    "border": "#D7DFEB",
+                    "textPrimary": "#152033",
+                    "textSupporting": "#526176",
+                    "primaryAction": "#1E5CB3",
+                    "primaryActionContent": "#FFFFFF",
+                    "secondaryAction": "#DFE8F5",
+                    "secondaryActionContent": "#17243A",
+                    "destructiveAction": "#FFE2DF",
+                    "destructiveActionContent": "#8D1A13",
+                    "statusSurface": "#EDF4FF",
+                    "statusAccent": "#1E5CB3",
+                    "errorSurface": "#FFF1EF",
+                    "errorAccent": "#A4231C",
+                    "focus": "#0B63CE"
+                  },
+                  "spacing": {
+                    "xs": 4,
+                    "sm": 8,
+                    "md": 12,
+                    "lg": 20,
+                    "xl": 28
+                  },
+                  "typography": {
+                    "display": {
+                      "size": 36,
+                      "weight": "strong"
+                    },
+                    "section": {
+                      "size": 19,
+                      "weight": "strong"
+                    },
+                    "body": {
+                      "size": 14,
+                      "weight": "regular"
+                    },
+                    "label": {
+                      "size": 13,
+                      "weight": "strong"
+                    },
+                    "supporting": {
+                      "size": 13,
+                      "weight": "regular"
+                    }
+                  },
+                  "shape": {
+                    "controlRadius": 7,
+                    "panelRadius": 10
+                  },
+                  "elevation": {
+                    "panel": "subtle"
+                  }
+                },
+                "intent": {
+                  "hierarchy": {
+                    "pageTitle": "display",
+                    "regionTitle": "section",
+                    "itemLabel": "label"
+                  },
+                  "surfaces": {
+                    "page": "page",
+                    "region": "elevated-panel",
+                    "control": "control",
+                    "status": "status",
+                    "error": "error",
+                    "result": "supporting",
+                    "collection": "collection"
+                  },
+                  "actionEmphasis": {
+                    "primary": "prominent",
+                    "secondary": "standard",
+                    "destructive": "caution"
+                  },
+                  "stateDistinction": {
+                    "disabled": "muted",
+                    "status": "informative",
+                    "error": "assertive"
+                  },
+                  "focus": "prominent",
+                  "media": "none-required",
+                  "motion": {
+                    "stateChange": "immediate",
+                    "reducedMotionBehavior": "immediate"
+                  },
+                  "platformAdaptation": "native-controls"
+                },
+                "adaptation": {
+                  "compactMaximumWidth": 720,
+                  "wideMinimumWidth": 1200,
+                  "contentWidth": "bounded-fluid",
+                  "actionFlow": "wrap",
+                  "collectionOverflow": "horizontal-scroll",
+                  "textScale": "preserve"
+                },
                 "views": [
                   {
                     "viewId": "generic-main",

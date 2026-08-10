@@ -1,39 +1,46 @@
 :root {
   color-scheme: light;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #152033;
-  background: #eef2f7;
+  color: var(--sda-color-text, #152033);
+  background: var(--sda-color-page, #eef2f7);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 320px; background: var(--sda-color-page, #eef2f7); }
 button, input, textarea { font: inherit; }
 
-.sda-application { max-width: 1480px; margin: 0 auto; padding: 28px; }
-.sda-application header { padding: 4px 2px 12px; }
-.sda-application h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.6rem); }
-.sda-region { background: #fff; border: 1px solid #d7dfeb; border-radius: 10px; box-shadow: 0 4px 18px rgba(25, 42, 70, .06); margin: 0 0 18px; padding: 20px; }
-.sda-region h2 { margin: 0 0 16px; font-size: 1.2rem; }
-.sda-region-content { display: flex; flex-direction: column; gap: 12px; }
+.sda-application { max-width: 1480px; margin: 0 auto; padding: var(--sda-space-xl, 28px); color: var(--sda-color-text, #152033); }
+.sda-application header { padding: var(--sda-space-xs, 4px) 2px var(--sda-space-md, 12px); }
+.sda-application h1 { margin: 0; font-size: var(--sda-type-display, 36px); font-weight: var(--sda-weight-display, 750); }
+.sda-experience-promise { color: var(--sda-color-text-supporting, #526176); font-size: var(--sda-type-supporting, 13px); margin: var(--sda-space-xs, 4px) 0 var(--sda-space-md, 12px); max-width: 90ch; }
+.sda-region { background: var(--sda-color-content, #fff); border: 1px solid var(--sda-color-border, #d7dfeb); border-radius: var(--sda-radius-panel, 10px); box-shadow: 0 4px 18px rgba(25, 42, 70, .06); margin: 0 0 var(--sda-space-lg, 20px); padding: var(--sda-space-lg, 20px); }
+.sda-region h2 { margin: 0 0 var(--sda-space-md, 12px); font-size: var(--sda-type-section, 19px); font-weight: var(--sda-weight-section, 700); }
+.sda-region-content { display: flex; flex-direction: column; gap: var(--sda-space-md, 12px); }
 .sda-layout-row .sda-region-content, .sda-layout-primary-action-region .sda-region-content { flex-flow: row wrap; align-items: end; }
-.sda-field { display: grid; gap: 6px; }
-.sda-field label, .sda-feedback h3, .sda-collection h3 { font-size: .92rem; font-weight: 650; margin: 0; }
-input, textarea { width: 100%; border: 1px solid #aebbd0; border-radius: 7px; padding: 10px 12px; background: #fbfcfe; }
+.sda-field { display: grid; gap: var(--sda-space-xs, 4px); }
+.sda-field label, .sda-feedback h3, .sda-collection h3 { font-size: var(--sda-type-label, 13px); font-weight: var(--sda-weight-label, 650); margin: 0; }
+input, textarea { width: 100%; border: 1px solid #aebbd0; border-radius: var(--sda-radius-control, 7px); padding: 10px 12px; background: var(--sda-color-content, #fff); color: var(--sda-color-text, #152033); }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--sda-color-focus, #0b63ce); outline-offset: 2px; }
 textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; }
-.sda-action { align-self: start; border: 0; border-radius: 7px; padding: 9px 14px; cursor: pointer; background: #dfe8f5; color: #17243a; }
-.sda-action.sda-primary { background: #1e5cb3; color: #fff; }
-.sda-action.sda-destructive { background: #ffe2df; color: #8d1a13; }
+.sda-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sda-space-sm, 8px); }
+.sda-action { align-self: start; border: 1px solid transparent; border-radius: var(--sda-radius-control, 7px); padding: 9px 14px; min-height: 38px; cursor: pointer; background: var(--sda-color-secondary, #dfe8f5); color: var(--sda-color-secondary-content, #17243a); }
+.sda-action.sda-primary { background: var(--sda-color-primary, #1e5cb3); color: var(--sda-color-primary-content, #fff); }
+.sda-action.sda-destructive { background: var(--sda-color-destructive, #ffe2df); color: var(--sda-color-destructive-content, #8d1a13); }
 .sda-action:disabled { opacity: .45; cursor: not-allowed; }
-.sda-validation { color: #a4231c; font-size: .88rem; }
+.sda-validation { color: var(--sda-color-error-accent, #a4231c); font-size: .88rem; }
 .sda-feedback, .sda-collection { display: grid; gap: 7px; }
-.sda-feedback pre { overflow: auto; max-height: 320px; background: #f4f7fb; border-radius: 7px; margin: 0; padding: 11px; white-space: pre-wrap; }
-.sda-status output { display: block; border-left: 4px solid #1e5cb3; padding: 8px 11px; background: #edf4ff; }
-.sda-error pre { color: #9e1e17; background: #fff1ef; }
+.sda-collection { overflow-x: auto; }
+.sda-feedback pre { overflow: auto; max-height: 320px; background: var(--sda-color-supporting, #f4f7fb); border-radius: var(--sda-radius-control, 7px); margin: 0; padding: 11px; white-space: pre-wrap; }
+.sda-status output { display: block; border-left: 4px solid var(--sda-color-status-accent, #1e5cb3); padding: 8px 11px; background: var(--sda-color-status-surface, #edf4ff); }
+.sda-error pre { color: var(--sda-color-error-accent, #9e1e17); background: var(--sda-color-error-surface, #fff1ef); border: 1px solid var(--sda-color-error-accent, #9e1e17); }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
-th, td { border-bottom: 1px solid #dfe5ee; padding: 9px 10px; text-align: left; vertical-align: top; }
-th { background: #f3f6fa; }
+th, td { border-bottom: 1px solid var(--sda-color-border, #dfe5ee); padding: 9px 10px; text-align: left; vertical-align: top; }
+th { background: var(--sda-color-supporting, #f3f6fa); }
 
-@media (max-width: 720px) {
-  .sda-application { padding: 14px; }
-  .sda-region { padding: 14px; overflow-x: auto; }
+.sda-application[data-sda-viewport-profile="compact"] { padding: var(--sda-space-md, 12px); }
+.sda-application[data-sda-viewport-profile="compact"] .sda-region { padding: var(--sda-space-md, 12px); overflow-x: auto; }
+.sda-application[data-sda-viewport-profile="compact"] .sda-action-group { align-items: stretch; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }

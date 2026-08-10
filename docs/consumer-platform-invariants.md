@@ -38,7 +38,12 @@ cancellation, and data adaptation remain generic admitted platform mechanics.
 Cross-apply UI claims are digest-bound. A framework embodiment is compared only
 when it executes the same frozen `consumer-ui-authority.v1` digest and the same
 `consumer-ui-vector-corpus.v1` digest. Parity compares canonical semantic
-testimony, never XAML, JSX, native widget trees, DOM snapshots, or pixels.
+testimony plus canonical presentation-intent testimony, never XAML, JSX, native
+widget trees, DOM snapshots, or pixels. Presentation conformance is required:
+hierarchy, grouping, emphasis, typography roles, spacing and density, surface
+semantics, state distinction, adaptation, focus, media, motion, and native
+embodiment must all close. Pixel or screenshot identity remains an optional
+specialized profile.
 Native wiring is proven separately and bidirectionally: every authority input
 and action must have one native realization, and every projected interactive
 element must trace to authority. Both embodiment origins must remain

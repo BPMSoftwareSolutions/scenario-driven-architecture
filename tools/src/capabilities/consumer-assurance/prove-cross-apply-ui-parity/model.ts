@@ -1,5 +1,5 @@
 import type {
-  UiAuthorityIdentity, UiExperienceCoverage, UiParityEvidence, UiTestimony, UiVectorCorpus, UiWiringConformance
+  UiAuthorityIdentity, UiExperienceCoverage, UiParityEvidence, UiPresentationTestimony, UiTestimony, UiVectorCorpus, UiWiringConformance
 } from "../../../ui-parity/model/ui-parity.js";
 
 export interface ProveCrossApplyUiParityInput {
@@ -8,6 +8,8 @@ export interface ProveCrossApplyUiParityInput {
   readonly coverage: UiExperienceCoverage;
   readonly wpfTestimony: UiTestimony;
   readonly reactTestimony: UiTestimony;
+  readonly wpfPresentation: UiPresentationTestimony;
+  readonly reactPresentation: UiPresentationTestimony;
   readonly wpfWiring: UiWiringConformance;
   readonly reactWiring: UiWiringConformance;
 }
@@ -20,6 +22,8 @@ export function isProveCrossApplyUiParityInput(value: unknown): value is ProveCr
     input.vectors?.vectorCorpusType === "consumer-ui-vector-corpus.v1" &&
     input.coverage?.coverageType === "consumer-ui-experience-coverage.v1" &&
     input.wpfTestimony?.embodimentTarget === "wpf" && input.reactTestimony?.embodimentTarget === "react" &&
+    input.wpfPresentation?.presentationTestimonyType === "consumer-ui-presentation-testimony.v1" && input.wpfPresentation.embodimentTarget === "wpf" &&
+    input.reactPresentation?.presentationTestimonyType === "consumer-ui-presentation-testimony.v1" && input.reactPresentation.embodimentTarget === "react" &&
     input.wpfWiring?.embodimentTarget === "wpf" && input.reactWiring?.embodimentTarget === "react";
 }
 

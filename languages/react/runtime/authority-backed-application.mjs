@@ -28,6 +28,44 @@ function initialModel(authority) {
   return { inputs, busy: false, status: "Ready", error: "", result: null, queryResult: null, outcome: null, validation: {} };
 }
 
+function presentationStyle(presentation) {
+  const { colors, spacing, typography, shape } = presentation.tokens;
+  return {
+    "--sda-color-page": colors.pageSurface,
+    "--sda-color-content": colors.contentSurface,
+    "--sda-color-supporting": colors.supportingSurface,
+    "--sda-color-border": colors.border,
+    "--sda-color-text": colors.textPrimary,
+    "--sda-color-text-supporting": colors.textSupporting,
+    "--sda-color-primary": colors.primaryAction,
+    "--sda-color-primary-content": colors.primaryActionContent,
+    "--sda-color-secondary": colors.secondaryAction,
+    "--sda-color-secondary-content": colors.secondaryActionContent,
+    "--sda-color-destructive": colors.destructiveAction,
+    "--sda-color-destructive-content": colors.destructiveActionContent,
+    "--sda-color-status-surface": colors.statusSurface,
+    "--sda-color-status-accent": colors.statusAccent,
+    "--sda-color-error-surface": colors.errorSurface,
+    "--sda-color-error-accent": colors.errorAccent,
+    "--sda-color-focus": colors.focus,
+    "--sda-space-xs": `${spacing.xs}px`, "--sda-space-sm": `${spacing.sm}px`, "--sda-space-md": `${spacing.md}px`,
+    "--sda-space-lg": `${spacing.lg}px`, "--sda-space-xl": `${spacing.xl}px`,
+    "--sda-type-display": `${typography.display.size}px`, "--sda-type-section": `${typography.section.size}px`,
+    "--sda-type-body": `${typography.body.size}px`, "--sda-type-label": `${typography.label.size}px`,
+    "--sda-type-supporting": `${typography.supporting.size}px`,
+    "--sda-weight-display": typography.display.weight === "strong" ? 750 : typography.display.weight === "medium" ? 600 : 400,
+    "--sda-weight-section": typography.section.weight === "strong" ? 700 : typography.section.weight === "medium" ? 600 : 400,
+    "--sda-weight-label": typography.label.weight === "strong" ? 650 : typography.label.weight === "medium" ? 600 : 400,
+    "--sda-radius-control": `${shape.controlRadius}px`, "--sda-radius-panel": `${shape.panelRadius}px`
+  };
+}
+
+function viewportProfile(adaptation) {
+  if (globalThis.innerWidth <= adaptation.compactMaximumWidth) return "compact";
+  if (globalThis.innerWidth >= adaptation.wideMinimumWidth) return "wide";
+  return "standard";
+}
+
 function stateValue(model, state) {
   if (state.source === "user-input") return model.inputs[state.stateId];
   if (state.source === "execution-busy") return model.busy;
@@ -62,9 +100,16 @@ function AuthorityBackedApplication({ authority }) {
   const interaction = authority.interactionAuthority;
   const presentation = authority.presentationProfile;
   const [model, setModel] = React.useState(() => initialModel(authority));
+  const [viewport, setViewport] = React.useState(() => viewportProfile(presentation.adaptation));
   const activeRequest = React.useRef(null);
   const states = new Map(records(interaction.stateBindings).map((state) => [state.stateId, state]));
   const operations = new Map(records(interaction.operations).map((operation) => [operation.operationId, operation]));
+  React.useEffect(() => {
+    const observeViewport = () => setViewport(viewportProfile(presentation.adaptation));
+    globalThis.addEventListener("resize", observeViewport);
+    observeViewport();
+    return () => globalThis.removeEventListener("resize", observeViewport);
+  }, [presentation]);
 
   const available = (action) => {
     const availability = action.availability;
@@ -182,18 +227,21 @@ function AuthorityBackedApplication({ authority }) {
     const item = definition(reference);
     const common = { key: `${reference.semanticKind}:${reference.refId}`, "data-sda-kind": reference.semanticKind, "data-sda-id": reference.refId };
     if (reference.semanticKind === "information") {
-      return h("p", { ...common, className: `sda-information sda-${item.importance}`, "aria-label": item.accessibility.name }, item.content);
+      return h("p", { ...common, className: `sda-information sda-${item.importance}`, "aria-label": item.accessibility.name,
+        "data-sda-hierarchy": "supporting", "data-sda-typography": "supporting" }, item.content);
     }
     if (reference.semanticKind === "input") {
       const inputProps = {
         "data-sda-kind": "input", "data-sda-id": item.inputId, "data-sda-state-id": item.stateId,
+        "data-sda-focus": presentation.intent.focus,
         "aria-label": item.accessibility.name, value: model.inputs[item.stateId] ?? "",
         onChange: (event) => updateInput(item.stateId, event.target.value)
       };
       const control = item.inputIntent === "structured-text" ? h("textarea", { ...inputProps, rows: 10 }) : h("input", { ...inputProps, type: "text" });
       const validation = records(interaction.validation).filter((candidate) => candidate.stateId === item.stateId && model.validation[candidate.validationId]);
-      return h("div", { ...common, className: "sda-field" },
-        h("label", null, item.label), control,
+      return h("div", { ...common, className: "sda-field", "data-sda-surface": presentation.intent.surfaces.control,
+        "data-sda-focus": presentation.intent.focus },
+        h("label", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label), control,
         ...validation.map((entry) => h("div", {
           key: entry.validationId, role: "alert", "data-sda-kind": "validation", "data-sda-id": entry.validationId,
           "data-sda-state-id": entry.stateId, className: "sda-validation"
@@ -202,14 +250,18 @@ function AuthorityBackedApplication({ authority }) {
     if (reference.semanticKind === "action") {
       return h("button", {
         ...common, type: "button", className: `sda-action sda-${item.importance}`,
+        "data-sda-action-emphasis": presentation.intent.actionEmphasis[item.importance],
+        "data-sda-state-disabled": presentation.intent.stateDistinction.disabled,
+        "data-sda-focus": presentation.intent.focus,
         "aria-label": item.accessibility.name, disabled: !available(item), onClick: () => { void invoke(item); }
       }, item.label);
     }
     if (reference.semanticKind === "collection") {
       const state = states.get(item.stateId);
       const rows = records(stateValue(model, state));
-      return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibility.name, className: "sda-collection" },
-        h("h3", null, item.label),
+      return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibility.name, className: "sda-collection",
+        "data-sda-surface": presentation.intent.surfaces.collection, "data-sda-adaptation": presentation.adaptation.collectionOverflow },
+        h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
         h("table", null,
           h("thead", null, h("tr", null, ...records(item.fields).map((field) => h("th", { key: field.fieldId, scope: "col", "data-sda-field-id": field.fieldId }, field.label)))),
           h("tbody", null, ...rows.map((row, index) => h("tr", { key: index, "data-sda-row": String(index) },
@@ -219,21 +271,50 @@ function AuthorityBackedApplication({ authority }) {
     const value = stateValue(model, state);
     const live = item.accessibility.live && item.accessibility.live !== "off" ? item.accessibility.live : undefined;
     const role = item.feedbackIntent === "error" ? "alert" : item.feedbackIntent === "status" ? "status" : undefined;
-    return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibility.name, "aria-live": live, role, className: `sda-feedback sda-${item.feedbackIntent}` },
-      h("h3", null, item.label),
+    const surface = presentation.intent.surfaces[item.feedbackIntent];
+    const stateDistinction = item.feedbackIntent === "status" ? presentation.intent.stateDistinction.status
+      : item.feedbackIntent === "error" ? presentation.intent.stateDistinction.error : undefined;
+    return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibility.name, "aria-live": live, role,
+      className: `sda-feedback sda-${item.feedbackIntent}`, "data-sda-surface": surface, "data-sda-state-distinction": stateDistinction },
+      h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
       item.feedbackIntent === "status" ? h("output", null, display(value)) : h("pre", null, display(value)));
+  };
+
+  const regionItems = (region) => {
+    const result = [];
+    let actionRun = [];
+    const flushActions = () => {
+      if (actionRun.length === 0) return;
+      result.push(h("div", { key: `actions:${result.length}`, className: "sda-action-group", "data-sda-adaptation": presentation.adaptation.actionFlow },
+        ...actionRun.map(semanticItem)));
+      actionRun = [];
+    };
+    for (const reference of records(region.items)) {
+      if (reference.semanticKind === "action") actionRun.push(reference);
+      else { flushActions(); result.push(semanticItem(reference)); }
+    }
+    flushActions();
+    return result;
   };
 
   const view = byId(presentation.views, "viewId", interaction.startViewId);
   return h("div", {
     className: `sda-application sda-density-${presentation.density}`,
+    style: presentationStyle(presentation),
     "data-sda-ready": "true", "data-sda-view-id": view.viewId, "data-sda-busy": String(model.busy),
-    "data-sda-application-id": authority.applicationId
+    "data-sda-application-id": authority.applicationId, "data-sda-viewport-profile": viewport,
+    "data-sda-spacing-density": presentation.density, "data-sda-platform-adaptation": presentation.intent.platformAdaptation,
+    "data-sda-motion": presentation.intent.motion.stateChange, "data-sda-reduced-motion": presentation.intent.motion.reducedMotionBehavior,
+    "data-sda-media": presentation.intent.media
   },
-  h("header", null, h("h1", null, authority.title)),
+  h("header", null,
+    h("h1", { "data-sda-presentation-id": "page-title", "data-sda-hierarchy": presentation.intent.hierarchy.pageTitle, "data-sda-typography": "display" }, authority.title),
+    h("p", { className: "sda-experience-promise" }, authority.experienceAuthority.promise)),
   ...records(view.regions).map((region) => h("section", {
-    key: region.regionId, className: `sda-region sda-layout-${region.layoutIntent}`, "data-sda-region-id": region.regionId
-  }, h("h2", null, region.title), h("div", { className: "sda-region-content" }, ...records(region.items).map(semanticItem)))));
+    key: region.regionId, className: `sda-region sda-layout-${region.layoutIntent}`, "data-sda-region-id": region.regionId,
+    "data-sda-grouping": region.layoutIntent, "data-sda-surface": presentation.intent.surfaces.region
+  }, h("h2", { "data-sda-hierarchy": presentation.intent.hierarchy.regionTitle, "data-sda-typography": "section" }, region.title),
+  h("div", { className: "sda-region-content" }, ...regionItems(region)))));
 }
 
 export default async function mountAuthorityApplication(rootId, authorityUrl) {

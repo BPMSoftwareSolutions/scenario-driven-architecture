@@ -12,13 +12,16 @@ same information
 + same state transitions
 + same validation semantics
 + same accessibility intent
++ same presentation intent
++ same adaptive behavior
 + same promised experience
 = UI parity
 ```
 
-Appearance is governed separately by an optional visual-conformance profile.
-CSS, XAML, framework components, and native control types are never canonical
-authority.
+Presentation intent is required because hierarchy, grouping, emphasis, state
+distinction, focus, and adaptation materially affect the experience. Pixel
+identity remains optional. CSS, XAML, framework components, and native control
+types are never canonical authority.
 
 ## Three authority layers
 
@@ -29,12 +32,14 @@ authority.
 2. `interactionAuthority` declares views, information, inputs, semantic
    actions, state bindings, operations, collections, feedback, validation,
    navigation, and accessibility intent.
-3. `presentationProfile` declares semantic size, density, regions, importance,
+3. `presentationProfile` declares semantic tokens, hierarchy, density, regions,
+   action emphasis, surface and state roles, focus, adaptation, media, motion,
    ordering, and layout intent.
 
 The presentation vocabulary is bounded to concepts such as `stack`, `row`,
-`column`, `split`, `group`, `primary-action-region`, and
-`supporting-information`. It does not contain `Grid.Row`, CSS flex classes, or
+`group`, `prominent`, `status`, `error`, `bounded-fluid`, `wrap`, and
+`horizontal-scroll`, plus governed semantic color, type, spacing, shape, and
+elevation tokens. It does not contain `Grid.Row`, CSS flex classes, or
 framework component names.
 
 Similarly, interaction uses intent such as `action`, `structured-text`,
@@ -70,6 +75,10 @@ evidence:
   `set-state`, `invoke-action`, and `observe` and binds them to that digest;
 - `consumer-ui-testimony.v1` records information, availability, validation,
   state, feedback, navigation, accessibility, and interaction disposition;
+- `consumer-ui-presentation-testimony.v1` records rendered hierarchy, grouping,
+  action emphasis, typography, spacing and density, surfaces, state
+  distinction, adaptive behavior, focus, media, motion, and native-platform
+  realization, including viewport and scale context;
 - `consumer-ui-wiring-conformance.v1` proves every required input and action has
   a native realization and that the projector invented none;
 - `consumer-ui-experience-coverage.v1` binds every declared experience
@@ -84,6 +93,7 @@ The governing equation is:
 same canonical authority digest
 + same admitted UI vector corpus
 + equivalent semantic testimony
++ equivalent presentation-intent testimony
 + native wiring conformance
 + PROJECTED_ONLY executable origin
 = CROSS_APPLY_UI_CONFORMANT
@@ -97,7 +107,10 @@ WPF vectors execute against the launched projected window through native UI
 Automation patterns. React vectors execute in the in-app browser against the
 rendered DOM through native browser interactions. Neither collector treats a
 ViewModel instance, React state object, XAML tree, or JSX tree as parity
-testimony.
+testimony. WPF presentation testimony observes native control types, focus,
+window resizing, wrap/scroll adaptation, semantic style roles, and rendered
+bounds. React presentation testimony observes native DOM roles, computed
+styles, focus, semantic tokens, and layout at admitted viewport profiles.
 
 ## Conformance family
 
@@ -112,8 +125,15 @@ Each framework target is expected to publish evidence for these dimensions:
 | Validation | The same admission and rejection rules and feedback are observed. |
 | Navigation | The same experience topology is reachable. |
 | Accessibility | Names, descriptions, roles, and live-feedback intent are preserved. |
+| Presentation identity | Both embodiments execute the same digest-bound presentation profile. |
+| Hierarchy and grouping | Page, section, item, and region relationships retain their declared priority and grouping. |
+| Emphasis and state | Primary, secondary, destructive, status, error, disabled, and focus intent remain distinguishable. |
+| Typography, spacing, and surfaces | Both embodiments realize the governed token roles through native mechanics. |
+| Adaptation | Wrap, overflow, content-width, scaling, and compact/wide intent remain operable. |
+| Media and motion | Required media and reduced-motion behavior preserve declared intent. |
+| Native embodiment | Each target uses native controls and reports target-specific rendered evidence. |
 | Experience | Every promised interaction condition closes against runtime evidence. |
-| Visual profile | Optional semantic token and visual-intent checks pass. |
+| Visual identity | Optional brand or screenshot-tolerance profile passes when one is declared. |
 
 Cross-framework UI parity exists only when every required dimension is
 conformant for every compared target over the same canonical UI vectors.
@@ -123,9 +143,11 @@ conformant for every compared target over the same canonical UI vectors.
 WPF and React are the first two cross-apply claimants. Job Market Intelligence
 freezes one unchanged authority digest, applies four shared UI vectors through
 both native frameworks, and emits `CROSS_APPLY_UI_CONFORMANT` with
-`EXPERIENCE_PARITY: PASS`. Every information, availability, state, action,
-validation, feedback, navigation, accessibility, native-wiring, and executable
-origin gate passes independently.
+`EXPERIENCE_PARITY: PASS`. Twenty-nine independent gates now cover semantic
+interaction, governed presentation, adaptive behavior, accessibility, native
+wiring, native embodiment, and executable origin. React is exercised in a real
+640 x 900 compact viewport, while WPF testimony includes both workspace and
+compact native window contexts.
 
 React remains a UI embodiment rather than a new scenario-runtime target. The
 canonical scenario circuit is still projected to Node, C#, and Python; the
@@ -139,9 +161,9 @@ and React in a dedicated UI-embodiment catalog. It deliberately does not add
 capability catalog.
 
 Vanilla HTML, JavaFX, SwiftUI, and Android Compose remain future claimants
-against the now-frozen harness. A separate optional visual profile may add
-brand and layout comparison without making a rendering technology
-authoritative.
+against the now-frozen harness. A separate optional visual-identity profile may
+add exact brand tokens or screenshot tolerances without making a rendering
+technology authoritative.
 
 The repeatable sequence is:
 

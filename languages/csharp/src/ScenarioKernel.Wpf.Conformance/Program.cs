@@ -32,11 +32,13 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         };
         var vectorResults = new JsonArray();
         JsonObject? wiring = null;
+        JsonObject? presentation = null;
         foreach (var vectorNode in _vectors["vectors"]!.AsArray())
         {
             using var application = StartApplication();
             var window = WaitForWindow(application.Process);
             wiring ??= ObserveWiring(window);
+            presentation ??= ObservePresentation(window);
             vectorResults.Add(ApplyVector(window, vectorNode!.AsObject()));
         }
         testimony["vectorResults"] = vectorResults;
@@ -44,11 +46,13 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         Directory.CreateDirectory(output);
         File.WriteAllText(Path.Combine(output, "wpf-testimony.json"), testimony.ToJsonString(Indented) + Environment.NewLine);
         File.WriteAllText(Path.Combine(output, "wpf-wiring.json"), wiring!.ToJsonString(Indented) + Environment.NewLine);
+        File.WriteAllText(Path.Combine(output, "wpf-presentation-testimony.json"), presentation!.ToJsonString(Indented) + Environment.NewLine);
         Console.WriteLine(new JsonObject
         {
             ["embodimentTarget"] = "wpf",
             ["vectors"] = vectorResults.Count,
             ["wiring"] = wiring["disposition"]!.GetValue<string>(),
+            ["presentation"] = presentation["platformNativeDisposition"]!.GetValue<string>(),
             ["disposition"] = "TESTIMONY_EMITTED"
         }.ToJsonString());
     }
@@ -250,6 +254,167 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         };
     }
 
+    private JsonObject ObservePresentation(AutomationElement window)
+    {
+        var presentation = Presentation;
+        var intent = presentation["intent"]!.AsObject();
+        var tokens = presentation["tokens"]!.AsObject();
+        var adaptation = presentation["adaptation"]!.AsObject();
+        var observations = new JsonArray();
+        var pageTitle = ElementByAutomationId(window, "sda-presentation:page-title");
+        observations.Add(PresentationObservation("hierarchy", "application-hierarchy", intent["hierarchy"]!.DeepClone(),
+            HasHelp(pageTitle, $"hierarchy:{intent["hierarchy"]!["pageTitle"]!.GetValue<string>()}"),
+            "UIAutomation.Text", "AutomationId=sda-presentation:page-title", pageTitle));
+        var regionDefinitions = Records(presentation["views"]).SelectMany(view => Records(view["regions"])).ToArray();
+        var regionElements = regionDefinitions.Select(region => ElementByAutomationId(window, $"sda-region:{region["regionId"]!.GetValue<string>()}")).ToArray();
+        observations.Add(PresentationObservation("typography", "application-typography", tokens["typography"]!.DeepClone(),
+            HasHelp(pageTitle, "typography:display") && regionElements.All(element => HasHelp(element, "hierarchy:section")),
+            "UIAutomation+projected-native-style", "AutomationId=sda-presentation:page-title|sda-region:*", pageTitle,
+            new JsonObject { ["regionHeadingCount"] = regionElements.Length }));
+        var windowHelp = window.Current.HelpText;
+        observations.Add(PresentationObservation("spacing-density", "application-density", new JsonObject
+        {
+            ["density"] = presentation["density"]!.DeepClone(),
+            ["spacing"] = tokens["spacing"]!.DeepClone()
+        }, windowHelp.Contains($"density:{presentation["density"]!.GetValue<string>()}", StringComparison.Ordinal),
+            "UIAutomation+projected-native-resources", "AutomationId=sda-view:*", window));
+        var stateIntent = intent["stateDistinction"]!.AsObject();
+        var statesObserved = windowHelp.Contains($"state-disabled:{stateIntent["disabled"]!.GetValue<string>()}", StringComparison.Ordinal) &&
+            windowHelp.Contains($"state-status:{stateIntent["status"]!.GetValue<string>()}", StringComparison.Ordinal) &&
+            windowHelp.Contains($"state-error:{stateIntent["error"]!.GetValue<string>()}", StringComparison.Ordinal);
+        observations.Add(PresentationObservation("state-distinction", "application-states", stateIntent.DeepClone(), statesObserved,
+            "UIAutomation.HelpText+native-state-styles", "AutomationId=sda-view:*", window));
+
+        var renderContexts = new JsonArray();
+        var standardBounds = window.Current.BoundingRectangle;
+        renderContexts.Add(RenderContext(ContextId(standardBounds.Width, adaptation), standardBounds));
+        var adaptiveObserved = windowHelp.Contains($"adaptation:{adaptation["actionFlow"]!.GetValue<string>()}+{adaptation["collectionOverflow"]!.GetValue<string>()}", StringComparison.Ordinal);
+        if (window.TryGetCurrentPattern(TransformPattern.Pattern, out var transformValue))
+        {
+            var transform = (TransformPattern)transformValue;
+            if (transform.Current.CanResize)
+            {
+                var compactWidth = Math.Max(380, adaptation["compactMaximumWidth"]!.GetValue<double>() - 80);
+                transform.Resize(compactWidth, Math.Min(860, Math.Max(620, standardBounds.Height)));
+                Thread.Sleep(250);
+                var compactBounds = window.Current.BoundingRectangle;
+                renderContexts.Add(RenderContext(ContextId(compactBounds.Width, adaptation), compactBounds));
+                adaptiveObserved &= compactBounds.Width <= adaptation["compactMaximumWidth"]!.GetValue<double>() + 24;
+                transform.Resize(standardBounds.Width, standardBounds.Height);
+                Thread.Sleep(250);
+            }
+        }
+        adaptiveObserved &= Records(Interaction["actions"]).All(action => HasHelp(Element(window, action["actionId"]!.GetValue<string>()), $"adaptation:{adaptation["actionFlow"]!.GetValue<string>()}"));
+        adaptiveObserved &= Records(Interaction["collections"]).All(collection => HasHelp(Element(window, collection["collectionId"]!.GetValue<string>()), $"adaptation:{adaptation["collectionOverflow"]!.GetValue<string>()}"));
+        observations.Add(PresentationObservation("responsive-adaptive", "application-adaptation", adaptation.DeepClone(), adaptiveObserved,
+            "UIAutomation.TransformPattern+native-wrap-and-scroll", "AutomationId=sda-view:*", window,
+            new JsonObject { ["renderContextCount"] = renderContexts.Count }));
+
+        var focusTarget = Records(Interaction["actions"]).Select(action => Element(window, action["actionId"]!.GetValue<string>())).First(element => element.Current.IsEnabled);
+        ScrollIntoView(focusTarget);
+        focusTarget.SetFocus();
+        Thread.Sleep(100);
+        observations.Add(PresentationObservation("focus", "application-focus", intent["focus"]!.DeepClone(),
+            focusTarget.Current.HasKeyboardFocus && HasHelp(focusTarget, $"focus:{intent["focus"]!.GetValue<string>()}"),
+            "UIAutomation.KeyboardFocus+projected-focus-style", $"AutomationId={focusTarget.Current.AutomationId}", focusTarget));
+        observations.Add(PresentationObservation("media", "application-media", intent["media"]!.DeepClone(),
+            intent["media"]!.GetValue<string>() == "none-required" || windowHelp.Contains($"media:{intent["media"]!.GetValue<string>()}", StringComparison.Ordinal),
+            "UIAutomation+authority-media-requirement", "AutomationId=sda-view:*", window));
+        var motion = intent["motion"]!.AsObject();
+        observations.Add(PresentationObservation("motion", "application-motion", motion.DeepClone(),
+            windowHelp.Contains($"motion:{motion["stateChange"]!.GetValue<string>()}+{motion["reducedMotionBehavior"]!.GetValue<string>()}", StringComparison.Ordinal),
+            "UIAutomation+native-immediate-state", "AutomationId=sda-view:*", window));
+        var nativeElementsObserved = Records(Interaction["actions"]).All(action => Element(window, action["actionId"]!.GetValue<string>()).Current.ControlType == ControlType.Button) &&
+            Records(Interaction["inputs"]).All(input => Element(window, input["inputId"]!.GetValue<string>()).Current.ControlType == ControlType.Edit) &&
+            Records(Interaction["collections"]).All(collection => Element(window, collection["collectionId"]!.GetValue<string>()).Current.ControlType == ControlType.DataGrid);
+        observations.Add(PresentationObservation("platform-adaptation", "application-native-embodiment", intent["platformAdaptation"]!.DeepClone(),
+            nativeElementsObserved && windowHelp.Contains($"platform-adaptation:{intent["platformAdaptation"]!.GetValue<string>()}", StringComparison.Ordinal),
+            "UIAutomation.NativeControlTypes", "AutomationId=sda-input:*|sda-action:*|sda-collection:*", window));
+
+        foreach (var (region, element) in regionDefinitions.Zip(regionElements))
+        {
+            var regionId = region["regionId"]!.GetValue<string>();
+            var layout = region["layoutIntent"]!.GetValue<string>();
+            observations.Add(PresentationObservation("grouping", regionId, JsonValue.Create(layout)!, HasHelp(element, $"grouping:{layout}"),
+                "UIAutomation.Text+native-panel", $"AutomationId=sda-region:{regionId}", element));
+            var surface = intent["surfaces"]!["region"]!.GetValue<string>();
+            observations.Add(PresentationObservation("surface", regionId, JsonValue.Create(surface)!, HasHelp(element, $"surface:{surface}"),
+                "UIAutomation+native-panel-style", $"AutomationId=sda-region:{regionId}", element));
+        }
+        foreach (var action in Records(Interaction["actions"]))
+        {
+            var actionId = action["actionId"]!.GetValue<string>();
+            var expected = intent["actionEmphasis"]![action["importance"]!.GetValue<string>()]!.GetValue<string>();
+            var element = Element(window, actionId);
+            observations.Add(PresentationObservation("action-emphasis", actionId, JsonValue.Create(expected)!, HasHelp(element, $"action-emphasis:{expected}"),
+                "UIAutomation.Button+projected-native-style", $"AutomationId=sda-action:{actionId}", element));
+        }
+        foreach (var feedback in Records(Interaction["feedback"]))
+        {
+            var feedbackId = feedback["feedbackId"]!.GetValue<string>();
+            var expected = intent["surfaces"]![feedback["feedbackIntent"]!.GetValue<string>()]!.GetValue<string>();
+            var element = Element(window, feedbackId);
+            observations.Add(PresentationObservation("surface", feedbackId, JsonValue.Create(expected)!, HasHelp(element, $"surface:{expected}"),
+                "UIAutomation+native-feedback-style", $"AutomationId=sda-feedback:{feedbackId}", element));
+        }
+        foreach (var collection in Records(Interaction["collections"]))
+        {
+            var collectionId = collection["collectionId"]!.GetValue<string>();
+            var expected = intent["surfaces"]!["collection"]!.GetValue<string>();
+            var element = Element(window, collectionId);
+            observations.Add(PresentationObservation("surface", collectionId, JsonValue.Create(expected)!, HasHelp(element, $"surface:{expected}"),
+                "UIAutomation.DataGrid+projected-native-style", $"AutomationId=sda-collection:{collectionId}", element));
+        }
+        return new JsonObject
+        {
+            ["presentationTestimonyType"] = "consumer-ui-presentation-testimony.v1",
+            ["applicationId"] = _authority["applicationId"]!.GetValue<string>(),
+            ["embodimentTarget"] = "wpf",
+            ["authorityDigest"] = _identity["authorityDigest"]!.GetValue<string>(),
+            ["presentationProfileDigest"] = CanonicalDigest(presentation),
+            ["renderContexts"] = renderContexts,
+            ["observations"] = observations,
+            ["platformNativeDisposition"] = observations.All(item => item!["disposition"]!.GetValue<string>() == "OBSERVED") ? "PASS" : "FAIL"
+        };
+    }
+
+    private static JsonObject PresentationObservation(string dimension, string target, JsonNode declaredIntent, bool observed,
+        string mechanism, string locator, AutomationElement element, JsonObject? additionalEvidence = null)
+    {
+        var bounds = element.Current.BoundingRectangle;
+        var evidence = additionalEvidence ?? new JsonObject();
+        evidence["mechanism"] = mechanism;
+        evidence["locator"] = locator;
+        evidence["nativeRole"] = element.Current.ControlType.ProgrammaticName;
+        evidence["helpText"] = element.Current.HelpText;
+        evidence["boundingRectangle"] = new JsonObject { ["x"] = bounds.X, ["y"] = bounds.Y, ["width"] = bounds.Width, ["height"] = bounds.Height };
+        return new JsonObject
+        {
+            ["dimension"] = dimension,
+            ["target"] = target,
+            ["declaredIntent"] = declaredIntent,
+            ["disposition"] = observed ? "OBSERVED" : "NOT_OBSERVED",
+            ["nativeEvidence"] = evidence
+        };
+    }
+
+    private static JsonObject RenderContext(string contextId, System.Windows.Rect bounds) => new()
+    {
+        ["contextId"] = contextId,
+        ["viewport"] = new JsonObject { ["width"] = bounds.Width, ["height"] = bounds.Height },
+        ["scale"] = 1.0,
+        ["theme"] = "light",
+        ["reducedMotion"] = false
+    };
+
+    private static string ContextId(double width, JsonObject adaptation) => width <= adaptation["compactMaximumWidth"]!.GetValue<double>() ? "compact"
+        : width >= adaptation["wideMinimumWidth"]!.GetValue<double>() ? "wide" : "standard";
+
+    private static bool HasHelp(AutomationElement element, string intent) => element.Current.HelpText.Contains(intent, StringComparison.Ordinal);
+    private static AutomationElement ElementByAutomationId(AutomationElement root, string automationId) =>
+        root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, automationId))
+        ?? throw new InvalidOperationException($"Projected WPF native presentation element '{automationId}' was not observable.");
+
     private void WaitForAction(AutomationElement window, string priorStatus)
     {
         var expires = DateTime.UtcNow.AddSeconds(120);
@@ -265,6 +430,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
     }
 
     private JsonObject Interaction => _authority["interactionAuthority"]!.AsObject();
+    private JsonObject Presentation => _authority["presentationProfile"]!.AsObject();
     private JsonObject State(string id) => Records(Interaction["stateBindings"]).Single(item => item["stateId"]!.GetValue<string>() == id);
     private JsonObject Feedback(string id) => Records(Interaction["feedback"]).Single(item => item["feedbackId"]!.GetValue<string>() == id);
     private JsonObject Validation(string id) => Records(Interaction["validation"]).Single(item => item["validationId"]!.GetValue<string>() == id);
