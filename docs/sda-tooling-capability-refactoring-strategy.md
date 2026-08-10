@@ -34,7 +34,7 @@ Two portability defects were found and fixed while proving this slice, both pre-
 - dynamic `import()` of `dist` module paths failed under Node's ESM loader on Windows (`ERR_UNSUPPORTED_ESM_URL_SCHEME`) in `authority-conformance-capability.test.js`, `enterprise-execution-platform.test.js`, and the new parity test; fixed by routing through `pathToFileURL`, matching the pattern `run.ts`/`sda.js` already used;
 - `spawnSync("npm.cmd", …)` without `shell: true` fails with `EINVAL` on current Node (a Node 18+ Windows hardening change for batch-file spawning); fixed in `runs-all-tests.js` and `sda.js`'s `ensureBuild`.
 
-One pre-existing, unrelated gap surfaced by running the full reference gate and confirmed to reproduce on a clean baseline: Python's hand-written structural model is missing nine types present in the other four language projections (`Capability`, `CapabilityBackground`, `LanguageBindingProjectReferences`, `PromisedExperience`, `PromisedExperienceObservableCondition`, `ScenarioOutcome`, `ScenarioOutcomeExperience`, `ScenarioTransitionFrom`, `ScenarioTransitionTo`), so `test:projection` fails on `python: structural projection reproduces the admitted hand-written shape`. This predates this slice and is unrelated to Workspace Governance; it should be tracked and closed separately.
+One pre-existing gap surfaced by running the full reference gate and was confirmed on a clean baseline: Python's hand-written structural model is missing nine types present in the other four language projections (`Capability`, `CapabilityBackground`, `LanguageBindingProjectReferences`, `PromisedExperience`, `PromisedExperienceObservableCondition`, `ScenarioOutcome`, `ScenarioOutcomeExperience`, `ScenarioTransitionFrom`, `ScenarioTransitionTo`). The current observation is governed migration evidence, not free-form defect prose: the Structural Model Projection scenario `determine-projected-shape-equivalence`, admitted with target `python`, has outcome `projected-shape-equivalence-known`, disposition `NOT_SATISFIED`, and nine attributable missing-type findings. Phase 5 preserves that evidence until a candidate closes the obligation; it must not hide the finding behind a baseline exception.
 
 Re-running the observation/projection scripts during verification also regenerates several checked-in generated files (`languages/*/generated`, `examples/generic-capability/projected`) even when their source inputs haven't changed, which the "Baseline evidence" section above already flagged as a known risk. That regeneration was discarded before finishing this slice; it is not part of this change.
 
@@ -149,6 +149,14 @@ The refactor must begin from a non-destructive, deterministically green referenc
 ### Canonical chain
 
 The authority is authored from consumer meaning toward machine proof. Experience is the reason the obligation exists; evidence is not the reason the experience exists.
+
+Keep these three concepts non-interchangeable in schemas, catalogs, evaluators, and reports:
+
+- **Outcome** is the resulting reality established when the scenario closes, identified by `outcomeId`.
+- **Experience** is why that reality matters to the promised consumer, identified by `experienceId` and its actor-facing promise.
+- **Evidence** is the admitted proof used to determine whether the obligation and therefore the outcome and experience are satisfied, identified by an evidence contract and attributable observations.
+
+An outcome name must never stand in for an experience promise, an experience statement must never serve as an observable condition, and the existence of an evidence artifact must never by itself imply closure.
 
 ```text
 Capability
@@ -347,6 +355,17 @@ export type ObligationDisposition =
   | { readonly kind: "NOT_OBSERVABLE"; readonly reasons: readonly EvidenceGap[] };
 ```
 
+### Deterministic primitive rule
+
+Permit a production module to be owned as a **deterministic primitive** only when all of the following are true:
+
+- it is stateless and returns the same value or typed error for the same admitted arguments;
+- it performs no filesystem, process, network, clock, environment, console, or global-state access;
+- it is capability-neutral and contains no obligation, experience, admission, transition, provider-selection, target-policy, or publication decision;
+- its contract is small enough to prove exhaustively or with stable property tests.
+
+Qualifying examples are canonical JSON serialization, hashing supplied bytes, comparing supplied digests, and normalizing a supplied relative path. Schema loading, directory walking, compiler invocation, evidence publication, target naming, and deciding a disposition do not qualify: those belong behind a port/adapter, in a provider, in projection-profile authority, or in an evaluator. This category prevents generic mechanics from becoming fake capabilities without restoring an ungoverned `utils` bucket.
+
 ### Dependency direction
 
 ```text
@@ -376,6 +395,7 @@ tools/
   cli/                         # final TypeScript CLIs; stable legacy wrappers remain during migration
   src/
     model/                     # versioned semantic types, evidence, dispositions
+    primitives/                # pure deterministic mechanics only; no I/O or policy
     host/                      # ToolCapabilityHost; delegates atomic execution to Node Scenario Kernel
     ports/                     # authority, filesystem, process, clock, artifact, schema validation
     adapters/
@@ -413,15 +433,15 @@ Do not reorganize all existing files first. Create this shape one vertical slice
 
 ## Target SDA tooling capabilities
 
-The following map turns the existing procedures into a behavioral catalog. Helpers such as canonical JSON, path walking, hashing, and schema loading remain services; they are not promoted into fake consumer capabilities.
+The following map turns the existing procedures into a behavioral catalog. Canonical JSON, byte hashing, digest comparison, and relative-path normalization may be deterministic primitives; path walking and schema loading are adapter-backed services. None are promoted into fake consumer capabilities.
 
 | Target capability | Bounded scenarios | Current implementation seeds | Promised consumer experience |
 | --- | --- | --- | --- |
 | Workspace Governance | Discover language bindings; determine active obligations; verify governed placement; admit language declarations | `discovers-language-bindings`, `evaluates-language-obligations`, `evaluates-workspace-placement`, `evaluates-language-declaration` | Maintainers know which language obligations exist and whether authority is on the correct side of each boundary. |
 | Kernel Implementation Admission | admit kernel specification; admit schema family; admit execution vector; determine shape, execution, authority, behavior, and closure conformance; decide implementation admission | `evaluates-*-conformance`, `evaluates-canonical-authority`, `validates-execution-closure`, `evaluates-admission`, `inspects-authority-source` | Maintainers know whether an implementation is governed and exactly which obligations block admission. |
 | Conformance Evidence Publication | observe language behavior; publish per-language evidence; derive cross-language equivalence | `observes-behavioral-conformance`, `observes-execution-closure`, `generate-conformance-report`, `evaluates-cross-language-conformance`, digest helpers | Release consumers receive current, attributable, coherent conformance evidence. |
-| Structural Model Projection | derive a canonical type graph; render a target model; compare projected and admitted shape | `walks-canonical-schemas`, `projects-*-structural-model`, `compares-*-projected-shape`, `observes/evaluates-projection-conformance` | A language maintainer can reproduce the canonical structural model and see every mismatch. |
-| Execution Vector Projection | describe the canonical execution circuit; render a target execution vector; prove projected behavior | `describes-execution-vector`, `projects-*-execution-vector`, `observes/evaluates-execution-vector-projection` | A language maintainer can reproduce the kernel circuit without semantic drift. |
+| Structural Model Projection | derive a target-neutral canonical type graph; apply a projection profile; render a target model; compare projected and admitted shape | `walks-canonical-schemas`, target rules embedded in `projects-*-structural-model`, `compares-*-projected-shape`, `observes/evaluates-projection-conformance` | A language maintainer can reproduce the canonical structural model and see every mismatch. |
+| Execution Vector Projection | derive a target-neutral canonical execution graph; apply a target-mechanic profile; render a target execution vector; prove projected behavior | `describes-execution-vector`, target rules embedded in `projects-*-execution-vector`, `observes/evaluates-execution-vector-projection` | A language maintainer can reproduce the kernel circuit without semantic drift. |
 | Projected Implementation Promotion | stage a candidate; prove its origin and conformance; atomically promote or leave the admitted implementation untouched | `promotes-structural-implementation`, `determines-implementation-origin`, `validates-output-isolation` | A maintainer can adopt generated implementation safely without losing the last admitted source. |
 | Consumer Capability Compilation | admit consumer source facts; compose scenario graph; resolve required mechanics; construct a projection plan; materialize target embodiments | `parses-annotated-gherkin`, `projects-scenarios-*`, `projects-transitions-*`, `composes-capability`, `resolves-platform-mechanics`, `projects-consumer-capability`, target application projectors | A consumer receives executable surfaces generated from unchanged semantic authority. |
 | Consumer Assurance | prove platform profile, mechanical sterility, domain isolation, projection equivalence, query closure, and experience closure | `observes-consumer-*`, `observes-language-mechanic-profiles`, `validates-no-domain-leakage`, `validates-projected-mechanical-sterility` | A consumer can see that the projected capability is mechanical, equivalent, and observably useful. |
@@ -431,93 +451,95 @@ The existing verb-named files become either providers for these scenarios or com
 
 ### Scenario-complete bootstrap catalog
 
-The capability summary is not sufficient authority. Every capability must expand into scenario rows that expose admitted input, event, bounded responsibility, obligation, and experience. In these compact bootstrap tables, the scenario name is the event-facing behavior; generated v2 documentation must expose the distinct `scenarioId` and `eventId`. The tables below are the bootstrap catalog; Phase 1 replaces them with generated documentation from admitted v2 authority, and a catalog conformance test must fail if prose and authority differ.
+The capability summary is not sufficient authority. Every capability must expand into scenario rows that explicitly expose `ScenarioId`, `Input`, `EventId`, `Responsibility`, `OutcomeId`, `Experience`, `Obligation`, and `Evidence`. A scenario identity is never reused as its event identity. The tables below are the bootstrap catalog; Phase 1 replaces them with generated documentation from admitted v2 authority, and a catalog conformance test must fail if prose and authority differ or any required identity is absent.
 
 #### Workspace Governance
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Discover language bindings | workspace language-tree facts | enumerate declared binding manifests | every discoverable manifest is represented once with language and source lineage | maintainer knows which language implementations exist |
-| Determine active language obligations | admitted binding facts and lifecycle policy | classify each binding as active or informational | every binding receives an explicit obligation disposition | maintainer knows which implementations are expected to prove conformance |
-| Verify governed placement | corpus, expectation, implementation-claim, and governance-rule facts | evaluate placement and reference integrity | every governed document is correctly placed and paired or has a finding | maintainer trusts that canonical and implementation authority remain separated |
-| Admit language declaration | binding, conformance-claim, and schema facts | validate the declared implementation identity and claim | every required declaration element has an explicit disposition | maintainer knows whether a language declaration is truthful enough to evaluate |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `discover-language-bindings` | workspace language-tree facts | `language-binding-discovery-requested` | enumerate declared binding manifests | `language-binding-inventory-known` | maintainer knows which language implementations exist | every discoverable manifest is represented once with language and source lineage | language-binding discovery evidence |
+| `determine-active-language-obligations` | admitted binding facts and lifecycle policy | `language-obligation-determination-requested` | classify each binding as active or informational | `active-language-obligations-known` | maintainer knows which implementations are expected to prove conformance | every binding receives an explicit obligation disposition | language-obligation determination evidence |
+| `verify-governed-placement` | corpus, expectation, implementation-claim, and governance-rule facts | `governed-placement-verification-requested` | evaluate placement and reference integrity | `governed-placement-conformance-known` | maintainer trusts that canonical and implementation authority remain separated | every governed document is correctly placed and paired or has a finding | governed-placement evidence |
+| `admit-language-declaration` | binding, conformance-claim, and schema facts | `language-declaration-admission-requested` | validate the declared implementation identity and claim | `language-declaration-admission-known` | maintainer knows whether a language declaration is truthful enough to evaluate | every required declaration element has an explicit disposition | language-declaration evidence |
 
 #### Kernel Implementation Admission
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Admit kernel specification | kernel specification and schema facts | validate the canonical specification | every specification requirement is admitted or identified | maintainer knows whether kernel meaning is structurally valid |
-| Admit schema family | schema documents and reference graph facts | compile and resolve the schema family | every canonical schema and reference resolves under the declared dialect | maintainer can rely on the canonical contract family |
-| Admit execution vector | execution-vector and schema facts | validate the canonical execution circuit | every declared step and ordering constraint is admitted | maintainer knows the execution law being implemented |
-| Determine shape conformance | implementation claim and canonical semantic-object facts | compare declared embodiments with required semantic objects | every canonical object has an explicit shape disposition | maintainer sees every missing or mismatched embodiment |
-| Determine execution conformance | implementation claim and canonical step facts | compare declared execution-step embodiments with the vector | every canonical execution step has an explicit disposition | maintainer knows whether the implementation embodies the kernel circuit |
-| Determine authority conformance | implementation and canonical authority facts | compare observed authority with required authority | every authority requirement has an explicit satisfied, unsatisfied, or unresolved disposition | maintainer knows whether authority is honored and where it is not |
-| Determine behavioral conformance | shared fixture, expectation, implementation, and toolchain observation facts | execute the canonical corpus through the real kernel | every required fixture has attributable behavior evidence or an explicit observation gap | maintainer knows whether claimed semantics actually run |
-| Determine execution closure | ordered execution-observation facts and canonical vector | evaluate order, lineage, failure boundary, and terminal disposition | every observed execution is gap-free or has a precise closure finding | maintainer can trust the completeness of execution testimony |
-| Decide implementation admission | the complete current obligation-evidence set | derive admission without hiding failed or unobservable obligations | every required obligation participates exactly once in the verdict | maintainer knows whether the implementation is admitted and why |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `admit-kernel-specification` | kernel specification and schema facts | `kernel-specification-admission-requested` | validate the canonical specification | `kernel-specification-admission-known` | maintainer knows whether kernel meaning is structurally valid | every specification requirement is admitted or identified | kernel-specification admission evidence |
+| `admit-schema-family` | schema documents and reference graph facts | `schema-family-admission-requested` | compile and resolve the schema family | `schema-family-admission-known` | maintainer can rely on the canonical contract family | every canonical schema and reference resolves under the declared dialect | schema-family admission evidence |
+| `admit-execution-vector` | execution-vector and schema facts | `execution-vector-admission-requested` | validate the canonical execution circuit | `execution-vector-admission-known` | maintainer knows the execution law being implemented | every declared step and ordering constraint is admitted | execution-vector admission evidence |
+| `determine-shape-conformance` | implementation claim and canonical semantic-object facts | `shape-conformance-evaluation-requested` | compare declared embodiments with required semantic objects | `shape-conformance-known` | maintainer sees every missing or mismatched embodiment | every canonical object has an explicit shape disposition | shape-conformance evidence |
+| `determine-execution-conformance` | implementation claim and canonical step facts | `execution-conformance-evaluation-requested` | compare declared execution-step embodiments with the vector | `execution-conformance-known` | maintainer knows whether the implementation embodies the kernel circuit | every canonical execution step has an explicit disposition | execution-conformance evidence |
+| `determine-authority-conformance` | implementation and canonical authority facts | `authority-conformance-evaluation-requested` | compare observed authority with required authority | `authority-conformance-known` | maintainer knows whether authority is honored and where it is not | every authority requirement has an explicit satisfied, unsatisfied, or unresolved disposition | authority-conformance evidence |
+| `determine-behavioral-conformance` | shared fixture, expectation, implementation, and toolchain observation facts | `behavioral-conformance-evaluation-requested` | execute the canonical corpus through the real kernel | `behavioral-conformance-known` | maintainer knows whether claimed semantics actually run | every required fixture has attributable behavior evidence or an explicit observation gap | behavioral-conformance evidence |
+| `determine-execution-closure` | ordered execution-observation facts and canonical vector | `execution-closure-evaluation-requested` | evaluate order, lineage, failure boundary, and terminal disposition | `execution-closure-known` | maintainer can trust the completeness of execution testimony | every observed execution is gap-free or has a precise closure finding | execution-closure evidence |
+| `decide-implementation-admission` | the complete current obligation-evidence set | `implementation-admission-decision-requested` | derive admission without hiding failed or unobservable obligations | `implementation-admission-known` | maintainer knows whether the implementation is admitted and why | every required obligation participates exactly once in the verdict | implementation-admission decision evidence |
 
 #### Conformance Evidence Publication
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Observe language behavior | implementation, corpus, toolchain, and environment facts | invoke the real language suite and capture attributable results | every targeted language produces evidence or an explicit `NOT_OBSERVABLE` reason | maintainer can distinguish implementation failure from environment absence |
-| Publish implementation evidence | coherent admission evidence, clock, and provenance facts | construct and persist the versioned evidence artifact | published evidence includes source, inputs, environment, dispositions, and digest | release consumer receives an inspectable current admission record |
-| Derive cross-language equivalence | current per-language behavioral evidence | compare fixture dispositions across languages | every shared fixture has an explicit per-language equivalence result | release consumer knows where language embodiments agree or diverge |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `observe-language-behavior` | implementation, corpus, toolchain, and environment facts | `language-behavior-observation-requested` | invoke the real language suite and capture attributable results | `language-behavior-observation-known` | maintainer can distinguish implementation failure from environment absence | every targeted language produces evidence or an explicit `NOT_OBSERVABLE` reason | language-behavior observation evidence |
+| `publish-implementation-evidence` | coherent admission evidence, clock, and provenance facts | `implementation-evidence-publication-requested` | construct and persist the versioned evidence artifact | `implementation-evidence-publication-known` | release consumer receives an inspectable current admission record | published evidence includes source, inputs, environment, dispositions, and digest | published implementation evidence |
+| `derive-cross-language-equivalence` | current per-language behavioral evidence | `cross-language-equivalence-derivation-requested` | compare fixture dispositions across languages | `cross-language-equivalence-known` | release consumer knows where language embodiments agree or diverge | every shared fixture has an explicit per-language equivalence result | cross-language equivalence evidence |
 
 #### Structural Model Projection
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Derive canonical type graph | canonical schema and projection-profile facts | resolve schemas into one target-neutral type graph | every reachable type and reference is represented or rejected before rendering | projector authors work from one complete structural meaning |
-| Reproduce target structural model | admitted type graph and target-profile facts | render an in-memory target projection plan | every canonical type has a target embodiment and identical input produces identical plan bytes | language maintainer can regenerate the model deterministically without semantic drift |
-| Determine projected shape equivalence | projection plan and admitted implementation facts | compare semantic member shape independently of file layout | every canonical type has an explicit match or finding | language maintainer sees exactly where generated and admitted structure differ |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `derive-canonical-type-graph` | canonical schema facts | `canonical-type-graph-derivation-requested` | resolve schemas into one target-neutral type graph | `canonical-type-graph-known` | projector authors work from one complete structural meaning | every reachable type and reference is represented or rejected before target policy is applied | canonical-type-graph evidence |
+| `derive-target-projection-graph` | admitted canonical type graph and projection-profile facts | `target-projection-graph-derivation-requested` | apply target naming, reserved-word, type-mapping, and file-grouping policy | `target-projection-graph-known` | language maintainer can inspect every target decision before rendering | every canonical type has one attributable target-policy disposition | target-projection-graph evidence |
+| `reproduce-target-structural-model` | admitted target projection graph | `target-structural-model-reproduction-requested` | render an in-memory target projection plan | `target-structural-model-plan-known` | language maintainer can regenerate the model deterministically without semantic drift | every target-projection node has an embodiment and identical input produces identical plan bytes | structural projection-plan evidence |
+| `determine-projected-shape-equivalence` | projection plan and admitted implementation facts | `projected-shape-equivalence-evaluation-requested` | compare semantic member shape independently of file layout | `projected-shape-equivalence-known` | language maintainer sees exactly where generated and admitted structure differ | every canonical type has an explicit match or finding | projected-shape evidence |
 
 #### Execution Vector Projection
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Derive canonical execution graph | execution-vector and target-mechanic facts | resolve the canonical steps, ports, and failure paths into an execution IR | every vector step and dependency is represented before rendering | projector authors share one execution meaning across languages |
-| Reproduce target execution vector | admitted execution IR and target-profile facts | render an in-memory target execution plan | every canonical step has a target embodiment and identical input produces identical plan bytes | language maintainer can regenerate the execution circuit deterministically |
-| Prove projected execution behavior | staged target plan, canonical fixtures, and toolchain facts | compile and execute the projected candidate against the shared corpus | every fixture has equivalent admitted behavior or an explicit evidence gap | language maintainer knows the projected circuit preserves kernel semantics |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `derive-canonical-execution-graph` | execution-vector facts | `canonical-execution-graph-derivation-requested` | resolve canonical steps, ports, and failure paths into a target-neutral execution IR | `canonical-execution-graph-known` | projector authors share one execution meaning across languages | every vector step and dependency is represented before target policy is applied | canonical-execution-graph evidence |
+| `derive-target-execution-graph` | admitted canonical execution graph and target-mechanic profile facts | `target-execution-graph-derivation-requested` | apply target mechanics without changing canonical execution meaning | `target-execution-graph-known` | language maintainer can inspect every target execution decision before rendering | every canonical execution node has one attributable target-policy disposition | target-execution-graph evidence |
+| `reproduce-target-execution-vector` | admitted target execution graph | `target-execution-vector-reproduction-requested` | render an in-memory target execution plan | `target-execution-vector-plan-known` | language maintainer can regenerate the execution circuit deterministically | every target-execution node has an embodiment and identical input produces identical plan bytes | execution projection-plan evidence |
+| `prove-projected-execution-behavior` | staged target plan, canonical fixtures, and toolchain facts | `projected-execution-proof-requested` | ask the target toolchain to compile and execute the candidate, then observe the corpus | `projected-execution-behavior-known` | language maintainer knows the projected circuit preserves kernel semantics | every fixture has equivalent admitted behavior or an explicit evidence gap | toolchain and projected-execution evidence |
 
 #### Projected Implementation Promotion
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Determine candidate origin | candidate file and projection-manifest facts | derive source origin from attributable evidence | every candidate file has an explicit projected, hand-authored, mixed, or unknown origin | maintainer knows what would be promoted |
-| Stage projected candidate | projection plan and output-isolation facts | materialize into a unique isolated staging location | no admitted implementation is modified during staging or proof | maintainer can inspect and test a candidate safely |
-| Preserve admitted projection on incomplete regeneration | admitted implementation, requested targets, and failed proof facts | abandon the staged candidate without publishing it | every previously admitted and untargeted artifact remains byte-for-byte unchanged | maintainer can run projection fearlessly without losing known-good work |
-| Promote proven implementation | conforming staged candidate and current-admission facts | atomically replace only the requested admitted target | publication is all-or-nothing and the manifest describes exactly the promoted bytes | maintainer can adopt a proven generated implementation confidently |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `determine-candidate-origin` | candidate file and projection-manifest facts | `candidate-origin-determination-requested` | derive source origin from attributable evidence | `candidate-origin-known` | maintainer knows what would be promoted | every candidate file has an explicit projected, hand-authored, mixed, or unknown origin | candidate-origin evidence |
+| `stage-projected-candidate` | projection plan and output-isolation facts | `projected-candidate-staging-requested` | materialize into a unique isolated staging location | `projected-candidate-staged` | maintainer can inspect and test a candidate safely | no admitted implementation is modified during staging or proof | staging and isolation evidence |
+| `preserve-admitted-projection-on-incomplete-regeneration` | admitted implementation, requested targets, and failed proof facts | `incomplete-regeneration-abandonment-requested` | abandon the staged candidate without publishing it | `admitted-projection-preserved` | maintainer can run projection fearlessly without losing known-good work | every previously admitted and untargeted artifact remains byte-for-byte unchanged | preservation evidence |
+| `promote-proven-implementation` | conforming staged candidate and current-admission facts | `proven-implementation-promotion-requested` | atomically replace only the requested admitted target | `proven-implementation-promoted` | maintainer can adopt a proven generated implementation confidently | publication is all-or-nothing and the manifest describes exactly the promoted bytes | promotion evidence |
 
 #### Consumer Capability Compilation
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Admit consumer source facts | workspace and referenced authority documents | load, validate, digest, and relate all declared sources once | every required source is admitted with provenance or explicitly rejected | consumer author knows compilation uses the exact declared authority |
-| Compose canonical scenario graph | admitted capability, Gherkin-binding, and semantic-transition facts | construct the canonical capability/scenario graph | every scenario and transition is explicit, valid, and traceable to authority | consumer author sees one coherent behavioral capability |
-| Resolve platform responsibilities | admitted scenario graph, mechanic profile, catalog, and target facts | bind each required responsibility to an admitted target provider | every requirement has one resolution or a precise missing-capability finding | consumer author knows whether each target can realize the capability |
-| Construct consumer projection plan | admitted capability graph, provider resolutions, interface authority, and target facts | ask target providers for a complete in-memory file plan | every requested interface and runtime artifact is planned without touching admitted output | consumer author can preview a complete reproducible embodiment |
-| Prove projected sterility before publication | complete projection plan and sterility policy | detect unauthorized domain logic and hidden mechanics | every planned executable file has an explicit sterility disposition | consumer trusts that domain meaning stayed in authority |
-| Publish projected capability | proven projection plan and current destination facts | atomically materialize requested targets and write the manifest last | published bytes exactly match the proven plan and untargeted outputs remain unchanged | consumer receives a complete executable surface without collateral loss |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `admit-consumer-source-facts` | workspace and referenced authority documents | `consumer-source-admission-requested` | load, validate, digest, and relate all declared sources once | `consumer-source-admission-known` | consumer author knows compilation uses the exact declared authority | every required source is admitted with provenance or explicitly rejected | consumer-source admission evidence |
+| `compose-canonical-scenario-graph` | admitted capability, Gherkin-binding, and semantic-transition facts | `canonical-scenario-composition-requested` | construct the canonical capability/scenario graph | `canonical-scenario-graph-known` | consumer author sees one coherent behavioral capability | every scenario and transition is explicit, valid, and traceable to authority | scenario-graph evidence |
+| `resolve-platform-responsibilities` | admitted scenario graph, mechanic profile, catalog, and target facts | `platform-responsibility-resolution-requested` | bind each required responsibility to an admitted target provider | `platform-responsibility-resolutions-known` | consumer author knows whether each target can realize the capability | every requirement has one resolution or a precise missing-capability finding | responsibility-resolution evidence |
+| `construct-consumer-projection-plan` | admitted capability graph, provider resolutions, interface authority, and target facts | `consumer-projection-planning-requested` | ask target providers for a complete in-memory file plan | `consumer-projection-plan-known` | consumer author can preview a complete reproducible embodiment | every requested interface and runtime artifact is planned without touching admitted output | consumer projection-plan evidence |
+| `prove-projected-sterility-before-publication` | complete projection plan and sterility policy | `prepublication-sterility-proof-requested` | detect unauthorized domain logic and hidden mechanics | `planned-projection-sterility-known` | consumer trusts that domain meaning stayed in authority | every planned executable file has an explicit sterility disposition | prepublication sterility evidence |
+| `publish-projected-capability` | proven projection plan and current destination facts | `projected-capability-publication-requested` | atomically materialize requested targets and write the manifest last | `projected-capability-published` | consumer receives a complete executable surface without collateral loss | published bytes exactly match the proven plan and untargeted outputs remain unchanged | capability-publication evidence |
 
 #### Consumer Assurance
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Determine platform mechanic conformance | language profile, platform catalog, provider, and toolchain facts | prove required mechanics through admitted providers | every mandatory mechanic has current implementation and conformance evidence | consumer knows which runtime can genuinely host the capability |
-| Prove mechanical sterility | projected artifact and sterility-rule facts | inspect generated mechanics and executable seams | every projected artifact is mechanical or has a precise violation | consumer knows generated code has not acquired hidden domain meaning |
-| Prove domain isolation | SDA repository and external consumer vocabulary facts | detect consumer-domain leakage into platform tooling | no external domain term or rule is embedded in SDA mechanics | consumer trusts that SDA remains reusable and domain-neutral |
-| Prove cross-target projection equivalence | capability, fixtures, and target execution facts | compare admitted outcomes across projected runtimes | every fixture has an explicit equivalence disposition for every target | consumer knows target choice does not change capability meaning |
-| Prove query closure | declared query catalog, fixtures, and observed query facts | evaluate every implemented query against required assertions | every declared implemented query is observed or explicitly unproven | consumer knows the promised inspectable questions are actually answerable |
-| Prove experience closure | promised experience, obligation conditions, and execution evidence | evaluate every condition and derive experience disposition | every promised condition is satisfied, unsatisfied, or not observable | consumer knows whether the capability delivered its promised value |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `determine-platform-mechanic-conformance` | language profile, platform catalog, provider, and toolchain facts | `platform-mechanic-conformance-evaluation-requested` | prove required mechanics through admitted providers | `platform-mechanic-conformance-known` | consumer knows which runtime can genuinely host the capability | every mandatory mechanic has current implementation and conformance evidence | mechanic-conformance evidence |
+| `prove-mechanical-sterility` | projected artifact and sterility-rule facts | `mechanical-sterility-proof-requested` | inspect generated mechanics and executable seams | `mechanical-sterility-known` | consumer knows generated code has not acquired hidden domain meaning | every projected artifact is mechanical or has a precise violation | mechanical-sterility evidence |
+| `prove-domain-isolation` | SDA repository and external consumer vocabulary facts | `domain-isolation-proof-requested` | detect consumer-domain leakage into platform tooling | `domain-isolation-known` | consumer trusts that SDA remains reusable and domain-neutral | no external domain term or rule is embedded in SDA mechanics | domain-isolation evidence |
+| `prove-cross-target-projection-equivalence` | capability, fixtures, and target execution facts | `cross-target-equivalence-proof-requested` | compare admitted outcomes across projected runtimes | `cross-target-projection-equivalence-known` | consumer knows target choice does not change capability meaning | every fixture has an explicit equivalence disposition for every target | cross-target equivalence evidence |
+| `prove-query-closure` | declared query catalog, fixtures, and observed query facts | `query-closure-proof-requested` | evaluate every implemented query against required assertions | `query-closure-known` | consumer knows the promised inspectable questions are actually answerable | every declared implemented query is observed or explicitly unproven | query-closure evidence |
+| `prove-experience-closure` | promised experience, obligation conditions, and execution evidence | `experience-closure-proof-requested` | evaluate every condition and derive experience disposition | `experience-closure-known` | consumer knows whether the capability delivered its promised value | every promised condition is satisfied, unsatisfied, or not observable | experience-closure evidence |
 
 #### Tooling Migration Assurance
 
-| Scenario | Input | Responsibility | Obligation | Experience |
-| --- | --- | --- | --- | --- |
-| Prove legacy/new provider parity | identical admitted inputs plus legacy and candidate provider bindings | execute both providers and compare normalized observable behavior | return values, artifacts, diagnostics, and exit behavior have explicit parity dispositions | maintainer can migrate one responsibility without hidden behavior drift |
-| Preserve legacy interface compatibility | legacy CLI/API contract and candidate interface observations | compare arguments, exports, stdout, stderr, exit status, and files | every declared compatibility surface matches or has an approved breaking disposition | existing automation continues to work during migration |
-| Authorize legacy retirement | current parity, compatibility, deprecation, and usage evidence | decide whether the legacy provider and wrapper may be removed | every retirement precondition is satisfied and attributable | maintainer can remove old code without losing a still-required behavior |
+| ScenarioId | Input | EventId | Responsibility | OutcomeId | Experience | Obligation | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `prove-legacy-new-provider-parity` | identical admitted inputs plus legacy and candidate provider bindings | `provider-parity-proof-requested` | execute both providers and compare normalized observable behavior | `legacy-new-provider-parity-known` | maintainer can migrate one responsibility without hidden behavior drift | return values, artifacts, diagnostics, and exit behavior have explicit parity dispositions | provider-parity evidence |
+| `preserve-legacy-interface-compatibility` | legacy CLI/API contract and candidate interface observations | `legacy-interface-compatibility-proof-requested` | compare arguments, exports, stdout, stderr, exit status, and files | `legacy-interface-compatibility-known` | existing automation continues to work during migration | every declared compatibility surface matches or has an approved breaking disposition | interface-compatibility evidence |
+| `authorize-legacy-retirement` | current parity, compatibility, deprecation, and usage evidence | `legacy-retirement-decision-requested` | decide whether the legacy provider and wrapper may be removed | `legacy-retirement-authorization-known` | maintainer can remove old code without losing a still-required behavior | every retirement precondition is satisfied and attributable | legacy-retirement decision evidence |
 
 These tables are navigability views, not a second authority. The generated form must expose the complete behavioral path (capability → scenario → input/event → responsibility → provider → outcome), the causal path (experience → obligation → conditions → evidence contract), the runtime proof path in reverse, and sideways lineage from an interface, test, or SourceFact to the semantic object it reaches or proves.
 
@@ -550,6 +572,214 @@ Projection is the largest tooling area and the clearest place to separate shared
 
 The final implementation is strict TypeScript. Migrate the structural projectors, execution-vector projectors, projected-shape comparers, conformance observers, projection-plan construction, and transactional publication logic into `tools/src/projection/`. Existing JavaScript projection entrypoints remain only as compatibility wrappers during migration and are removed in the declared breaking release.
 
+### Projection tooling file-body transformation
+
+The refactor changes the **body system** of `tools/projection`, not merely its file extensions. Today, a projection file commonly owns several architectural roles at once:
+
+```text
+CURRENT: tools/projection/projects-<language>-structural-model.js
+
++------------------------------------------------------------------+
+| CommonJS entrypoint / require.main                               |
+| process arguments, console output, exit behavior                 |
++------------------------------------------------------------------+
+| repository constants and path resolution                         |
+| fs reads of schemas and projection profiles                      |
++------------------------------------------------------------------+
+| JSON Schema traversal and reference resolution                   |
+| nullable/union/property detection                                |
++------------------------------------------------------------------+
+| target type mapping and naming                                   |
+| target source rendering                                          |
++------------------------------------------------------------------+
+| destination cleanup and direct fs writes                         |
+| manifest/provenance side effects                                 |
++------------------------------------------------------------------+
+
+Related files repeat the same shape around different responsibilities:
+
+  projects-*-execution-vector.js    = load + render + write + CLI
+  compares-*-projected-shape.js     = read + parse + compare + print
+  observes-*-projection.js          = project + spawn + observe + write
+  evaluates-*-projection.js         = reopen global evidence + decide
+  promotes-structural-implementation.js
+                                     = backup + project + prove + restore/promote
+```
+
+Those bodies are decomposed by semantic and mechanical ownership:
+
+```text
+TARGET: scenario authority + strict TypeScript providers + thin adapters
+
+capabilities/sda-tooling/
+|-- structural-model-projection/
+|   `-- capability.json
+|-- execution-vector-projection/
+|   `-- capability.json
+`-- projected-implementation-promotion/
+    `-- capability.json
+          |
+          | declares experience, obligation, condition, responsibility
+          v
+tools/src/capabilities/
+|-- structural-model-projection/scenarios/
+|   |-- derive-canonical-type-graph/
+|   |-- derive-target-projection-graph/
+|   |-- reproduce-target-structural-model/
+|   `-- determine-projected-shape-equivalence/
+|-- execution-vector-projection/scenarios/
+|   |-- derive-canonical-execution-graph/
+|   |-- derive-target-execution-graph/
+|   |-- reproduce-target-execution-vector/
+|   `-- prove-projected-execution-behavior/
+`-- projected-implementation-promotion/scenarios/
+    |-- stage-projected-candidate/
+    |-- preserve-admitted-projection-on-failure/
+    `-- promote-proven-implementation/
+          |
+          | responsibilityId resolves a provider
+          v
+tools/src/projection/
+|-- model/
+|   |-- canonical-type-graph.ts
+|   |-- canonical-execution-graph.ts
+|   |-- target-projection-graph.ts
+|   |-- target-execution-graph.ts
+|   |-- projection-profile.ts
+|   |-- projection-plan.ts
+|   `-- projection-evidence.ts
+|-- ir/
+|   |-- json-schema-type-graph-builder.ts
+|   |-- execution-vector-graph-builder.ts
+|   |-- target-projection-graph-builder.ts
+|   `-- target-execution-graph-builder.ts
+|-- providers/
+|   |-- csharp/
+|   |   |-- structural-projection-provider.ts
+|   |   `-- execution-vector-projection-provider.ts
+|   |-- go/       (same two provider roles)
+|   |-- java/     (same two provider roles)
+|   |-- node/     (same two provider roles)
+|   `-- python/   (same two provider roles)
+|-- proof/
+|   |-- csharp-projected-shape-observer.ts
+|   |-- go-projected-shape-observer.ts
+|   |-- java-projected-shape-observer.ts
+|   |-- node-projected-shape-observer.ts
+|   |-- python-projected-shape-observer.ts
+|   |-- projection-conformance-evaluator.ts
+|   `-- execution-projection-conformance-evaluator.ts
+`-- publication/
+    |-- output-isolation-validator.ts
+    |-- projection-manifest-builder.ts
+    |-- staged-projection-writer.ts
+    `-- transactional-projection-materializer.ts
+          |
+          | uses projection ports
+          v
+tools/src/ports/projection/
+|-- projection-source-repository.ts
+|-- target-toolchain.ts
+`-- projection-artifact-store.ts
+          |
+          | implemented by Node infrastructure adapters
+          v
+tools/src/adapters/projection/
+|-- node-projection-source-repository.ts
+|-- node-target-toolchain.ts
+`-- node-projection-artifact-store.ts
+```
+
+One current structural projector therefore becomes a composition, not one renamed class:
+
+```text
+BEFORE
+
+tools/projection/projects-csharp-structural-model.js
+    [CLI + schema loading + graph derivation + C# rendering + file writes]
+
+AFTER
+
+tools/projection/projects-csharp-structural-model.js
+    [temporary compatibility wrapper only]
+                 |
+                 v
+tools/cli/... legacy argument/result adapter
+                 |
+                 v
+Structural Model Projection scenario via ToolCapabilityHost
+                 |
+                 +--> JsonSchemaTypeGraphBuilder
+                 |
+                 +--> TargetProjectionGraphBuilder
+                 |       [applies ProjectionProfile]
+                 |
+                 +--> CSharpStructuralProjectionProvider
+                 |       [renders only]
+                 |
+                 +--> StagedProjectionWriter
+                 |
+                 +--> TargetToolchain
+                 |       [compiles candidate and returns evidence]
+                 |
+                 +--> ProjectedShapeObserver
+                 |
+                 `--> TransactionalProjectionMaterializer
+
+FINAL BREAKING RELEASE
+
+tools/projection/projects-csharp-structural-model.js  [removed]
+tools/cli/sda project structure --target=csharp      [supported interface]
+```
+
+The mapping from every current file family is explicit:
+
+```text
+tools/projection/walks-canonical-schemas.js
+  --> tools/src/projection/ir/json-schema-type-graph-builder.ts
+
+target naming/type/file rules embedded in projects-*.js
+  --> admitted ProjectionProfile facts
+      + tools/src/projection/ir/target-projection-graph-builder.ts
+
+tools/projection/describes-execution-vector.js
+  --> tools/src/projection/ir/execution-vector-graph-builder.ts
+
+tools/projection/projects-*-structural-model.js
+  --> tools/src/projection/providers/<target>/structural-projection-provider.ts
+
+tools/projection/projects-*-execution-vector.js
+  --> tools/src/projection/providers/<target>/execution-vector-projection-provider.ts
+
+tools/projection/compares-projected-shape.js          (legacy C#)
+tools/projection/compares-*-projected-shape.js        (Go/Java/Node/Python)
+  --> tools/src/projection/proof/<target>-projected-shape-observer.ts
+
+tools/projection/observes-projection-conformance.js
+tools/projection/observes-execution-vector-projection.js
+  --> projection capability scenarios + proof observers + TargetToolchain port
+
+tools/projection/evaluates-projection-conformance.js
+tools/projection/evaluates-execution-vector-projection.js
+  --> typed obligation evaluators consuming explicit ProjectionEvidence
+
+tools/projection/validates-output-isolation.js
+  --> tools/src/projection/publication/output-isolation-validator.ts
+
+tools/projection/promotes-structural-implementation.js
+  --> promotion scenarios + staged writer + transactional materializer
+
+tools/projection/determines-implementation-origin.js
+  --> typed candidate-origin evidence provider
+
+tools/projection/tests/projection-conformance.test.js
+tools/projection/tests-execution-vector/execution-vector-projection.test.js
+  --> scenario/obligation fixtures + legacy parity gates during migration
+      --> strict TypeScript capability tests after wrapper retirement
+```
+
+No final TypeScript provider may read `process.argv`, print to `console`, call `process.exit`, depend on `REPO_ROOT`, or write directly to the admitted destination. Those mechanics belong to interfaces and injected adapters. No compatibility wrapper may retain schema traversal, target rendering, comparison, observation, evaluation, or publication logic.
+
 ### Build one canonical intermediate representation
 
 Parse JSON Schema once into a target-neutral `CanonicalTypeGraph` containing:
@@ -557,38 +787,108 @@ Parse JSON Schema once into a target-neutral `CanonicalTypeGraph` containing:
 - objects, enums, arrays, primitives, references, and nullability;
 - required/optional/constant fields;
 - stable source pointers;
-- naming decisions explicitly supplied by projection profiles;
 - a complete, resolved dependency graph.
 
-Reject unresolved references before invoking any target renderer. The current missing `promised-experience` mapping should become a fast completeness failure naming every affected profile, not an exception halfway through C# emission.
+`CanonicalTypeGraph` contains no target name, reserved-word escape, target type mapping, namespace/package decision, or file grouping. A `TargetProjectionGraphBuilder` applies one admitted `ProjectionProfile` to the canonical graph and produces a `TargetProjectionGraph` that records those decisions and their lineage. Reject unresolved references before applying a profile; reject incomplete profile decisions before invoking any target renderer. The current missing `promised-experience` mapping should therefore become a fast target-graph completeness disposition naming every affected profile, not an exception halfway through C# emission.
+
+The structural body flow is explicit:
+
+```text
+Schema SourceFacts
+       |
+       v
+JsonSchemaTypeGraphBuilder
+       |
+       v
+CanonicalTypeGraph                  [target-neutral semantic meaning]
+       |
+       +<---------------- ProjectionProfile SourceFact
+       |
+       v
+TargetProjectionGraphBuilder
+       |
+       v
+TargetProjectionGraph               [target decisions + decision lineage]
+       |
+       v
+StructuralProjectionProvider        [render only]
+       |
+       v
+ProjectionPlan -> isolated staging
+                         |
+                         v
+                  TargetToolchain    [compile/execute]
+                         |
+                         v
+                  ToolchainEvidence
+                         |
+                         v
+                  Shape/Behavior Observer
+                         |
+                         v
+                  ProjectionEvidence -> obligation disposition
+```
+
+The execution-vector path follows the same boundary: `CanonicalExecutionGraph` remains target-neutral, a target-mechanic profile produces `TargetExecutionGraph`, a renderer produces a plan, and a `TargetToolchain` produces the compile/execute evidence consumed by observers.
 
 ### Make languages providers
 
-Each target implements the same ports:
+Each target implements the same boundaries:
 
 ```typescript
+interface TargetProjectionGraphBuilder {
+  apply(graph: CanonicalTypeGraph, profile: ProjectionProfile): TargetProjectionGraph;
+}
+
 interface StructuralProjectionProvider {
   readonly target: ProjectionTarget;
-  render(graph: CanonicalTypeGraph, profile: ProjectionProfile): ProjectionPlan;
+  render(graph: TargetProjectionGraph): ProjectionPlan;
+}
+
+interface TargetToolchain {
+  compile(candidate: StagedProjection): Promise<ToolchainEvidence>;
+  execute(candidate: StagedProjection, fixtures: SourceFact<unknown>): Promise<ToolchainEvidence>;
 }
 
 interface ProjectedShapeObserver {
-  observe(plan: ProjectionPlan, admittedImplementation: SourceFact<unknown>): ShapeEvidence;
+  observe(
+    candidate: StagedProjection,
+    toolchainEvidence: ToolchainEvidence,
+    admittedImplementation: SourceFact<unknown>,
+  ): ShapeEvidence;
 }
 ```
 
-Target providers own language syntax, naming, reserved words, file grouping, compiler invocation, and idiomatic shape. They do not own schema traversal, workspace paths, publication, or admission semantics.
+Projection profiles own target naming, reserved-word policy, target type mappings, namespace/package decisions, and file grouping. Render providers own only serialization into target syntax and idiomatic source form from an already decided target graph. They do not own schema traversal, profile policy, workspace paths, compiler invocation, publication, or admission semantics.
+
+**Renderers render; toolchains prove.** Compiler and runtime invocation live exclusively behind the `TargetToolchain` port. Toolchains emit attributable compile/execute evidence; observers interpret that evidence and the staged candidate; obligation evaluators derive dispositions. A renderer cannot call a compiler, and a toolchain cannot decide semantic conformance.
+
+### Govern projection mismatches as scenario evidence
+
+Existing projection mismatches become inputs to the same scenario model used for future regressions. The current Python gap is represented as:
+
+| Field | Governed value |
+| --- | --- |
+| `ScenarioId` | `determine-projected-shape-equivalence` |
+| `Input` | canonical type graph, Python projection profile, projection plan, and admitted Python implementation facts |
+| `EventId` | `projected-shape-equivalence-evaluation-requested` |
+| `OutcomeId` | `projected-shape-equivalence-known` |
+| `Disposition` | `NOT_SATISFIED` |
+| `Evidence` | projected-shape evidence with nine `missing-type` findings |
+
+The evidence names all nine missing type identities and their canonical source pointers. A corrected candidate changes the disposition only by producing admitted comparison evidence in which every canonical type has an explicit match; no prose exception, skipped target, or updated golden file may close the obligation.
 
 ### Plan first, publish last
 
-All projectors return an in-memory `ProjectionPlan` containing relative paths, bytes, digests, and provenance. A transactional materializer then:
+All projectors return an in-memory `ProjectionPlan` containing relative paths, bytes, digests, and provenance. The scenario application service and transactional materializer then:
 
 1. writes to a unique staging directory;
 2. validates output isolation;
-3. compiles and compares the staged candidate;
-4. writes the manifest last;
-5. atomically replaces only the requested target set;
-6. preserves every previously admitted artifact on any failure.
+3. invokes the `TargetToolchain` and then the relevant observers against the staged candidate;
+4. requires admitted `ToolchainEvidence` and projection evidence before publication;
+5. writes the manifest last;
+6. atomically replaces only the requested target set;
+7. preserves every previously admitted artifact on any failure.
 
 Partial `--targets` execution must never delete untargeted outputs.
 
@@ -648,7 +948,7 @@ Deliver:
 - v1-to-v2 adapter with explicit defaults marked as legacy-derived, never silently inferred;
 - provider-binding and observation-binding authority schemas outside the capability object;
 - tooling capability definitions for every scenario in the bootstrap catalog above;
-- generated scenario-catalog documentation with Input, Event, Responsibility, Outcome, Experience, Obligation, provider, interface, test, evidence, and SourceFact lineage;
+- generated scenario-catalog documentation with explicit `ScenarioId`, `Input`, `EventId`, `Responsibility`, `OutcomeId`, `Experience`, `Obligation`, and `Evidence`, plus provider, interface, test, and `SourceFact` lineage;
 - schema fixtures proving invalid cases: missing responsibility, missing obligation, missing experience, unbound observable condition, provider leakage into capability authority.
 
 Exit criteria:
@@ -733,11 +1033,13 @@ Exit criteria:
 
 ### Phase 5 — Refactor structural and execution projection
 
-Deliver the canonical type/execution IRs, target provider registries, projection plans, transactional publication, and per-target proof adapters as strict TypeScript modules under `tools/src/projection/`. This phase explicitly migrates all production projection responsibilities from JavaScript to TypeScript:
+Deliver target-neutral canonical type/execution IRs, profile-derived target projection graphs, renderer registries, projection plans, target toolchains, transactional publication, and per-target proof adapters as strict TypeScript modules under `tools/src/projection/`. This phase explicitly migrates all production projection responsibilities from JavaScript to TypeScript:
 
 - canonical schema and execution-vector IR construction;
+- projection-profile admission and `TargetProjectionGraph`/`TargetExecutionGraph` construction;
 - C#, Go, Java, Node, and Python structural projection providers;
 - C#, Go, Java, Node, and Python execution-vector projection providers;
+- compiler and runtime invocation through `TargetToolchain` adapters, never renderers;
 - projected-shape comparison providers;
 - structural and execution projection observers and evaluators;
 - output-isolation validation, projection-plan construction, manifests, staging, and transactional publication.
@@ -752,6 +1054,7 @@ Exit criteria:
 - all references resolve before any file is written;
 - every target passes deterministic regeneration and output-isolation failure injection;
 - the preservation-on-failure and deterministic-regeneration scenarios close with admitted evidence for every target;
+- the admitted Python `NOT_SATISFIED` projected-shape evidence is replaced by `SATISFIED` evidence with an explicit match for all nine formerly missing types;
 - every production module under the projection capability compiles with the strict TypeScript gate and no unchecked `any`;
 - remaining `tools/projection/*.js` entrypoints contain compatibility adaptation only—no projection, comparison, observation, evaluation, or publication responsibility—and are removed in the declared breaking release.
 
@@ -785,10 +1088,11 @@ Every production tooling module must then have exactly one primary role:
 - semantic value/evidence type;
 - port;
 - adapter;
+- deterministic primitive;
 - capability host;
 - interface/CLI.
 
-“Utility” is not an ownership category.
+“Utility,” “helper,” and “common” are not ownership categories. Architecture conformance must reject a module claiming `deterministic primitive` when it imports an I/O boundary, reads ambient state, or makes a semantic or target-policy decision.
 
 ## Verification strategy
 
