@@ -113,3 +113,20 @@ test("closure mechanics diagnose every lineage defect precisely", async () => {
   }
   assert.throws(() => evaluateExecutionClosureTrace([], steps), /at least one observation/);
 });
+
+test("the dynamically imported Node kernel receives its execution clock", async () => {
+  const { NodeLanguageToolchains } = require(path.join(
+    REPO_ROOT,
+    "artifacts",
+    "tools",
+    "dist",
+    "adapters",
+    "conformance",
+    "language-toolchains.cjs"
+  ));
+  const result = await new NodeLanguageToolchains(REPO_ROOT).observeExecutionClosure("node");
+  assert.equal(result.ran, true);
+  assert.equal(result.conforming, true, JSON.stringify(result, null, 2));
+  assert.ok(result.fixtures.length > 0);
+  assert.ok(result.fixtures.every((fixture) => fixture.conforming === true));
+});
