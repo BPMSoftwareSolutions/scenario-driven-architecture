@@ -1,0 +1,54 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "workspace-governance",
+  "name": "Workspace Governance",
+  "purpose": "let maintainers know which language obligations exist and whether authority is on the correct side of each boundary",
+  "consumer": {
+    "actor": "SDA maintainer"
+  },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "discover-language-bindings",
+      "name": "Discover language bindings",
+      "input": {
+        "inputId": "language-binding-discovery-input",
+        "contract": {
+          "contractId": "language-binding-discovery-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "discover-language-bindings",
+        "responsibility": {
+          "responsibilityId": "enumerate-declared-binding-manifests",
+          "statement": "enumerate every declared language binding manifest in the workspace"
+        },
+        "executionAuthorityId": "language-binding-discovery.v1"
+      },
+      "outcome": {
+        "outcomeId": "language-bindings-known",
+        "obligation": {
+          "obligationId": "every-discoverable-manifest-is-represented-once",
+          "statement": "every discoverable manifest is represented once with language and source lineage",
+          "observableConditions": [
+            {
+              "conditionId": "no-binding-manifest-is-missing-or-duplicated",
+              "statement": "each discovered binding manifest appears exactly once with its language and source path"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "language-binding-discovery-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "language-inventory-is-known",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer knows which language implementations exist"
+        }
+      }
+    }
+  ]
+}

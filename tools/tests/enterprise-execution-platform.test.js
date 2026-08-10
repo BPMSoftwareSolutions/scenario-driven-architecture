@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { generateKeyPairSync } = require("node:crypto");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -9,20 +10,24 @@ const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
 
 const DIST = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
+function importDist(...segments) {
+  return import(pathToFileURL(path.join(DIST, ...segments)).href);
+}
+
 async function platform() {
   const modules = await Promise.all([
-    import(path.join(DIST, "enterprise", "control-plane", "canonical-json.js")),
-    import(path.join(DIST, "enterprise", "control-plane", "capability-bundle.js")),
-    import(path.join(DIST, "enterprise", "control-plane", "release-admission.js")),
-    import(path.join(DIST, "enterprise", "adapters", "in-memory-bundle-registry.js")),
-    import(path.join(DIST, "enterprise", "adapters", "in-memory-execution-repository.js")),
-    import(path.join(DIST, "enterprise", "adapters", "in-memory-provider-registry.js")),
-    import(path.join(DIST, "enterprise", "adapters", "allow-all-invocation-policy.js")),
-    import(path.join(DIST, "enterprise", "data-plane", "durable-execution-orchestrator.js")),
-    import(path.join(DIST, "adapters", "node-scenario-kernel", "node-scenario-kernel-runner.js")),
-    import(path.join(DIST, "adapters", "contracts", "function-contract-admission.js")),
-    import(path.join(DIST, "adapters", "telemetry", "in-memory-execution-observer.js")),
-    import(path.join(DIST, "host", "tool-capability-host.js"))
+    importDist("enterprise", "control-plane", "canonical-json.js"),
+    importDist("enterprise", "control-plane", "capability-bundle.js"),
+    importDist("enterprise", "control-plane", "release-admission.js"),
+    importDist("enterprise", "adapters", "in-memory-bundle-registry.js"),
+    importDist("enterprise", "adapters", "in-memory-execution-repository.js"),
+    importDist("enterprise", "adapters", "in-memory-provider-registry.js"),
+    importDist("enterprise", "adapters", "allow-all-invocation-policy.js"),
+    importDist("enterprise", "data-plane", "durable-execution-orchestrator.js"),
+    importDist("adapters", "node-scenario-kernel", "node-scenario-kernel-runner.js"),
+    importDist("adapters", "contracts", "function-contract-admission.js"),
+    importDist("adapters", "telemetry", "in-memory-execution-observer.js"),
+    importDist("host", "tool-capability-host.js")
   ]);
   return Object.assign({}, ...modules);
 }

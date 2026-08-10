@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/language-binding-discovery-evidence.v1.schema.json",
+  "title": "Language Binding Discovery Evidence",
+  "description": "Every discoverable language binding manifest, represented once with its language and source lineage.",
+  "type": "object"
+}

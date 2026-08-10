@@ -3,7 +3,8 @@
   "capabilities": [
     {
       "capabilityId": "workspace-governance",
-      "status": "DEFINED",
+      "status": "EXECUTABLE",
+      "authorityRef": "workspace-governance/capability.json",
       "promisedExperience": "Maintainers know which language obligations exist and whether authority is on the correct side of each boundary."
     },
     {

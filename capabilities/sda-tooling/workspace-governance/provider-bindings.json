@@ -1,0 +1,13 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "enumerate-declared-binding-manifests",
+      "providerId": "typescript-language-binding-discovery-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/discover-language-bindings/provider.js",
+      "requires": [
+        "language-binding-repository"
+      ]
+    }
+  ]
+}

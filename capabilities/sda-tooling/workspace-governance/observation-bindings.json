@@ -1,0 +1,11 @@
+{
+  "bindingType": "observation-bindings.v1",
+  "bindings": [
+    {
+      "conditionId": "no-binding-manifest-is-missing-or-duplicated",
+      "evaluatorId": "typescript-language-binding-discovery-obligation-evaluator.v1",
+      "evidenceContractId": "language-binding-discovery-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/discover-language-bindings/obligation.js"
+    }
+  ]
+}

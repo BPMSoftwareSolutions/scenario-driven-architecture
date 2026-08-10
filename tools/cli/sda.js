@@ -17,10 +17,21 @@ const RUNNER_PATH = path.join(
   "run.js"
 );
 
+const LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "tools",
+  "dist",
+  "interfaces",
+  "language-binding-discovery",
+  "run.js"
+);
+
 function usage() {
   return [
     "Usage:",
     "  sda authority-conformance --language <csharp|go|java|node|python>",
+    "  sda language-binding-discovery",
     "  sda capability-catalog"
   ].join("\n");
 }
@@ -33,11 +44,12 @@ function argument(name) {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
-function ensureBuild() {
-  if (fs.existsSync(RUNNER_PATH)) return;
+function ensureBuild(runnerPath) {
+  if (fs.existsSync(runnerPath)) return;
   const result = spawnSync("npm", ["run", "build:tools"], {
     cwd: REPO_ROOT,
-    stdio: "inherit"
+    stdio: "inherit",
+    shell: process.platform === "win32"
   });
   if (result.error || result.status !== 0) {
     throw new Error(`Unable to build the SDA tooling host (exit ${result.status ?? "unknown"}).`);
@@ -49,9 +61,16 @@ async function main() {
   if (command === "authority-conformance") {
     const language = argument("language");
     if (!language) throw new Error(`--language is required.\n\n${usage()}`);
-    ensureBuild();
+    ensureBuild(RUNNER_PATH);
     const { runAuthorityConformance } = await import(pathToFileURL(RUNNER_PATH).href);
     const result = await runAuthorityConformance({ repositoryRoot: REPO_ROOT, language });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "language-binding-discovery") {
+    ensureBuild(LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH);
+    const { runLanguageBindingDiscovery } = await import(pathToFileURL(LANGUAGE_BINDING_DISCOVERY_RUNNER_PATH).href);
+    const result = await runLanguageBindingDiscovery({ repositoryRoot: REPO_ROOT });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
   }

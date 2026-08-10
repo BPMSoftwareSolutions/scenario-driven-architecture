@@ -91,3 +91,14 @@ test("the executable tooling capability is valid and completely bound", () => {
     issues: []
   });
 });
+
+test("the executable workspace governance capability is valid and completely bound", () => {
+  const root = path.join(REPO_ROOT, "capabilities", "sda-tooling", "workspace-governance");
+  const capability = JSON.parse(fs.readFileSync(path.join(root, "capability.json"), "utf8"));
+  const providers = JSON.parse(fs.readFileSync(path.join(root, "provider-bindings.json"), "utf8"));
+  const observations = JSON.parse(fs.readFileSync(path.join(root, "observation-bindings.json"), "utf8"));
+  assert.deepEqual(evaluateCapabilityAuthorityV2(capability, providers, observations), {
+    disposition: "SATISFIED",
+    issues: []
+  });
+});

@@ -1,0 +1,96 @@
+"use strict";
+
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { REPO_ROOT, discoverLanguageBindings } = require("../conformance/discovers-language-bindings");
+
+const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
+
+function importDist(...segments) {
+  return import(pathToFileURL(path.join(DIST_ROOT, ...segments)).href);
+}
+
+async function modules() {
+  const [run, provider, obligation] = await Promise.all([
+    importDist("interfaces", "language-binding-discovery", "run.js"),
+    importDist(
+      "capabilities",
+      "workspace-governance",
+      "discover-language-bindings",
+      "provider.js"
+    ),
+    importDist(
+      "capabilities",
+      "workspace-governance",
+      "discover-language-bindings",
+      "obligation.js"
+    )
+  ]);
+  return { ...run, ...provider, ...obligation };
+}
+
+function byBindingPath(a, b) {
+  return a.bindingPath < b.bindingPath ? -1 : a.bindingPath > b.bindingPath ? 1 : 0;
+}
+
+function fact(sourceRef, value) {
+  return { sourceRef, digest: `sha256:${"0".repeat(64)}`, observedAt: "2026-08-09T00:00:00.000Z", value };
+}
+
+test("TypeScript scenario evidence remains exactly compatible with the legacy discovery", async () => {
+  const { runLanguageBindingDiscovery } = await modules();
+  const legacy = [...discoverLanguageBindings()].sort(byBindingPath);
+  const result = await runLanguageBindingDiscovery({
+    repositoryRoot: REPO_ROOT,
+    executionId: "parity-language-binding-discovery"
+  });
+  const discovered = [...result.closure.evidence.discovered].sort(byBindingPath);
+  assert.deepEqual(discovered, legacy);
+  assert.equal(result.closure.obligationDisposition.kind, "SATISFIED");
+  assert.equal(result.closure.experienceDisposition, "REALIZED");
+  assert.deepEqual(result.observations.map((item) => item.stepId), [
+    "admit-input",
+    "resolve-event-authority",
+    "execute-event-authority",
+    "admit-outcome",
+    "resolve-disposition"
+  ]);
+});
+
+test("evidence and obligation characterize empty, complete, and duplicated discovery", async () => {
+  const { LanguageBindingDiscoveryProvider, LanguageBindingDiscoveryObligation } = await modules();
+  const provider = new LanguageBindingDiscoveryProvider();
+  const obligation = new LanguageBindingDiscoveryObligation();
+
+  const empty = await provider.execute({
+    languagesDirectory: "/workspace/languages",
+    languageDirectories: fact("/workspace/languages#/directories", []),
+    bindingFiles: []
+  });
+  assert.deepEqual(empty.discovered, []);
+  assert.equal(obligation.evaluate(empty).kind, "SATISFIED");
+
+  const bindingPath = "/workspace/languages/node/binding/node.binding.json";
+  const complete = await provider.execute({
+    languagesDirectory: "/workspace/languages",
+    languageDirectories: fact("/workspace/languages#/directories", ["node"]),
+    bindingFiles: [{ language: "node", fact: fact(bindingPath, { implementationId: "node" }) }]
+  });
+  assert.deepEqual(complete.discovered, [
+    { language: "node", bindingPath, binding: { implementationId: "node" } }
+  ]);
+  assert.equal(obligation.evaluate(complete).kind, "SATISFIED");
+
+  const duplicated = await provider.execute({
+    languagesDirectory: "/workspace/languages",
+    languageDirectories: fact("/workspace/languages#/directories", ["node"]),
+    bindingFiles: [
+      { language: "node", fact: fact(bindingPath, { implementationId: "node" }) },
+      { language: "node", fact: fact(bindingPath, { implementationId: "node" }) }
+    ]
+  });
+  assert.deepEqual(duplicated.duplicateBindingPaths, [bindingPath]);
+  assert.equal(obligation.evaluate(duplicated).kind, "NOT_SATISFIED");
+});

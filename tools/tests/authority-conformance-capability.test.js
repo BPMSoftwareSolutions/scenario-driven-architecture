@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { REPO_ROOT } = require("../conformance/discovers-language-bindings");
@@ -9,23 +10,25 @@ const { evaluateAuthorityConformance } = require("../conformance/evaluates-autho
 
 const DIST_ROOT = path.join(REPO_ROOT, "artifacts", "tools", "dist");
 
+function importDist(...segments) {
+  return import(pathToFileURL(path.join(DIST_ROOT, ...segments)).href);
+}
+
 async function modules() {
   const [run, provider, obligation] = await Promise.all([
-    import(path.join(DIST_ROOT, "interfaces", "authority-conformance", "run.js")),
-    import(path.join(
-      DIST_ROOT,
+    importDist("interfaces", "authority-conformance", "run.js"),
+    importDist(
       "capabilities",
       "kernel-implementation-admission",
       "determine-authority-conformance",
       "provider.js"
-    )),
-    import(path.join(
-      DIST_ROOT,
+    ),
+    importDist(
       "capabilities",
       "kernel-implementation-admission",
       "determine-authority-conformance",
       "obligation.js"
-    ))
+    )
   ]);
   return { ...run, ...provider, ...obligation };
 }

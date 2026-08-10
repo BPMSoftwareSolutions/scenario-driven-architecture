@@ -21,6 +21,23 @@ The first end-to-end vertical slice and its prerequisite foundation are now impl
 
 The remaining capability families continue to use their compatibility entrypoints and are intentionally cataloged as `DEFINED`, not falsely presented as migrated. Phases 4–7 remain incremental retirement work.
 
+## Implementation status — 2026-08-10
+
+Phase 4's first scenario is migrated, proving the vertical-slice pattern generalizes beyond the motivating example:
+
+- Workspace Governance is now `EXECUTABLE`: Discover Language Bindings is a native v2 tooling scenario with a typed provider, obligation evaluator, source facts, CLI (`sda language-binding-discovery`), five-step testimony, and exact legacy-result parity against `discoverLanguageBindings()`;
+- the obligation evaluator only encodes checks against independently observable facts (duplicate source paths, missing lineage) — no self-referential disposition that the provider can never actually fail;
+- `capability-v2.test.js` now also proves Workspace Governance's provider and observation bindings are complete and unambiguous, the same conformance fixture already enforced for Kernel Implementation Admission.
+
+Two portability defects were found and fixed while proving this slice, both pre-existing and unrelated to the new scenario, but blocking local verification on Windows with current Node:
+
+- dynamic `import()` of `dist` module paths failed under Node's ESM loader on Windows (`ERR_UNSUPPORTED_ESM_URL_SCHEME`) in `authority-conformance-capability.test.js`, `enterprise-execution-platform.test.js`, and the new parity test; fixed by routing through `pathToFileURL`, matching the pattern `run.ts`/`sda.js` already used;
+- `spawnSync("npm.cmd", …)` without `shell: true` fails with `EINVAL` on current Node (a Node 18+ Windows hardening change for batch-file spawning); fixed in `runs-all-tests.js` and `sda.js`'s `ensureBuild`.
+
+One pre-existing, unrelated gap surfaced by running the full reference gate and confirmed to reproduce on a clean baseline: Python's hand-written structural model is missing nine types present in the other four language projections (`Capability`, `CapabilityBackground`, `LanguageBindingProjectReferences`, `PromisedExperience`, `PromisedExperienceObservableCondition`, `ScenarioOutcome`, `ScenarioOutcomeExperience`, `ScenarioTransitionFrom`, `ScenarioTransitionTo`), so `test:projection` fails on `python: structural projection reproduces the admitted hand-written shape`. This predates this slice and is unrelated to Workspace Governance; it should be tracked and closed separately.
+
+Re-running the observation/projection scripts during verification also regenerates several checked-in generated files (`languages/*/generated`, `examples/generic-capability/projected`) even when their source inputs haven't changed, which the "Baseline evidence" section above already flagged as a known risk. That regeneration was discarded before finishing this slice; it is not part of this change.
+
 ## Decision
 
 Refactor SDA tooling around this architectural law:

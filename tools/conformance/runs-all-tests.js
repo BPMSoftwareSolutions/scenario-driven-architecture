@@ -19,7 +19,8 @@ function run(command, args) {
   return spawnSync(command, args, {
     cwd: REPO_ROOT,
     stdio: "inherit",
-    timeout: 600000
+    timeout: 600000,
+    shell: process.platform === "win32"
   });
 }
 
