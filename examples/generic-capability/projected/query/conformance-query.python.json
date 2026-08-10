@@ -994,13 +994,7 @@
   },
   "executableOrigin": {
     "originType": "consumer-executable-origin.v1",
-    "disposition": "REJECTED",
-    "unauthorizedFiles": [
-      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/capability-runtime.generated.mjs",
-      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/capability.projected.test.mjs",
-      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/conformance-query.generated.mjs",
-      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/node/generic-cli.generated.mjs",
-      ".projected.sda-stage-41dd16c8-47f9-42f5-b637-095aadb60d02/python/consumer.generated.py"
-    ]
+    "disposition": "PROJECTED_ONLY",
+    "unauthorizedFiles": []
   }
 }

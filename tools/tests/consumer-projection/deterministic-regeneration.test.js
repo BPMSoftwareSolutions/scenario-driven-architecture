@@ -12,6 +12,14 @@ const { resolvePlatformMechanics } = require("../../../artifacts/tools/dist/cons
 const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
 const PROJECTED_DIR = path.join(WORKSPACE_ROOT, "projected");
 
+function removeStagingDirs() {
+  for (const name of fs.readdirSync(WORKSPACE_ROOT)) {
+    if (name.startsWith(".projected.") && name.includes("stage")) {
+      fs.rmSync(path.join(WORKSPACE_ROOT, name), { recursive: true, force: true });
+    }
+  }
+}
+
 function snapshot(dir) {
   const files = new Map();
   const walk = (directory) => {
@@ -42,6 +50,7 @@ function deleteProjectionArtifacts(directory) {
 }
 
 test("the generic example capability's projected artifacts validate", async () => {
+  removeStagingDirs();
   const result = await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT });
   assert.equal(result.scenarios.length, 2);
   assert.equal(result.transitions.length, 1);
@@ -60,6 +69,7 @@ test("the generic example capability's projected artifacts validate", async () =
 });
 
 test("the consumer workspace contains authority but no handwritten executable mechanics", () => {
+  removeStagingDirs();
   const handwritten = [];
   const walk = (directory) => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -88,6 +98,7 @@ test("an unknown physical binding resolves to a structured missing-capability re
 });
 
 test("delete all projected artifacts, rerun, reconstruct identically", async () => {
+  removeStagingDirs();
   await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT });
   const before = snapshot(PROJECTED_DIR);
   assert.ok(before.size > 0);
@@ -98,6 +109,7 @@ test("delete all projected artifacts, rerun, reconstruct identically", async () 
 });
 
 test("partial targets preserve untargeted artifacts and failed publication preserves admitted output", async () => {
+  removeStagingDirs();
   await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp", "python"] });
   const csharpBefore = snapshot(path.join(PROJECTED_DIR, "csharp"));
   const pythonBefore = snapshot(path.join(PROJECTED_DIR, "python"));

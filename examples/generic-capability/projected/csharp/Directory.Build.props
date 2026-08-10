@@ -1,7 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\</BaseOutputPath>
-    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\</BaseIntermediateOutputPath>
-    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\</MSBuildProjectExtensionsPath>
-  </PropertyGroup>
-</Project>

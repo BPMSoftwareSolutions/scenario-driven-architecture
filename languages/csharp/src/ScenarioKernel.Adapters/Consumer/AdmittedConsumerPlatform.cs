@@ -394,19 +394,19 @@ public static class AdmittedConsumerPlatform
             throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'");
         }
     }
-}
 
-public sealed record ConsumerExecutionResult(
-    string Disposition,
-    JsonNode? Outcome,
-    JsonArray Executions,
-    JsonArray Observations)
-{
-    public JsonObject ToJsonObject() => new()
+    public sealed record ConsumerExecutionResult(
+        string Disposition,
+        JsonNode? Outcome,
+        JsonArray Executions,
+        JsonArray Observations)
     {
-        ["disposition"] = Disposition,
-        ["outcome"] = Outcome?.DeepClone(),
-        ["executions"] = new JsonArray(Executions.Select(node => node?.DeepClone()).ToArray()),
-        ["observations"] = new JsonArray(Observations.Select(node => node?.DeepClone()).ToArray())
-    };
+        public JsonObject ToJsonObject() => new()
+        {
+            ["disposition"] = Disposition,
+            ["outcome"] = Outcome?.DeepClone(),
+            ["executions"] = new JsonArray(Executions.Select(node => node?.DeepClone()).ToArray()),
+            ["observations"] = new JsonArray(Observations.Select(node => node?.DeepClone()).ToArray())
+        };
+    }
 }

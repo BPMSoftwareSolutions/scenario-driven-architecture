@@ -15,17 +15,6 @@
   "admittedPlatformCapabilities": [
     "sda-authority-state-projection.v1",
     "sda-authority-transformation-port.v1",
-    "sda-csharp-admitted-consumer-platform.v1",
-    "sda-csharp-consumer-runtime.v1",
-    "sda-csharp-declarative-consumer-mechanics.v1",
-    "sda-csharp-filesystem-artifact-store.v1",
-    "sda-csharp-in-memory-authority-resolver.v1",
-    "sda-csharp-in-memory-execution-observer.v1",
-    "sda-csharp-in-memory-semantic-executor.v1",
-    "sda-csharp-json-representation.v1",
-    "sda-csharp-json-schema-contract-validator.v1",
-    "sda-csharp-sdk.v1",
-    "sda-csharp-semantic-transformation.v1",
     "sda-declarative-state-projection.v1",
     "sda-declarative-value-port.v1",
     "sda-external-observation-port.v1",
@@ -51,11 +40,6 @@
   ],
   "files": [
     {
-      "path": "application-binding.csharp.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "5b6cb261822e2e10f8aefe9a47b72cf02c76942a18c405da69b4511ee43e7c49"
-    },
-    {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
       "sha256": "7a320ad1eae5c14cb39513b93faa34147e0414485170e0496851d167160a7558"
@@ -74,31 +58,6 @@
       "path": "capability.json",
       "executableOrigin": "PROJECTED",
       "sha256": "9a9e7a9ea828c08163c176c5a8864c6f8e689d204d26f095e0a4c54e595308ac"
-    },
-    {
-      "path": "csharp/Directory.Build.props",
-      "executableOrigin": "PROJECTED",
-      "sha256": "79aa300524c3e916f0cc9accb3e3d39bff875d0497abbbea6f45de3b2827587c"
-    },
-    {
-      "path": "csharp/Program.generated.cs",
-      "executableOrigin": "PROJECTED",
-      "sha256": "f90f5c3813eee6ac4d18e0303e54196cd36c6ea5fa72e9d8701a50ff91f7db88"
-    },
-    {
-      "path": "csharp/ProjectedConsumerCli.generated.csproj",
-      "executableOrigin": "PROJECTED",
-      "sha256": "15023c2e308038b3156fd560b51701dd938fbce4c52ca456f826d160ccffb1ab"
-    },
-    {
-      "path": "csharp/ProjectedConsumerClient.generated.cs",
-      "executableOrigin": "PROJECTED",
-      "sha256": "92e980b19aacf67a0d95fcf4ec186c08f9785b6a33ede561180f8fcf26ae3de3"
-    },
-    {
-      "path": "csharp/ProjectedConsumerSdk.generated.csproj",
-      "executableOrigin": "PROJECTED",
-      "sha256": "12aa2094b562659994fc29d4d88f985a578f3bcf819dac27200ee4fb82bcf232"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -136,29 +95,19 @@
       "sha256": "fa923fa52e33db166fe7293894dc7e3bfe3002fa405943661b3c68e452d9a4ea"
     },
     {
-      "path": "query/conformance-query.csharp.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "23145f7e5db4074415bb91ba56b9e920c38b38554d392263b0c36c7091b95387"
-    },
-    {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "5fee72185cab843c342685ac788350fa12ee476f2c446abc28398a67641126da"
+      "sha256": "04ff3e1ad9a7f7da34603020d8badb1dd61ec6cf22f749ebd4ff22b041e1e00e"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "5fee72185cab843c342685ac788350fa12ee476f2c446abc28398a67641126da"
+      "sha256": "04ff3e1ad9a7f7da34603020d8badb1dd61ec6cf22f749ebd4ff22b041e1e00e"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "8a2362e245a9981b7b2619339d2200f04c844c89887c0d9e7919e5f7179340ee"
-    },
-    {
-      "path": "query/platform-mechanic-resolution.csharp.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "be48a259ce32004de1590426b56308ffb91f43294e71878e612656e0925b28b4"
+      "sha256": "f3d4148f643a0a617e2149075e3b0d99153efe703247388d70cb5ea73e21eeba"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
