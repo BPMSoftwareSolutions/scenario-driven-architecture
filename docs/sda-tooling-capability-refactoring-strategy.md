@@ -34,7 +34,7 @@ The consequences are concrete:
 1. The capability definition describes meaning, not files, classes, commands, or providers.
 2. A scenario is the smallest independently executable and provable unit.
 3. The event names one responsibility. A separate provider binding selects the current implementation.
-4. The outcome declares an obligation, observable conditions, an evidence contract, and the promised experience.
+4. The outcome leads with the promised experience, then declares the obligation that experience requires, the observable conditions that evaluate the obligation, and the evidence contract that proves those observations.
 5. CLI commands, filesystem access, subprocesses, AJV, clocks, and artifact stores are adapters around the scenario—not part of its meaning.
 6. TypeScript classes follow scenario boundaries. They do not create the boundaries.
 7. SDA's existing Node kernel and consumer host become the execution foundation for tool capabilities; the refactor must not create a second scenario engine.
@@ -124,6 +124,8 @@ The refactor must begin from a non-destructive, deterministically green referenc
 
 ### Canonical chain
 
+The authority is authored from consumer meaning toward machine proof. Experience is the reason the obligation exists; evidence is not the reason the experience exists.
+
 ```text
 Capability
   -> Scenario[]
@@ -133,13 +135,22 @@ Capability
             -> execution Authority
             -> separately bound Provider
        -> Outcome
-            -> Obligation
-            -> Observable Condition[]
-            -> Evidence Contract
             -> Promised Experience
+                 -> requires Obligation
+                      -> evaluated by Observable Condition[]
+                           -> proven by Evidence Contract
 ```
 
-At runtime:
+This is the **causal/authoring order**:
+
+```text
+EXPERIENCE
+  -> requires OBLIGATION
+       -> evaluated by OBSERVABLE CONDITIONS
+            -> proven by EVIDENCE
+```
+
+Runtime proof flows in the reverse direction:
 
 ```text
 admitted SourceFacts
@@ -190,6 +201,11 @@ The v2 shape should be equivalent to the following conceptual document:
       },
       "outcome": {
         "outcomeId": "authority-conformance-known",
+        "experience": {
+          "experienceId": "governance-integrity-is-understandable",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer knows whether canonical authority is honored and can see every gap"
+        },
         "obligation": {
           "obligationId": "every-authority-requirement-has-a-disposition",
           "statement": "every required authority relationship has an explicit disposition",
@@ -202,11 +218,6 @@ The v2 shape should be equivalent to the following conceptual document:
         },
         "evidence": {
           "contract": { "contractId": "authority-conformance-evidence.v1" }
-        },
-        "experience": {
-          "experienceId": "governance-integrity-is-understandable",
-          "actor": "SDA maintainer",
-          "promise": "the maintainer knows whether canonical authority is honored and can see every gap"
         }
       }
     }
@@ -266,6 +277,23 @@ Package the existing Node Scenario Kernel behind a stable local workspace API an
 
 The five kernel steps remain unchanged. Obligation and experience closure are expressed through the admitted outcome evidence and disposition evaluation; they do not become extra hidden kernel steps.
 
+### ToolCapabilityHost conformance laws
+
+The host is a mechanical capability adapter, not a workflow engine. Enforce these laws as named conformance fixtures:
+
+| Rule | Required behavior |
+| --- | --- |
+| `TCH001` | Resolve capability and scenario identity only from admitted authority. |
+| `TCH002` | Sequence scenarios only through transitions declared in admitted semantic graph authority. |
+| `TCH003` | Resolve a provider only through the event's declared `responsibilityId` and admitted provider binding. |
+| `TCH004` | Delegate every atomic scenario execution to the Node Scenario Kernel. |
+| `TCH005` | Pass admitted inputs and collect outcome evidence without interpreting capability-specific meaning. |
+| `TCH006` | Never synthesize a missing responsibility, obligation, condition, experience, transition, or provider binding. |
+| `TCH007` | Never contain capability-specific branching or silently recover, retry, skip, compensate, or redirect a failed scenario. |
+| `TCH008` | Preserve execution, scenario, capability, provider, authority, and evidence lineage without rewriting semantic dispositions. |
+
+Static dependency checks must prevent capability-specific module imports in the host. Behavioral fixtures must also prove that undeclared transitions, missing providers, and failed executions are reported explicitly rather than repaired by host logic. Passing import rules alone is not sufficient evidence.
+
 ### Type and class rule
 
 Use:
@@ -318,6 +346,7 @@ capabilities/
     execution-vector-projection/
     consumer-capability-compilation/
     consumer-assurance/
+    tooling-migration-assurance/
 
 tools/
   cli/                         # final TypeScript CLIs; stable legacy wrappers remain during migration
@@ -372,8 +401,124 @@ The following map turns the existing procedures into a behavioral catalog. Helpe
 | Projected Implementation Promotion | stage a candidate; prove its origin and conformance; atomically promote or leave the admitted implementation untouched | `promotes-structural-implementation`, `determines-implementation-origin`, `validates-output-isolation` | A maintainer can adopt generated implementation safely without losing the last admitted source. |
 | Consumer Capability Compilation | admit consumer source facts; compose scenario graph; resolve required mechanics; construct a projection plan; materialize target embodiments | `parses-annotated-gherkin`, `projects-scenarios-*`, `projects-transitions-*`, `composes-capability`, `resolves-platform-mechanics`, `projects-consumer-capability`, target application projectors | A consumer receives executable surfaces generated from unchanged semantic authority. |
 | Consumer Assurance | prove platform profile, mechanical sterility, domain isolation, projection equivalence, query closure, and experience closure | `observes-consumer-*`, `observes-language-mechanic-profiles`, `validates-no-domain-leakage`, `validates-projected-mechanical-sterility` | A consumer can see that the projected capability is mechanical, equivalent, and observably useful. |
+| Tooling Migration Assurance | prove legacy/new parity; preserve interface compatibility; authorize legacy retirement | compatibility wrappers and new dual-run/parity harnesses | Maintainers can improve SDA tooling without silently changing established behavior. |
 
 The existing verb-named files become either providers for these scenarios or compatibility entrypoints. They do not each become a class or capability.
+
+### Scenario-complete bootstrap catalog
+
+The capability summary is not sufficient authority. Every capability must expand into scenario rows that expose admitted input, event, bounded responsibility, obligation, and experience. In these compact bootstrap tables, the scenario name is the event-facing behavior; generated v2 documentation must expose the distinct `scenarioId` and `eventId`. The tables below are the bootstrap catalog; Phase 1 replaces them with generated documentation from admitted v2 authority, and a catalog conformance test must fail if prose and authority differ.
+
+#### Workspace Governance
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Discover language bindings | workspace language-tree facts | enumerate declared binding manifests | every discoverable manifest is represented once with language and source lineage | maintainer knows which language implementations exist |
+| Determine active language obligations | admitted binding facts and lifecycle policy | classify each binding as active or informational | every binding receives an explicit obligation disposition | maintainer knows which implementations are expected to prove conformance |
+| Verify governed placement | corpus, expectation, implementation-claim, and governance-rule facts | evaluate placement and reference integrity | every governed document is correctly placed and paired or has a finding | maintainer trusts that canonical and implementation authority remain separated |
+| Admit language declaration | binding, conformance-claim, and schema facts | validate the declared implementation identity and claim | every required declaration element has an explicit disposition | maintainer knows whether a language declaration is truthful enough to evaluate |
+
+#### Kernel Implementation Admission
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Admit kernel specification | kernel specification and schema facts | validate the canonical specification | every specification requirement is admitted or identified | maintainer knows whether kernel meaning is structurally valid |
+| Admit schema family | schema documents and reference graph facts | compile and resolve the schema family | every canonical schema and reference resolves under the declared dialect | maintainer can rely on the canonical contract family |
+| Admit execution vector | execution-vector and schema facts | validate the canonical execution circuit | every declared step and ordering constraint is admitted | maintainer knows the execution law being implemented |
+| Determine shape conformance | implementation claim and canonical semantic-object facts | compare declared embodiments with required semantic objects | every canonical object has an explicit shape disposition | maintainer sees every missing or mismatched embodiment |
+| Determine execution conformance | implementation claim and canonical step facts | compare declared execution-step embodiments with the vector | every canonical execution step has an explicit disposition | maintainer knows whether the implementation embodies the kernel circuit |
+| Determine authority conformance | implementation and canonical authority facts | compare observed authority with required authority | every authority requirement has an explicit satisfied, unsatisfied, or unresolved disposition | maintainer knows whether authority is honored and where it is not |
+| Determine behavioral conformance | shared fixture, expectation, implementation, and toolchain observation facts | execute the canonical corpus through the real kernel | every required fixture has attributable behavior evidence or an explicit observation gap | maintainer knows whether claimed semantics actually run |
+| Determine execution closure | ordered execution-observation facts and canonical vector | evaluate order, lineage, failure boundary, and terminal disposition | every observed execution is gap-free or has a precise closure finding | maintainer can trust the completeness of execution testimony |
+| Decide implementation admission | the complete current obligation-evidence set | derive admission without hiding failed or unobservable obligations | every required obligation participates exactly once in the verdict | maintainer knows whether the implementation is admitted and why |
+
+#### Conformance Evidence Publication
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Observe language behavior | implementation, corpus, toolchain, and environment facts | invoke the real language suite and capture attributable results | every targeted language produces evidence or an explicit `NOT_OBSERVABLE` reason | maintainer can distinguish implementation failure from environment absence |
+| Publish implementation evidence | coherent admission evidence, clock, and provenance facts | construct and persist the versioned evidence artifact | published evidence includes source, inputs, environment, dispositions, and digest | release consumer receives an inspectable current admission record |
+| Derive cross-language equivalence | current per-language behavioral evidence | compare fixture dispositions across languages | every shared fixture has an explicit per-language equivalence result | release consumer knows where language embodiments agree or diverge |
+
+#### Structural Model Projection
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Derive canonical type graph | canonical schema and projection-profile facts | resolve schemas into one target-neutral type graph | every reachable type and reference is represented or rejected before rendering | projector authors work from one complete structural meaning |
+| Reproduce target structural model | admitted type graph and target-profile facts | render an in-memory target projection plan | every canonical type has a target embodiment and identical input produces identical plan bytes | language maintainer can regenerate the model deterministically without semantic drift |
+| Determine projected shape equivalence | projection plan and admitted implementation facts | compare semantic member shape independently of file layout | every canonical type has an explicit match or finding | language maintainer sees exactly where generated and admitted structure differ |
+
+#### Execution Vector Projection
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Derive canonical execution graph | execution-vector and target-mechanic facts | resolve the canonical steps, ports, and failure paths into an execution IR | every vector step and dependency is represented before rendering | projector authors share one execution meaning across languages |
+| Reproduce target execution vector | admitted execution IR and target-profile facts | render an in-memory target execution plan | every canonical step has a target embodiment and identical input produces identical plan bytes | language maintainer can regenerate the execution circuit deterministically |
+| Prove projected execution behavior | staged target plan, canonical fixtures, and toolchain facts | compile and execute the projected candidate against the shared corpus | every fixture has equivalent admitted behavior or an explicit evidence gap | language maintainer knows the projected circuit preserves kernel semantics |
+
+#### Projected Implementation Promotion
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Determine candidate origin | candidate file and projection-manifest facts | derive source origin from attributable evidence | every candidate file has an explicit projected, hand-authored, mixed, or unknown origin | maintainer knows what would be promoted |
+| Stage projected candidate | projection plan and output-isolation facts | materialize into a unique isolated staging location | no admitted implementation is modified during staging or proof | maintainer can inspect and test a candidate safely |
+| Preserve admitted projection on incomplete regeneration | admitted implementation, requested targets, and failed proof facts | abandon the staged candidate without publishing it | every previously admitted and untargeted artifact remains byte-for-byte unchanged | maintainer can run projection fearlessly without losing known-good work |
+| Promote proven implementation | conforming staged candidate and current-admission facts | atomically replace only the requested admitted target | publication is all-or-nothing and the manifest describes exactly the promoted bytes | maintainer can adopt a proven generated implementation confidently |
+
+#### Consumer Capability Compilation
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Admit consumer source facts | workspace and referenced authority documents | load, validate, digest, and relate all declared sources once | every required source is admitted with provenance or explicitly rejected | consumer author knows compilation uses the exact declared authority |
+| Compose canonical scenario graph | admitted capability, Gherkin-binding, and semantic-transition facts | construct the canonical capability/scenario graph | every scenario and transition is explicit, valid, and traceable to authority | consumer author sees one coherent behavioral capability |
+| Resolve platform responsibilities | admitted scenario graph, mechanic profile, catalog, and target facts | bind each required responsibility to an admitted target provider | every requirement has one resolution or a precise missing-capability finding | consumer author knows whether each target can realize the capability |
+| Construct consumer projection plan | admitted capability graph, provider resolutions, interface authority, and target facts | ask target providers for a complete in-memory file plan | every requested interface and runtime artifact is planned without touching admitted output | consumer author can preview a complete reproducible embodiment |
+| Prove projected sterility before publication | complete projection plan and sterility policy | detect unauthorized domain logic and hidden mechanics | every planned executable file has an explicit sterility disposition | consumer trusts that domain meaning stayed in authority |
+| Publish projected capability | proven projection plan and current destination facts | atomically materialize requested targets and write the manifest last | published bytes exactly match the proven plan and untargeted outputs remain unchanged | consumer receives a complete executable surface without collateral loss |
+
+#### Consumer Assurance
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Determine platform mechanic conformance | language profile, platform catalog, provider, and toolchain facts | prove required mechanics through admitted providers | every mandatory mechanic has current implementation and conformance evidence | consumer knows which runtime can genuinely host the capability |
+| Prove mechanical sterility | projected artifact and sterility-rule facts | inspect generated mechanics and executable seams | every projected artifact is mechanical or has a precise violation | consumer knows generated code has not acquired hidden domain meaning |
+| Prove domain isolation | SDA repository and external consumer vocabulary facts | detect consumer-domain leakage into platform tooling | no external domain term or rule is embedded in SDA mechanics | consumer trusts that SDA remains reusable and domain-neutral |
+| Prove cross-target projection equivalence | capability, fixtures, and target execution facts | compare admitted outcomes across projected runtimes | every fixture has an explicit equivalence disposition for every target | consumer knows target choice does not change capability meaning |
+| Prove query closure | declared query catalog, fixtures, and observed query facts | evaluate every implemented query against required assertions | every declared implemented query is observed or explicitly unproven | consumer knows the promised inspectable questions are actually answerable |
+| Prove experience closure | promised experience, obligation conditions, and execution evidence | evaluate every condition and derive experience disposition | every promised condition is satisfied, unsatisfied, or not observable | consumer knows whether the capability delivered its promised value |
+
+#### Tooling Migration Assurance
+
+| Scenario | Input | Responsibility | Obligation | Experience |
+| --- | --- | --- | --- | --- |
+| Prove legacy/new provider parity | identical admitted inputs plus legacy and candidate provider bindings | execute both providers and compare normalized observable behavior | return values, artifacts, diagnostics, and exit behavior have explicit parity dispositions | maintainer can migrate one responsibility without hidden behavior drift |
+| Preserve legacy interface compatibility | legacy CLI/API contract and candidate interface observations | compare arguments, exports, stdout, stderr, exit status, and files | every declared compatibility surface matches or has an approved breaking disposition | existing automation continues to work during migration |
+| Authorize legacy retirement | current parity, compatibility, deprecation, and usage evidence | decide whether the legacy provider and wrapper may be removed | every retirement precondition is satisfied and attributable | maintainer can remove old code without losing a still-required behavior |
+
+These tables are navigability views, not a second authority. The generated form must expose the complete behavioral path (capability → scenario → input/event → responsibility → provider → outcome), the causal path (experience → obligation → conditions → evidence contract), the runtime proof path in reverse, and sideways lineage from an interface, test, or SourceFact to the semantic object it reaches or proves.
+
+### Infrastructure guarantees are behavioral scenarios
+
+Transactional publication, deterministic regeneration, and migration parity must appear in feature authority and conformance evidence. Representative scenarios are:
+
+```gherkin
+Scenario: Preserve admitted projections when regeneration cannot complete
+  Given previously admitted projected implementations
+  When a requested projection cannot be completely proven
+  Then the previously admitted and untargeted implementations remain unchanged
+
+Scenario: Reproduce a projection deterministically
+  Given identical admitted authority and target profile facts
+  When the target projection is generated twice
+  Then both projection plans contain the same paths, bytes, and digests
+
+Scenario: Preserve observable behavior while migrating a responsibility
+  Given identical admitted input and legacy and candidate provider bindings
+  When both providers exercise the same responsibility
+  Then every declared observable has an explicit parity disposition
+```
+
+Their promised experiences are respectively: projection can be run fearlessly, generated output can be trusted as reproducible, and implementation structure can improve without silently changing consumer behavior.
 
 ## Projection-specific redesign
 
@@ -476,7 +621,8 @@ Deliver:
 - side-by-side v2 schemas for capability, scenario event, outcome obligation, evidence, and experience;
 - v1-to-v2 adapter with explicit defaults marked as legacy-derived, never silently inferred;
 - provider-binding and observation-binding authority schemas outside the capability object;
-- tooling capability definitions for the catalog above;
+- tooling capability definitions for every scenario in the bootstrap catalog above;
+- generated scenario-catalog documentation with Input, Event, Responsibility, Outcome, Experience, Obligation, provider, interface, test, evidence, and SourceFact lineage;
 - schema fixtures proving invalid cases: missing responsibility, missing obligation, missing experience, unbound observable condition, provider leakage into capability authority.
 
 Exit criteria:
@@ -484,6 +630,7 @@ Exit criteria:
 - every v2 scenario answers the five questions: admitted information, event, responsibility, observable obligation, consumer experience;
 - every observable condition has an evidence contract and observation binding;
 - no capability authority contains implementation references;
+- generated catalog scenario counts and semantic identities match admitted authority exactly;
 - v1 artifacts still validate and project unchanged through the compatibility path.
 
 ### Phase 2 — Establish the TypeScript seam
@@ -496,7 +643,8 @@ Deliver:
 - a stable local package/API for the Node Scenario Kernel;
 - ports for authority reads, filesystem plans, subprocess execution, schema validation, clock, and artifact publication;
 - legacy CommonJS wrappers that preserve current filenames, arguments, stdout/stderr, JSON shapes, and exit codes;
-- dependency tests preventing capability modules from importing Node infrastructure.
+- dependency tests preventing capability modules from importing Node infrastructure;
+- static and behavioral conformance fixtures for `TCH001` through `TCH008`.
 
 Preserve CommonJS behavior during the semantic migration. An ESM conversion is a separate decision and should not be combined with the responsibility refactor.
 
@@ -504,7 +652,8 @@ Exit criteria:
 
 - TypeScript compiles with `strict`, `noImplicitReturns`, and no unchecked `any` across the new seam;
 - the old CLI contract and programmatic exports remain compatible;
-- a scenario can run with in-memory ports and no real filesystem or subprocess.
+- a scenario can run with in-memory ports and no real filesystem or subprocess;
+- undeclared transitions, missing providers, and provider failures remain explicit evidence and are never repaired by host logic.
 
 ### Phase 3 — Prove one vertical slice
 
@@ -567,6 +716,7 @@ Exit criteria:
 - adding a referenced schema type requires a profile decision but no traversal-code edit in five projectors;
 - all references resolve before any file is written;
 - every target passes deterministic regeneration and output-isolation failure injection;
+- the preservation-on-failure and deterministic-regeneration scenarios close with admitted evidence for every target;
 - `projects-*-*.js` files are compatibility wrappers or removed.
 
 ### Phase 6 — Refactor consumer compilation and assurance
@@ -631,7 +781,7 @@ Normalize only known volatile evidence such as timestamps and absolute local pat
 | Legacy parity tests | old command/API and new scenario produce equivalent observable behavior |
 | Projection golden tests | file set and normalized content remain deterministic per target |
 | Failure-injection tests | missing toolchain, busy files, invalid authority, and partial targets never corrupt admitted output |
-| Architecture tests | dependency direction and module ownership remain enforced |
+| Architecture tests | dependency direction, module ownership, and `ToolCapabilityHost` conformance laws remain enforced |
 | End-to-end capability tests | a maintainer's or consumer's promised experience is observably true |
 
 ### Pull-request gate
@@ -654,7 +804,7 @@ Avoid a repository-wide rename PR. Renames should happen only after behavioral o
 | Risk | Control |
 | --- | --- |
 | Turning every noun into a class | enforce the type/class rule; review class invariants and dependencies |
-| Building a second execution framework | route atomic scenarios through the packaged Node Scenario Kernel |
+| Building a second execution framework | route atomic scenarios through the packaged Node Scenario Kernel and enforce `TCH001`–`TCH008` with static and behavioral proof |
 | Polluting capability authority with implementation | separate responsibility, execution authority, provider binding, and observation binding schemas |
 | Big-bang TypeScript conversion | `allowJs`, compatibility wrappers, vertical slices, and dual-run parity |
 | Preserving current hidden defects as “parity” | establish the green/non-destructive Phase 0 baseline first |
@@ -670,14 +820,16 @@ The tooling refactor is complete when:
 
 - SDA tooling is discoverable as governed capabilities and scenarios rather than a directory of procedures;
 - every scenario declares admitted input, one bounded responsibility, obligation, observable conditions, evidence contract, and consumer experience;
+- experience is the causal reason for each obligation, while runtime closure is proven in the reverse direction from evidence to conditions to obligation to experience;
 - providers are replaceable without changing capability meaning;
 - capability code is isolated from Node infrastructure by tested ports;
-- the Node Scenario Kernel executes the atomic tooling scenarios;
+- the Node Scenario Kernel executes the atomic tooling scenarios and the Tool Capability Host conforms to `TCH001` through `TCH008`;
 - all old commands either delegate to the new implementation or have been removed in a declared breaking release;
 - every current suite is green in the pinned reference environment with no required skips;
 - successful and failed runs leave the worktree and previously admitted artifacts in a deterministic, intentional state;
 - generated structures, execution vectors, and consumer projections are reproducible across all advertised targets;
-- conformance and experience reports let a consumer navigate from promise to condition to evidence to provider and source facts.
+- infrastructure guarantees—including deterministic regeneration, non-destructive failure, transactional promotion, and migration parity—are admitted scenarios with current evidence;
+- generated catalog and evidence views support causal navigation from capability to experience to obligation to condition to evidence, runtime navigation from input to responsibility to provider to evidence and closure, and sideways navigation from interfaces, tests, and source facts to the semantic objects they reach or prove.
 
 ## Primary references
 
