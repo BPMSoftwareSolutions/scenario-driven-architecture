@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
 import type { UiEmbodimentTarget } from "../model/ui-parity.js";
+import { resolveConsumerInput } from "./ui-input-resolution.js";
 
 function readJson<T>(file: string): T { return JSON.parse(fs.readFileSync(file, "utf8")) as T; }
 function contentType(file: string): string {
@@ -80,6 +81,15 @@ export async function startUiParityServer(options: {
         return sendJson(response, 200, fixture);
       }
       if (request.method === "POST" && url.pathname === "/__sda/api/execute") return sendJson(response, 200, await execute((await body(request)).input));
+      if (request.method === "POST" && url.pathname === "/__sda/api/resolve-input") {
+        const input = await body(request);
+        const operation = input.operation;
+        const sources = input.sources;
+        if (!operation || typeof operation !== "object" || Array.isArray(operation) || !sources || typeof sources !== "object" || Array.isArray(sources)) {
+          return sendJson(response, 400, { error: "Input resolution requires an admitted operation and source states." });
+        }
+        return sendJson(response, 200, await resolveConsumerInput(workspaceRoot, operation as never, sources as JsonRecord));
+      }
       if (request.method === "POST" && url.pathname === "/__sda/api/query") {
         const input = await body(request);
         if (typeof input.queryId !== "string") return sendJson(response, 400, { error: "Query ID is required." });
@@ -121,5 +131,4 @@ export async function startUiParityServer(options: {
 }
 
 export const startReactUiServer = startUiParityServer;
-
 

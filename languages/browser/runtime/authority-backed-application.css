@@ -26,6 +26,9 @@ button, input, textarea { font: inherit; }
 input, textarea { width: 100%; border: 1px solid #aebbd0; border-radius: var(--sda-radius-control, 7px); padding: 10px 12px; background: var(--sda-color-content, #fff); color: var(--sda-color-text, #152033); }
 input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--sda-color-focus, #0b63ce); outline-offset: 2px; }
 textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .85rem; }
+.sda-file-input { display: grid; gap: var(--sda-space-xs, 4px); }
+.sda-file-input input[type="file"] { padding: 8px; }
+.sda-file-name { color: var(--sda-color-text-supporting, #526176); font-size: 12px; overflow-wrap: anywhere; }
 .sda-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sda-space-sm, 8px); }
 .sda-action { align-self: start; border: 1px solid transparent; border-radius: var(--sda-radius-control, 7px); padding: 9px 14px; min-height: 38px; cursor: pointer; background: var(--sda-color-secondary, #dfe8f5); color: var(--sda-color-secondary-content, #17243a); }
 .sda-action.sda-primary { background: var(--sda-color-primary, #1e5cb3); color: var(--sda-color-primary-content, #fff); }

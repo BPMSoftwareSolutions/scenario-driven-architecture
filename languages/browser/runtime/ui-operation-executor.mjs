@@ -42,6 +42,28 @@ export function createUiOperationExecutor({ interaction, state, updateModel, act
       } finally { activeRequest.current = null; }
       return;
     }
+    if (operation.kind === "resolve-input") {
+      const sources = Object.fromEntries((args.sourceBindings ?? []).map((binding) => [binding.stateId, state.inputs[binding.stateId] ?? ""]));
+      const request = new AbortController();
+      activeRequest.current = request;
+      updateModel((current) => ({ ...current, busy: true, status: "Importing", error: "", validation: {} }));
+      try {
+        const resolution = await requestJson("/__sda/api/resolve-input", { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ operation: args, sources }), signal: request.signal });
+        updateModel((current) => {
+          const inputs = { ...current.inputs };
+          for (const binding of args.targetBindings ?? []) {
+            const value = resolution.outputs?.[binding.role];
+            inputs[binding.stateId] = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+          }
+          return { ...current, inputs, busy: false, status: "Sources admitted", error: "" };
+        });
+      } catch (error) {
+        const cancelled = error.name === "AbortError";
+        updateModel((current) => ({ ...current, busy: false, status: cancelled ? "Cancelled" : "Failed", error: cancelled ? "" : error.message }));
+      } finally { activeRequest.current = null; }
+      return;
+    }
     if (operation.kind === "execute-query") {
       if (state.outcome === null) {
         updateModel((current) => ({ ...current, status: "Failed", error: "A capability outcome is required before a query can execute." }));
@@ -78,4 +100,3 @@ export function createUiActionDispatcher(interaction, state, executor) {
     }
   });
 }
-

@@ -3,6 +3,8 @@ package scenario.kernel.javafx;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import javafx.stage.FileChooser;
 import scenario.kernel.javafx.ConsumerUiModel.*;
 
 /** Generic JavaFX renderer. It owns JavaFX mechanics and no consumer vocabulary. */
@@ -154,8 +157,33 @@ public final class AuthorityBackedJavaFxApplication extends Application {
       return semantic(label, "information", value.informationId());
     }
     if (definition instanceof UiInput value) {
+      if ("file-selection".equals(value.inputIntent())) {
+        Button picker = semantic(new Button("Choose document…"), "input", value.inputId());
+        picker.setAccessibleText(value.accessibleName());
+        picker.setMaxWidth(Double.MAX_VALUE);
+        picker.setOnAction(ignored -> {
+          FileChooser chooser = new FileChooser(); chooser.setTitle("Choose a source document");
+          List<String> accepted = value.acceptedFileTypes() == null || value.acceptedFileTypes().isEmpty() ? List.of("*.docx", "*.pdf")
+              : value.acceptedFileTypes().stream().map(item -> item.startsWith(".") ? "*" + item : item).toList();
+          chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Admitted documents", accepted));
+          java.io.File selected = chooser.showOpenDialog(stage);
+          if (selected == null) return;
+          try {
+            String extension = selected.getName().toLowerCase();
+            String mediaType = extension.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                : extension.endsWith(".pdf") ? "application/pdf" : "application/octet-stream";
+            var payload = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(); payload.put("fileName", selected.getName());
+            payload.put("mediaType", mediaType); payload.put("contentBase64", Base64.getEncoder().encodeToString(Files.readAllBytes(selected.toPath())));
+            state.updateInput(value.stateId(), payload.toString()); picker.setText(selected.getName());
+          } catch (Exception error) { state.error = error.getMessage(); state.status = "Failed"; state.changed(); }
+        });
+        Label fieldLabel = new Label(value.label());
+        fieldLabel.setFont(Font.font("System", FontWeight.BOLD, tokenNumber("typography", "label", "size", 13)));
+        return new VBox(tokenNumber("spacing", "xs", 4), fieldLabel, picker);
+      }
       TextInputControl input = "structured-text".equals(value.inputIntent()) ? new TextArea() : new TextField();
       input.setText(state.inputs.getOrDefault(value.stateId(), "")); input.setAccessibleText(value.accessibleName());
+      if (value.placeholder() != null) input.setPromptText(value.placeholder());
       input.setStyle("-fx-background-radius: " + tokenNumber("shape", "controlRadius", 7) + "; -fx-border-radius: " + tokenNumber("shape", "controlRadius", 7) + ";");
       if (input instanceof TextArea area) area.setPrefRowCount(8);
       input.textProperty().addListener((ignored, before, after) -> state.updateInput(value.stateId(), after));

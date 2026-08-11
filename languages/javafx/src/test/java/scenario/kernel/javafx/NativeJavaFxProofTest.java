@@ -308,7 +308,9 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     observations.add(presentationObservation("motion", "application-motion", intent.path("motion"), motion,
         nativeEvidence("javafx-immediate-state-replacement", "Node.id=sda-presentation:application", surface)));
     boolean platformNative = application().interaction().actions().stream().allMatch(action -> optionalNodeUnchecked("action", action.actionId()) instanceof Button)
-        && application().interaction().inputs().stream().allMatch(input -> optionalNodeUnchecked("input", input.inputId()) instanceof TextInputControl)
+        && application().interaction().inputs().stream().allMatch(input -> "file-selection".equals(input.inputIntent())
+            ? optionalNodeUnchecked("input", input.inputId()) instanceof Button
+            : optionalNodeUnchecked("input", input.inputId()) instanceof TextInputControl)
         && application().interaction().collections().stream().allMatch(collection -> optionalNodeUnchecked("collection", collection.collectionId()) instanceof Parent);
     observations.add(presentationObservation("platform-adaptation", "application-native-embodiment", intent.path("platformAdaptation"), platformNative,
         nativeEvidence("javafx-native-control-types", "Node.properties[sda.semanticKind]", surface)));

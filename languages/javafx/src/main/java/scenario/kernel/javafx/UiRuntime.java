@@ -58,6 +58,7 @@ interface UiPlatformGateway {
   CompletableFuture<JsonNode> fixture(String fixtureId);
   CompletableFuture<JsonNode> execute(JsonNode input);
   CompletableFuture<JsonNode> query(JsonNode outcome, String queryId, Map<String, String> parameters);
+  CompletableFuture<JsonNode> resolveInput(JsonNode operation, JsonNode sources);
 }
 
 final class HttpUiPlatformGateway implements UiPlatformGateway {
@@ -69,6 +70,9 @@ final class HttpUiPlatformGateway implements UiPlatformGateway {
   public CompletableFuture<JsonNode> execute(JsonNode input) { return send("/__sda/api/execute", JSON.createObjectNode().set("input", input)); }
   public CompletableFuture<JsonNode> query(JsonNode outcome, String queryId, Map<String, String> parameters) {
     var body = JSON.createObjectNode(); body.set("profile", outcome); body.put("queryId", queryId); body.set("params", JSON.valueToTree(parameters)); return send("/__sda/api/query", body);
+  }
+  public CompletableFuture<JsonNode> resolveInput(JsonNode operation, JsonNode sources) {
+    var body = JSON.createObjectNode(); body.set("operation", operation); body.set("sources", sources); return send("/__sda/api/resolve-input", body);
   }
   private CompletableFuture<JsonNode> send(String path, JsonNode body) {
     HttpRequest.Builder request = HttpRequest.newBuilder(origin.resolve(path));
@@ -108,6 +112,18 @@ final class UiOperationExecutor {
       for (UiQueryParameterBinding binding : operation.parameterBindings() == null ? List.<UiQueryParameterBinding>of() : operation.parameterBindings()) parameters.put(binding.parameter(), state.inputs.getOrDefault(binding.stateId(), ""));
       begin("Querying"); complete(gateway.query(state.outcome, operation.queryId(), parameters), value -> state.queryResult = value,
           ignored -> "Query completed"); return;
+    }
+    if ("resolve-input".equals(operation.kind())) {
+      var sources = json.createObjectNode();
+      for (UiRoleStateBinding binding : operation.sourceBindings() == null ? List.<UiRoleStateBinding>of() : operation.sourceBindings())
+        sources.put(binding.stateId(), state.inputs.getOrDefault(binding.stateId(), ""));
+      begin("Importing"); complete(gateway.resolveInput(json.valueToTree(operation.arguments()), sources), value -> {
+        JsonNode outputs = value.path("outputs");
+        for (UiRoleStateBinding binding : operation.targetBindings() == null ? List.<UiRoleStateBinding>of() : operation.targetBindings()) {
+          JsonNode output = outputs.path(binding.role());
+          state.inputs.put(binding.stateId(), output.isTextual() ? output.asText() : output.toPrettyString());
+        }
+      }, ignored -> "Sources admitted"); return;
     }
     throw new IllegalArgumentException("Unsupported operation kind " + operation.kind());
   }

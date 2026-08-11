@@ -9,7 +9,11 @@
     "conditions": [
       {
         "conditionId": "tailoring-input-is-provideable",
-        "statement": "Canonical candidate evidence and target opportunity input can be provided or loaded from an admitted fixture."
+        "statement": "Candidate evidence and a target opportunity can be imported from ordinary user-facing sources, reviewed, corrected, and admitted as canonical input."
+      },
+      {
+        "conditionId": "source-import-is-observable",
+        "statement": "The candidate can choose a DOCX or PDF resume, provide a job URL or pasted description, and inspect the resolved evidence and opportunity before tailoring."
       },
       {
         "conditionId": "invalid-input-is-rejected",
@@ -79,6 +83,38 @@
           {
             "semanticKind": "information",
             "refId": "workspace-purpose"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "candidate-document"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "opportunity-url"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "opportunity-description"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "import-resume-sources"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "candidate-import-review"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "opportunity-import-review"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "apply-reviewed-sources"
+          },
+          {
+            "semanticKind": "information",
+            "refId": "advanced-input-note"
           },
           {
             "semanticKind": "input",
@@ -152,6 +188,36 @@
       }
     ],
     "stateBindings": [
+      {
+        "stateId": "candidate-document-state",
+        "valueIntent": "structured",
+        "source": "user-input",
+        "initialValue": ""
+      },
+      {
+        "stateId": "opportunity-url-state",
+        "valueIntent": "text",
+        "source": "user-input",
+        "initialValue": ""
+      },
+      {
+        "stateId": "opportunity-description-state",
+        "valueIntent": "text",
+        "source": "user-input",
+        "initialValue": ""
+      },
+      {
+        "stateId": "candidate-import-review-state",
+        "valueIntent": "structured",
+        "source": "user-input",
+        "initialValue": ""
+      },
+      {
+        "stateId": "opportunity-import-review-state",
+        "valueIntent": "structured",
+        "source": "user-input",
+        "initialValue": ""
+      },
       {
         "stateId": "canonical-input",
         "valueIntent": "structured",
@@ -251,9 +317,68 @@
         "accessibility": {
           "name": "Truthful resume tailoring purpose"
         }
+      },
+      {
+        "informationId": "advanced-input-note",
+        "content": "Advanced: canonical input remains inspectable and editable below. Normal use does not require authoring JSON.",
+        "importance": "supporting",
+        "accessibility": {
+          "name": "Advanced canonical input guidance"
+        }
       }
     ],
     "inputs": [
+      {
+        "inputId": "candidate-document",
+        "label": "Current resume or experience document",
+        "inputIntent": "file-selection",
+        "stateId": "candidate-document-state",
+        "acceptedFileTypes": [
+          ".docx",
+          ".pdf"
+        ],
+        "accessibility": {
+          "name": "Choose a DOCX or PDF candidate resume"
+        }
+      },
+      {
+        "inputId": "opportunity-url",
+        "label": "Job posting URL",
+        "inputIntent": "text",
+        "stateId": "opportunity-url-state",
+        "placeholder": "https://company.example/jobs/principal-engineer",
+        "accessibility": {
+          "name": "Target opportunity URL"
+        }
+      },
+      {
+        "inputId": "opportunity-description",
+        "label": "Job description",
+        "inputIntent": "structured-text",
+        "stateId": "opportunity-description-state",
+        "placeholder": "Paste the complete job description here when the URL is unavailable or requires sign-in.",
+        "accessibility": {
+          "name": "Pasted target opportunity description"
+        }
+      },
+      {
+        "inputId": "candidate-import-review",
+        "label": "Resolved candidate evidence · review and correct",
+        "inputIntent": "structured-text",
+        "stateId": "candidate-import-review-state",
+        "accessibility": {
+          "name": "Review and correct resolved candidate evidence"
+        }
+      },
+      {
+        "inputId": "opportunity-import-review",
+        "label": "Resolved target opportunity · review and correct",
+        "inputIntent": "structured-text",
+        "stateId": "opportunity-import-review-state",
+        "accessibility": {
+          "name": "Review and correct resolved target opportunity"
+        }
+      },
       {
         "inputId": "canonical-tailoring-input",
         "label": "Candidate evidence and target opportunity",
@@ -265,6 +390,34 @@
       }
     ],
     "actions": [
+      {
+        "actionId": "import-resume-sources",
+        "label": "Import and review sources",
+        "operationId": "import-resume-sources-operation",
+        "importance": "primary",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": false
+        },
+        "accessibility": {
+          "name": "Import candidate resume and target opportunity for review"
+        }
+      },
+      {
+        "actionId": "apply-reviewed-sources",
+        "label": "Apply reviewed data",
+        "operationId": "apply-reviewed-sources-operation",
+        "importance": "secondary",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": false
+        },
+        "accessibility": {
+          "name": "Apply reviewed candidate evidence and target opportunity"
+        }
+      },
       {
         "actionId": "load-platform-architect-fixture",
         "label": "Load platform architect example",
@@ -514,6 +667,64 @@
     ],
     "operations": [
       {
+        "operationId": "import-resume-sources-operation",
+        "kind": "resolve-input",
+        "authorityRef": "input-resolution.authority.json",
+        "authorityDigest": "sha256:16212ed2887f4da22d94dd219fbb777bbcb1f6cb7f73542b12117c4763f31e35",
+        "recipeId": "import-resume-and-opportunity",
+        "sourceBindings": [
+          {
+            "role": "candidate-document",
+            "stateId": "candidate-document-state"
+          },
+          {
+            "role": "opportunity-url",
+            "stateId": "opportunity-url-state"
+          },
+          {
+            "role": "opportunity-description",
+            "stateId": "opportunity-description-state"
+          }
+        ],
+        "targetBindings": [
+          {
+            "role": "candidate-review",
+            "stateId": "candidate-import-review-state"
+          },
+          {
+            "role": "opportunity-review",
+            "stateId": "opportunity-import-review-state"
+          },
+          {
+            "role": "canonical-input",
+            "stateId": "canonical-input"
+          }
+        ]
+      },
+      {
+        "operationId": "apply-reviewed-sources-operation",
+        "kind": "resolve-input",
+        "authorityRef": "input-resolution.authority.json",
+        "authorityDigest": "sha256:16212ed2887f4da22d94dd219fbb777bbcb1f6cb7f73542b12117c4763f31e35",
+        "recipeId": "apply-reviewed-sources",
+        "sourceBindings": [
+          {
+            "role": "candidate-review",
+            "stateId": "candidate-import-review-state"
+          },
+          {
+            "role": "opportunity-review",
+            "stateId": "opportunity-import-review-state"
+          }
+        ],
+        "targetBindings": [
+          {
+            "role": "canonical-input",
+            "stateId": "canonical-input"
+          }
+        ]
+      },
+      {
         "operationId": "load-platform-architect-fixture-operation",
         "kind": "load-fixture",
         "fixtureId": "platform-architect-truthful-resume",
@@ -735,6 +946,38 @@
             "role": "context",
             "importance": "primary",
             "items": [
+              {
+                "semanticKind": "input",
+                "refId": "candidate-document"
+              },
+              {
+                "semanticKind": "input",
+                "refId": "opportunity-url"
+              },
+              {
+                "semanticKind": "input",
+                "refId": "opportunity-description"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "import-resume-sources"
+              },
+              {
+                "semanticKind": "input",
+                "refId": "candidate-import-review"
+              },
+              {
+                "semanticKind": "input",
+                "refId": "opportunity-import-review"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "apply-reviewed-sources"
+              },
+              {
+                "semanticKind": "information",
+                "refId": "advanced-input-note"
+              },
               {
                 "semanticKind": "input",
                 "refId": "canonical-tailoring-input"

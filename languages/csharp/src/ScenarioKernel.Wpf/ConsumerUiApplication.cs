@@ -40,7 +40,8 @@ public sealed record ConsumerUiApplication(
         var information = Objects(raw, "information").Select(value => new UiInformation(
             Text(value, "informationId"), Text(value, "content"), Text(value, "importance"), AccessibleName(value))).ToArray();
         var inputs = Objects(raw, "inputs").Select(value => new UiInput(
-            Text(value, "inputId"), Text(value, "stateId"), Text(value, "label"), Text(value, "inputIntent"), AccessibleName(value))).ToArray();
+            Text(value, "inputId"), Text(value, "stateId"), Text(value, "label"), Text(value, "inputIntent"),
+            Strings(value, "acceptedFileTypes"), OptionalText(value, "placeholder"), AccessibleName(value))).ToArray();
         var actions = Objects(raw, "actions").Select(value =>
         {
             var availability = Object(value, "availability");
@@ -70,6 +71,9 @@ public sealed record ConsumerUiApplication(
             "execute-capability" => new ExecuteCapabilityOperation(operationId, Text(raw, "inputStateId")),
             "execute-query" => new ExecuteQueryOperation(operationId, Text(raw, "queryId"),
                 Objects(raw, "parameterBindings").Select(value => new UiQueryParameterBinding(Text(value, "parameter"), Text(value, "stateId"))).ToArray()),
+            "resolve-input" => new ResolveInputOperation(operationId, Text(raw, "authorityRef"), Text(raw, "authorityDigest"), Text(raw, "recipeId"),
+                Objects(raw, "sourceBindings").Select(value => new UiRoleStateBinding(Text(value, "role"), Text(value, "stateId"))).ToArray(),
+                Objects(raw, "targetBindings").Select(value => new UiRoleStateBinding(Text(value, "role"), Text(value, "stateId"))).ToArray()),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: UI operation kind '{kind}' is unsupported.")
         };
     }
@@ -130,7 +134,8 @@ public sealed record ExperienceAuthority(string ExperienceId, string CapabilityB
 public sealed record ExperienceCondition(string ConditionId, string Assertion);
 public sealed record UiStateBinding(string StateId, string Source, string Path, object? InitialValue);
 public sealed record UiInformation(string InformationId, string Content, string Importance, string AccessibleName);
-public sealed record UiInput(string InputId, string StateId, string Label, string InputIntent, string AccessibleName);
+public sealed record UiInput(string InputId, string StateId, string Label, string InputIntent,
+    IReadOnlyList<string> AcceptedFileTypes, string Placeholder, string AccessibleName);
 
 public sealed record ActionAvailability(string StateId, string Operator, object? Value)
 {
@@ -167,7 +172,17 @@ public sealed record ExecuteQueryOperation(string Id, string QueryId, IReadOnlyL
 {
     public override IReadOnlyDictionary<string, object?> Arguments => new Dictionary<string, object?> { ["queryId"] = QueryId, ["parameterBindings"] = ParameterBindings };
 }
+public sealed record ResolveInputOperation(string Id, string AuthorityRef, string AuthorityDigest, string RecipeId,
+    IReadOnlyList<UiRoleStateBinding> SourceBindings, IReadOnlyList<UiRoleStateBinding> TargetBindings) : UiOperation(Id, "resolve-input")
+{
+    public override IReadOnlyDictionary<string, object?> Arguments => new Dictionary<string, object?>
+    {
+        ["authorityRef"] = AuthorityRef, ["authorityDigest"] = AuthorityDigest, ["recipeId"] = RecipeId,
+        ["sourceBindings"] = SourceBindings, ["targetBindings"] = TargetBindings
+    };
+}
 public sealed record UiQueryParameterBinding(string Parameter, string StateId);
+public sealed record UiRoleStateBinding(string Role, string StateId);
 
 public sealed record UiValidationRule(string ValidationId, string StateId, string Rule, string Message)
 {

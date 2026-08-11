@@ -352,7 +352,11 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
             windowHelp.Contains($"motion:{motion["stateChange"]!.GetValue<string>()}+{motion["reducedMotionBehavior"]!.GetValue<string>()}", StringComparison.Ordinal),
             "UIAutomation+native-immediate-state", "AutomationId=sda-presentation:application", applicationElement));
         var nativeElementsObserved = Records(Interaction["actions"]).All(action => Element(window, action["actionId"]!.GetValue<string>()).Current.ControlType == ControlType.Button) &&
-            Records(Interaction["inputs"]).All(input => Element(window, input["inputId"]!.GetValue<string>()).Current.ControlType == ControlType.Edit) &&
+            Records(Interaction["inputs"]).All(input =>
+            {
+                var expected = input["inputIntent"]!.GetValue<string>() == "file-selection" ? ControlType.Button : ControlType.Edit;
+                return Element(window, input["inputId"]!.GetValue<string>()).Current.ControlType == expected;
+            }) &&
             Records(Interaction["collections"]).All(collection =>
             {
                 var type = Element(window, collection["collectionId"]!.GetValue<string>()).Current.ControlType;

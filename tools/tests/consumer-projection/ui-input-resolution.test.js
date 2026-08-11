@@ -1,0 +1,105 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+
+test("digest-bound input resolution turns ordinary sources into reviewable semantic records", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const authority = {
+    authorityType: "consumer-input-resolution-authority.v1",
+    authorityId: "test-input-resolution",
+    profiles: [
+      {
+        profileId: "candidate-resume",
+        sectionHeadings: ["PROFESSIONAL EXPERIENCE"],
+        experienceSectionHeadings: ["PROFESSIONAL EXPERIENCE"],
+        skillVocabulary: ["React", "Java"],
+        styleRoles: { section: [], company: [], role: [], bullet: [] }
+      },
+      {
+        profileId: "target-opportunity",
+        requirementSectionHeadings: ["Requirements"],
+        skillVocabulary: ["React", "Java"]
+      }
+    ],
+    recipes: [{
+      recipeId: "import-sources",
+      steps: [
+        { primitive: "extract-evidence-document", sourceRole: "candidate-document", profileId: "candidate-resume", targetRole: "candidate-review" },
+        { primitive: "extract-requirement-source", urlSourceRole: "opportunity-url", textSourceRole: "opportunity-description", profileId: "target-opportunity", targetRole: "opportunity-review" }
+      ],
+      outputs: [
+        { outputRole: "candidate-review", fromRole: "candidate-review" },
+        { outputRole: "opportunity-review", fromRole: "opportunity-review" }
+      ]
+    }]
+  };
+  fs.writeFileSync(path.join(workspace, "input-resolution.authority.json"), `${JSON.stringify(authority, null, 2)}\n`, "utf8");
+  const operation = {
+    authorityRef: "input-resolution.authority.json",
+    authorityDigest: canonicalDigest(authority),
+    recipeId: "import-sources",
+    sourceBindings: [
+      { role: "candidate-document", stateId: "candidate-document-state" },
+      { role: "opportunity-url", stateId: "opportunity-url-state" },
+      { role: "opportunity-description", stateId: "opportunity-description-state" }
+    ]
+  };
+  const resume = [
+    "Jordan Candidate",
+    "Principal Engineer",
+    "PROFESSIONAL EXPERIENCE",
+    "Example Systems",
+    "Platform Architect 2021 - Present",
+    "· Built React and Java delivery platforms with governed evidence."
+  ].join("\n");
+  const opportunity = [
+    "Job Title: Principal Platform Engineer",
+    "Company: Target Systems",
+    "Requirements:",
+    "- Lead React platform architecture.",
+    "- Establish Java delivery standards.",
+    "- Build accessible user experiences across native frameworks."
+  ].join("\n");
+  const result = await resolveConsumerInput(workspace, operation, {
+    "candidate-document-state": JSON.stringify({
+      fileName: "candidate.txt",
+      mediaType: "text/plain",
+      contentBase64: Buffer.from(resume, "utf8").toString("base64")
+    }),
+    "opportunity-url-state": "",
+    "opportunity-description-state": opportunity
+  });
+
+  assert.equal(result.disposition, "ADMITTED");
+  assert.equal(result.outputs["candidate-review"].candidate.name, "Jordan Candidate");
+  assert.equal(result.outputs["candidate-review"].experiences.length, 1);
+  assert.deepEqual(result.outputs["candidate-review"].experiences[0].skills, ["React", "Java"]);
+  assert.equal(result.outputs["opportunity-review"].title, "Principal Platform Engineer");
+  assert.equal(result.outputs["opportunity-review"].organization, "Target Systems");
+  assert.equal(result.outputs["opportunity-review"].requirements.length, 3);
+});
+
+test("input resolution rejects authority drift before executing a recipe", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-drift-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const authority = { authorityType: "consumer-input-resolution-authority.v1", authorityId: "drift", profiles: [], recipes: [] };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: `sha256:${"0".repeat(64)}`,
+      recipeId: "missing",
+      sourceBindings: []
+    }, {}),
+    /INPUT_RESOLUTION_AUTHORITY_DIGEST_DIVERGENCE/
+  );
+});

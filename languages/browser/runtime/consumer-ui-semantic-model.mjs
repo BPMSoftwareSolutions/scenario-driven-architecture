@@ -25,7 +25,11 @@ function admitInformation(raw) {
 }
 
 function admitInput(raw) {
-  return Object.freeze({ inputId: raw.inputId, stateId: raw.stateId, label: raw.label, inputIntent: raw.inputIntent, ...accessibility(raw.accessibility) });
+  return Object.freeze({
+    inputId: raw.inputId, stateId: raw.stateId, label: raw.label, inputIntent: raw.inputIntent,
+    acceptedFileTypes: Object.freeze(values(raw.acceptedFileTypes).map(String)), placeholder: raw.placeholder ?? "",
+    ...accessibility(raw.accessibility)
+  });
 }
 
 function admitAvailability(raw) {
@@ -53,6 +57,10 @@ function admitOperation(raw) {
   const admittedArguments = { ...argumentsValue };
   if (Array.isArray(argumentsValue.parameterBindings)) admittedArguments.parameterBindings = Object.freeze(
     argumentsValue.parameterBindings.map((binding) => Object.freeze({ parameter: binding.parameter, stateId: binding.stateId })));
+  if (Array.isArray(argumentsValue.sourceBindings)) admittedArguments.sourceBindings = Object.freeze(
+    argumentsValue.sourceBindings.map((binding) => Object.freeze({ role: binding.role, stateId: binding.stateId })));
+  if (Array.isArray(argumentsValue.targetBindings)) admittedArguments.targetBindings = Object.freeze(
+    argumentsValue.targetBindings.map((binding) => Object.freeze({ role: binding.role, stateId: binding.stateId })));
   return Object.freeze({ operationId, kind, arguments: Object.freeze(admittedArguments) });
 }
 

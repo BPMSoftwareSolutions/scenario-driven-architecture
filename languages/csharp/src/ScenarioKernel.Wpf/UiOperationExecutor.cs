@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
@@ -8,6 +10,7 @@ namespace ScenarioKernel.Wpf;
 public sealed class UiOperationExecutor
 {
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+    private static readonly HttpClient Http = new();
     private CancellationTokenSource? _activeExecution;
 
     public UiOperationExecutor(string bindingPath, UiStateStore state, InteractionAuthority interaction, UiCollectionProjector collectionProjector)
@@ -42,6 +45,7 @@ public sealed class UiOperationExecutor
                 case LoadFixtureOperation load: LoadFixture(load); break;
                 case ExecuteCapabilityOperation capability: await ExecuteCapability(capability, cancellation.Token); break;
                 case ExecuteQueryOperation query: await ExecuteQuery(query, cancellation.Token); break;
+                case ResolveInputOperation resolution: await ResolveInput(resolution, cancellation.Token); break;
                 default: throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: UI operation kind '{operation.Kind}'.");
             }
         }
@@ -90,6 +94,38 @@ public sealed class UiOperationExecutor
         State.QueryResult = result?.DeepClone();
         State.QueryResultJson = result?.ToJsonString(IndentedJson) ?? "null";
         State.Status = "Query completed";
+    }
+
+    private async Task ResolveInput(ResolveInputOperation operation, CancellationToken cancellationToken)
+    {
+        State.Status = "Importing";
+        var operationJson = new JsonObject
+        {
+            ["authorityRef"] = operation.AuthorityRef,
+            ["authorityDigest"] = operation.AuthorityDigest,
+            ["recipeId"] = operation.RecipeId,
+            ["sourceBindings"] = new JsonArray(operation.SourceBindings.Select(binding => (JsonNode)new JsonObject
+                { ["role"] = binding.Role, ["stateId"] = binding.StateId }).ToArray()),
+            ["targetBindings"] = new JsonArray(operation.TargetBindings.Select(binding => (JsonNode)new JsonObject
+                { ["role"] = binding.Role, ["stateId"] = binding.StateId }).ToArray())
+        };
+        var sources = new JsonObject();
+        foreach (var binding in operation.SourceBindings) sources[binding.StateId] = State.Inputs[binding.StateId];
+        var payload = new JsonObject { ["operation"] = operationJson, ["sources"] = sources };
+        var origin = Environment.GetEnvironmentVariable("SDA_UI_PLATFORM_ORIGIN") ?? "http://127.0.0.1:43137";
+        using var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
+        using var response = await Http.PostAsync(new Uri(new Uri(origin), "/__sda/api/resolve-input"), content, cancellationToken);
+        var responseText = await response.Content.ReadAsStringAsync(cancellationToken);
+        var resolution = JsonNode.Parse(responseText) as JsonObject ?? throw new InvalidOperationException("Input resolution returned an invalid response.");
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException(resolution["error"]?.GetValue<string>() ?? responseText);
+        var outputs = resolution["outputs"] as JsonObject ?? throw new InvalidOperationException("Input resolution returned no outputs.");
+        foreach (var binding in operation.TargetBindings)
+        {
+            var value = outputs[binding.Role];
+            State.UpdateInput(binding.StateId, value is JsonValue scalar && scalar.TryGetValue<string>(out var stringValue)
+                ? stringValue : value?.ToJsonString(IndentedJson) ?? string.Empty);
+        }
+        State.Status = "Sources admitted";
     }
 
     private static JsonObject ReadObject(string path) => JsonNode.Parse(File.ReadAllText(path)) as JsonObject

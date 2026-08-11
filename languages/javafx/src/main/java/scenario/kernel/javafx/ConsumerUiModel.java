@@ -63,7 +63,8 @@ public final class ConsumerUiModel {
     public String accessibleName() { return accessibility == null ? "" : accessibility.name(); }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiInput(String inputId, String stateId, String label, String inputIntent, Accessibility accessibility) {
+  public record UiInput(String inputId, String stateId, String label, String inputIntent,
+      List<String> acceptedFileTypes, String placeholder, Accessibility accessibility) {
     public String accessibleName() { return accessibility == null ? "" : accessibility.name(); }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
@@ -84,11 +85,17 @@ public final class ConsumerUiModel {
   public record UiQueryParameterBinding(String parameter, String stateId) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiOperation(String operationId, String kind, String fixtureId, String targetStateId,
-      String inputStateId, String queryId, List<UiQueryParameterBinding> parameterBindings) {
+      String inputStateId, String queryId, List<UiQueryParameterBinding> parameterBindings,
+      String authorityRef, String authorityDigest, String recipeId,
+      List<UiRoleStateBinding> sourceBindings, List<UiRoleStateBinding> targetBindings) {
     public Map<String, Object> arguments() { return Map.of("fixtureId", nullable(fixtureId), "targetStateId", nullable(targetStateId),
-        "inputStateId", nullable(inputStateId), "queryId", nullable(queryId), "parameterBindings", parameterBindings == null ? List.of() : parameterBindings); }
+        "inputStateId", nullable(inputStateId), "queryId", nullable(queryId), "parameterBindings", parameterBindings == null ? List.of() : parameterBindings,
+        "authorityRef", nullable(authorityRef), "authorityDigest", nullable(authorityDigest), "recipeId", nullable(recipeId),
+        "sourceBindings", sourceBindings == null ? List.of() : sourceBindings, "targetBindings", targetBindings == null ? List.of() : targetBindings); }
     private static Object nullable(Object value) { return value == null ? "" : value; }
   }
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record UiRoleStateBinding(String role, String stateId) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiValidationRule(String validationId, String stateId, String rule, String message) {
     public boolean evaluate(String value) {

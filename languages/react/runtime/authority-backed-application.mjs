@@ -155,10 +155,24 @@ function AuthorityBackedApplication({ application }) {
       const inputProps = {
         "data-sda-kind": "input", "data-sda-id": item.inputId, "data-sda-state-id": item.stateId,
         "data-sda-focus": presentation.intent.focus,
-        "aria-label": item.accessibleName, value: model.inputs[item.stateId] ?? "",
+        "aria-label": item.accessibleName, placeholder: item.placeholder, value: model.inputs[item.stateId] ?? "",
         onChange: (event) => state.updateInput(item.stateId, event.target.value)
       };
-      const control = item.inputIntent === "structured-text" ? h("textarea", { ...inputProps, rows: 10 }) : h("input", { ...inputProps, type: "text" });
+      let control;
+      if (item.inputIntent === "file-selection") {
+        const selected = (() => { try { return JSON.parse(model.inputs[item.stateId] ?? "{}").fileName ?? ""; } catch { return ""; } })();
+        control = h("div", { className: "sda-file-input" },
+          h("input", { ...inputProps, value: undefined, placeholder: undefined, type: "file", accept: item.acceptedFileTypes.join(","),
+            onChange: async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              const bytes = new Uint8Array(await file.arrayBuffer());
+              let binary = "";
+              for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+              state.updateInput(item.stateId, JSON.stringify({ fileName: file.name, mediaType: file.type || "application/octet-stream", contentBase64: btoa(binary) }));
+            } }),
+          h("span", { className: "sda-file-name", "aria-live": "polite" }, selected || "No document selected"));
+      } else control = item.inputIntent === "structured-text" ? h("textarea", { ...inputProps, rows: 10 }) : h("input", { ...inputProps, type: "text" });
       const validation = records(interaction.validation).filter((candidate) => candidate.stateId === item.stateId && model.validation[candidate.validationId]);
       return h("div", { ...common, className: "sda-field", "data-sda-surface": presentation.intent.surfaces.control,
         "data-sda-focus": presentation.intent.focus },

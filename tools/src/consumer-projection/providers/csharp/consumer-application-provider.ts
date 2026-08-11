@@ -140,8 +140,12 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue, pr
   }
   if (semanticKind === "input") {
     const inputIntent = String(item.inputIntent);
-    if (!["text", "structured-text"].includes(inputIntent)) {
+    if (!["text", "structured-text", "file-selection"].includes(inputIntent)) {
       throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: WPF input intent '${inputIntent}' is unsupported.`);
+    }
+    if (inputIntent === "file-selection") {
+      const accepted = records(item.acceptedFileTypes).map(String).join(",");
+      return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <wpf:AuthorityFileInput SerializedDocument="{Binding Inputs[${xml(item.stateId)}], Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptedFileTypes="${xml(accepted)}" AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)};input-intent:file-selection" />\n          </StackPanel>`;
     }
     const structured = inputIntent === "structured-text";
     return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <TextBox Text="{Binding Inputs[${xml(item.stateId)}], UpdateSourceTrigger=PropertyChanged}"${structured ? ' AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180" FontFamily="Consolas"' : ""} AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)}" />\n          </StackPanel>`;

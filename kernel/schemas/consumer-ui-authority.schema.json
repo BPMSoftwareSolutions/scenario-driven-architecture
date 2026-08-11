@@ -96,6 +96,8 @@
         "label": { "type": "string", "minLength": 1 },
         "inputIntent": { "type": "string", "enum": ["text", "structured-text", "single-choice", "boolean-choice", "date", "file-selection"] },
         "stateId": { "$ref": "#/$defs/semanticId" },
+        "acceptedFileTypes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "placeholder": { "type": "string" },
         "accessibility": { "$ref": "#/$defs/accessibility" }
       }
     },
@@ -208,6 +210,32 @@
                   "parameter": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z][A-Za-z0-9._:-]*$" },
                   "stateId": { "$ref": "#/$defs/semanticId" }
                 }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId", "kind", "authorityRef", "authorityDigest", "recipeId", "sourceBindings", "targetBindings"],
+          "properties": {
+            "operationId": { "$ref": "#/$defs/semanticId" },
+            "kind": { "const": "resolve-input" },
+            "authorityRef": { "type": "string", "minLength": 1 },
+            "authorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+            "recipeId": { "$ref": "#/$defs/semanticId" },
+            "sourceBindings": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["role", "stateId"],
+                "properties": { "role": { "$ref": "#/$defs/semanticId" }, "stateId": { "$ref": "#/$defs/semanticId" } }
+              }
+            },
+            "targetBindings": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["role", "stateId"],
+                "properties": { "role": { "$ref": "#/$defs/semanticId" }, "stateId": { "$ref": "#/$defs/semanticId" } }
               }
             }
           }
