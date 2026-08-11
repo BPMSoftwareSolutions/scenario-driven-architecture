@@ -196,6 +196,13 @@
       "description": "consumer-ui-authority.v1 must match its governed canonical schema digest. New presentation or interaction semantics require a separately versioned UI presentation protocol; an unapproved v1 mutation yields UI_PROTOCOL_V1_MUTATION.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K024",
+      "name": "Consumer semantic read-model ownership",
+      "description": "Generic UI tooling may verify and route consumer source roles but cannot interpret consumer meaning. Domain interpretation must resolve through a consumer-owned semantic read-model provider; embedded domain algorithms yield CONSUMER_DOMAIN_INTERPRETATION_LEAKAGE.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

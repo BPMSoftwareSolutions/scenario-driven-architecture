@@ -35,6 +35,17 @@ providers, method calls, triggers, or other meaning-bearing escape hatches are
 mechanical-sterility violations. Observable state, command dispatch,
 cancellation, and data adaptation remain generic admitted platform mechanics.
 
+Source acquisition and consumer interpretation are separate mechanics. A UI
+platform may capture a selected file, bind opaque source values to semantic
+roles, verify authority identity and digest, and route a request. It may not
+derive consumer records, classifications, aggregates, or document structure.
+That meaning is supplied through a consumer-owned
+`ConsumerSemanticReadModelProvider`, normally by executing projected consumer
+scenario/transformation/read-model authority on an admitted generic platform
+capability. Absence of that provider fails closed with
+`MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER`; it never authorizes a generic
+UI fallback or handwritten consumer UI glue.
+
 Cross-apply UI claims are digest-bound. A framework embodiment is compared only
 when it executes the same frozen `consumer-ui-authority.v1` digest and the same
 `consumer-ui-vector-corpus.v1` digest. Parity compares canonical semantic
