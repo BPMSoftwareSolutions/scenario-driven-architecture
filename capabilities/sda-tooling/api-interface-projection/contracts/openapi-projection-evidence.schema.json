@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/openapi-projection-evidence.v1.schema.json",
+  "title": "Deterministic bounded OpenAPI projection evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidenceType", "operationGraphDigest", "projectionProfileDigest", "document",
+    "equivalence", "documentDigest", "evidenceDigest"
+  ],
+  "properties": {
+    "evidenceType": { "const": "sda-openapi-projection-evidence.v1" },
+    "operationGraphDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "projectionProfileDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "document": { "$ref": "#/$defs/document" },
+    "equivalence": { "$ref": "#/$defs/equivalence" },
+    "documentDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "evidenceDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+  },
+  "$defs": {
+    "schemaNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "additionalProperties": { "type": "boolean" },
+        "const": {},
+        "description": { "type": "string" },
+        "enum": { "type": "array", "minItems": 1, "items": {} },
+        "items": { "$ref": "#/$defs/schemaNode" },
+        "maxLength": { "type": "integer", "minimum": 0 },
+        "maximum": { "type": "number" },
+        "minItems": { "type": "integer", "minimum": 0 },
+        "minLength": { "type": "integer", "minimum": 0 },
+        "minimum": { "type": "number" },
+        "oneOf": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/schemaNode" } },
+        "pattern": { "type": "string" },
+        "properties": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/schemaNode" }
+        },
+        "required": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "title": { "type": "string" },
+        "type": { "enum": ["object", "array", "string", "integer", "number", "boolean", "null"] },
+        "uniqueItems": { "type": "boolean" },
+        "x-sda-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+        "x-sda-schema-id": { "type": "string", "minLength": 1 },
+        "x-sda-schema-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "schemaReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["$ref"],
+      "properties": {
+        "$ref": { "type": "string", "pattern": "^#/components/schemas/[A-Za-z][A-Za-z0-9]*$" }
+      }
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema"],
+      "properties": { "schema": { "$ref": "#/$defs/schemaReference" } }
+    },
+    "content": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "application/json": { "$ref": "#/$defs/media" },
+        "application/problem+json": { "$ref": "#/$defs/media" }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "in", "required", "schema", "x-sda-parameter-id", "x-sda-contract-id"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "in": { "enum": ["path", "query", "header"] },
+        "required": { "type": "boolean" },
+        "schema": { "$ref": "#/$defs/schemaNode" },
+        "x-sda-parameter-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" }
+      }
+    },
+    "requestBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "content", "x-sda-contract-id", "x-sda-contract-digest"],
+      "properties": {
+        "required": { "const": true },
+        "content": { "$ref": "#/$defs/content" },
+        "x-sda-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+        "x-sda-contract-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "content", "x-sda-disposition", "x-sda-contract-id", "x-sda-contract-digest"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "content": { "$ref": "#/$defs/content" },
+        "x-sda-disposition": { "enum": ["SUCCESS", "REJECTION", "POLICY_DENIAL", "CONFLICT", "NOT_FOUND", "FAILURE"] },
+        "x-sda-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+        "x-sda-contract-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tags", "operationId", "summary", "parameters", "responses", "security", "deprecated",
+        "x-sda-interaction", "x-sda-idempotency", "x-sda-capability-id", "x-sda-capability-digest",
+        "x-sda-scenario-id", "x-sda-input-contract-id", "x-sda-result-contract-id",
+        "x-sda-obligation-id", "x-sda-experience-id", "x-sda-interface-authority-digest"
+      ],
+      "properties": {
+        "tags": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" } },
+        "operationId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "summary": { "type": "string", "minLength": 1 },
+        "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+        "requestBody": { "$ref": "#/$defs/requestBody" },
+        "responses": {
+          "type": "object", "minProperties": 2,
+          "patternProperties": { "^[1-5][0-9][0-9]$": { "$ref": "#/$defs/response" } },
+          "additionalProperties": false
+        },
+        "security": {
+          "type": "array", "minItems": 1, "maxItems": 1,
+          "items": {
+            "type": "object", "minProperties": 1, "maxProperties": 1,
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9]*$": {
+                "type": "array", "minItems": 1,
+                "items": { "$ref": "api-interface-primitives.schema.json#/$defs/scope" },
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "deprecated": { "type": "boolean" },
+        "x-sda-interaction": { "enum": ["SYNCHRONOUS", "ASYNCHRONOUS"] },
+        "x-sda-idempotency": { "enum": ["REQUIRED", "CONDITIONAL", "NOT_APPLICABLE"] },
+        "x-sda-capability-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-capability-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "x-sda-scenario-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-input-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+        "x-sda-result-contract-id": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+        "x-sda-obligation-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-experience-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-interface-authority-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "securityScheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "flows"],
+      "properties": {
+        "type": { "const": "oauth2" },
+        "flows": {
+          "type": "object", "additionalProperties": false, "required": ["clientCredentials"],
+          "properties": {
+            "clientCredentials": {
+              "type": "object", "additionalProperties": false, "required": ["tokenUrl", "scopes"],
+              "properties": {
+                "tokenUrl": { "type": "string", "minLength": 1 },
+                "scopes": {
+                  "type": "object", "minProperties": 1,
+                  "patternProperties": { "^sda\\.[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$": { "type": "string", "minLength": 1 } },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "openapi", "info", "jsonSchemaDialect", "tags", "paths", "components",
+        "x-sda-document-id", "x-sda-operation-graph-digest", "x-sda-projection-profile-digest",
+        "x-sda-source-authorities"
+      ],
+      "properties": {
+        "openapi": { "const": "3.1.2" },
+        "info": {
+          "type": "object", "additionalProperties": false, "required": ["title", "version"],
+          "properties": {
+            "title": { "type": "string", "minLength": 1 },
+            "version": { "$ref": "api-interface-primitives.schema.json#/$defs/version" }
+          }
+        },
+        "jsonSchemaDialect": { "const": "https://json-schema.org/draft/2020-12/schema" },
+        "tags": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "description"],
+            "properties": {
+              "name": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "paths": {
+          "type": "object", "minProperties": 1,
+          "patternProperties": {
+            "^/v[1-9][0-9]*(?:/[a-z0-9-]+|/\\{[a-z][A-Za-z0-9]*\\})+$": {
+              "type": "object", "minProperties": 1, "additionalProperties": false,
+              "properties": {
+                "get": { "$ref": "#/$defs/operation" },
+                "post": { "$ref": "#/$defs/operation" }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "components": {
+          "type": "object", "additionalProperties": false, "required": ["schemas", "securitySchemes"],
+          "properties": {
+            "schemas": {
+              "type": "object", "minProperties": 1,
+              "patternProperties": {
+                "^[A-Za-z][A-Za-z0-9]*$": {
+                  "allOf": [
+                    { "$ref": "#/$defs/schemaNode" },
+                    { "required": ["x-sda-contract-id", "x-sda-schema-id", "x-sda-schema-digest"] }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "securitySchemes": {
+              "type": "object", "minProperties": 1, "maxProperties": 1,
+              "patternProperties": { "^[A-Za-z][A-Za-z0-9]*$": { "$ref": "#/$defs/securityScheme" } },
+              "additionalProperties": false
+            }
+          }
+        },
+        "x-sda-document-id": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "x-sda-operation-graph-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "x-sda-projection-profile-digest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "x-sda-source-authorities": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["apiId", "authorityDigest"],
+            "properties": {
+              "apiId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "authorityDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+            }
+          }
+        }
+      }
+    },
+    "equivalence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["disposition", "operationCount", "responseCount", "scopeCount", "contractCount", "operationMappings", "contractMappings"],
+      "properties": {
+        "disposition": { "const": "EQUIVALENT" },
+        "operationCount": { "type": "integer", "minimum": 1 },
+        "responseCount": { "type": "integer", "minimum": 1 },
+        "scopeCount": { "type": "integer", "minimum": 1 },
+        "contractCount": { "type": "integer", "minimum": 1 },
+        "operationMappings": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["operationId", "method", "path", "documentPointer"],
+            "properties": {
+              "operationId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "method": { "enum": ["get", "post"] },
+              "path": { "$ref": "api-interface-primitives.schema.json#/$defs/routePath" },
+              "documentPointer": { "type": "string", "pattern": "^#/paths/~1v[1-9][^ ]+/(?:get|post)$" }
+            }
+          }
+        },
+        "contractMappings": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["contractId", "schemaDigest", "componentName", "documentPointer"],
+            "properties": {
+              "contractId": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+              "schemaDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+              "componentName": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+              "documentPointer": { "type": "string", "pattern": "^#/components/schemas/[A-Za-z][A-Za-z0-9]*$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

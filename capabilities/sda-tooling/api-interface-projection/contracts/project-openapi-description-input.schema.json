@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/project-openapi-description-input.v1.schema.json",
+  "title": "Project OpenAPI description input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["inputType", "operationGraph", "contracts", "profile"],
+  "properties": {
+    "inputType": { "const": "sda-openapi-description-projection-input.v1" },
+    "operationGraph": { "$ref": "api-operation-graph-evidence.schema.json" },
+    "contracts": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "api-contract-document.schema.json" }
+    },
+    "profile": { "$ref": "openapi-projection-profile.schema.json" }
+  }
+}

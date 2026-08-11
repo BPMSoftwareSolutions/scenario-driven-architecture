@@ -6,6 +6,7 @@ import type {
   ApiSourceCapability,
   DeriveApiOperationGraphInput
 } from "../../capabilities/api-interface-projection/derive-api-operation-graph/model.js";
+import type { OpenApiProjectionProfile } from "../../capabilities/api-interface-projection/project-openapi-description/model.js";
 
 interface ApiContractCatalog {
   readonly catalogType: "sda-api-contract-catalog.v1";
@@ -21,6 +22,17 @@ interface ApiOperationGraphProjectionFixture {
   readonly interfaceAuthorityRefs: readonly string[];
   readonly capabilityRefs: readonly string[];
   readonly contractCatalogRef: string;
+}
+
+interface OpenApiProjectionFixture {
+  readonly fixtureType: "sda-openapi-projection-fixture.v1";
+  readonly operationGraphFixtureRef: string;
+  readonly profileRef: string;
+}
+
+export interface ConfiguredOpenApiProjection {
+  readonly operationGraphInput: DeriveApiOperationGraphInput;
+  readonly profile: OpenApiProjectionProfile;
 }
 
 function safeRegularFile(repositoryRoot: string, relativeRef: string): string {
@@ -101,5 +113,25 @@ export function loadApiOperationGraphFixture(options: {
     capabilities: fixture.capabilityRefs.map((reference) =>
       readJson(repositoryRoot, reference) as ApiSourceCapability),
     contracts
+  });
+}
+
+export function loadOpenApiProjectionFixture(options: {
+  readonly repositoryRoot: string;
+  readonly fixtureRef: string;
+}): ConfiguredOpenApiProjection {
+  const repositoryRoot = fs.realpathSync(options.repositoryRoot);
+  const fixture = readJson(repositoryRoot, options.fixtureRef) as OpenApiProjectionFixture;
+  if (fixture.fixtureType !== "sda-openapi-projection-fixture.v1" ||
+      typeof fixture.operationGraphFixtureRef !== "string" ||
+      typeof fixture.profileRef !== "string") {
+    throw new Error("OpenAPI projection fixture is incomplete.");
+  }
+  return freezeDeep({
+    operationGraphInput: loadApiOperationGraphFixture({
+      repositoryRoot,
+      fixtureRef: fixture.operationGraphFixtureRef
+    }),
+    profile: readJson(repositoryRoot, fixture.profileRef) as OpenApiProjectionProfile
   });
 }

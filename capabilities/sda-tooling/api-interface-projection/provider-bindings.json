@@ -6,6 +6,12 @@
       "providerId": "typescript-api-operation-graph-provider.v1",
       "implementationRef": "artifacts/tools/dist/capabilities/api-interface-projection/derive-api-operation-graph/provider.js",
       "requires": []
+    },
+    {
+      "responsibilityId": "project-operation-graph-into-bounded-openapi-description",
+      "providerId": "typescript-openapi-description-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/api-interface-projection/project-openapi-description/provider.js",
+      "requires": []
     }
   ]
 }

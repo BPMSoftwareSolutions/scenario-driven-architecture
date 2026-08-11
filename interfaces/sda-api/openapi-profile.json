@@ -1,0 +1,28 @@
+{
+  "profileType": "sda-openapi-sdk-profile.v1",
+  "profileId": "sda-public-api-openapi",
+  "profileVersion": "1.0.0",
+  "documentId": "sda-public-api",
+  "title": "Scenario-Driven Architecture Public API",
+  "apiVersion": "1.0.0",
+  "openapiVersion": "3.1.2",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "requestMediaType": "application/json",
+  "responseMediaType": "application/json",
+  "problemMediaType": "application/problem+json",
+  "securitySchemeId": "SdaOAuth",
+  "oauthTokenUrl": "https://identity.invalid/oauth2/token",
+  "allowedMethods": ["GET", "POST"],
+  "allowedParameterLocations": ["PATH", "QUERY", "HEADER"],
+  "allowedSchemaKeywords": [
+    "$id", "$schema", "additionalProperties", "const", "description", "enum", "items",
+    "maxLength", "maximum", "minItems", "minLength", "minimum", "oneOf", "pattern",
+    "properties", "required", "title", "type", "uniqueItems"
+  ],
+  "limits": {
+    "maximumApis": 8,
+    "maximumOperations": 64,
+    "maximumContracts": 128
+  },
+  "profileDigest": "sha256:5e3fcdf3e2020ac996d66c37dc4351994ce531c49b6eddf4b956a96e8a7d7c5d"
+}

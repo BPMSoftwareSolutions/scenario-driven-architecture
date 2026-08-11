@@ -1,0 +1,5 @@
+{
+  "fixtureType": "sda-openapi-projection-fixture.v1",
+  "operationGraphFixtureRef": "interfaces/sda-api/projection-fixture.json",
+  "profileRef": "interfaces/sda-api/openapi-profile.json"
+}

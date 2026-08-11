@@ -6,6 +6,12 @@
       "evaluatorId": "typescript-api-operation-graph-obligation-evaluator.v1",
       "evidenceContractId": "api-operation-graph-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/api-interface-projection/derive-api-operation-graph/obligation.js"
+    },
+    {
+      "conditionId": "openapi-description-is-deterministic-source-attributable-and-graph-equivalent",
+      "evaluatorId": "typescript-openapi-description-obligation-evaluator.v1",
+      "evidenceContractId": "openapi-projection-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/api-interface-projection/project-openapi-description/obligation.js"
     }
   ]
 }
