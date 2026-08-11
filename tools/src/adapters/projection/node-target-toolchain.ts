@@ -3,8 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
 import type { TargetToolchain, ToolchainResult } from "../../projection/toolchain/target-toolchain.js";
+import type { TargetToolchainProfile, ToolchainOperationProfile } from "../../projection/model/language-target-registration.js";
+import { NodeLanguageTargetRegistry } from "./node-language-target-registry.js";
 
-const commands: Readonly<Record<ProjectionTarget, { readonly availability: readonly [string, readonly string[]]; readonly structural: string; readonly execution: string; readonly behavior: string }>> = {
+type LegacyProjectionTarget = "csharp" | "go" | "java" | "node" | "python";
+
+const commands: Readonly<Record<LegacyProjectionTarget, { readonly availability: readonly [string, readonly string[]]; readonly structural: string; readonly execution: string; readonly behavior: string }>> = {
   csharp: {
     availability: ["dotnet", ["--version"]],
     structural: "dotnet build languages/csharp/src/ScenarioKernel.Contracts --nologo",
@@ -72,12 +76,14 @@ function result(command: string, processResult: SpawnSyncReturns<string>): Toolc
 export class NodeTargetToolchain implements TargetToolchain {
   private readonly languageRoot: string;
   private readonly pythonExecutable: string;
+  private readonly profile: TargetToolchainProfile;
 
   constructor(
     private readonly repositoryRoot: string,
     readonly target: ProjectionTarget
   ) {
     this.languageRoot = path.join(repositoryRoot, "languages", target);
+    this.profile = new NodeLanguageTargetRegistry(repositoryRoot).toolchainProfile(target);
     const candidates = [
       path.join(this.languageRoot, ".venv", "bin", "python"),
       path.join(this.languageRoot, ".venv", "Scripts", "python.exe")
@@ -86,8 +92,13 @@ export class NodeTargetToolchain implements TargetToolchain {
   }
 
   available(): boolean {
+    if (this.profile.driver === "argv.v1") {
+      const operation = this.profile.operations.availability;
+      return operation ? this.runOperation(operation).conforming : false;
+    }
+    const commandProfile = this.legacyCommands();
     if (this.target === "python" && !fs.existsSync(this.pythonExecutable)) return false;
-    const [declaredCommand, args] = commands[this.target].availability;
+    const [declaredCommand, args] = commandProfile.availability;
     const command = declaredCommand === "python-venv" ? this.pythonExecutable : declaredCommand;
     const checked = spawnSync(command, [...args], {
       cwd: this.languageRoot,
@@ -99,19 +110,24 @@ export class NodeTargetToolchain implements TargetToolchain {
   }
 
   compileStructural(): ToolchainResult {
+    if (this.profile.driver === "argv.v1") return this.requiredOperation("structural");
+    const commandProfile = this.legacyCommands();
     return this.target === "java"
-      ? this.compileJava(false, "projection-classes", commands.java.structural)
-      : this.compileLanguage(commands[this.target].structural, false);
+      ? this.compileJava(false, "projection-classes", commandProfile.structural)
+      : this.compileLanguage(commandProfile.structural, false);
   }
 
   compileExecution(): ToolchainResult {
+    if (this.profile.driver === "argv.v1") return this.requiredOperation("execution");
+    const commandProfile = this.legacyCommands();
     return this.target === "java"
-      ? this.compileJava(true, "projection-conformance-classes", commands.java.execution)
-      : this.compileLanguage(commands[this.target].execution, true);
+      ? this.compileJava(true, "projection-conformance-classes", commandProfile.execution)
+      : this.compileLanguage(commandProfile.execution, true);
   }
 
   proveExecutionBehavior(): ToolchainResult {
-    const command = commands[this.target].behavior;
+    if (this.profile.driver === "argv.v1") return this.requiredOperation("behavior");
+    const command = this.legacyCommands().behavior;
     switch (this.target) {
       case "csharp":
         return result(command, spawnSync("dotnet", [
@@ -139,6 +155,8 @@ export class NodeTargetToolchain implements TargetToolchain {
         return result(command, spawnSync(this.pythonExecutable, ["-m", "pytest", "tests/conformance", "-m", "generated", "-q"], {
           cwd: this.languageRoot, encoding: "utf8", timeout: 120_000
         }));
+      default:
+        throw new Error(`No legacy execution behavior runner is admitted for '${this.target}'.`);
     }
   }
 
@@ -162,7 +180,45 @@ export class NodeTargetToolchain implements TargetToolchain {
         }));
       case "java":
         throw new Error("Java compilation uses compileJava.");
+      default:
+        throw new Error(`No legacy compiler is admitted for '${this.target}'.`);
     }
+  }
+
+  private legacyCommands(): (typeof commands)[LegacyProjectionTarget] {
+    const profile = commands[this.target as LegacyProjectionTarget];
+    if (!profile) throw new Error(`Target '${this.target}' declares the legacy driver but has no legacy command profile.`);
+    return profile;
+  }
+
+  private requiredOperation(name: "structural" | "execution" | "behavior"): ToolchainResult {
+    const operation = this.profile.operations[name];
+    if (!operation) {
+      return Object.freeze({ command: `${this.target} ${name}`, ran: false, exitCode: null, conforming: false, reason: `toolchain profile does not declare '${name}'` });
+    }
+    return this.runOperation(operation);
+  }
+
+  private runOperation(operation: ToolchainOperationProfile): ToolchainResult {
+    const display = operation.description ?? operation.steps.map((step) => [step.command, ...step.args].join(" ")).join(" && ");
+    let last: SpawnSyncReturns<string> | undefined;
+    for (const step of operation.steps) {
+      const cwd = step.workingDirectory === "repository" ? this.repositoryRoot : this.languageRoot;
+      for (const directory of step.ensureDirectories ?? []) {
+        if (path.isAbsolute(directory) || directory.split(/[\\/]/).includes("..")) {
+          return Object.freeze({ command: display, ran: false, exitCode: null, conforming: false, reason: `unsafe toolchain directory '${directory}'` });
+        }
+        fs.mkdirSync(path.join(cwd, directory), { recursive: true });
+      }
+      last = spawnSync(step.command, [...step.args], {
+        cwd,
+        encoding: "utf8",
+        timeout: step.timeoutMs ?? 120_000
+      });
+      if (last.error || last.status !== 0) return result(display, last);
+    }
+    if (!last) return Object.freeze({ command: display, ran: false, exitCode: null, conforming: false, reason: "toolchain operation has no steps" });
+    return result(display, last);
   }
 
   private compileJava(includeTests: boolean, outputName: string, command: string): ToolchainResult {

@@ -1,0 +1,46 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "cpp",
+  "displayName": "C++",
+  "status": "DECLARED",
+  "bindingRef": "binding/scenario-kernel-cpp.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-cpp.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": {
+    "directory": "generated/include/sda",
+    "extensions": [".hpp"]
+  },
+  "promotion": {
+    "structuralOutputDirectory": "generated/include/sda",
+    "preserveExistingStructuralFiles": false,
+    "managedExtensions": [".hpp", ".h", ".cpp", ".cc", ".cxx", ".hxx"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-cpp-structural-renderer.v1",
+      "transport": "process-json-v1",
+      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationDigest": "sha256:120ecabdbbf7e2fd9d2c58d7fa9730fbc78e1c3c7c0e59f76437aa0d5d8af403",
+      "operation": "render-structural"
+    },
+    "executionRenderer": {
+      "providerId": "sda-cpp-execution-renderer.v1",
+      "transport": "process-json-v1",
+      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationDigest": "sha256:120ecabdbbf7e2fd9d2c58d7fa9730fbc78e1c3c7c0e59f76437aa0d5d8af403",
+      "operation": "render-execution"
+    },
+    "shapeObserver": {
+      "providerId": "sda-cpp-shape-observer.v1",
+      "transport": "process-json-v1",
+      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationDigest": "sha256:120ecabdbbf7e2fd9d2c58d7fa9730fbc78e1c3c7c0e59f76437aa0d5d8af403",
+      "operation": "observe-shape"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1",
+    "languageRegistration": "language-target-registration.v1"
+  }
+}

@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-10T14:54:34.713Z",
-  "proofInputDigest": "sha256:e257068b94b480618752ad3890ff9faa46d6cbe45f5b8eec94980b0e22405611",
+  "generatedAt": "2026-08-11T17:37:44.091Z",
+  "proofInputDigest": "sha256:f17636769677f474f3faa15f9d092719e41c4d50d5a23ef37e0c0c5f4398ab65",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -27,7 +27,7 @@
       "label": "Kernel Specification",
       "scenarioId": "admit-kernel-specification",
       "obligationId": "every-specification-requirement-is-admitted-or-identified",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "disposition": "PASS"
     },
     {
@@ -36,7 +36,7 @@
       "label": "Schema Family",
       "scenarioId": "admit-schema-family",
       "obligationId": "every-canonical-schema-and-reference-resolves-under-the-declared-dialect",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\schemas",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/schemas",
       "disposition": "PASS"
     },
     {
@@ -45,7 +45,7 @@
       "label": "Execution Vector",
       "scenarioId": "admit-execution-vector",
       "obligationId": "every-declared-step-and-ordering-constraint-is-admitted",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "disposition": "PASS"
     },
     {
@@ -54,7 +54,7 @@
       "label": "Binding Manifest",
       "scenarioId": "admit-language-declaration",
       "obligationId": "every-required-declaration-element-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -63,7 +63,7 @@
       "label": "Conformance Claim",
       "scenarioId": "admit-language-declaration",
       "obligationId": "every-required-declaration-element-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -72,7 +72,7 @@
       "label": "Shape Conformance",
       "scenarioId": "determine-shape-conformance",
       "obligationId": "every-canonical-object-has-an-explicit-shape-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -81,7 +81,7 @@
       "label": "Execution Conformance",
       "scenarioId": "determine-execution-conformance",
       "obligationId": "every-canonical-execution-step-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -90,7 +90,7 @@
       "label": "Authority Conformance",
       "scenarioId": "determine-authority-conformance",
       "obligationId": "every-authority-requirement-has-a-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -99,7 +99,7 @@
       "label": "Behavioral Conformance",
       "scenarioId": "determine-behavioral-conformance",
       "obligationId": "every-required-fixture-has-attributable-behavior-evidence-or-an-observation-gap",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\artifacts\\conformance\\behavioral-observations.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/artifacts/conformance/behavioral-observations.json",
       "disposition": "PASS"
     },
     {
@@ -108,7 +108,7 @@
       "label": "Execution Closure",
       "scenarioId": "determine-execution-closure",
       "obligationId": "every-observed-execution-is-gap-free-or-has-a-precise-closure-finding",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\artifacts\\conformance\\execution-closure-observations.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/artifacts/conformance/execution-closure-observations.json",
       "disposition": "PASS"
     }
   ],
@@ -120,7 +120,7 @@
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -129,6 +129,7 @@
       "files": [
         "capability.schema.json",
         "capability.v2.schema.json",
+        "capability.v3.schema.json",
         "consumer-capability-fixtures.schema.json",
         "consumer-conformance-query-authority.schema.json",
         "consumer-execution-authorities.schema.json",
@@ -140,12 +141,27 @@
         "consumer-projection-equivalence.schema.json",
         "consumer-query-catalog-conformance.schema.json",
         "consumer-telemetry-authority.schema.json",
+        "consumer-ui-authority-identity.schema.json",
+        "consumer-ui-authority.schema.json",
+        "consumer-ui-claimant-implementation.schema.json",
+        "consumer-ui-claimant-native-admission-evidence.schema.json",
+        "consumer-ui-embodiment-capability-catalog.schema.json",
+        "consumer-ui-experience-coverage.schema.json",
+        "consumer-ui-object-model.schema.json",
+        "consumer-ui-parity-evidence.schema.json",
+        "consumer-ui-presentation-testimony.schema.json",
+        "consumer-ui-structural-testimony.schema.json",
+        "consumer-ui-testimony.schema.json",
+        "consumer-ui-vector.schema.json",
+        "consumer-ui-wiring-conformance.schema.json",
         "consumer-workspace-authority.schema.json",
         "execution-request.schema.json",
         "gherkin-binding.schema.json",
         "inspectable-query-catalog.schema.json",
         "interface-binding.schema.json",
+        "interface-binding.v2.schema.json",
         "language-binding.schema.json",
+        "language-target-registration.schema.json",
         "observation-binding.schema.json",
         "orchestration-event.schema.json",
         "physical-execution-policy.schema.json",
@@ -185,13 +201,14 @@
         "sda-platform-mechanic-parity.schema.json",
         "semantic-primitives.schema.json",
         "semantic-transformation-authority.schema.json",
+        "target-toolchain-profile.schema.json",
         "user-story.schema.json"
       ],
       "unresolved": [],
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -199,13 +216,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -247,7 +264,7 @@
     },
     "execution": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -276,7 +293,7 @@
     },
     "authority": {
       "language": "java",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\java\\conformance\\scenario-kernel-java.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/java/conformance/scenario-kernel-java.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,

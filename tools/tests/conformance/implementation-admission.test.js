@@ -59,7 +59,18 @@ async function freshnessModule() {
 test("every active implementation is admitted, published, current, and cross-language equivalent", { timeout: 600000 }, async () => {
   const conformance = await service();
   const obligations = conformance.obligations().filter((item) => item.isActiveObligation);
-  assert.deepEqual(obligations.map((item) => item.language), ["csharp", "go", "java", "node", "python"]);
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  const expectedActiveLanguages = fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      language: entry.name,
+      bindingPath: path.join(languagesRoot, entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`)
+    }))
+    .filter(({ bindingPath }) => fs.existsSync(bindingPath))
+    .filter(({ bindingPath }) => JSON.parse(fs.readFileSync(bindingPath, "utf8")).status === "IMPLEMENTING")
+    .map(({ language }) => language)
+    .sort();
+  assert.deepEqual(obligations.map((item) => item.language), expectedActiveLanguages);
   const publication = await conformance.report();
   const publicationContracts = new AjvSchemaAdmission(path.join(
     REPO_ROOT,
@@ -90,7 +101,7 @@ test("every active implementation is admitted, published, current, and cross-lan
     }
   }
   assert.ok(publication.crossLanguage);
-  assert.equal(publication.crossLanguage.languages.length, 5);
+  assert.equal(publication.crossLanguage.languages.length, obligations.length);
   assert.equal(publication.crossLanguage.equivalentCount, publication.crossLanguage.totalFixtures);
   assert.ok(publication.crossLanguage.rows.every((row) =>
     Object.values(row.perLanguage).every((disposition) => disposition === "PASS")));

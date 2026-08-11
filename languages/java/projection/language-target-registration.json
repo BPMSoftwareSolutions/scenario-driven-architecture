@@ -1,0 +1,39 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "java",
+  "displayName": "Java",
+  "status": "IMPLEMENTING",
+  "bindingRef": "binding/scenario-kernel-java.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-java.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": { "directory": "src/main/java/scenario/kernel/generated", "extensions": [".java"] },
+  "promotion": {
+    "structuralOutputDirectory": "src/main/java/scenario/kernel/generated",
+    "preserveExistingStructuralFiles": false,
+    "managedExtensions": [".java"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-java-structural-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/java/structural-projection-provider.ts",
+      "implementationDigest": "sha256:589126c4b9d9907654a6232208657189c1c5baad430574722d4b0a50719a7efc"
+    },
+    "executionRenderer": {
+      "providerId": "sda-java-execution-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/java/execution-projection-provider.ts",
+      "implementationDigest": "sha256:df19533250b5320d4f676573b0311165a533b21a3df8d93fc92c6938e4f1c6ab"
+    },
+    "shapeObserver": {
+      "providerId": "sda-java-shape-observer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/proof/java-projected-shape-observer.ts",
+      "implementationDigest": "sha256:686d31d5290316633a4dc39cc580867f6be416afca627d2cc15c45febb4f5fd1"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1"
+  }
+}

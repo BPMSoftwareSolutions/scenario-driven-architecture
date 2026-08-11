@@ -5,6 +5,7 @@ import type { SourceFact } from "../../model/semantic-model.js";
 import type { ClockPort } from "../../ports/infrastructure-ports.js";
 import type { JsonSchema } from "../../projection/ir/schema-mechanics.js";
 import type { ProjectionTarget, StructuralProjectionProfile } from "../../projection/model/projection-profile.js";
+import { NodeLanguageTargetRegistry } from "./node-language-target-registry.js";
 
 export interface SourceFileFact {
   readonly path: string;
@@ -18,30 +19,6 @@ function digest(content: string): string {
 function fact<T>(sourceRef: string, value: T, observedAt: string, encoded = JSON.stringify(value)): SourceFact<T> {
   return Object.freeze({ sourceRef, digest: digest(encoded), observedAt, value });
 }
-
-const profileNames: Readonly<Record<ProjectionTarget, string>> = {
-  csharp: "scenario-kernel-csharp.projection.json",
-  go: "scenario-kernel-go.projection.json",
-  java: "scenario-kernel-java.projection.json",
-  node: "scenario-kernel-node.projection.json",
-  python: "scenario-kernel-python.projection.json"
-};
-
-const admittedDirectories: Readonly<Record<ProjectionTarget, string>> = {
-  csharp: "src/ScenarioKernel.Contracts",
-  go: "generated",
-  java: "src/main/java/scenario/kernel/generated",
-  node: "src/contracts",
-  python: "src/scenario_kernel/contracts"
-};
-
-const admittedExtensions: Readonly<Record<ProjectionTarget, string>> = {
-  csharp: ".cs",
-  go: ".generated.go",
-  java: ".java",
-  node: ".ts",
-  python: ".py"
-};
 
 export class NodeProjectionRepository {
   constructor(
@@ -61,7 +38,8 @@ export class NodeProjectionRepository {
   }
 
   loadProfile(target: ProjectionTarget): SourceFact<StructuralProjectionProfile> {
-    const profilePath = path.join(this.repositoryRoot, "languages", target, "projection", profileNames[target]);
+    const registry = new NodeLanguageTargetRegistry(this.repositoryRoot);
+    const profilePath = registry.targetPath(target, registry.registration(target).projectionProfileRef);
     const encoded = fs.readFileSync(profilePath, "utf8");
     const profile = JSON.parse(encoded) as StructuralProjectionProfile;
     if (profile.language !== target) throw new Error(`Projection profile '${profilePath}' declares '${profile.language}'.`);
@@ -69,12 +47,24 @@ export class NodeProjectionRepository {
   }
 
   loadAdmittedSource(target: ProjectionTarget): SourceFact<readonly SourceFileFact[]> {
-    const relativeDirectory = path.join("languages", target, admittedDirectories[target]);
+    const registration = new NodeLanguageTargetRegistry(this.repositoryRoot).registration(target);
+    const relativeDirectory = path.join("languages", target, registration.admittedStructuralSource.directory);
     const directory = path.join(this.repositoryRoot, relativeDirectory);
-    const extension = admittedExtensions[target];
-    const files = fs.readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(extension) && entry.name !== "__init__.py")
-      .map((entry) => ({ path: entry.name, content: fs.readFileSync(path.join(directory, entry.name), "utf8") }));
+    const excluded = new Set(registration.admittedStructuralSource.excludedFiles ?? []);
+    const files: SourceFileFact[] = [];
+    const walk = (current: string): void => {
+      for (const entry of fs.readdirSync(current, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name))) {
+        const resolved = path.join(current, entry.name);
+        if (entry.isDirectory()) walk(resolved);
+        else if (entry.isFile()) {
+          const relative = path.relative(directory, resolved).replaceAll("\\", "/");
+          if (!excluded.has(relative) && registration.admittedStructuralSource.extensions.some((extension) => entry.name.endsWith(extension))) {
+            files.push({ path: relative, content: fs.readFileSync(resolved, "utf8") });
+          }
+        }
+      }
+    };
+    walk(directory);
     return fact(relativeDirectory, files, this.clock.now());
   }
 

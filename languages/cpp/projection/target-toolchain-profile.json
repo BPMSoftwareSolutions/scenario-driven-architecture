@@ -1,0 +1,55 @@
+{
+  "profileType": "target-toolchain-profile.v1",
+  "targetId": "cpp",
+  "driver": "argv.v1",
+  "languageStandard": "C++20",
+  "operations": {
+    "availability": {
+      "description": "c++ --version",
+      "steps": [
+        { "command": "c++", "args": ["--version"], "workingDirectory": "target", "timeoutMs": 30000 }
+      ]
+    },
+    "structural": {
+      "description": "C++20 syntax proof for the projected contract header",
+      "steps": [
+        {
+          "command": "c++",
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-fsyntax-only", "conformance/structural_compile_test.cpp"],
+          "workingDirectory": "target",
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    "execution": {
+      "description": "C++20 compile proof for the projected execution vector",
+      "steps": [
+        {
+          "command": "c++",
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "-c", "generated/execution/scenario_kernel_execution.generated.cpp", "-o", "build/scenario_kernel_execution.o"],
+          "workingDirectory": "target",
+          "ensureDirectories": ["build"],
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    "behavior": {
+      "description": "Compile and execute the C++ canonical execution-vector conformance fixture",
+      "steps": [
+        {
+          "command": "c++",
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "generated/execution/scenario_kernel_execution.generated.cpp", "conformance/execution_vector_test.cpp", "-o", "build/execution_vector_test"],
+          "workingDirectory": "target",
+          "ensureDirectories": ["build"],
+          "timeoutMs": 120000
+        },
+        {
+          "command": "./build/execution_vector_test",
+          "args": [],
+          "workingDirectory": "target",
+          "timeoutMs": 120000
+        }
+      ]
+    }
+  }
+}

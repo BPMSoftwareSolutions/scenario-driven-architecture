@@ -1,0 +1,75 @@
+{
+  "projectionType": "scenario-kernel-language-projection.v1",
+  "language": "cpp",
+  "implementationId": "scenario-kernel-cpp",
+  "description": "C++20 value-type projection with explicit optionality, fixed-width integers, ordered collections, and no reflection or managed-runtime assumptions.",
+  "typeStrategy": "aggregate-struct",
+  "memberNaming": "snake_case",
+  "arrayStrategy": "std::vector",
+  "openPayloadType": "std::any",
+  "defaultStrategy": "materialize-in-model",
+  "closedVocabularyStrategy": "scoped-enum",
+  "outputDirectory": "generated/include/sda",
+  "namespace": "sda::generated",
+  "reservedWordSuffix": "_",
+  "reservedWords": [
+    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register", "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq"
+  ],
+  "nativeTypePolicy": {
+    "primitiveTypes": {
+      "string": "std::string",
+      "boolean": "bool",
+      "integer": "std::int64_t",
+      "number": "double"
+    },
+    "arrayTypePattern": "std::vector<{item}>",
+    "nullableTypePattern": "std::optional<{value}>",
+    "referenceMemberNaming": "snake_case",
+    "nullLiteral": "std::nullopt",
+    "trueLiteral": "true",
+    "falseLiteral": "false"
+  },
+  "optionalFieldStrategy": "std::optional with std::nullopt; schema defaults remain concrete values",
+  "constNaming": "SCREAMING_SNAKE_CASE static constexpr members",
+  "nestedInlineObjectNaming": "parent type plus PascalCase property name",
+  "nullViaOneOf": "std::optional",
+  "referenceOrInlineStubFlattening": "typed reference-or-identifier aggregate with std::optional referenced value",
+  "nestedTypeOverrides": {
+    "gherkin-binding.schema.json#/$defs/step": "GherkinStep",
+    "capability.schema.json#/properties/scenarios/items": "ScenarioReference",
+    "promised-experience.schema.json#/properties/observableConditions/items": "PromisedExperienceObservableCondition"
+  },
+  "enumTypeOverrides": {
+    "scenario-transition.schema.json#/properties/semanticProgress": "SemanticProgress",
+    "scenario-execution.schema.json#/properties/disposition": "Disposition",
+    "capability.schema.json#/properties/mode/items": "CapabilityMode",
+    "interface-binding.schema.json#/properties/kind": "InterfaceKind",
+    "language-binding.schema.json#/properties/language": "Language",
+    "language-binding.schema.json#/properties/status": "BindingStatus"
+  },
+  "executionMechanics": {
+    "renderingMode": "generated-orchestrator",
+    "asyncType": "synchronous value-returning ports",
+    "resultType": "sda::generated::ScenarioExecution",
+    "cancellationMechanics": "typed sda::execution::CancellationError is never normalized into failure",
+    "admissionExceptionType": "sda::execution::ContractAdmissionError",
+    "ownershipPolicy": "value semantics with injected non-owning port references",
+    "kernelOutputDirectory": "generated/execution"
+  },
+  "objects": [
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/contractReference", "typeName": "ContractReference" },
+    { "schemaRef": "semantic-primitives.schema.json#/$defs/kernelSpecificationReference", "typeName": "KernelSpecificationReference" },
+    { "schemaRef": "user-story.schema.json", "typeName": "UserStory" },
+    { "schemaRef": "gherkin-binding.schema.json", "typeName": "GherkinBinding" },
+    { "schemaRef": "interface-binding.schema.json", "typeName": "InterfaceBinding" },
+    { "schemaRef": "scenario-input.schema.json", "typeName": "ScenarioInput" },
+    { "schemaRef": "scenario-event.schema.json", "typeName": "ScenarioEvent" },
+    { "schemaRef": "scenario-outcome.schema.json", "typeName": "ScenarioOutcome" },
+    { "schemaRef": "scenario.schema.json", "typeName": "Scenario" },
+    { "schemaRef": "scenario-transition.schema.json", "typeName": "ScenarioTransition" },
+    { "schemaRef": "scenario-execution.schema.json", "typeName": "ScenarioExecution" },
+    { "schemaRef": "promised-experience.schema.json", "typeName": "PromisedExperience" },
+    { "schemaRef": "capability.schema.json", "typeName": "Capability" },
+    { "schemaRef": "language-binding.schema.json", "typeName": "LanguageBinding" }
+  ]
+}

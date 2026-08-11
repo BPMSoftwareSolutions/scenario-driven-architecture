@@ -28,6 +28,6 @@ export function generateStructuralModel(
     profile.objects.map(({ schemaRef }) => schemaRef)
   );
   const targetGraph = new TargetProjectionGraphBuilder(canonical, profile).build();
-  const plan = structuralProjectionProvider(target).render(targetGraph, profile);
+  const plan = structuralProjectionProvider(target, repositoryRoot).render(targetGraph, profile);
   return { canonical, targetGraph, profile, plan };
 }

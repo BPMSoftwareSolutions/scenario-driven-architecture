@@ -7,7 +7,7 @@ import { NodeTargetToolchain } from "../../adapters/projection/node-target-toolc
 import { TransactionalProjectionMaterializer } from "../../adapters/projection/transactional-projection-materializer.js";
 import { generateExecutionVector } from "../execution-vector-projection/generate-execution-vector.js";
 import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
-import { projectionTargets, type ExecutionProjectionObservation } from "../../projection/proof/projection-observation.js";
+import { discoverProjectionTargets, type ExecutionProjectionObservation } from "../../projection/proof/projection-observation.js";
 import type { ToolchainResult } from "../../projection/toolchain/target-toolchain.js";
 
 export const EXECUTION_OBSERVATION_PATH = path.join("artifacts", "projection", "execution-vector-observations.json");
@@ -57,7 +57,7 @@ export function observeExecutionProjection(repositoryRoot: string, target: Proje
 
 export function recordExecutionProjectionObservations(repositoryRoot: string): Readonly<Record<ProjectionTarget, ExecutionProjectionObservation>> {
   const results = {} as Record<ProjectionTarget, ExecutionProjectionObservation>;
-  for (const target of projectionTargets) {
+  for (const target of discoverProjectionTargets(repositoryRoot)) {
     process.stdout.write(`\n--- observing execution projection: ${target} ---\n`);
     results[target] = observeExecutionProjection(repositoryRoot, target);
     process.stdout.write(`  [${target}] toolchain=${results[target].toolchainValidation.conforming} behavioral=${results[target].behavioralValidation.conforming}\n`);

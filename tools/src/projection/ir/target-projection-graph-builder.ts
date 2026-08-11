@@ -29,9 +29,10 @@ function screamingSnakeCase(value: string): string {
   return snakeCase(value).replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
 }
 
-function literal(target: ProjectionTarget, value: string | number | boolean): string {
+function literal(target: ProjectionTarget, profile: StructuralProjectionProfile, value: string | number | boolean): string {
   if (typeof value === "string") return JSON.stringify(value);
   if (typeof value === "boolean") {
+    if (profile.nativeTypePolicy) return value ? profile.nativeTypePolicy.trueLiteral : profile.nativeTypePolicy.falseLiteral;
     if (target === "python") return value ? "True" : "False";
     return value ? "true" : "false";
   }
@@ -40,6 +41,7 @@ function literal(target: ProjectionTarget, value: string | number | boolean): st
 
 function primitiveType(target: ProjectionTarget, primitive: CanonicalTypeNode & { readonly kind: "primitive" }, profile: StructuralProjectionProfile): string {
   if (primitive.primitive === "unknown") return profile.openPayloadType;
+  if (profile.nativeTypePolicy) return profile.nativeTypePolicy.primitiveTypes[primitive.primitive];
   if (target === "csharp") {
     return { string: "string", boolean: "bool", integer: "long", number: "double" }[primitive.primitive];
   }
@@ -55,7 +57,8 @@ function primitiveType(target: ProjectionTarget, primitive: CanonicalTypeNode & 
   return { string: "string", boolean: "bool", integer: "int64", number: "float64" }[primitive.primitive];
 }
 
-function arrayType(target: ProjectionTarget, itemType: string): string {
+function arrayType(target: ProjectionTarget, profile: StructuralProjectionProfile, itemType: string): string {
+  if (profile.nativeTypePolicy) return profile.nativeTypePolicy.arrayTypePattern.replace("{item}", itemType);
   if (target === "csharp") return `IReadOnlyList<${itemType}>`;
   if (target === "node") return `${itemType}[]`;
   if (target === "python") return `tuple[${itemType}, ...]`;
@@ -63,7 +66,13 @@ function arrayType(target: ProjectionTarget, itemType: string): string {
   return `[]${itemType}`;
 }
 
-function nullableType(target: ProjectionTarget, valueType: string): string {
+function nullableType(target: ProjectionTarget, profile: StructuralProjectionProfile, valueType: string): string {
+  if (profile.nativeTypePolicy) {
+    const prefix = profile.nativeTypePolicy.nullableTypePattern.split("{value}")[0] ?? "";
+    return prefix && valueType.startsWith(prefix)
+      ? valueType
+      : profile.nativeTypePolicy.nullableTypePattern.replace("{value}", valueType);
+  }
   if (target === "csharp") return valueType.endsWith("?") ? valueType : `${valueType}?`;
   if (target === "node") return valueType.includes("| null") ? valueType : `${valueType} | null`;
   if (target === "python") return valueType.endsWith(" | None") ? valueType : `${valueType} | None`;
@@ -72,7 +81,17 @@ function nullableType(target: ProjectionTarget, valueType: string): string {
 }
 
 function memberName(target: ProjectionTarget, profile: StructuralProjectionProfile, value: string): string {
-  const converted = target === "csharp" ? pascalCase(value) : target === "python" ? snakeCase(value) : value;
+  const converted = profile.nativeTypePolicy
+    ? profile.memberNaming === "pascal-case"
+      ? pascalCase(value)
+      : profile.memberNaming === "snake_case"
+        ? snakeCase(value)
+        : value
+    : target === "csharp"
+      ? pascalCase(value)
+      : target === "python"
+        ? snakeCase(value)
+        : value;
   return profile.reservedWords?.includes(converted) ? `${converted}${profile.reservedWordSuffix ?? "_"}` : converted;
 }
 
@@ -139,11 +158,11 @@ export class TargetProjectionGraphBuilder {
     if (node.kind === "primitive") return { type: primitiveType(target, node, this.profile), dependencies: [] };
     if (node.kind === "array") {
       const item = this.mapNode(node.item, parentTypeName);
-      return { type: arrayType(target, item.type), dependencies: item.dependencies };
+      return { type: arrayType(target, this.profile, item.type), dependencies: item.dependencies };
     }
     if (node.kind === "nullable") {
       const mapped = this.mapNode(node.value, parentTypeName);
-      return { type: nullableType(target, mapped.type), dependencies: mapped.dependencies };
+      return { type: nullableType(target, this.profile, mapped.type), dependencies: mapped.dependencies };
     }
     if (node.kind === "reference") return this.mapReference(node.targetPointer, node.sourcePointer, parentTypeName);
     if (node.kind === "reference-or-inline-stub") {
@@ -185,13 +204,16 @@ export class TargetProjectionGraphBuilder {
     const typeName = this.profile.nestedTypeOverrides?.[sourcePointer] ?? `${parentTypeName}${referenced.type}`;
     if (!this.targetDefinitions.has(typeName)) {
       const target = this.profile.language;
-      const referencedName = target === "csharp"
+      const referenceNaming = this.profile.nativeTypePolicy?.referenceMemberNaming;
+      const referencedName = referenceNaming === "pascal-case" || target === "csharp"
         ? referenced.type
-        : target === "python"
+        : referenceNaming === "snake_case" || target === "python"
           ? snakeCase(referenced.type)
-          : referenced.type.charAt(0).toLowerCase() + referenced.type.slice(1);
-      const optionalReferenced = target === "csharp" || target === "python"
-        ? nullableType(target, referenced.type)
+          : referenceNaming === "preserve"
+            ? referenced.type
+            : referenced.type.charAt(0).toLowerCase() + referenced.type.slice(1);
+      const optionalReferenced = this.profile.nativeTypePolicy || target === "csharp" || target === "python"
+        ? nullableType(target, this.profile, referenced.type)
         : referenced.type;
       const identifier: TargetFieldDefinition = {
           name: memberName(target, this.profile, identifierField),
@@ -207,7 +229,7 @@ export class TargetProjectionGraphBuilder {
           dependencies: referenced.dependencies,
           sourcePointer
         };
-      const defaultLiteral = target === "csharp" ? "null" : target === "python" ? "None" : undefined;
+      const defaultLiteral = this.profile.nativeTypePolicy?.nullLiteral ?? (target === "csharp" ? "null" : target === "python" ? "None" : undefined);
       const referencedField: TargetFieldDefinition = defaultLiteral === undefined
         ? referencedBase
         : { ...referencedBase, defaultLiteral };
@@ -249,20 +271,41 @@ export class TargetProjectionGraphBuilder {
       };
     }
 
-    if (target === "csharp") {
+    if (this.profile.nativeTypePolicy) {
       if (this.profile.defaultStrategy === "materialize-in-model" && property.defaultValue !== undefined) {
         return {
           name,
           type: mapped.type,
           optional: true,
-          defaultLiteral: literal(target, property.defaultValue),
+          defaultLiteral: literal(target, this.profile, property.defaultValue),
           dependencies: mapped.dependencies,
           sourcePointer: property.sourcePointer
         };
       }
       return {
         name,
-        type: nullableType(target, mapped.type),
+        type: nullableType(target, this.profile, mapped.type),
+        optional: true,
+        defaultLiteral: this.profile.nativeTypePolicy.nullLiteral,
+        dependencies: mapped.dependencies,
+        sourcePointer: property.sourcePointer
+      };
+    }
+
+    if (target === "csharp") {
+      if (this.profile.defaultStrategy === "materialize-in-model" && property.defaultValue !== undefined) {
+        return {
+          name,
+          type: mapped.type,
+          optional: true,
+          defaultLiteral: literal(target, this.profile, property.defaultValue),
+          dependencies: mapped.dependencies,
+          sourcePointer: property.sourcePointer
+        };
+      }
+      return {
+        name,
+        type: nullableType(target, this.profile, mapped.type),
         optional: true,
         defaultLiteral: "null",
         dependencies: mapped.dependencies,
@@ -272,7 +315,7 @@ export class TargetProjectionGraphBuilder {
     if (target === "python") {
       return {
         name,
-        type: nullableType(target, mapped.type),
+        type: nullableType(target, this.profile, mapped.type),
         optional: true,
         defaultLiteral: "None",
         dependencies: mapped.dependencies,

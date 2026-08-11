@@ -8,7 +8,6 @@ from typing import Literal
 
 from dataclasses import dataclass
 from .binding_status import BindingStatus
-from .language import Language
 from .language_binding_project_references import LanguageBindingProjectReferences
 
 BINDING_TYPE: Literal["scenario-kernel-language-binding.v1"] = "scenario-kernel-language-binding.v1"
@@ -17,7 +16,7 @@ BINDING_TYPE: Literal["scenario-kernel-language-binding.v1"] = "scenario-kernel-
 @dataclass(frozen=True)
 class LanguageBinding:
     kernel_specification: str
-    language: Language
+    language: str
     implementation_id: str
     implements: tuple[str, ...]
     conformance_corpus: str

@@ -9,10 +9,11 @@ import { generateStructuralModel } from "../structural-model-projection/generate
 import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
 import { projectedShapeObserver } from "../../projection/proof/projected-shape-observer-registry.js";
 import {
-  projectionTargets,
+  discoverProjectionTargets,
   type StructuralProjectionObservation
 } from "../../projection/proof/projection-observation.js";
 import type { ToolchainResult } from "../../projection/toolchain/target-toolchain.js";
+import { NodeLanguageTargetRegistry } from "../../adapters/projection/node-language-target-registry.js";
 
 export const STRUCTURAL_OBSERVATION_PATH = path.join("artifacts", "projection", "projection-observations.json");
 
@@ -30,7 +31,7 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
   const clock = new SystemClock();
   const repository = new NodeProjectionRepository(repositoryRoot, clock);
   const build = generateStructuralModel(repositoryRoot, target);
-  const evidence = projectedShapeObserver(target).observe(repository.loadAdmittedSource(target).value, build.plan);
+  const evidence = projectedShapeObserver(target, repositoryRoot).observe(repository.loadAdmittedSource(target).value, build.plan);
   const mismatched = evidence.results
     .filter((item) => item.status === "MISMATCH")
     .map((item) => ({ typeName: item.typeName, detail: item.detail ?? "" }));
@@ -59,12 +60,13 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
   }
   const shapeConforming = mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
   const conforming = available && toolchainValidation.conforming && shapeConforming;
+  const registration = new NodeLanguageTargetRegistry(repositoryRoot).registration(target);
   return Object.freeze({
     projectionConformanceType: "scenario-kernel-projection-conformance.v1",
     language: target,
     implementationId: build.profile.implementationId,
     observedAt: clock.now(),
-    profilePath: path.join("languages", target, "projection", `scenario-kernel-${target}.projection.json`),
+    profilePath: path.join("languages", target, registration.projectionProfileRef),
     disposition: !available ? "NOT_OBSERVABLE" : conforming ? "SATISFIED" : "NOT_SATISFIED",
     generation: { typesGenerated: build.targetGraph.definitions.length, outputDirectory: path.join("languages", target, build.plan.outputDirectory) },
     toolchainValidation,
@@ -81,7 +83,7 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
 
 export function recordStructuralProjectionObservations(repositoryRoot: string): Readonly<Record<ProjectionTarget, StructuralProjectionObservation>> {
   const results = {} as Record<ProjectionTarget, StructuralProjectionObservation>;
-  for (const target of projectionTargets) {
+  for (const target of discoverProjectionTargets(repositoryRoot)) {
     process.stdout.write(`\n--- observing structural projection: ${target} ---\n`);
     results[target] = observeStructuralProjection(repositoryRoot, target);
     process.stdout.write(`  [${target}] structural=${results[target].structuralComparison.matched}/${results[target].structuralComparison.totalTypes} toolchain=${results[target].toolchainValidation.conforming}\n`);

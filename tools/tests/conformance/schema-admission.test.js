@@ -39,3 +39,26 @@ test("every language binding is schema-admitted", () => {
     assert.equal(result.valid, true, `${bindingPath}: ${JSON.stringify(result.errors)}`);
   }
 });
+
+test("every language target registration and toolchain profile is schema-admitted", () => {
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  const registrations = fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      target: entry.name,
+      registrationPath: path.join(languagesRoot, entry.name, "projection", "language-target-registration.json")
+    }))
+    .filter(({ registrationPath }) => fs.existsSync(registrationPath));
+  assert.ok(registrations.length > 0);
+  for (const { target, registrationPath } of registrations) {
+    const registration = JSON.parse(fs.readFileSync(registrationPath, "utf8"));
+    const registrationResult = admission.validate(registration, "language-target-registration.schema.json");
+    assert.equal(registrationResult.valid, true, `${registrationPath}: ${JSON.stringify(registrationResult.errors)}`);
+    assert.equal(registration.targetId, target);
+    const toolchainPath = path.join(languagesRoot, target, registration.toolchainProfileRef);
+    const toolchain = JSON.parse(fs.readFileSync(toolchainPath, "utf8"));
+    const toolchainResult = admission.validate(toolchain, "target-toolchain-profile.schema.json");
+    assert.equal(toolchainResult.valid, true, `${toolchainPath}: ${JSON.stringify(toolchainResult.errors)}`);
+  }
+  assert.ok(registrations.some(({ target }) => target === "cpp"));
+});

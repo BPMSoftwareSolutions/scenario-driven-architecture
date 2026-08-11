@@ -1,7 +1,13 @@
 import type { ProjectionTarget } from "../model/projection-profile.js";
 import type { ToolchainResult } from "../toolchain/target-toolchain.js";
+import { NodeLanguageTargetRegistry } from "../../adapters/projection/node-language-target-registry.js";
 
-export const projectionTargets: readonly ProjectionTarget[] = Object.freeze(["csharp", "go", "java", "node", "python"]);
+export function discoverProjectionTargets(repositoryRoot: string): readonly ProjectionTarget[] {
+  return new NodeLanguageTargetRegistry(repositoryRoot).targets();
+}
+
+/** Compatibility surface for repository-local commands; the values are registry-derived. */
+export const projectionTargets: readonly ProjectionTarget[] = discoverProjectionTargets(process.cwd());
 export type ProjectionDisposition = "SATISFIED" | "NOT_SATISFIED" | "NOT_OBSERVABLE";
 
 export interface StructuralProjectionObservation {

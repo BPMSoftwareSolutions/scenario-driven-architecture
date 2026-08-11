@@ -99,7 +99,9 @@ export class TargetExecutionGraphBuilder {
     return Object.freeze({
       graphType: "target-execution-graph.v1",
       target: profile.language,
-      renderingMode: profile.language === "go" ? "admitted-kernel-delegation" : "generated-orchestrator",
+      renderingMode: mechanics.renderingMode === "admitted-kernel-delegation"
+        ? "admitted-kernel-delegation"
+        : "generated-orchestrator",
       asyncMechanics,
       cancellationMechanics,
       steps: canonical.steps.map((step) => Object.freeze({ ...step })),

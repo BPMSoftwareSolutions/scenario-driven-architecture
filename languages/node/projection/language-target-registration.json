@@ -1,0 +1,40 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "node",
+  "displayName": "Node.js",
+  "status": "IMPLEMENTING",
+  "bindingRef": "binding/scenario-kernel-node.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-node.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": { "directory": "src/contracts", "extensions": [".ts"], "excludedFiles": ["index.ts"] },
+  "promotion": {
+    "structuralOutputDirectory": "src/contracts",
+    "structuralProfileOverrides": { "outputDirectory": "src/contracts" },
+    "preserveExistingStructuralFiles": true,
+    "managedExtensions": [".ts"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-node-structural-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/node/structural-projection-provider.ts",
+      "implementationDigest": "sha256:a7b82f40f4ed5d26b99a6a256b74426b619feb6d795451f52340f349d6a3d3ad"
+    },
+    "executionRenderer": {
+      "providerId": "sda-node-execution-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/node/execution-projection-provider.ts",
+      "implementationDigest": "sha256:d3e715aebca5eb9a588619b565d0cf56828b395f2f53ecad993dfef9be5aad87"
+    },
+    "shapeObserver": {
+      "providerId": "sda-node-shape-observer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/proof/node-projected-shape-observer.ts",
+      "implementationDigest": "sha256:8c6c188fc35eb57f96a7c490628d7eb9b7e5ac2699a36b056f086556f7dae601"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1"
+  }
+}

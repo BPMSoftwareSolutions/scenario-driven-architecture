@@ -1,0 +1,6 @@
+{
+  "profileType": "target-toolchain-profile.v1",
+  "targetId": "node",
+  "driver": "legacy-built-in",
+  "operations": {}
+}

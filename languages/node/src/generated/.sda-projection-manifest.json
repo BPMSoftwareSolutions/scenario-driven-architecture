@@ -249,13 +249,6 @@
       ]
     },
     {
-      "relativePath": "language.ts",
-      "digest": "sha256:8b8b83002f81a2dec6f23b5d86554741c8e57e6468c3dcd47bb772182405d37d",
-      "sourcePointers": [
-        "language-binding.schema.json#/properties/language"
-      ]
-    },
-    {
       "relativePath": "binding-status.ts",
       "digest": "sha256:d0d1488cb2160e8089d76283ecc5ad267a5a77693f34b6f31f67af22ca4ee416",
       "sourcePointers": [
@@ -277,7 +270,7 @@
     },
     {
       "relativePath": "language-binding.ts",
-      "digest": "sha256:8ca4c2de5dd0c0fd60096e86868e51d25e36b57680a79b2cd2c1c4831def3ec6",
+      "digest": "sha256:eab03af242161fb7cd5b509a335d26fe8ee97c7cabd3511cb81e63786edb4008",
       "sourcePointers": [
         "language-binding.schema.json#",
         "language-binding.schema.json#/properties/kernelSpecification",
@@ -296,7 +289,7 @@
     },
     {
       "relativePath": "index.ts",
-      "digest": "sha256:e876d39067a9ecaa4180578a47a6c935f509e7716e85412b5c1df4f218773252",
+      "digest": "sha256:84fb805a7b3bfe03b0139fed0ccced87090492e2bef12bc91e869288116a8c8a",
       "sourcePointers": [
         "semantic-primitives.schema.json#/$defs/contractReference",
         "semantic-primitives.schema.json#/$defs/kernelSpecificationReference",
@@ -322,7 +315,6 @@
         "capability.schema.json#/properties/mode/items",
         "capability.schema.json#/properties/background",
         "capability.schema.json#",
-        "language-binding.schema.json#/properties/language",
         "language-binding.schema.json#/properties/status",
         "language-binding.schema.json#/properties/projectReferences",
         "language-binding.schema.json#"

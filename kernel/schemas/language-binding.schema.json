@@ -23,7 +23,8 @@
     },
     "language": {
       "type": "string",
-      "enum": ["csharp", "node", "python", "java", "go"]
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Open target identity. Admission is resolved through language-target-registration.v1 rather than a closed schema enum."
     },
     "implementationId": {
       "type": "string",

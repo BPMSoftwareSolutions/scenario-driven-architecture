@@ -111,7 +111,9 @@ test("language mechanic profile resolution separates kernel admission from consu
     availableCapabilityIds: new Set(catalog.capabilities.map((capability) => capability.capabilityId))
   });
   assert.deepEqual(result.languages.map(({ language, required, resolved, disposition }) => ({ language, required, resolved, disposition })),
-    ACTIVE_LANGUAGES.map((language) => ({ language, required: 13, resolved: 13, disposition: "COMPLETE" })));
+    bindings().map(({ language }) => ACTIVE_LANGUAGES.includes(language)
+      ? { language, required: 13, resolved: 13, disposition: "COMPLETE" }
+      : { language, required: 0, resolved: 0, disposition: "NOT_APPLICABLE" }));
 });
 
 test("consumer readiness rejects proof when inputs change", () => {

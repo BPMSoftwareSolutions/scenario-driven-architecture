@@ -1,0 +1,39 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "go",
+  "displayName": "Go",
+  "status": "IMPLEMENTING",
+  "bindingRef": "binding/scenario-kernel-go.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-go.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": { "directory": "generated", "extensions": [".generated.go"] },
+  "promotion": {
+    "structuralOutputDirectory": "generated",
+    "preserveExistingStructuralFiles": false,
+    "managedExtensions": [".go"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-go-structural-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/go/structural-projection-provider.ts",
+      "implementationDigest": "sha256:5064b057c00bbd1d18b16b2abd4392c3478bb04b7308e16e0937b4e8e13e8e05"
+    },
+    "executionRenderer": {
+      "providerId": "sda-go-execution-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/go/execution-projection-provider.ts",
+      "implementationDigest": "sha256:8dc6907bfde5c28230520a8d674d81578e9b4e8650be6d42ca713f5d139fd9e1"
+    },
+    "shapeObserver": {
+      "providerId": "sda-go-shape-observer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/proof/go-projected-shape-observer.ts",
+      "implementationDigest": "sha256:25dac39fa398fc12a814cff875df01a5417749879f85aa7db9bb3b0bb89d1f35"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1"
+  }
+}

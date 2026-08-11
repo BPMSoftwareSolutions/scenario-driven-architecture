@@ -1,12 +1,12 @@
 {
   "conformanceType": "workspace-governance-result.v1",
-  "generatedAt": "2026-08-10T14:54:34.164Z",
+  "generatedAt": "2026-08-11T17:37:43.530Z",
   "workspacePlacement": {
     "violations": [],
     "conforming": true
   },
   "kernelSpecification": {
-    "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+    "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
     "found": true,
     "valid": true,
     "errors": []

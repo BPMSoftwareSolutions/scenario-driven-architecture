@@ -35,6 +35,36 @@ test("canonical type IR is target-neutral and rejects unresolved references befo
   assert.throws(() => new JsonSchemaTypeGraphBuilder(() => { throw new Error("unresolved reference"); }).build(["missing.schema.json"]), /unresolved reference/);
 });
 
+test("target discovery is registration-driven and admits a synthetic target without shared dispatch edits", async () => {
+  const { NodeLanguageTargetRegistry } = await dist("adapters", "projection", "node-language-target-registry.js");
+  const registered = new NodeLanguageTargetRegistry(REPO_ROOT).targets();
+  assert.ok(registered.includes("cpp"));
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-language-target-registry-"));
+  const projectionRoot = path.join(temporaryRoot, "languages", "synthetic", "projection");
+  fs.mkdirSync(projectionRoot, { recursive: true });
+  const provider = {
+    providerId: "synthetic-provider.v1",
+    transport: "process-json-v1",
+    implementationRef: "languages/synthetic/provider.mjs",
+    implementationDigest: `sha256:${"0".repeat(64)}`
+  };
+  fs.writeFileSync(path.join(projectionRoot, "language-target-registration.json"), `${JSON.stringify({
+    registrationType: "language-target-registration.v1",
+    targetId: "synthetic",
+    displayName: "Synthetic",
+    status: "DECLARED",
+    bindingRef: "binding/synthetic.json",
+    projectionProfileRef: "projection/synthetic.json",
+    toolchainProfileRef: "projection/toolchain.json",
+    admittedStructuralSource: { directory: "generated", extensions: [".synthetic"] },
+    promotion: { structuralOutputDirectory: "generated", preserveExistingStructuralFiles: false, managedExtensions: [".synthetic"] },
+    providers: { structuralRenderer: provider, executionRenderer: provider, shapeObserver: provider },
+    supportedContracts: { structuralProjection: "scenario-kernel-language-projection.v1" }
+  }, null, 2)}\n`, "utf8");
+  assert.deepEqual(new NodeLanguageTargetRegistry(temporaryRoot).targets(), ["synthetic"]);
+  fs.rmSync(temporaryRoot, { recursive: true, force: true });
+});
+
 test("transaction rollback preserves admitted bytes after an injected publication failure", async () => {
   const { TransactionalProjectionMaterializer } = await dist("adapters", "projection", "transactional-projection-materializer.js");
   const { sha256 } = await dist("primitives", "sha256.js");

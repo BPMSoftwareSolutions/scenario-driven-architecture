@@ -249,13 +249,6 @@
       ]
     },
     {
-      "relativePath": "language.generated.go",
-      "digest": "sha256:9a5b9778d17c32c4290abf5b8cf27fea10c0fc6befee7bfb2afd55cdea9c120e",
-      "sourcePointers": [
-        "language-binding.schema.json#/properties/language"
-      ]
-    },
-    {
       "relativePath": "binding_status.generated.go",
       "digest": "sha256:8109d823f504051a267d1ad4f76f83a0f197f990c7b354e74ef06152a0c3af9b",
       "sourcePointers": [
@@ -277,7 +270,7 @@
     },
     {
       "relativePath": "language_binding.generated.go",
-      "digest": "sha256:6e9210dd2daa3ad0c755981c6991a0ff969e8b9651a24eb997ab0b4994980323",
+      "digest": "sha256:630f11c0371c7f833c5ac26f6d598213baeb8d1a732beab0676c6ab8c8107929",
       "sourcePointers": [
         "language-binding.schema.json#",
         "language-binding.schema.json#/properties/kernelSpecification",

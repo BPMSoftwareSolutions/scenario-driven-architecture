@@ -6,7 +6,7 @@ const BINDING_TYPE = "scenario-kernel-language-binding.v1"
 // LanguageBinding is projected from kernel/schemas/language-binding.schema.json.
 type LanguageBinding struct {
 	KernelSpecification   string                           `json:"kernelSpecification,omitempty"`
-	Language              Language                         `json:"language,omitempty"`
+	Language              string                           `json:"language,omitempty"`
 	ImplementationId      string                           `json:"implementationId,omitempty"`
 	Implements            []string                         `json:"implements,omitempty"`
 	ConformanceCorpus     string                           `json:"conformanceCorpus,omitempty"`

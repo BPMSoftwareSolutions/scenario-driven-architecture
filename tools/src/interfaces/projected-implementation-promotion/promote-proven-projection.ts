@@ -10,6 +10,7 @@ import type { ProjectionTarget } from "../../projection/model/projection-profile
 import { generateExecutionVector } from "../execution-vector-projection/generate-execution-vector.js";
 import { evaluateExecutionProjection, evaluateStructuralProjection } from "../projection/evaluate-observation.js";
 import { generateStructuralModel } from "../structural-model-projection/generate-structural-model.js";
+import { NodeLanguageTargetRegistry } from "../../adapters/projection/node-language-target-registry.js";
 
 export interface ProvenProjectionPromotionResult {
   readonly evidence: PromotionEvidence;
@@ -27,21 +28,17 @@ export async function promoteProvenProjection(options: {
   if (!evaluation.observed || !evaluation.conforming) {
     throw new Error(`Cannot promote ${options.target} ${options.plane} projection without current conforming evidence.`);
   }
-  const structuralPromotionOverrides = {
-    csharp: { outputDirectory: "src/ScenarioKernel.Contracts", namespace: "ScenarioKernel.Contracts" },
-    go: {},
-    java: {},
-    node: { outputDirectory: "src/contracts" },
-    python: { outputDirectory: "src/scenario_kernel/contracts" }
-  } as const;
+  const registration = new NodeLanguageTargetRegistry(options.repositoryRoot).registration(options.target);
+  const structuralPromotionOverrides = registration.promotion.structuralProfileOverrides ?? {
+    outputDirectory: registration.promotion.structuralOutputDirectory
+  };
   const plan = options.plane === "structural"
-    ? generateStructuralModel(options.repositoryRoot, options.target, structuralPromotionOverrides[options.target]).plan
+    ? generateStructuralModel(options.repositoryRoot, options.target, structuralPromotionOverrides).plan
     : generateExecutionVector(options.repositoryRoot, options.target).plan;
-  const managedExtensions = { csharp: [".cs"], go: [".go"], java: [".java"], node: [".ts"], python: [".py"] } as const;
-  const preserveExistingFiles = options.plane === "structural" && ["csharp", "node", "python"].includes(options.target);
+  const preserveExistingFiles = options.plane === "structural" && registration.promotion.preserveExistingStructuralFiles;
   const transaction = new TransactionalProjectionMaterializer(options.repositoryRoot).stage(plan, {
     preserveExistingFiles,
-    managedFileExtensions: managedExtensions[options.target]
+    managedFileExtensions: registration.promotion.managedExtensions
   });
   try {
     transaction.activate();

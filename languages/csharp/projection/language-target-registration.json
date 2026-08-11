@@ -1,0 +1,43 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "csharp",
+  "displayName": "C#",
+  "status": "IMPLEMENTING",
+  "bindingRef": "binding/scenario-kernel-csharp.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-csharp.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": {
+    "directory": "src/ScenarioKernel.Contracts",
+    "extensions": [".cs"]
+  },
+  "promotion": {
+    "structuralOutputDirectory": "src/ScenarioKernel.Contracts",
+    "structuralProfileOverrides": { "outputDirectory": "src/ScenarioKernel.Contracts", "namespace": "ScenarioKernel.Contracts" },
+    "preserveExistingStructuralFiles": true,
+    "managedExtensions": [".cs"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-csharp-structural-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/csharp/structural-projection-provider.ts",
+      "implementationDigest": "sha256:0a66bc43659e781270d6e3579208a892a24adabce234cee4cb010b0c9a7ab568"
+    },
+    "executionRenderer": {
+      "providerId": "sda-csharp-execution-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/csharp/execution-projection-provider.ts",
+      "implementationDigest": "sha256:2c56364db6108a3f2f2b8b25b20064ff88508f06fd297fc95cbe646fb55bb274"
+    },
+    "shapeObserver": {
+      "providerId": "sda-csharp-shape-observer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/proof/csharp-projected-shape-observer.ts",
+      "implementationDigest": "sha256:fdfbbead051c4a3e2a4efe75ea6e1280a1f39093a0f1ac72a281240f540927db"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1"
+  }
+}

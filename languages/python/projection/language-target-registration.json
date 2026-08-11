@@ -1,0 +1,40 @@
+{
+  "registrationType": "language-target-registration.v1",
+  "targetId": "python",
+  "displayName": "Python",
+  "status": "IMPLEMENTING",
+  "bindingRef": "binding/scenario-kernel-python.binding.json",
+  "projectionProfileRef": "projection/scenario-kernel-python.projection.json",
+  "toolchainProfileRef": "projection/target-toolchain-profile.json",
+  "admittedStructuralSource": { "directory": "src/scenario_kernel/contracts", "extensions": [".py"], "excludedFiles": ["__init__.py"] },
+  "promotion": {
+    "structuralOutputDirectory": "src/scenario_kernel/contracts",
+    "structuralProfileOverrides": { "outputDirectory": "src/scenario_kernel/contracts" },
+    "preserveExistingStructuralFiles": true,
+    "managedExtensions": [".py"]
+  },
+  "providers": {
+    "structuralRenderer": {
+      "providerId": "sda-python-structural-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/python/structural-projection-provider.ts",
+      "implementationDigest": "sha256:9d0265c862b8f226a769acedd3f64c7bfd34e064827b4d869aa909cd3992c982"
+    },
+    "executionRenderer": {
+      "providerId": "sda-python-execution-renderer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/providers/python/execution-projection-provider.ts",
+      "implementationDigest": "sha256:b23ceb60e6ffc66b92eccdaaa4d4759650dbdeb76ac6b9b5b1b582750d7fed15"
+    },
+    "shapeObserver": {
+      "providerId": "sda-python-shape-observer.v1",
+      "transport": "builtin",
+      "implementationRef": "tools/src/projection/proof/python-projected-shape-observer.ts",
+      "implementationDigest": "sha256:be58c90c17f99d32533a0f433ef180dc86e4026252675edca04187496fb41b12"
+    }
+  },
+  "supportedContracts": {
+    "structuralProjection": "scenario-kernel-language-projection.v1",
+    "executionVector": "scenario-kernel-execution-vector.v1"
+  }
+}

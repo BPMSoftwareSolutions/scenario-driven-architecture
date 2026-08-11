@@ -249,13 +249,6 @@
       ]
     },
     {
-      "relativePath": "language.py",
-      "digest": "sha256:7d46c8aee69b32ebc8215863d2ddea6ea87747f39efa722690592b9e91356e2c",
-      "sourcePointers": [
-        "language-binding.schema.json#/properties/language"
-      ]
-    },
-    {
       "relativePath": "binding_status.py",
       "digest": "sha256:86b740acda0bb8f2166f71c858cfe83ca23774dd90cca27198054395ea8bfeab",
       "sourcePointers": [
@@ -277,7 +270,7 @@
     },
     {
       "relativePath": "language_binding.py",
-      "digest": "sha256:1d270fd8931cd66a215684e3256e2cce5d6371dab2cdeaa15b5fee096de0471b",
+      "digest": "sha256:60d11a95dffa72944dda06fa6b3d63a8d179db78d831194486d717e81f57768f",
       "sourcePointers": [
         "language-binding.schema.json#",
         "language-binding.schema.json#/properties/kernelSpecification",
@@ -296,7 +289,7 @@
     },
     {
       "relativePath": "__init__.py",
-      "digest": "sha256:f3d46301d31bd6ebf867417533f4542b074d75c2822ef5f8467219fc3dd4150f",
+      "digest": "sha256:1a6f945c4bd3f1879d74e1a8fea6982c2aed2e4da56df937bb9c93611de073d2",
       "sourcePointers": [
         "semantic-primitives.schema.json#/$defs/contractReference",
         "semantic-primitives.schema.json#/$defs/kernelSpecificationReference",
@@ -322,7 +315,6 @@
         "capability.schema.json#/properties/mode/items",
         "capability.schema.json#/properties/background",
         "capability.schema.json#",
-        "language-binding.schema.json#/properties/language",
         "language-binding.schema.json#/properties/status",
         "language-binding.schema.json#/properties/projectReferences",
         "language-binding.schema.json#"

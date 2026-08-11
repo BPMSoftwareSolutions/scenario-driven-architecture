@@ -20,7 +20,7 @@
     },
     "language": {
       "type": "string",
-      "enum": ["csharp", "node", "python", "java", "go"]
+      "pattern": "^[a-z][a-z0-9-]*$"
     },
     "observedAt": {
       "type": "string",

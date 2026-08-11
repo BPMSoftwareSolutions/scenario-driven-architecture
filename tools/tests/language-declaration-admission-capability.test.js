@@ -1,5 +1,6 @@
 "use strict";
 
+const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const test = require("node:test");
@@ -27,7 +28,18 @@ function fact(sourceRef, value) {
 
 test("every active repository language declaration is admitted by the TypeScript scenario", async () => {
   const { runLanguageDeclarationAdmission } = await modules();
-  for (const language of ["csharp", "go", "java", "node", "python"]) {
+  const languageRoot = path.join(REPO_ROOT, "languages");
+  const activeLanguages = fs.readdirSync(languageRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      language: entry.name,
+      bindingPath: path.join(languageRoot, entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`)
+    }))
+    .filter(({ bindingPath }) => fs.existsSync(bindingPath))
+    .filter(({ bindingPath }) => JSON.parse(fs.readFileSync(bindingPath, "utf8")).status === "IMPLEMENTING")
+    .map(({ language }) => language)
+    .sort();
+  for (const language of activeLanguages) {
     const result = await runLanguageDeclarationAdmission({
       repositoryRoot: REPO_ROOT,
       language,

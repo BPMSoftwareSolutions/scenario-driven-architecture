@@ -1,0 +1,28 @@
+{
+  "bindingType": "scenario-kernel-language-binding.v1",
+  "kernelSpecification": "scenario-kernel.v1",
+  "language": "cpp",
+  "implementationId": "scenario-kernel-cpp",
+  "name": "C++ Scenario Kernel Implementation",
+  "status": "DECLARED",
+  "implementationVersion": "0.1.0",
+  "implements": [
+    "capability.v1",
+    "scenario.v1",
+    "scenario-input.v1",
+    "scenario-event.v1",
+    "scenario-outcome.v1",
+    "scenario-transition.v1",
+    "scenario-execution.v1"
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1",
+  "projectReferences": {
+    "contracts": "generated/include/sda",
+    "kernel": "generated/execution",
+    "execution": "generated/execution",
+    "adapters": "platform",
+    "generated": "generated",
+    "conformanceTests": "conformance"
+  },
+  "created": "2026-08-11"
+}

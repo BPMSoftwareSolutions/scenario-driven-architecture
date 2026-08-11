@@ -22,7 +22,6 @@ export * from "./scenario-reference.js";
 export * from "./capability-mode.js";
 export * from "./capability-background.js";
 export * from "./capability.js";
-export * from "./language.js";
 export * from "./binding-status.js";
 export * from "./language-binding-project-references.js";
 export * from "./language-binding.js";

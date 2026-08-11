@@ -27,6 +27,7 @@
     "language-binding.schema.json#/properties/status": "BindingStatus"
   },
   "executionMechanics": {
+    "renderingMode": "admitted-kernel-delegation",
     "asyncType": "synchronous port call with context.Context",
     "resultType": "(generated.ScenarioExecution, error)",
     "cancellationMechanics": "context cancellation is checked at every vector boundary and propagated unchanged",

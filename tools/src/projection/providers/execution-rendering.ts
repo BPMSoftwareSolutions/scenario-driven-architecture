@@ -24,6 +24,7 @@ export function renderExecutionProjection(
     throw new Error(`Execution provider '${target}' cannot embody an unadmitted execution semantic change.`);
   }
   const template = executionTemplates[target];
+  if (!template) throw new Error(`Execution provider '${target}' has no admitted built-in template.`);
   const declaredOutput = profile.executionMechanics?.kernelOutputDirectory;
   if (declaredOutput !== template.outputDirectory) throw new Error(`Execution output policy drift for '${target}'.`);
   const sourcePointers = graph.steps.map((step) => step.sourcePointer);

@@ -94,19 +94,31 @@ const CONSUMER_PLATFORM_OBSERVER_PATH = path.join(
   REPO_ROOT, "artifacts", "tools", "dist", "interfaces", "consumer-projection", "observe-platform.js"
 );
 
+function registeredTargetIds() {
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  return fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(languagesRoot, entry.name, "projection", "language-target-registration.json"))
+    .filter((registrationPath) => fs.existsSync(registrationPath))
+    .map((registrationPath) => JSON.parse(fs.readFileSync(registrationPath, "utf8")).targetId)
+    .filter((targetId) => typeof targetId === "string")
+    .sort();
+}
+
 function usage() {
+  const targets = registeredTargetIds().join("|");
   return [
     "Usage:",
-    "  sda authority-conformance --language <csharp|go|java|node|python>",
+    `  sda authority-conformance --language <${targets}>`,
     "  sda language-binding-discovery",
     "  sda language-obligation-determination",
     "  sda workspace-placement-verification",
-    "  sda language-declaration-admission --language <csharp|go|java|node|python>",
+    `  sda language-declaration-admission --language <${targets}>`,
     "  sda observe-conformance [--mode <behavior|closure|all>]",
-    "  sda implementation-admission --language <csharp|go|java|node|python>",
-    "  sda conformance-report [--language <csharp|go|java|node|python>]",
-    "  sda structural-model-projection --language <csharp|go|java|node|python>",
-    "  sda execution-vector-projection --language <csharp|go|java|node|python>",
+    `  sda implementation-admission --language <${targets}>`,
+    `  sda conformance-report [--language <${targets}>]`,
+    `  sda structural-model-projection --language <${targets}>`,
+    `  sda execution-vector-projection --language <${targets}>`,
     "  sda observe-structural-projection",
     "  sda observe-execution-projection",
     "  sda promote-proven-projection --language <target> --plane <structural|execution>",

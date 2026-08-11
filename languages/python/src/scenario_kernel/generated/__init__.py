@@ -27,7 +27,6 @@ from .scenario_reference import ScenarioReference
 from .capability_mode import CapabilityMode
 from .capability_background import CapabilityBackground
 from .capability import Capability, CAPABILITY_TYPE
-from .language import Language
 from .binding_status import BindingStatus
 from .language_binding_project_references import LanguageBindingProjectReferences
 from .language_binding import LanguageBinding, BINDING_TYPE
@@ -59,7 +58,6 @@ __all__ = [
     "CapabilityBackground",
     "Capability",
     "CAPABILITY_TYPE",
-    "Language",
     "BindingStatus",
     "LanguageBindingProjectReferences",
     "LanguageBinding",

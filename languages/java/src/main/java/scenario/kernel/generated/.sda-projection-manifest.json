@@ -249,13 +249,6 @@
       ]
     },
     {
-      "relativePath": "Language.java",
-      "digest": "sha256:d2221b7e101c5dd935288378f0b60bc1f53b4b7ff57145c0701164cdc1cacf8e",
-      "sourcePointers": [
-        "language-binding.schema.json#/properties/language"
-      ]
-    },
-    {
       "relativePath": "BindingStatus.java",
       "digest": "sha256:8af20e019004f012fff28358e3aaf3aa4be1fb2d3ab1d71867ae8f4634eb422f",
       "sourcePointers": [
@@ -277,7 +270,7 @@
     },
     {
       "relativePath": "LanguageBinding.java",
-      "digest": "sha256:7dfe895c62fcc1fecd93f292e28bb925883d4a7d10637762474a5078d5ee4e97",
+      "digest": "sha256:4e4bc109a567a29dc70d9a4b3ba48cb0f4bc35ad89eed4e75d2528397d216b7e",
       "sourcePointers": [
         "language-binding.schema.json#",
         "language-binding.schema.json#/properties/kernelSpecification",

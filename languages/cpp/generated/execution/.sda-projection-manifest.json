@@ -1,0 +1,29 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "cpp",
+  "outputDirectory": "generated/execution",
+  "files": [
+    {
+      "relativePath": "scenario_kernel_execution.generated.hpp",
+      "digest": "sha256:2248d68f9c48b609e6e3ead1b992f693a5574ea84f5233be1ea9a089ffcf71e2",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    },
+    {
+      "relativePath": "scenario_kernel_execution.generated.cpp",
+      "digest": "sha256:f7b6dff98e8313fa909ab3ca24503dad55ce61bc91bdca27c40dfd10385c5089",
+      "sourcePointers": [
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/2",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/3",
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/4"
+      ]
+    }
+  ]
+}

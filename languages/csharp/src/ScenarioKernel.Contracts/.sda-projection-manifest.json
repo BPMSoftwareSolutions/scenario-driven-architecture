@@ -1,0 +1,256 @@
+{
+  "manifestType": "sda-projection-manifest.v1",
+  "target": "csharp",
+  "outputDirectory": "src/ScenarioKernel.Contracts",
+  "files": [
+    {
+      "relativePath": "ContractReference.cs",
+      "digest": "sha256:46e56e7b333c66810444ffb72f5cc979c791466ed8234c275806826efa74b279",
+      "sourcePointers": [
+        "semantic-primitives.schema.json#/$defs/contractReference",
+        "semantic-primitives.schema.json#/$defs/contractReference/properties/contractId",
+        "semantic-primitives.schema.json#/$defs/contractReference/properties/schemaId",
+        "semantic-primitives.schema.json#/$defs/contractReference/properties/version",
+        "semantic-primitives.schema.json#/$defs/contractReference/properties/digest"
+      ]
+    },
+    {
+      "relativePath": "KernelSpecificationReference.cs",
+      "digest": "sha256:1bada4363923bcf4c307cfa287daa5cfaea5e8a1176c6fcda7d67a8b13760440",
+      "sourcePointers": [
+        "semantic-primitives.schema.json#/$defs/kernelSpecificationReference",
+        "semantic-primitives.schema.json#/$defs/kernelSpecificationReference/properties/specificationId",
+        "semantic-primitives.schema.json#/$defs/kernelSpecificationReference/properties/version",
+        "semantic-primitives.schema.json#/$defs/kernelSpecificationReference/properties/digest"
+      ]
+    },
+    {
+      "relativePath": "UserStory.cs",
+      "digest": "sha256:44487ef411f11baaadfcddf5a219305cfe301513c8e0b94fca0b60f7dc5afeeb",
+      "sourcePointers": [
+        "user-story.schema.json#",
+        "user-story.schema.json#/properties/actor",
+        "user-story.schema.json#/properties/intent",
+        "user-story.schema.json#/properties/outcome"
+      ]
+    },
+    {
+      "relativePath": "GherkinStep.cs",
+      "digest": "sha256:ac5bfeaab4f89efff6757b053cf878329bc4ba85503651c7ba81d7f87ada4a16",
+      "sourcePointers": [
+        "gherkin-binding.schema.json#/$defs/step",
+        "gherkin-binding.schema.json#/$defs/step/properties/semanticRef",
+        "gherkin-binding.schema.json#/$defs/step/properties/text"
+      ]
+    },
+    {
+      "relativePath": "GherkinBinding.cs",
+      "digest": "sha256:829c9f69f3ec160316ed3882bec08cb416dc3e8a6afe17e1e3b60f95704c573b",
+      "sourcePointers": [
+        "gherkin-binding.schema.json#",
+        "gherkin-binding.schema.json#/properties/given",
+        "gherkin-binding.schema.json#/properties/when",
+        "gherkin-binding.schema.json#/properties/then",
+        "gherkin-binding.schema.json#/properties/featureId"
+      ]
+    },
+    {
+      "relativePath": "InterfaceBinding.cs",
+      "digest": "sha256:99f336802cb20295af31ed905db53471a23aece07252f40c14c42c255a12d324",
+      "sourcePointers": [
+        "interface-binding.schema.json#",
+        "interface-binding.schema.json#/properties/interfaceId",
+        "interface-binding.schema.json#/properties/scenarioIds",
+        "interface-binding.schema.json#/properties/kind"
+      ]
+    },
+    {
+      "relativePath": "ScenarioInput.cs",
+      "digest": "sha256:67783f04d6bdc2b06ebfbd1368790574f19372dfb51611b35f0157ad76f73d06",
+      "sourcePointers": [
+        "scenario-input.schema.json#",
+        "scenario-input.schema.json#/properties/inputId",
+        "scenario-input.schema.json#/properties/contract",
+        "scenario-input.schema.json#/properties/semanticType"
+      ]
+    },
+    {
+      "relativePath": "ScenarioEvent.cs",
+      "digest": "sha256:512c7fde0923c51b2b42f1d6120f6a861094df76ea0a8a07c534f77f39e6d27a",
+      "sourcePointers": [
+        "scenario-event.schema.json#",
+        "scenario-event.schema.json#/properties/eventId",
+        "scenario-event.schema.json#/properties/executionAuthorityId",
+        "scenario-event.schema.json#/properties/executionAuthorityVersion",
+        "scenario-event.schema.json#/properties/executionAuthorityDigest"
+      ]
+    },
+    {
+      "relativePath": "ScenarioOutcomeExperience.cs",
+      "digest": "sha256:dbe3ee27f9816aceb9407991fca1be7fdf674c290fd6b8a80689511567b2802f",
+      "sourcePointers": [
+        "scenario-outcome.schema.json#/properties/experience",
+        "scenario-outcome.schema.json#/properties/experience/properties/statement"
+      ]
+    },
+    {
+      "relativePath": "ScenarioOutcome.cs",
+      "digest": "sha256:76ea67b93e09d39644fc3ba3c37e8ff5e1429b19a4e2f58a9e7a2f74d4dbe31d",
+      "sourcePointers": [
+        "scenario-outcome.schema.json#",
+        "scenario-outcome.schema.json#/properties/outcomeId",
+        "scenario-outcome.schema.json#/properties/contract",
+        "scenario-outcome.schema.json#/properties/experience",
+        "scenario-outcome.schema.json#/properties/semanticType",
+        "scenario-outcome.schema.json#/properties/terminal"
+      ]
+    },
+    {
+      "relativePath": "Scenario.cs",
+      "digest": "sha256:e11cdc6616429724be6af4b89cb59c3905c3d05302c8cae632413b7ffb2603df",
+      "sourcePointers": [
+        "scenario.schema.json#",
+        "scenario.schema.json#/properties/scenarioId",
+        "scenario.schema.json#/properties/input",
+        "scenario.schema.json#/properties/event",
+        "scenario.schema.json#/properties/outcome",
+        "scenario.schema.json#/properties/name",
+        "scenario.schema.json#/properties/description",
+        "scenario.schema.json#/properties/gherkin"
+      ]
+    },
+    {
+      "relativePath": "ScenarioTransitionFrom.cs",
+      "digest": "sha256:b582a6a9429f3dea6e2150b2abe59717535c87223b2102c5d52b8be02959e69b",
+      "sourcePointers": [
+        "scenario-transition.schema.json#/properties/from",
+        "scenario-transition.schema.json#/properties/from/properties/scenarioId",
+        "scenario-transition.schema.json#/properties/from/properties/outcomeId",
+        "scenario-transition.schema.json#/properties/from/properties/contractId"
+      ]
+    },
+    {
+      "relativePath": "ScenarioTransitionTo.cs",
+      "digest": "sha256:9dbafb17533aee598570f6d7fceb744676494d4ac49d38fca2262f7d6a3da706",
+      "sourcePointers": [
+        "scenario-transition.schema.json#/properties/to",
+        "scenario-transition.schema.json#/properties/to/properties/scenarioId",
+        "scenario-transition.schema.json#/properties/to/properties/inputId",
+        "scenario-transition.schema.json#/properties/to/properties/contractId"
+      ]
+    },
+    {
+      "relativePath": "ScenarioTransition.cs",
+      "digest": "sha256:1a8d1bd950af022b7a08eed33a8dde03009d81dd19bc6075d803bbec6610aff2",
+      "sourcePointers": [
+        "scenario-transition.schema.json#",
+        "scenario-transition.schema.json#/properties/transitionId",
+        "scenario-transition.schema.json#/properties/from",
+        "scenario-transition.schema.json#/properties/to",
+        "scenario-transition.schema.json#/properties/semanticProgress",
+        "scenario-transition.schema.json#/properties/bindingAuthorityId"
+      ]
+    },
+    {
+      "relativePath": "ScenarioExecution.cs",
+      "digest": "sha256:32602cbb8222b6b3f182ec97052d4c436a9c393bf0b335db562f8837097d3b05",
+      "sourcePointers": [
+        "scenario-execution.schema.json#",
+        "scenario-execution.schema.json#/properties/executionId",
+        "scenario-execution.schema.json#/properties/scenarioId",
+        "scenario-execution.schema.json#/properties/rootExecutionId",
+        "scenario-execution.schema.json#/properties/input",
+        "scenario-execution.schema.json#/properties/event",
+        "scenario-execution.schema.json#/properties/parentExecutionId",
+        "scenario-execution.schema.json#/properties/outcome",
+        "scenario-execution.schema.json#/properties/disposition"
+      ]
+    },
+    {
+      "relativePath": "PromisedExperienceObservableCondition.cs",
+      "digest": "sha256:525917e00541d1584005d3829096a7c73212795fbfdcaccd129f96da891cf9b4",
+      "sourcePointers": [
+        "promised-experience.schema.json#/properties/observableConditions/items",
+        "promised-experience.schema.json#/properties/observableConditions/items/properties/conditionId",
+        "promised-experience.schema.json#/properties/observableConditions/items/properties/statement"
+      ]
+    },
+    {
+      "relativePath": "PromisedExperience.cs",
+      "digest": "sha256:0db31255d5a0b4226ee9c2eeffbd92c30a469edcd230fdb11ce20f9a4f28a8cd",
+      "sourcePointers": [
+        "promised-experience.schema.json#",
+        "promised-experience.schema.json#/properties/experienceId",
+        "promised-experience.schema.json#/properties/actor",
+        "promised-experience.schema.json#/properties/promise",
+        "promised-experience.schema.json#/properties/observableConditions",
+        "promised-experience.schema.json#/properties/experienceType"
+      ]
+    },
+    {
+      "relativePath": "ScenarioReference.cs",
+      "digest": "sha256:f54182845ee0fbe97fa49817043c184f78829077a21a0b6e435bfcfd27f5522f",
+      "sourcePointers": [
+        "capability.schema.json#/properties/scenarios/items"
+      ]
+    },
+    {
+      "relativePath": "CapabilityBackground.cs",
+      "digest": "sha256:dc3a0136471d6988f8e7bcdd9df9384ab700811c81ae60b196b36af980917c7b",
+      "sourcePointers": [
+        "capability.schema.json#/properties/background",
+        "capability.schema.json#/properties/background/properties/reference"
+      ]
+    },
+    {
+      "relativePath": "Capability.cs",
+      "digest": "sha256:b0d4d335f11daea9bef8a1f07b142a46a6e73834068e21a0183ea1228066109c",
+      "sourcePointers": [
+        "capability.schema.json#",
+        "capability.schema.json#/properties/capabilityId",
+        "capability.schema.json#/properties/userStory",
+        "capability.schema.json#/properties/scenarios",
+        "capability.schema.json#/properties/name",
+        "capability.schema.json#/properties/mode",
+        "capability.schema.json#/properties/experience",
+        "capability.schema.json#/properties/background",
+        "capability.schema.json#/properties/interfaces",
+        "capability.schema.json#/properties/transitions",
+        "capability.schema.json#/properties/rootScenarioId",
+        "capability.schema.json#/properties/capabilityType"
+      ]
+    },
+    {
+      "relativePath": "LanguageBindingProjectReferences.cs",
+      "digest": "sha256:d562b592ebff65bac73808038a73ac3d3f2c93d75e17b4fabf9b0f7a638abd2c",
+      "sourcePointers": [
+        "language-binding.schema.json#/properties/projectReferences",
+        "language-binding.schema.json#/properties/projectReferences/properties/contracts",
+        "language-binding.schema.json#/properties/projectReferences/properties/kernel",
+        "language-binding.schema.json#/properties/projectReferences/properties/execution",
+        "language-binding.schema.json#/properties/projectReferences/properties/adapters",
+        "language-binding.schema.json#/properties/projectReferences/properties/generated",
+        "language-binding.schema.json#/properties/projectReferences/properties/conformanceTests"
+      ]
+    },
+    {
+      "relativePath": "LanguageBinding.cs",
+      "digest": "sha256:4ecc8cbc55b976d6e3d1ac77c3fb32d63f81247d7c6ed442b1d2a796b66db64b",
+      "sourcePointers": [
+        "language-binding.schema.json#",
+        "language-binding.schema.json#/properties/kernelSpecification",
+        "language-binding.schema.json#/properties/language",
+        "language-binding.schema.json#/properties/implementationId",
+        "language-binding.schema.json#/properties/implements",
+        "language-binding.schema.json#/properties/conformanceCorpus",
+        "language-binding.schema.json#/properties/name",
+        "language-binding.schema.json#/properties/status",
+        "language-binding.schema.json#/properties/implementationVersion",
+        "language-binding.schema.json#/properties/implementationDigest",
+        "language-binding.schema.json#/properties/projectReferences",
+        "language-binding.schema.json#/properties/created",
+        "language-binding.schema.json#/properties/bindingType"
+      ]
+    }
+  ]
+}

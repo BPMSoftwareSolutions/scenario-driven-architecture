@@ -20,6 +20,6 @@ export function generateExecutionVector(repositoryRoot: string, target: Projecti
   const vector = repository.loadExecutionVector();
   const canonical = new CanonicalExecutionGraphBuilder().build(vector.value, vector.sourceRef);
   const targetGraph = new TargetExecutionGraphBuilder().build(canonical, profile);
-  const plan = executionProjectionProvider(target).render(targetGraph, profile);
+  const plan = executionProjectionProvider(target, repositoryRoot).render(targetGraph, profile);
   return { canonical, targetGraph, profile, plan };
 }
