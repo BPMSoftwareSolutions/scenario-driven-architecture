@@ -3822,7 +3822,7 @@
           "authority-driven-transformation",
           "durable-artifact-materialization"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3836,7 +3836,7 @@
           "json-reading",
           "json-serialization"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3848,7 +3848,7 @@
         "providesMechanics": [
           "event-port-invocation"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3860,7 +3860,7 @@
         "providesMechanics": [
           "state-projection"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3872,7 +3872,7 @@
         "providesMechanics": [
           "contract-validation"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3885,7 +3885,7 @@
           "contract-validation",
           "schema-admission"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3898,7 +3898,7 @@
           "event-port-invocation",
           "authority-driven-transformation"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3911,7 +3911,7 @@
           "state-projection",
           "transition-binding-projection"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3924,7 +3924,7 @@
           "event-port-invocation",
           "durable-artifact-materialization"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
         "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
       },
       {
@@ -3937,8 +3937,8 @@
           "event-port-invocation",
           "external-representation-observation"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-        "conformanceRef": "languages/node/platform/external-observation-port.conformance.test.mjs"
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+        "conformanceRef": "languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs"
       },
       {
         "capabilityId": "sda-projected-capability-invocation-port.v1",
@@ -3950,8 +3950,8 @@
           "event-port-invocation",
           "projected-capability-invocation"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-        "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+        "conformanceRef": "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs"
       },
       {
         "capabilityId": "sda-projected-capability-invocation-port.v2",
@@ -3966,8 +3966,8 @@
           "nested-execution-lineage",
           "pinned-capability-binding"
         ],
-        "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-        "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
+        "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+        "conformanceRef": "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs"
       },
       {
         "capabilityId": "sda-json-query-cli.v1",
@@ -3981,8 +3981,8 @@
           "json-reading",
           "json-serialization"
         ],
-        "implementationRef": "languages/node/platform/query-cli.mjs",
-        "conformanceRef": "languages/node/platform/query-cli.conformance.test.mjs"
+        "implementationRef": "languages/typescript/runtimes/node/query-cli.mjs",
+        "conformanceRef": "languages/typescript/runtimes/node/query-cli.conformance.test.mjs"
       },
       {
         "capabilityId": "sda-fixture-contract-validator.v1",

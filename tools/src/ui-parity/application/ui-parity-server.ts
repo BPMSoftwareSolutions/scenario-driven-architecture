@@ -80,23 +80,23 @@ export async function startUiParityServer(options: {
   const queryCatalog = readJson<JsonRecord>(path.resolve(workspaceRoot, workspace.queryCatalog));
   const fixtures = readJson<JsonRecord>(path.join(projectedRoot, "fixtures", "fixtures.json"));
   const bindingBase = pathToFileURL(path.join(projectedRoot, "react", "application.generated.mjs")).href;
-  const platformModule = await import(pathToFileURL(path.join(repositoryRoot, "languages", "node", "platform", "admitted-consumer-platform.mjs")).href) as {
+  const platformModule = await import(pathToFileURL(path.join(repositoryRoot, "languages", "typescript", "runtimes", "node", "admitted-consumer-platform.mjs")).href) as {
     readonly default: (baseUrl: string, bindingRef: string) => (input: unknown) => Promise<JsonRecord>;
   };
-  const queryModule = await import(pathToFileURL(path.join(repositoryRoot, "languages", "node", "platform", "query-cli.mjs")).href) as {
+  const queryModule = await import(pathToFileURL(path.join(repositoryRoot, "languages", "typescript", "runtimes", "node", "query-cli.mjs")).href) as {
     readonly runQuery: (catalog: JsonRecord, profile: unknown, queryId: string, params: JsonRecord) => unknown;
   };
   const execute = platformModule.default(bindingBase, "../application-binding.node.json");
   const platformFiles = new Map<string, string>([
-    ["/__sda/browser/consumer-ui-semantic-model.mjs", path.join(repositoryRoot, "languages", "browser", "runtime", "consumer-ui-semantic-model.mjs")],
-    ["/__sda/browser/ui-state-store.mjs", path.join(repositoryRoot, "languages", "browser", "runtime", "ui-state-store.mjs")],
-    ["/__sda/browser/ui-operation-executor.mjs", path.join(repositoryRoot, "languages", "browser", "runtime", "ui-operation-executor.mjs")],
-    ["/__sda/browser/ui-collection-projector.mjs", path.join(repositoryRoot, "languages", "browser", "runtime", "ui-collection-projector.mjs")],
-    ["/__sda/browser/authority-backed-application.css", path.join(repositoryRoot, "languages", "browser", "runtime", "authority-backed-application.css")],
-    ["/__sda/react/authority-backed-application.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "authority-backed-application.mjs")],
-    ["/__sda/react/react.production.min.js", path.join(repositoryRoot, "languages", "react", "node_modules", "react", "umd", "react.production.min.js")],
-    ["/__sda/react/react-dom.production.min.js", path.join(repositoryRoot, "languages", "react", "node_modules", "react-dom", "umd", "react-dom.production.min.js")],
-    ["/__sda/html/authority-backed-dom-application.mjs", path.join(repositoryRoot, "languages", "html", "runtime", "authority-backed-dom-application.mjs")]
+    ["/__sda/browser/consumer-ui-semantic-model.mjs", path.join(repositoryRoot, "languages", "typescript", "runtimes", "browser", "runtime", "consumer-ui-semantic-model.mjs")],
+    ["/__sda/browser/ui-state-store.mjs", path.join(repositoryRoot, "languages", "typescript", "runtimes", "browser", "runtime", "ui-state-store.mjs")],
+    ["/__sda/browser/ui-operation-executor.mjs", path.join(repositoryRoot, "languages", "typescript", "runtimes", "browser", "runtime", "ui-operation-executor.mjs")],
+    ["/__sda/browser/ui-collection-projector.mjs", path.join(repositoryRoot, "languages", "typescript", "runtimes", "browser", "runtime", "ui-collection-projector.mjs")],
+    ["/__sda/browser/authority-backed-application.css", path.join(repositoryRoot, "languages", "typescript", "runtimes", "browser", "runtime", "authority-backed-application.css")],
+    ["/__sda/react/authority-backed-application.mjs", path.join(repositoryRoot, "languages", "typescript", "presentation", "react", "runtime", "authority-backed-application.mjs")],
+    ["/__sda/react/react.production.min.js", path.join(repositoryRoot, "languages", "typescript", "presentation", "react", "node_modules", "react", "umd", "react.production.min.js")],
+    ["/__sda/react/react-dom.production.min.js", path.join(repositoryRoot, "languages", "typescript", "presentation", "react", "node_modules", "react-dom", "umd", "react-dom.production.min.js")],
+    ["/__sda/html/authority-backed-dom-application.mjs", path.join(repositoryRoot, "languages", "typescript", "presentation", "browser-dom", "runtime", "authority-backed-dom-application.mjs")]
   ]);
   const evidenceNames: Readonly<Record<string, string>> = {
     testimony: "testimony", wiring: "wiring", presentation: "presentation-testimony", structure: "structural-testimony"

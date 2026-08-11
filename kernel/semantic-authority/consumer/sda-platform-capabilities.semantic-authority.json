@@ -23,7 +23,7 @@
         "authority-driven-transformation",
         "durable-artifact-materialization"
       ],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -33,7 +33,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
       "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -43,7 +43,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
       "providesMechanics": ["event-port-invocation"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -53,7 +53,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Projection.DeclarativeStateProjection",
       "providesMechanics": ["state-projection"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -63,7 +63,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
       "providesMechanics": ["contract-validation"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -73,7 +73,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Schema.JsonSchemaContractAdmission",
       "providesMechanics": ["contract-validation", "schema-admission"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -83,7 +83,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.AuthorityTransformation",
       "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -93,7 +93,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Projection.AuthorityTransformation",
       "providesMechanics": ["state-projection", "transition-binding-projection"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -103,7 +103,7 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Delivery.AtomicFilesystemArtifactStore",
       "providesMechanics": ["event-port-invocation", "durable-artifact-materialization"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
@@ -113,8 +113,8 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Observation.HttpExternalObservationProvider",
       "providesMechanics": ["event-port-invocation", "external-representation-observation"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "languages/node/platform/external-observation-port.conformance.test.mjs"
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs"
     },
     {
       "capabilityId": "sda-projected-capability-invocation-port.v1",
@@ -123,8 +123,8 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocation",
       "providesMechanics": ["event-port-invocation", "projected-capability-invocation"],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs"
     },
     {
       "capabilityId": "sda-projected-capability-invocation-port.v2",
@@ -139,8 +139,8 @@
         "nested-execution-lineage",
         "pinned-capability-binding"
       ],
-      "implementationRef": "languages/node/platform/admitted-consumer-platform.mjs",
-      "conformanceRef": "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs"
+      "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs"
     },
     {
       "capabilityId": "sda-json-query-cli.v1",
@@ -149,8 +149,8 @@
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Interface.JsonQueryCli",
       "providesMechanics": ["query-cli-delivery", "declared-query-evaluation", "json-reading", "json-serialization"],
-      "implementationRef": "languages/node/platform/query-cli.mjs",
-      "conformanceRef": "languages/node/platform/query-cli.conformance.test.mjs"
+      "implementationRef": "languages/typescript/runtimes/node/query-cli.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/query-cli.conformance.test.mjs"
     },
     {
       "capabilityId": "sda-fixture-contract-validator.v1",

@@ -4,4 +4,4 @@ dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_P
 rootProject.name = "ProjectedComposeConsumer"
 include(":app")
 include(":scenarioKernelCompose")
-project(":scenarioKernelCompose").projectDir = file("C:/lab/repos/scenario-driven-architecture/languages/android-compose/runtime")
+project(":scenarioKernelCompose").projectDir = file("C:/lab/repos/scenario-driven-architecture/languages/kotlin/presentation/android-compose/runtime")

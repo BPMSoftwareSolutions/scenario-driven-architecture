@@ -353,7 +353,7 @@ test("the UI server rejects a missing authority recipe before runtime", async (c
 });
 
 test("a committed file value overrides stale render state during automatic input resolution", async (context) => {
-  const { createUiOperationExecutor } = await import("../../../languages/browser/runtime/ui-operation-executor.mjs");
+  const { createUiOperationExecutor } = await import("../../../languages/typescript/runtimes/browser/runtime/ui-operation-executor.mjs");
   const originalFetch = global.fetch;
   context.after(() => { global.fetch = originalFetch; });
   let request;
@@ -395,7 +395,7 @@ test("a committed file value overrides stale render state during automatic input
 });
 
 test("capability outcome bindings replace an imported document in the same preview state", async (context) => {
-  const { createUiOperationExecutor } = await import("../../../languages/browser/runtime/ui-operation-executor.mjs");
+  const { createUiOperationExecutor } = await import("../../../languages/typescript/runtimes/browser/runtime/ui-operation-executor.mjs");
   const originalFetch = global.fetch;
   context.after(() => { global.fetch = originalFetch; });
   global.fetch = async () => new Response(JSON.stringify({

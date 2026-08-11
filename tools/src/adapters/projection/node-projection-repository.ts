@@ -47,9 +47,10 @@ export class NodeProjectionRepository {
   }
 
   loadAdmittedSource(target: ProjectionTarget): SourceFact<readonly SourceFileFact[]> {
-    const registration = new NodeLanguageTargetRegistry(this.repositoryRoot).registration(target);
-    const relativeDirectory = path.join("languages", target, registration.admittedStructuralSource.directory);
-    const directory = path.join(this.repositoryRoot, relativeDirectory);
+    const registry = new NodeLanguageTargetRegistry(this.repositoryRoot);
+    const registration = registry.registration(target);
+    const directory = registry.targetPath(target, registration.admittedStructuralSource.directory);
+    const relativeDirectory = path.relative(this.repositoryRoot, directory);
     const excluded = new Set(registration.admittedStructuralSource.excludedFiles ?? []);
     const files: SourceFileFact[] = [];
     const walk = (current: string): void => {

@@ -23,7 +23,7 @@ Source Facts currently provides its deepest executable analysis for JavaScript a
 | Projection | Files | Symbols | Relationships | Body mechanics | Unknown syntax ratio | Scan ID |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `tools/src` | 265 | 3,583 | 12,747 | 2,576 | 67.46% | `29e9804c...c124293` |
-| `languages/node/src` | 71 | 160 | 223 | 56 | 72.61% | `8fbd3741...da0503a` |
+| `languages/typescript/src` | 71 | 160 | 223 | 56 | 72.61% | `8fbd3741...da0503a` |
 | `tools/tests` | 23 | 622 | 2,702 | 401 | 61.49% | `22f971a9...12b452` |
 | `tools/cli` | 1 | 73 | 322 | 82 | 59.04% | `f719d114...55ffe` |
 
@@ -74,7 +74,7 @@ The important design choice is that durable retries, tenancy, policy, idempotenc
 
 The handwritten Node kernel has 25 symbols. Its executable center is one `ScenarioKernel.execute` method, and its external decisions are delegated through contract admission, authority resolution, semantic execution, disposition, and observation interfaces. This is consistent with the intended `Input + Event + Outcome` law and leaves enterprise concerns outside the canonical execution vector.
 
-The Node source projection observed only 56 mechanics across the entire `languages/node/src` tree. Those mechanics are almost entirely concentrated in the handwritten and generated kernel embodiments; contract modules are predominantly declarative.
+The Node source projection observed only 56 mechanics across the entire `languages/typescript/src` tree. Those mechanics are almost entirely concentrated in the handwritten and generated kernel embodiments; contract modules are predominantly declarative.
 
 ### 2. Infrastructure behavior is concentrated at boundaries
 
@@ -238,7 +238,7 @@ Both `kernel/scenario-kernel.ts` and `generated-execution/scenario-kernel-execut
 
 ### P2 — Kernel testimony embeds ambient wall-clock time
 
-The Node kernel constructs `observedAt` using `new Date().toISOString()` at `languages/node/src/kernel/scenario-kernel.ts:74`; the generated kernel does the same. This makes otherwise identical executions produce different testimony and leaves time-source behavior outside the port model.
+The Node kernel constructs `observedAt` using `new Date().toISOString()` at `languages/typescript/src/kernel/scenario-kernel.ts:74`; the generated kernel does the same. This makes otherwise identical executions produce different testimony and leaves time-source behavior outside the port model.
 
 **Recommendation:** inject a canonical clock or move timestamping into an observation port that records both event meaning and time-source lineage. Apply the same rule across language embodiments and normalize only explicitly volatile fields in equivalence proofs.
 
@@ -276,7 +276,7 @@ The repository changes quickly enough that manual status prose is already incons
 
 ## Verification performed
 
-- Source Facts projections completed successfully for `tools/src`, `languages/node/src`, `tools/tests`, and `tools/cli`.
+- Source Facts projections completed successfully for `tools/src`, `languages/typescript/src`, `tools/tests`, and `tools/cli`.
 - Relational queries covered symbol kinds, relationship kinds, mechanic totals, file hotspots, import edges, central dependencies, and key invocation graphs.
 - `node --test tools/tests/architecture-boundaries.test.js` passed 2 of 2 tests on the stated baseline.
 - Checked-in conformance and cross-language artifacts were inspected for current dispositions and fixture results.
@@ -295,7 +295,7 @@ node src/cli.js project `
   --summary
 
 node src/cli.js project `
-  --workspace C:\lab\repos\scenario-driven-architecture\languages\node\src `
+  --workspace C:\lab\repos\scenario-driven-architecture\languages\typescript\src `
   --workspace-id node-runtime `
   --output .tmp\sda-node-runtime.index.json `
   --summary

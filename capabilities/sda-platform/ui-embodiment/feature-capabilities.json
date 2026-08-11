@@ -120,14 +120,14 @@
       "embodimentTarget": "react",
       "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
       "evidenceRefs": [
-        "languages/react/conformance/browser-vector-driver.mjs",
-        "languages/react/runtime/authority-backed-application.mjs"
+        "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+        "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
       ],
       "adaptedFeatures": [
         {
           "featureId": "ui.experience.v1",
           "adaptationId": "experience-promise-and-evidence.v1",
-          "evidenceRefs": ["languages/react/conformance/browser-vector-driver.mjs"]
+          "evidenceRefs": ["languages/typescript/presentation/react/conformance/browser-vector-driver.mjs"]
         }
       ]
     },
@@ -136,14 +136,14 @@
       "embodimentTarget": "html",
       "featureProfileId": "consumer-ui-v1-browser-reference.v1",
       "evidenceRefs": [
-        "languages/html/conformance/browser-vector-driver.mjs",
-        "languages/html/runtime/authority-backed-dom-application.mjs"
+        "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+        "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
       ],
       "adaptedFeatures": [
         {
           "featureId": "ui.experience.v1",
           "adaptationId": "experience-promise-and-evidence.v1",
-          "evidenceRefs": ["languages/html/conformance/browser-vector-driver.mjs"]
+          "evidenceRefs": ["languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs"]
         }
       ]
     },
@@ -152,14 +152,14 @@
       "embodimentTarget": "javafx",
       "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
       "evidenceRefs": [
-        "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-        "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+        "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+        "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
       ],
       "adaptedFeatures": [
         {
           "featureId": "ui.experience.v1",
           "adaptationId": "experience-promise-and-evidence.v1",
-          "evidenceRefs": ["languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"]
+          "evidenceRefs": ["languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"]
         }
       ]
     },
@@ -168,29 +168,29 @@
       "embodimentTarget": "swiftui",
       "featureProfileId": "consumer-ui-v1-reference.v1",
       "evidenceRefs": [
-        "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-        "languages/swiftui/conformance/semantic-implementation.json"
+        "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+        "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
       ],
       "adaptedFeatures": [
         {
           "featureId": "ui.experience.v1",
           "adaptationId": "experience-promise-and-evidence.v1",
-          "evidenceRefs": ["languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"]
+          "evidenceRefs": ["languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"]
         },
         {
           "featureId": "ui.adaptation.v1",
           "adaptationId": "native-scroll-and-stack-adaptation.v1",
-          "evidenceRefs": ["languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
+          "evidenceRefs": ["languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
         },
         {
           "featureId": "ui.presentation-intent.v1",
           "adaptationId": "native-swiftui-presentation.v1",
-          "evidenceRefs": ["languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
+          "evidenceRefs": ["languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
         },
         {
           "featureId": "ui.presentation-tokens.v1",
           "adaptationId": "native-swiftui-token-subset.v1",
-          "evidenceRefs": ["languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
+          "evidenceRefs": ["languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"]
         }
       ]
     },
@@ -215,29 +215,29 @@
       "embodimentTarget": "android-compose",
       "featureProfileId": "consumer-ui-v1-reference.v1",
       "evidenceRefs": [
-        "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-        "languages/android-compose/conformance/semantic-implementation.json"
+        "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+        "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
       ],
       "adaptedFeatures": [
         {
           "featureId": "ui.experience.v1",
           "adaptationId": "experience-promise-and-evidence.v1",
-          "evidenceRefs": ["languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"]
+          "evidenceRefs": ["languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"]
         },
         {
           "featureId": "ui.adaptation.v1",
           "adaptationId": "native-scroll-and-flow-adaptation.v1",
-          "evidenceRefs": ["languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
+          "evidenceRefs": ["languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
         },
         {
           "featureId": "ui.presentation-intent.v1",
           "adaptationId": "native-compose-presentation.v1",
-          "evidenceRefs": ["languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
+          "evidenceRefs": ["languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
         },
         {
           "featureId": "ui.presentation-tokens.v1",
           "adaptationId": "native-compose-token-subset.v1",
-          "evidenceRefs": ["languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
+          "evidenceRefs": ["languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"]
         }
       ]
     }

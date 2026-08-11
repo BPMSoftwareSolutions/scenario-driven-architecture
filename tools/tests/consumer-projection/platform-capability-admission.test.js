@@ -19,7 +19,12 @@ const ACTIVE_LANGUAGES = ["cpp", "csharp", "go", "java", "node", "python"];
 function read(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
 function bindings() {
   return fs.readdirSync(path.join(REPO_ROOT, "languages"), { withFileTypes: true }).filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(REPO_ROOT, "languages", entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .flatMap((entry) => {
+      const directory = path.join(REPO_ROOT, "languages", entry.name, "binding");
+      return fs.existsSync(directory)
+        ? fs.readdirSync(directory).filter((file) => file.endsWith(".binding.json")).map((file) => path.join(directory, file))
+        : [];
+    })
     .filter(fs.existsSync).map(read).sort((a, b) => a.language.localeCompare(b.language));
 }
 
@@ -125,7 +130,7 @@ test("every registered argv consumer target has the canonical admitted platform 
       const profile = read(path.join(root, registration.toolchainProfileRef));
       return profile.driver === "argv.v1" && Boolean(profile.operations.consumer);
     })
-    .map(({ target }) => target);
+    .map(({ root }) => read(path.join(root, "projection", "language-target-registration.json")).targetId);
   assert.ok(registeredTargets.includes("cpp"));
   for (const target of registeredTargets) {
     const mechanics = new Set(catalog.capabilities
@@ -178,7 +183,7 @@ test("an active language with one missing mandatory mechanic is INCOMPLETE", () 
 });
 
 test("Node mandatory consumer mechanics execute generic document, schema, projection, and delivery behavior", async () => {
-  const { platformMechanics } = await import(pathToFileURL(path.join(REPO_ROOT, "languages", "node", "platform", "admitted-consumer-platform.mjs")).href);
+  const { platformMechanics } = await import(pathToFileURL(path.join(REPO_ROOT, "languages", "typescript", "runtimes", "node", "admitted-consumer-platform.mjs")).href);
   assert.equal(platformMechanics.canonicalize({ z: 1, a: { y: 2 } }), '{"a":{"y":2},"z":1}');
   const value = { value: "accepted" };
   assert.equal(platformMechanics.admitSchema({ type: "object", required: ["value"], additionalProperties: false, properties: { value: { type: "string", minLength: 1 } } }, value), value);

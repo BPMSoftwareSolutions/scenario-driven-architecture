@@ -44,7 +44,12 @@ test("TypeScript scenario classifies every repository binding from declared life
   const { runLanguageObligationDetermination } = await modules();
   const expected = fs.readdirSync(path.join(REPO_ROOT, "languages"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(REPO_ROOT, "languages", entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .flatMap((entry) => {
+      const directory = path.join(REPO_ROOT, "languages", entry.name, "binding");
+      return fs.existsSync(directory)
+        ? fs.readdirSync(directory).filter((file) => file.endsWith(".binding.json")).map((file) => path.join(directory, file))
+        : [];
+    })
     .filter((bindingPath) => fs.existsSync(bindingPath))
     .map((bindingPath) => {
       const binding = JSON.parse(fs.readFileSync(bindingPath, "utf8"));
@@ -75,7 +80,7 @@ test("obligation recognizes only declared lifecycle intent and flags missing or 
 
   const recognized = await provider.execute({
     bindingFiles: [
-      { language: "node", fact: fact("/languages/node/binding/node.binding.json", { status: "IMPLEMENTING" }) },
+      { language: "node", fact: fact("/languages/typescript/binding/node.binding.json", { status: "IMPLEMENTING" }) },
       { language: "go", fact: fact("/languages/go/binding/go.binding.json", { status: "DECLARED" }) }
     ]
   });

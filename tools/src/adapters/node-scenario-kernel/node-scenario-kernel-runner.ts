@@ -94,7 +94,7 @@ export class NodeScenarioKernelRunner implements AtomicScenarioRunner {
     const moduleUrl = pathToFileURL(path.join(
       this.repositoryRoot,
       "languages",
-      "node",
+      "typescript",
       "dist",
       "src",
       "index.js"

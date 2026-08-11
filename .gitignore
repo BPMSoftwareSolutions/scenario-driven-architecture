@@ -21,7 +21,7 @@ build/
 .swiftpm/
 DerivedData/
 xcuserdata/
-languages/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj/
+languages/swift/presentation/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj/
 
 # Python build/venv output
 .venv/

@@ -27,8 +27,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -42,8 +42,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -54,8 +54,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -66,8 +66,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -78,8 +78,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -97,8 +97,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -114,7 +114,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-scroll-and-stack-adaptation.v1",
         "evidenceRefs": [
-          "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+          "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
         ]
       },
       {
@@ -127,8 +127,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -141,8 +141,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -153,8 +153,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -169,7 +169,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "experience-promise-and-evidence.v1",
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"
         ]
       },
       {
@@ -185,8 +185,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -197,8 +197,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -213,8 +213,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -230,8 +230,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -242,8 +242,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -257,8 +257,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -273,8 +273,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -286,8 +286,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -300,8 +300,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -314,8 +314,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -329,8 +329,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -362,7 +362,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-swiftui-presentation.v1",
         "evidenceRefs": [
-          "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+          "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
         ]
       },
       {
@@ -373,8 +373,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -419,7 +419,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-swiftui-token-subset.v1",
         "evidenceRefs": [
-          "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+          "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
         ]
       },
       {
@@ -437,8 +437,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -453,8 +453,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -468,8 +468,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -480,8 +480,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -492,8 +492,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -504,8 +504,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -516,8 +516,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -528,8 +528,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -540,8 +540,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -552,8 +552,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -564,8 +564,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -576,8 +576,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -588,8 +588,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -603,8 +603,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -618,8 +618,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -630,8 +630,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -646,8 +646,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-          "languages/swiftui/conformance/semantic-implementation.json"
+          "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+          "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
         ]
       }
     ],
@@ -697,7 +697,7 @@
       "path": "swiftui/Package.swift",
       "digest": "sha256:d03a58e46a7e166cf37f541c59ad562581f4ec63eccb9eee3a3bf83a5fea3a0c",
       "sourcePointers": [
-        "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+        "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
       ]
     },
     {

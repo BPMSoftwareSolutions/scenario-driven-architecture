@@ -89,9 +89,9 @@ export class NodeConsumerPlatformToolchains {
 
   private runNode(): SpawnSyncReturns<string> {
     const tests = [
-      "languages/node/platform/external-observation-port.conformance.test.mjs",
-      "languages/node/platform/projected-capability-invocation-port.conformance.test.mjs",
-      "languages/node/platform/query-cli.conformance.test.mjs",
+      "languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs",
+      "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs",
+      "languages/typescript/runtimes/node/query-cli.conformance.test.mjs",
       "examples/generic-capability/projected/node/capability.projected.test.mjs"
     ];
     return spawnSync(process.execPath, ["--test", ...tests], { cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000 });

@@ -35,7 +35,7 @@ test("sterile seams resolve the admitted platform from an external consumer work
   const externalRoot = path.join(path.parse(REPO_ROOT).root, "external-consumer-workspace");
   const nodeDir = path.join(externalRoot, "projected", "node");
   const reference = resolvePlatformRuntimeRef(REPO_ROOT, nodeDir);
-  assert.ok(reference.startsWith("file:") || reference.includes("languages/node/platform/admitted-consumer-platform.mjs"));
+  assert.ok(reference.startsWith("file:") || reference.includes("languages/typescript/runtimes/node/admitted-consumer-platform.mjs"));
   const files = new NodeConsumerApplicationProvider().render({
     repositoryRoot: REPO_ROOT,
     workspaceRoot: externalRoot,

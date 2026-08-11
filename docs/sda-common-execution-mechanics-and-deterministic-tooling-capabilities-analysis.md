@@ -192,7 +192,7 @@ Common consumer-platform behavior is embodied in multiple target implementations
 
 - [C# admitted consumer platform](../languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs)
 - [Java admitted consumer platform](../languages/java/src/main/java/scenario/kernel/platform/AdmittedConsumerPlatform.java)
-- [Node admitted consumer platform](../languages/node/platform/admitted-consumer-platform.mjs)
+- [Node admitted consumer platform](../languages/typescript/runtimes/node/admitted-consumer-platform.mjs)
 - [Python admitted consumer platform](../languages/python/src/scenario_kernel/platform/consumer.py)
 - [Go platform](../languages/go/platform/platform.go)
 

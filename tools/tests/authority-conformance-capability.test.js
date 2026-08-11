@@ -44,7 +44,7 @@ function input(overrides = {}) {
   const manifest = { dataAuthority: canonical };
   return {
     language: "node",
-    manifestPath: "/workspace/languages/node/conformance/manifest.json",
+    manifestPath: "/workspace/languages/typescript/conformance/manifest.json",
     manifest: fact("manifest.json", manifest),
     manifestValidation: fact("manifest.json#/validation", { valid: true }),
     canonicalAuthority: fact("authority.json", { assertions: canonical }),

@@ -66,7 +66,12 @@ export class NodeLanguageBindingRepository {
         .sort();
       for (const file of files) {
         const bindingPath = path.join(bindingDirectory, file);
-        bindingFiles.push({ language, fact: jsonFact<Record<string, unknown>>(bindingPath, observedAt) });
+        const fact = jsonFact<Record<string, unknown>>(bindingPath, observedAt);
+        const declaredLanguage = fact.value["language"];
+        bindingFiles.push({
+          language: typeof declaredLanguage === "string" && declaredLanguage.length > 0 ? declaredLanguage : language,
+          fact
+        });
       }
     }
 

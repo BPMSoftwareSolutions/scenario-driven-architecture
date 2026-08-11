@@ -112,9 +112,9 @@ function presentation(target, authority, identity) {
 function structuralTestimony(target, objectModel) {
   const implementationRef = target === "wpf"
     ? "languages/csharp/src/ScenarioKernel.Wpf/ConsumerUiApplication.cs"
-    : target === "react" ? "languages/browser/runtime/consumer-ui-semantic-model.mjs"
-      : target === "javafx" ? "languages/javafx/src/main/java/scenario/kernel/javafx/ConsumerUiModel.java"
-        : "languages/html/runtime/authority-backed-dom-application.mjs";
+    : target === "react" ? "languages/typescript/runtimes/browser/runtime/consumer-ui-semantic-model.mjs"
+      : target === "javafx" ? "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/ConsumerUiModel.java"
+        : "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs";
   return {
     structuralTestimonyType: "consumer-ui-structural-testimony.v1",
     embodimentTarget: target,
@@ -265,7 +265,7 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
 
   const boundaryLeak = structuredClone(reactStructure);
   boundaryLeak.rawAuthorityAccessSites.push({
-    implementationRef: "languages/react/runtime/authority-backed-application.mjs",
+    implementationRef: "languages/typescript/presentation/react/runtime/authority-backed-application.mjs",
     member: "render", disposition: "RUNTIME_LEAK"
   });
   const boundaryEvidence = new UiParityEvaluator().evaluate({
@@ -350,8 +350,12 @@ test("UI parity canonical artifacts are schema-admitted", () => {
     [JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8")), "consumer-ui-object-model.schema.json"],
     [structuralTestimony("wpf", JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"))), "consumer-ui-structural-testimony.schema.json"]
   ];
-  for (const target of ["javafx", "swiftui", "android-compose"]) values.push([
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", target, "conformance", "semantic-implementation.json"), "utf8")),
+  for (const implementationRoot of [
+    ["java", "presentation", "javafx"],
+    ["swift", "presentation", "swiftui"],
+    ["kotlin", "presentation", "android-compose"]
+  ]) values.push([
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", ...implementationRoot, "conformance", "semantic-implementation.json"), "utf8")),
     "consumer-ui-claimant-implementation.schema.json"
   ]);
   values.push([

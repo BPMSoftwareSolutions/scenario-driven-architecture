@@ -44,7 +44,12 @@ test("TypeScript scenario discovers every repository language binding", async ()
   const { runLanguageBindingDiscovery } = await modules();
   const expected = fs.readdirSync(path.join(REPO_ROOT, "languages"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(REPO_ROOT, "languages", entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`))
+    .flatMap((entry) => {
+      const directory = path.join(REPO_ROOT, "languages", entry.name, "binding");
+      return fs.existsSync(directory)
+        ? fs.readdirSync(directory).filter((file) => file.endsWith(".binding.json")).map((file) => path.join(directory, file))
+        : [];
+    })
     .filter((bindingPath) => fs.existsSync(bindingPath))
     .map((bindingPath) => ({
       language: JSON.parse(fs.readFileSync(bindingPath, "utf8")).language,
@@ -82,7 +87,7 @@ test("evidence and obligation characterize empty, complete, and duplicated disco
   assert.deepEqual(empty.discovered, []);
   assert.equal(obligation.evaluate(empty).kind, "SATISFIED");
 
-  const bindingPath = "/workspace/languages/node/binding/node.binding.json";
+  const bindingPath = "/workspace/languages/typescript/binding/node.binding.json";
   const complete = await provider.execute({
     languagesDirectory: "/workspace/languages",
     languageDirectories: fact("/workspace/languages#/directories", ["node"]),

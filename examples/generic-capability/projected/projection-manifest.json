@@ -54,66 +54,6 @@
   ],
   "files": [
     {
-      "path": "android-compose/app/build.gradle.kts",
-      "executableOrigin": "PROJECTED",
-      "sha256": "ee98108d5548a53f5d5167afe449a319e458ae6692d39e24fcc8d668cc88764c"
-    },
-    {
-      "path": "android-compose/app/src/main/AndroidManifest.xml",
-      "executableOrigin": "PROJECTED",
-      "sha256": "54623de807cf06a7c31489c44149e3a114f1071bb0637f5a683c4b46da03d952"
-    },
-    {
-      "path": "android-compose/app/src/main/assets/ui-authority.android-compose.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "android-compose/app/src/main/kotlin/sda/projected/ProjectedConsumerActivity.generated.kt",
-      "executableOrigin": "PROJECTED",
-      "sha256": "a7b31f8f8e47318d93a6e5a74161df0b77ee0e7f6e60704f67505c1ea3f347ca"
-    },
-    {
-      "path": "android-compose/authority/ui-authority.android-compose.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "android-compose/authority/ui-authority.identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "android-compose/authority/ui-experience-coverage.android-compose.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "android-compose/authority/ui-object-model.android-compose.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "android-compose/authority/ui-vectors.android-compose.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
-    },
-    {
-      "path": "android-compose/build.gradle.kts",
-      "executableOrigin": "PROJECTED",
-      "sha256": "a63ad5fb6f29ef623d0c4975906f3bfa77063dda49de058b5b3c03bfffe9fad1"
-    },
-    {
-      "path": "android-compose/projection-conformance.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
-    },
-    {
-      "path": "android-compose/settings.gradle.kts",
-      "executableOrigin": "PROJECTED",
-      "sha256": "5f699f8af33beaabad7e3382bc21189e4819e38a3da33034bbb3e1b354f0d652"
-    },
-    {
       "path": "application-binding.csharp.json",
       "executableOrigin": "PROJECTED",
       "sha256": "5b6cb261822e2e10f8aefe9a47b72cf02c76942a18c405da69b4511ee43e7c49"
@@ -121,12 +61,12 @@
     {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "7a320ad1eae5c14cb39513b93faa34147e0414485170e0496851d167160a7558"
+      "sha256": "66f549680ec99f5b689b156258796fb7bf1fd006c5e40dd6c4b9864bd1fe0758"
     },
     {
       "path": "application-binding.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "6513ebd734f912c8e05032b0cf46cff6b87794c84060f4f34f61a6a727ecaffb"
+      "sha256": "66f549680ec99f5b689b156258796fb7bf1fd006c5e40dd6c4b9864bd1fe0758"
     },
     {
       "path": "application-binding.python.json",
@@ -189,109 +129,34 @@
       "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
     },
     {
+      "path": "execution-plans/consumer-execution-plan.node.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "88d910351f8df2e43da8553ed84ceb2367502cfbafee6498cbf66418dca19d6a"
+    },
+    {
       "path": "fixtures/fixtures.json",
       "executableOrigin": "PROJECTED",
       "sha256": "80c89c07a1cab22abf20c6c41f853b50941b597ac8917ab2ef3fe9532f91103a"
     },
     {
-      "path": "html/application.generated.mjs",
-      "executableOrigin": "PROJECTED",
-      "sha256": "fd056c5bbd631b37abe982934e8c10367cba78ada1ed2bf79d771b3a2b1fc8ff"
-    },
-    {
-      "path": "html/authority/ui-authority.html.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "html/authority/ui-authority.identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "html/authority/ui-experience-coverage.html.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "html/authority/ui-object-model.html.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "html/authority/ui-vectors.html.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
-    },
-    {
-      "path": "html/index.generated.html",
-      "executableOrigin": "PROJECTED",
-      "sha256": "b012a9261b1a688ff27cf57b55d7bc0699307356610236b50c128463e6a4007c"
-    },
-    {
-      "path": "html/projection-conformance.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
-    },
-    {
-      "path": "javafx/authority/ui-authority.identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "javafx/authority/ui-authority.javafx.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "javafx/authority/ui-experience-coverage.javafx.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "javafx/authority/ui-object-model.javafx.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "javafx/authority/ui-vectors.javafx.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
-    },
-    {
-      "path": "javafx/pom.generated.xml",
-      "executableOrigin": "PROJECTED",
-      "sha256": "aa00e9e6b66544f16164d8efac52a7576264e1efe11ae9a7c51568a91f4f9cd6"
-    },
-    {
-      "path": "javafx/projection-conformance.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
-    },
-    {
-      "path": "javafx/src/main/java/sda/projected/ProjectedApplication.java",
-      "executableOrigin": "PROJECTED",
-      "sha256": "09c05494d1630d57ef434aa4bc3c7a0d2a76e990c0900f19985186e157770c12"
-    },
-    {
       "path": "node/capability-runtime.generated.mjs",
       "executableOrigin": "PROJECTED",
-      "sha256": "ea2efcf9bf66c8692eda31f28d379684558bd91b101d82009a34b6107dd99fe8"
+      "sha256": "3a93135d908ede39928c4e9722fa06e67857f9945735909bd61e4d8681c744c3"
     },
     {
       "path": "node/capability.projected.test.mjs",
       "executableOrigin": "PROJECTED",
-      "sha256": "c8d4dbe188cf7be1ddf41ce55eca75bbb6a52eb3e1c5d4116204eec111a4f123"
+      "sha256": "6fb6c07a2521fb890c15b3458951a8c7c474e397df48a0e5772d8f93c55b9dc2"
     },
     {
       "path": "node/conformance-query.generated.mjs",
       "executableOrigin": "PROJECTED",
-      "sha256": "10654c66414fa513c84d00c35e04569ade5bbaf2e12afb0aabea73ddbdaf2d6d"
+      "sha256": "c64bf0ec8cb4d8033f0fb71f31f8e74436faf68b5ffa7abf3517ea775e0f3034"
     },
     {
       "path": "node/generic-cli.generated.mjs",
       "executableOrigin": "PROJECTED",
-      "sha256": "18fc807ecbd51f9226e4f3c65dc424b1eaf3d98ce4d4167bf292322fb6c75010"
+      "sha256": "fbab829f911af06d6a3645eef81dd00174d0e15d2a7edac90b2112b93067b04d"
     },
     {
       "path": "projection-conformance.json",
@@ -306,22 +171,22 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "41da0a29ccfa0338da883344c27be319a4c68a0b126d3e257c9486719f6b607a"
+      "sha256": "08d7b5e4950ec35dd328b443a1f46f0c4889f057d70e5e6d3c9705a251cab4d8"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "c2fe05303155b6864a91171deee84b232fa6387ca555abaf8ed72296372c7b08"
+      "sha256": "99feaafd7c09c69c1ebe822f786a1036f0d33445bb8bc8ff390308076132027f"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "c2fe05303155b6864a91171deee84b232fa6387ca555abaf8ed72296372c7b08"
+      "sha256": "99feaafd7c09c69c1ebe822f786a1036f0d33445bb8bc8ff390308076132027f"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "b0a88e570641fba6bd9fffd86ac1ff051589c982aab80ce3ea561208017baa41"
+      "sha256": "207e447b5b400054e388ac3c64a5e05521e33abbd202c64b194e92c6829cb40d"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",
@@ -331,67 +196,17 @@
     {
       "path": "query/platform-mechanic-resolution.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "9a17c3042fcc28c593623163b6eb9cef3544a0c51a33e4a65d913e9ebe4dd181"
+      "sha256": "e34a38463860a7e667249f2a1ef631ef3cd0e837756386a9db4f77b9bf042dc2"
     },
     {
       "path": "query/platform-mechanic-resolution.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "9a17c3042fcc28c593623163b6eb9cef3544a0c51a33e4a65d913e9ebe4dd181"
+      "sha256": "e34a38463860a7e667249f2a1ef631ef3cd0e837756386a9db4f77b9bf042dc2"
     },
     {
       "path": "query/platform-mechanic-resolution.python.json",
       "executableOrigin": "PROJECTED",
       "sha256": "22ae5022d24f433534dc574537048c9c7871328837faafacdae83c29f5437138"
-    },
-    {
-      "path": "react/application.generated.mjs",
-      "executableOrigin": "PROJECTED",
-      "sha256": "f822a4d0f27871fcd51da4f1cfc2c29cc7ee4c9b081f4c45cef64e6906d7eeba"
-    },
-    {
-      "path": "react/authority/ui-authority.identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "react/authority/ui-authority.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "react/authority/ui-experience-coverage.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "react/authority/ui-object-model.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "react/authority/ui-presentation-compilation-evidence.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "b6308caa45a4703af26ebe84ef48ff68d45466496707ef68aa382c8c4628f03f"
-    },
-    {
-      "path": "react/authority/ui-presentation-ir.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "25ca992605cc173025c39cf6907cc753ff4851843e4544e698ea45880db41f84"
-    },
-    {
-      "path": "react/authority/ui-vectors.react.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
-    },
-    {
-      "path": "react/index.generated.html",
-      "executableOrigin": "PROJECTED",
-      "sha256": "c4fed6240b080fcc99e4631f006c0723e47458ad89b57109e719ebb63c458ce8"
-    },
-    {
-      "path": "react/projection-conformance.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
     },
     {
       "path": "scenarios/scenario-a.json",
@@ -404,51 +219,6 @@
       "sha256": "5fe525db5cdb6a0c15a73b2099251a283407a412ad7896a90929ef6a0b866f2a"
     },
     {
-      "path": "swiftui/authority/ui-authority.identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "swiftui/authority/ui-authority.swiftui.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "swiftui/authority/ui-experience-coverage.swiftui.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "swiftui/authority/ui-object-model.swiftui.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "swiftui/authority/ui-vectors.swiftui.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
-    },
-    {
-      "path": "swiftui/Package.swift",
-      "executableOrigin": "PROJECTED",
-      "sha256": "d03a58e46a7e166cf37f541c59ad562581f4ec63eccb9eee3a3bf83a5fea3a0c"
-    },
-    {
-      "path": "swiftui/projection-conformance.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed"
-    },
-    {
-      "path": "swiftui/Sources/ProjectedConsumer/authority/ui-authority.swiftui.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e"
-    },
-    {
-      "path": "swiftui/Sources/ProjectedConsumer/main.generated.swift",
-      "executableOrigin": "PROJECTED",
-      "sha256": "2b113e4796a18f86e76160b9282ff428f33ad6aeb8f112c9fc4525a27c64e23c"
-    },
-    {
       "path": "telemetry/expected-trace.json",
       "executableOrigin": "PROJECTED",
       "sha256": "49664f5a8361378852aa7dfb29596b9deb60280a733fe47b9927ebbd77b2a823"
@@ -457,46 +227,6 @@
       "path": "transitions/transition-a-to-b.json",
       "executableOrigin": "PROJECTED",
       "sha256": "b0a8dda6f6d6ccc3d7bac235a6109d2a476b95a696853932ad3f77d66db44c77"
-    },
-    {
-      "path": "ui-parity/authority-identity.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c"
-    },
-    {
-      "path": "ui-parity/experience-coverage.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be"
-    },
-    {
-      "path": "ui-parity/object-model.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac"
-    },
-    {
-      "path": "ui-parity/presentation-compilation-evidence.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "b6308caa45a4703af26ebe84ef48ff68d45466496707ef68aa382c8c4628f03f"
-    },
-    {
-      "path": "ui-parity/presentation-ir.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "25ca992605cc173025c39cf6907cc753ff4851843e4544e698ea45880db41f84"
-    },
-    {
-      "path": "ui-parity/targets.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "e1ac40f67840dace7fce99e3992fe730ba133b6c403a8a1f64a25b7b4c508e93"
-    },
-    {
-      "path": "ui-parity/ui-parity-evidence.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "fee6cbefb83d8c207b4bda3566fd595d253b303345ad9eb0d7b1859e3e3165f0"
-    },
-    {
-      "path": "ui-parity/vectors.json",
-      "executableOrigin": "PROJECTED",
-      "sha256": "3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb"
     }
   ]
 }

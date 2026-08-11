@@ -1,0 +1,395 @@
+{
+  "conformanceType": "scenario-kernel-implementation-conformance.v1",
+  "kernelSpecification": {
+    "specificationId": "scenario-kernel.v1",
+    "version": "1.0.0"
+  },
+  "languageBinding": {
+    "language": "node",
+    "implementationId": "scenario-kernel-node"
+  },
+  "executionVectorReference": "scenario-kernel-execution-vector.v1",
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "Scenario",
+        "sourceRef": "languages/typescript/src/contracts/scenario.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "scenarioId",
+          "member": "scenarioId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "description",
+          "member": "description"
+        },
+        {
+          "schemaProperty": "gherkin",
+          "member": "gherkin"
+        },
+        {
+          "schemaProperty": "input",
+          "member": "input"
+        },
+        {
+          "schemaProperty": "event",
+          "member": "event"
+        },
+        {
+          "schemaProperty": "outcome",
+          "member": "outcome"
+        }
+      ]
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "ScenarioInput",
+        "sourceRef": "languages/typescript/src/contracts/scenario-input.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "inputId",
+          "member": "inputId"
+        },
+        {
+          "schemaProperty": "contract",
+          "member": "contract"
+        },
+        {
+          "schemaProperty": "semanticType",
+          "member": "semanticType"
+        }
+      ]
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "ScenarioEvent",
+        "sourceRef": "languages/typescript/src/contracts/scenario-event.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "eventId",
+          "member": "eventId"
+        },
+        {
+          "schemaProperty": "executionAuthorityId",
+          "member": "executionAuthorityId"
+        },
+        {
+          "schemaProperty": "executionAuthorityVersion",
+          "member": "executionAuthorityVersion"
+        },
+        {
+          "schemaProperty": "executionAuthorityDigest",
+          "member": "executionAuthorityDigest"
+        }
+      ]
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "ScenarioOutcome",
+        "sourceRef": "languages/typescript/src/contracts/scenario-outcome.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "outcomeId",
+          "member": "outcomeId"
+        },
+        {
+          "schemaProperty": "contract",
+          "member": "contract"
+        },
+        {
+          "schemaProperty": "semanticType",
+          "member": "semanticType"
+        },
+        {
+          "schemaProperty": "terminal",
+          "member": "terminal"
+        }
+      ]
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "ScenarioTransition",
+        "sourceRef": "languages/typescript/src/contracts/scenario-transition.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "transitionId",
+          "member": "transitionId"
+        },
+        {
+          "schemaProperty": "from",
+          "member": "from"
+        },
+        {
+          "schemaProperty": "to",
+          "member": "to"
+        },
+        {
+          "schemaProperty": "bindingAuthorityId",
+          "member": "bindingAuthorityId"
+        },
+        {
+          "schemaProperty": "semanticProgress",
+          "member": "semanticProgress"
+        }
+      ]
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "ScenarioExecution",
+        "sourceRef": "languages/typescript/src/contracts/scenario-execution.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "executionId",
+          "member": "executionId"
+        },
+        {
+          "schemaProperty": "scenarioId",
+          "member": "scenarioId"
+        },
+        {
+          "schemaProperty": "rootExecutionId",
+          "member": "rootExecutionId"
+        },
+        {
+          "schemaProperty": "parentExecutionId",
+          "member": "parentExecutionId"
+        },
+        {
+          "schemaProperty": "input",
+          "member": "input"
+        },
+        {
+          "schemaProperty": "event",
+          "member": "event"
+        },
+        {
+          "schemaProperty": "outcome",
+          "member": "outcome"
+        },
+        {
+          "schemaProperty": "disposition",
+          "member": "disposition"
+        }
+      ]
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "Capability",
+        "sourceRef": "languages/typescript/src/contracts/capability.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "capabilityId",
+          "member": "capabilityId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "mode",
+          "member": "mode"
+        },
+        {
+          "schemaProperty": "userStory",
+          "member": "userStory"
+        },
+        {
+          "schemaProperty": "background",
+          "member": "background"
+        },
+        {
+          "schemaProperty": "interfaces",
+          "member": "interfaces"
+        },
+        {
+          "schemaProperty": "scenarios",
+          "member": "scenarios"
+        },
+        {
+          "schemaProperty": "transitions",
+          "member": "transitions"
+        },
+        {
+          "schemaProperty": "rootScenarioId",
+          "member": "rootScenarioId"
+        }
+      ]
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": {
+        "kind": "interface",
+        "typeName": "LanguageBinding",
+        "sourceRef": "languages/typescript/src/contracts/language-binding.ts"
+      },
+      "memberMappings": [
+        {
+          "schemaProperty": "kernelSpecification",
+          "member": "kernelSpecification"
+        },
+        {
+          "schemaProperty": "language",
+          "member": "language"
+        },
+        {
+          "schemaProperty": "implementationId",
+          "member": "implementationId"
+        },
+        {
+          "schemaProperty": "name",
+          "member": "name"
+        },
+        {
+          "schemaProperty": "status",
+          "member": "status"
+        },
+        {
+          "schemaProperty": "implementationVersion",
+          "member": "implementationVersion"
+        },
+        {
+          "schemaProperty": "implementationDigest",
+          "member": "implementationDigest"
+        },
+        {
+          "schemaProperty": "implements",
+          "member": "implements"
+        },
+        {
+          "schemaProperty": "conformanceCorpus",
+          "member": "conformanceCorpus"
+        },
+        {
+          "schemaProperty": "projectReferences",
+          "member": "projectReferences"
+        },
+        {
+          "schemaProperty": "created",
+          "member": "created"
+        }
+      ]
+    }
+  ],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": {
+        "typeName": "ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/typescript/src/kernel/scenario-kernel.ts"
+      }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": {
+        "typeName": "ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/typescript/src/kernel/scenario-kernel.ts"
+      }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": {
+        "typeName": "ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/typescript/src/kernel/scenario-kernel.ts"
+      }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": {
+        "typeName": "ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/typescript/src/kernel/scenario-kernel.ts"
+      }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": {
+        "typeName": "DispositionResolver",
+        "member": "resolve",
+        "sourceRef": "languages/typescript/src/kernel/disposition-resolver.ts"
+      }
+    }
+  ],
+  "dataAuthority": [
+    {
+      "value": "input.contract",
+      "source": "scenario.input.contract",
+      "hardCoding": "forbidden"
+    },
+    {
+      "value": "event.executionAuthorityId",
+      "source": "scenario.event.executionAuthorityId",
+      "hardCoding": "forbidden"
+    },
+    {
+      "value": "outcome.contract",
+      "source": "scenario.outcome.contract",
+      "hardCoding": "forbidden"
+    },
+    {
+      "value": "outcome.terminal",
+      "source": "scenario.outcome.terminal",
+      "hardCoding": "forbidden"
+    },
+    {
+      "value": "disposition.completed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.terminated",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.rejected",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.failed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    }
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1"
+}

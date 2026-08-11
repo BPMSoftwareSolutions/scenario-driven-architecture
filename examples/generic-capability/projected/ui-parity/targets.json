@@ -693,8 +693,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -708,8 +708,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -720,8 +720,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -732,8 +732,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -744,8 +744,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -763,8 +763,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -780,8 +780,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -794,8 +794,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -808,8 +808,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -820,8 +820,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -836,7 +836,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "experience-promise-and-evidence.v1",
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs"
             ]
           },
           {
@@ -852,8 +852,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -864,8 +864,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -880,8 +880,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -897,8 +897,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -909,8 +909,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -924,8 +924,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -940,8 +940,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -953,8 +953,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -967,8 +967,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -981,8 +981,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -996,8 +996,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1029,8 +1029,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1041,8 +1041,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1087,8 +1087,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1106,8 +1106,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1122,8 +1122,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1137,8 +1137,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1149,8 +1149,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1161,8 +1161,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1173,8 +1173,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1185,8 +1185,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1197,8 +1197,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1209,8 +1209,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1221,8 +1221,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1233,8 +1233,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1245,8 +1245,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1257,8 +1257,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1272,8 +1272,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1287,8 +1287,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1299,8 +1299,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           },
           {
@@ -1315,8 +1315,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/react/conformance/browser-vector-driver.mjs",
-              "languages/react/runtime/authority-backed-application.mjs"
+              "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
             ]
           }
         ],
@@ -1349,8 +1349,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1364,8 +1364,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1376,8 +1376,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1388,8 +1388,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1400,8 +1400,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1419,8 +1419,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1436,8 +1436,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1450,8 +1450,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1464,8 +1464,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1476,8 +1476,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1492,7 +1492,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "experience-promise-and-evidence.v1",
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs"
             ]
           },
           {
@@ -1508,8 +1508,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1520,8 +1520,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1536,8 +1536,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1553,8 +1553,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1565,8 +1565,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1580,8 +1580,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1596,8 +1596,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1609,8 +1609,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1623,8 +1623,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1637,8 +1637,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1652,8 +1652,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1685,8 +1685,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1697,8 +1697,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1743,8 +1743,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1762,8 +1762,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1778,8 +1778,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1793,8 +1793,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1805,8 +1805,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1817,8 +1817,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1829,8 +1829,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1841,8 +1841,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1853,8 +1853,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1865,8 +1865,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1877,8 +1877,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1889,8 +1889,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1901,8 +1901,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1913,8 +1913,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1928,8 +1928,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1943,8 +1943,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1955,8 +1955,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           },
           {
@@ -1971,8 +1971,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/html/conformance/browser-vector-driver.mjs",
-              "languages/html/runtime/authority-backed-dom-application.mjs"
+              "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+              "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
             ]
           }
         ],
@@ -2007,8 +2007,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2022,8 +2022,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2034,8 +2034,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2046,8 +2046,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2058,8 +2058,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2077,8 +2077,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2094,8 +2094,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2108,8 +2108,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2122,8 +2122,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2134,8 +2134,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2150,7 +2150,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "experience-promise-and-evidence.v1",
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"
             ]
           },
           {
@@ -2166,8 +2166,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2178,8 +2178,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2194,8 +2194,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2211,8 +2211,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2223,8 +2223,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2238,8 +2238,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2254,8 +2254,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2267,8 +2267,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2281,8 +2281,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2295,8 +2295,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2310,8 +2310,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2343,8 +2343,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2355,8 +2355,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2401,8 +2401,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2420,8 +2420,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2436,8 +2436,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2451,8 +2451,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2463,8 +2463,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2475,8 +2475,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2487,8 +2487,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2499,8 +2499,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2511,8 +2511,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2523,8 +2523,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2535,8 +2535,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2547,8 +2547,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2559,8 +2559,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2571,8 +2571,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2586,8 +2586,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2601,8 +2601,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2613,8 +2613,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           },
           {
@@ -2629,8 +2629,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+              "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
             ]
           }
         ],
@@ -2667,8 +2667,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2682,8 +2682,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2694,8 +2694,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2706,8 +2706,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2718,8 +2718,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2737,8 +2737,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2754,7 +2754,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-scroll-and-stack-adaptation.v1",
             "evidenceRefs": [
-              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+              "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
             ]
           },
           {
@@ -2767,8 +2767,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2781,8 +2781,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2793,8 +2793,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2809,7 +2809,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "experience-promise-and-evidence.v1",
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"
             ]
           },
           {
@@ -2825,8 +2825,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2837,8 +2837,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2853,8 +2853,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2870,8 +2870,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2882,8 +2882,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2897,8 +2897,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2913,8 +2913,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2926,8 +2926,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2940,8 +2940,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2954,8 +2954,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -2969,8 +2969,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3002,7 +3002,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-swiftui-presentation.v1",
             "evidenceRefs": [
-              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+              "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
             ]
           },
           {
@@ -3013,8 +3013,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3059,7 +3059,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-swiftui-token-subset.v1",
             "evidenceRefs": [
-              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+              "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
             ]
           },
           {
@@ -3077,8 +3077,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3093,8 +3093,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3108,8 +3108,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3120,8 +3120,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3132,8 +3132,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3144,8 +3144,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3156,8 +3156,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3168,8 +3168,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3180,8 +3180,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3192,8 +3192,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3204,8 +3204,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3216,8 +3216,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3228,8 +3228,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3243,8 +3243,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3258,8 +3258,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3270,8 +3270,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3286,8 +3286,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-              "languages/swiftui/conformance/semantic-implementation.json"
+              "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swift/presentation/swiftui/conformance/semantic-implementation.json"
             ]
           }
         ],
@@ -3331,8 +3331,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3346,8 +3346,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3358,8 +3358,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3370,8 +3370,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3382,8 +3382,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3401,8 +3401,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3418,7 +3418,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-scroll-and-flow-adaptation.v1",
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+              "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
             ]
           },
           {
@@ -3431,8 +3431,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3445,8 +3445,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3457,8 +3457,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3473,7 +3473,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "experience-promise-and-evidence.v1",
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"
             ]
           },
           {
@@ -3489,8 +3489,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3501,8 +3501,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3517,8 +3517,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3534,8 +3534,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3546,8 +3546,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3561,8 +3561,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3577,8 +3577,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3590,8 +3590,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3604,8 +3604,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3618,8 +3618,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3633,8 +3633,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3666,7 +3666,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-compose-presentation.v1",
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+              "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
             ]
           },
           {
@@ -3677,8 +3677,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3723,7 +3723,7 @@
             "disposition": "ADAPTED",
             "adaptationId": "native-compose-token-subset.v1",
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+              "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
             ]
           },
           {
@@ -3741,8 +3741,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3757,8 +3757,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3772,8 +3772,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3784,8 +3784,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3796,8 +3796,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3808,8 +3808,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3820,8 +3820,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3832,8 +3832,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3844,8 +3844,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3856,8 +3856,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3868,8 +3868,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3880,8 +3880,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3892,8 +3892,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3907,8 +3907,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3922,8 +3922,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3934,8 +3934,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           },
           {
@@ -3950,8 +3950,8 @@
             "disposition": "SUPPORTED",
             "adaptationId": null,
             "evidenceRefs": [
-              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-              "languages/android-compose/conformance/semantic-implementation.json"
+              "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
             ]
           }
         ],

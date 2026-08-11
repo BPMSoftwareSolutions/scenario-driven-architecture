@@ -71,7 +71,7 @@ test("the target-neutral compiler normalizes authority into schema-admitted IR w
   const admission = new AjvSchemaAdmission(path.join(PACKAGE_ROOT, "contracts"));
   assert.equal(admission.validate(first.ir, "sda-ui-presentation-ir.v2.schema.json").valid, true);
   const { admitConsumerUiPresentationIr } = await import(
-    "../../../languages/browser/runtime/consumer-ui-semantic-model.mjs"
+    "../../../languages/typescript/runtimes/browser/runtime/consumer-ui-semantic-model.mjs"
   );
   const admittedApplication = admitConsumerUiPresentationIr(first.ir);
   const fixturePatch = admittedApplication.interaction.statePatches.find((patch) =>
@@ -97,7 +97,7 @@ test("the target-neutral compiler normalizes authority into schema-admitted IR w
   assert.doesNotMatch(compilerSource, /\b(?:react|wpf|html|javafx|swiftui|android-compose)\b/iu);
   assert.equal(compilerSource.includes(authority.applicationId), false);
   const executorSource = fs.readFileSync(path.join(
-    REPOSITORY_ROOT, "languages", "browser", "runtime", "ui-operation-executor.mjs"
+    REPOSITORY_ROOT, "languages", "typescript", "runtimes", "browser", "runtime", "ui-operation-executor.mjs"
   ), "utf8");
   assert.match(executorSource, /interaction\.applyStatePatch/);
   assert.match(executorSource, /executeEvent\(eventId/);

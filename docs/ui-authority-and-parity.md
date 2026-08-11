@@ -252,13 +252,13 @@ native hosts the initial build/run commands are:
 
 ```text
 # JavaFX
-mvn -f languages/javafx/pom.xml -Dtest=NativeJavaFxProofTest -Dsda.ui.native-proof=true -Dsda.ui.workspace=<consumer> -Dsda.ui.platform-origin=http://127.0.0.1:43138 test
+mvn -f languages/java/presentation/javafx/pom.xml -Dtest=NativeJavaFxProofTest -Dsda.ui.native-proof=true -Dsda.ui.workspace=<consumer> -Dsda.ui.platform-origin=http://127.0.0.1:43138 test
 
 # SwiftUI (macOS)
-cd languages/swiftui
+cd languages/swift/presentation/swiftui
 xcodegen generate --spec project.yml
 SDA_UI_WORKSPACE=<consumer> SDA_UI_PLATFORM_ORIGIN=http://127.0.0.1:43139 xcodebuild test -project ScenarioKernelSwiftUINativeProof.xcodeproj -scheme NativeProofApp -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 
 # Compose (Android SDK + emulator/device)
-SDA_UI_WORKSPACE=<consumer> gradle -p languages/android-compose :runtime:connectedDebugAndroidTest
+SDA_UI_WORKSPACE=<consumer> gradle -p languages/kotlin/presentation/android-compose :runtime:connectedDebugAndroidTest
 ```

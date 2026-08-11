@@ -51,9 +51,9 @@
         "semantic-testimony-emission",
         "bidirectional-wiring-proof"
       ],
-      "implementationRef": "languages/react/runtime/authority-backed-application.mjs",
-      "conformanceRef": "languages/react/conformance/browser-vector-driver.mjs",
-      "staticConformanceRef": "languages/react/runtime/ui-structural-contract.mjs"
+      "implementationRef": "languages/typescript/presentation/react/runtime/authority-backed-application.mjs",
+      "conformanceRef": "languages/typescript/presentation/react/conformance/browser-vector-driver.mjs",
+      "staticConformanceRef": "languages/typescript/presentation/react/runtime/ui-structural-contract.mjs"
     },
     {
       "capabilityId": "sda-html-ui.v1",
@@ -69,9 +69,9 @@
         "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
         "bidirectional-wiring-proof"
       ],
-      "implementationRef": "languages/html/runtime/authority-backed-dom-application.mjs",
-      "conformanceRef": "languages/html/conformance/browser-vector-driver.mjs",
-      "staticConformanceRef": "languages/html/runtime/ui-structural-contract.mjs",
+      "implementationRef": "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs",
+      "conformanceRef": "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+      "staticConformanceRef": "languages/typescript/presentation/browser-dom/runtime/ui-structural-contract.mjs",
       "toolchainRequirements": ["standards-compliant-browser"]
     },
     {
@@ -88,9 +88,9 @@
         "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
         "bidirectional-wiring-proof"
       ],
-      "implementationRef": "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java",
-      "conformanceRef": "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-      "staticConformanceRef": "languages/javafx/src/main/java/scenario/kernel/javafx/UiStructuralContract.java",
+      "implementationRef": "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java",
+      "conformanceRef": "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+      "staticConformanceRef": "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/UiStructuralContract.java",
       "toolchainRequirements": ["jdk-21-or-newer", "javafx-sdk", "native-javafx-automation"]
     },
     {
@@ -127,9 +127,9 @@
         "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
         "bidirectional-wiring-proof"
       ],
-      "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift",
-      "conformanceRef": "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
-      "staticConformanceRef": "languages/swiftui/conformance/semantic-implementation.json",
+      "implementationRef": "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift",
+      "conformanceRef": "languages/swift/presentation/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+      "staticConformanceRef": "languages/swift/presentation/swiftui/conformance/semantic-implementation.json",
       "toolchainRequirements": ["macos", "xcode", "swift", "xctest-ui-automation"]
     },
     {
@@ -146,9 +146,9 @@
         "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
         "bidirectional-wiring-proof"
       ],
-      "implementationRef": "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt",
-      "conformanceRef": "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-      "staticConformanceRef": "languages/android-compose/conformance/semantic-implementation.json",
+      "implementationRef": "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt",
+      "conformanceRef": "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+      "staticConformanceRef": "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json",
       "toolchainRequirements": ["jdk-21-or-newer", "gradle", "android-sdk", "android-emulator-or-device", "compose-ui-test"]
     }
   ]

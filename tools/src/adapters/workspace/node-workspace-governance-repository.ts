@@ -10,6 +10,7 @@ import type {
   GovernedPlacementInput
 } from "../../capabilities/workspace-governance/verify-governed-placement/model.js";
 import type { LanguageDeclarationInput } from "../../capabilities/workspace-governance/admit-language-declaration/model.js";
+import { languageEcosystemRoot } from "./language-ecosystem-root.js";
 
 function sha256(content: string): string {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
@@ -96,7 +97,8 @@ export class NodeWorkspaceGovernanceRepository {
 
   loadLanguageDeclaration(language: string): LanguageDeclarationInput {
     const observedAt = this.clock.now();
-    const bindingDirectory = path.join(this.repositoryRoot, "languages", language, "binding");
+    const ecosystemRoot = languageEcosystemRoot(this.repositoryRoot, language);
+    const bindingDirectory = path.join(ecosystemRoot, "binding");
     if (!fs.existsSync(bindingDirectory)) throw new Error(`No language binding directory for '${language}'.`);
     const bindingFiles = fs.readdirSync(bindingDirectory).filter((file) => file.endsWith(".binding.json")).sort();
     if (bindingFiles.length !== 1 || !bindingFiles[0]) {
@@ -106,7 +108,7 @@ export class NodeWorkspaceGovernanceRepository {
     const implementationId = binding.value["implementationId"];
     if (typeof implementationId !== "string") throw new Error(`Language binding for '${language}' has no implementationId.`);
     const manifestPath = path.join(
-      this.repositoryRoot, "languages", language, "conformance", `${implementationId}.conformance.json`
+      ecosystemRoot, "conformance", `${implementationId}.conformance.json`
     );
     const bindingValidation = this.schemas.validate(binding.value, "language-binding.schema.json");
     if (!fs.existsSync(manifestPath)) {

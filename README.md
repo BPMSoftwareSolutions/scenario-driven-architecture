@@ -71,7 +71,7 @@ physical execution policy, policy decisions, and named release gates.
 See the individual language directories for setup and contribution guidelines.
 
 - [C# Implementation](languages/csharp/README.md)
-- [Node Implementation](languages/node/README.md)
+- [TypeScript Ecosystem (Node runtime)](languages/typescript/README.md)
 - [Python Implementation](languages/python/README.md)
 - [Java Implementation](languages/java/README.md)
 - [Go Implementation](languages/go/README.md)

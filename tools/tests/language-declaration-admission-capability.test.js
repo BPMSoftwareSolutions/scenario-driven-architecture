@@ -68,7 +68,7 @@ test("language-declaration obligation distinguishes invalid facts from an unavai
     language: "node",
     binding: fact("binding.json", { implementationId: "node" }),
     bindingValidation: fact("binding.json#/validation", { valid: true, errors: [] }),
-    manifestPath: "/workspace/languages/node/conformance/node.json",
+    manifestPath: "/workspace/languages/typescript/conformance/node.json",
     manifest: null,
     manifestValidation: null
   });

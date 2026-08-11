@@ -78,7 +78,7 @@ export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
 export class NodeInspectableQueryExecutor implements InspectableQueryExecutor {
   constructor(private readonly repositoryRoot: string) {}
   async execute(catalog: JsonRecord, profile: unknown, queryId: string, params: JsonRecord): Promise<unknown> {
-    const moduleUrl = pathToFileURL(path.join(this.repositoryRoot, "languages", "node", "platform", "query-cli.mjs")).href;
+    const moduleUrl = pathToFileURL(path.join(this.repositoryRoot, "languages", "typescript", "runtimes", "node", "query-cli.mjs")).href;
     const module = await import(moduleUrl) as { readonly runQuery: (catalog: JsonRecord, profile: unknown, queryId: string, params: JsonRecord) => unknown };
     return module.runQuery(catalog, profile, queryId, params);
   }

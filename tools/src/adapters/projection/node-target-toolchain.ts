@@ -41,8 +41,8 @@ const commands: Readonly<Record<LegacyProjectionTarget, { readonly availability:
   }
 };
 
-function nativeRuntimeHostCompatible(repositoryRoot: string, target: ProjectionTarget): boolean {
-  const boundaryPath = path.join(repositoryRoot, "languages", target, "conformance", "native-runtime-boundary.json");
+function nativeRuntimeHostCompatible(targetRoot: string, target: ProjectionTarget): boolean {
+  const boundaryPath = path.join(targetRoot, "conformance", "native-runtime-boundary.json");
   if (!fs.existsSync(boundaryPath)) return true;
   try {
     const boundary = JSON.parse(fs.readFileSync(boundaryPath, "utf8")) as {
@@ -103,9 +103,10 @@ export class NodeTargetToolchain implements TargetToolchain {
     private readonly repositoryRoot: string,
     readonly target: ProjectionTarget
   ) {
-    this.languageRoot = path.join(repositoryRoot, "languages", target);
-    this.profile = new NodeLanguageTargetRegistry(repositoryRoot).toolchainProfile(target);
-    this.hostCompatible = nativeRuntimeHostCompatible(repositoryRoot, target);
+    const registry = new NodeLanguageTargetRegistry(repositoryRoot);
+    this.languageRoot = registry.targetRoot(target);
+    this.profile = registry.toolchainProfile(target);
+    this.hostCompatible = nativeRuntimeHostCompatible(this.languageRoot, target);
     const candidates = [
       path.join(this.languageRoot, ".venv", "bin", "python"),
       path.join(this.languageRoot, ".venv", "Scripts", "python.exe")

@@ -27,8 +27,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -42,8 +42,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -54,8 +54,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -66,8 +66,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -78,8 +78,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -97,8 +97,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -114,7 +114,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-scroll-and-flow-adaptation.v1",
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+          "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
         ]
       },
       {
@@ -127,8 +127,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -141,8 +141,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -153,8 +153,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -169,7 +169,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "experience-promise-and-evidence.v1",
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"
         ]
       },
       {
@@ -185,8 +185,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -197,8 +197,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -213,8 +213,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -230,8 +230,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -242,8 +242,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -257,8 +257,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -273,8 +273,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -286,8 +286,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -300,8 +300,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -314,8 +314,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -329,8 +329,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -362,7 +362,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-compose-presentation.v1",
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+          "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
         ]
       },
       {
@@ -373,8 +373,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -419,7 +419,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "native-compose-token-subset.v1",
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+          "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
         ]
       },
       {
@@ -437,8 +437,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -453,8 +453,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -468,8 +468,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -480,8 +480,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -492,8 +492,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -504,8 +504,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -516,8 +516,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -528,8 +528,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -540,8 +540,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -552,8 +552,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -564,8 +564,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -576,8 +576,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -588,8 +588,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -603,8 +603,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -618,8 +618,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -630,8 +630,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       },
       {
@@ -646,8 +646,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
-          "languages/android-compose/conformance/semantic-implementation.json"
+          "languages/kotlin/presentation/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+          "languages/kotlin/presentation/android-compose/conformance/semantic-implementation.json"
         ]
       }
     ],
@@ -697,28 +697,28 @@
       "path": "android-compose/settings.gradle.kts",
       "digest": "sha256:5f699f8af33beaabad7e3382bc21189e4819e38a3da33034bbb3e1b354f0d652",
       "sourcePointers": [
-        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+        "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
       ]
     },
     {
       "path": "android-compose/build.gradle.kts",
       "digest": "sha256:a63ad5fb6f29ef623d0c4975906f3bfa77063dda49de058b5b3c03bfffe9fad1",
       "sourcePointers": [
-        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+        "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
       ]
     },
     {
       "path": "android-compose/app/build.gradle.kts",
       "digest": "sha256:ee98108d5548a53f5d5167afe449a319e458ae6692d39e24fcc8d668cc88764c",
       "sourcePointers": [
-        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+        "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
       ]
     },
     {
       "path": "android-compose/app/src/main/AndroidManifest.xml",
       "digest": "sha256:54623de807cf06a7c31489c44149e3a114f1071bb0637f5a683c4b46da03d952",
       "sourcePointers": [
-        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+        "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
       ]
     },
     {

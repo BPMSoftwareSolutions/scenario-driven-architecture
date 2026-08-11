@@ -24,10 +24,10 @@ test("a named target provider change cannot spill into an unrelated provider", (
   const evidence = evaluateUiChangeAmplification(policy, declaration("TARGET_PROVIDER_EVOLUTION", ["wpf"]), [
     "governance/ui/current-change.json",
     "languages/csharp/src/ScenarioKernel.Wpf/UiOperationExecutor.cs",
-    "languages/react/runtime/authority-backed-application.mjs"
+    "languages/typescript/presentation/react/runtime/authority-backed-application.mjs"
   ]);
   assert.equal(evidence.disposition, "CHANGE_AMPLIFICATION_VIOLATION");
-  assert.deepEqual(evidence.unexpectedPaths, ["languages/react/runtime/authority-backed-application.mjs"]);
+  assert.deepEqual(evidence.unexpectedPaths, ["languages/typescript/presentation/react/runtime/authority-backed-application.mjs"]);
 
   const nativeEvidence = evaluateUiChangeAmplification(policy, declaration("TARGET_PROVIDER_EVOLUTION", ["cpp-appkit"]), [
     "governance/ui/current-change.json",

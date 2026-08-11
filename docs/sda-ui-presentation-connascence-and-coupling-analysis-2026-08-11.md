@@ -136,8 +136,8 @@ The richer resume authority uses `assurance-workspace`, a `workspace` view, role
 The renderers then assign those roles to physical locations in code:
 
 - WPF grid placement is a role-to-row/column map in `tools/src/consumer-projection/providers/csharp/consumer-application-provider.ts:245-264`;
-- JavaFX repeats the same placement algorithm in `languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java:106-124`;
-- browser CSS repeats role-specific placement in `languages/browser/runtime/authority-backed-application.css:59-69`.
+- JavaFX repeats the same placement algorithm in `languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java:106-124`;
+- browser CSS repeats role-specific placement in `languages/typescript/runtimes/browser/runtime/authority-backed-application.css:59-69`.
 
 The declared compact, standard, and wide region-order arrays are admitted into semantic models but are not consumed by a renderer. A repository-wide search finds them only in model/admission code.
 
@@ -169,9 +169,9 @@ The `metrics` collection variant is not a generic collection presentation. It as
 
 That algorithm is independently implemented in:
 
-- React: `languages/react/runtime/authority-backed-application.mjs:36-52`;
+- React: `languages/typescript/presentation/react/runtime/authority-backed-application.mjs:36-52`;
 - WPF: `languages/csharp/src/ScenarioKernel.Wpf/AuthorityCollectionSurface.cs:62-72`;
-- JavaFX: `languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java:257-269`.
+- JavaFX: `languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java:257-269`.
 
 Likewise, `proof` rendering assumes an object containing `executions` with `scenarioId` and `disposition`. Document rendering assumes a resume-oriented block structure and fixed visual identity.
 
@@ -197,11 +197,11 @@ Browser, WPF, JavaFX, SwiftUI, and Compose each implement versions of:
 
 Representative implementations:
 
-- browser: `languages/browser/runtime/ui-state-store.mjs` and `ui-operation-executor.mjs`;
+- browser: `languages/typescript/runtimes/browser/runtime/ui-state-store.mjs` and `ui-operation-executor.mjs`;
 - WPF: `languages/csharp/src/ScenarioKernel.Wpf/UiStateStore.cs` and `UiOperationExecutor.cs`;
-- JavaFX: `languages/javafx/src/main/java/scenario/kernel/javafx/UiRuntime.java`;
-- SwiftUI: `languages/swiftui/Sources/ScenarioKernelSwiftUI/UiRuntime.swift`;
-- Compose: `languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/UiRuntime.kt`.
+- JavaFX: `languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/UiRuntime.java`;
+- SwiftUI: `languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/UiRuntime.swift`;
+- Compose: `languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/UiRuntime.kt`.
 
 This is why a new interaction such as commit-on-file-selection crosses every language.
 
@@ -245,7 +245,7 @@ The canonical object model also omits newer members such as file types, placehol
 
 The basic palette, typography, spacing, and radii are authority-driven. However, renderers also contain fixed fonts, colors, dimensions, breakpoints, widths, shadows, copy, and layout ratios. Examples include:
 
-- browser document, workspace, metrics, and responsive rules in `languages/browser/runtime/authority-backed-application.css`;
+- browser document, workspace, metrics, and responsive rules in `languages/typescript/runtimes/browser/runtime/authority-backed-application.css`;
 - WPF widths, heights, grid ratios, font families, borders, and custom-surface values in the C# projector and native controls;
 - JavaFX fallback values and direct style strings throughout `AuthorityBackedJavaFxApplication.java`.
 

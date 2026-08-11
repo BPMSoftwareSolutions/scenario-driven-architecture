@@ -29,8 +29,8 @@ export interface UiChangeAmplificationEvidence {
 
 const targetPrefixes: Readonly<Record<string, readonly string[]>> = {
   wpf: ["languages/csharp/src/ScenarioKernel.Wpf", "languages/csharp/tests/ScenarioKernel.Wpf"],
-  react: ["languages/react/"], html: ["languages/html/"], javafx: ["languages/javafx/"],
-  swiftui: ["languages/swiftui/"], "android-compose": ["languages/android-compose/"],
+  react: ["languages/typescript/presentation/react/"], html: ["languages/typescript/presentation/browser-dom/"], javafx: ["languages/java/presentation/javafx/"],
+  swiftui: ["languages/swift/presentation/swiftui/"], "android-compose": ["languages/kotlin/presentation/android-compose/"],
   "cpp-appkit": ["languages/cpp/ui/", "languages/cpp/conformance/ui_parity_test.cpp", "languages/cpp/projection/target-toolchain-profile.json"]
 };
 

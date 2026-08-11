@@ -1,5 +1,6 @@
 import type { ConsumerProjectionTarget, JsonRecord } from "./consumer-workspace-facts.js";
 import type { PlatformResponsibilityResolution } from "./platform-responsibility-resolution.js";
+import type { ConsumerExecutionEmbodimentPlan } from "./consumer-execution-embodiment-plan.js";
 
 export interface ConsumerProjectionPlanFile {
   readonly relativePath: string;
@@ -31,6 +32,7 @@ export interface ConsumerProjectionPlanEvidence {
   readonly mechanicResolution: PlatformResponsibilityResolution;
   readonly mechanicResolutions: Readonly<Record<ConsumerProjectionTarget, PlatformResponsibilityResolution>>;
   readonly expectedTelemetry: JsonRecord;
+  readonly executionPlans: Readonly<Partial<Record<ConsumerProjectionTarget, ConsumerExecutionEmbodimentPlan>>>;
 }
 
 export interface ConsumerPublicationEvidence {

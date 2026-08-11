@@ -79,14 +79,14 @@ function safeProjectionPath(target: UiEmbodimentTarget, candidate: string): stri
   return normalized;
 }
 function renderSwiftPackage(repositoryRoot: string): string {
-  return `// swift-tools-version: 5.10\n// GENERATED PURE UI PROJECTION. Do not hand-edit.\nimport PackageDescription\nlet package = Package(name: "ProjectedSwiftUiConsumer", platforms: [.macOS(.v14)], dependencies: [.package(name: "ScenarioKernelSwiftUI", path: "${swiftPath(path.join(repositoryRoot, "languages", "swiftui"))}")], targets: [.executableTarget(name: "ProjectedConsumer", dependencies: [.product(name: "ScenarioKernelSwiftUI", package: "ScenarioKernelSwiftUI")], resources: [.copy("authority")])])\n`;
+  return `// swift-tools-version: 5.10\n// GENERATED PURE UI PROJECTION. Do not hand-edit.\nimport PackageDescription\nlet package = Package(name: "ProjectedSwiftUiConsumer", platforms: [.macOS(.v14)], dependencies: [.package(name: "ScenarioKernelSwiftUI", path: "${swiftPath(path.join(repositoryRoot, "languages", "swift", "presentation", "swiftui"))}")], targets: [.executableTarget(name: "ProjectedConsumer", dependencies: [.product(name: "ScenarioKernelSwiftUI", package: "ScenarioKernelSwiftUI")], resources: [.copy("authority")])])\n`;
 }
 function renderSwiftSeam(): string {
   return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\nimport SwiftUI\nimport ScenarioKernelSwiftUI\n\n@main struct ProjectedConsumerApplication: App {\n  var body: some Scene {\n    WindowGroup { AuthorityBackedApplication(authorityURL: Bundle.module.url(forResource: "ui-authority.swiftui", withExtension: "json", subdirectory: "authority")!, platformOrigin: URL(string: ProcessInfo.processInfo.environment["SDA_UI_PLATFORM_ORIGIN"] ?? "http://127.0.0.1:43137")!) }\n  }\n}\n`;
 }
 
 function renderComposeSettings(repositoryRoot: string): string {
-  return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\npluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "ProjectedComposeConsumer"\ninclude(":app")\ninclude(":scenarioKernelCompose")\nproject(":scenarioKernelCompose").projectDir = file("${swiftPath(path.join(repositoryRoot, "languages", "android-compose", "runtime"))}")\n`;
+  return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\npluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "ProjectedComposeConsumer"\ninclude(":app")\ninclude(":scenarioKernelCompose")\nproject(":scenarioKernelCompose").projectDir = file("${swiftPath(path.join(repositoryRoot, "languages", "kotlin", "presentation", "android-compose", "runtime"))}")\n`;
 }
 function renderComposeBuild(): string {
   return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\nplugins { id("com.android.application") version "8.6.1" apply false; id("com.android.library") version "8.6.1" apply false; id("org.jetbrains.kotlin.android") version "2.0.20" apply false; id("org.jetbrains.kotlin.plugin.compose") version "2.0.20" apply false; id("org.jetbrains.kotlin.plugin.serialization") version "2.0.20" apply false }\n`;

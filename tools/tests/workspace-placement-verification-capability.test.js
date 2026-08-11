@@ -89,7 +89,7 @@ test("governed-placement evidence exposes validation, pairing, and boundary find
       document("/workspace/conformance/expectations/execution/orphan.json", { expectationId: "expectation-b", fixtureId: "fixture-b" })
     ],
     languageConformanceClaims: [
-      { fact: fact("/workspace/languages/node/conformance/node.json", { conformanceType: "wrong" }) }
+      { fact: fact("/workspace/languages/typescript/conformance/node.json", { conformanceType: "wrong" }) }
     ],
     sharedConformanceDocuments: [
       { fact: fact("/workspace/conformance/misplaced.json", { conformanceType: "scenario-kernel-implementation-conformance.v1" }) }

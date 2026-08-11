@@ -60,15 +60,17 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
   }
   const shapeConforming = mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
   const conforming = available && toolchainValidation.conforming && shapeConforming;
-  const registration = new NodeLanguageTargetRegistry(repositoryRoot).registration(target);
+  const registry = new NodeLanguageTargetRegistry(repositoryRoot);
+  const registration = registry.registration(target);
+  const targetRoot = path.relative(repositoryRoot, registry.targetRoot(target));
   return Object.freeze({
     projectionConformanceType: "scenario-kernel-projection-conformance.v1",
     language: target,
     implementationId: build.profile.implementationId,
     observedAt: clock.now(),
-    profilePath: path.join("languages", target, registration.projectionProfileRef),
+    profilePath: path.join(targetRoot, registration.projectionProfileRef),
     disposition: !available ? "NOT_OBSERVABLE" : conforming ? "SATISFIED" : "NOT_SATISFIED",
-    generation: { typesGenerated: build.targetGraph.definitions.length, outputDirectory: path.join("languages", target, build.plan.outputDirectory) },
+    generation: { typesGenerated: build.targetGraph.definitions.length, outputDirectory: path.join(targetRoot, build.plan.outputDirectory) },
     toolchainValidation,
     structuralComparison: {
       totalTypes: evidence.totalCount,

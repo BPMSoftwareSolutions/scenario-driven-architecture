@@ -23,8 +23,8 @@ export class NodeDomainIsolationRepository implements DomainIsolationRepository 
       "tools/src/ui-parity",
       "tools/src/interfaces/ui-parity",
       "tools/tests/consumer-projection",
-      "languages/react/runtime",
-      "languages/react/conformance",
+      "languages/typescript/presentation/react/runtime",
+      "languages/typescript/presentation/react/conformance",
       "languages/csharp/src/ScenarioKernel.Wpf",
       "languages/csharp/src/ScenarioKernel.Wpf.Conformance",
       "examples/generic-capability"

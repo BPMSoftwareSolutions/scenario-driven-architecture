@@ -13,6 +13,32 @@ const schemaAdmission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "s
 const validate = (instance, schemaFilename) => schemaAdmission.validate(instance, schemaFilename);
 const dist = (...parts) => import(pathToFileURL(path.join(REPO_ROOT, "artifacts", "tools", "dist", ...parts)).href);
 
+function admitTemporaryTarget(repositoryRoot, target) {
+  const ecosystem = target === "node" ? "typescript" : target;
+  const projectionRoot = path.join(repositoryRoot, "languages", ecosystem, "projection");
+  fs.mkdirSync(projectionRoot, { recursive: true });
+  const provider = {
+    providerId: `${target}-temporary-provider.v1`,
+    transport: "builtin",
+    implementationRef: "temporary-provider.mjs",
+    implementationDigest: `sha256:${"0".repeat(64)}`
+  };
+  fs.writeFileSync(path.join(projectionRoot, "language-target-registration.json"), JSON.stringify({
+    registrationType: "language-target-registration.v1",
+    targetId: target,
+    displayName: target,
+    status: "DECLARED",
+    bindingRef: "binding/temporary.json",
+    projectionProfileRef: "projection/temporary.json",
+    toolchainProfileRef: "projection/temporary-toolchain.json",
+    admittedStructuralSource: { directory: "generated", extensions: [".temporary"] },
+    promotion: { structuralOutputDirectory: "generated", preserveExistingStructuralFiles: false, managedExtensions: [".temporary"] },
+    providers: { structuralRenderer: provider, executionRenderer: provider, shapeObserver: provider },
+    supportedContracts: { structuralProjection: "scenario-kernel-language-projection.v1" }
+  }));
+  return path.join(repositoryRoot, "languages", ecosystem);
+}
+
 test("every target has an isolated, deterministic structural plan", async () => {
   const { generateStructuralModel } = await dist("interfaces", "structural-model-projection", "generate-structural-model.js");
   const { validateOutputIsolation } = await dist("projection", "proof", "output-isolation.js");
@@ -71,7 +97,8 @@ test("transaction rollback preserves admitted bytes after an injected publicatio
   const { projectionTargets } = await dist("projection", "proof", "projection-observation.js");
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projection-transaction-"));
   for (const target of projectionTargets) {
-    const destination = path.join(temporaryRoot, "languages", target, "generated");
+    const targetRoot = admitTemporaryTarget(temporaryRoot, target);
+    const destination = path.join(targetRoot, "generated");
     fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, "admitted.txt"), `${target} admitted bytes\n`, "utf8");
     const content = `${target} candidate bytes\n`;
@@ -93,7 +120,7 @@ test("promotion staging preserves project files while replacing only managed sou
   const { TransactionalProjectionMaterializer } = await dist("adapters", "projection", "transactional-projection-materializer.js");
   const { sha256 } = await dist("primitives", "sha256.js");
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projection-promotion-"));
-  const destination = path.join(temporaryRoot, "languages", "csharp", "contracts");
+  const destination = path.join(admitTemporaryTarget(temporaryRoot, "csharp"), "contracts");
   fs.mkdirSync(destination, { recursive: true });
   fs.writeFileSync(path.join(destination, "Project.csproj"), "project bytes\n", "utf8");
   fs.writeFileSync(path.join(destination, "Old.cs"), "old source\n", "utf8");

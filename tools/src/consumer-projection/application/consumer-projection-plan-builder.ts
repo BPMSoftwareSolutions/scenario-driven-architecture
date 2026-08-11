@@ -14,6 +14,8 @@ import type {
 import { ConsumerQueryProjector } from "../providers/common/consumer-query-projector.js";
 import { ExpectedTelemetryProjector } from "../providers/common/expected-telemetry-projector.js";
 import type { ConsumerApplicationProvider } from "../providers/consumer-application-provider.js";
+import { ConsumerExecutionEmbodimentCompiler } from "./consumer-execution-embodiment-compiler.js";
+import type { ConsumerExecutionEmbodimentPlan } from "../model/consumer-execution-embodiment-plan.js";
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -77,6 +79,10 @@ export class ConsumerProjectionPlanBuilder {
     const query = queries[primaryTarget];
     const primaryResolution = responsibilityEvidence.resolutions[primaryTarget];
     if (!query || !primaryResolution) throw new Error(`Primary consumer projection target '${primaryTarget}' is incomplete.`);
+    const executionPlans: Partial<Record<ConsumerProjectionTarget, ConsumerExecutionEmbodimentPlan>> = {};
+    if (targets.includes("node")) {
+      executionPlans.node = new ConsumerExecutionEmbodimentCompiler().compile(queries.node!, "node", graph.capability);
+    }
     const sourcePointers = [
       facts.feature.sourceRef,
       facts.capabilityAuthority.sourceRef,
@@ -93,28 +99,57 @@ export class ConsumerProjectionPlanBuilder {
     const files: ConsumerProjectionPlanFile[] = [];
     for (const scenario of graph.scenarios) files.push(file(`scenarios/${scenario.scenarioId}.json`, json(scenario), [facts.feature.sourceRef]));
     for (const transition of graph.transitions) files.push(file(`transitions/${transition.transitionId}.json`, json(transition), [facts.semanticGraph.sourceRef]));
+    const primaryExecutionPlan = executionPlans[primaryTarget];
+    const primaryExecutionPlanContent = primaryExecutionPlan ? json(primaryExecutionPlan) : null;
     files.push(
       file("capability.json", json(graph.capability), [facts.capabilityAuthority.sourceRef, facts.feature.sourceRef, facts.semanticGraph.sourceRef]),
       file("query/conformance-query.json", json(query), sourcePointers),
       file("query/platform-mechanic-resolution.json", json(primaryResolution), [facts.platformCapabilityCatalog.sourceRef]),
       file("telemetry/expected-trace.json", json(expectedTelemetry), [facts.telemetryAuthority.sourceRef, facts.executionVector.sourceRef]),
       file("fixtures/fixtures.json", json(facts.fixtures.value), [facts.fixtures.sourceRef]),
-      file("application-binding.json", json({
-        bindingType: "projected-consumer-application-binding.v1",
-        capability: "capability.json",
-        query: "query/conformance-query.json",
-        fixtures: "fixtures/fixtures.json",
-        mechanicalSterility: "projection-conformance.json"
-      }), [facts.interfaceAuthority.sourceRef])
+      ...(primaryExecutionPlan && primaryExecutionPlanContent ? [
+        file(`execution-plans/consumer-execution-plan.${primaryTarget}.json`, primaryExecutionPlanContent, sourcePointers, primaryTarget),
+        file("application-binding.json", json({
+          bindingType: "projected-consumer-application-binding.v2",
+          executionPlan: `execution-plans/consumer-execution-plan.${primaryTarget}.json`,
+          executionPlanDigest: sha256(primaryExecutionPlanContent),
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        }), [facts.interfaceAuthority.sourceRef], primaryTarget)
+      ] : [
+        file("application-binding.json", json({
+          bindingType: "projected-consumer-application-binding.v1",
+          capability: "capability.json",
+          query: "query/conformance-query.json",
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        }), [facts.interfaceAuthority.sourceRef])
+      ])
     );
     for (const target of targets) {
       const targetQuery = queries[target];
       const targetResolution = responsibilityEvidence.resolutions[target];
       if (!targetQuery || !targetResolution) throw new Error(`Consumer target '${target}' has no complete plan inputs.`);
+      const targetExecutionPlan = executionPlans[target];
+      const targetExecutionPlanContent = targetExecutionPlan ? json(targetExecutionPlan) : null;
+      if (targetExecutionPlan && targetExecutionPlanContent && target !== primaryTarget) {
+        files.push(file(
+          `execution-plans/consumer-execution-plan.${target}.json`,
+          targetExecutionPlanContent,
+          sourcePointers,
+          target
+        ));
+      }
       files.push(
         file(`query/conformance-query.${target}.json`, json(targetQuery), sourcePointers, target),
         file(`query/platform-mechanic-resolution.${target}.json`, json(targetResolution), [facts.platformCapabilityCatalog.sourceRef], target),
-        file(`application-binding.${target}.json`, json({
+        file(`application-binding.${target}.json`, json(targetExecutionPlan && targetExecutionPlanContent ? {
+          bindingType: "projected-consumer-application-binding.v2",
+          executionPlan: `execution-plans/consumer-execution-plan.${target}.json`,
+          executionPlanDigest: sha256(targetExecutionPlanContent),
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        } : {
           bindingType: "projected-consumer-application-binding.v1",
           capability: "capability.json",
           query: `query/conformance-query.${target}.json`,
@@ -165,7 +200,8 @@ export class ConsumerProjectionPlanBuilder {
       queries,
       mechanicResolution: primaryResolution,
       mechanicResolutions: responsibilityEvidence.resolutions,
-      expectedTelemetry
+      expectedTelemetry,
+      executionPlans: Object.freeze({ ...executionPlans })
     });
   }
 }

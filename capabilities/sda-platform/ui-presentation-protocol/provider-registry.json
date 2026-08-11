@@ -8,7 +8,7 @@
       "providerKind": "browser-module-shell.v1",
       "embodimentTarget": "react",
       "capabilityId": "sda-react-ui.v1",
-      "implementationRef": "languages/react/runtime/authority-backed-application.mjs",
+      "implementationRef": "languages/typescript/presentation/react/runtime/authority-backed-application.mjs",
       "configuration": {
         "outputRoot": "react",
         "documentBaseHref": "/react/",

@@ -80,8 +80,9 @@ export class NodeAuthorityTransformationSemanticReadModelProvider implements Con
     this.platformModule ??= import(pathToFileURL(path.join(
       this.repositoryRoot,
       "languages",
+      "typescript",
+      "runtimes",
       "node",
-      "platform",
       "admitted-consumer-platform.mjs"
     )).href) as Promise<TransformationPlatformModule>;
     return this.platformModule;

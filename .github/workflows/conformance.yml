@@ -44,7 +44,7 @@ jobs:
       - name: Install JavaScript dependencies
         run: |
           npm ci
-          npm ci --prefix languages/node
+          npm ci --prefix languages/typescript
 
       - name: Install Python reference toolchain
         run: |

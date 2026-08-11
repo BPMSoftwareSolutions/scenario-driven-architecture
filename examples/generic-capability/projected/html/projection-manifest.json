@@ -27,8 +27,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -42,8 +42,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -54,8 +54,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -66,8 +66,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -78,8 +78,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -97,8 +97,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -114,8 +114,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -128,8 +128,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -142,8 +142,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -154,8 +154,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -170,7 +170,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "experience-promise-and-evidence.v1",
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs"
         ]
       },
       {
@@ -186,8 +186,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -198,8 +198,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -214,8 +214,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -231,8 +231,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -243,8 +243,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -258,8 +258,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -274,8 +274,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -287,8 +287,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -301,8 +301,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -315,8 +315,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -330,8 +330,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -363,8 +363,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -375,8 +375,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -421,8 +421,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -440,8 +440,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -456,8 +456,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -471,8 +471,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -483,8 +483,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -495,8 +495,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -507,8 +507,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -519,8 +519,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -531,8 +531,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -543,8 +543,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -555,8 +555,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -567,8 +567,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -579,8 +579,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -591,8 +591,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -606,8 +606,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -621,8 +621,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -633,8 +633,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       },
       {
@@ -649,8 +649,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/html/conformance/browser-vector-driver.mjs",
-          "languages/html/runtime/authority-backed-dom-application.mjs"
+          "languages/typescript/presentation/browser-dom/conformance/browser-vector-driver.mjs",
+          "languages/typescript/presentation/browser-dom/runtime/authority-backed-dom-application.mjs"
         ]
       }
     ],

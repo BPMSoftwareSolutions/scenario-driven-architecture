@@ -5,11 +5,11 @@ import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection
 import type { ConsumerApplicationProvider, ConsumerApplicationProviderInput } from "../consumer-application-provider.js";
 
 function entry(relativePath: string, content: string): ConsumerProjectionPlanFile {
-  return Object.freeze({ relativePath, content, digest: sha256(content), sourcePointers: ["languages/node/platform/admitted-consumer-platform.mjs"], target: "node" });
+  return Object.freeze({ relativePath, content, digest: sha256(content), sourcePointers: ["languages/typescript/runtimes/node/admitted-consumer-platform.mjs"], target: "node" });
 }
 
 export function resolvePlatformRuntimeRef(repositoryRoot: string, projectedNodeDir: string): string {
-  const runtime = path.resolve(repositoryRoot, "languages", "node", "platform", "admitted-consumer-platform.mjs");
+  const runtime = path.resolve(repositoryRoot, "languages", "typescript", "runtimes", "node", "admitted-consumer-platform.mjs");
   const relative = path.relative(projectedNodeDir, runtime);
   if (path.isAbsolute(relative)) return pathToFileURL(runtime).href;
   const normalized = relative.replaceAll("\\", "/");
@@ -17,19 +17,19 @@ export function resolvePlatformRuntimeRef(repositoryRoot: string, projectedNodeD
 }
 
 export function renderRuntime(platformRuntimeRef: string): string {
-  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport bind from "${platformRuntimeRef}";\nexport const executeCapability = bind(import.meta.url, "../application-binding.json");\n`;
+  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport bind from "${platformRuntimeRef}";\nexport const executeCapability = bind(import.meta.url, "../application-binding.node.json");\n`;
 }
 
 export function renderQuery(platformRuntimeRef: string): string {
-  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport query from "${platformRuntimeRef}";\nexport const queryConformance = query.conformance(import.meta.url, "../application-binding.json");\n`;
+  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport query from "${platformRuntimeRef}";\nexport const queryConformance = query.conformance(import.meta.url, "../application-binding.node.json");\n`;
 }
 
 export function renderCli(platformRuntimeRef: string): string {
-  return `#!/usr/bin/env node\n// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport deliver from "${platformRuntimeRef}";\ndeliver.cli(import.meta.url, "../application-binding.json");\n`;
+  return `#!/usr/bin/env node\n// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport deliver from "${platformRuntimeRef}";\ndeliver.cli(import.meta.url, "../application-binding.node.json");\n`;
 }
 
 export function renderProjectedTest(platformRuntimeRef: string): string {
-  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport prove from "${platformRuntimeRef}";\nprove.tests(import.meta.url, "../application-binding.json");\n`;
+  return `// GENERATED PURE PROJECTION SEAM. Do not hand-edit.\nimport prove from "${platformRuntimeRef}";\nprove.tests(import.meta.url, "../application-binding.node.json");\n`;
 }
 
 export class NodeConsumerApplicationProvider implements ConsumerApplicationProvider {

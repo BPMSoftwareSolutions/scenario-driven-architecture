@@ -52,7 +52,7 @@ jobs:
               Start-Sleep -Milliseconds 100
             }
             if (-not $ready) { throw 'UI parity platform did not become ready.' }
-            $mavenArguments = @('-B', '-f', 'languages/javafx/pom.xml', '-Dtest=NativeJavaFxProofTest',
+            $mavenArguments = @('-B', '-f', 'languages/java/presentation/javafx/pom.xml', '-Dtest=NativeJavaFxProofTest',
               '-Dsda.ui.native-proof=true', '-Dsda.ui.workspace=${{ github.workspace }}\consumer',
               '-Dsda.ui.platform-origin=http://127.0.0.1:43138', 'test')
             & mvn @mavenArguments
@@ -87,7 +87,7 @@ jobs:
       - name: Generate native Xcode project
         run: |
           brew install xcodegen
-          cd languages/swiftui
+          cd languages/swift/presentation/swiftui
           xcodegen generate --spec project.yml
       - name: Execute native SwiftUI vectors
         env:
@@ -103,7 +103,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:43139/__sda/api/health >/dev/null
           xcodebuild test \
-            -project languages/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj \
+            -project languages/swift/presentation/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj \
             -scheme NativeProofApp \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO
@@ -152,7 +152,7 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          working-directory: languages/android-compose
+          working-directory: languages/kotlin/presentation/android-compose
           script: |
             node ../../artifacts/tools/dist/interfaces/ui-parity/serve-react.js "$SDA_UI_WORKSPACE" --port=43140 > /tmp/sda-compose-server.log 2>&1 &
             server_pid=$!

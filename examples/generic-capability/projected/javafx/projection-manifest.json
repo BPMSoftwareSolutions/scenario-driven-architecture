@@ -27,8 +27,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -42,8 +42,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -54,8 +54,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -66,8 +66,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -78,8 +78,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -97,8 +97,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -114,8 +114,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -128,8 +128,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -142,8 +142,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -154,8 +154,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -170,7 +170,7 @@
         "disposition": "ADAPTED",
         "adaptationId": "experience-promise-and-evidence.v1",
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"
         ]
       },
       {
@@ -186,8 +186,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -198,8 +198,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -214,8 +214,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -231,8 +231,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -243,8 +243,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -258,8 +258,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -274,8 +274,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -287,8 +287,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -301,8 +301,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -315,8 +315,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -330,8 +330,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -363,8 +363,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -375,8 +375,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -421,8 +421,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -440,8 +440,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -456,8 +456,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -471,8 +471,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -483,8 +483,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -495,8 +495,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -507,8 +507,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -519,8 +519,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -531,8 +531,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -543,8 +543,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -555,8 +555,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -567,8 +567,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -579,8 +579,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -591,8 +591,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -606,8 +606,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -621,8 +621,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -633,8 +633,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       },
       {
@@ -649,8 +649,8 @@
         "disposition": "SUPPORTED",
         "adaptationId": null,
         "evidenceRefs": [
-          "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
-          "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+          "languages/java/presentation/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+          "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
         ]
       }
     ],
@@ -707,7 +707,7 @@
       "path": "javafx/pom.generated.xml",
       "digest": "sha256:aa00e9e6b66544f16164d8efac52a7576264e1efe11ae9a7c51568a91f4f9cd6",
       "sourcePointers": [
-        "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+        "languages/java/presentation/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
       ]
     },
     {

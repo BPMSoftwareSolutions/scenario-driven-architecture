@@ -26,10 +26,10 @@ function assertRelative(reference: string, label: string): void {
   }
 }
 
-function parseRegistration(encoded: string, expectedTarget: string, registrationPath: string): LanguageTargetRegistration {
+function parseRegistration(encoded: string, registrationPath: string): LanguageTargetRegistration {
   const value = JSON.parse(encoded) as Partial<LanguageTargetRegistration>;
   if (value.registrationType !== "language-target-registration.v1") throw new Error(`Unsupported target registration at '${registrationPath}'.`);
-  if (value.targetId !== expectedTarget) throw new Error(`Registration '${registrationPath}' declares '${value.targetId}' instead of directory target '${expectedTarget}'.`);
+  if (typeof value.targetId !== "string" || value.targetId.length === 0) throw new Error(`Registration '${registrationPath}' has no target identity.`);
   if (!value.providers?.structuralRenderer || !value.providers.executionRenderer || !value.providers.shapeObserver) {
     throw new Error(`Registration '${registrationPath}' does not bind the required projection providers.`);
   }
@@ -48,21 +48,25 @@ function parseRegistration(encoded: string, expectedTarget: string, registration
 export class NodeLanguageTargetRegistry {
   constructor(private readonly repositoryRoot: string) {}
 
-  discover(): readonly LanguageTargetRegistration[] {
+  private entries(): readonly { readonly root: string; readonly registration: LanguageTargetRegistration }[] {
     const languagesRoot = path.join(this.repositoryRoot, "languages");
     if (!fs.existsSync(languagesRoot)) return Object.freeze([]);
-    const registrations = fs.readdirSync(languagesRoot, { withFileTypes: true })
+    const entries = fs.readdirSync(languagesRoot, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => ({ target: entry.name, file: path.join(languagesRoot, entry.name, REGISTRATION_PATH) }))
+      .map((entry) => ({ root: path.join(languagesRoot, entry.name), file: path.join(languagesRoot, entry.name, REGISTRATION_PATH) }))
       .filter(({ file }) => fs.existsSync(file))
-      .map(({ target, file }) => parseRegistration(fs.readFileSync(file, "utf8"), target, file))
-      .sort((left, right) => left.targetId.localeCompare(right.targetId));
+      .map(({ root, file }) => ({ root, registration: parseRegistration(fs.readFileSync(file, "utf8"), file) }))
+      .sort((left, right) => left.registration.targetId.localeCompare(right.registration.targetId));
     const identities = new Set<string>();
-    for (const registration of registrations) {
+    for (const { registration } of entries) {
       if (identities.has(registration.targetId)) throw new Error(`Duplicate language target registration '${registration.targetId}'.`);
       identities.add(registration.targetId);
     }
-    return Object.freeze(registrations);
+    return Object.freeze(entries);
+  }
+
+  discover(): readonly LanguageTargetRegistration[] {
+    return Object.freeze(this.entries().map(({ registration }) => registration));
   }
 
   targets(): readonly ProjectionTarget[] {
@@ -77,7 +81,13 @@ export class NodeLanguageTargetRegistry {
 
   targetPath(target: ProjectionTarget, relativeReference: string): string {
     assertRelative(relativeReference, "target reference");
-    return path.join(this.repositoryRoot, "languages", target, ...relativeReference.split("/"));
+    return path.join(this.targetRoot(target), ...relativeReference.split("/"));
+  }
+
+  targetRoot(target: ProjectionTarget): string {
+    const entry = this.entries().find(({ registration }) => registration.targetId === target);
+    if (!entry) throw new Error(`No admitted language target registration exists for '${target}'.`);
+    return entry.root;
   }
 
   repositoryPath(relativeReference: string): string {

@@ -73,13 +73,14 @@ test("every active implementation publishes current proof with declared native-h
   const languagesRoot = path.join(REPO_ROOT, "languages");
   const expectedActiveLanguages = fs.readdirSync(languagesRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => ({
-      language: entry.name,
-      bindingPath: path.join(languagesRoot, entry.name, "binding", `scenario-kernel-${entry.name}.binding.json`)
-    }))
-    .filter(({ bindingPath }) => fs.existsSync(bindingPath))
+    .flatMap((entry) => {
+      const directory = path.join(languagesRoot, entry.name, "binding");
+      return fs.existsSync(directory)
+        ? fs.readdirSync(directory).filter((file) => file.endsWith(".binding.json")).map((file) => ({ bindingPath: path.join(directory, file) }))
+        : [];
+    })
     .filter(({ bindingPath }) => JSON.parse(fs.readFileSync(bindingPath, "utf8")).status === "IMPLEMENTING")
-    .map(({ language }) => language)
+    .map(({ bindingPath }) => JSON.parse(fs.readFileSync(bindingPath, "utf8")).language)
     .sort();
   assert.deepEqual(obligations.map((item) => item.language), expectedActiveLanguages);
   const publication = await conformance.report();
@@ -158,7 +159,7 @@ test("evidence freshness requires an exact well-formed proof-input digest", asyn
 test("admission freshness includes governed capability authority", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-admission-digest-"));
   const authorityDirectory = path.join(root, "capabilities", "sda-tooling", "kernel-implementation-admission");
-  const bindingDirectory = path.join(root, "languages", "node", "binding");
+  const bindingDirectory = path.join(root, "languages", "typescript", "binding");
   fs.mkdirSync(authorityDirectory, { recursive: true });
   fs.mkdirSync(bindingDirectory, { recursive: true });
   const authorityPath = path.join(authorityDirectory, "capability.json");

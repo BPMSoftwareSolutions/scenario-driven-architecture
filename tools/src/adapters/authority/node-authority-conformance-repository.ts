@@ -9,6 +9,7 @@ import type {
   AuthorityAssertion,
   AuthorityConformanceInput
 } from "../../capabilities/kernel-implementation-admission/determine-authority-conformance/model.js";
+import { languageEcosystemRoot } from "../workspace/language-ecosystem-root.js";
 
 function digest(content: string): string {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
@@ -46,7 +47,8 @@ export class NodeAuthorityConformanceRepository {
 
   load(language: string): AuthorityConformanceInput {
     const observedAt = this.clock.now();
-    const bindingDirectory = path.join(this.repositoryRoot, "languages", language, "binding");
+    const ecosystemRoot = languageEcosystemRoot(this.repositoryRoot, language);
+    const bindingDirectory = path.join(ecosystemRoot, "binding");
     if (!fs.existsSync(bindingDirectory)) throw new Error(`No language binding directory for '${language}'.`);
     const bindingFiles = fs.readdirSync(bindingDirectory).filter((file) => file.endsWith(".binding.json"));
     if (bindingFiles.length !== 1 || !bindingFiles[0]) {
@@ -60,9 +62,7 @@ export class NodeAuthorityConformanceRepository {
     }
 
     const manifestPath = path.join(
-      this.repositoryRoot,
-      "languages",
-      language,
+      ecosystemRoot,
       "conformance",
       `${binding.implementationId}.conformance.json`
     );

@@ -401,7 +401,7 @@ conformance/corpus/api/
 conformance/expectations/api/
 
 languages/csharp/sdk-runtime/
-languages/node/sdk-runtime/
+languages/typescript/sdk-runtime/
 languages/python/sdk-runtime/
 languages/java/sdk-runtime/
 languages/go/sdk-runtime/

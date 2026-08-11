@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { sha256 } from "../../primitives/sha256.js";
 import type { ProjectionPlan } from "../../projection/model/projection-plan.js";
+import { NodeLanguageTargetRegistry } from "./node-language-target-registry.js";
 
 export interface ProjectionTransaction {
   readonly destination: string;
@@ -45,7 +46,7 @@ export class TransactionalProjectionMaterializer {
   constructor(private readonly repositoryRoot: string) {}
 
   stage(plan: ProjectionPlan, options: ProjectionStageOptions = {}): ProjectionTransaction {
-    const languageRoot = path.join(this.repositoryRoot, "languages", plan.target);
+    const languageRoot = new NodeLanguageTargetRegistry(this.repositoryRoot).targetRoot(plan.target);
     const destination = path.resolve(languageRoot, plan.outputDirectory);
     if (destination !== languageRoot && !destination.startsWith(`${languageRoot}${path.sep}`)) {
       throw new Error(`Projection output '${plan.outputDirectory}' escapes languages/${plan.target}.`);
