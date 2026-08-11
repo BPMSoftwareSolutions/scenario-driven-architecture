@@ -82,6 +82,15 @@ The adapter does not recognize consumer recipe names or result fields. Missing
 recipes, unsupported authority types, authority drift, and authorities outside
 the consumer workspace are rejected without starting or falling back.
 
+File acquisition is a separate protocol. React, WPF, and JavaFX emit the same
+closed `ui-file-source-envelope.v1` shape. An admitted source-observation
+provider may decode that envelope and expose an observation to transformations
+under `observations.<semantic-source-role>`. The raw source remains available
+under `sources.<semantic-source-role>`. Provider selection is deterministic:
+no provider leaves an ordinary value unobserved, one provider may observe it,
+and more than one admitting provider is an error. The reference provider
+supports bounded UTF-8 text media; it does not claim binary document support.
+
 ## Cross-apply evidence model
 
 The parity harness uses four canonical artifact families plus native-wiring

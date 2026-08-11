@@ -2,6 +2,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeAuthorityTransformationSemanticReadModelProvider } from "../../adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js";
+import { NodeTextSourceObservationProvider } from "../../adapters/consumer-projection/node-text-source-observation-provider.js";
 import { startUiParityServer } from "../../ui-parity/application/ui-parity-server.js";
 
 function repositoryRoot(): string {
@@ -16,7 +17,10 @@ async function main(): Promise<void> {
   const server = await startUiParityServer({
     repositoryRoot: root,
     workspaceRoot: path.resolve(workspace),
-    consumerSemanticReadModelProvider: new NodeAuthorityTransformationSemanticReadModelProvider(root),
+    consumerSemanticReadModelProvider: new NodeAuthorityTransformationSemanticReadModelProvider(
+      root,
+      [new NodeTextSourceObservationProvider()]
+    ),
     ...(portArgument ? { port: Number(portArgument.slice("--port=".length)) } : {})
   });
   process.stdout.write(`${JSON.stringify({ status: "READY", origin: server.origin })}\n`);

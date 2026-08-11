@@ -14,6 +14,9 @@ test("the admitted transformation provider derives a consumer read model entirel
   const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
     "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
   );
+  const { NodeTextSourceObservationProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-text-source-observation-provider.js"
+  );
   const authority = {
     authorityType: "semantic-transformation-authority.v1",
     transformations: [{
@@ -26,7 +29,8 @@ test("the admitted transformation provider derives a consumer read model entirel
             fields: {
               recordId: { op: "literal", value: "record-001" },
               displayName: { op: "path", from: "root", path: "sources.source-description" },
-              sourceDocument: { op: "path", from: "root", path: "sources.selected-document" },
+              sourceText: { op: "path", from: "root", path: "observations.selected-document.text" },
+              sourceDigest: { op: "path", from: "root", path: "observations.selected-document.contentDigest" },
               items: { op: "array", items: [{ op: "literal", value: "alpha" }, { op: "literal", value: "beta" }] }
             }
           }
@@ -49,7 +53,10 @@ test("the admitted transformation provider derives a consumer read model entirel
     mediaType: "text/plain",
     contentBase64: Buffer.from("alpha\nbeta", "utf8").toString("base64")
   });
-  const provider = new NodeAuthorityTransformationSemanticReadModelProvider(path.resolve(__dirname, "../../.."));
+  const provider = new NodeAuthorityTransformationSemanticReadModelProvider(
+    path.resolve(__dirname, "../../.."),
+    [new NodeTextSourceObservationProvider()]
+  );
   const result = await resolveConsumerInput(workspace, operation, {
     "selected-document-state": encodedDocument,
     "source-description-state": "Catalog source"
@@ -58,11 +65,121 @@ test("the admitted transformation provider derives a consumer read model entirel
   assert.equal(result.disposition, "ADMITTED");
   assert.equal(result.providerId, provider.providerId);
   assert.equal(result.outputs["review-model"].displayName, "Catalog source");
-  assert.equal(result.outputs["review-model"].sourceDocument, encodedDocument);
+  assert.equal(result.outputs["review-model"].sourceText, "alpha\nbeta");
+  assert.match(result.outputs["review-model"].sourceDigest, /^sha256:[a-f0-9]{64}$/);
   assert.deepEqual(result.outputs["review-model"].items, ["alpha", "beta"]);
   assert.equal(result.evidence.authorityDigest, operation.authorityDigest);
   assert.equal(result.evidence.transformationId, operation.recipeId);
   assert.deepEqual(result.evidence.outputRoles, ["review-model"]);
+  assert.equal(result.evidence.sourceObservations.length, 1);
+  assert.equal(result.evidence.sourceObservations[0].providerId, "sda-node-text-source-observation.v1");
+  assert.equal(result.evidence.sourceObservations[0].sourceRole, "selected-document");
+});
+
+test("source-observation-dependent authority fails admission when no observation provider is composed", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-source-observation-provider-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
+  const authority = {
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{
+      id: "observe-source",
+      expression: {
+        op: "object",
+        fields: { text: { op: "path", from: "root", path: "observations.source.text" } }
+      }
+    }]
+  };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: canonicalDigest(authority),
+      recipeId: "observe-source",
+      sourceBindings: [{ role: "source", stateId: "source-state" }]
+    }, { "source-state": "plain value" }, new NodeAuthorityTransformationSemanticReadModelProvider(path.resolve(__dirname, "../../.."))),
+    /CONSUMER_SEMANTIC_READ_MODEL_PROVIDER_REJECTED:.*SOURCE_OBSERVATION_PROVIDER_MISSING/
+  );
+});
+
+test("the text observation provider rejects unsupported binary media without invoking consumer interpretation", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-source-observation-media-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
+  const { NodeTextSourceObservationProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-text-source-observation-provider.js"
+  );
+  const authority = {
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{
+      id: "observe-source",
+      expression: { op: "object", fields: { text: { op: "path", from: "root", path: "observations.source.text" } } }
+    }]
+  };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+  const binaryEnvelope = JSON.stringify({
+    fileName: "source.bin",
+    mediaType: "application/octet-stream",
+    contentBase64: Buffer.from([0, 1, 2, 3]).toString("base64")
+  });
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: canonicalDigest(authority),
+      recipeId: "observe-source",
+      sourceBindings: [{ role: "source", stateId: "source-state" }]
+    }, { "source-state": binaryEnvelope }, new NodeAuthorityTransformationSemanticReadModelProvider(
+      path.resolve(__dirname, "../../.."),
+      [new NodeTextSourceObservationProvider()]
+    )),
+    /CONSUMER_SEMANTIC_READ_MODEL_PROVIDER_REJECTED:.*SOURCE_OBSERVATION_MEDIA_TYPE_NOT_SUPPORTED/
+  );
+});
+
+test("source observation fails closed when two providers admit the same source envelope", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-source-observation-ambiguous-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
+  const authority = {
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{
+      id: "observe-source",
+      expression: { op: "object", fields: { text: { op: "path", from: "root", path: "observations.source.text" } } }
+    }]
+  };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+  const supportingProvider = (providerId) => ({
+    providerId,
+    admit() { return { disposition: "SUPPORTED", sourceType: "test-source.v1", mediaType: "text/plain" }; },
+    async observe() { throw new Error("ambiguous providers must not be invoked"); }
+  });
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: canonicalDigest(authority),
+      recipeId: "observe-source",
+      sourceBindings: [{ role: "source", stateId: "source-state" }]
+    }, { "source-state": "opaque source" }, new NodeAuthorityTransformationSemanticReadModelProvider(
+      path.resolve(__dirname, "../../.."),
+      [supportingProvider("observer-b.v1"), supportingProvider("observer-a.v1")]
+    )),
+    /CONSUMER_SEMANTIC_READ_MODEL_PROVIDER_REJECTED:.*SOURCE_OBSERVATION_PROVIDER_AMBIGUOUS:.*observer-a\.v1,observer-b\.v1/
+  );
 });
 
 test("the transformation provider reports a stable rejection when consumer authority omits the requested recipe", async (context) => {

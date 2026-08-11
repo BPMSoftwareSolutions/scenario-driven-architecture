@@ -55,6 +55,15 @@ and provider authority-type support are checked before the UI gateway listens.
 Raw-media decoding or external observation is a separate provider capability;
 read-model admission does not silently grant either mechanic.
 
+File-selection embodiments share the versioned
+`ui-file-source-envelope.v1` contract. A source-observation provider, selected
+independently from the semantic read-model provider, may turn that envelope
+into `consumer-source-observation.v1`. Its evidence records provider identity,
+media type, byte length, and content digest but never copies observed text.
+Zero providers for a required observation, multiple admitting providers,
+malformed envelopes, unsupported media, invalid encoding, and size-limit
+violations all fail closed.
+
 Cross-apply UI claims are digest-bound. A framework embodiment is compared only
 when it executes the same frozen `consumer-ui-authority.v1` digest and the same
 `consumer-ui-vector-corpus.v1` digest. Parity compares canonical semantic
