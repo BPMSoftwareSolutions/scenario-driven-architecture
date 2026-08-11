@@ -16,7 +16,8 @@
   "permittedRuntimeCommands": [
     "c++",
     "./build/execution_vector_test",
-    "./build/consumer_platform_test"
+    "./build/consumer_platform_test",
+    "./build/ui_parity_test"
   ],
   "foreignRuntimeDependencies": [],
   "foreignSemanticDelegations": []

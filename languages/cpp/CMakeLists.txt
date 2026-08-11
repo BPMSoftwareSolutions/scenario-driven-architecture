@@ -20,6 +20,17 @@ add_library(scenario_kernel_cpp_platform STATIC
 target_include_directories(scenario_kernel_cpp_platform PUBLIC platform)
 target_link_libraries(scenario_kernel_cpp_platform PUBLIC scenario_kernel_cpp)
 
+if(APPLE)
+  find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
+  find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
+  add_library(scenario_kernel_cpp_appkit STATIC
+    ui/consumer_ui_model.cpp
+    ui/authority_backed_appkit_application.cpp
+  )
+  target_include_directories(scenario_kernel_cpp_appkit PUBLIC ui platform)
+  target_link_libraries(scenario_kernel_cpp_appkit PUBLIC scenario_kernel_cpp_platform ${COCOA_FRAMEWORK} ${FOUNDATION_FRAMEWORK})
+endif()
+
 enable_testing()
 add_executable(scenario_kernel_cpp_execution_vector_test
   conformance/shared_fixture_authority.cpp
@@ -36,6 +47,18 @@ add_test(
     "${SDA_REPOSITORY_ROOT}/conformance/expectations/execution"
     "${SDA_REPOSITORY_ROOT}/kernel/contracts/execution/scenario-kernel-execution-vector.json"
 )
+
+if(APPLE)
+  add_executable(scenario_kernel_cpp_ui_parity_test conformance/ui_parity_test.cpp)
+  target_link_libraries(scenario_kernel_cpp_ui_parity_test PRIVATE scenario_kernel_cpp_appkit)
+  add_test(
+    NAME scenario-kernel-cpp-appkit-ui-parity
+    COMMAND scenario_kernel_cpp_ui_parity_test
+      "${SDA_REPOSITORY_ROOT}"
+      "${SDA_REPOSITORY_ROOT}/examples/generic-capability"
+      "${CMAKE_CURRENT_BINARY_DIR}/ui-parity-evidence"
+  )
+endif()
 
 add_executable(scenario_kernel_cpp_consumer_platform_test
   conformance/consumer_platform_test.cpp

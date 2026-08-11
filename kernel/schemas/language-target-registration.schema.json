@@ -95,7 +95,9 @@
         "transport": { "type": "string", "enum": ["builtin", "process-json-v1"] },
         "implementationRef": { "$ref": "#/$defs/relativeRef" },
         "implementationDigest": { "$ref": "#/$defs/digest" },
-        "operation": { "type": "string", "minLength": 1 }
+        "operation": { "type": "string", "minLength": 1 },
+        "authorityRef": { "$ref": "#/$defs/relativeRef" },
+        "authorityDigest": { "$ref": "#/$defs/digest" }
       }
     }
   }

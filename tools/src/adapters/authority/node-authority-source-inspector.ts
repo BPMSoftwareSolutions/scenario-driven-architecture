@@ -1,6 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { AuthoritySourceInspection } from "../../capabilities/kernel-implementation-admission/determine-authority-conformance/model.js";
+import { NodeLanguageTargetRegistry } from "../projection/node-language-target-registry.js";
 
 type InspectionDefinition = readonly [value: string, pattern: RegExp];
 
@@ -76,15 +79,13 @@ export class NodeAuthoritySourceInspector {
 
   inspect(language: string, manifest: Record<string, unknown>): AuthoritySourceInspection {
     const definitions = CHECKS[language];
-    if (!definitions) {
-      return { conforming: false, sourceRefs: [], checks: [], reason: `no authority source inspector for ${language}` };
-    }
     const sourceRefs = sourceReferences(manifest);
     const missingSourceRefs = sourceRefs.filter((sourceRef) => !fs.existsSync(path.join(this.repositoryRoot, sourceRef)));
-    const source = sourceRefs
+    const sources = sourceRefs
       .filter((sourceRef) => !missingSourceRefs.includes(sourceRef))
-      .map((sourceRef) => fs.readFileSync(path.join(this.repositoryRoot, sourceRef), "utf8"))
-      .join("\n");
+      .map((sourceRef) => ({ sourceRef, content: fs.readFileSync(path.join(this.repositoryRoot, sourceRef), "utf8") }));
+    if (!definitions) return this.inspectRegistered(language, sourceRefs, missingSourceRefs, sources);
+    const source = sources.map((item) => item.content).join("\n");
     const checks = definitions.map(([value, pattern]) => ({ value, observed: pattern.test(source) }));
     return {
       conforming: sourceRefs.length > 0 && missingSourceRefs.length === 0 && checks.every((check) => check.observed),
@@ -92,5 +93,44 @@ export class NodeAuthoritySourceInspector {
       missingSourceRefs,
       checks
     };
+  }
+
+  private inspectRegistered(language: string, sourceRefs: readonly string[], missingSourceRefs: readonly string[],
+      sources: readonly { readonly sourceRef: string; readonly content: string }[]): AuthoritySourceInspection {
+    const registry = new NodeLanguageTargetRegistry(this.repositoryRoot);
+    const registration = registry.discover().find((candidate) => candidate.targetId === language);
+    if (!registration?.providers.sourceMechanicObserver) {
+      return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: `no authority source inspector for ${language}` };
+    }
+    try {
+      const provider = registry.verifiedProvider(language, "sourceMechanicObserver");
+      if (!provider.authorityRef || !provider.authorityDigest) {
+        return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: `registered authority source inspector for ${language} has no digest-bound authority` };
+      }
+      const authorityPath = registry.targetPath(language, provider.authorityRef);
+      const encodedAuthority = fs.readFileSync(authorityPath, "utf8");
+      const observedDigest = `sha256:${createHash("sha256").update(encodedAuthority).digest("hex")}`;
+      if (observedDigest !== provider.authorityDigest) {
+        return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: `registered authority source inspector authority digest mismatch for ${language}` };
+      }
+      const child = spawnSync(process.execPath, [registry.repositoryPath(provider.implementationRef), provider.operation ?? "inspect-authority-source"], {
+        cwd: this.repositoryRoot,
+        encoding: "utf8",
+        input: JSON.stringify({ language, authority: JSON.parse(encodedAuthority), sourceRefs, missingSourceRefs, sources }),
+        timeout: 30_000,
+        maxBuffer: 16 * 1024 * 1024
+      });
+      if (child.error || child.status !== 0) {
+        return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: child.error?.message ?? child.stderr.trim() ?? `source inspector exited ${child.status}` };
+      }
+      const result = JSON.parse(child.stdout) as AuthoritySourceInspection;
+      if (typeof result.conforming !== "boolean" || !Array.isArray(result.sourceRefs) || !Array.isArray(result.checks) ||
+          result.checks.some((check) => typeof check.value !== "string" || typeof check.observed !== "boolean")) {
+        return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: `registered authority source inspector for ${language} returned invalid evidence` };
+      }
+      return result;
+    } catch (error) {
+      return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: error instanceof Error ? error.message : String(error) };
+    }
   }
 }

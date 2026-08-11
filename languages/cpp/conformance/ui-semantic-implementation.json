@@ -1,0 +1,39 @@
+{
+  "claimantImplementationType": "consumer-ui-claimant-implementation.v1",
+  "embodimentTarget": "cpp-appkit",
+  "objectModelRef": "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json",
+  "disposition": "NATIVE_PROOF_ADMITTED",
+  "conceptGroups": [
+    {
+      "implementationRef": "languages/cpp/ui/consumer_ui_model.hpp",
+      "representation": "cpp-value-struct",
+      "conceptIds": [
+        "ConsumerUiApplication", "ExperienceAuthority", "ExperienceCondition", "InteractionAuthority",
+        "UiStateBinding", "UiInformation", "UiInput", "UiAction", "ActionAvailability", "UiOperation",
+        "UiQueryParameterBinding", "UiValidationRule", "UiFeedback", "UiCollection", "UiCollectionField",
+        "PresentationProfile", "PresentationTokens", "PresentationIntent", "AdaptationProfile", "UiView",
+        "UiRegion", "UiSemanticReference"
+      ]
+    },
+    {
+      "implementationRef": "languages/cpp/ui/authority_backed_appkit_application.hpp",
+      "representation": "cpp-native-runtime-class",
+      "conceptIds": ["UiStateStore", "UiActionDispatcher", "UiOperationExecutor", "UiCollectionProjector"]
+    },
+    {
+      "implementationRef": "languages/cpp/ui/ui_evidence.hpp",
+      "representation": "cpp-evidence-struct",
+      "conceptIds": [
+        "UiVector", "UiVectorStep", "UiVectorResult", "UiStepTestimony", "UiObservations", "UiTestimony",
+        "UiObservation", "UiWiringEvidence", "UiRequiredInteraction", "UiNativeRealization",
+        "UiPresentationTestimony", "UiPresentationObservation", "UiRenderContext", "UiViewport",
+        "UiParityEvidence", "UiParityGate"
+      ]
+    }
+  ],
+  "nativeAdmissionRequirements": [
+    "macos-arm64", "apple-clang", "appkit", "native-control-materialization", "shared-vector-testimony",
+    "native-presentation-testimony", "bidirectional-wiring-proof", "projected-only-origin",
+    "foreign-runtime-none", "semantic-delegation-none"
+  ]
+}

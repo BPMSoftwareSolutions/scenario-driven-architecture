@@ -195,6 +195,22 @@
       ]
     },
     {
+      "capabilityId": "sda-cpp-appkit-ui.v1",
+      "embodimentTarget": "cpp-appkit",
+      "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+      "evidenceRefs": [
+        "languages/cpp/conformance/ui_parity_test.cpp",
+        "languages/cpp/ui/authority_backed_appkit_application.cpp"
+      ],
+      "adaptedFeatures": [
+        {
+          "featureId": "ui.experience.v1",
+          "adaptationId": "experience-promise-and-evidence.v1",
+          "evidenceRefs": ["languages/cpp/conformance/ui_parity_test.cpp"]
+        }
+      ]
+    },
+    {
       "capabilityId": "sda-android-compose-ui.v1",
       "embodimentTarget": "android-compose",
       "featureProfileId": "consumer-ui-v1-reference.v1",

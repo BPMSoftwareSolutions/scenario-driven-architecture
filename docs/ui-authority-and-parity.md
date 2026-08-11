@@ -168,14 +168,22 @@ conformant for every compared target over the same canonical UI vectors.
 
 ## Current status
 
-WPF, React, Vanilla HTML/DOM, and JavaFX are the first four admitted cross-apply
-claimants. Job Market Intelligence freezes one unchanged authority digest,
-applies four shared UI vectors through all four admitted embodiments, and emits
+WPF, React, Vanilla HTML/DOM, JavaFX, and native C++ AppKit are the five admitted
+cross-apply claimants. Job Market Intelligence freezes one unchanged authority
+digest, applies shared UI vectors through all five admitted embodiments, and emits
 `CROSS_APPLY_UI_CONFORMANT` with `EXPERIENCE_PARITY: PASS`. The N-target hub
 evaluates 26 global parity gates plus six target-attributed gates per admitted
-claimant: 50 proof cells for the current four-target corpus. Browser targets
+claimant: 56 proof cells for the current five-target corpus. Browser targets
 are exercised in a real browser, WPF testimony includes native window contexts,
-and JavaFX testimony comes from a live `Stage` and native JavaFX controls.
+JavaFX testimony comes from a live `Stage` and native JavaFX controls, and C++
+testimony comes from a Mach-O ARM64 executable that materializes AppKit controls.
+
+The C++ embodiment is C++20 all the way through its semantic engine, control
+materialization, operation dispatch, and evidence production. AppKit and the
+Objective-C runtime are macOS system UI ABIs, not a delegated SDA runtime. The
+projected seam is declared by `languages/cpp/ui/projection-profile.json`; its
+projection data is JSON-owned, while the generic projector contains mechanics
+only. Native admission reports no Node, Python, Java, or .NET dependency.
 
 React remains a UI embodiment rather than a new scenario-runtime target. The
 canonical scenario circuit is still projected to Node, C#, and Python; the
@@ -184,9 +192,9 @@ execution and query platform. This preserves the distinction between language
 runtime parity and interface embodiment parity.
 
 `sda-ui-embodiment-capabilities.semantic-authority.json` therefore admits WPF,
-React, Vanilla HTML, and JavaFX in a dedicated UI-embodiment catalog. It deliberately
-does not add browser embodiments to the consumer execution-target union or the
-language platform capability catalog.
+React, Vanilla HTML, JavaFX, and C++ AppKit in a dedicated UI-embodiment catalog.
+It deliberately does not add browser embodiments to the consumer execution-target
+union or the language platform capability catalog.
 
 SwiftUI and Android Compose remain `DECLARED` claimants against the now-frozen
 harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each

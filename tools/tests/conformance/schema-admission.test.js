@@ -59,6 +59,15 @@ test("every language target registration and toolchain profile is schema-admitte
     const toolchain = JSON.parse(fs.readFileSync(toolchainPath, "utf8"));
     const toolchainResult = admission.validate(toolchain, "target-toolchain-profile.schema.json");
     assert.equal(toolchainResult.valid, true, `${toolchainPath}: ${JSON.stringify(toolchainResult.errors)}`);
+    for (const provider of Object.values(registration.providers).filter((candidate) => candidate.authorityRef)) {
+      const authorityPath = path.join(languagesRoot, target, provider.authorityRef);
+      const authority = JSON.parse(fs.readFileSync(authorityPath, "utf8"));
+      const schema = authority.authorityType === "authority-source-inspection-profile.v1"
+        ? "authority-source-inspection-profile.schema.json" : null;
+      assert.ok(schema, `${authorityPath}: unknown provider authority type '${authority.authorityType}'`);
+      const authorityResult = admission.validate(authority, schema);
+      assert.equal(authorityResult.valid, true, `${authorityPath}: ${JSON.stringify(authorityResult.errors)}`);
+    }
   }
   assert.ok(registrations.some(({ target }) => target === "cpp"));
 });
@@ -83,7 +92,7 @@ test("every declared native runtime boundary is schema-admitted and enforced by 
 
     const registration = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "language-target-registration.json"), "utf8"));
     const toolchain = JSON.parse(fs.readFileSync(path.join(targetRoot, registration.toolchainProfileRef), "utf8"));
-    const runtimeCommands = ["execution", "behavior", "consumer"]
+    const runtimeCommands = ["execution", "behavior", "consumer", "ui"]
       .flatMap((operation) => toolchain.operations[operation]?.steps ?? [])
       .map((step) => step.command);
     assert.ok(runtimeCommands.length > 0);

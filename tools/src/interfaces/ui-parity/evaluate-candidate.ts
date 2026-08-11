@@ -17,9 +17,8 @@ function validate(admission: AjvSchemaAdmission, value: unknown, schema: string)
   if (!result.valid) throw new Error(`${schema}: ${result.errors.map((error) => `${error.instancePath} ${error.message}`).join("; ")}`);
 }
 function target(value: string): UiEmbodimentTarget {
-  const values: readonly UiEmbodimentTarget[] = ["wpf", "react", "html", "javafx", "swiftui", "android-compose"];
-  if (!values.includes(value as UiEmbodimentTarget)) throw new Error(`Unknown UI claimant target '${value}'.`);
-  return value as UiEmbodimentTarget;
+  if (!/^[a-z][a-z0-9-]*$/u.test(value)) throw new Error(`Invalid UI claimant target '${value}'.`);
+  return value;
 }
 function admittedClaimant(evidenceRoot: string, claimantTarget: UiEmbodimentTarget): UiClaimantEvidence {
   return {

@@ -167,6 +167,13 @@ export class NodeTargetToolchain implements TargetToolchain {
     return this.requiredOperation("consumer");
   }
 
+  proveUiClaimant(): ToolchainResult {
+    if (this.profile.driver !== "argv.v1") {
+      return Object.freeze({ command: `${this.target} ui`, ran: false, exitCode: null, conforming: false, reason: "legacy UI claimants use their native collectors" });
+    }
+    return this.requiredOperation("ui");
+  }
+
   private compileLanguage(command: string, execution: boolean): ToolchainResult {
     switch (this.target) {
       case "csharp":
@@ -198,7 +205,7 @@ export class NodeTargetToolchain implements TargetToolchain {
     return profile;
   }
 
-  private requiredOperation(name: "structural" | "execution" | "behavior" | "consumer"): ToolchainResult {
+  private requiredOperation(name: "structural" | "execution" | "behavior" | "consumer" | "ui"): ToolchainResult {
     const operation = this.profile.operations[name];
     if (!operation) {
       return Object.freeze({ command: `${this.target} ${name}`, ran: false, exitCode: null, conforming: false, reason: `toolchain profile does not declare '${name}'` });

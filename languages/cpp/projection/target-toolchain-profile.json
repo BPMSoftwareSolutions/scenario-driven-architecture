@@ -68,6 +68,24 @@
           "timeoutMs": 120000
         }
       ]
+    },
+    "ui": {
+      "description": "Compile and execute the native C++ AppKit UI parity claimant",
+      "steps": [
+        {
+          "command": "c++",
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Iplatform", "-Iui", "platform/json_value.cpp", "ui/consumer_ui_model.cpp", "ui/authority_backed_appkit_application.cpp", "conformance/ui_parity_test.cpp", "-framework", "Cocoa", "-framework", "Foundation", "-o", "build/ui_parity_test"],
+          "workingDirectory": "target",
+          "ensureDirectories": ["build", "build/ui-parity-evidence"],
+          "timeoutMs": 120000
+        },
+        {
+          "command": "./build/ui_parity_test",
+          "args": ["../..", "../../examples/generic-capability", "build/ui-parity-evidence"],
+          "workingDirectory": "target",
+          "timeoutMs": 120000
+        }
+      ]
     }
   }
 }

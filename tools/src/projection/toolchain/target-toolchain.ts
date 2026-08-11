@@ -16,4 +16,5 @@ export interface TargetToolchain {
   compileExecution(): ToolchainResult;
   proveExecutionBehavior(): ToolchainResult;
   proveConsumerPlatform(): ToolchainResult;
+  proveUiClaimant(): ToolchainResult;
 }

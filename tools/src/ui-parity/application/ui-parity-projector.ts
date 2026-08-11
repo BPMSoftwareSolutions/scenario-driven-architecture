@@ -28,7 +28,18 @@ interface UiEmbodimentCapability {
   readonly implementationRef: string;
   readonly conformanceRef: string;
   readonly staticConformanceRef: string;
+  readonly projectionProfileRef?: string;
   readonly toolchainRequirements?: readonly string[];
+}
+
+interface UiProjectionProfile {
+  readonly profileType: "consumer-ui-projection-profile.v1";
+  readonly target: UiEmbodimentTarget;
+  readonly documentCopies: readonly {
+    readonly document: "authority" | "identity" | "vectors" | "coverage" | "objectModel";
+    readonly path: string;
+  }[];
+  readonly templates: readonly { readonly templateRef: string; readonly path: string }[];
 }
 
 function projected(relativePath: string, content: string, sourcePointers: readonly string[]): UiProjectionFile {
@@ -60,6 +71,14 @@ function renderJavaFxPom(): string {
 }
 
 function swiftPath(value: string): string { return value.replaceAll("\\", "/"); }
+
+function safeProjectionPath(target: UiEmbodimentTarget, candidate: string): string {
+  const normalized = candidate.replaceAll("\\", "/");
+  if (path.isAbsolute(candidate) || normalized.split("/").includes("..") || !normalized.startsWith(`${target}/`)) {
+    throw new Error(`UNSAFE_UI_PROJECTION_PATH: '${candidate}' must remain beneath '${target}/'.`);
+  }
+  return normalized;
+}
 function renderSwiftPackage(repositoryRoot: string): string {
   return `// swift-tools-version: 5.10\n// GENERATED PURE UI PROJECTION. Do not hand-edit.\nimport PackageDescription\nlet package = Package(name: "ProjectedSwiftUiConsumer", platforms: [.macOS(.v14)], dependencies: [.package(name: "ScenarioKernelSwiftUI", path: "${swiftPath(path.join(repositoryRoot, "languages", "swiftui"))}")], targets: [.executableTarget(name: "ProjectedConsumer", dependencies: [.product(name: "ScenarioKernelSwiftUI", package: "ScenarioKernelSwiftUI")], resources: [.copy("authority")])])\n`;
 }
@@ -154,10 +173,19 @@ export class UiParityProjector {
           .map((resolution) => resolution.featureId);
         throw new Error(`NOT_SUPPORTED_UI_FEATURE: '${capability.embodimentTarget}' lacks ${missing.join(", ")}.`);
       }
-      if (capability.implementationDisposition === "IMPLEMENTED_AWAITING_NATIVE_PROOF") {
+      if (capability.staticConformanceRef.endsWith(".json")) {
+        const staticDocument = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, capability.staticConformanceRef), "utf8")) as { readonly disposition?: string };
+        const staticValidation = new AjvSchemaAdmission(path.join(this.repositoryRoot, "kernel", "schemas"))
+          .validate(staticDocument, "consumer-ui-claimant-implementation.schema.json");
+        if (!staticValidation.valid) throw new Error(`UI claimant '${capability.embodimentTarget}' static manifest is not schema-admitted: ${JSON.stringify(staticValidation.errors)}`);
+        if (staticDocument.disposition !== capability.implementationDisposition) {
+          throw new Error(`UI claimant '${capability.embodimentTarget}' static disposition '${staticDocument.disposition}' differs from catalog '${capability.implementationDisposition}'.`);
+        }
         const admission = admitUiClaimantImplementation(this.repositoryRoot, capability.staticConformanceRef, capability.embodimentTarget, objectModel);
         if (admission.disposition !== "PASS") throw new Error(`UI claimant '${capability.embodimentTarget}' static implementation failed: ${admission.findings.join("; ")}`);
         staticAdmissions.set(capability.embodimentTarget, admission);
+      } else if (capability.implementationDisposition === "IMPLEMENTED_AWAITING_NATIVE_PROOF") {
+        throw new Error(`UI claimant '${capability.embodimentTarget}' awaiting native proof must provide a JSON static implementation manifest.`);
       }
     }
 
@@ -218,6 +246,35 @@ export class UiParityProjector {
         projected(`${target}/application.generated.mjs`, renderApplicationSeam(target), [documents.authorityRef])
       ];
       appendTarget(target, admitted.find((capability) => capability.embodimentTarget === target)!, targetFiles);
+    }
+
+    const projectionDocuments = {
+      authority: { content: authorityContent, source: documents.authorityRef },
+      identity: { content: identityContent, source: documents.authorityRef },
+      vectors: { content: vectorContent, source: documents.vectorRef },
+      coverage: { content: coverageContent, source: documents.coverageRef },
+      objectModel: { content: objectModelContent, source: objectModelRef }
+    } as const;
+    for (const capability of capabilities.filter((candidate) => candidate.projectionProfileRef)) {
+      const profilePath = path.join(this.repositoryRoot, capability.projectionProfileRef!);
+      const profile = JSON.parse(fs.readFileSync(profilePath, "utf8")) as UiProjectionProfile;
+      const profileValidation = new AjvSchemaAdmission(path.join(this.repositoryRoot, "kernel", "schemas"))
+        .validate(profile, "consumer-ui-projection-profile.schema.json");
+      if (!profileValidation.valid) throw new Error(`UI projection profile '${capability.projectionProfileRef}' is not schema-admitted: ${JSON.stringify(profileValidation.errors)}`);
+      if (profile.target !== capability.embodimentTarget) throw new Error(`UI projection profile target '${profile.target}' differs from '${capability.embodimentTarget}'.`);
+      const targetFiles: UiProjectionFile[] = profile.documentCopies.map((copy) => {
+        const document = projectionDocuments[copy.document];
+        return projected(safeProjectionPath(profile.target, copy.path), document.content, [document.source, capability.projectionProfileRef!]);
+      });
+      for (const template of profile.templates) {
+        const templatePath = path.resolve(this.repositoryRoot, template.templateRef);
+        if (!templatePath.startsWith(`${path.resolve(this.repositoryRoot)}${path.sep}`) || !fs.existsSync(templatePath)) {
+          throw new Error(`UNSAFE_UI_PROJECTION_TEMPLATE: '${template.templateRef}'.`);
+        }
+        targetFiles.push(projected(safeProjectionPath(profile.target, template.path), fs.readFileSync(templatePath, "utf8"),
+          [template.templateRef, capability.projectionProfileRef!]));
+      }
+      appendTarget(profile.target, capability, targetFiles);
     }
 
     for (const capability of capabilities.filter((candidate) =>

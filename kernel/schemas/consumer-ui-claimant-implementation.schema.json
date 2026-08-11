@@ -8,7 +8,7 @@
   "required": ["claimantImplementationType", "embodimentTarget", "objectModelRef", "disposition", "conceptGroups", "nativeAdmissionRequirements"],
   "properties": {
     "claimantImplementationType": { "const": "consumer-ui-claimant-implementation.v1" },
-    "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
+    "embodimentTarget": { "$ref": "consumer-ui-parity-evidence.schema.json#/$defs/target" },
     "objectModelRef": { "const": "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json" },
     "disposition": { "type": "string", "enum": ["NATIVE_PROOF_ADMITTED", "IMPLEMENTED_AWAITING_NATIVE_PROOF"] },
     "conceptGroups": {

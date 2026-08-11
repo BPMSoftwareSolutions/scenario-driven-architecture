@@ -22,7 +22,7 @@
             "type": "string",
             "enum": ["NATIVE_PROOF_ADMITTED", "IMPLEMENTED_AWAITING_NATIVE_PROOF"]
           },
-          "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
+          "embodimentTarget": { "$ref": "consumer-ui-parity-evidence.schema.json#/$defs/target" },
           "provider": { "type": "string", "minLength": 1 },
           "providesMechanics": {
             "type": "array",
@@ -33,6 +33,7 @@
           "implementationRef": { "type": "string", "minLength": 1 },
           "conformanceRef": { "type": "string", "minLength": 1 },
           "staticConformanceRef": { "type": "string", "minLength": 1 },
+          "projectionProfileRef": { "type": "string", "minLength": 1 },
           "toolchainRequirements": {
             "type": "array",
             "uniqueItems": true,

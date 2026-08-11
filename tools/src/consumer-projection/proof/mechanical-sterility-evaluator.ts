@@ -35,7 +35,7 @@ export interface MechanicalSterilityEvidence {
 
 function executable(file: ConsumerProjectionPlanFile): boolean {
   if (file.relativePath.endsWith("/Package.swift")) return false;
-  return /\.(?:js|mjs|cjs|ts|tsx|cs|py|java|swift|kt)$/.test(file.relativePath);
+  return /\.(?:js|mjs|cjs|ts|tsx|cs|py|java|swift|kt|cpp)$/.test(file.relativePath);
 }
 
 function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
@@ -57,6 +57,9 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
   }
   if (base === "ProjectedApplication.java") {
     return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\npackage sda\.projected;\n\nimport scenario\.kernel\.javafx\.AuthorityBackedJavaFxApplication;\n\npublic final class ProjectedApplication \{\n  private ProjectedApplication\(\) \{\}\n  public static void main\(String\[\] args\) \{\n    AuthorityBackedJavaFxApplication\.launchAuthority\("authority\/ui-authority\.javafx\.json", System\.getProperty\("sda\.ui\.platform-origin", "http:\/\/127\.0\.0\.1:43137"\), args\);\n  \}\n\}\n$/.test(file.content);
+  }
+  if (base === "main.generated.cpp") {
+    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\n#include "authority_backed_appkit_application\.hpp"\n#include "json_value\.hpp"\n\nint main\(int argc, char\* argv\[\]\) \{\n  return sda::ui::run_projected_appkit_application\(argc, argv, "authority\/ui-authority\.cpp-appkit\.json"\);\n\}\n$/.test(file.content);
   }
   if (base === "main.generated.swift") {
     return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport SwiftUI\nimport ScenarioKernelSwiftUI\n\n@main struct ProjectedConsumerApplication: App \{\n  var body: some Scene \{\n    WindowGroup \{ AuthorityBackedApplication\(authorityURL: Bundle\.module\.url\(forResource: "ui-authority\.swiftui", withExtension: "json", subdirectory: "authority"\)!, platformOrigin: URL\(string: ProcessInfo\.processInfo\.environment\["SDA_UI_PLATFORM_ORIGIN"\] \?\? "http:\/\/127\.0\.0\.1:43137"\)!\) \}\n  \}\n\}\n$/.test(file.content);

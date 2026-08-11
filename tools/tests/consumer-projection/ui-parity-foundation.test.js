@@ -1,6 +1,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -112,7 +113,8 @@ function structuralTestimony(target, objectModel) {
   const implementationRef = target === "wpf"
     ? "languages/csharp/src/ScenarioKernel.Wpf/ConsumerUiApplication.cs"
     : target === "react" ? "languages/browser/runtime/consumer-ui-semantic-model.mjs"
-      : "languages/html/runtime/authority-backed-dom-application.mjs";
+      : target === "javafx" ? "languages/javafx/src/main/java/scenario/kernel/javafx/ConsumerUiModel.java"
+        : "languages/html/runtime/authority-backed-dom-application.mjs";
   return {
     structuralTestimonyType: "consumer-ui-structural-testimony.v1",
     embodimentTarget: target,
@@ -151,9 +153,9 @@ test("UI parity projection freezes one authority and emits every admitted and de
   await projectConsumerCapability(isolatedWorkspace, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
   assert.equal(fs.existsSync(generatedCache), false);
   assert.equal(result.executableOrigin, "PROJECTED_ONLY");
-  assert.deepEqual(result.targets, ["wpf", "react", "html", "javafx"]);
+  assert.deepEqual(result.targets, ["wpf", "react", "html", "javafx", "cpp-appkit"]);
   assert.deepEqual(result.declaredTargets, ["swiftui", "android-compose"]);
-  assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "swiftui", "android-compose"]);
+  assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "cpp-appkit", "swiftui", "android-compose"]);
   for (const target of ["react", "html"]) {
     const seam = fs.readFileSync(path.join(isolatedWorkspace, "projected", target, "application.generated.mjs"), "utf8");
     const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
@@ -162,7 +164,7 @@ test("UI parity projection freezes one authority and emits every admitted and de
     assert.equal(conformance.violations.length, 0);
   }
   const registry = readFrom(isolatedWorkspace, "projected/ui-parity/targets.json");
-  assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html", "javafx"]);
+  assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html", "javafx", "cpp-appkit"]);
   assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.disposition === "SUPPORTED"));
   assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.resolutions.length > 30));
   const javaFxManifest = readFrom(isolatedWorkspace, "projected/javafx/projection-manifest.json");
@@ -171,6 +173,15 @@ test("UI parity projection freezes one authority and emits every admitted and de
   assert.equal(javaFxManifest.nativeTestimonyDisposition, "REQUIRED");
   assert.equal(javaFxManifest.featureAdmission.disposition, "SUPPORTED");
   assert.match(javaFxManifest.featureCatalogDigest, /^sha256:[a-f0-9]{64}$/);
+  const cppSeam = fs.readFileSync(path.join(isolatedWorkspace, "projected", "cpp-appkit", "main.generated.cpp"), "utf8");
+  const cppConformance = readFrom(isolatedWorkspace, "projected/cpp-appkit/projection-conformance.json");
+  const cppManifest = readFrom(isolatedWorkspace, "projected/cpp-appkit/projection-manifest.json");
+  assert.match(cppSeam, /^\/\/ GENERATED PURE UI PROJECTION SEAM/);
+  assert.equal(cppConformance.disposition, "PURE_PROJECTION_CONFORMS");
+  assert.equal(cppManifest.claimantStatus, "ADMITTED");
+  assert.equal(cppManifest.implementationDisposition, "NATIVE_PROOF_ADMITTED");
+  assert.equal(cppManifest.nativeTestimonyDisposition, "REQUIRED");
+  assert.equal(registry.claimants.find((claimant) => claimant.target === "cpp-appkit").staticImplementation.claimedConceptCount, 42);
   for (const target of ["swiftui", "android-compose"]) {
     const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
     const manifest = readFrom(isolatedWorkspace, `projected/${target}/projection-manifest.json`);
@@ -266,6 +277,55 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
   assert.equal(ownershipEvidence.gates.STRUCTURAL_PARITY.disposition, "PASS");
 });
 
+test("native C++ AppKit testimony closes against every admitted UI claimant", async () => {
+  const modulePath = path.join(REPO_ROOT, "artifacts", "tools", "dist", "adapters", "projection", "node-target-toolchain.js");
+  const { NodeTargetToolchain } = await import(pathToFileURL(modulePath).href);
+  const toolchain = new NodeTargetToolchain(REPO_ROOT, "cpp");
+  const execution = toolchain.proveUiClaimant();
+  assert.equal(execution.conforming, true, execution.stderr);
+
+  const evidenceRoot = path.join(REPO_ROOT, "languages", "cpp", "build", "ui-parity-evidence");
+  const cpp = {
+    target: "cpp-appkit",
+    testimony: JSON.parse(fs.readFileSync(path.join(evidenceRoot, "cpp-appkit-testimony.json"), "utf8")),
+    presentation: JSON.parse(fs.readFileSync(path.join(evidenceRoot, "cpp-appkit-presentation-testimony.json"), "utf8")),
+    wiring: JSON.parse(fs.readFileSync(path.join(evidenceRoot, "cpp-appkit-wiring.json"), "utf8")),
+    structure: JSON.parse(fs.readFileSync(path.join(evidenceRoot, "cpp-appkit-structural-testimony.json"), "utf8"))
+  };
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
+  for (const [value, schema] of [
+    [cpp.testimony, "consumer-ui-testimony.schema.json"],
+    [cpp.presentation, "consumer-ui-presentation-testimony.schema.json"],
+    [cpp.wiring, "consumer-ui-wiring-conformance.schema.json"],
+    [cpp.structure, "consumer-ui-structural-testimony.schema.json"]
+  ]) {
+    const validation = admission.validate(value, schema);
+    assert.equal(validation.valid, true, `${schema}: ${JSON.stringify(validation.errors)}`);
+  }
+
+  const authority = read("ui.authority.json");
+  const identity = read("ui.authority.identity.json");
+  const vectors = read("ui.vectors.json");
+  const coverage = read("ui.experience-coverage.json");
+  const objectModel = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"));
+  const baselines = ["wpf", "react", "html", "javafx"].map((target) => ({
+    target,
+    testimony: testimony(target, identity, vectors),
+    presentation: presentation(target, authority, identity),
+    wiring: wiring(target, authority, identity),
+    structure: structuralTestimony(target, objectModel)
+  }));
+  const proof = new UiParityEvaluator().evaluate({ identity, objectModel, vectors, coverage, claimants: [...baselines, cpp] });
+  const proofAdmission = admission.validate(proof, "consumer-ui-parity-evidence.schema.json");
+  assert.equal(proofAdmission.valid, true, JSON.stringify(proofAdmission.errors));
+  assert.equal(proof.targets.length, 5);
+  assert.equal(proof.targetGates["cpp-appkit"].PLATFORM_NATIVE.disposition, "PASS");
+  assert.equal(proof.targetGates["cpp-appkit"].FRAMEWORK_WIRING.disposition, "PASS");
+  assert.equal(proof.targetGates["cpp-appkit"].EXECUTABLE_ORIGIN.disposition, "PROJECTED_ONLY");
+  assert.equal(proof.experienceParity, "PASS");
+  assert.equal(proof.proofCellCount, 56);
+});
+
 test("UI parity canonical artifacts are schema-admitted", () => {
   const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"));
   const authority = read("ui.authority.json");
@@ -282,6 +342,14 @@ test("UI parity canonical artifacts are schema-admitted", () => {
   for (const target of ["javafx", "swiftui", "android-compose"]) values.push([
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", target, "conformance", "semantic-implementation.json"), "utf8")),
     "consumer-ui-claimant-implementation.schema.json"
+  ]);
+  values.push([
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", "cpp", "conformance", "ui-semantic-implementation.json"), "utf8")),
+    "consumer-ui-claimant-implementation.schema.json"
+  ]);
+  values.push([
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", "cpp", "ui", "projection-profile.json"), "utf8")),
+    "consumer-ui-projection-profile.schema.json"
   ]);
   for (const [value, schema] of values) {
     const result = admission.validate(value, schema);

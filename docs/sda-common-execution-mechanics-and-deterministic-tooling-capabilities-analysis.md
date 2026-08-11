@@ -10,6 +10,8 @@
 
 **Primary scope:** the governed projected-execution mechanic taxonomy, its cross-language ownership boundary, mechanical-sterility assurance, conversion of SDA tooling into projected deterministic capabilities, and C++ as the next-language extensibility test
 
+> Implementation status, 2026-08-11: the acceptance target described here is now live as an `IMPLEMENTING` C++20 binding. Apple Clang produces native macOS ARM64 Mach-O kernel, consumer-platform, and AppKit UI executables; the kernel runs the canonical corpus directly, the consumer platform supplies the mandatory 13/13 mechanic floor, and the `cpp-appkit` claimant closes the shared UI vectors and 56-cell cross-apply parity proof. C++ projection data lives in digest-bound JSON profiles, the process provider and governance referee remain outside `languages/cpp`, and the native boundary declares no foreign runtime dependency or semantic delegation.
+
 ---
 
 ## 1. Executive summary

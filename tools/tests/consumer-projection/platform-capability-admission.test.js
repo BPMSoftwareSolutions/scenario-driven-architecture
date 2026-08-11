@@ -14,7 +14,7 @@ const digestModule = require("../../../artifacts/tools/dist/adapters/conformance
 const { computeAdmissionInputDigest, admissionArtifactIsCurrent } = digestModule;
 const CATALOG_PATH = path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-platform-capabilities.semantic-authority.json");
 const PARITY_PATH = path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-platform-mechanic-parity.semantic-authority.json");
-const ACTIVE_LANGUAGES = ["csharp", "go", "java", "node", "python"];
+const ACTIVE_LANGUAGES = ["cpp", "csharp", "go", "java", "node", "python"];
 
 function read(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
 function bindings() {

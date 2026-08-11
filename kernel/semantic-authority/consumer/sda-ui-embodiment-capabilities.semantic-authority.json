@@ -94,6 +94,26 @@
       "toolchainRequirements": ["jdk-21-or-newer", "javafx-sdk", "native-javafx-automation"]
     },
     {
+      "capabilityId": "sda-cpp-appkit-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "embodimentTarget": "cpp-appkit",
+      "provider": "sda::ui::AuthorityBackedAppKitApplication",
+      "providesMechanics": [
+        "ui-delivery", "native-application-hosting", "native-control-materialization", "observable-view-state",
+        "semantic-authority-admission", "semantic-object-graph", "semantic-structural-testimony",
+        "authority-binding-projection", "generic-command-dispatch", "semantic-layout-projection",
+        "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/cpp/ui/authority_backed_appkit_application.cpp",
+      "conformanceRef": "languages/cpp/conformance/ui_parity_test.cpp",
+      "staticConformanceRef": "languages/cpp/conformance/ui-semantic-implementation.json",
+      "projectionProfileRef": "languages/cpp/ui/projection-profile.json",
+      "toolchainRequirements": ["macos-arm64", "apple-clang", "appkit"]
+    },
+    {
       "capabilityId": "sda-swiftui-ui.v1",
       "kind": "ui-embodiment",
       "status": "DECLARED",

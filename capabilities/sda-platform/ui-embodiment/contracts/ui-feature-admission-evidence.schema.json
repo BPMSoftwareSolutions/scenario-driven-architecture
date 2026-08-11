@@ -8,7 +8,7 @@
     "evidenceType": { "const": "sda-ui-feature-admission-evidence.v1" },
     "authorityType": { "const": "consumer-ui-authority.v1" },
     "capabilityId": { "type": "string", "minLength": 1 },
-    "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
+    "embodimentTarget": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "featureProfileId": { "type": "string", "minLength": 1 },
     "requiredFeatureCount": { "type": "integer", "minimum": 1 },
     "resolutions": {

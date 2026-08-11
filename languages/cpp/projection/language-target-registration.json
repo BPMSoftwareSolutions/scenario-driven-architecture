@@ -2,7 +2,7 @@
   "registrationType": "language-target-registration.v1",
   "targetId": "cpp",
   "displayName": "C++",
-  "status": "DECLARED",
+  "status": "IMPLEMENTING",
   "bindingRef": "binding/scenario-kernel-cpp.binding.json",
   "projectionProfileRef": "projection/scenario-kernel-cpp.projection.json",
   "toolchainProfileRef": "projection/target-toolchain-profile.json",
@@ -36,11 +36,21 @@
       "implementationRef": "tools/providers/target-projection-provider.mjs",
       "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
       "operation": "observe-shape"
+    },
+    "sourceMechanicObserver": {
+      "providerId": "sda-registered-authority-source-inspector.v1",
+      "transport": "process-json-v1",
+      "implementationRef": "tools/providers/registered-source-inspector.mjs",
+      "implementationDigest": "sha256:2286c80f5d7e27018966900ba27a0f8a2d02954e0f5672489232d6adfe500a09",
+      "operation": "inspect-authority-source",
+      "authorityRef": "conformance/authority-source-inspection.json",
+      "authorityDigest": "sha256:0c0d215c89813753d5e52aa7d8d63daac235862ae940ad8d578007e46c671d56"
     }
   },
   "supportedContracts": {
     "structuralProjection": "scenario-kernel-language-projection.v1",
     "executionVector": "scenario-kernel-execution-vector.v1",
-    "languageRegistration": "language-target-registration.v1"
+    "languageRegistration": "language-target-registration.v1",
+    "authoritySourceInspection": "authority-source-inspection-profile.v1"
   }
 }

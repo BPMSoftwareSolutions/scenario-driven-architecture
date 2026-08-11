@@ -1,0 +1,14 @@
+{
+  "authorityType": "authority-source-inspection-profile.v1",
+  "target": "cpp",
+  "checks": [
+    { "value": "input.contract", "pattern": "contracts_\\.admit\\s*\\(scenario\\.input\\.contract" },
+    { "value": "event.executionAuthorityId", "pattern": "authority_resolver_\\.resolve\\s*\\(scenario\\.event" },
+    { "value": "outcome.contract", "pattern": "contracts_\\.admit\\s*\\(scenario\\.outcome\\.contract" },
+    { "value": "outcome.terminal", "pattern": "scenario\\.outcome\\.terminal[\\s\\S]*Disposition::terminated[\\s\\S]*Disposition::completed" },
+    { "value": "disposition.completed", "pattern": "Disposition::completed" },
+    { "value": "disposition.terminated", "pattern": "Disposition::terminated" },
+    { "value": "disposition.rejected", "pattern": "Disposition::rejected" },
+    { "value": "disposition.failed", "pattern": "Disposition::failed" }
+  ]
+}

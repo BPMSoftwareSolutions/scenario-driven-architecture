@@ -19,7 +19,8 @@
         "structural": { "$ref": "#/$defs/operation" },
         "execution": { "$ref": "#/$defs/operation" },
         "behavior": { "$ref": "#/$defs/operation" },
-        "consumer": { "$ref": "#/$defs/operation" }
+        "consumer": { "$ref": "#/$defs/operation" },
+        "ui": { "$ref": "#/$defs/operation" }
       }
     }
   },

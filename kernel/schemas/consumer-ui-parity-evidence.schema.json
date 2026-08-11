@@ -23,22 +23,16 @@
     "presentationProfileDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "gates": { "$ref": "#/$defs/gates" },
     "targetGates": {
-      "type": "object", "minProperties": 2, "additionalProperties": false,
-      "properties": {
-        "wpf": { "$ref": "#/$defs/targetGates" },
-        "react": { "$ref": "#/$defs/targetGates" },
-        "html": { "$ref": "#/$defs/targetGates" },
-        "javafx": { "$ref": "#/$defs/targetGates" },
-        "swiftui": { "$ref": "#/$defs/targetGates" },
-        "android-compose": { "$ref": "#/$defs/targetGates" }
-      }
+      "type": "object", "minProperties": 2,
+      "propertyNames": { "$ref": "#/$defs/target" },
+      "additionalProperties": { "$ref": "#/$defs/targetGates" }
     },
     "proofCellCount": { "type": "integer", "minimum": 38 },
     "crossApplyDisposition": { "type": "string", "enum": ["CROSS_APPLY_UI_CONFORMANT", "CROSS_APPLY_UI_DIVERGENT"] },
     "experienceParity": { "type": "string", "enum": ["PASS", "FAIL"] }
   },
   "$defs": {
-    "target": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
+    "target": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "gate": {
       "type": "object", "additionalProperties": false, "required": ["disposition", "findings"],
       "properties": {

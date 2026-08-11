@@ -42,3 +42,18 @@ test("a registered argv target closes its native consumer-platform circuit", asy
   assert.equal(result.conforming, true);
   assert.equal(result.command, "Compile and execute the native C++ consumer-platform conformance circuit");
 });
+
+test("a registered argv target closes its native UI claimant circuit", async () => {
+  const modulePath = path.join(REPO_ROOT, "artifacts", "tools", "dist", "adapters", "projection", "node-target-toolchain.js");
+  const { NodeTargetToolchain } = await import(pathToFileURL(modulePath).href);
+  const toolchain = new NodeTargetToolchain(REPO_ROOT, "cpp");
+  assert.equal(toolchain.available(), true);
+  const result = toolchain.proveUiClaimant();
+  assert.equal(result.ran, true);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.conforming, true);
+  assert.equal(result.command, "Compile and execute the native C++ AppKit UI parity claimant");
+  for (const suffix of ["testimony", "presentation-testimony", "wiring", "structural-testimony"]) {
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, "languages", "cpp", "build", "ui-parity-evidence", `cpp-appkit-${suffix}.json`)));
+  }
+});

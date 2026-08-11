@@ -1,0 +1,17 @@
+{
+  "profileType": "consumer-ui-projection-profile.v1",
+  "target": "cpp-appkit",
+  "documentCopies": [
+    { "document": "authority", "path": "cpp-appkit/authority/ui-authority.cpp-appkit.json" },
+    { "document": "identity", "path": "cpp-appkit/authority/ui-authority.identity.json" },
+    { "document": "vectors", "path": "cpp-appkit/authority/ui-vectors.cpp-appkit.json" },
+    { "document": "coverage", "path": "cpp-appkit/authority/ui-experience-coverage.cpp-appkit.json" },
+    { "document": "objectModel", "path": "cpp-appkit/authority/ui-object-model.cpp-appkit.json" }
+  ],
+  "templates": [
+    {
+      "templateRef": "languages/cpp/ui/projected-main.cpp.template",
+      "path": "cpp-appkit/main.generated.cpp"
+    }
+  ]
+}

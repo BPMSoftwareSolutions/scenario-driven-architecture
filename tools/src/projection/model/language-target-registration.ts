@@ -9,6 +9,8 @@ export interface RegisteredTargetProvider {
   readonly implementationRef: string;
   readonly implementationDigest: string;
   readonly operation?: string;
+  readonly authorityRef?: string;
+  readonly authorityDigest?: string;
 }
 
 export interface LanguageTargetRegistration {
@@ -52,5 +54,5 @@ export interface TargetToolchainProfile {
   readonly targetId: ProjectionTarget;
   readonly driver: "legacy-built-in" | "argv.v1";
   readonly languageStandard?: string;
-  readonly operations: Readonly<Partial<Record<"availability" | "structural" | "execution" | "behavior" | "consumer", ToolchainOperationProfile>>>;
+  readonly operations: Readonly<Partial<Record<"availability" | "structural" | "execution" | "behavior" | "consumer" | "ui", ToolchainOperationProfile>>>;
 }

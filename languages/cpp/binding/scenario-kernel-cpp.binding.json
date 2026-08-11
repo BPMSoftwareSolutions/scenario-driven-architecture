@@ -4,7 +4,7 @@
   "language": "cpp",
   "implementationId": "scenario-kernel-cpp",
   "name": "C++ Scenario Kernel Implementation",
-  "status": "DECLARED",
+  "status": "IMPLEMENTING",
   "implementationVersion": "0.1.0",
   "implements": [
     "capability.v1",

@@ -1,6 +1,6 @@
 import type { JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
 
-export type UiEmbodimentTarget = "wpf" | "react" | "html" | "javafx" | "swiftui" | "android-compose";
+export type UiEmbodimentTarget = string;
 export type UiDimension = "information" | "availability" | "validation" | "state" | "feedback" | "navigation" | "accessibility";
 export type UiPresentationDimension =
   | "hierarchy" | "grouping" | "action-emphasis" | "typography" | "spacing-density" | "surface"
