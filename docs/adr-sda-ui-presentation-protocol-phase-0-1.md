@@ -1,13 +1,13 @@
 # Implementation strategy: Stabilize the SDA UI presentation protocol and provider boundary
 
-**Status:** Approved for implementation by [ADR-0007](decisions/0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md)
+**Status:** Phase 0 complete; Phase 1 approved and pending
 **Date:** 2026-08-11
 **Decision owners:** SDA architecture maintainers and consumer UI platform maintainers
 **Scope:** Phase 0 containment and Phase 1 seam establishment for consumer UI presentation
 
 ## Implementation checkpoint — 2026-08-11
 
-The first Phase 0 enforcement increment is complete:
+Phase 0 is complete:
 
 - ADR-0007 is accepted and `consumer-ui-authority.v1` is guarded by a governed canonical digest;
 - generic UI tooling no longer interprets evidence documents, requirement sources, skill vocabularies, or consumer document structure;
@@ -15,6 +15,10 @@ The first Phase 0 enforcement increment is complete:
 - the UI gateway now verifies workspace containment and authority digest, binds UI state to semantic source roles, and delegates the opaque authority to a `ConsumerSemanticReadModelProvider`;
 - the legacy DOCX/PDF parsing dependencies have been removed from SDA; and
 - domain-isolation conformance rejects the retired algorithm markers if they reappear in generic consumer/UI tooling.
+- the frozen v1 containment adapter assigns every admitted authority field to a required semantic feature and rejects schema-unknown fields as `UNCONSUMED_UI_AUTHORITY_FIELD` before projection;
+- the external UI embodiment catalog binds every target provider to an exact feature profile and emits per-feature `SUPPORTED`, `ADAPTED`, or `NOT_SUPPORTED` evidence;
+- missing provider features now fail before generation as `NOT_SUPPORTED_UI_FEATURE`, rather than inheriting a target-wide admission claim; and
+- CI evaluates every UI-relevant diff against a declared change class and fails out-of-budget paths as `CHANGE_AMPLIFICATION_VIOLATION`.
 
 There is intentionally no compatibility fallback. A projected UI that declares `resolve-input` without an admitted consumer-owned provider is rejected before the UI server begins with `MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER`. Existing consumer input-resolution recipes must migrate their interpretation into consumer-owned scenario/transformation/read-model authority before their ordinary source-import workflow is admitted again. The provider boundary does not authorize handwritten consumer UI glue; consumer authority may be executed by an admitted generic platform capability.
 
@@ -164,14 +168,14 @@ If a diff exceeds its permitted impact, governance fails with `CHANGE_AMPLIFICAT
 
 ## Phase 0 acceptance criteria
 
-Phase 0 is complete when all of the following are true:
+Phase 0 closed on 2026-08-11 with all of the following executable:
 
-1. `consumer-ui-authority.v1` is documented and mechanically guarded as frozen.
-2. Resume, job, coverage, proof, source interpretation, and other consumer-specific meaning is absent from generic UI platform and renderer source.
-3. Every currently declared authority field is consumed, explicitly adapted, or rejected before runtime by each claimant.
-4. Admission evidence reports feature-level support instead of only a target-wide disposition.
-5. CI classifies UI changes and raises `CHANGE_AMPLIFICATION_VIOLATION` for an out-of-budget diff.
-6. New workspace primitives and behaviors remain paused unless they can be expressed with the frozen admitted vocabulary.
+1. **Closed:** `consumer-ui-authority.v1` is documented and mechanically guarded as frozen.
+2. **Closed:** resume, job, coverage, proof, source interpretation, and other consumer-specific meaning is absent from generic UI platform and renderer source.
+3. **Closed:** every currently declared authority field is assigned to a required feature, explicitly adapted, or rejected before runtime by each claimant.
+4. **Closed:** admission evidence reports every required feature instead of only a target-wide disposition.
+5. **Closed:** CI classifies UI changes and raises `CHANGE_AMPLIFICATION_VIOLATION` for an out-of-budget diff.
+6. **In force:** new workspace primitives and behaviors remain paused unless they can be expressed with the frozen admitted vocabulary.
 
 ## Phase 1 acceptance criteria
 

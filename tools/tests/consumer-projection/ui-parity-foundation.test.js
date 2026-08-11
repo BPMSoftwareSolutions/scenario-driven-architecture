@@ -163,10 +163,14 @@ test("UI parity projection freezes one authority and emits every admitted and de
   }
   const registry = readFrom(isolatedWorkspace, "projected/ui-parity/targets.json");
   assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html", "javafx"]);
+  assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.disposition === "SUPPORTED"));
+  assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.resolutions.length > 30));
   const javaFxManifest = readFrom(isolatedWorkspace, "projected/javafx/projection-manifest.json");
   assert.equal(javaFxManifest.claimantStatus, "ADMITTED");
   assert.equal(javaFxManifest.implementationDisposition, "NATIVE_PROOF_ADMITTED");
   assert.equal(javaFxManifest.nativeTestimonyDisposition, "REQUIRED");
+  assert.equal(javaFxManifest.featureAdmission.disposition, "SUPPORTED");
+  assert.match(javaFxManifest.featureCatalogDigest, /^sha256:[a-f0-9]{64}$/);
   for (const target of ["swiftui", "android-compose"]) {
     const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
     const manifest = readFrom(isolatedWorkspace, `projected/${target}/projection-manifest.json`);

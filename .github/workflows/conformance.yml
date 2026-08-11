@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -52,6 +54,11 @@ jobs:
 
       - name: Run complete SDA gate
         run: npm run test:all
+
+      - name: Enforce UI change amplification budget
+        env:
+          SDA_UI_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: npm run check:ui-change-amplification
 
       - name: Reject unavailable or skipped reference toolchains
         run: npm run test:pinned-toolchains

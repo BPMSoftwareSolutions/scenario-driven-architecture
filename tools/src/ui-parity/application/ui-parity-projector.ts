@@ -1,11 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
+import { AjvSchemaAdmission } from "../../adapters/contracts/ajv-schema-admission.cjs";
 import { sha256 } from "../../primitives/sha256.js";
 import { evaluateMechanicalSterility } from "../../consumer-projection/proof/mechanical-sterility-evaluator.js";
 import type { ConsumerProjectionPlanFile } from "../../consumer-projection/model/consumer-projection-plan.js";
 import type { UiEmbodimentTarget, UiObjectModel } from "../model/ui-parity.js";
 import { canonicalDigest, loadUiParityWorkspace } from "../proof/canonical-ui-authority.js";
 import { admitUiClaimantImplementation, type UiClaimantImplementationAdmission } from "../proof/claimant-implementation-admission.js";
+import {
+  resolveUiFeatureCapabilities,
+  type UiEmbodimentFeatureCatalog,
+  type UiFeatureAdmissionEvidence
+} from "../proof/ui-feature-admission.js";
 
 interface UiProjectionFile {
   readonly relativePath: string;
@@ -105,10 +111,19 @@ export class UiParityProjector {
 
   project(workspaceRoot: string, options: UiProjectionOptions = {}): UiProjectionEvidence {
     const documents = loadUiParityWorkspace(workspaceRoot);
+    const authorityAdmission = new AjvSchemaAdmission(path.join(this.repositoryRoot, "kernel", "schemas"))
+      .validate(documents.authority, "consumer-ui-authority.schema.json");
+    if (!authorityAdmission.valid) throw new Error(`UNCONSUMED_UI_AUTHORITY_FIELD: ${JSON.stringify(authorityAdmission.errors)}`);
     const catalogRef = "kernel/semantic-authority/consumer/sda-ui-embodiment-capabilities.semantic-authority.json";
+    const featureCatalogRef = "capabilities/sda-platform/ui-embodiment/feature-capabilities.json";
     const objectModelRef = "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json";
     const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8")) as UiObjectModel;
     const catalog = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, catalogRef), "utf8")) as { readonly capabilities: readonly UiEmbodimentCapability[] };
+    const featureCatalog = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, featureCatalogRef), "utf8")) as UiEmbodimentFeatureCatalog;
+    const freeze = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, "governance/ui/consumer-ui-authority-v1.freeze.json"), "utf8")) as { readonly schemaDigest: string };
+    if (featureCatalog.protocol.schemaDigest !== freeze.schemaDigest) {
+      throw new Error(`UI_FEATURE_CATALOG_PROTOCOL_DIVERGENCE: expected '${freeze.schemaDigest}' observed '${featureCatalog.protocol.schemaDigest}'.`);
+    }
     const requested = options.targets ? [...new Set(options.targets)] : catalog.capabilities.map((capability) => capability.embodimentTarget);
     const capabilities = requested.map((target) => {
       const capability = catalog.capabilities.find((candidate) => candidate.embodimentTarget === target);
@@ -119,12 +134,25 @@ export class UiParityProjector {
     const declared = capabilities.filter((capability) => capability.status === "DECLARED");
     if (admitted.length < 2) throw new Error("Cross-apply UI projection requires at least two admitted embodiment capabilities.");
     const staticAdmissions = new Map<UiEmbodimentTarget, UiClaimantImplementationAdmission>();
+    const featureAdmissions = new Map<UiEmbodimentTarget, UiFeatureAdmissionEvidence>();
     for (const capability of capabilities) {
       for (const reference of [capability.implementationRef, capability.conformanceRef, capability.staticConformanceRef]) {
         if (!fs.existsSync(path.join(this.repositoryRoot, reference))) throw new Error(`MISSING_SDA_UI_EMBODIMENT_CAPABILITY: '${capability.embodimentTarget}' reference '${reference}' does not exist.`);
       }
       if (capability.status === "ADMITTED" && capability.implementationDisposition !== "NATIVE_PROOF_ADMITTED") {
         throw new Error(`UI claimant '${capability.embodimentTarget}' cannot be ADMITTED without native proof admission.`);
+      }
+      const featureAdmission = resolveUiFeatureCapabilities(documents.authority, featureCatalog, capability.embodimentTarget, capability.capabilityId);
+      featureAdmissions.set(capability.embodimentTarget, featureAdmission);
+      for (const reference of featureAdmission.resolutions.flatMap((resolution) => resolution.evidenceRefs)) {
+        if (!fs.existsSync(path.join(this.repositoryRoot, reference))) {
+          throw new Error(`MISSING_UI_FEATURE_EVIDENCE: '${capability.embodimentTarget}' feature evidence '${reference}' does not exist.`);
+        }
+      }
+      if (featureAdmission.disposition !== "SUPPORTED") {
+        const missing = featureAdmission.resolutions.filter((resolution) => resolution.disposition === "NOT_SUPPORTED")
+          .map((resolution) => resolution.featureId);
+        throw new Error(`NOT_SUPPORTED_UI_FEATURE: '${capability.embodimentTarget}' lacks ${missing.join(", ")}.`);
       }
       if (capability.implementationDisposition === "IMPLEMENTED_AWAITING_NATIVE_PROOF") {
         const admission = admitUiClaimantImplementation(this.repositoryRoot, capability.staticConformanceRef, capability.embodimentTarget, objectModel);
@@ -147,6 +175,7 @@ export class UiParityProjector {
       declaredTargets: declared.map((capability) => capability.embodimentTarget),
       claimants: capabilities.map((capability) => ({ capabilityId: capability.capabilityId,
         target: capability.embodimentTarget, status: capability.status, implementationDisposition: capability.implementationDisposition,
+        featureAdmission: featureAdmissions.get(capability.embodimentTarget),
         staticImplementation: staticAdmissions.get(capability.embodimentTarget) ?? null,
         toolchainRequirements: capability.toolchainRequirements ?? [] }))
     };
@@ -155,7 +184,7 @@ export class UiParityProjector {
       projected("ui-parity/vectors.json", vectorContent, [documents.vectorRef]),
       projected("ui-parity/experience-coverage.json", coverageContent, [documents.coverageRef]),
       projected("ui-parity/object-model.json", objectModelContent, [objectModelRef]),
-      projected("ui-parity/targets.json", `${JSON.stringify(registry, null, 2)}\n`, [catalogRef, documents.authorityRef, documents.vectorRef])
+      projected("ui-parity/targets.json", `${JSON.stringify(registry, null, 2)}\n`, [catalogRef, featureCatalogRef, documents.authorityRef, documents.vectorRef])
     ];
 
     const appendTarget = (target: UiEmbodimentTarget, capability: UiEmbodimentCapability, targetFiles: UiProjectionFile[]): void => {
@@ -168,12 +197,13 @@ export class UiParityProjector {
         projectionManifestType: "consumer-ui-embodiment-projection-manifest.v1", generator: "scenario-driven-architecture/tools/src/ui-parity",
         target, claimantStatus: capability.status, implementationDisposition: capability.implementationDisposition,
         uiEmbodimentCapability: capability.capabilityId, authorityDigest: documents.identity.authorityDigest,
+        featureCatalogDigest: canonicalDigest(featureCatalog), featureAdmission: featureAdmissions.get(target),
         objectModelDigest: canonicalDigest(objectModel), vectorCorpusDigest: canonicalDigest(documents.vectors),
         executableOrigin: "PROJECTED_ONLY", nativeTestimonyDisposition: capability.status === "ADMITTED" ? "REQUIRED" : "NOT_ADMITTED",
         files: targetFiles.map((file) => ({ path: file.relativePath, digest: file.digest, sourcePointers: file.sourcePointers }))
       };
       targetFiles.push(projected(`${target}/projection-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`,
-        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef, capability.staticConformanceRef]));
+        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef, featureCatalogRef, capability.staticConformanceRef]));
       files.push(...targetFiles);
     };
 

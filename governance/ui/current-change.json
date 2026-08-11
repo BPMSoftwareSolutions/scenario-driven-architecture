@@ -1,0 +1,6 @@
+{
+  "declarationType": "sda-ui-change-declaration.v1",
+  "changeClass": "UI_PROTOCOL_EVOLUTION",
+  "description": "Complete Phase 0 feature-level UI admission and change-amplification governance.",
+  "targets": []
+}

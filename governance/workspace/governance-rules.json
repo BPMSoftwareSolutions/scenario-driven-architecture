@@ -210,6 +210,20 @@
       "description": "Canonical public interface authority lives under /interfaces and uses the api vocabulary. HTTP, OpenAPI, SDK, and host artifacts are derived transport embodiments and cannot redefine capability, scenario, obligation, experience, or contract meaning.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K026",
+      "name": "Feature-scoped UI embodiment admission",
+      "description": "Every UI authority field must resolve before generation to an exact provider feature as SUPPORTED or explicitly ADAPTED with reachable evidence. Missing features, unconsumed fields, target-wide fallback, and unsupported vocabulary yield NOT_SUPPORTED_UI_FEATURE or UNCONSUMED_UI_AUTHORITY_FIELD.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K027",
+      "name": "UI change amplification budget",
+      "description": "Every UI-relevant change declares a governed change class. Paths outside that class's permitted source impact yield CHANGE_AMPLIFICATION_VIOLATION; consumer data-only changes cannot modify the kernel, central UI tooling, or target providers.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }
