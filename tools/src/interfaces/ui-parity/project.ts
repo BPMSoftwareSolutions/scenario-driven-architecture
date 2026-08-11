@@ -21,6 +21,7 @@ async function main(): Promise<void> {
     vectorCorpusDigest: result.vectorCorpusDigest,
     targets: result.targets,
     declaredTargets: result.declaredTargets,
+    projectedTargets: result.projectedTargets,
     executableOrigin: result.executableOrigin,
     disposition: result.disposition,
     repositoryRoot: defaultRepositoryRoot()

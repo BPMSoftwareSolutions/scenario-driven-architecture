@@ -163,11 +163,29 @@ does not add browser embodiments to the consumer execution-target union or the
 language platform capability catalog.
 
 JavaFX, SwiftUI, and Android Compose are `DECLARED` claimants against the
-now-frozen harness. They are not admitted and produce no testimony until their
-native toolchains execute the same vectors, structural proof, wiring proof, and
-origin check. A separate optional visual-identity profile may add exact brand
-tokens or screenshot tolerances without making a rendering technology
-authoritative.
+now-frozen harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each
+has a typed native semantic graph, framework runtime and renderer, canonical
+evidence contracts, native automation driver, and projected zero-code consumer
+seam. Static admission verifies one native representation for each of the 42
+canonical concepts and rejects missing, duplicate, invented, or unresolved
+source claims. Static coverage is deliberately not runtime testimony.
+
+Their projection manifests therefore say:
+
+```text
+claimantStatus: DECLARED
+implementationDisposition: IMPLEMENTED_AWAITING_NATIVE_PROOF
+nativeTestimonyDisposition: NOT_ADMITTED
+executableOrigin: PROJECTED_ONLY
+```
+
+JavaFX requires JDK 21, JavaFX, and TestFX; SwiftUI requires macOS, Xcode, and
+XCTest; Compose requires JDK 21, Gradle, an Android SDK, and an emulator or
+device. A target becomes `ADMITTED` only after that native environment executes
+the unchanged vectors and emits structural, interaction, presentation,
+accessibility, wiring, and origin evidence accepted by the N-target hub. A
+separate optional visual-identity profile may add exact brand tokens or
+screenshot tolerances without making a rendering technology authoritative.
 
 The repeatable sequence is:
 
@@ -178,4 +196,22 @@ npm run collect:wpf-ui-testimony -- C:\lab\repos\job-market-intelligence
 npm run serve:ui-parity -- C:\lab\repos\job-market-intelligence --port=43137
 # apply projected/ui-parity/vectors.json to /react/ and /html/ using the generic browser vector driver
 npm run evaluate:ui-parity -- C:\lab\repos\job-market-intelligence
+```
+
+The same projection command also emits buildable claimant workspaces under
+`projected/javafx`, `projected/swiftui`, and `projected/android-compose`. Those
+workspaces are implementation artifacts, not parity claimants, until their
+native collectors return admitted testimony. On matching native hosts the
+initial build/run commands are:
+
+```text
+# JavaFX
+mvn -f languages/javafx/pom.xml install
+mvn -f <consumer>/projected/javafx/pom.generated.xml javafx:run
+
+# SwiftUI (macOS)
+swift run --package-path <consumer>/projected/swiftui
+
+# Compose (Android SDK + emulator/device)
+gradle -p <consumer>/projected/android-compose :app:connectedDebugAndroidTest
 ```

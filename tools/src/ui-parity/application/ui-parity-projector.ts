@@ -3,8 +3,9 @@ import path from "node:path";
 import { sha256 } from "../../primitives/sha256.js";
 import { evaluateMechanicalSterility } from "../../consumer-projection/proof/mechanical-sterility-evaluator.js";
 import type { ConsumerProjectionPlanFile } from "../../consumer-projection/model/consumer-projection-plan.js";
-import type { UiEmbodimentTarget } from "../model/ui-parity.js";
+import type { UiEmbodimentTarget, UiObjectModel } from "../model/ui-parity.js";
 import { canonicalDigest, loadUiParityWorkspace } from "../proof/canonical-ui-authority.js";
+import { admitUiClaimantImplementation, type UiClaimantImplementationAdmission } from "../proof/claimant-implementation-admission.js";
 
 interface UiProjectionFile {
   readonly relativePath: string;
@@ -16,9 +17,11 @@ interface UiProjectionFile {
 interface UiEmbodimentCapability {
   readonly capabilityId: string;
   readonly status: "ADMITTED" | "DECLARED";
+  readonly implementationDisposition: "NATIVE_PROOF_ADMITTED" | "IMPLEMENTED_AWAITING_NATIVE_PROOF";
   readonly embodimentTarget: UiEmbodimentTarget;
   readonly implementationRef: string;
   readonly conformanceRef: string;
+  readonly staticConformanceRef: string;
   readonly toolchainRequirements?: readonly string[];
 }
 
@@ -42,6 +45,38 @@ function renderApplicationSeam(target: "react" | "html"): string {
   return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\nimport mountAuthorityApplication from "${module}";\nmountAuthorityApplication("sda-root", "./authority/ui-authority.${target}.json");\n`;
 }
 
+function renderJavaFxSeam(): string {
+  return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\npackage sda.projected;\n\nimport scenario.kernel.javafx.AuthorityBackedJavaFxApplication;\n\npublic final class ProjectedApplication {\n  private ProjectedApplication() {}\n  public static void main(String[] args) {\n    AuthorityBackedJavaFxApplication.launchAuthority("authority/ui-authority.javafx.json", System.getProperty("sda.ui.platform-origin", "http://127.0.0.1:43137"), args);\n  }\n}\n`;
+}
+
+function renderJavaFxPom(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>sda.projected</groupId><artifactId>projected-javafx-consumer</artifactId><version>0.0.0</version><properties><maven.compiler.release>21</maven.compiler.release></properties><dependencies><dependency><groupId>dev.scenariodriven</groupId><artifactId>scenario-kernel-javafx</artifactId><version>0.0.0</version></dependency></dependencies><build><plugins><plugin><groupId>org.openjfx</groupId><artifactId>javafx-maven-plugin</artifactId><version>0.0.8</version><configuration><mainClass>sda.projected.ProjectedApplication</mainClass></configuration></plugin></plugins></build></project>\n`;
+}
+
+function swiftPath(value: string): string { return value.replaceAll("\\", "/"); }
+function renderSwiftPackage(repositoryRoot: string): string {
+  return `// swift-tools-version: 5.10\n// GENERATED PURE UI PROJECTION. Do not hand-edit.\nimport PackageDescription\nlet package = Package(name: "ProjectedSwiftUiConsumer", platforms: [.macOS(.v14)], dependencies: [.package(name: "ScenarioKernelSwiftUI", path: "${swiftPath(path.join(repositoryRoot, "languages", "swiftui"))}")], targets: [.executableTarget(name: "ProjectedConsumer", dependencies: [.product(name: "ScenarioKernelSwiftUI", package: "ScenarioKernelSwiftUI")], resources: [.copy("authority")])])\n`;
+}
+function renderSwiftSeam(): string {
+  return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\nimport SwiftUI\nimport ScenarioKernelSwiftUI\n\n@main struct ProjectedConsumerApplication: App {\n  var body: some Scene {\n    WindowGroup { AuthorityBackedApplication(authorityURL: Bundle.module.url(forResource: "ui-authority.swiftui", withExtension: "json", subdirectory: "authority")!, platformOrigin: URL(string: ProcessInfo.processInfo.environment["SDA_UI_PLATFORM_ORIGIN"] ?? "http://127.0.0.1:43137")!) }\n  }\n}\n`;
+}
+
+function renderComposeSettings(repositoryRoot: string): string {
+  return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\npluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "ProjectedComposeConsumer"\ninclude(":app")\ninclude(":scenarioKernelCompose")\nproject(":scenarioKernelCompose").projectDir = file("${swiftPath(path.join(repositoryRoot, "languages", "android-compose", "runtime"))}")\n`;
+}
+function renderComposeBuild(): string {
+  return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\nplugins { id("com.android.application") version "8.6.1" apply false; id("com.android.library") version "8.6.1" apply false; id("org.jetbrains.kotlin.android") version "2.0.20" apply false; id("org.jetbrains.kotlin.plugin.compose") version "2.0.20" apply false; id("org.jetbrains.kotlin.plugin.serialization") version "2.0.20" apply false }\n`;
+}
+function renderComposeAppBuild(): string {
+  return `// GENERATED PURE UI PROJECTION. Do not hand-edit.\nplugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }\nandroid { namespace = "sda.projected"; compileSdk = 35; defaultConfig { applicationId = "sda.projected.consumer"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "0.0.0" }; buildFeatures { compose = true }; compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }; kotlinOptions { jvmTarget = "21" } }\ndependencies { implementation(project(":scenarioKernelCompose")) }\n`;
+}
+function renderComposeManifest(): string {
+  return `<?xml version="1.0" encoding="utf-8"?>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="true"><activity android:name=".ProjectedConsumerActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n`;
+}
+function renderComposeSeam(): string {
+  return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\npackage sda.projected\n\nimport dev.scenariodriven.compose.AuthorityBackedComposeActivity\n\nclass ProjectedConsumerActivity : AuthorityBackedComposeActivity() {\n  override val authorityAsset = "ui-authority.android-compose.json"\n}\n`;
+}
+
 function projectionPlan(files: readonly UiProjectionFile[]): readonly ConsumerProjectionPlanFile[] {
   return files.map((file) => ({ relativePath: file.relativePath, content: file.content, digest: file.digest,
     sourcePointers: file.sourcePointers, target: "shared" }));
@@ -54,6 +89,7 @@ export interface UiProjectionEvidence {
   readonly vectorCorpusDigest: string;
   readonly targets: readonly UiEmbodimentTarget[];
   readonly declaredTargets: readonly UiEmbodimentTarget[];
+  readonly projectedTargets: readonly UiEmbodimentTarget[];
   readonly outputDirectory: string;
   readonly files: readonly UiProjectionFile[];
   readonly executableOrigin: "PROJECTED_ONLY";
@@ -67,15 +103,23 @@ export class UiParityProjector {
     const documents = loadUiParityWorkspace(workspaceRoot);
     const catalogRef = "kernel/semantic-authority/consumer/sda-ui-embodiment-capabilities.semantic-authority.json";
     const objectModelRef = "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json";
-    const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8"));
+    const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8")) as UiObjectModel;
     const catalog = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, catalogRef), "utf8")) as { readonly capabilities: readonly UiEmbodimentCapability[] };
     const admitted = catalog.capabilities.filter((capability) => capability.status === "ADMITTED");
     const declared = catalog.capabilities.filter((capability) => capability.status === "DECLARED");
     if (admitted.length < 2) throw new Error("Cross-apply UI projection requires at least two admitted embodiment capabilities.");
-    for (const capability of admitted) {
-      if (!fs.existsSync(path.join(this.repositoryRoot, capability.implementationRef)) ||
-          !fs.existsSync(path.join(this.repositoryRoot, capability.conformanceRef))) {
-        throw new Error(`MISSING_SDA_UI_EMBODIMENT_CAPABILITY: '${capability.embodimentTarget}' is not admitted with implementation and conformance evidence.`);
+    const staticAdmissions = new Map<UiEmbodimentTarget, UiClaimantImplementationAdmission>();
+    for (const capability of catalog.capabilities) {
+      for (const reference of [capability.implementationRef, capability.conformanceRef, capability.staticConformanceRef]) {
+        if (!fs.existsSync(path.join(this.repositoryRoot, reference))) throw new Error(`MISSING_SDA_UI_EMBODIMENT_CAPABILITY: '${capability.embodimentTarget}' reference '${reference}' does not exist.`);
+      }
+      if (capability.status === "ADMITTED" && capability.implementationDisposition !== "NATIVE_PROOF_ADMITTED") {
+        throw new Error(`UI claimant '${capability.embodimentTarget}' cannot be ADMITTED without native proof admission.`);
+      }
+      if (capability.implementationDisposition === "IMPLEMENTED_AWAITING_NATIVE_PROOF") {
+        const admission = admitUiClaimantImplementation(this.repositoryRoot, capability.staticConformanceRef, capability.embodimentTarget, objectModel);
+        if (admission.disposition !== "PASS") throw new Error(`UI claimant '${capability.embodimentTarget}' static implementation failed: ${admission.findings.join("; ")}`);
+        staticAdmissions.set(capability.embodimentTarget, admission);
       }
     }
 
@@ -92,7 +136,8 @@ export class UiParityProjector {
       admittedTargets: admitted.map((capability) => capability.embodimentTarget),
       declaredTargets: declared.map((capability) => capability.embodimentTarget),
       claimants: catalog.capabilities.map((capability) => ({ capabilityId: capability.capabilityId,
-        target: capability.embodimentTarget, status: capability.status,
+        target: capability.embodimentTarget, status: capability.status, implementationDisposition: capability.implementationDisposition,
+        staticImplementation: staticAdmissions.get(capability.embodimentTarget) ?? null,
         toolchainRequirements: capability.toolchainRequirements ?? [] }))
     };
     const files: UiProjectionFile[] = [
@@ -102,6 +147,25 @@ export class UiParityProjector {
       projected("ui-parity/object-model.json", objectModelContent, [objectModelRef]),
       projected("ui-parity/targets.json", `${JSON.stringify(registry, null, 2)}\n`, [catalogRef, documents.authorityRef, documents.vectorRef])
     ];
+
+    const appendTarget = (target: UiEmbodimentTarget, capability: UiEmbodimentCapability, targetFiles: UiProjectionFile[]): void => {
+      const sterility = evaluateMechanicalSterility(projectionPlan(targetFiles));
+      if (sterility.disposition !== "PURE_PROJECTION_CONFORMS") {
+        throw new Error(`${target.toUpperCase()}_PROJECTION_STERILITY_FAILED: ${JSON.stringify(sterility.violations)}`);
+      }
+      targetFiles.push(projected(`${target}/projection-conformance.json`, `${JSON.stringify(sterility, null, 2)}\n`, [documents.authorityRef]));
+      const manifest = {
+        projectionManifestType: "consumer-ui-embodiment-projection-manifest.v1", generator: "scenario-driven-architecture/tools/src/ui-parity",
+        target, claimantStatus: capability.status, implementationDisposition: capability.implementationDisposition,
+        uiEmbodimentCapability: capability.capabilityId, authorityDigest: documents.identity.authorityDigest,
+        objectModelDigest: canonicalDigest(objectModel), vectorCorpusDigest: canonicalDigest(documents.vectors),
+        executableOrigin: "PROJECTED_ONLY", nativeTestimonyDisposition: capability.status === "ADMITTED" ? "REQUIRED" : "NOT_ADMITTED",
+        files: targetFiles.map((file) => ({ path: file.relativePath, digest: file.digest, sourcePointers: file.sourcePointers }))
+      };
+      targetFiles.push(projected(`${target}/projection-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`,
+        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef, capability.staticConformanceRef]));
+      files.push(...targetFiles);
+    };
 
     for (const target of admitted.map((capability) => capability.embodimentTarget).filter((value): value is "react" | "html" => value === "react" || value === "html")) {
       const targetFiles = [
@@ -113,22 +177,35 @@ export class UiParityProjector {
         projected(`${target}/index.generated.html`, renderBrowserHtml(documents.authority.title, target), [documents.authorityRef]),
         projected(`${target}/application.generated.mjs`, renderApplicationSeam(target), [documents.authorityRef])
       ];
-      const sterility = evaluateMechanicalSterility(projectionPlan(targetFiles));
-      if (sterility.disposition !== "PURE_PROJECTION_CONFORMS") {
-        throw new Error(`${target.toUpperCase()}_PROJECTION_STERILITY_FAILED: ${JSON.stringify(sterility.violations)}`);
+      appendTarget(target, admitted.find((capability) => capability.embodimentTarget === target)!, targetFiles);
+    }
+
+    for (const capability of declared) {
+      const target = capability.embodimentTarget;
+      const authorityFiles = [
+        projected(`${target}/authority/ui-authority.${target}.json`, authorityContent, [documents.authorityRef]),
+        projected(`${target}/authority/ui-authority.identity.json`, identityContent, [documents.authorityRef]),
+        projected(`${target}/authority/ui-vectors.${target}.json`, vectorContent, [documents.vectorRef]),
+        projected(`${target}/authority/ui-experience-coverage.${target}.json`, coverageContent, [documents.coverageRef]),
+        projected(`${target}/authority/ui-object-model.${target}.json`, objectModelContent, [objectModelRef])
+      ];
+      const targetFiles: UiProjectionFile[] = [...authorityFiles];
+      if (target === "javafx") {
+        targetFiles.push(projected("javafx/src/main/java/sda/projected/ProjectedApplication.java", renderJavaFxSeam(), [documents.authorityRef]),
+          projected("javafx/pom.generated.xml", renderJavaFxPom(), [capability.implementationRef]));
+      } else if (target === "swiftui") {
+        targetFiles.push(projected("swiftui/Package.swift", renderSwiftPackage(this.repositoryRoot), [capability.implementationRef]),
+          projected("swiftui/Sources/ProjectedConsumer/main.generated.swift", renderSwiftSeam(), [documents.authorityRef]),
+          projected("swiftui/Sources/ProjectedConsumer/authority/ui-authority.swiftui.json", authorityContent, [documents.authorityRef]));
+      } else if (target === "android-compose") {
+        targetFiles.push(projected("android-compose/settings.gradle.kts", renderComposeSettings(this.repositoryRoot), [capability.implementationRef]),
+          projected("android-compose/build.gradle.kts", renderComposeBuild(), [capability.implementationRef]),
+          projected("android-compose/app/build.gradle.kts", renderComposeAppBuild(), [capability.implementationRef]),
+          projected("android-compose/app/src/main/AndroidManifest.xml", renderComposeManifest(), [capability.implementationRef]),
+          projected("android-compose/app/src/main/kotlin/sda/projected/ProjectedConsumerActivity.generated.kt", renderComposeSeam(), [documents.authorityRef]),
+          projected("android-compose/app/src/main/assets/ui-authority.android-compose.json", authorityContent, [documents.authorityRef]));
       }
-      targetFiles.push(projected(`${target}/projection-conformance.json`, `${JSON.stringify(sterility, null, 2)}\n`, [documents.authorityRef]));
-      const manifest = {
-        projectionManifestType: "consumer-ui-embodiment-projection-manifest.v1",
-        generator: "scenario-driven-architecture/tools/src/ui-parity", target,
-        admittedUiEmbodimentCapability: admitted.find((capability) => capability.embodimentTarget === target)?.capabilityId,
-        authorityDigest: documents.identity.authorityDigest, objectModelDigest: canonicalDigest(objectModel),
-        vectorCorpusDigest: canonicalDigest(documents.vectors), executableOrigin: "PROJECTED_ONLY",
-        files: targetFiles.map((file) => ({ path: file.relativePath, digest: file.digest, sourcePointers: file.sourcePointers }))
-      };
-      targetFiles.push(projected(`${target}/projection-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`,
-        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef]));
-      files.push(...targetFiles);
+      appendTarget(target, capability, targetFiles);
     }
 
     for (const file of files) {
@@ -136,11 +213,14 @@ export class UiParityProjector {
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.writeFileSync(destination, file.content, "utf8");
     }
+    const obsoleteJavaSeam = path.join(outputRoot, "javafx", "src", "main", "java", "sda", "projected", "Application.generated.java");
+    if (fs.existsSync(obsoleteJavaSeam)) fs.unlinkSync(obsoleteJavaSeam);
     return Object.freeze({
       projectionType: "consumer-ui-embodiment-projection.v1", applicationId: documents.identity.applicationId,
       authorityDigest: documents.identity.authorityDigest, vectorCorpusDigest: canonicalDigest(documents.vectors),
       targets: Object.freeze(admitted.map((capability) => capability.embodimentTarget)),
       declaredTargets: Object.freeze(declared.map((capability) => capability.embodimentTarget)),
+      projectedTargets: Object.freeze(catalog.capabilities.map((capability) => capability.embodimentTarget)),
       outputDirectory: outputRoot, files: Object.freeze(files), executableOrigin: "PROJECTED_ONLY", disposition: "PROJECTED"
     });
   }

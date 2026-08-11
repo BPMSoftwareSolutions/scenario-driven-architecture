@@ -13,11 +13,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["capabilityId", "kind", "status", "embodimentTarget", "provider", "providesMechanics", "implementationRef", "conformanceRef"],
+        "required": ["capabilityId", "kind", "status", "implementationDisposition", "embodimentTarget", "provider", "providesMechanics", "implementationRef", "conformanceRef", "staticConformanceRef"],
         "properties": {
           "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "kind": { "const": "ui-embodiment" },
           "status": { "type": "string", "enum": ["ADMITTED", "DECLARED"] },
+          "implementationDisposition": {
+            "type": "string",
+            "enum": ["NATIVE_PROOF_ADMITTED", "IMPLEMENTED_AWAITING_NATIVE_PROOF"]
+          },
           "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
           "provider": { "type": "string", "minLength": 1 },
           "providesMechanics": {
@@ -28,6 +32,7 @@
           },
           "implementationRef": { "type": "string", "minLength": 1 },
           "conformanceRef": { "type": "string", "minLength": 1 },
+          "staticConformanceRef": { "type": "string", "minLength": 1 },
           "toolchainRequirements": {
             "type": "array",
             "uniqueItems": true,

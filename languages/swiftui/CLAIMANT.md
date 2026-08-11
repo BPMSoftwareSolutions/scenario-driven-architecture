@@ -1,5 +1,5 @@
 # SwiftUI UI claimant
 
-Status: `DECLARED`.
+Status: `DECLARED`, with a generic implementation awaiting native proof.
 
-Admission requires a generic SwiftUI authority runtime and projector, the unchanged canonical UI authority and vector corpus, XCTest UI automation on macOS/Xcode, structural testimony for all canonical UI concepts, bidirectional wiring proof, and `PROJECTED_ONLY` consumer executable origin. No SwiftUI testimony is admitted until the Apple-native toolchain executes that proof.
+The Codable authority graph, observable runtime, generic SwiftUI renderer, evidence contracts, XCTest driver, and zero-code consumer seam are implemented. Admission still requires macOS/Xcode to execute the unchanged vectors and emit native structural, presentation, interaction, accessibility, and wiring testimony. No SwiftUI testimony is admitted until that run occurs.

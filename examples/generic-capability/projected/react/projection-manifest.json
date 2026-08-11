@@ -2,11 +2,14 @@
   "projectionManifestType": "consumer-ui-embodiment-projection-manifest.v1",
   "generator": "scenario-driven-architecture/tools/src/ui-parity",
   "target": "react",
-  "admittedUiEmbodimentCapability": "sda-react-ui.v1",
+  "claimantStatus": "ADMITTED",
+  "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+  "uiEmbodimentCapability": "sda-react-ui.v1",
   "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
   "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
   "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
   "executableOrigin": "PROJECTED_ONLY",
+  "nativeTestimonyDisposition": "REQUIRED",
   "files": [
     {
       "path": "react/authority/ui-authority.react.json",

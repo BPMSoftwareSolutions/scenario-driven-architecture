@@ -1,0 +1,99 @@
+{
+  "projectionManifestType": "consumer-ui-embodiment-projection-manifest.v1",
+  "generator": "scenario-driven-architecture/tools/src/ui-parity",
+  "target": "android-compose",
+  "claimantStatus": "DECLARED",
+  "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+  "uiEmbodimentCapability": "sda-android-compose-ui.v1",
+  "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
+  "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
+  "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
+  "executableOrigin": "PROJECTED_ONLY",
+  "nativeTestimonyDisposition": "NOT_ADMITTED",
+  "files": [
+    {
+      "path": "android-compose/authority/ui-authority.android-compose.json",
+      "digest": "sha256:e4911deb3c2822a305fb34b9f582cc3cd5a920b7a6c79c558a780e40525b2638",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "android-compose/authority/ui-authority.identity.json",
+      "digest": "sha256:d8b7747b21c5881698ac1f5cb6fad1b1a26646e7e4046470de233b31940ca788",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "android-compose/authority/ui-vectors.android-compose.json",
+      "digest": "sha256:1b21948d3ee1a28a7bb5fe08145c514a0d6942f5ff3652f68914beeefca9bd4b",
+      "sourcePointers": [
+        "ui.vectors.json"
+      ]
+    },
+    {
+      "path": "android-compose/authority/ui-experience-coverage.android-compose.json",
+      "digest": "sha256:95f6fa6573ff48872b0c925bbb457d7bf4b46db642b210da7097a082f3e47d45",
+      "sourcePointers": [
+        "ui.experience-coverage.json"
+      ]
+    },
+    {
+      "path": "android-compose/authority/ui-object-model.android-compose.json",
+      "digest": "sha256:87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac",
+      "sourcePointers": [
+        "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json"
+      ]
+    },
+    {
+      "path": "android-compose/settings.gradle.kts",
+      "digest": "sha256:5f699f8af33beaabad7e3382bc21189e4819e38a3da33034bbb3e1b354f0d652",
+      "sourcePointers": [
+        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+      ]
+    },
+    {
+      "path": "android-compose/build.gradle.kts",
+      "digest": "sha256:a63ad5fb6f29ef623d0c4975906f3bfa77063dda49de058b5b3c03bfffe9fad1",
+      "sourcePointers": [
+        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+      ]
+    },
+    {
+      "path": "android-compose/app/build.gradle.kts",
+      "digest": "sha256:ee98108d5548a53f5d5167afe449a319e458ae6692d39e24fcc8d668cc88764c",
+      "sourcePointers": [
+        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+      ]
+    },
+    {
+      "path": "android-compose/app/src/main/AndroidManifest.xml",
+      "digest": "sha256:54623de807cf06a7c31489c44149e3a114f1071bb0637f5a683c4b46da03d952",
+      "sourcePointers": [
+        "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+      ]
+    },
+    {
+      "path": "android-compose/app/src/main/kotlin/sda/projected/ProjectedConsumerActivity.generated.kt",
+      "digest": "sha256:a7b31f8f8e47318d93a6e5a74161df0b77ee0e7f6e60704f67505c1ea3f347ca",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "android-compose/app/src/main/assets/ui-authority.android-compose.json",
+      "digest": "sha256:e4911deb3c2822a305fb34b9f582cc3cd5a920b7a6c79c558a780e40525b2638",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    },
+    {
+      "path": "android-compose/projection-conformance.json",
+      "digest": "sha256:eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    }
+  ]
+}

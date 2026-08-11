@@ -1,0 +1,79 @@
+{
+  "claimantImplementationType": "consumer-ui-claimant-implementation.v1",
+  "embodimentTarget": "swiftui",
+  "objectModelRef": "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json",
+  "disposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+  "conceptGroups": [
+    {
+      "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/ConsumerUiModel.swift",
+      "representation": "swift-codable-struct",
+      "conceptIds": [
+        "ConsumerUiApplication",
+        "ExperienceAuthority",
+        "ExperienceCondition",
+        "InteractionAuthority",
+        "UiStateBinding",
+        "UiInformation",
+        "UiInput",
+        "UiAction",
+        "ActionAvailability",
+        "UiOperation",
+        "UiQueryParameterBinding",
+        "UiValidationRule",
+        "UiFeedback",
+        "UiCollection",
+        "UiCollectionField",
+        "PresentationProfile",
+        "PresentationTokens",
+        "PresentationIntent",
+        "AdaptationProfile",
+        "UiView",
+        "UiRegion",
+        "UiSemanticReference"
+      ]
+    },
+    {
+      "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/UiRuntime.swift",
+      "representation": "swift-observable-class",
+      "conceptIds": [
+        "UiStateStore",
+        "UiActionDispatcher",
+        "UiOperationExecutor",
+        "UiCollectionProjector"
+      ]
+    },
+    {
+      "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/UiEvidenceContracts.swift",
+      "representation": "swift-codable-struct",
+      "conceptIds": [
+        "UiVector",
+        "UiVectorStep",
+        "UiVectorResult",
+        "UiStepTestimony",
+        "UiObservations",
+        "UiTestimony",
+        "UiObservation",
+        "UiWiringEvidence",
+        "UiRequiredInteraction",
+        "UiNativeRealization",
+        "UiPresentationTestimony",
+        "UiPresentationObservation",
+        "UiRenderContext",
+        "UiViewport",
+        "UiParityEvidence",
+        "UiParityGate"
+      ]
+    }
+  ],
+  "nativeAdmissionRequirements": [
+    "macos",
+    "xcode",
+    "swift",
+    "xctest-ui-run",
+    "shared-vector-testimony",
+    "native-presentation-testimony",
+    "bidirectional-wiring-proof",
+    "projected-only-origin"
+  ]
+}
+

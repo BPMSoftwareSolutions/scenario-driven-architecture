@@ -5,6 +5,7 @@
       "capabilityId": "sda-wpf-ui.v1",
       "kind": "ui-embodiment",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
       "embodimentTarget": "wpf",
       "provider": "ScenarioKernel.Wpf.AuthorityBackedViewModel",
       "providesMechanics": [
@@ -24,12 +25,14 @@
         "bidirectional-wiring-proof"
       ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Wpf/AuthorityBackedViewModel.cs",
-      "conformanceRef": "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs"
+      "conformanceRef": "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+      "staticConformanceRef": "languages/csharp/src/ScenarioKernel.Wpf/UiStructuralContract.cs"
     },
     {
       "capabilityId": "sda-react-ui.v1",
       "kind": "ui-embodiment",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
       "embodimentTarget": "react",
       "provider": "AuthorityBackedApplication",
       "providesMechanics": [
@@ -49,12 +52,14 @@
         "bidirectional-wiring-proof"
       ],
       "implementationRef": "languages/react/runtime/authority-backed-application.mjs",
-      "conformanceRef": "languages/react/conformance/browser-vector-driver.mjs"
+      "conformanceRef": "languages/react/conformance/browser-vector-driver.mjs",
+      "staticConformanceRef": "languages/react/runtime/ui-structural-contract.mjs"
     },
     {
       "capabilityId": "sda-html-ui.v1",
       "kind": "ui-embodiment",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
       "embodimentTarget": "html",
       "provider": "AuthorityBackedDomApplication",
       "providesMechanics": [
@@ -66,39 +71,64 @@
       ],
       "implementationRef": "languages/html/runtime/authority-backed-dom-application.mjs",
       "conformanceRef": "languages/html/conformance/browser-vector-driver.mjs",
+      "staticConformanceRef": "languages/html/runtime/ui-structural-contract.mjs",
       "toolchainRequirements": ["standards-compliant-browser"]
     },
     {
       "capabilityId": "sda-javafx-ui.v1",
       "kind": "ui-embodiment",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
       "embodimentTarget": "javafx",
       "provider": "AuthorityBackedJavaFxApplication",
-      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
-      "implementationRef": "languages/javafx/CLAIMANT.md",
-      "conformanceRef": "languages/javafx/CLAIMANT.md",
+      "providesMechanics": [
+        "ui-delivery", "native-application-hosting", "native-control-materialization", "observable-view-state",
+        "semantic-authority-admission", "semantic-object-graph", "semantic-structural-testimony",
+        "authority-binding-projection", "generic-command-dispatch", "semantic-layout-projection",
+        "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java",
+      "conformanceRef": "languages/javafx/src/test/java/scenario/kernel/javafx/JavaFxVectorDriver.java",
+      "staticConformanceRef": "languages/javafx/conformance/semantic-implementation.json",
       "toolchainRequirements": ["jdk-21-or-newer", "javafx-sdk", "native-javafx-automation"]
     },
     {
       "capabilityId": "sda-swiftui-ui.v1",
       "kind": "ui-embodiment",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
       "embodimentTarget": "swiftui",
       "provider": "AuthorityBackedSwiftUiApplication",
-      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
-      "implementationRef": "languages/swiftui/CLAIMANT.md",
-      "conformanceRef": "languages/swiftui/CLAIMANT.md",
+      "providesMechanics": [
+        "ui-delivery", "native-application-hosting", "native-control-materialization", "observable-view-state",
+        "semantic-authority-admission", "semantic-object-graph", "semantic-structural-testimony",
+        "authority-binding-projection", "generic-command-dispatch", "semantic-layout-projection",
+        "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift",
+      "conformanceRef": "languages/swiftui/Tests/ScenarioKernelSwiftUITests/SwiftUiVectorDriver.swift",
+      "staticConformanceRef": "languages/swiftui/conformance/semantic-implementation.json",
       "toolchainRequirements": ["macos", "xcode", "swift", "xctest-ui-automation"]
     },
     {
       "capabilityId": "sda-android-compose-ui.v1",
       "kind": "ui-embodiment",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
       "embodimentTarget": "android-compose",
       "provider": "AuthorityBackedComposeApplication",
-      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
-      "implementationRef": "languages/android-compose/CLAIMANT.md",
-      "conformanceRef": "languages/android-compose/CLAIMANT.md",
+      "providesMechanics": [
+        "ui-delivery", "native-application-hosting", "native-control-materialization", "observable-view-state",
+        "semantic-authority-admission", "semantic-object-graph", "semantic-structural-testimony",
+        "authority-binding-projection", "generic-command-dispatch", "semantic-layout-projection",
+        "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt",
+      "conformanceRef": "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/ComposeVectorDriver.kt",
+      "staticConformanceRef": "languages/android-compose/conformance/semantic-implementation.json",
       "toolchainRequirements": ["jdk-21-or-newer", "gradle", "android-sdk", "android-emulator-or-device", "compose-ui-test"]
     }
   ]

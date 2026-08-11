@@ -17,18 +17,24 @@
       "capabilityId": "sda-wpf-ui.v1",
       "target": "wpf",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "staticImplementation": null,
       "toolchainRequirements": []
     },
     {
       "capabilityId": "sda-react-ui.v1",
       "target": "react",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "staticImplementation": null,
       "toolchainRequirements": []
     },
     {
       "capabilityId": "sda-html-ui.v1",
       "target": "html",
       "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "staticImplementation": null,
       "toolchainRequirements": [
         "standards-compliant-browser"
       ]
@@ -37,6 +43,14 @@
       "capabilityId": "sda-javafx-ui.v1",
       "target": "javafx",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "staticImplementation": {
+        "target": "javafx",
+        "claimedConceptCount": 42,
+        "requiredConceptCount": 42,
+        "findings": [],
+        "disposition": "PASS"
+      },
       "toolchainRequirements": [
         "jdk-21-or-newer",
         "javafx-sdk",
@@ -47,6 +61,14 @@
       "capabilityId": "sda-swiftui-ui.v1",
       "target": "swiftui",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "staticImplementation": {
+        "target": "swiftui",
+        "claimedConceptCount": 42,
+        "requiredConceptCount": 42,
+        "findings": [],
+        "disposition": "PASS"
+      },
       "toolchainRequirements": [
         "macos",
         "xcode",
@@ -58,6 +80,14 @@
       "capabilityId": "sda-android-compose-ui.v1",
       "target": "android-compose",
       "status": "DECLARED",
+      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "staticImplementation": {
+        "target": "android-compose",
+        "claimedConceptCount": 42,
+        "requiredConceptCount": 42,
+        "findings": [],
+        "disposition": "PASS"
+      },
       "toolchainRequirements": [
         "jdk-21-or-newer",
         "gradle",

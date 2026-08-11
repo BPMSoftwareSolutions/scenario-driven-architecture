@@ -11,6 +11,7 @@ const { projectUiParity } = require("../../../artifacts/tools/dist/interfaces/ui
 const { ConsumerAssuranceService } = require("../../../artifacts/tools/dist/consumer-projection/application/consumer-assurance-service.js");
 const { UiParityEvaluator } = require("../../../artifacts/tools/dist/ui-parity/proof/ui-parity-evaluator.js");
 const { canonicalDigest, createUiAuthorityIdentity } = require("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+const { admitUiClaimantImplementation } = require("../../../artifacts/tools/dist/ui-parity/proof/claimant-implementation-admission.js");
 const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
 
 function read(relativePath) {
@@ -133,6 +134,7 @@ test("UI parity projection freezes one authority and emits sterile React and HTM
   assert.equal(result.executableOrigin, "PROJECTED_ONLY");
   assert.deepEqual(result.targets, ["wpf", "react", "html"]);
   assert.deepEqual(result.declaredTargets, ["javafx", "swiftui", "android-compose"]);
+  assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "swiftui", "android-compose"]);
   for (const target of ["react", "html"]) {
     const seam = fs.readFileSync(path.join(WORKSPACE_ROOT, "projected", target, "application.generated.mjs"), "utf8");
     const conformance = read(`projected/${target}/projection-conformance.json`);
@@ -142,6 +144,14 @@ test("UI parity projection freezes one authority and emits sterile React and HTM
   }
   const registry = read("projected/ui-parity/targets.json");
   assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html"]);
+  for (const target of ["javafx", "swiftui", "android-compose"]) {
+    const conformance = read(`projected/${target}/projection-conformance.json`);
+    const manifest = read(`projected/${target}/projection-manifest.json`);
+    assert.equal(conformance.disposition, "PURE_PROJECTION_CONFORMS");
+    assert.equal(manifest.claimantStatus, "DECLARED");
+    assert.equal(manifest.implementationDisposition, "IMPLEMENTED_AWAITING_NATIVE_PROOF");
+    assert.equal(manifest.nativeTestimonyDisposition, "NOT_ADMITTED");
+  }
   const authority = read("ui.authority.json");
   const identity = read("ui.authority.identity.json");
   assert.deepEqual(createUiAuthorityIdentity("ui.authority.json", authority), identity);
@@ -242,8 +252,25 @@ test("UI parity canonical artifacts are schema-admitted", () => {
     [JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8")), "consumer-ui-object-model.schema.json"],
     [structuralTestimony("wpf", JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"))), "consumer-ui-structural-testimony.schema.json"]
   ];
+  for (const target of ["javafx", "swiftui", "android-compose"]) values.push([
+    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", target, "conformance", "semantic-implementation.json"), "utf8")),
+    "consumer-ui-claimant-implementation.schema.json"
+  ]);
   for (const [value, schema] of values) {
     const result = admission.validate(value, schema);
     assert.equal(result.valid, true, `${schema}: ${JSON.stringify(result.errors)}`);
+  }
+});
+
+test("unadmitted native claimant implementations cover all 42 concepts without emitting testimony", () => {
+  const objectModel = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"));
+  const catalog = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json"), "utf8"));
+  for (const target of ["javafx", "swiftui", "android-compose"]) {
+    const capability = catalog.capabilities.find((candidate) => candidate.embodimentTarget === target);
+    const admission = admitUiClaimantImplementation(REPO_ROOT, capability.staticConformanceRef, target, objectModel);
+    assert.equal(capability.status, "DECLARED");
+    assert.equal(admission.disposition, "PASS", admission.findings.join("\n"));
+    assert.equal(admission.claimedConceptCount, 42);
+    assert.equal(fs.existsSync(path.join(WORKSPACE_ROOT, "projected", "ui-parity", `${target}-testimony.json`)), false);
   }
 });

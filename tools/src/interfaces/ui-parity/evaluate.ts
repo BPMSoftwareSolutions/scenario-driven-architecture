@@ -21,12 +21,17 @@ export async function evaluateUiParity(workspaceRoot: string) {
   const root = path.resolve(workspaceRoot);
   const documents = loadUiParityWorkspace(root);
   const evidenceRoot = path.join(root, "projected", "ui-parity");
-  const registry = read<{ readonly admittedTargets: readonly UiEmbodimentTarget[] }>(path.join(evidenceRoot, "targets.json"));
+  const registry = read<{ readonly admittedTargets: readonly UiEmbodimentTarget[]; readonly declaredTargets: readonly UiEmbodimentTarget[] }>(path.join(evidenceRoot, "targets.json"));
   const objectModel = read<UiObjectModel>(path.join(evidenceRoot, "object-model.json"));
   const admission = new AjvSchemaAdmission(path.join(repositoryRoot(), "kernel", "schemas"));
   validate(admission, documents.identity, "consumer-ui-authority-identity.schema.json");
   validate(admission, documents.vectors, "consumer-ui-vector.schema.json");
   validate(admission, objectModel, "consumer-ui-object-model.schema.json");
+  for (const target of registry.declaredTargets) {
+    const unadmittedEvidence = ["testimony", "presentation-testimony", "wiring", "structural-testimony"]
+      .map((suffix) => path.join(evidenceRoot, `${target}-${suffix}.json`)).filter((file) => fs.existsSync(file));
+    if (unadmittedEvidence.length > 0) throw new Error(`UNADMITTED_UI_CLAIMANT_EVIDENCE: '${target}' cannot enter parity evaluation while catalog status is DECLARED.`);
+  }
   const claimants: UiClaimantEvidence[] = registry.admittedTargets.map((target) => {
     const testimony = read<UiTestimony>(path.join(evidenceRoot, `${target}-testimony.json`));
     const presentation = read<UiPresentationTestimony>(path.join(evidenceRoot, `${target}-presentation-testimony.json`));
