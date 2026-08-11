@@ -20,6 +20,7 @@ async function main(): Promise<void> {
     authorityDigest: result.authorityDigest,
     vectorCorpusDigest: result.vectorCorpusDigest,
     targets: result.targets,
+    declaredTargets: result.declaredTargets,
     executableOrigin: result.executableOrigin,
     disposition: result.disposition,
     repositoryRoot: defaultRepositoryRoot()

@@ -8,7 +8,7 @@
   "properties": {
     "wiringConformanceType": { "const": "consumer-ui-wiring-conformance.v1" },
     "applicationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-    "embodimentTarget": { "type": "string", "enum": ["wpf", "react"] },
+    "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
     "authorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "requiredInteractions": { "type": "array", "items": { "$ref": "#/$defs/interaction" } },
     "realizedInteractions": { "type": "array", "items": { "$ref": "#/$defs/realization" } },

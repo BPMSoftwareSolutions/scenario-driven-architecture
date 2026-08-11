@@ -1,8 +1,8 @@
 // GENERIC ADMITTED UI PLATFORM CAPABILITY: sda-react-ui.v1
-import { atPath, displayValue, loadConsumerUiApplication } from "/__sda/react/consumer-ui-semantic-model.mjs";
-import { createInitialUiState, createUiStateStore } from "/__sda/react/ui-state-store.mjs";
-import { createUiActionDispatcher, createUiOperationExecutor } from "/__sda/react/ui-operation-executor.mjs";
-import { createUiCollectionProjector } from "/__sda/react/ui-collection-projector.mjs";
+import { atPath, displayValue, loadConsumerUiApplication } from "/__sda/browser/consumer-ui-semantic-model.mjs";
+import { createInitialUiState, createUiStateStore } from "/__sda/browser/ui-state-store.mjs";
+import { createUiActionDispatcher, createUiOperationExecutor } from "/__sda/browser/ui-operation-executor.mjs";
+import { createUiCollectionProjector } from "/__sda/browser/ui-collection-projector.mjs";
 
 const h = (...args) => globalThis.React.createElement(...args);
 

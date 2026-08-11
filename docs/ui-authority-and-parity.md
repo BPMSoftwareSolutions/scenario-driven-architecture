@@ -59,10 +59,11 @@ adding domain or interaction semantics. For the first admitted embodiment:
 - accessibility names and live-feedback intent become WPF automation metadata;
 - semantic regions and layout intent become native WPF layout containers.
 
-Those WPF terms appear only in the projector and admitted runtime. React uses
-the same rule: components, hooks, DOM events, and browser state live in the
-generic React platform. The projected consumer contains only an exact mount
-seam and copied, digest-bound authority data.
+Those WPF terms appear only in the projector and admitted runtime. React and
+Vanilla HTML use the same rule: framework components or direct DOM mechanics
+remain below a shared browser semantic, state, operation, and collection
+platform. Each projected consumer contains only an exact mount seam and
+copied, digest-bound authority data.
 
 ## Cross-apply evidence model
 
@@ -104,12 +105,13 @@ CROSS_APPLY_UI_CONFORMANT
 ```
 
 WPF vectors execute against the launched projected window through native UI
-Automation patterns. React vectors execute in the in-app browser against the
-rendered DOM through native browser interactions. Neither collector treats a
-ViewModel instance, React state object, XAML tree, or JSX tree as parity
+Automation patterns. React and Vanilla HTML vectors execute in the in-app
+browser against their independently rendered DOMs through the same semantic
+browser driver. Neither collector treats a ViewModel instance, JavaScript
+state object, XAML tree, JSX tree, or DOM snapshot as semantic parity
 testimony. WPF presentation testimony observes native control types, focus,
 window resizing, wrap/scroll adaptation, semantic style roles, and rendered
-bounds. React presentation testimony observes native DOM roles, computed
+bounds. Browser presentation testimony observes native DOM roles, computed
 styles, focus, semantic tokens, and layout at admitted viewport profiles.
 
 ## Conformance family
@@ -140,14 +142,14 @@ conformant for every compared target over the same canonical UI vectors.
 
 ## Current status
 
-WPF and React are the first two cross-apply claimants. Job Market Intelligence
-freezes one unchanged authority digest, applies four shared UI vectors through
-both native frameworks, and emits `CROSS_APPLY_UI_CONFORMANT` with
-`EXPERIENCE_PARITY: PASS`. Twenty-nine independent gates now cover semantic
-interaction, governed presentation, adaptive behavior, accessibility, native
-wiring, native embodiment, and executable origin. React is exercised in a real
-640 x 900 compact viewport, while WPF testimony includes both workspace and
-compact native window contexts.
+WPF, React, and Vanilla HTML/DOM are the first three admitted cross-apply
+claimants. Job Market Intelligence freezes one unchanged authority digest,
+applies four shared UI vectors through all three embodiments, and emits
+`CROSS_APPLY_UI_CONFORMANT` with `EXPERIENCE_PARITY: PASS`. The N-target hub
+evaluates 26 global parity gates plus six target-attributed gates per admitted
+claimant: 44 proof cells for the current three-target corpus. Browser targets
+are exercised in a real browser, while WPF testimony includes native window
+contexts.
 
 React remains a UI embodiment rather than a new scenario-runtime target. The
 canonical scenario circuit is still projected to Node, C#, and Python; the
@@ -155,15 +157,17 @@ generic React server bridges browser delivery to the already-admitted Node
 execution and query platform. This preserves the distinction between language
 runtime parity and interface embodiment parity.
 
-`sda-ui-embodiment-capabilities.semantic-authority.json` therefore admits WPF
-and React in a dedicated UI-embodiment catalog. It deliberately does not add
-`react` to the consumer execution-target union or the language platform
-capability catalog.
+`sda-ui-embodiment-capabilities.semantic-authority.json` therefore admits WPF,
+React, and Vanilla HTML in a dedicated UI-embodiment catalog. It deliberately
+does not add browser embodiments to the consumer execution-target union or the
+language platform capability catalog.
 
-Vanilla HTML, JavaFX, SwiftUI, and Android Compose remain future claimants
-against the now-frozen harness. A separate optional visual-identity profile may
-add exact brand tokens or screenshot tolerances without making a rendering
-technology authoritative.
+JavaFX, SwiftUI, and Android Compose are `DECLARED` claimants against the
+now-frozen harness. They are not admitted and produce no testimony until their
+native toolchains execute the same vectors, structural proof, wiring proof, and
+origin check. A separate optional visual-identity profile may add exact brand
+tokens or screenshot tolerances without making a rendering technology
+authoritative.
 
 The repeatable sequence is:
 
@@ -171,7 +175,7 @@ The repeatable sequence is:
 npm run project:consumer-capability -- C:\lab\repos\job-market-intelligence --targets=node,csharp,python
 npm run project:ui-parity -- C:\lab\repos\job-market-intelligence
 npm run collect:wpf-ui-testimony -- C:\lab\repos\job-market-intelligence
-npm run serve:react-ui -- C:\lab\repos\job-market-intelligence --port=43137
-# apply projected/ui-parity/vectors.json in an actual browser using the generic browser vector driver
+npm run serve:ui-parity -- C:\lab\repos\job-market-intelligence --port=43137
+# apply projected/ui-parity/vectors.json to /react/ and /html/ using the generic browser vector driver
 npm run evaluate:ui-parity -- C:\lab\repos\job-market-intelligence
 ```

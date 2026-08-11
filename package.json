@@ -34,6 +34,7 @@
     "test:pinned-toolchains": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/assert-pinned-reference-observability.js .",
     "sda": "node tools/cli/sda.js",
     "project:ui-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/project.js",
+    "serve:ui-parity": "npm run build:tools && npm --prefix languages/react install --ignore-scripts --no-audit --no-fund && node artifacts/tools/dist/interfaces/ui-parity/serve-react.js",
     "serve:react-ui": "npm run build:tools && npm --prefix languages/react install --ignore-scripts --no-audit --no-fund && node artifacts/tools/dist/interfaces/ui-parity/serve-react.js",
     "collect:wpf-ui-testimony": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/collect-wpf.js",
     "evaluate:ui-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/evaluate.js"

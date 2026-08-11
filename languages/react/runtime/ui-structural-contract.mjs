@@ -1,9 +1,9 @@
 // Executable target mapping from canonical concepts to language-native React/JavaScript representations.
 const refs = Object.freeze({
-  authority: "languages/react/runtime/consumer-ui-semantic-model.mjs",
-  state: "languages/react/runtime/ui-state-store.mjs",
-  execution: "languages/react/runtime/ui-operation-executor.mjs",
-  collections: "languages/react/runtime/ui-collection-projector.mjs",
+  authority: "languages/browser/runtime/consumer-ui-semantic-model.mjs",
+  state: "languages/browser/runtime/ui-state-store.mjs",
+  execution: "languages/browser/runtime/ui-operation-executor.mjs",
+  collections: "languages/browser/runtime/ui-collection-projector.mjs",
   view: "languages/react/runtime/authority-backed-application.mjs",
   evidence: "languages/react/conformance/browser-vector-driver.mjs",
   parity: "tools/src/ui-parity/model/ui-parity.ts"

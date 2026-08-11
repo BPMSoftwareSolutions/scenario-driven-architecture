@@ -8,7 +8,7 @@
   "required": ["structuralTestimonyType", "embodimentTarget", "objectModelDigest", "implementationRefs", "concepts", "rawAuthorityAccessSites", "targetOwnedSemanticConcepts", "disposition"],
   "properties": {
     "structuralTestimonyType": { "const": "consumer-ui-structural-testimony.v1" },
-    "embodimentTarget": { "type": "string", "enum": ["wpf", "react"] },
+    "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
     "objectModelDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "implementationRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
     "concepts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/conceptClaim" } },

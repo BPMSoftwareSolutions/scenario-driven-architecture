@@ -44,3 +44,5 @@ th { background: var(--sda-color-supporting, #f3f6fa); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+

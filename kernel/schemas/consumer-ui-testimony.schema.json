@@ -9,7 +9,7 @@
   "properties": {
     "testimonyType": { "const": "consumer-ui-testimony.v1" },
     "applicationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-    "embodimentTarget": { "type": "string", "enum": ["wpf", "react"] },
+    "embodimentTarget": { "type": "string", "enum": ["wpf", "react", "html", "javafx", "swiftui", "android-compose"] },
     "authorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "vectorCorpusDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
     "executableOrigin": { "const": "PROJECTED_ONLY" },

@@ -52,7 +52,7 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
     return /^# GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nfrom scenario_kernel\.platform\.consumer import main\n\nraise SystemExit\(main\(__file__\)\)\n$/.test(file.content);
   }
   if (base === "application.generated.mjs") {
-    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountAuthorityApplication from "\/__sda\/react\/authority-backed-application\.mjs";\nmountAuthorityApplication\("sda-root", "\.\/authority\/ui-authority\.react\.json"\);\n$/.test(file.content);
+    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountAuthorityApplication from "\/__sda\/(?:react\/authority-backed-application|html\/authority-backed-dom-application)\.mjs";\nmountAuthorityApplication\("sda-root", "\.\/authority\/ui-authority\.(?:react|html)\.json"\);\n$/.test(file.content);
   }
   if (base.endsWith(".generated.mjs") || base === "capability.projected.test.mjs") {
     return /^(?:#!\/usr\/bin\/env node\n)?\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nimport [A-Za-z]+ from "[^"]+";\n(?:export const [A-Za-z]+ = [^\n]+;|[A-Za-z]+\.[A-Za-z]+\([^\n]+\);)\n$/.test(file.content);

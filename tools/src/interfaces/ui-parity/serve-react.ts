@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { startReactUiServer } from "../../ui-parity/application/react-ui-server.js";
+import { startUiParityServer } from "../../ui-parity/application/ui-parity-server.js";
 
 function repositoryRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
@@ -10,8 +10,8 @@ function repositoryRoot(): string {
 async function main(): Promise<void> {
   const workspace = process.argv[2];
   const portArgument = process.argv.find((argument) => argument.startsWith("--port="));
-  if (!workspace) throw new Error("Usage: serve-react-ui <consumer-workspace> [--port=0]");
-  const server = await startReactUiServer({
+  if (!workspace) throw new Error("Usage: serve-ui-parity <consumer-workspace> [--port=0]");
+  const server = await startUiParityServer({
     repositoryRoot: repositoryRoot(),
     workspaceRoot: path.resolve(workspace),
     ...(portArgument ? { port: Number(portArgument.slice("--port=".length)) } : {})

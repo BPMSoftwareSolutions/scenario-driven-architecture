@@ -1,4 +1,4 @@
-import { atPath } from "/__sda/react/consumer-ui-semantic-model.mjs";
+import { atPath } from "/__sda/browser/consumer-ui-semantic-model.mjs";
 
 export function createUiStateStore(interaction, model, updateModel) {
   return Object.freeze({
@@ -30,3 +30,5 @@ export function createInitialUiState(interaction) {
     busy: false, status: "Ready", error: "", result: null, queryResult: null, outcome: null, validation: {}
   };
 }
+
+

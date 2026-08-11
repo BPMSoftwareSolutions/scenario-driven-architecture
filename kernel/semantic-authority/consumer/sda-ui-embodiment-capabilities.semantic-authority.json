@@ -50,6 +50,56 @@
       ],
       "implementationRef": "languages/react/runtime/authority-backed-application.mjs",
       "conformanceRef": "languages/react/conformance/browser-vector-driver.mjs"
+    },
+    {
+      "capabilityId": "sda-html-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "ADMITTED",
+      "embodimentTarget": "html",
+      "provider": "AuthorityBackedDomApplication",
+      "providesMechanics": [
+        "ui-delivery", "native-application-hosting", "native-control-materialization", "observable-view-state",
+        "semantic-authority-admission", "semantic-object-graph", "semantic-structural-testimony",
+        "authority-binding-projection", "generic-command-dispatch", "semantic-layout-projection",
+        "accessibility-intent-projection", "validation-semantic-enforcement", "semantic-testimony-emission",
+        "bidirectional-wiring-proof"
+      ],
+      "implementationRef": "languages/html/runtime/authority-backed-dom-application.mjs",
+      "conformanceRef": "languages/html/conformance/browser-vector-driver.mjs",
+      "toolchainRequirements": ["standards-compliant-browser"]
+    },
+    {
+      "capabilityId": "sda-javafx-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "DECLARED",
+      "embodimentTarget": "javafx",
+      "provider": "AuthorityBackedJavaFxApplication",
+      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
+      "implementationRef": "languages/javafx/CLAIMANT.md",
+      "conformanceRef": "languages/javafx/CLAIMANT.md",
+      "toolchainRequirements": ["jdk-21-or-newer", "javafx-sdk", "native-javafx-automation"]
+    },
+    {
+      "capabilityId": "sda-swiftui-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "DECLARED",
+      "embodimentTarget": "swiftui",
+      "provider": "AuthorityBackedSwiftUiApplication",
+      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
+      "implementationRef": "languages/swiftui/CLAIMANT.md",
+      "conformanceRef": "languages/swiftui/CLAIMANT.md",
+      "toolchainRequirements": ["macos", "xcode", "swift", "xctest-ui-automation"]
+    },
+    {
+      "capabilityId": "sda-android-compose-ui.v1",
+      "kind": "ui-embodiment",
+      "status": "DECLARED",
+      "embodimentTarget": "android-compose",
+      "provider": "AuthorityBackedComposeApplication",
+      "providesMechanics": ["ui-delivery", "native-control-materialization", "semantic-testimony-emission"],
+      "implementationRef": "languages/android-compose/CLAIMANT.md",
+      "conformanceRef": "languages/android-compose/CLAIMANT.md",
+      "toolchainRequirements": ["jdk-21-or-newer", "gradle", "android-sdk", "android-emulator-or-device", "compose-ui-test"]
     }
   ]
 }

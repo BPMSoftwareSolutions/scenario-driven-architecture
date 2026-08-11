@@ -27,7 +27,12 @@
             "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
           },
           "implementationRef": { "type": "string", "minLength": 1 },
-          "conformanceRef": { "type": "string", "minLength": 1 }
+          "conformanceRef": { "type": "string", "minLength": 1 },
+          "toolchainRequirements": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          }
         }
       }
     }

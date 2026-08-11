@@ -3,7 +3,8 @@
   "applicationId": "generic-consumer-ui",
   "targets": [
     "wpf",
-    "react"
+    "react",
+    "html"
   ],
   "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
   "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
@@ -19,35 +20,11 @@
       "disposition": "PASS",
       "findings": []
     },
-    "SEMANTIC_STRUCTURE_WPF": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "SEMANTIC_STRUCTURE_REACT": {
-      "disposition": "PASS",
-      "findings": []
-    },
     "STRUCTURAL_PARITY": {
       "disposition": "PASS",
       "findings": []
     },
     "EVIDENCE_STRUCTURE_PARITY": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "RAW_AUTHORITY_BOUNDARY_WPF": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "RAW_AUTHORITY_BOUNDARY_REACT": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "TARGET_SEMANTIC_OWNERSHIP_WPF": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "TARGET_SEMANTIC_OWNERSHIP_REACT": {
       "disposition": "PASS",
       "findings": []
     },
@@ -135,35 +112,92 @@
       "disposition": "PASS",
       "findings": []
     },
-    "PLATFORM_NATIVE_WPF": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "PLATFORM_NATIVE_REACT": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "FRAMEWORK_WIRING_WPF": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "FRAMEWORK_WIRING_REACT": {
-      "disposition": "PASS",
-      "findings": []
-    },
-    "EXECUTABLE_ORIGIN_WPF": {
-      "disposition": "PROJECTED_ONLY",
-      "findings": []
-    },
-    "EXECUTABLE_ORIGIN_REACT": {
-      "disposition": "PROJECTED_ONLY",
-      "findings": []
-    },
     "EXPERIENCE_PARITY": {
       "disposition": "PASS",
       "findings": []
     }
   },
+  "targetGates": {
+    "wpf": {
+      "SEMANTIC_STRUCTURE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "RAW_AUTHORITY_BOUNDARY": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "TARGET_SEMANTIC_OWNERSHIP": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "PLATFORM_NATIVE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "FRAMEWORK_WIRING": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "EXECUTABLE_ORIGIN": {
+        "disposition": "PROJECTED_ONLY",
+        "findings": []
+      }
+    },
+    "react": {
+      "SEMANTIC_STRUCTURE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "RAW_AUTHORITY_BOUNDARY": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "TARGET_SEMANTIC_OWNERSHIP": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "PLATFORM_NATIVE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "FRAMEWORK_WIRING": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "EXECUTABLE_ORIGIN": {
+        "disposition": "PROJECTED_ONLY",
+        "findings": []
+      }
+    },
+    "html": {
+      "SEMANTIC_STRUCTURE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "RAW_AUTHORITY_BOUNDARY": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "TARGET_SEMANTIC_OWNERSHIP": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "PLATFORM_NATIVE": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "FRAMEWORK_WIRING": {
+        "disposition": "PASS",
+        "findings": []
+      },
+      "EXECUTABLE_ORIGIN": {
+        "disposition": "PROJECTED_ONLY",
+        "findings": []
+      }
+    }
+  },
+  "proofCellCount": 44,
   "crossApplyDisposition": "CROSS_APPLY_UI_CONFORMANT",
   "experienceParity": "PASS"
 }

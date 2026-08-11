@@ -1,6 +1,6 @@
 import type { JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
 
-export type UiEmbodimentTarget = "wpf" | "react";
+export type UiEmbodimentTarget = "wpf" | "react" | "html" | "javafx" | "swiftui" | "android-compose";
 export type UiDimension = "information" | "availability" | "validation" | "state" | "feedback" | "navigation" | "accessibility";
 export type UiPresentationDimension =
   | "hierarchy" | "grouping" | "action-emphasis" | "typography" | "spacing-density" | "surface"
@@ -180,16 +180,17 @@ export interface UiWiringConformance extends JsonRecord {
 }
 
 export type UiParityGateId =
-  | "AUTHORITY_IDENTITY" | "OBJECT_MODEL_IDENTITY" | "SEMANTIC_STRUCTURE_WPF" | "SEMANTIC_STRUCTURE_REACT"
-  | "STRUCTURAL_PARITY" | "EVIDENCE_STRUCTURE_PARITY" | "RAW_AUTHORITY_BOUNDARY_WPF" | "RAW_AUTHORITY_BOUNDARY_REACT"
-  | "TARGET_SEMANTIC_OWNERSHIP_WPF" | "TARGET_SEMANTIC_OWNERSHIP_REACT"
+  | "AUTHORITY_IDENTITY" | "OBJECT_MODEL_IDENTITY" | "STRUCTURAL_PARITY" | "EVIDENCE_STRUCTURE_PARITY"
   | "VECTOR_CORPUS_IDENTITY" | "INFORMATION_PARITY" | "AVAILABILITY_PARITY"
   | "STATE_PARITY" | "ACTION_PARITY" | "VALIDATION_PARITY" | "FEEDBACK_PARITY" | "NAVIGATION_PARITY"
   | "ACCESSIBILITY_PARITY" | "PRESENTATION_PROFILE_IDENTITY" | "VISUAL_HIERARCHY_PARITY" | "GROUPING_PARITY"
   | "ACTION_EMPHASIS_PARITY" | "TYPOGRAPHY_PARITY" | "SPACING_DENSITY_PARITY" | "SURFACE_PARITY"
   | "STATE_DISTINCTION_PARITY" | "RESPONSIVE_ADAPTIVE_PARITY" | "FOCUS_PARITY" | "MEDIA_PARITY" | "MOTION_PARITY"
-  | "PLATFORM_NATIVE_WPF" | "PLATFORM_NATIVE_REACT" | "FRAMEWORK_WIRING_WPF" | "FRAMEWORK_WIRING_REACT"
-  | "EXECUTABLE_ORIGIN_WPF" | "EXECUTABLE_ORIGIN_REACT" | "EXPERIENCE_PARITY";
+  | "EXPERIENCE_PARITY";
+
+export type UiTargetGateId =
+  | "SEMANTIC_STRUCTURE" | "RAW_AUTHORITY_BOUNDARY" | "TARGET_SEMANTIC_OWNERSHIP"
+  | "PLATFORM_NATIVE" | "FRAMEWORK_WIRING" | "EXECUTABLE_ORIGIN";
 
 export interface UiParityGate extends JsonRecord {
   readonly disposition: "PASS" | "FAIL" | "PROJECTED_ONLY";
@@ -206,6 +207,16 @@ export interface UiParityEvidence extends JsonRecord {
   readonly experienceCoverageDigest: `sha256:${string}`;
   readonly presentationProfileDigest: `sha256:${string}`;
   readonly gates: Readonly<Record<UiParityGateId, UiParityGate>>;
+  readonly targetGates: Readonly<Partial<Record<UiEmbodimentTarget, Readonly<Record<UiTargetGateId, UiParityGate>>>>>;
+  readonly proofCellCount: number;
   readonly crossApplyDisposition: "CROSS_APPLY_UI_CONFORMANT" | "CROSS_APPLY_UI_DIVERGENT";
   readonly experienceParity: "PASS" | "FAIL";
+}
+
+export interface UiClaimantEvidence {
+  readonly target: UiEmbodimentTarget;
+  readonly testimony: UiTestimony;
+  readonly presentation: UiPresentationTestimony;
+  readonly wiring: UiWiringConformance;
+  readonly structure: UiStructuralTestimony;
 }

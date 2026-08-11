@@ -106,7 +106,8 @@ function presentation(target, authority, identity) {
 function structuralTestimony(target, objectModel) {
   const implementationRef = target === "wpf"
     ? "languages/csharp/src/ScenarioKernel.Wpf/ConsumerUiApplication.cs"
-    : "languages/react/runtime/consumer-ui-semantic-model.mjs";
+    : target === "react" ? "languages/browser/runtime/consumer-ui-semantic-model.mjs"
+      : "languages/html/runtime/authority-backed-dom-application.mjs";
   return {
     structuralTestimonyType: "consumer-ui-structural-testimony.v1",
     embodimentTarget: target,
@@ -126,16 +127,21 @@ function structuralTestimony(target, objectModel) {
   };
 }
 
-test("UI parity projection freezes one authority and emits a sterile React claimant", async () => {
+test("UI parity projection freezes one authority and emits sterile React and HTML claimants", async () => {
   await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
   const result = projectUiParity(WORKSPACE_ROOT);
   assert.equal(result.executableOrigin, "PROJECTED_ONLY");
-  assert.deepEqual(result.targets, ["wpf", "react"]);
-  const seam = fs.readFileSync(path.join(WORKSPACE_ROOT, "projected", "react", "application.generated.mjs"), "utf8");
-  const conformance = read("projected/react/projection-conformance.json");
-  assert.match(seam, /^\/\/ GENERATED PURE UI PROJECTION SEAM/);
-  assert.equal(conformance.disposition, "PURE_PROJECTION_CONFORMS");
-  assert.equal(conformance.violations.length, 0);
+  assert.deepEqual(result.targets, ["wpf", "react", "html"]);
+  assert.deepEqual(result.declaredTargets, ["javafx", "swiftui", "android-compose"]);
+  for (const target of ["react", "html"]) {
+    const seam = fs.readFileSync(path.join(WORKSPACE_ROOT, "projected", target, "application.generated.mjs"), "utf8");
+    const conformance = read(`projected/${target}/projection-conformance.json`);
+    assert.match(seam, /^\/\/ GENERATED PURE UI PROJECTION SEAM/);
+    assert.equal(conformance.disposition, "PURE_PROJECTION_CONFORMS");
+    assert.equal(conformance.violations.length, 0);
+  }
+  const registry = read("projected/ui-parity/targets.json");
+  assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html"]);
   const authority = read("ui.authority.json");
   const identity = read("ui.authority.identity.json");
   assert.deepEqual(createUiAuthorityIdentity("ui.authority.json", authority), identity);
@@ -155,20 +161,30 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
   const reactPresentation = presentation("react", authority, identity);
   const wpfStructure = structuralTestimony("wpf", objectModel);
   const reactStructure = structuralTestimony("react", objectModel);
+  const htmlTestimony = testimony("html", identity, vectors);
+  const htmlWiring = wiring("html", authority, identity);
+  const htmlPresentation = presentation("html", authority, identity);
+  const htmlStructure = structuralTestimony("html", objectModel);
+  const claimants = [
+    { target: "wpf", testimony: wpfTestimony, presentation: wpfPresentation, wiring: wpfWiring, structure: wpfStructure },
+    { target: "react", testimony: reactTestimony, presentation: reactPresentation, wiring: reactWiring, structure: reactStructure },
+    { target: "html", testimony: htmlTestimony, presentation: htmlPresentation, wiring: htmlWiring, structure: htmlStructure }
+  ];
   const assurance = await new ConsumerAssuranceService(REPO_ROOT).proveCrossApplyUiParity(WORKSPACE_ROOT, {
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation, wpfWiring, reactWiring, wpfStructure, reactStructure
+    identity, objectModel, vectors, coverage, claimants
   });
   assert.equal(assurance.scenarioId, "prove-cross-apply-ui-parity");
   assert.equal(assurance.closure.obligationDisposition.kind, "SATISFIED");
   assert.equal(assurance.closure.evidence.crossApplyDisposition, "CROSS_APPLY_UI_CONFORMANT");
   assert.equal(assurance.closure.evidence.experienceParity, "PASS");
+  assert.equal(assurance.closure.evidence.proofCellCount, 44);
 
   const divergent = structuredClone(reactTestimony);
   const observed = divergent.vectorResults.flatMap((vector) => vector.steps)
     .find((step) => step.observations.accessibility.length > 0);
   observed.observations.accessibility[0].value = "different-accessibility-intent";
   const evidence = new UiParityEvaluator().evaluate({
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony: divergent, wpfPresentation, reactPresentation, wpfWiring, reactWiring, wpfStructure, reactStructure
+    identity, objectModel, vectors, coverage, claimants: claimants.map((claimant) => claimant.target === "react" ? { ...claimant, testimony: divergent } : claimant)
   });
   assert.equal(evidence.gates.ACCESSIBILITY_PARITY.disposition, "FAIL");
   assert.equal(evidence.gates.STATE_PARITY.disposition, "PASS");
@@ -177,7 +193,7 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
   const presentationDivergence = structuredClone(reactPresentation);
   presentationDivergence.observations.find((observation) => observation.dimension === "action-emphasis").declaredIntent = "quiet";
   const presentationEvidence = new UiParityEvaluator().evaluate({
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation: presentationDivergence, wpfWiring, reactWiring, wpfStructure, reactStructure
+    identity, objectModel, vectors, coverage, claimants: claimants.map((claimant) => claimant.target === "react" ? { ...claimant, presentation: presentationDivergence } : claimant)
   });
   assert.equal(presentationEvidence.gates.ACTION_EMPHASIS_PARITY.disposition, "FAIL");
   assert.equal(presentationEvidence.gates.STATE_PARITY.disposition, "PASS");
@@ -186,10 +202,9 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
   const structuralDivergence = structuredClone(reactStructure);
   structuralDivergence.concepts.find((concept) => concept.conceptId === "UiAction").members = ["actionId"];
   const structuralEvidence = new UiParityEvaluator().evaluate({
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation, wpfWiring, reactWiring,
-    wpfStructure, reactStructure: structuralDivergence
+    identity, objectModel, vectors, coverage, claimants: claimants.map((claimant) => claimant.target === "react" ? { ...claimant, structure: structuralDivergence } : claimant)
   });
-  assert.equal(structuralEvidence.gates.SEMANTIC_STRUCTURE_REACT.disposition, "FAIL");
+  assert.equal(structuralEvidence.targetGates.react.SEMANTIC_STRUCTURE.disposition, "FAIL");
   assert.equal(structuralEvidence.gates.STRUCTURAL_PARITY.disposition, "FAIL");
   assert.equal(structuralEvidence.gates.STATE_PARITY.disposition, "PASS");
   assert.equal(structuralEvidence.experienceParity, "FAIL");
@@ -200,19 +215,17 @@ test("cross-apply UI parity closes through Consumer Assurance and isolates dimen
     member: "render", disposition: "RUNTIME_LEAK"
   });
   const boundaryEvidence = new UiParityEvaluator().evaluate({
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation, wpfWiring, reactWiring,
-    wpfStructure, reactStructure: boundaryLeak
+    identity, objectModel, vectors, coverage, claimants: claimants.map((claimant) => claimant.target === "react" ? { ...claimant, structure: boundaryLeak } : claimant)
   });
-  assert.equal(boundaryEvidence.gates.RAW_AUTHORITY_BOUNDARY_REACT.disposition, "FAIL");
-  assert.equal(boundaryEvidence.gates.SEMANTIC_STRUCTURE_REACT.disposition, "PASS");
+  assert.equal(boundaryEvidence.targetGates.react.RAW_AUTHORITY_BOUNDARY.disposition, "FAIL");
+  assert.equal(boundaryEvidence.targetGates.react.SEMANTIC_STRUCTURE.disposition, "PASS");
 
   const inventedSemantics = structuredClone(reactStructure);
   inventedSemantics.targetOwnedSemanticConcepts.push("ReactComponentState");
   const ownershipEvidence = new UiParityEvaluator().evaluate({
-    identity, objectModel, vectors, coverage, wpfTestimony, reactTestimony, wpfPresentation, reactPresentation, wpfWiring, reactWiring,
-    wpfStructure, reactStructure: inventedSemantics
+    identity, objectModel, vectors, coverage, claimants: claimants.map((claimant) => claimant.target === "react" ? { ...claimant, structure: inventedSemantics } : claimant)
   });
-  assert.equal(ownershipEvidence.gates.TARGET_SEMANTIC_OWNERSHIP_REACT.disposition, "FAIL");
+  assert.equal(ownershipEvidence.targetGates.react.TARGET_SEMANTIC_OWNERSHIP.disposition, "FAIL");
   assert.equal(ownershipEvidence.gates.STRUCTURAL_PARITY.disposition, "PASS");
 });
 
