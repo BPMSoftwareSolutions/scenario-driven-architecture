@@ -7,7 +7,6 @@ import {
 import { NodeScenarioKernelRunner } from "../../adapters/node-scenario-kernel/node-scenario-kernel-runner.js";
 import { InMemoryExecutionObserver } from "../../adapters/telemetry/in-memory-execution-observer.js";
 import { ConstructDeterministicRealizationPlanObligation } from "../../capabilities/realization-planning/construct-deterministic-realization-plan/obligation.js";
-import { ConstructDeterministicRealizationPlanProvider } from "../../capabilities/realization-planning/construct-deterministic-realization-plan/provider.js";
 import {
   isConstructDeterministicRealizationPlanInput,
   isRealizationPlanCompilationEvidence,
@@ -16,6 +15,7 @@ import {
 } from "../../capabilities/realization-planning/construct-deterministic-realization-plan/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
+import { createReferenceRealizationPlanProvider } from "./reference-providers.js";
 
 export interface RealizationPlanningRun {
   readonly closure: ScenarioClosure<RealizationPlanCompilationEvidence>;
@@ -56,7 +56,7 @@ export async function runRealizationPlanning(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: options.input,
-    provider: new ConstructDeterministicRealizationPlanProvider(),
+    provider: createReferenceRealizationPlanProvider(),
     obligation: new ConstructDeterministicRealizationPlanObligation(),
     executionId: options.executionId ?? `realization-plan-${options.input.request.planId}`
   });

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-projection-plan.schema.json",
+  "title": "Target-specific realization projection plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projectionType",
+    "projectionId",
+    "targetId",
+    "environmentProfileId",
+    "environmentProfileDigest",
+    "projectorId",
+    "projectorDigest",
+    "actions",
+    "projectionDigest"
+  ],
+  "properties": {
+    "projectionType": { "const": "sda-realization-projection-plan.v1" },
+    "projectionId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "environmentProfileId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "environmentProfileDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "projectorId": { "const": "typescript-digest-realization-projector.v1" },
+    "projectorDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actionType",
+          "actionId",
+          "scenarioId",
+          "responsibilityId",
+          "providerId",
+          "implementationDigest",
+          "inputDigests",
+          "artifact"
+        ],
+        "properties": {
+          "actionType": { "const": "PROJECT_PROVIDER_ARTIFACT" },
+          "actionId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "scenarioId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "responsibilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "providerId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "implementationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+          "inputDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+          "artifact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["artifactId", "mediaType", "expectedDigest"],
+            "properties": {
+              "artifactId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+              "mediaType": { "const": "application/vnd.scenario-driven.realization-provider+json" },
+              "expectedDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+            }
+          }
+        }
+      }
+    },
+    "projectionDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  }
+}

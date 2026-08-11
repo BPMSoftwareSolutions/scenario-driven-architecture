@@ -16,11 +16,13 @@
 
 Phase 0 is complete: the reference gate is green, the workspace-conformance classifier is corrected, and the six boundary decisions above are accepted.
 
-The first two Phase 1 increments are executable through the [realization-planning tooling capability](../capabilities/sda-tooling/realization-planning/capability.json). They admit closed contracts for intent authority, capability registration, realization policy, environment profile, provider-catalog snapshot, selector-backed plan request, plan, target resolution, selector evidence, and planning evidence. The compiler produces an RFC 8785-canonical, SHA-256-addressed per-target plan from pinned inputs or stable blocking findings; it does not mutate a target.
+The first three Phase 1 increments are executable through the [realization-planning tooling capability](../capabilities/sda-tooling/realization-planning/capability.json). They admit closed contracts for intent authority, capability registration, realization policy, environment profile, provider-catalog snapshot, selector-backed plan request, plan, target resolution, policy decision, projection manifest, causal lineage, stage evidence, derived availability, proof, selector evidence, and planning/lifecycle evidence. The compiler produces an RFC 8785-canonical, SHA-256-addressed per-target plan from pinned inputs or stable blocking findings; it does not mutate a target.
 
 Immutable registry ports and defensive in-memory conformance adapters now resolve admitted aliases to exact digests and report stale selectors without fallback. The [generic capability realization fixture](../examples/generic-capability/realization/fixture.json) pins its registration, `ON_DEMAND` policy, simulation profile, graph, provider catalog, planning snapshot, and source-authority digests.
 
-Still pending in Phase 1 are production registry adapters, policy-decision and projector ports, and causal-lineage/availability/stage/proof contracts. HTTP resources, OpenAPI projection, target agents, apply/prove/evict lifecycles, and rehydration remain in later phases as planned below.
+The planner now invokes explicit policy-decision and projector ports. The bounded reference policy adapter permits only the approved `ON_DEMAND`/scale-to-zero/evict/automatic-rehydration slice; unsupported modes produce governed denials. The digest projector emits target-specific expected-artifact actions without materializing files, and the compiler rejects unbound port output. The [lifecycle fixture](../examples/generic-capability/realization/lifecycle-fixture.json) makes the causal-lineage, ordered-stage-evidence, immutable-proof, and post-eviction cold-availability laws executable through the same tooling capability.
+
+Still pending in Phase 1 are production registry, policy-decision, and projector adapters. HTTP resources, OpenAPI projection, target agents, actual projection materialization, apply/prove/evict lifecycles, availability repositories, and rehydration remain in later phases as planned below.
 
 ## Decision requested
 

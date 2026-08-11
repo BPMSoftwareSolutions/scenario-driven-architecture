@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/capability-availability.schema.json",
+  "title": "Derived capability availability",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "availabilityType",
+    "availabilityId",
+    "capabilityRegistration",
+    "target",
+    "realizationPolicy",
+    "computedAt",
+    "eligible",
+    "reasonCodes",
+    "state",
+    "activeTargetRealizationIds",
+    "latestProof",
+    "derivationInputDigests",
+    "availabilityDigest"
+  ],
+  "properties": {
+    "availabilityType": { "const": "sda-capability-availability.v1" },
+    "availabilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "capabilityRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["registrationId", "registrationDigest", "state"],
+      "properties": {
+        "registrationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "registrationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+        "state": { "enum": ["REGISTERED", "DEPRECATED", "REVOKED"] }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targetId", "environmentProfileId", "environmentProfileDigest"],
+      "properties": {
+        "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "environmentProfileId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "environmentProfileDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "realizationPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policyId", "policyDigest"],
+      "properties": {
+        "policyId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "policyDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "computedAt": { "$ref": "realization-contract-primitives.schema.json#/$defs/timestamp" },
+    "eligible": { "type": "boolean" },
+    "reasonCodes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$" }
+    },
+    "state": { "enum": ["COLD", "APPLYING", "ACTIVE", "PROVED", "DEGRADED", "UNAVAILABLE", "REVOKED"] },
+    "activeTargetRealizationIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" }
+    },
+    "latestProof": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["proofId", "proofDigest", "disposition"],
+          "properties": {
+            "proofId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+            "proofDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+            "disposition": { "enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE"] }
+          }
+        }
+      ]
+    },
+    "derivationInputDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+    "availabilityDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "COLD" } }, "required": ["state"] },
+      "then": {
+        "properties": {
+          "capabilityRegistration": { "properties": { "state": { "const": "REGISTERED" } } },
+          "eligible": { "const": true },
+          "activeTargetRealizationIds": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "state": { "const": "REVOKED" } }, "required": ["state"] },
+      "then": {
+        "properties": {
+          "capabilityRegistration": { "properties": { "state": { "const": "REVOKED" } } },
+          "eligible": { "const": false },
+          "activeTargetRealizationIds": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "state": { "enum": ["APPLYING", "ACTIVE", "PROVED", "DEGRADED"] } }, "required": ["state"] },
+      "then": { "properties": { "activeTargetRealizationIds": { "minItems": 1 } } }
+    }
+  ]
+}

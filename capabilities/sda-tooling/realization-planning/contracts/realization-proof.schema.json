@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-proof.schema.json",
+  "title": "Immutable realization proof",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proofType",
+    "proofId",
+    "realizationId",
+    "planId",
+    "planDigest",
+    "scope",
+    "computedAt",
+    "targetProofs",
+    "crossTargetEquivalence",
+    "evaluators",
+    "stageEvidenceDigests",
+    "aggregateDisposition",
+    "proofDigest"
+  ],
+  "properties": {
+    "proofType": { "const": "sda-realization-proof.v1" },
+    "proofId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "realizationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "planId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "planDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "scope": { "enum": ["TARGET", "AGGREGATE"] },
+    "computedAt": { "$ref": "realization-contract-primitives.schema.json#/$defs/timestamp" },
+    "targetProofs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/targetProof" }
+    },
+    "crossTargetEquivalence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disposition", "evidenceDigests"],
+      "properties": {
+        "disposition": { "enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE", "NOT_APPLICABLE"] },
+        "evidenceDigests": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+        }
+      }
+    },
+    "evaluators": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evaluatorId", "implementationDigest", "policyDigest"],
+        "properties": {
+          "evaluatorId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "implementationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+          "policyDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+        }
+      }
+    },
+    "stageEvidenceDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+    "aggregateDisposition": { "$ref": "#/$defs/proofDisposition" },
+    "proofDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  },
+  "$defs": {
+    "proofDisposition": {
+      "enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE"]
+    },
+    "dispositionEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["semanticId", "disposition", "evidenceDigests"],
+      "properties": {
+        "semanticId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "disposition": { "$ref": "#/$defs/proofDisposition" },
+        "evidenceDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" }
+      }
+    },
+    "targetProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "targetId",
+        "targetRealizationId",
+        "environmentProfileDigest",
+        "targetAgent",
+        "policyDecisionDigest",
+        "lineageDigest",
+        "lineageDisposition",
+        "realizedArtifactDigests",
+        "providerTestimonyDigests",
+        "canonicalCorpus",
+        "obligations",
+        "experiences",
+        "admittedVarianceFindingCodes",
+        "disposition"
+      ],
+      "properties": {
+        "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "targetRealizationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "environmentProfileDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+        "targetAgent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["agentId", "identityDigest"],
+          "properties": {
+            "agentId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+            "identityDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+          }
+        },
+        "policyDecisionDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+        "lineageDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+        "lineageDisposition": { "enum": ["COMPLETE", "INCOMPLETE"] },
+        "realizedArtifactDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+        "providerTestimonyDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+        "canonicalCorpus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["corpusId", "corpusDigest", "executionEvidenceDigests"],
+          "properties": {
+            "corpusId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+            "corpusDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+            "executionEvidenceDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" }
+          }
+        },
+        "obligations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/dispositionEvidence" }
+        },
+        "experiences": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/dispositionEvidence" }
+        },
+        "admittedVarianceFindingCodes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$" }
+        },
+        "disposition": { "$ref": "#/$defs/proofDisposition" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "disposition": { "const": "SATISFIED" } }, "required": ["disposition"] },
+          "then": { "properties": { "lineageDisposition": { "const": "COMPLETE" } } }
+        }
+      ]
+    }
+  }
+}

@@ -1,5 +1,11 @@
 import type { ResponsibilityProvider } from "../../../ports/capability-ports.js";
 import { sha256Digest } from "../../../enterprise/control-plane/canonical-json.js";
+import type {
+  RealizationPolicyDecisionPort
+} from "../../../ports/realization-planning/realization-policy-decision.js";
+import type {
+  RealizationProjectorPort
+} from "../../../ports/realization-planning/realization-projector.js";
 import {
   digestWithoutField,
   digestCapabilityGraph,
@@ -11,6 +17,8 @@ import {
   type RealizationPlanCompilationEvidence,
   type RealizationPlanFinding,
   type RealizationPlanProviderBinding,
+  type RealizationPolicyDecision,
+  type RealizationProjectionPlan,
   type RealizationTargetResolution
 } from "./model.js";
 
@@ -22,6 +30,18 @@ function compareText(left: string, right: string): number {
 
 function sorted(values: readonly string[]): readonly string[] {
   return [...values].sort(compareText);
+}
+
+function hasExactMembers(value: object, expected: readonly string[]): boolean {
+  const actual = Object.keys(value).sort(compareText);
+  const normalizedExpected = [...expected].sort(compareText);
+  return actual.length === normalizedExpected.length &&
+    actual.every((member, index) => member === normalizedExpected[index]);
+}
+
+function isSortedUnique(values: readonly string[]): boolean {
+  const normalized = [...new Set(values)].sort(compareText);
+  return normalized.length === values.length && values.every((value, index) => value === normalized[index]);
 }
 
 function includesEvery(available: readonly string[], required: readonly string[]): boolean {
@@ -189,15 +209,151 @@ function validateAuthorityRelationships(input: ConstructDeterministicRealization
   return findings;
 }
 
-function resolveTargets(
+function policyDecisionIsValid(
   input: ConstructDeterministicRealizationPlanInput,
-  findings: RealizationPlanFinding[]
-): readonly RealizationTargetResolution[] {
+  targetId: string,
+  profile: EnvironmentProfile,
+  candidate: unknown
+): candidate is RealizationPolicyDecision {
+  if (!candidate || typeof candidate !== "object") return false;
+  const decision = candidate as Partial<RealizationPolicyDecision>;
+  if (!Array.isArray(decision.reasonCodes) || typeof decision.decisionDigest !== "string") return false;
+  const validReasonCodes = new Set([
+    "ACTIVATION_MODE_UNSUPPORTED",
+    "IDLE_DISPOSITION_UNSUPPORTED",
+    "MINIMUM_WARM_CAPACITY_UNSUPPORTED",
+    "PLACEMENT_MODE_UNSUPPORTED",
+    "REHYDRATION_MODE_UNSUPPORTED"
+  ]);
+  return hasExactMembers(decision, [
+    "decisionType",
+    "decisionId",
+    "targetId",
+    "registrationDigest",
+    "realizationPolicyId",
+    "realizationPolicyDigest",
+    "environmentProfileId",
+    "environmentProfileDigest",
+    "policySnapshotDigest",
+    "disposition",
+    "activationMode",
+    "placementMode",
+    "idleDisposition",
+    "reasonCodes",
+    "evaluatorId",
+    "decisionDigest"
+  ]) &&
+    decision.decisionType === "sda-realization-policy-decision.v1" &&
+    decision.decisionId === `${input.request.planId}-${targetId}-policy-decision` &&
+    decision.evaluatorId === "typescript-on-demand-realization-policy-decision.v1" &&
+    (decision.disposition === "PERMITTED" || decision.disposition === "DENIED") &&
+    isSortedUnique(decision.reasonCodes) && decision.reasonCodes.every((reason) => validReasonCodes.has(reason)) &&
+    decision.decisionDigest === digestWithoutField(decision, "decisionDigest") &&
+    decision.targetId === targetId &&
+    decision.registrationDigest === input.capabilityRegistration.registrationDigest &&
+    decision.realizationPolicyId === input.realizationPolicy.policyId &&
+    decision.realizationPolicyDigest === input.realizationPolicy.policyDigest &&
+    decision.environmentProfileId === profile.profileId &&
+    decision.environmentProfileDigest === profile.profileDigest &&
+    decision.policySnapshotDigest === input.policySnapshotDigest &&
+    decision.activationMode === input.realizationPolicy.activation.mode &&
+    decision.placementMode === input.realizationPolicy.placement.mode &&
+    decision.idleDisposition === input.realizationPolicy.retention.idleDisposition &&
+    DIGEST_PATTERN.test(decision.decisionDigest) &&
+    (decision.disposition === "PERMITTED" ? decision.reasonCodes.length === 0 : decision.reasonCodes.length > 0);
+}
+
+function projectionIsValid(
+  input: ConstructDeterministicRealizationPlanInput,
+  targetId: string,
+  profile: EnvironmentProfile,
+  policyDecision: RealizationPolicyDecision,
+  bindings: readonly RealizationPlanProviderBinding[],
+  candidate: unknown
+): candidate is RealizationProjectionPlan {
+  if (!candidate || typeof candidate !== "object") return false;
+  const projection = candidate as Partial<RealizationProjectionPlan>;
+  if (!Array.isArray(projection.actions) || typeof projection.projectionDigest !== "string") return false;
+  if (!hasExactMembers(projection, [
+    "projectionType",
+    "projectionId",
+    "targetId",
+    "environmentProfileId",
+    "environmentProfileDigest",
+    "projectorId",
+    "projectorDigest",
+    "actions",
+    "projectionDigest"
+  ]) ||
+      projection.projectionType !== "sda-realization-projection-plan.v1" ||
+      projection.projectionId !== `${input.request.planId}-${targetId}-projection` ||
+      projection.projectorId !== "typescript-digest-realization-projector.v1" ||
+      projection.projectionDigest !== digestWithoutField(projection, "projectionDigest") ||
+      projection.targetId !== targetId ||
+      projection.environmentProfileId !== profile.profileId ||
+      projection.environmentProfileDigest !== profile.profileDigest ||
+      projection.projectorDigest !== input.projectorDigest ||
+      !DIGEST_PATTERN.test(projection.projectionDigest) ||
+      projection.actions.length !== bindings.length) return false;
+
+  const bindingByResponsibility = new Map(bindings.map((binding) => [binding.responsibilityId, binding]));
+  const seenResponsibilities = new Set<string>();
+  const requiredSharedDigests = [
+    input.capabilityRegistration.releases.find((release) => release.releaseId === input.request.releaseId)?.bundleDigest,
+    input.interfaceAuthorityDigest,
+    ...input.contractDigests,
+    profile.profileDigest,
+    policyDecision.decisionDigest
+  ].filter((digest): digest is string => typeof digest === "string");
+  const actionOrder = projection.actions.map((action) =>
+    `${action?.scenarioId ?? ""}\u0000${action?.responsibilityId ?? ""}\u0000${action?.providerId ?? ""}`);
+  if (!isSortedUnique(actionOrder)) return false;
+  for (const action of projection.actions) {
+    if (!action || typeof action !== "object" || !Array.isArray(action.inputDigests) ||
+        !action.artifact || typeof action.artifact !== "object") return false;
+    const binding = bindingByResponsibility.get(action.responsibilityId);
+    if (!hasExactMembers(action, [
+      "actionType",
+      "actionId",
+      "scenarioId",
+      "responsibilityId",
+      "providerId",
+      "implementationDigest",
+      "inputDigests",
+      "artifact"
+    ]) ||
+        !hasExactMembers(action.artifact, ["artifactId", "mediaType", "expectedDigest"]) ||
+        !binding || seenResponsibilities.has(action.responsibilityId) ||
+        action.actionType !== "PROJECT_PROVIDER_ARTIFACT" ||
+        action.actionId !== `${targetId}-${action.responsibilityId}-projection` ||
+        action.scenarioId !== binding.scenarioId ||
+        action.providerId !== binding.providerId ||
+        action.implementationDigest !== binding.implementationDigest ||
+        action.artifact.artifactId !== `${targetId}-${action.responsibilityId}-artifact` ||
+        action.artifact.mediaType !== "application/vnd.scenario-driven.realization-provider+json" ||
+        !DIGEST_PATTERN.test(action.artifact.expectedDigest) ||
+        !isSortedUnique(action.inputDigests) ||
+        !action.inputDigests.includes(binding.implementationDigest) ||
+        !includesEvery(action.inputDigests, requiredSharedDigests) ||
+        !action.inputDigests.every((digest: unknown) => typeof digest === "string" && DIGEST_PATTERN.test(digest))) return false;
+    seenResponsibilities.add(action.responsibilityId);
+  }
+  return true;
+}
+
+async function resolveTargets(
+  input: ConstructDeterministicRealizationPlanInput,
+  findings: RealizationPlanFinding[],
+  policyDecisionPort: RealizationPolicyDecisionPort,
+  projectorPort: RealizationProjectorPort,
+  hasGlobalFindings: boolean
+): Promise<readonly RealizationTargetResolution[]> {
   const profileById = new Map(input.environmentProfiles.map((profile) => [profile.profileId, profile]));
   const seenTargets = new Set<string>();
   const resolutions: RealizationTargetResolution[] = [];
 
   for (const target of [...input.request.targets].sort((left, right) => compareText(left.targetId, right.targetId))) {
+    const targetFindingStart = findings.length;
     if (seenTargets.has(target.targetId)) {
       findings.push({ code: "DUPLICATE_TARGET", targetId: target.targetId, detail: `target '${target.targetId}' occurs more than once` });
       continue;
@@ -268,12 +424,97 @@ function resolveTargets(
       });
     }
 
+    if (hasGlobalFindings || findings.length > targetFindingStart) continue;
+
+    let policyDecision: RealizationPolicyDecision;
+    try {
+      policyDecision = await policyDecisionPort.decide({
+        planId: input.request.planId,
+        targetId: target.targetId,
+        capabilityRegistration: input.capabilityRegistration,
+        realizationPolicy: input.realizationPolicy,
+        environmentProfile: profile,
+        policySnapshotDigest: input.policySnapshotDigest
+      });
+    } catch {
+      findings.push({
+        code: "POLICY_DECISION_FAILED",
+        targetId: target.targetId,
+        detail: `policy decision port failed for target '${target.targetId}'`
+      });
+      continue;
+    }
+    let policyDecisionValid = false;
+    try {
+      policyDecisionValid = policyDecisionIsValid(input, target.targetId, profile, policyDecision);
+    } catch {
+      policyDecisionValid = false;
+    }
+    if (!policyDecisionValid) {
+      findings.push({
+        code: "POLICY_DECISION_INVALID",
+        targetId: target.targetId,
+        detail: `policy decision for target '${target.targetId}' is not bound to the pinned planning authority`
+      });
+      continue;
+    }
+    if (policyDecision.disposition === "DENIED") {
+      findings.push({
+        code: "POLICY_DECISION_DENIED",
+        targetId: target.targetId,
+        detail: `policy denied target '${target.targetId}': ${policyDecision.reasonCodes.join(", ")}`
+      });
+      continue;
+    }
+
+    const release = input.capabilityRegistration.releases.find((candidate) => candidate.releaseId === input.request.releaseId);
+    if (!release) continue;
+    let projection: RealizationProjectionPlan;
+    try {
+      projection = await projectorPort.planProjection({
+        planId: input.request.planId,
+        targetId: target.targetId,
+        capabilityId: input.capabilityRegistration.capabilityId,
+        capabilityBundleDigest: release.bundleDigest,
+        interfaceAuthorityDigest: input.interfaceAuthorityDigest,
+        contractDigests: sorted(input.contractDigests),
+        environmentProfileId: profile.profileId,
+        environmentProfileDigest: profile.profileDigest,
+        policyDecisionDigest: policyDecision.decisionDigest,
+        projectorDigest: input.projectorDigest,
+        providerBindings: bindings
+      });
+    } catch {
+      findings.push({
+        code: "PROJECTOR_FAILED",
+        targetId: target.targetId,
+        detail: `projector port failed for target '${target.targetId}'`
+      });
+      continue;
+    }
+    let projectionValid = false;
+    try {
+      projectionValid = projectionIsValid(input, target.targetId, profile, policyDecision, bindings, projection);
+    } catch {
+      projectionValid = false;
+    }
+    if (!projectionValid) {
+      findings.push({
+        code: "PROJECTOR_OUTPUT_INVALID",
+        targetId: target.targetId,
+        detail: `projection plan for target '${target.targetId}' is not bound to the selected providers and pinned authority`
+      });
+      continue;
+    }
+
     resolutions.push({
       targetResolutionType: "sda-realization-target-resolution.v1",
       targetId: target.targetId,
       environmentProfileId: profile.profileId,
       environmentProfileDigest: profile.profileDigest,
-      providerBindings: bindings.sort(bindingSort)
+      providerBindings: bindings.sort(bindingSort),
+      policyDecision,
+      projection
     });
   }
 
@@ -286,12 +527,23 @@ export class ConstructDeterministicRealizationPlanProvider implements Responsibi
 > {
   readonly responsibilityId = "resolve-admitted-authority-into-target-plans";
 
+  constructor(
+    private readonly policyDecisionPort: RealizationPolicyDecisionPort,
+    private readonly projectorPort: RealizationProjectorPort
+  ) {}
+
   async execute(input: ConstructDeterministicRealizationPlanInput): Promise<RealizationPlanCompilationEvidence> {
     const findings = [
       ...validateIntegrity(input),
       ...validateAuthorityRelationships(input)
     ];
-    const targetResolutions = resolveTargets(input, findings);
+    const targetResolutions = await resolveTargets(
+      input,
+      findings,
+      this.policyDecisionPort,
+      this.projectorPort,
+      findings.length > 0
+    );
 
     if (findings.length > 0) {
       return {

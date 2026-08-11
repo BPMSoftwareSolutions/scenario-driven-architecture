@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-lifecycle-fixture.v1.schema.json",
+  "title": "Realization lifecycle contract fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixtureType", "lineage", "stages", "proof", "availability"],
+  "properties": {
+    "fixtureType": { "const": "sda-realization-lifecycle-fixture.v1" },
+    "lineage": { "$ref": "causal-realization-lineage.schema.json" },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "realization-stage-evidence.schema.json" }
+    },
+    "proof": { "$ref": "realization-proof.schema.json" },
+    "availability": { "$ref": "capability-availability.schema.json" }
+  }
+}

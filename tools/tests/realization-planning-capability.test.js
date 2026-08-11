@@ -15,14 +15,17 @@ function importDist(...segments) {
 }
 
 async function modules() {
-  const [model, provider, obligation, canonical, run] = await Promise.all([
+  const [model, provider, obligation, canonical, run, policyDecision, projector, referenceProviders] = await Promise.all([
     importDist("capabilities", "realization-planning", "construct-deterministic-realization-plan", "model.js"),
     importDist("capabilities", "realization-planning", "construct-deterministic-realization-plan", "provider.js"),
     importDist("capabilities", "realization-planning", "construct-deterministic-realization-plan", "obligation.js"),
     importDist("enterprise", "control-plane", "canonical-json.js"),
-    importDist("interfaces", "realization-planning", "run.js")
+    importDist("interfaces", "realization-planning", "run.js"),
+    importDist("adapters", "realization-planning", "on-demand-realization-policy-decision.js"),
+    importDist("adapters", "realization-planning", "digest-realization-projector.js"),
+    importDist("interfaces", "realization-planning", "reference-providers.js")
   ]);
-  return { ...model, ...provider, ...obligation, ...canonical, ...run };
+  return { ...model, ...provider, ...obligation, ...canonical, ...run, ...policyDecision, ...projector, ...referenceProviders };
 }
 
 async function validInput() {
@@ -174,6 +177,9 @@ test("admitted authority compiles into a schema-valid content-addressed plan", a
     evidence.plan.targetResolutions[0].providerBindings.map((binding) => binding.responsibilityId),
     ["classify-admitted-document", "explain-classification-result"]
   );
+  assert.equal(evidence.plan.targetResolutions.every((target) => target.policyDecision.disposition === "PERMITTED"), true);
+  assert.equal(evidence.plan.targetResolutions.every((target) =>
+    target.projection.actions.length === target.providerBindings.length), true);
 
   const admission = new AjvSchemaAdmission(CONTRACTS_ROOT);
   assert.deepEqual(admission.unresolvedSchemaFiles(), []);
@@ -185,7 +191,7 @@ test("admitted authority compiles into a schema-valid content-addressed plan", a
 });
 
 test("permuting set-like request and graph inputs produces byte-identical plans", async () => {
-  const { ConstructDeterministicRealizationPlanProvider, canonicalizeJson } = await modules();
+  const { createReferenceRealizationPlanProvider, canonicalizeJson } = await modules();
   const input = await validInput();
   const permuted = clone(input);
   permuted.request.targets.reverse();
@@ -193,7 +199,7 @@ test("permuting set-like request and graph inputs produces byte-identical plans"
   permuted.contractDigests.reverse();
   for (const entry of permuted.capabilityGraph) entry.requiredMechanics.reverse();
 
-  const provider = new ConstructDeterministicRealizationPlanProvider();
+  const provider = createReferenceRealizationPlanProvider();
   const first = await provider.execute(input);
   const second = await provider.execute(permuted);
   assert.equal(first.disposition, "PLANNED");
@@ -202,10 +208,10 @@ test("permuting set-like request and graph inputs produces byte-identical plans"
   assert.equal(canonicalizeJson(first.plan), canonicalizeJson(second.plan));
 });
 
-test("changing pinned policy, profile, or provider authority changes the plan digest", async () => {
-  const { ConstructDeterministicRealizationPlanProvider, digestWithoutField, sha256Digest } = await modules();
+test("changing any pinned policy, profile, provider, or projector authority changes the plan digest", async () => {
+  const { createReferenceRealizationPlanProvider, digestWithoutField, sha256Digest } = await modules();
   const base = await validInput();
-  const provider = new ConstructDeterministicRealizationPlanProvider();
+  const provider = createReferenceRealizationPlanProvider();
   const baseline = await provider.execute(base);
   assert.equal(baseline.disposition, "PLANNED");
 
@@ -221,10 +227,18 @@ test("changing pinned policy, profile, or provider authority changes the plan di
   providerChanged.providerCatalog.providers[0].implementationDigest = sha256Digest({ label: "classification-provider-v2" });
   providerChanged.providerCatalog.catalogDigest = digestWithoutField(providerChanged.providerCatalog, "catalogDigest");
 
+  const policySnapshotChanged = clone(base);
+  policySnapshotChanged.policySnapshotDigest = sha256Digest({ label: "policy-snapshot-v2" });
+
+  const projectorChanged = clone(base);
+  projectorChanged.projectorDigest = sha256Digest({ label: "projector-v2" });
+
   const changed = await Promise.all([
     provider.execute(policyChanged),
     provider.execute(profileChanged),
-    provider.execute(providerChanged)
+    provider.execute(providerChanged),
+    provider.execute(policySnapshotChanged),
+    provider.execute(projectorChanged)
   ]);
   for (const evidence of changed) {
     assert.equal(evidence.disposition, "PLANNED");
@@ -232,10 +246,72 @@ test("changing pinned policy, profile, or provider authority changes the plan di
   }
 });
 
-test("revoked registration and mismatched intent block with stable governed findings", async () => {
+test("the bounded policy port denies unsupported activation without invoking projection", async () => {
+  const { createReferenceRealizationPlanProvider, digestWithoutField } = await modules();
+  const input = await validInput();
+  input.realizationPolicy.activation.mode = "ALWAYS_WARM";
+  input.realizationPolicy.policyDigest = digestWithoutField(input.realizationPolicy, "policyDigest");
+  const evidence = await createReferenceRealizationPlanProvider().execute(input);
+  assert.equal(evidence.disposition, "BLOCKED");
+  assert.deepEqual(
+    evidence.findings.map((finding) => [finding.code, finding.targetId]),
+    [
+      ["POLICY_DECISION_DENIED", "simulation-east"],
+      ["POLICY_DECISION_DENIED", "simulation-west"]
+    ]
+  );
+});
+
+test("unbound policy and projector port output blocks instead of entering the plan", async () => {
   const {
     ConstructDeterministicRealizationPlanProvider,
+    DigestRealizationProjector,
+    OnDemandRealizationPolicyDecision,
+    digestWithoutField,
+    sha256Digest
+  } = await modules();
+  const input = await validInput();
+  const policy = new OnDemandRealizationPolicyDecision();
+  const projector = new DigestRealizationProjector();
+  const invalidPolicy = {
+    decide: async (request) => {
+      const candidate = {
+        ...await policy.decide(request),
+        environmentProfileDigest: sha256Digest({ label: "different-profile" })
+      };
+      candidate.decisionDigest = digestWithoutField(candidate, "decisionDigest");
+      return candidate;
+    }
+  };
+  const invalidPolicyEvidence = await new ConstructDeterministicRealizationPlanProvider(invalidPolicy, projector).execute(input);
+  assert.equal(invalidPolicyEvidence.disposition, "BLOCKED");
+  assert.deepEqual(
+    invalidPolicyEvidence.findings.map((finding) => finding.code),
+    ["POLICY_DECISION_INVALID", "POLICY_DECISION_INVALID"]
+  );
+
+  const invalidProjector = {
+    planProjection: async (request) => {
+      const candidate = {
+        ...await projector.planProjection(request),
+        projectorDigest: sha256Digest({ label: "different-projector" })
+      };
+      candidate.projectionDigest = digestWithoutField(candidate, "projectionDigest");
+      return candidate;
+    }
+  };
+  const invalidProjectionEvidence = await new ConstructDeterministicRealizationPlanProvider(policy, invalidProjector).execute(input);
+  assert.equal(invalidProjectionEvidence.disposition, "BLOCKED");
+  assert.deepEqual(
+    invalidProjectionEvidence.findings.map((finding) => finding.code),
+    ["PROJECTOR_OUTPUT_INVALID", "PROJECTOR_OUTPUT_INVALID"]
+  );
+});
+
+test("revoked registration and mismatched intent block with stable governed findings", async () => {
+  const {
     ConstructDeterministicRealizationPlanObligation,
+    createReferenceRealizationPlanProvider,
     digestWithoutField
   } = await modules();
   const input = await validInput();
@@ -243,7 +319,7 @@ test("revoked registration and mismatched intent block with stable governed find
   input.capabilityRegistration.state = "REVOKED";
   input.capabilityRegistration.registrationDigest = digestWithoutField(input.capabilityRegistration, "registrationDigest");
 
-  const evidence = await new ConstructDeterministicRealizationPlanProvider().execute(input);
+  const evidence = await createReferenceRealizationPlanProvider().execute(input);
   assert.equal(evidence.disposition, "BLOCKED");
   assert.deepEqual(evidence.findings.map((finding) => finding.code), ["INTENT_MISMATCH", "REGISTRATION_NOT_ELIGIBLE"]);
   assert.equal("plan" in evidence, false);
@@ -251,8 +327,8 @@ test("revoked registration and mismatched intent block with stable governed find
 });
 
 test("missing and ambiguous provider resolution never silently falls back", async () => {
-  const { ConstructDeterministicRealizationPlanProvider, digestWithoutField } = await modules();
-  const provider = new ConstructDeterministicRealizationPlanProvider();
+  const { createReferenceRealizationPlanProvider, digestWithoutField } = await modules();
+  const provider = createReferenceRealizationPlanProvider();
   const base = await validInput();
 
   const missing = clone(base);
@@ -280,8 +356,8 @@ test("missing and ambiguous provider resolution never silently falls back", asyn
 });
 
 test("graph tampering and duplicate authority identities block before a plan is emitted", async () => {
-  const { ConstructDeterministicRealizationPlanProvider } = await modules();
-  const provider = new ConstructDeterministicRealizationPlanProvider();
+  const { createReferenceRealizationPlanProvider } = await modules();
+  const provider = createReferenceRealizationPlanProvider();
   const graphTampered = await validInput();
   graphTampered.capabilityGraph[1].requiredMechanics.push("in-memory-execution");
   const graphEvidence = await provider.execute(graphTampered);

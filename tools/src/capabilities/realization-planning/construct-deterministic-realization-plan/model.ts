@@ -136,12 +136,67 @@ export interface RealizationPlanProviderBinding {
   readonly implementationDigest: string;
 }
 
+export type RealizationPolicyDecisionReasonCode =
+  | "ACTIVATION_MODE_UNSUPPORTED"
+  | "IDLE_DISPOSITION_UNSUPPORTED"
+  | "MINIMUM_WARM_CAPACITY_UNSUPPORTED"
+  | "PLACEMENT_MODE_UNSUPPORTED"
+  | "REHYDRATION_MODE_UNSUPPORTED";
+
+export interface RealizationPolicyDecision {
+  readonly decisionType: "sda-realization-policy-decision.v1";
+  readonly decisionId: string;
+  readonly targetId: string;
+  readonly registrationDigest: string;
+  readonly realizationPolicyId: string;
+  readonly realizationPolicyDigest: string;
+  readonly environmentProfileId: string;
+  readonly environmentProfileDigest: string;
+  readonly policySnapshotDigest: string;
+  readonly disposition: "PERMITTED" | "DENIED";
+  readonly activationMode: RealizationPolicy["activation"]["mode"];
+  readonly placementMode: RealizationPolicy["placement"]["mode"];
+  readonly idleDisposition: RealizationPolicy["retention"]["idleDisposition"];
+  readonly reasonCodes: readonly RealizationPolicyDecisionReasonCode[];
+  readonly evaluatorId: "typescript-on-demand-realization-policy-decision.v1";
+  readonly decisionDigest: string;
+}
+
+export interface RealizationProjectionAction {
+  readonly actionType: "PROJECT_PROVIDER_ARTIFACT";
+  readonly actionId: string;
+  readonly scenarioId: string;
+  readonly responsibilityId: string;
+  readonly providerId: string;
+  readonly implementationDigest: string;
+  readonly inputDigests: readonly string[];
+  readonly artifact: {
+    readonly artifactId: string;
+    readonly mediaType: "application/vnd.scenario-driven.realization-provider+json";
+    readonly expectedDigest: string;
+  };
+}
+
+export interface RealizationProjectionPlan {
+  readonly projectionType: "sda-realization-projection-plan.v1";
+  readonly projectionId: string;
+  readonly targetId: string;
+  readonly environmentProfileId: string;
+  readonly environmentProfileDigest: string;
+  readonly projectorId: "typescript-digest-realization-projector.v1";
+  readonly projectorDigest: string;
+  readonly actions: readonly RealizationProjectionAction[];
+  readonly projectionDigest: string;
+}
+
 export interface RealizationTargetResolution {
   readonly targetResolutionType: "sda-realization-target-resolution.v1";
   readonly targetId: string;
   readonly environmentProfileId: string;
   readonly environmentProfileDigest: string;
   readonly providerBindings: readonly RealizationPlanProviderBinding[];
+  readonly policyDecision: RealizationPolicyDecision;
+  readonly projection: RealizationProjectionPlan;
 }
 
 export interface RealizationPlan {
@@ -198,7 +253,12 @@ export type RealizationPlanFindingCode =
   | "INTENT_MISMATCH"
   | "POLICY_MISMATCH"
   | "POLICY_NOT_PERMITTED"
+  | "POLICY_DECISION_DENIED"
+  | "POLICY_DECISION_FAILED"
+  | "POLICY_DECISION_INVALID"
   | "PROFILE_MECHANIC_UNSUPPORTED"
+  | "PROJECTOR_FAILED"
+  | "PROJECTOR_OUTPUT_INVALID"
   | "PROVIDER_AMBIGUOUS"
   | "PROVIDER_NOT_FOUND"
   | "CAPABILITY_GRAPH_SELECTOR_NOT_FOUND"

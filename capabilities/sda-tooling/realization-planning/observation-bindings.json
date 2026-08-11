@@ -12,6 +12,12 @@
       "evaluatorId": "typescript-registered-realization-plan-obligation-evaluator.v1",
       "evidenceContractId": "registry-backed-realization-plan-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/realization-planning/resolve-registered-realization-plan/obligation.js"
+    },
+    {
+      "conditionId": "lineage-stage-proof-and-availability-contracts-are-content-addressed-and-coherent",
+      "evaluatorId": "typescript-realization-lifecycle-contract-obligation-evaluator.v1",
+      "evidenceContractId": "realization-lifecycle-contract-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/realization-planning/verify-realization-lifecycle-contracts/obligation.js"
     }
   ]
 }

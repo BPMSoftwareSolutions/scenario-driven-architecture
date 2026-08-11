@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-stage-evidence.schema.json",
+  "title": "Ordered realization stage evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "stageEvidenceType",
+    "stageEvidenceId",
+    "realizationId",
+    "targetRealizationId",
+    "targetId",
+    "stage",
+    "sequence",
+    "attempt",
+    "startedAt",
+    "completedAt",
+    "disposition",
+    "inputDigests",
+    "outputDigests",
+    "findingCodes",
+    "testimony",
+    "evaluator",
+    "previousStageEvidenceDigest",
+    "evidenceDigest"
+  ],
+  "properties": {
+    "stageEvidenceType": { "const": "sda-realization-stage-evidence.v1" },
+    "stageEvidenceId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "realizationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "targetRealizationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "stage": { "enum": ["ADMISSION", "RESOLUTION", "PROJECTION", "DISPATCH", "APPLY", "OBSERVATION", "PROOF", "EVICTION"] },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "startedAt": { "$ref": "realization-contract-primitives.schema.json#/$defs/timestamp" },
+    "completedAt": { "$ref": "realization-contract-primitives.schema.json#/$defs/timestamp" },
+    "disposition": { "enum": ["SUCCEEDED", "BLOCKED", "FAILED", "NOT_OBSERVABLE", "SKIPPED"] },
+    "inputDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+    "outputDigests": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+    },
+    "findingCodes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$" }
+    },
+    "testimony": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["testimonyId", "testimonyDigest", "classification"],
+        "properties": {
+          "testimonyId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "testimonyDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+          "classification": { "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"] }
+        }
+      }
+    },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evaluatorId", "implementationDigest"],
+      "properties": {
+        "evaluatorId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+        "implementationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "previousStageEvidenceDigest": {
+      "oneOf": [
+        { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+        { "type": "null" }
+      ]
+    },
+    "evidenceDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "disposition": { "const": "SUCCEEDED" } }, "required": ["disposition"] },
+      "then": {
+        "properties": {
+          "findingCodes": { "maxItems": 0 },
+          "outputDigests": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "disposition": { "enum": ["BLOCKED", "FAILED", "NOT_OBSERVABLE"] } }, "required": ["disposition"] },
+      "then": { "properties": { "findingCodes": { "minItems": 1 } } }
+    }
+  ]
+}

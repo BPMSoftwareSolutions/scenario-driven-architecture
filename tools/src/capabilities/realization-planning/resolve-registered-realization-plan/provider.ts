@@ -115,7 +115,7 @@ export class ResolveRegisteredRealizationPlanProvider implements ResponsibilityP
 
   constructor(
     private readonly registries: RealizationPlanningRegistries,
-    private readonly compiler = new ConstructDeterministicRealizationPlanProvider()
+    private readonly compiler: ConstructDeterministicRealizationPlanProvider
   ) {}
 
   async execute(request: RegistryBackedRealizationPlanRequest): Promise<RegistryBackedRealizationPlanEvidence> {

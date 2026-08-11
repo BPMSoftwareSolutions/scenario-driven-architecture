@@ -17,14 +17,15 @@ function importDist(...segments) {
 }
 
 async function modules() {
-  const [adapter, compilerModel, run, provider, canonical] = await Promise.all([
+  const [adapter, compilerModel, run, provider, canonical, referenceProviders] = await Promise.all([
     importDist("adapters", "realization-planning", "in-memory-immutable-authority-registry.js"),
     importDist("capabilities", "realization-planning", "construct-deterministic-realization-plan", "model.js"),
     importDist("interfaces", "realization-planning", "run-registered.js"),
     importDist("capabilities", "realization-planning", "resolve-registered-realization-plan", "provider.js"),
-    importDist("enterprise", "control-plane", "canonical-json.js")
+    importDist("enterprise", "control-plane", "canonical-json.js"),
+    importDist("interfaces", "realization-planning", "reference-providers.js")
   ]);
-  return { ...adapter, ...compilerModel, ...run, ...provider, ...canonical };
+  return { ...adapter, ...compilerModel, ...run, ...provider, ...canonical, ...referenceProviders };
 }
 
 function readJson(filePath) {
@@ -146,6 +147,14 @@ test("friendly registry selectors close through the scenario host into one deter
   assert.equal(run.closure.evidence.plan.capabilityRelease.capabilityId, "capability-a");
   assert.equal(run.closure.evidence.plan.providerCatalogId, "generic-simulation-catalog");
   assert.deepEqual(run.closure.evidence.plan.targetResolutions.map((target) => target.targetId), ["simulation-east"]);
+  const target = run.closure.evidence.plan.targetResolutions[0];
+  assert.equal(target.policyDecision.disposition, "PERMITTED");
+  assert.equal(target.projection.actions.length, target.providerBindings.length);
+
+  const lifecycle = readJson(path.join(FIXTURE_ROOT, "lifecycle-fixture.json"));
+  assert.equal(lifecycle.lineage.planDigest, run.closure.evidence.plan.planDigest);
+  assert.equal(lifecycle.lineage.policyDecisionDigest, target.policyDecision.decisionDigest);
+  assert.equal(lifecycle.stages[0].inputDigests.includes(target.projection.projectionDigest), true);
 
   const admission = new AjvSchemaAdmission(CONTRACTS_ROOT);
   const result = admission.validate(run.closure.evidence, "registry-backed-realization-plan-evidence.schema.json");
@@ -153,7 +162,7 @@ test("friendly registry selectors close through the scenario host into one deter
 });
 
 test("alias and exact-digest requests compile to the same content-addressed plan", async () => {
-  const { ResolveRegisteredRealizationPlanProvider, canonicalizeJson } = await modules();
+  const { createReferenceRegisteredRealizationPlanProvider, canonicalizeJson } = await modules();
   const value = fixture();
   const registries = await registriesFromFixture(value);
   const exact = structuredClone(value.request);
@@ -164,7 +173,7 @@ test("alias and exact-digest requests compile to the same content-addressed plan
   exact.targets[0].environmentProfile.selector = value.environmentProfiles[0].profileDigest;
   exact.planningSnapshot.selector = value.planningSnapshot.snapshotDigest;
 
-  const provider = new ResolveRegisteredRealizationPlanProvider(registries);
+  const provider = createReferenceRegisteredRealizationPlanProvider(registries);
   const byAlias = await provider.execute(value.request);
   const byDigest = await provider.execute(exact);
   assert.equal(byAlias.disposition, "PLANNED");
@@ -175,14 +184,14 @@ test("alias and exact-digest requests compile to the same content-addressed plan
 });
 
 test("multiple targets may share one profile revision without duplicating authority", async () => {
-  const { ResolveRegisteredRealizationPlanProvider } = await modules();
+  const { createReferenceRegisteredRealizationPlanProvider } = await modules();
   const value = fixture();
   const request = structuredClone(value.request);
   request.targets.push({
     targetId: "simulation-west",
     environmentProfile: structuredClone(request.targets[0].environmentProfile)
   });
-  const evidence = await new ResolveRegisteredRealizationPlanProvider(await registriesFromFixture(value)).execute(request);
+  const evidence = await createReferenceRegisteredRealizationPlanProvider(await registriesFromFixture(value)).execute(request);
   assert.equal(evidence.disposition, "PLANNED");
   assert.deepEqual(evidence.plan.targetResolutions.map((target) => target.targetId), ["simulation-east", "simulation-west"]);
   assert.equal(evidence.resolutionDecisions.filter((decision) => decision.authorityKind === "ENVIRONMENT_PROFILE").length, 2);
@@ -191,7 +200,7 @@ test("multiple targets may share one profile revision without duplicating author
 test("one plan cannot select two revisions under the same environment-profile identity", async () => {
   const {
     InMemoryImmutableAuthorityRegistry,
-    ResolveRegisteredRealizationPlanProvider,
+    createReferenceRegisteredRealizationPlanProvider,
     digestWithoutField
   } = await modules();
   const value = fixture();
@@ -228,7 +237,7 @@ test("one plan cannot select two revisions under the same environment-profile id
     }
   });
 
-  const evidence = await new ResolveRegisteredRealizationPlanProvider(registries).execute(request);
+  const evidence = await createReferenceRegisteredRealizationPlanProvider(registries).execute(request);
   assert.equal(evidence.disposition, "BLOCKED");
   assert.deepEqual(evidence.findings.map((finding) => finding.code), ["ENVIRONMENT_PROFILE_SELECTOR_CONFLICT"]);
   assert.equal("plan" in evidence, false);
@@ -255,9 +264,9 @@ test("registry values are defensive immutable copies and ambiguous aliases are r
 });
 
 test("stale and missing selectors produce stable governed findings without a plan", async () => {
-  const { ResolveRegisteredRealizationPlanProvider } = await modules();
+  const { createReferenceRegisteredRealizationPlanProvider } = await modules();
   const value = fixture();
-  const provider = new ResolveRegisteredRealizationPlanProvider(await registriesFromFixture(value));
+  const provider = createReferenceRegisteredRealizationPlanProvider(await registriesFromFixture(value));
 
   const stale = structuredClone(value.request);
   stale.intent.expectedDigest = `sha256:${"0".repeat(64)}`;

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-policy-decision.schema.json",
+  "title": "Pinned realization policy decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "decisionType",
+    "decisionId",
+    "targetId",
+    "registrationDigest",
+    "realizationPolicyId",
+    "realizationPolicyDigest",
+    "environmentProfileId",
+    "environmentProfileDigest",
+    "policySnapshotDigest",
+    "disposition",
+    "activationMode",
+    "placementMode",
+    "idleDisposition",
+    "reasonCodes",
+    "evaluatorId",
+    "decisionDigest"
+  ],
+  "properties": {
+    "decisionType": { "const": "sda-realization-policy-decision.v1" },
+    "decisionId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "registrationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "realizationPolicyId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "realizationPolicyDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "environmentProfileId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "environmentProfileDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "policySnapshotDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "disposition": { "enum": ["PERMITTED", "DENIED"] },
+    "activationMode": { "enum": ["ALWAYS_WARM", "ON_DEMAND", "EVENT_DRIVEN", "SCHEDULED"] },
+    "placementMode": { "enum": ["PROFILE_RESOLVED", "REMOTE_ONLY"] },
+    "idleDisposition": { "enum": ["RETAIN", "EVICT", "HIBERNATE"] },
+    "reasonCodes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "ACTIVATION_MODE_UNSUPPORTED",
+          "IDLE_DISPOSITION_UNSUPPORTED",
+          "MINIMUM_WARM_CAPACITY_UNSUPPORTED",
+          "PLACEMENT_MODE_UNSUPPORTED",
+          "REHYDRATION_MODE_UNSUPPORTED"
+        ]
+      }
+    },
+    "evaluatorId": { "const": "typescript-on-demand-realization-policy-decision.v1" },
+    "decisionDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "disposition": { "const": "PERMITTED" } }, "required": ["disposition"] },
+      "then": { "properties": { "reasonCodes": { "maxItems": 0 } } }
+    },
+    {
+      "if": { "properties": { "disposition": { "const": "DENIED" } }, "required": ["disposition"] },
+      "then": { "properties": { "reasonCodes": { "minItems": 1 } } }
+    }
+  ]
+}

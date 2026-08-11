@@ -77,7 +77,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["targetResolutionType", "targetId", "environmentProfileId", "environmentProfileDigest", "providerBindings"],
+        "required": [
+          "targetResolutionType",
+          "targetId",
+          "environmentProfileId",
+          "environmentProfileDigest",
+          "providerBindings",
+          "policyDecision",
+          "projection"
+        ],
         "properties": {
           "targetResolutionType": { "const": "sda-realization-target-resolution.v1" },
           "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
@@ -110,7 +118,9 @@
                 "implementationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
               }
             }
-          }
+          },
+          "policyDecision": { "$ref": "realization-policy-decision.schema.json" },
+          "projection": { "$ref": "realization-projection-plan.schema.json" }
         }
       }
     },

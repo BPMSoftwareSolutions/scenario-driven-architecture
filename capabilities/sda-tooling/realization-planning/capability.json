@@ -91,6 +91,48 @@
           "promise": "the operator may use admitted selectors without losing exact digest lineage"
         }
       }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "verify-realization-lifecycle-contracts",
+      "name": "Verify realization lifecycle contracts",
+      "input": {
+        "inputId": "content-addressed-realization-lifecycle-artifacts",
+        "contract": {
+          "contractId": "realization-lifecycle-fixture.v1"
+        }
+      },
+      "event": {
+        "eventId": "realization-lifecycle-contract-verification-requested",
+        "responsibility": {
+          "responsibilityId": "verify-content-addressed-realization-lifecycle-contracts",
+          "statement": "verify causal lineage, ordered stage evidence, immutable proof, and independently derived availability"
+        },
+        "executionAuthorityId": "realization-lifecycle-contract-verification.v1"
+      },
+      "outcome": {
+        "outcomeId": "realization-lifecycle-contract-coherence-known",
+        "obligation": {
+          "obligationId": "lifecycle-artifacts-preserve-causal-and-independent-lifetimes",
+          "statement": "lifecycle artifacts preserve workload-to-intent causality and keep registration, realization, proof, and availability lifetimes distinct",
+          "observableConditions": [
+            {
+              "conditionId": "lineage-stage-proof-and-availability-contracts-are-content-addressed-and-coherent",
+              "statement": "every lifecycle artifact verifies by digest, links to its predecessors, and preserves proof history after eviction"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "realization-lifecycle-contract-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "why-running-and-cold-availability-are-reviewable",
+          "actor": "realization operator",
+          "promise": "the operator can review why a workload existed and see that eviction retained capability availability and historical proof"
+        }
+      }
     }
   ]
 }

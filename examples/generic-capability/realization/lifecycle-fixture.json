@@ -1,0 +1,308 @@
+{
+  "fixtureType": "sda-realization-lifecycle-fixture.v1",
+  "lineage": {
+    "lineageType": "sda-causal-realization-lineage.v1",
+    "lineageId": "generic-simulation-lineage-one",
+    "physicalWorkload": {
+      "workloadId": "generic-simulation-workload-one",
+      "workloadDigest": "sha256:6f696c5a9c912e371ecd9fe286474d099d05afb05ff7da1b1c225d54a198ce40"
+    },
+    "targetRealizationId": "generic-realization-one-simulation-east",
+    "realizationId": "generic-realization-one",
+    "planId": "generic-plan-one",
+    "planDigest": "sha256:362cb15e0f3d8543c53d2cbb4cadd6d709499316227a2d6dadbb0c95a2ad470d",
+    "realizationPolicyId": "generic-simulation-on-demand",
+    "realizationPolicyDigest": "sha256:1cc3f4afbdc4fd7f9b9b569ad3222dd1e48938dfc56d7707d521a2968e98fd87",
+    "providerBinding": {
+      "providerId": "generic-simulation-provider-a",
+      "implementationDigest": "sha256:9c781ca988176d06dbaf69e362263124ae926914bb779736445289a1d6f3239a",
+      "responsibilityId": "perform-scenario-a"
+    },
+    "scenarioId": "scenario-a",
+    "capabilityRegistration": {
+      "registrationId": "generic-capability-registration",
+      "registrationDigest": "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15",
+      "capabilityId": "capability-a",
+      "releaseId": "generic-capability-v1",
+      "bundleDigest": "sha256:1a227f90adee36aaa775c732131a246586943cd20e4fdfad650d32b4289eb276"
+    },
+    "intent": {
+      "intentId": "generic-capability-intent",
+      "authorityDigest": "sha256:f66a5df8f298a5b3ced018699590d56d5a2fa3fc087b6f3b954e0b84a8020958"
+    },
+    "activationCause": {
+      "causeType": "APPLY_REQUEST",
+      "causeId": "generic-apply-request-one",
+      "occurredAt": "2026-08-11T14:00:00Z",
+      "actorId": "realization-operator"
+    },
+    "target": {
+      "targetId": "simulation-east",
+      "environmentProfileId": "deterministic-simulation",
+      "environmentProfileDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb"
+    },
+    "policyDecisionId": "generic-plan-one-simulation-east-policy-decision",
+    "policyDecisionDigest": "sha256:039d459c6155d7d3f844b344621d6bff4332c7731e077c11075be3030c2dba90",
+    "startedAt": "2026-08-11T14:00:01Z",
+    "lease": {
+      "leaseId": "generic-simulation-lease-one",
+      "fencingToken": "00000001",
+      "expiresAt": "2026-08-11T14:35:00Z"
+    },
+    "warmRetentionUntil": "2026-08-11T14:30:01Z",
+    "lineageDigest": "sha256:f9d65ba00b0e698f494e010c9ff0634b1f10ba1d0c5684dedc516c0b1ba1f0ce"
+  },
+  "stages": [
+    {
+      "stageEvidenceType": "sda-realization-stage-evidence.v1",
+      "stageEvidenceId": "generic-apply-stage-one",
+      "realizationId": "generic-realization-one",
+      "targetRealizationId": "generic-realization-one-simulation-east",
+      "targetId": "simulation-east",
+      "stage": "APPLY",
+      "sequence": 4,
+      "attempt": 1,
+      "startedAt": "2026-08-11T14:00:00Z",
+      "completedAt": "2026-08-11T14:00:02Z",
+      "disposition": "SUCCEEDED",
+      "inputDigests": [
+        "sha256:362cb15e0f3d8543c53d2cbb4cadd6d709499316227a2d6dadbb0c95a2ad470d",
+        "sha256:8fc9b181da832d20c8ebd7bd27ac109e24d11424f53196743cd72c7972c462d7"
+      ],
+      "outputDigests": [
+        "sha256:6f696c5a9c912e371ecd9fe286474d099d05afb05ff7da1b1c225d54a198ce40"
+      ],
+      "findingCodes": [],
+      "testimony": [
+        {
+          "testimonyId": "generic-apply-testimony-one",
+          "testimonyDigest": "sha256:2531b82bf7fa043a3f076c82e05fce1d4e2d525794f9b1a7bc755430308e5988",
+          "classification": "INTERNAL"
+        }
+      ],
+      "evaluator": {
+        "evaluatorId": "simulation-stage-evaluator",
+        "implementationDigest": "sha256:ddab634fcfc80ce267be3e2c25810dc933deacdfdda539e4c9eb2591a4fd4b25"
+      },
+      "previousStageEvidenceDigest": null,
+      "evidenceDigest": "sha256:7f962094b4793c47069104773ab22eaefd517aa618dfc6ae0727c9d4633c3b9e"
+    },
+    {
+      "stageEvidenceType": "sda-realization-stage-evidence.v1",
+      "stageEvidenceId": "generic-observation-stage-one",
+      "realizationId": "generic-realization-one",
+      "targetRealizationId": "generic-realization-one-simulation-east",
+      "targetId": "simulation-east",
+      "stage": "OBSERVATION",
+      "sequence": 5,
+      "attempt": 1,
+      "startedAt": "2026-08-11T14:01:00Z",
+      "completedAt": "2026-08-11T14:01:03Z",
+      "disposition": "SUCCEEDED",
+      "inputDigests": [
+        "sha256:2531b82bf7fa043a3f076c82e05fce1d4e2d525794f9b1a7bc755430308e5988"
+      ],
+      "outputDigests": [
+        "sha256:8db3c62e8805312e0e0d3d8b0f2c43a2eddf6ba5d0b49de50b24d280397fd73a",
+        "sha256:fbfbb3cfe284bc5ed7829debc82f3574d03885a15b778ee8e9f67e9d8077278b"
+      ],
+      "findingCodes": [],
+      "testimony": [
+        {
+          "testimonyId": "generic-observation-testimony-one",
+          "testimonyDigest": "sha256:46e36e87b6a63c5bba5ca8db0d478f22d18c682968b0fb798a91170b1c231b18",
+          "classification": "INTERNAL"
+        }
+      ],
+      "evaluator": {
+        "evaluatorId": "simulation-stage-evaluator",
+        "implementationDigest": "sha256:ddab634fcfc80ce267be3e2c25810dc933deacdfdda539e4c9eb2591a4fd4b25"
+      },
+      "previousStageEvidenceDigest": "sha256:7f962094b4793c47069104773ab22eaefd517aa618dfc6ae0727c9d4633c3b9e",
+      "evidenceDigest": "sha256:bba04810d1bee0daef3b55941ee3226c221b7f32641c0e24bfe4c5f8d9abe064"
+    },
+    {
+      "stageEvidenceType": "sda-realization-stage-evidence.v1",
+      "stageEvidenceId": "generic-proof-stage-one",
+      "realizationId": "generic-realization-one",
+      "targetRealizationId": "generic-realization-one-simulation-east",
+      "targetId": "simulation-east",
+      "stage": "PROOF",
+      "sequence": 6,
+      "attempt": 1,
+      "startedAt": "2026-08-11T14:01:04Z",
+      "completedAt": "2026-08-11T14:02:00Z",
+      "disposition": "SUCCEEDED",
+      "inputDigests": [
+        "sha256:8db3c62e8805312e0e0d3d8b0f2c43a2eddf6ba5d0b49de50b24d280397fd73a",
+        "sha256:f9d65ba00b0e698f494e010c9ff0634b1f10ba1d0c5684dedc516c0b1ba1f0ce",
+        "sha256:fbfbb3cfe284bc5ed7829debc82f3574d03885a15b778ee8e9f67e9d8077278b"
+      ],
+      "outputDigests": [
+        "sha256:1de39f546b175cdeab2a0b522b5a43e771261aaab2f0513121ec1f97a1c8f2a4"
+      ],
+      "findingCodes": [],
+      "testimony": [
+        {
+          "testimonyId": "generic-proof-testimony-one",
+          "testimonyDigest": "sha256:f4820b2004ce1a89393f605e896b5205c21758b82ec3e3025d573898e0a88030",
+          "classification": "INTERNAL"
+        }
+      ],
+      "evaluator": {
+        "evaluatorId": "generic-experience-proof-evaluator",
+        "implementationDigest": "sha256:532bd91aa0eb0aee1825b439ca9890cecb1900c66eb008927b238a861f1a4f4f"
+      },
+      "previousStageEvidenceDigest": "sha256:bba04810d1bee0daef3b55941ee3226c221b7f32641c0e24bfe4c5f8d9abe064",
+      "evidenceDigest": "sha256:36438c0f30503c83ed5f00cc722971d67b39a4033c52efde2ac7dfa8e3767d39"
+    },
+    {
+      "stageEvidenceType": "sda-realization-stage-evidence.v1",
+      "stageEvidenceId": "generic-eviction-stage-one",
+      "realizationId": "generic-realization-one",
+      "targetRealizationId": "generic-realization-one-simulation-east",
+      "targetId": "simulation-east",
+      "stage": "EVICTION",
+      "sequence": 7,
+      "attempt": 1,
+      "startedAt": "2026-08-11T14:31:00Z",
+      "completedAt": "2026-08-11T14:31:02Z",
+      "disposition": "SUCCEEDED",
+      "inputDigests": [
+        "sha256:6f696c5a9c912e371ecd9fe286474d099d05afb05ff7da1b1c225d54a198ce40"
+      ],
+      "outputDigests": [
+        "sha256:9db5be0d163f998c510f7c0e43008db5abf20d46ea88c265a310240dd161a49b"
+      ],
+      "findingCodes": [],
+      "testimony": [
+        {
+          "testimonyId": "generic-eviction-testimony-one",
+          "testimonyDigest": "sha256:9db5be0d163f998c510f7c0e43008db5abf20d46ea88c265a310240dd161a49b",
+          "classification": "INTERNAL"
+        }
+      ],
+      "evaluator": {
+        "evaluatorId": "simulation-stage-evaluator",
+        "implementationDigest": "sha256:ddab634fcfc80ce267be3e2c25810dc933deacdfdda539e4c9eb2591a4fd4b25"
+      },
+      "previousStageEvidenceDigest": "sha256:36438c0f30503c83ed5f00cc722971d67b39a4033c52efde2ac7dfa8e3767d39",
+      "evidenceDigest": "sha256:acaf3bfd9edd0653f6457c85d5908382e57176042b4062e3ddb7790111f9c3d0"
+    }
+  ],
+  "proof": {
+    "proofType": "sda-realization-proof.v1",
+    "proofId": "generic-realization-proof-one",
+    "realizationId": "generic-realization-one",
+    "planId": "generic-plan-one",
+    "planDigest": "sha256:362cb15e0f3d8543c53d2cbb4cadd6d709499316227a2d6dadbb0c95a2ad470d",
+    "scope": "AGGREGATE",
+    "computedAt": "2026-08-11T14:02:00Z",
+    "targetProofs": [
+      {
+        "targetId": "simulation-east",
+        "targetRealizationId": "generic-realization-one-simulation-east",
+        "environmentProfileDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb",
+        "targetAgent": {
+          "agentId": "simulation-target-agent",
+          "identityDigest": "sha256:a3179f9f6379dde9b49f7b3283653e9650c7bb994799962b684c491d7c5ddafc"
+        },
+        "policyDecisionDigest": "sha256:039d459c6155d7d3f844b344621d6bff4332c7731e077c11075be3030c2dba90",
+        "lineageDigest": "sha256:f9d65ba00b0e698f494e010c9ff0634b1f10ba1d0c5684dedc516c0b1ba1f0ce",
+        "lineageDisposition": "COMPLETE",
+        "realizedArtifactDigests": [
+          "sha256:7ac99807e5ba2df7422a0bf6f6d899575a3df3be5fb871f8f79d59f01fef4d2c",
+          "sha256:bda81a16a5201ea7d02f1ba3cfa977ff993bc845bb9a2f75bbad16beec958c27"
+        ],
+        "providerTestimonyDigests": [
+          "sha256:2531b82bf7fa043a3f076c82e05fce1d4e2d525794f9b1a7bc755430308e5988",
+          "sha256:46e36e87b6a63c5bba5ca8db0d478f22d18c682968b0fb798a91170b1c231b18"
+        ],
+        "canonicalCorpus": {
+          "corpusId": "generic-capability-fixtures",
+          "corpusDigest": "sha256:c7c0876c39c5fd9b9a00b9b4624b819ee51dde27e606828afd62188f3653894c",
+          "executionEvidenceDigests": [
+            "sha256:8db3c62e8805312e0e0d3d8b0f2c43a2eddf6ba5d0b49de50b24d280397fd73a",
+            "sha256:fbfbb3cfe284bc5ed7829debc82f3574d03885a15b778ee8e9f67e9d8077278b"
+          ]
+        },
+        "obligations": [
+          {
+            "semanticId": "outcome-a-is-produced",
+            "disposition": "SATISFIED",
+            "evidenceDigests": ["sha256:8db3c62e8805312e0e0d3d8b0f2c43a2eddf6ba5d0b49de50b24d280397fd73a"]
+          },
+          {
+            "semanticId": "outcome-b-is-produced",
+            "disposition": "SATISFIED",
+            "evidenceDigests": ["sha256:fbfbb3cfe284bc5ed7829debc82f3574d03885a15b778ee8e9f67e9d8077278b"]
+          }
+        ],
+        "experiences": [
+          {
+            "semanticId": "generic-outcome-available",
+            "disposition": "SATISFIED",
+            "evidenceDigests": [
+              "sha256:8db3c62e8805312e0e0d3d8b0f2c43a2eddf6ba5d0b49de50b24d280397fd73a",
+              "sha256:fbfbb3cfe284bc5ed7829debc82f3574d03885a15b778ee8e9f67e9d8077278b"
+            ]
+          }
+        ],
+        "admittedVarianceFindingCodes": [],
+        "disposition": "SATISFIED"
+      }
+    ],
+    "crossTargetEquivalence": {
+      "disposition": "NOT_APPLICABLE",
+      "evidenceDigests": []
+    },
+    "evaluators": [
+      {
+        "evaluatorId": "generic-experience-proof-evaluator",
+        "implementationDigest": "sha256:532bd91aa0eb0aee1825b439ca9890cecb1900c66eb008927b238a861f1a4f4f",
+        "policyDigest": "sha256:9f77108aeb646047a6f495b8b3afff2c1ac79580c3a6bca8cafa25a9138465d5"
+      }
+    ],
+    "stageEvidenceDigests": [
+      "sha256:7f962094b4793c47069104773ab22eaefd517aa618dfc6ae0727c9d4633c3b9e",
+      "sha256:bba04810d1bee0daef3b55941ee3226c221b7f32641c0e24bfe4c5f8d9abe064",
+      "sha256:36438c0f30503c83ed5f00cc722971d67b39a4033c52efde2ac7dfa8e3767d39"
+    ],
+    "aggregateDisposition": "SATISFIED",
+    "proofDigest": "sha256:a2737044525167b50fac65bd284f53cb9ed9e4c434ef7bb58339d2adddd85006"
+  },
+  "availability": {
+    "availabilityType": "sda-capability-availability.v1",
+    "availabilityId": "generic-capability-simulation-east-availability",
+    "capabilityRegistration": {
+      "registrationId": "generic-capability-registration",
+      "registrationDigest": "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15",
+      "state": "REGISTERED"
+    },
+    "target": {
+      "targetId": "simulation-east",
+      "environmentProfileId": "deterministic-simulation",
+      "environmentProfileDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb"
+    },
+    "realizationPolicy": {
+      "policyId": "generic-simulation-on-demand",
+      "policyDigest": "sha256:1cc3f4afbdc4fd7f9b9b569ad3222dd1e48938dfc56d7707d521a2968e98fd87"
+    },
+    "computedAt": "2026-08-11T14:31:03Z",
+    "eligible": true,
+    "reasonCodes": [],
+    "state": "COLD",
+    "activeTargetRealizationIds": [],
+    "latestProof": {
+      "proofId": "generic-realization-proof-one",
+      "proofDigest": "sha256:a2737044525167b50fac65bd284f53cb9ed9e4c434ef7bb58339d2adddd85006",
+      "disposition": "SATISFIED"
+    },
+    "derivationInputDigests": [
+      "sha256:a2737044525167b50fac65bd284f53cb9ed9e4c434ef7bb58339d2adddd85006",
+      "sha256:acaf3bfd9edd0653f6457c85d5908382e57176042b4062e3ddb7790111f9c3d0",
+      "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15"
+    ],
+    "availabilityDigest": "sha256:311c9789d85e2f3a01c9d69b35e0460e6725cba28b08e6edd69dcb1b9d675e5c"
+  }
+}
