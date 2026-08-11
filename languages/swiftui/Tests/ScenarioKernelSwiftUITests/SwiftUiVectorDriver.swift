@@ -11,6 +11,6 @@ final class SwiftUiVectorDriver {
     let required = authority.interaction.inputs.map { UiRequiredInteraction(semanticKind: "input", refId: $0.inputId) } + authority.interaction.actions.map { UiRequiredInteraction(semanticKind: "action", refId: $0.actionId) }
     var realized: [UiNativeRealization] = []; var missing: [UiRequiredInteraction] = []
     for item in required { let identifier = "\(item.semanticKind):\(item.refId)"; let element = application.descendants(matching: .any)[identifier]; if element.exists { realized.append(UiNativeRealization(semanticKind: item.semanticKind, refId: item.refId, nativeRole: item.semanticKind == "action" ? "button" : "text-entry", nativeLocator: identifier)) } else { missing.append(item) } }
-    return UiWiringEvidence(applicationId: authority.applicationId, embodimentTarget: "swiftui", authorityDigest: authorityDigest, requiredInteractions: required, realizedInteractions: realized, unboundRequiredInteractions: missing, inventedInteractions: [], disposition: missing.isEmpty ? "PASS" : "FAIL")
+    return UiWiringEvidence(wiringConformanceType: "consumer-ui-wiring-conformance.v1", applicationId: authority.applicationId, embodimentTarget: "swiftui", authorityDigest: authorityDigest, requiredInteractions: required, realizedInteractions: realized, unboundRequiredInteractions: missing, inventedInteractions: [], disposition: missing.isEmpty ? "PASS" : "FAIL")
   }
 }

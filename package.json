@@ -37,6 +37,8 @@
     "serve:ui-parity": "npm run build:tools && npm --prefix languages/react install --ignore-scripts --no-audit --no-fund && node artifacts/tools/dist/interfaces/ui-parity/serve-react.js",
     "serve:react-ui": "npm run build:tools && npm --prefix languages/react install --ignore-scripts --no-audit --no-fund && node artifacts/tools/dist/interfaces/ui-parity/serve-react.js",
     "collect:wpf-ui-testimony": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/collect-wpf.js",
+    "evaluate:ui-candidate": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/evaluate-candidate.js",
+    "promote:ui-candidate": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/promote-candidate.js",
     "evaluate:ui-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/ui-parity/evaluate.js"
   },
   "devDependencies": {

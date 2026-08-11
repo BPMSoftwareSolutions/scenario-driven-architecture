@@ -14,16 +14,16 @@ public final class UiEvidenceContracts {
   public record UiObservations(List<UiObservation> information, List<UiObservation> availability,
       List<UiObservation> validation, List<UiObservation> state, List<UiObservation> feedback,
       List<UiObservation> navigation, List<UiObservation> accessibility) {}
-  public record UiTestimony(String applicationId, String embodimentTarget, String authorityDigest,
+  public record UiTestimony(String testimonyType, String applicationId, String embodimentTarget, String authorityDigest,
       String vectorCorpusDigest, String executableOrigin, List<UiVectorResult> vectorResults) {}
   public record UiObservation(String target, JsonNode value) {}
-  public record UiWiringEvidence(String applicationId, String embodimentTarget, String authorityDigest,
+  public record UiWiringEvidence(String wiringConformanceType, String applicationId, String embodimentTarget, String authorityDigest,
       List<UiRequiredInteraction> requiredInteractions, List<UiNativeRealization> realizedInteractions,
       List<UiRequiredInteraction> unboundRequiredInteractions, List<UiNativeRealization> inventedInteractions,
       String disposition) {}
   public record UiRequiredInteraction(String semanticKind, String refId) {}
   public record UiNativeRealization(String semanticKind, String refId, String nativeRole, String nativeLocator) {}
-  public record UiPresentationTestimony(String applicationId, String embodimentTarget, String authorityDigest,
+  public record UiPresentationTestimony(String presentationTestimonyType, String applicationId, String embodimentTarget, String authorityDigest,
       String presentationProfileDigest, List<UiRenderContext> renderContexts,
       List<UiPresentationObservation> observations, String platformNativeDisposition) {}
   public record UiPresentationObservation(String dimension, String target, JsonNode declaredIntent,
@@ -31,7 +31,7 @@ public final class UiEvidenceContracts {
   public record UiRenderContext(String contextId, UiViewport viewport, double scale, String theme,
       boolean reducedMotion, String screenshotDigest) {}
   public record UiViewport(double width, double height) {}
-  public record UiParityEvidence(String applicationId, List<String> targets, String authorityDigest,
+  public record UiParityEvidence(String parityEvidenceType, String applicationId, List<String> targets, String authorityDigest,
       String objectModelDigest, String vectorCorpusDigest, String experienceCoverageDigest,
       String presentationProfileDigest, Map<String, UiParityGate> gates,
       String crossApplyDisposition, String experienceParity) {}

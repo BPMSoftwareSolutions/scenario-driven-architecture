@@ -14,6 +14,6 @@ class ComposeVectorDriver(private val compose: ComposeContentTestRule) {
     val required = application.interaction.inputs.map { UiRequiredInteraction("input", it.inputId) } + application.interaction.actions.map { UiRequiredInteraction("action", it.actionId) }
     val realized = mutableListOf<UiNativeRealization>(); val missing = mutableListOf<UiRequiredInteraction>()
     required.forEach { item -> val tag = "${item.semanticKind}:${item.refId}"; runCatching { compose.onNode(hasTestTag(tag)).assertExists() }.onSuccess { realized += UiNativeRealization(item.semanticKind, item.refId, if (item.semanticKind == "action") "button" else "text-entry", tag) }.onFailure { missing += item } }
-    return UiWiringEvidence(application.applicationId, "android-compose", authorityDigest, required, realized, missing, emptyList(), if (missing.isEmpty()) "PASS" else "FAIL")
+    return UiWiringEvidence("consumer-ui-wiring-conformance.v1", application.applicationId, "android-compose", authorityDigest, required, realized, missing, emptyList(), if (missing.isEmpty()) "PASS" else "FAIL")
   }
 }

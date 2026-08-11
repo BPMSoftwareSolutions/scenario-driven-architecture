@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,24 +90,34 @@ final class UiOperationExecutor {
   void execute(UiOperation operation) {
     if ("cancel".equals(operation.kind())) { state.status = "Cancelled"; state.busy = false; state.changed(); return; }
     if ("load-fixture".equals(operation.kind())) {
-      begin("Loading"); complete(gateway.fixture(operation.fixtureId()), value -> state.inputs.put(operation.targetStateId(), value.path("input").toPrettyString())); return;
+      begin("Loading"); complete(gateway.fixture(operation.fixtureId()),
+          value -> state.inputs.put(operation.targetStateId(), value.path("input").toPrettyString()),
+          ignored -> "Loaded " + operation.fixtureId()); return;
     }
     if ("execute-capability".equals(operation.kind())) {
       String input = state.inputs.getOrDefault(operation.inputStateId(), "");
       UiValidationRule failure = interaction.validation().stream().filter(rule -> rule.stateId().equals(operation.inputStateId()) && !rule.evaluate(input)).findFirst().orElse(null);
       if (failure != null) { state.status = "Failed"; state.error = failure.message(); state.validation.put(failure.validationId(), failure); state.changed(); return; }
-      try { begin("Executing"); complete(gateway.execute(json.readTree(input)), value -> { state.result = value; state.outcome = value.path("outcome"); }); }
+      try { begin("Executing"); complete(gateway.execute(json.readTree(input)), value -> { state.result = value; state.outcome = value.path("outcome"); },
+          value -> value.path("disposition").asText("Completed")); }
       catch (Exception error) { fail(error); } return;
     }
     if ("execute-query".equals(operation.kind())) {
+      if (state.outcome == null || state.outcome.isNull() || state.outcome.isMissingNode()) { state.status = "Failed"; state.error = "A capability outcome is required before a query can execute."; state.changed(); return; }
       Map<String, String> parameters = new LinkedHashMap<>();
       for (UiQueryParameterBinding binding : operation.parameterBindings() == null ? List.<UiQueryParameterBinding>of() : operation.parameterBindings()) parameters.put(binding.parameter(), state.inputs.getOrDefault(binding.stateId(), ""));
-      begin("Querying"); complete(gateway.query(state.outcome, operation.queryId(), parameters), value -> state.queryResult = value); return;
+      begin("Querying"); complete(gateway.query(state.outcome, operation.queryId(), parameters), value -> state.queryResult = value,
+          ignored -> "Query completed"); return;
     }
     throw new IllegalArgumentException("Unsupported operation kind " + operation.kind());
   }
   private void begin(String status) { state.busy = true; state.status = status; state.error = ""; state.validation.clear(); state.changed(); }
-  private void complete(CompletableFuture<JsonNode> request, Consumer<JsonNode> apply) { request.whenComplete((value, error) -> { if (error != null) fail(error); else { apply.accept(value); state.busy = false; state.status = "Completed"; state.changed(); } }); }
+  private void complete(CompletableFuture<JsonNode> request, Consumer<JsonNode> apply, java.util.function.Function<JsonNode, String> terminalStatus) {
+    request.whenComplete((value, error) -> {
+      if (error != null) fail(error);
+      else { apply.accept(value); state.busy = false; state.status = terminalStatus.apply(value); state.changed(); }
+    });
+  }
   private void fail(Throwable error) { state.busy = false; state.status = "Failed"; state.error = error.getMessage(); state.changed(); }
 }
 
@@ -121,5 +132,11 @@ final class UiCollectionProjector {
   final List<UiCollection> definitions; final List<UiStateBinding> stateBindings; final Map<String, List<JsonNode>> collections = new LinkedHashMap<>();
   private final InteractionAuthority interaction; private final UiStateStore state;
   UiCollectionProjector(InteractionAuthority interaction, UiStateStore state) { this.interaction = interaction; this.state = state; this.definitions = interaction.collections(); this.stateBindings = interaction.stateBindings(); }
-  List<JsonNode> project(UiCollection definition) { JsonNode value = state.resolve(interaction.state(definition.stateId())); List<JsonNode> rows = value.isArray() ? value.valueStream().toList() : List.of(); collections.put(definition.collectionId(), rows); return rows; }
+  List<JsonNode> project(UiCollection definition) {
+    JsonNode value = state.resolve(interaction.state(definition.stateId()));
+    List<JsonNode> rows = new ArrayList<>();
+    if (value.isArray()) value.elements().forEachRemaining(rows::add);
+    collections.put(definition.collectionId(), rows);
+    return List.copyOf(rows);
+  }
 }

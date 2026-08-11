@@ -18,6 +18,10 @@ function read(relativePath) {
   return JSON.parse(fs.readFileSync(path.join(WORKSPACE_ROOT, relativePath), "utf8"));
 }
 
+function readFrom(workspaceRoot, relativePath) {
+  return JSON.parse(fs.readFileSync(path.join(workspaceRoot, relativePath), "utf8"));
+}
+
 function observations(step) {
   const value = { information: [], availability: [], validation: [], state: [], feedback: [], navigation: [], accessibility: [] };
   if (step.action === "observe") value[step.dimension].push({ target: step.target, value: `${step.dimension}:${step.target}` });
@@ -128,32 +132,51 @@ function structuralTestimony(target, objectModel) {
   };
 }
 
-test("UI parity projection freezes one authority and emits sterile React and HTML claimants", async () => {
-  await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
-  const result = projectUiParity(WORKSPACE_ROOT);
+test("UI parity projection freezes one authority and emits every admitted and declared claimant", async (t) => {
+  const isolatedWorkspace = fs.mkdtempSync(path.join(path.dirname(WORKSPACE_ROOT), ".generic-ui-parity-foundation-"));
+  t.after(() => fs.rmSync(isolatedWorkspace, { recursive: true, force: true }));
+  fs.cpSync(WORKSPACE_ROOT, isolatedWorkspace, {
+    recursive: true,
+    filter(candidate) {
+      const relative = path.relative(WORKSPACE_ROOT, candidate);
+      const topLevel = relative.split(path.sep)[0];
+      return !relative || !["artifacts", "projected"].includes(topLevel);
+    }
+  });
+  await projectConsumerCapability(isolatedWorkspace, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
+  const result = projectUiParity(isolatedWorkspace);
+  const generatedCache = path.join(isolatedWorkspace, "projected", "android-compose", ".gradle", "checksums.lock");
+  fs.mkdirSync(path.dirname(generatedCache), { recursive: true });
+  fs.writeFileSync(generatedCache, "generated cache", "utf8");
+  await projectConsumerCapability(isolatedWorkspace, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
+  assert.equal(fs.existsSync(generatedCache), false);
   assert.equal(result.executableOrigin, "PROJECTED_ONLY");
-  assert.deepEqual(result.targets, ["wpf", "react", "html"]);
-  assert.deepEqual(result.declaredTargets, ["javafx", "swiftui", "android-compose"]);
+  assert.deepEqual(result.targets, ["wpf", "react", "html", "javafx"]);
+  assert.deepEqual(result.declaredTargets, ["swiftui", "android-compose"]);
   assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "swiftui", "android-compose"]);
   for (const target of ["react", "html"]) {
-    const seam = fs.readFileSync(path.join(WORKSPACE_ROOT, "projected", target, "application.generated.mjs"), "utf8");
-    const conformance = read(`projected/${target}/projection-conformance.json`);
+    const seam = fs.readFileSync(path.join(isolatedWorkspace, "projected", target, "application.generated.mjs"), "utf8");
+    const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
     assert.match(seam, /^\/\/ GENERATED PURE UI PROJECTION SEAM/);
     assert.equal(conformance.disposition, "PURE_PROJECTION_CONFORMS");
     assert.equal(conformance.violations.length, 0);
   }
-  const registry = read("projected/ui-parity/targets.json");
-  assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html"]);
-  for (const target of ["javafx", "swiftui", "android-compose"]) {
-    const conformance = read(`projected/${target}/projection-conformance.json`);
-    const manifest = read(`projected/${target}/projection-manifest.json`);
+  const registry = readFrom(isolatedWorkspace, "projected/ui-parity/targets.json");
+  assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html", "javafx"]);
+  const javaFxManifest = readFrom(isolatedWorkspace, "projected/javafx/projection-manifest.json");
+  assert.equal(javaFxManifest.claimantStatus, "ADMITTED");
+  assert.equal(javaFxManifest.implementationDisposition, "NATIVE_PROOF_ADMITTED");
+  assert.equal(javaFxManifest.nativeTestimonyDisposition, "REQUIRED");
+  for (const target of ["swiftui", "android-compose"]) {
+    const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
+    const manifest = readFrom(isolatedWorkspace, `projected/${target}/projection-manifest.json`);
     assert.equal(conformance.disposition, "PURE_PROJECTION_CONFORMS");
     assert.equal(manifest.claimantStatus, "DECLARED");
     assert.equal(manifest.implementationDisposition, "IMPLEMENTED_AWAITING_NATIVE_PROOF");
     assert.equal(manifest.nativeTestimonyDisposition, "NOT_ADMITTED");
   }
-  const authority = read("ui.authority.json");
-  const identity = read("ui.authority.identity.json");
+  const authority = readFrom(isolatedWorkspace, "ui.authority.json");
+  const identity = readFrom(isolatedWorkspace, "ui.authority.identity.json");
   assert.deepEqual(createUiAuthorityIdentity("ui.authority.json", authority), identity);
 });
 
@@ -265,7 +288,7 @@ test("UI parity canonical artifacts are schema-admitted", () => {
 test("unadmitted native claimant implementations cover all 42 concepts without emitting testimony", () => {
   const objectModel = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"));
   const catalog = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json"), "utf8"));
-  for (const target of ["javafx", "swiftui", "android-compose"]) {
+  for (const target of ["swiftui", "android-compose"]) {
     const capability = catalog.capabilities.find((candidate) => candidate.embodimentTarget === target);
     const admission = admitUiClaimantImplementation(REPO_ROOT, capability.staticConformanceRef, target, objectModel);
     assert.equal(capability.status, "DECLARED");

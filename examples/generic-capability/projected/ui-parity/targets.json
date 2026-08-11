@@ -5,10 +5,10 @@
   "admittedTargets": [
     "wpf",
     "react",
-    "html"
+    "html",
+    "javafx"
   ],
   "declaredTargets": [
-    "javafx",
     "swiftui",
     "android-compose"
   ],
@@ -42,15 +42,9 @@
     {
       "capabilityId": "sda-javafx-ui.v1",
       "target": "javafx",
-      "status": "DECLARED",
-      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
-      "staticImplementation": {
-        "target": "javafx",
-        "claimedConceptCount": 42,
-        "requiredConceptCount": 42,
-        "findings": [],
-        "disposition": "PASS"
-      },
+      "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "staticImplementation": null,
       "toolchainRequirements": [
         "jdk-21-or-newer",
         "javafx-sdk",

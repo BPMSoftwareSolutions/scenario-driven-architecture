@@ -180,7 +180,8 @@ export class UiParityProjector {
       appendTarget(target, admitted.find((capability) => capability.embodimentTarget === target)!, targetFiles);
     }
 
-    for (const capability of declared) {
+    for (const capability of catalog.capabilities.filter((candidate) =>
+      candidate.embodimentTarget === "javafx" || candidate.embodimentTarget === "swiftui" || candidate.embodimentTarget === "android-compose")) {
       const target = capability.embodimentTarget;
       const authorityFiles = [
         projected(`${target}/authority/ui-authority.${target}.json`, authorityContent, [documents.authorityRef]),

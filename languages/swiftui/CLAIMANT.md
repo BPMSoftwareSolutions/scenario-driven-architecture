@@ -2,4 +2,4 @@
 
 Status: `DECLARED`, with a generic implementation awaiting native proof.
 
-The Codable authority graph, observable runtime, generic SwiftUI renderer, evidence contracts, XCTest driver, and zero-code consumer seam are implemented. Admission still requires macOS/Xcode to execute the unchanged vectors and emit native structural, presentation, interaction, accessibility, and wiring testimony. No SwiftUI testimony is admitted until that run occurs.
+The Codable authority graph, observable runtime, generic SwiftUI renderer, evidence contracts, XCUI native collector, XcodeGen host project, and zero-code consumer seam are implemented. The manual `ui-native-proof` workflow runs the unchanged vectors on macOS and quarantines its evidence for admission comparison. No SwiftUI testimony is admitted until that job actually returns `READY_FOR_ADMISSION`.

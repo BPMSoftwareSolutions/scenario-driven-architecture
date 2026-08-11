@@ -118,6 +118,7 @@ public final class ConsumerUiModel {
       JsonNode stateDistinction, String focus, String media, JsonNode motion, String platformAdaptation) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record AdaptationProfile(double compactMaximumWidth, double wideMinimumWidth,
+      String contentWidth, String actionFlow, String collectionOverflow, String textScale,
       List<String> compactRegionOrder, List<String> standardRegionOrder, List<String> wideRegionOrder) {
     public String selectContext(double width) { return width <= compactMaximumWidth ? "compact" : width >= wideMinimumWidth ? "wide" : "standard"; }
   }

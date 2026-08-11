@@ -19,10 +19,16 @@ function clean(directory: string): void {
   if (fs.existsSync(directory)) fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
+const GENERATED_BUILD_DIRECTORIES = new Set([".build", ".gradle", ".swiftpm", "DerivedData", "bin", "build", "node_modules", "obj"]);
+
+function isGeneratedBuildDirectory(candidate: string): boolean {
+  return GENERATED_BUILD_DIRECTORIES.has(path.basename(candidate));
+}
+
 function copyProjection(source: string, destination: string): void {
   fs.cpSync(source, destination, {
     recursive: true,
-    filter: (candidate) => !["bin", "obj"].includes(path.basename(candidate))
+    filter: (candidate) => !isGeneratedBuildDirectory(candidate)
   });
 }
 
@@ -37,7 +43,7 @@ function manifestFiles(root: string): readonly { readonly path: string; readonly
   const files: { path: string; executableOrigin: "PROJECTED"; sha256: string }[] = [];
   const walk = (directory: string): void => {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory() && ["bin", "obj"].includes(entry.name)) continue;
+      if (entry.isDirectory() && isGeneratedBuildDirectory(entry.name)) continue;
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name !== "projection-manifest.json") {

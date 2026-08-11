@@ -77,8 +77,8 @@
     {
       "capabilityId": "sda-javafx-ui.v1",
       "kind": "ui-embodiment",
-      "status": "DECLARED",
-      "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "status": "ADMITTED",
+      "implementationDisposition": "NATIVE_PROOF_ADMITTED",
       "embodimentTarget": "javafx",
       "provider": "AuthorityBackedJavaFxApplication",
       "providesMechanics": [
@@ -89,8 +89,8 @@
         "bidirectional-wiring-proof"
       ],
       "implementationRef": "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java",
-      "conformanceRef": "languages/javafx/src/test/java/scenario/kernel/javafx/JavaFxVectorDriver.java",
-      "staticConformanceRef": "languages/javafx/conformance/semantic-implementation.json",
+      "conformanceRef": "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+      "staticConformanceRef": "languages/javafx/src/main/java/scenario/kernel/javafx/UiStructuralContract.java",
       "toolchainRequirements": ["jdk-21-or-newer", "javafx-sdk", "native-javafx-automation"]
     },
     {
@@ -108,7 +108,7 @@
         "bidirectional-wiring-proof"
       ],
       "implementationRef": "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift",
-      "conformanceRef": "languages/swiftui/Tests/ScenarioKernelSwiftUITests/SwiftUiVectorDriver.swift",
+      "conformanceRef": "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
       "staticConformanceRef": "languages/swiftui/conformance/semantic-implementation.json",
       "toolchainRequirements": ["macos", "xcode", "swift", "xctest-ui-automation"]
     },
@@ -127,7 +127,7 @@
         "bidirectional-wiring-proof"
       ],
       "implementationRef": "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt",
-      "conformanceRef": "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/ComposeVectorDriver.kt",
+      "conformanceRef": "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
       "staticConformanceRef": "languages/android-compose/conformance/semantic-implementation.json",
       "toolchainRequirements": ["jdk-21-or-newer", "gradle", "android-sdk", "android-emulator-or-device", "compose-ui-test"]
     }

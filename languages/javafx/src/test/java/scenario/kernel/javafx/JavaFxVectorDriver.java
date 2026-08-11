@@ -34,6 +34,7 @@ public final class JavaFxVectorDriver {
       Node node = robot.lookup(candidate -> name.equals(candidate.getAccessibleText())).tryQuery().orElse(null);
       if (node == null) missing.add(item); else realized.add(new UiNativeRealization(item.semanticKind(), item.refId(), node instanceof Button ? "button" : "text-entry", "accessibleText=" + name));
     }
-    return new UiWiringEvidence(application.applicationId(), "javafx", authorityDigest, required, realized, missing, List.of(), missing.isEmpty() ? "PASS" : "FAIL");
+    return new UiWiringEvidence("consumer-ui-wiring-conformance.v1", application.applicationId(), "javafx", authorityDigest,
+        required, realized, missing, List.of(), missing.isEmpty() ? "PASS" : "FAIL");
   }
 }

@@ -13,6 +13,15 @@ dist/
 # Java/Maven build output
 target/
 
+# Native UI claimant build and IDE output
+.gradle/
+build/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+languages/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj/
+
 # Python build/venv output
 .venv/
 __pycache__/

@@ -2,7 +2,7 @@
   "claimantImplementationType": "consumer-ui-claimant-implementation.v1",
   "embodimentTarget": "javafx",
   "objectModelRef": "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json",
-  "disposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+  "disposition": "NATIVE_PROOF_ADMITTED",
   "conceptGroups": [
     {
       "implementationRef": "languages/javafx/src/main/java/scenario/kernel/javafx/ConsumerUiModel.java",
@@ -75,4 +75,3 @@
     "projected-only-origin"
   ]
 }
-

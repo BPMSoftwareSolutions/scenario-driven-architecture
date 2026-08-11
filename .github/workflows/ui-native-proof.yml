@@ -1,0 +1,175 @@
+name: UI native cross-apply proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      consumer_ref:
+        description: Job Market Intelligence git ref containing the frozen UI authority
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  javafx:
+    name: JavaFX native claimant
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: BPMSoftwareSolutions/job-market-intelligence
+          ref: ${{ inputs.consumer_ref }}
+          path: consumer
+          token: ${{ secrets.CROSS_APPLY_REPOSITORY_TOKEN || github.token }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: 21
+          cache: maven
+      - run: npm ci
+      - run: npm run build:tools
+      - run: node artifacts/tools/dist/interfaces/ui-parity/project.js "${{ github.workspace }}\consumer"
+      - name: Execute native JavaFX vectors
+        shell: pwsh
+        run: |
+          $server = Start-Process -FilePath (Get-Command node).Source -ArgumentList @(
+            'artifacts/tools/dist/interfaces/ui-parity/serve-react.js',
+            '${{ github.workspace }}\consumer',
+            '--port=43138'
+          ) -WorkingDirectory '${{ github.workspace }}' -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 100; $attempt++) {
+              try {
+                if ((Invoke-RestMethod 'http://127.0.0.1:43138/__sda/api/health').status -eq 'READY') { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Milliseconds 100
+            }
+            if (-not $ready) { throw 'UI parity platform did not become ready.' }
+            $mavenArguments = @('-B', '-f', 'languages/javafx/pom.xml', '-Dtest=NativeJavaFxProofTest',
+              '-Dsda.ui.native-proof=true', '-Dsda.ui.workspace=${{ github.workspace }}\consumer',
+              '-Dsda.ui.platform-origin=http://127.0.0.1:43138', 'test')
+            & mvn @mavenArguments
+            if ($LASTEXITCODE -ne 0) { throw "JavaFX native proof failed with exit code $LASTEXITCODE." }
+          } finally {
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id }
+          }
+      - run: node artifacts/tools/dist/interfaces/ui-parity/evaluate-candidate.js "${{ github.workspace }}\consumer" javafx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: javafx-native-proof
+          path: consumer/projected/ui-parity/candidates/javafx
+
+  swiftui:
+    name: SwiftUI native claimant
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: BPMSoftwareSolutions/job-market-intelligence
+          ref: ${{ inputs.consumer_ref }}
+          path: consumer
+          token: ${{ secrets.CROSS_APPLY_REPOSITORY_TOKEN || github.token }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:tools
+      - run: node artifacts/tools/dist/interfaces/ui-parity/project.js "${{ github.workspace }}/consumer"
+      - name: Generate native Xcode project
+        run: |
+          brew install xcodegen
+          cd languages/swiftui
+          xcodegen generate --spec project.yml
+      - name: Execute native SwiftUI vectors
+        env:
+          SDA_UI_WORKSPACE: ${{ github.workspace }}/consumer
+          SDA_UI_PLATFORM_ORIGIN: http://127.0.0.1:43139
+        run: |
+          node artifacts/tools/dist/interfaces/ui-parity/serve-react.js "$SDA_UI_WORKSPACE" --port=43139 > /tmp/sda-swiftui-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..100}; do
+            if curl --fail --silent http://127.0.0.1:43139/__sda/api/health >/dev/null; then break; fi
+            sleep 0.1
+          done
+          curl --fail --silent http://127.0.0.1:43139/__sda/api/health >/dev/null
+          xcodebuild test \
+            -project languages/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj \
+            -scheme NativeProofApp \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+      - run: node artifacts/tools/dist/interfaces/ui-parity/evaluate-candidate.js "${{ github.workspace }}/consumer" swiftui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swiftui-native-proof
+          path: consumer/projected/ui-parity/candidates/swiftui
+
+  android-compose:
+    name: Android Compose native claimant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: BPMSoftwareSolutions/job-market-intelligence
+          ref: ${{ inputs.consumer_ref }}
+          path: consumer
+          token: ${{ secrets.CROSS_APPLY_REPOSITORY_TOKEN || github.token }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.10.2"
+          cache-provider: basic
+      - run: npm ci
+      - run: npm run build:tools
+      - run: node artifacts/tools/dist/interfaces/ui-parity/project.js "${{ github.workspace }}/consumer"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Execute native Compose vectors
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SDA_UI_WORKSPACE: ${{ github.workspace }}/consumer
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          working-directory: languages/android-compose
+          script: |
+            node ../../artifacts/tools/dist/interfaces/ui-parity/serve-react.js "$SDA_UI_WORKSPACE" --port=43140 > /tmp/sda-compose-server.log 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+            for attempt in {1..100}; do
+              if curl --fail --silent http://127.0.0.1:43140/__sda/api/health >/dev/null; then break; fi
+              sleep 0.1
+            done
+            curl --fail --silent http://127.0.0.1:43140/__sda/api/health >/dev/null
+            gradle :runtime:connectedDebugAndroidTest
+            candidate="$SDA_UI_WORKSPACE/projected/ui-parity/candidates/android-compose"
+            mkdir -p "$candidate"
+            for suffix in testimony wiring presentation-testimony structural-testimony; do
+              adb exec-out run-as dev.scenariodriven.compose.test cat "files/sda-ui-proof/android-compose/android-compose-$suffix.json" > "$candidate/android-compose-$suffix.json"
+            done
+      - run: node artifacts/tools/dist/interfaces/ui-parity/evaluate-candidate.js "${{ github.workspace }}/consumer" android-compose
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-compose-native-proof
+          path: consumer/projected/ui-parity/candidates/android-compose

@@ -1,5 +1,5 @@
 # JavaFX UI claimant
 
-Status: `DECLARED`, with a generic implementation awaiting native proof.
+Status: `ADMITTED / NATIVE_PROOF_ADMITTED`.
 
-The typed authority graph, JavaFX renderer, state/command/operation mechanics, evidence contracts, TestFX driver, and zero-code consumer seam are implemented. Admission still requires the unchanged canonical UI vectors to execute under JDK 21 + JavaFX, followed by native structural, presentation, interaction, and wiring testimony. No JavaFX testimony is admitted until that run occurs.
+The unchanged Job Market Intelligence authority and four-vector corpus executed through a live JavaFX `Stage`, native controls, focus and resize behavior under JDK 21. The quarantined candidate passed canonical schemas and all 50 WPF/React/HTML/JavaFX proof cells before its testimony was promoted. The consumer seam remains projected-only.

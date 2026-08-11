@@ -142,14 +142,14 @@ conformant for every compared target over the same canonical UI vectors.
 
 ## Current status
 
-WPF, React, and Vanilla HTML/DOM are the first three admitted cross-apply
+WPF, React, Vanilla HTML/DOM, and JavaFX are the first four admitted cross-apply
 claimants. Job Market Intelligence freezes one unchanged authority digest,
-applies four shared UI vectors through all three embodiments, and emits
+applies four shared UI vectors through all four admitted embodiments, and emits
 `CROSS_APPLY_UI_CONFORMANT` with `EXPERIENCE_PARITY: PASS`. The N-target hub
 evaluates 26 global parity gates plus six target-attributed gates per admitted
-claimant: 44 proof cells for the current three-target corpus. Browser targets
-are exercised in a real browser, while WPF testimony includes native window
-contexts.
+claimant: 50 proof cells for the current four-target corpus. Browser targets
+are exercised in a real browser, WPF testimony includes native window contexts,
+and JavaFX testimony comes from a live `Stage` and native JavaFX controls.
 
 React remains a UI embodiment rather than a new scenario-runtime target. The
 canonical scenario circuit is still projected to Node, C#, and Python; the
@@ -158,12 +158,12 @@ execution and query platform. This preserves the distinction between language
 runtime parity and interface embodiment parity.
 
 `sda-ui-embodiment-capabilities.semantic-authority.json` therefore admits WPF,
-React, and Vanilla HTML in a dedicated UI-embodiment catalog. It deliberately
+React, Vanilla HTML, and JavaFX in a dedicated UI-embodiment catalog. It deliberately
 does not add browser embodiments to the consumer execution-target union or the
 language platform capability catalog.
 
-JavaFX, SwiftUI, and Android Compose are `DECLARED` claimants against the
-now-frozen harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each
+SwiftUI and Android Compose remain `DECLARED` claimants against the now-frozen
+harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each
 has a typed native semantic graph, framework runtime and renderer, canonical
 evidence contracts, native automation driver, and projected zero-code consumer
 seam. Static admission verifies one native representation for each of the 42
@@ -179,9 +179,11 @@ nativeTestimonyDisposition: NOT_ADMITTED
 executableOrigin: PROJECTED_ONLY
 ```
 
-JavaFX requires JDK 21, JavaFX, and TestFX; SwiftUI requires macOS, Xcode, and
-XCTest; Compose requires JDK 21, Gradle, an Android SDK, and an emulator or
-device. A target becomes `ADMITTED` only after that native environment executes
+JavaFX crossed that boundary under JDK 21 with TestFX: candidate artifacts were
+schema-admitted, compared with every admitted claimant across 50 proof cells,
+and only then promoted into the normal parity corpus. SwiftUI requires macOS,
+Xcode, and XCUI; Compose requires JDK 21, Gradle, an Android SDK, and an emulator
+or device. A target becomes `ADMITTED` only after that native environment executes
 the unchanged vectors and emits structural, interaction, presentation,
 accessibility, wiring, and origin evidence accepted by the N-target hub. A
 separate optional visual-identity profile may add exact brand tokens or
@@ -198,20 +200,31 @@ npm run serve:ui-parity -- C:\lab\repos\job-market-intelligence --port=43137
 npm run evaluate:ui-parity -- C:\lab\repos\job-market-intelligence
 ```
 
+Native claimants first write under `projected/ui-parity/candidates/<target>`.
+`npm run evaluate:ui-candidate -- <consumer> <target>` schema-checks all four
+artifacts and compares the candidate with every admitted baseline. It returns
+`READY_FOR_ADMISSION` only when the full N-target proof passes. After catalog
+admission, `npm run promote:ui-candidate -- <consumer> <target>` revalidates and
+promotes those artifacts; unadmitted evidence can never enter the normal parity
+directory.
+
 The same projection command also emits buildable claimant workspaces under
-`projected/javafx`, `projected/swiftui`, and `projected/android-compose`. Those
-workspaces are implementation artifacts, not parity claimants, until their
-native collectors return admitted testimony. On matching native hosts the
-initial build/run commands are:
+`projected/javafx`, `projected/swiftui`, and `projected/android-compose`. JavaFX
+is admitted; the SwiftUI and Compose workspaces remain implementation artifacts,
+not parity claimants, until their native collectors return admitted testimony.
+The manual workflow `.github/workflows/ui-native-proof.yml` runs the native
+candidate collectors on Windows, macOS, and an Android emulator. On matching
+native hosts the initial build/run commands are:
 
 ```text
 # JavaFX
-mvn -f languages/javafx/pom.xml install
-mvn -f <consumer>/projected/javafx/pom.generated.xml javafx:run
+mvn -f languages/javafx/pom.xml -Dtest=NativeJavaFxProofTest -Dsda.ui.native-proof=true -Dsda.ui.workspace=<consumer> -Dsda.ui.platform-origin=http://127.0.0.1:43138 test
 
 # SwiftUI (macOS)
-swift run --package-path <consumer>/projected/swiftui
+cd languages/swiftui
+xcodegen generate --spec project.yml
+SDA_UI_WORKSPACE=<consumer> SDA_UI_PLATFORM_ORIGIN=http://127.0.0.1:43139 xcodebuild test -project ScenarioKernelSwiftUINativeProof.xcodeproj -scheme NativeProofApp -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 
 # Compose (Android SDK + emulator/device)
-gradle -p <consumer>/projected/android-compose :app:connectedDebugAndroidTest
+SDA_UI_WORKSPACE=<consumer> gradle -p languages/android-compose :runtime:connectedDebugAndroidTest
 ```

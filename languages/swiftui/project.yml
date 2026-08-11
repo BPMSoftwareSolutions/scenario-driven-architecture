@@ -1,0 +1,38 @@
+name: ScenarioKernelSwiftUINativeProof
+options:
+  minimumXcodeGenVersion: 2.46.0
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  ScenarioKernelSwiftUI:
+    path: .
+targets:
+  NativeProofApp:
+    type: application
+    platform: macOS
+    sources:
+      - NativeProofApp
+    dependencies:
+      - package: ScenarioKernelSwiftUI
+        product: ScenarioKernelSwiftUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.scenariodriven.swiftui.native-proof
+        PRODUCT_NAME: ScenarioKernelSwiftUINativeProof
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+    scheme:
+      testTargets:
+        - NativeProofUITests
+  NativeProofUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - NativeProofUITests
+    dependencies:
+      - target: NativeProofApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.scenariodriven.swiftui.native-proof.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO

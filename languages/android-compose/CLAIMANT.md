@@ -2,4 +2,4 @@
 
 Status: `DECLARED`, with a generic implementation awaiting native proof.
 
-The serializable authority graph, Compose state/runtime mechanics, generic Material renderer, evidence contracts, Compose UI driver, Android host, and zero-code consumer seam are implemented. Admission still requires Gradle + Android SDK to execute the unchanged vectors on an emulator/device and emit native structural, presentation, interaction, accessibility, and wiring testimony. No Compose testimony is admitted until that run occurs.
+The serializable authority graph, Compose state/runtime mechanics, generic Material renderer, evidence contracts, semantics-tree collector, Android host, and zero-code consumer seam are implemented. The manual `ui-native-proof` workflow runs the unchanged vectors on an API 35 emulator and quarantines its evidence for admission comparison. No Compose testimony is admitted until that job actually returns `READY_FOR_ADMISSION`.
