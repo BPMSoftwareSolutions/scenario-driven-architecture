@@ -6,6 +6,12 @@
       "evaluatorId": "typescript-deterministic-realization-plan-obligation-evaluator.v1",
       "evidenceContractId": "realization-plan-compilation-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/realization-planning/construct-deterministic-realization-plan/obligation.js"
+    },
+    {
+      "conditionId": "every-registry-selector-has-one-immutable-digest-resolution",
+      "evaluatorId": "typescript-registered-realization-plan-obligation-evaluator.v1",
+      "evidenceContractId": "registry-backed-realization-plan-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/realization-planning/resolve-registered-realization-plan/obligation.js"
     }
   ]
 }

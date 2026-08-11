@@ -1,0 +1,173 @@
+{
+  "fixtureType": "sda-realization-planning-fixture.v1",
+  "sourceRefs": {
+    "capabilityAuthority": "../capability.authority.json",
+    "interfaceAuthority": "../interfaces.authority.json",
+    "executionAuthorities": "../execution-authorities.authority.json",
+    "fixtureAuthority": "../fixtures.authority.json",
+    "projectionAuthorities": "../projection-authorities.authority.json"
+  },
+  "aliases": {
+    "intent": ["current", "v1"],
+    "capabilityRegistration": ["current", "v1"],
+    "realizationPolicy": ["current", "v1"],
+    "environmentProfile": ["current", "simulation", "v1"],
+    "capabilityGraph": ["current", "v1"],
+    "providerCatalog": ["current", "v1"],
+    "planningSnapshot": ["current", "v1"]
+  },
+  "intentAuthority": {
+    "authorityType": "sda-intent-authority.v1",
+    "intentId": "generic-capability-intent",
+    "version": "1.0.0",
+    "statement": "Make the generic capability outcome observably available in deterministic simulation.",
+    "capabilityId": "capability-a",
+    "requiredScenarioIds": ["scenario-a", "scenario-b"],
+    "requiredObligationIds": ["outcome-a-is-produced", "outcome-b-is-produced"],
+    "requiredExperienceIds": ["generic-outcome-available"],
+    "admissionEvidenceDigest": "sha256:7a51f52d329bc8630a8cc8c8021aed98508a6afa5848bfc9b61c546eb307b3d9",
+    "authorityDigest": "sha256:f66a5df8f298a5b3ced018699590d56d5a2fa3fc087b6f3b954e0b84a8020958"
+  },
+  "capabilityRegistration": {
+    "registrationType": "sda-capability-registration.v1",
+    "registrationId": "generic-capability-registration",
+    "capabilityId": "capability-a",
+    "state": "REGISTERED",
+    "releases": [
+      {
+        "releaseId": "generic-capability-v1",
+        "aliases": ["current", "v1"],
+        "bundleDigest": "sha256:1a227f90adee36aaa775c732131a246586943cd20e4fdfad650d32b4289eb276"
+      }
+    ],
+    "defaultRealizationPolicyId": "generic-simulation-on-demand",
+    "allowedRealizationPolicyIds": ["generic-simulation-on-demand"],
+    "allowedEnvironmentProfileIds": ["deterministic-simulation"],
+    "ownerId": "sda-platform-team",
+    "admissionEvidenceDigest": "sha256:fdedf21fb274c0afb2498ecf791f12f959c9cba00e663024ff9e9e1312389f2b",
+    "registrationDigest": "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15"
+  },
+  "realizationPolicy": {
+    "realizationPolicyType": "sda-realization-policy.v1",
+    "policyId": "generic-simulation-on-demand",
+    "version": "1.0.0",
+    "activation": { "mode": "ON_DEMAND" },
+    "retention": { "warmFor": "PT30M", "idleDisposition": "EVICT" },
+    "capacity": { "minimumWarmInstances": 0, "scaleToZero": true },
+    "rehydration": { "mode": "AUTOMATIC" },
+    "placement": { "mode": "PROFILE_RESOLVED" },
+    "admissionEvidenceDigest": "sha256:98fe5dc6bbabdebe4da97f486fa5994e09907b401cca1bbacafc7c3713fa00c5",
+    "policyDigest": "sha256:1cc3f4afbdc4fd7f9b9b569ad3222dd1e48938dfc56d7707d521a2968e98fd87"
+  },
+  "environmentProfiles": [
+    {
+      "environmentProfileType": "sda-environment-profile.v1",
+      "profileId": "deterministic-simulation",
+      "version": "1.0.0",
+      "environmentClass": "SIMULATION",
+      "supportedMechanics": ["deterministic-clock", "in-memory-execution"],
+      "permittedProviderClasses": ["simulation-provider"],
+      "admissionEvidenceDigest": "sha256:867d5dac9bf015397911a9ab97b7b41e98ce5139ab163c09522492f1c03f399b",
+      "profileDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb"
+    }
+  ],
+  "capabilityGraph": {
+    "graphType": "sda-realization-capability-graph.v1",
+    "capabilityId": "capability-a",
+    "entries": [
+      {
+        "scenarioId": "scenario-a",
+        "responsibilityId": "perform-scenario-a",
+        "obligationId": "outcome-a-is-produced",
+        "experienceId": "generic-outcome-available",
+        "requiredMechanics": ["deterministic-clock", "in-memory-execution"]
+      },
+      {
+        "scenarioId": "scenario-b",
+        "responsibilityId": "perform-scenario-b",
+        "obligationId": "outcome-b-is-produced",
+        "experienceId": "generic-outcome-available",
+        "requiredMechanics": ["deterministic-clock", "in-memory-execution"]
+      }
+    ],
+    "graphDigest": "sha256:e30690f90154e0ea465df137789aa99f84970e4d14430f8f44dd78cda00e98a4"
+  },
+  "providerCatalog": {
+    "catalogType": "sda-provider-catalog-snapshot.v1",
+    "catalogId": "generic-simulation-catalog",
+    "providers": [
+      {
+        "providerId": "generic-simulation-provider-a",
+        "providerClass": "simulation-provider",
+        "implementationDigest": "sha256:9c781ca988176d06dbaf69e362263124ae926914bb779736445289a1d6f3239a",
+        "responsibilityIds": ["perform-scenario-a"],
+        "environmentProfileIds": ["deterministic-simulation"],
+        "mechanics": ["deterministic-clock", "in-memory-execution"]
+      },
+      {
+        "providerId": "generic-simulation-provider-b",
+        "providerClass": "simulation-provider",
+        "implementationDigest": "sha256:2f63a7ec25cc4cea166765b105f97e327ae10ff5fe80b4735a457536612040a5",
+        "responsibilityIds": ["perform-scenario-b"],
+        "environmentProfileIds": ["deterministic-simulation"],
+        "mechanics": ["deterministic-clock", "in-memory-execution"]
+      }
+    ],
+    "catalogDigest": "sha256:1993503ce874653b4c4fd0194c3dfca304d8bc5c13fd02c804c430b73be8df46"
+  },
+  "planningSnapshot": {
+    "planningSnapshotType": "sda-realization-planning-snapshot.v1",
+    "snapshotId": "generic-simulation-planning",
+    "capabilityId": "capability-a",
+    "capabilityGraphDigest": "sha256:e30690f90154e0ea465df137789aa99f84970e4d14430f8f44dd78cda00e98a4",
+    "providerCatalogId": "generic-simulation-catalog",
+    "providerCatalogDigest": "sha256:1993503ce874653b4c4fd0194c3dfca304d8bc5c13fd02c804c430b73be8df46",
+    "interfaceAuthorityDigest": "sha256:047bbef0477b0ad78dc074c571776f06a719e635cd5bc423231a63ce482ce380",
+    "contractDigests": [
+      "sha256:74670528af4e3f1f963958e59b0026746565e8ac0b4efba55a5387d98c5e82c6",
+      "sha256:c7c0876c39c5fd9b9a00b9b4624b819ee51dde27e606828afd62188f3653894c"
+    ],
+    "policySnapshotDigest": "sha256:53e54d107726ab2fef5acb65d9df953aeb1c7799508cf8955ffe67ee56e964ca",
+    "projectorDigest": "sha256:0d946f7312e892c862e056aa41b01e580ab73a985de0ad0372e351ef10235ae4",
+    "snapshotDigest": "sha256:0d4ec85223743b00bfbb3b0c03cb0fcca03ebd4f7db7b94d1d8bb1b8ac565d31"
+  },
+  "request": {
+    "requestType": "sda-registry-backed-realization-plan-request.v1",
+    "requestId": "generic-plan-request-one",
+    "planId": "generic-plan-one",
+    "intent": {
+      "intentId": "generic-capability-intent",
+      "selector": "current",
+      "expectedDigest": "sha256:f66a5df8f298a5b3ced018699590d56d5a2fa3fc087b6f3b954e0b84a8020958"
+    },
+    "capabilityRegistration": {
+      "registrationId": "generic-capability-registration",
+      "selector": "current",
+      "expectedDigest": "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15"
+    },
+    "capabilityRelease": {
+      "selector": "current",
+      "expectedBundleDigest": "sha256:1a227f90adee36aaa775c732131a246586943cd20e4fdfad650d32b4289eb276"
+    },
+    "realizationPolicy": {
+      "policyId": "generic-simulation-on-demand",
+      "selector": "current",
+      "expectedDigest": "sha256:1cc3f4afbdc4fd7f9b9b569ad3222dd1e48938dfc56d7707d521a2968e98fd87"
+    },
+    "targets": [
+      {
+        "targetId": "simulation-east",
+        "environmentProfile": {
+          "profileId": "deterministic-simulation",
+          "selector": "simulation",
+          "expectedDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb"
+        }
+      }
+    ],
+    "planningSnapshot": {
+      "snapshotId": "generic-simulation-planning",
+      "selector": "current",
+      "expectedDigest": "sha256:0d4ec85223743b00bfbb3b0c03cb0fcca03ebd4f7db7b94d1d8bb1b8ac565d31"
+    }
+  }
+}

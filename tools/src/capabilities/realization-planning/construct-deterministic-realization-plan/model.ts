@@ -17,6 +17,7 @@ export interface IntentAuthority {
 
 export interface CapabilityRelease {
   readonly releaseId: string;
+  readonly aliases: readonly string[];
   readonly bundleDigest: string;
 }
 
@@ -81,6 +82,7 @@ export interface ProviderDeclaration {
 
 export interface ProviderCatalogSnapshot {
   readonly catalogType: "sda-provider-catalog-snapshot.v1";
+  readonly catalogId: string;
   readonly providers: readonly ProviderDeclaration[];
   readonly catalogDigest: string;
 }
@@ -168,6 +170,7 @@ export interface RealizationPlan {
   readonly contractDigests: readonly string[];
   readonly capabilityGraphDigest: string;
   readonly policySnapshotDigest: string;
+  readonly providerCatalogId: string;
   readonly providerCatalogDigest: string;
   readonly projectorDigest: string;
   readonly targetResolutions: readonly RealizationTargetResolution[];
@@ -190,6 +193,7 @@ export type RealizationPlanFindingCode =
   | "DUPLICATE_TARGET"
   | "ENVIRONMENT_PROFILE_NOT_FOUND"
   | "ENVIRONMENT_PROFILE_NOT_PERMITTED"
+  | "ENVIRONMENT_PROFILE_SELECTOR_CONFLICT"
   | "EXTERNAL_DIGEST_INVALID"
   | "INTENT_MISMATCH"
   | "POLICY_MISMATCH"
@@ -197,6 +201,17 @@ export type RealizationPlanFindingCode =
   | "PROFILE_MECHANIC_UNSUPPORTED"
   | "PROVIDER_AMBIGUOUS"
   | "PROVIDER_NOT_FOUND"
+  | "CAPABILITY_GRAPH_SELECTOR_NOT_FOUND"
+  | "ENVIRONMENT_PROFILE_SELECTOR_NOT_FOUND"
+  | "INTENT_SELECTOR_NOT_FOUND"
+  | "PLANNING_SNAPSHOT_SELECTOR_NOT_FOUND"
+  | "POLICY_SELECTOR_NOT_FOUND"
+  | "PROVIDER_CATALOG_SELECTOR_NOT_FOUND"
+  | "REGISTRATION_SELECTOR_NOT_FOUND"
+  | "RELEASE_SELECTOR_AMBIGUOUS"
+  | "RELEASE_SELECTOR_NOT_FOUND"
+  | "SELECTOR_DIGEST_STALE"
+  | "SNAPSHOT_CAPABILITY_MISMATCH"
   | "REGISTRATION_MISMATCH"
   | "REGISTRATION_NOT_ELIGIBLE"
   | "RELEASE_NOT_FOUND";

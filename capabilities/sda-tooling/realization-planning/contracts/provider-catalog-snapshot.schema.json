@@ -4,9 +4,10 @@
   "title": "Provider catalog snapshot",
   "type": "object",
   "additionalProperties": false,
-  "required": ["catalogType", "providers", "catalogDigest"],
+  "required": ["catalogType", "catalogId", "providers", "catalogDigest"],
   "properties": {
     "catalogType": { "const": "sda-provider-catalog-snapshot.v1" },
+    "catalogId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
     "providers": {
       "type": "array",
       "minItems": 1,

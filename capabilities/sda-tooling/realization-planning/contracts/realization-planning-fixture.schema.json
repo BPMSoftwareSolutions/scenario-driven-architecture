@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-planning-fixture.schema.json",
+  "title": "Realization planning conformance fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fixtureType",
+    "sourceRefs",
+    "aliases",
+    "intentAuthority",
+    "capabilityRegistration",
+    "realizationPolicy",
+    "environmentProfiles",
+    "capabilityGraph",
+    "providerCatalog",
+    "planningSnapshot",
+    "request"
+  ],
+  "properties": {
+    "fixtureType": { "const": "sda-realization-planning-fixture.v1" },
+    "sourceRefs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capabilityAuthority", "interfaceAuthority", "executionAuthorities", "fixtureAuthority", "projectionAuthorities"],
+      "properties": {
+        "capabilityAuthority": { "$ref": "#/$defs/sourceRef" },
+        "interfaceAuthority": { "$ref": "#/$defs/sourceRef" },
+        "executionAuthorities": { "$ref": "#/$defs/sourceRef" },
+        "fixtureAuthority": { "$ref": "#/$defs/sourceRef" },
+        "projectionAuthorities": { "$ref": "#/$defs/sourceRef" }
+      }
+    },
+    "aliases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent", "capabilityRegistration", "realizationPolicy", "environmentProfile", "capabilityGraph", "providerCatalog", "planningSnapshot"],
+      "properties": {
+        "intent": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "capabilityRegistration": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "realizationPolicy": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "environmentProfile": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "capabilityGraph": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "providerCatalog": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+        "planningSnapshot": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" }
+      }
+    },
+    "intentAuthority": { "$ref": "intent-authority.schema.json" },
+    "capabilityRegistration": { "$ref": "capability-registration.schema.json" },
+    "realizationPolicy": { "$ref": "realization-policy.schema.json" },
+    "environmentProfiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "environment-profile.schema.json" }
+    },
+    "capabilityGraph": { "$ref": "capability-graph-authority.schema.json" },
+    "providerCatalog": { "$ref": "provider-catalog-snapshot.schema.json" },
+    "planningSnapshot": { "$ref": "planning-authority-snapshot.schema.json" },
+    "request": { "$ref": "registry-backed-realization-plan-request.schema.json" }
+  },
+  "$defs": {
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\.\\./[a-z0-9][a-z0-9.-]*\\.json$"
+    }
+  }
+}

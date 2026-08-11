@@ -15,6 +15,7 @@
     "contractDigests",
     "capabilityGraphDigest",
     "policySnapshotDigest",
+    "providerCatalogId",
     "providerCatalogDigest",
     "projectorDigest",
     "targetResolutions",
@@ -67,6 +68,7 @@
     "contractDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
     "capabilityGraphDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
     "policySnapshotDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "providerCatalogId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
     "providerCatalogDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
     "projectorDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
     "targetResolutions": {

@@ -16,9 +16,11 @@
 
 Phase 0 is complete: the reference gate is green, the workspace-conformance classifier is corrected, and the six boundary decisions above are accepted.
 
-The first Phase 1 increment is executable through the [realization-planning tooling capability](../capabilities/sda-tooling/realization-planning/capability.json). It admits closed contracts for intent authority, capability registration, realization policy, environment profile, provider-catalog snapshot, plan input, plan, target resolution, and planning evidence. The compiler produces an RFC 8785-canonical, SHA-256-addressed per-target plan from pinned inputs or stable blocking findings; it does not mutate a target.
+The first two Phase 1 increments are executable through the [realization-planning tooling capability](../capabilities/sda-tooling/realization-planning/capability.json). They admit closed contracts for intent authority, capability registration, realization policy, environment profile, provider-catalog snapshot, selector-backed plan request, plan, target resolution, selector evidence, and planning evidence. The compiler produces an RFC 8785-canonical, SHA-256-addressed per-target plan from pinned inputs or stable blocking findings; it does not mutate a target.
 
-Still pending in Phase 1 are durable authority registries, alias-to-digest resolution, policy-decision and projector ports, causal-lineage/availability/stage/proof contracts, and an admitted repository fixture. HTTP resources, OpenAPI projection, target agents, apply/prove/evict lifecycles, and rehydration remain in later phases as planned below.
+Immutable registry ports and defensive in-memory conformance adapters now resolve admitted aliases to exact digests and report stale selectors without fallback. The [generic capability realization fixture](../examples/generic-capability/realization/fixture.json) pins its registration, `ON_DEMAND` policy, simulation profile, graph, provider catalog, planning snapshot, and source-authority digests.
+
+Still pending in Phase 1 are production registry adapters, policy-decision and projector ports, and causal-lineage/availability/stage/proof contracts. HTTP resources, OpenAPI projection, target agents, apply/prove/evict lifecycles, and rehydration remain in later phases as planned below.
 
 ## Decision requested
 

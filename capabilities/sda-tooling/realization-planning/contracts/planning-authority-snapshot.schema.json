@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/planning-authority-snapshot.schema.json",
+  "title": "Realization planning authority snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "planningSnapshotType",
+    "snapshotId",
+    "capabilityId",
+    "capabilityGraphDigest",
+    "providerCatalogId",
+    "providerCatalogDigest",
+    "interfaceAuthorityDigest",
+    "contractDigests",
+    "policySnapshotDigest",
+    "projectorDigest",
+    "snapshotDigest"
+  ],
+  "properties": {
+    "planningSnapshotType": { "const": "sda-realization-planning-snapshot.v1" },
+    "snapshotId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "capabilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "capabilityGraphDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "providerCatalogId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "providerCatalogDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "interfaceAuthorityDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "contractDigests": { "$ref": "realization-contract-primitives.schema.json#/$defs/digestSet" },
+    "policySnapshotDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "projectorDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "snapshotDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  }
+}

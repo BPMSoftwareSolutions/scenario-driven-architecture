@@ -47,7 +47,7 @@ async function validInput() {
     registrationId: "generic-capability-registration",
     capabilityId: "generic-capability",
     state: "REGISTERED",
-    releases: [{ releaseId: "release-one", bundleDigest: digest("bundle") }],
+    releases: [{ releaseId: "release-one", aliases: ["v1"], bundleDigest: digest("bundle") }],
     defaultRealizationPolicyId: "simulation-on-demand",
     allowedRealizationPolicyIds: ["simulation-on-demand"],
     allowedEnvironmentProfileIds: ["deterministic-simulation"],
@@ -79,6 +79,7 @@ async function validInput() {
 
   const providerCatalog = withDigest({
     catalogType: "sda-provider-catalog-snapshot.v1",
+    catalogId: "simulation-provider-catalog",
     providers: [
       {
         providerId: "simulation-classification-provider",

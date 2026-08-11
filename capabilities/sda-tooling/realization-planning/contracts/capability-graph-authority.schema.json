@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/capability-graph-authority.schema.json",
+  "title": "Realization capability graph authority",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["graphType", "capabilityId", "entries", "graphDigest"],
+  "properties": {
+    "graphType": { "const": "sda-realization-capability-graph.v1" },
+    "capabilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scenarioId", "responsibilityId", "obligationId", "experienceId", "requiredMechanics"],
+        "properties": {
+          "scenarioId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "responsibilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "obligationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "experienceId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "requiredMechanics": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" }
+        }
+      }
+    },
+    "graphDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  }
+}

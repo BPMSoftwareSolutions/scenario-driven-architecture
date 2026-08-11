@@ -49,6 +49,48 @@
           "promise": "the operator can review the exact authority and provider decisions before any target is changed"
         }
       }
+    },
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "resolve-registered-realization-plan",
+      "name": "Resolve registered realization plan",
+      "input": {
+        "inputId": "registry-backed-realization-plan-request",
+        "contract": {
+          "contractId": "registry-backed-realization-plan-request.v1"
+        }
+      },
+      "event": {
+        "eventId": "registered-realization-plan-requested",
+        "responsibility": {
+          "responsibilityId": "resolve-registry-selectors-and-construct-plan",
+          "statement": "resolve admitted aliases to immutable digests and invoke deterministic plan construction"
+        },
+        "executionAuthorityId": "registered-realization-plan-resolution.v1"
+      },
+      "outcome": {
+        "outcomeId": "registered-realization-plan-known",
+        "obligation": {
+          "obligationId": "every-selector-resolves-to-pinned-authority-before-planning",
+          "statement": "every requested authority selector resolves exactly once and is digest-pinned before planning",
+          "observableConditions": [
+            {
+              "conditionId": "every-registry-selector-has-one-immutable-digest-resolution",
+              "statement": "resolution evidence identifies the alias or digest and the immutable digest selected for every authority"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "registry-backed-realization-plan-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "friendly-selectors-remain-auditable",
+          "actor": "realization operator",
+          "promise": "the operator may use admitted selectors without losing exact digest lineage"
+        }
+      }
     }
   ]
 }

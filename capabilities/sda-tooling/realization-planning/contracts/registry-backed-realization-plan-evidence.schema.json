@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/registry-backed-realization-plan-evidence.v1.schema.json",
+  "title": "Registry-backed realization plan evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidenceType", "disposition", "resolutionDecisions", "findings"],
+  "properties": {
+    "evidenceType": { "const": "sda-registry-backed-realization-plan-evidence.v1" },
+    "disposition": { "enum": ["PLANNED", "BLOCKED"] },
+    "resolutionDecisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["authorityKind", "authorityId", "selector", "resolvedDigest", "resolvedBy"],
+        "properties": {
+          "authorityKind": {
+            "enum": [
+              "INTENT",
+              "CAPABILITY_REGISTRATION",
+              "CAPABILITY_RELEASE",
+              "REALIZATION_POLICY",
+              "ENVIRONMENT_PROFILE",
+              "PLANNING_SNAPSHOT",
+              "CAPABILITY_GRAPH",
+              "PROVIDER_CATALOG"
+            ]
+          },
+          "authorityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "selector": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "resolvedDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+          "resolvedBy": { "enum": ["DIGEST", "ALIAS"] },
+          "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "realization-plan-finding.schema.json" }
+    },
+    "plan": { "$ref": "realization-plan.schema.json" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "disposition": { "const": "PLANNED" } }, "required": ["disposition"] },
+      "then": {
+        "required": ["plan"],
+        "properties": {
+          "resolutionDecisions": { "minItems": 1 },
+          "findings": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "disposition": { "const": "BLOCKED" } }, "required": ["disposition"] },
+      "then": {
+        "properties": { "findings": { "minItems": 1 } },
+        "not": { "required": ["plan"] }
+      }
+    }
+  ]
+}

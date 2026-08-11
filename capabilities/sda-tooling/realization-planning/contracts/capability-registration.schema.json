@@ -28,9 +28,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["releaseId", "bundleDigest"],
+        "required": ["releaseId", "aliases", "bundleDigest"],
         "properties": {
           "releaseId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "aliases": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
           "bundleDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
         }
       }

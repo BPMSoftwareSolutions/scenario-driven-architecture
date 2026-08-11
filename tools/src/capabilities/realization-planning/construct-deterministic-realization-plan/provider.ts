@@ -332,6 +332,7 @@ export class ConstructDeterministicRealizationPlanProvider implements Responsibi
       contractDigests: sorted(input.contractDigests),
       capabilityGraphDigest: input.capabilityGraphDigest,
       policySnapshotDigest: input.policySnapshotDigest,
+      providerCatalogId: input.providerCatalog.catalogId,
       providerCatalogDigest: input.providerCatalog.catalogDigest,
       projectorDigest: input.projectorDigest,
       targetResolutions,
