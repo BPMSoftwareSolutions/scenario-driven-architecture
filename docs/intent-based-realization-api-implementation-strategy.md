@@ -1,9 +1,14 @@
 # Intent-based realization API implementation strategy
 
-**Status:** Proposed strategy for team review  
-**Date:** 2026-08-11  
-**Related research:** [SDA as an API and polyglot SDK projection](sda-api-and-polyglot-sdk-projection-research.md)  
+**Status:** Revised after formal review; recommended for Phase 0 approval
+
+**Date:** 2026-08-11
+
+**Related research:** [SDA as an API and polyglot SDK projection](sda-api-and-polyglot-sdk-projection-research.md)
+
 **Related architecture:** [Enterprise Capability Operating System reference architecture](enterprise-capability-operating-system-reference-architecture.md)
+
+**Review disposition:** The formal review recommended approval with four additions. This revision incorporates all four: capability registration is distinct from realization, realization policy is first-class authority, causal “why running” lineage is mandatory, and Intentional Environment authority is reserved above the initial API.
 
 ## Decision requested
 
@@ -15,6 +20,10 @@ Approve an incremental implementation of an intent-based realization API with th
 4. Admission, resolution, projection, realization, observation, and proof remain distinct governed stages. They are not collapsed into one opaque deployment job.
 5. One Node/TypeScript reference host is implemented first. Client SDKs are projected; independent servers in five languages are not part of the initial scope.
 6. The first vertical slice realizes one existing capability into a deterministic simulation target and proves experience closure end to end. The second slice applies the unchanged authority to two heterogeneous targets and proves cross-apply equivalence.
+7. Capability registration, plan, and physical realization have independent lifetimes. Evicting a realization does not unregister the capability or remove its availability for later rehydration.
+8. A versioned realization policy governs when physical state should exist without changing capability semantics.
+9. Every active workload carries causal lineage sufficient to answer “why is this running?” from physical instance back to admitted intent and activation cause.
+10. Intentional Environment is reserved as a higher authority that will compose registrations, realization policies, and environment profiles without being folded into the first realization API.
 
 This strategy turns the “narrow and deep” idea into an implementable product without making HTTP, OpenAPI, a deployment engine, or a natural-language model the new source of meaning.
 
@@ -43,12 +52,12 @@ The semantic address must remain traceable through every stage:
 
 ```text
 intent ID
-  -> capability ID and bundle digest
+  -> capability registration, capability ID, and bundle digest
   -> scenario and responsibility IDs
-  -> environment-profile digest
+  -> environment-profile and realization-policy digests
   -> realization-plan digest
   -> provider binding and projection digests
-  -> target realization ID
+  -> target realization, physical workload, and activation cause
   -> execution and outcome IDs
   -> obligation and experience dispositions
 ```
@@ -65,6 +74,8 @@ intent ID
 - Invoke a realized capability through the existing execution envelope.
 - Read sanitized lifecycle events, evidence, and computed experience proof.
 - Request governed eviction and retain historical proof.
+- Preserve capability registration after eviction and expose the resulting cold availability state.
+- Pin realization-policy authority and activation cause into plan and workload lineage.
 - Project an OpenAPI description and generated SDKs from SDA interface authority.
 
 ### Deliberate non-goals for the first release
@@ -77,6 +88,7 @@ intent ID
 - Multi-region federation, marketplace distribution, or disconnected-edge reconciliation in the first vertical slice.
 - Letting target agents choose capability meaning, obligations, or experience criteria.
 - Using `DELETE` as an unevidenced shortcut for eviction.
+- Implementing the Intentional Environment reconciler or every realization-policy mode in Slice 1.
 
 ## Architectural laws
 
@@ -90,8 +102,10 @@ The implementation should be rejected if it violates any of these laws.
 6. **Every side effect is idempotent and attributable.** Realization, invocation, retry, rollback, and eviction retain tenant, subject, intent, target, bundle, plan, and trace lineage.
 7. **Evidence is part of success.** `ACTIVE` is a physical state. `PROVED` requires admitted evidence that the obligation and promised experience were satisfied.
 8. **Partial fleet success is explicit.** An aggregate realization never reports success by hiding failed, blocked, unreachable, or unproved targets.
-9. **Eviction removes active realization, not history.** Authority, plans, decisions, and evidence remain according to retention policy.
-10. **Transport is a projection.** HTTP, OpenAPI, SDKs, messages, and future MCP/RPC surfaces may expose the lifecycle, but none becomes canonical semantic authority.
+9. **Eviction removes active realization, not capability availability or history.** The realization becomes terminal, while an eligible registered capability remains available for a later activation. Authority, plans, decisions, and evidence remain according to retention policy.
+10. **Physical existence has separate authority.** Realization policy governs activation, warm retention, idle disposition, rehydration, and minimum capacity without redefining capability meaning.
+11. **Every active workload must explain why it exists.** Its causal lineage reaches target realization, plan, provider requirement, responsibility, scenario, capability, intent, realization policy, and activation cause.
+12. **Transport is a projection.** HTTP, OpenAPI, SDKs, messages, and future MCP/RPC surfaces may expose the lifecycle, but none becomes canonical semantic authority.
 
 ## Product and plane boundaries
 
@@ -119,12 +133,35 @@ This yields three logical planes even if the first deployment uses one gateway:
 
 The runtime must operate from verified cached bundles and plans; it must not require a synchronous control-plane call for every kernel step.
 
+### Product hierarchy and reserved boundary
+
+The review identified three related products. Naming them now prevents the first API from absorbing responsibilities that belong above or below it.
+
+```text
+Intentional Environment authority (reserved)
+  -> composes registered capabilities, realization policies, and environment profiles
+
+Capability-on-Demand runtime
+  -> decides and reconciles when admitted physical state should exist
+
+Intent Realization API
+  -> plans and applies governed intent to explicit targets
+
+SDA platform
+  -> executes scenarios, admits outcomes, preserves evidence, and proves experience
+```
+
+Only the Intent Realization API and the minimum runtime mechanics needed for its two slices are implemented initially. Intentional Environment authority is defined as a reserved composition boundary in Phase 0 and modeled after the primitive is proven.
+
+Capability registration management is likewise a separate maintainer concern. The realization API resolves admitted registrations by immutable identity; it does not silently register, deprecate, or revoke capabilities as a side effect of planning or realization.
+
 ## Recommended public v1 surface
 
 ### Resource model
 
 | Method and path | Purpose | Notes |
 | --- | --- | --- |
+| `GET /v1/capability-registrations/{registrationId}` | Read admitted registration, release, policy links, and target availability | Registration mutation remains a separate maintainer API |
 | `POST /v1/realization-plans` | Admit and resolve desired state without changing a target | Returns `202`; produces an immutable plan and plan digest |
 | `GET /v1/realization-plans/{planId}` | Read plan status, target resolutions, decisions, and digest | Sensitive provider detail may require a stronger permission |
 | `POST /v1/realizations` | Apply an admitted plan | Production profiles require `planDigest`; simulation may allow inline intent that creates a plan atomically |
@@ -137,6 +174,8 @@ The runtime must operate from verified cached bundles and plans; it must not req
 | `GET /v1/executions/{executionId}/evidence` | Read admitted kernel and obligation evidence | Separate result and evidence permissions where required |
 
 Use `application/problem+json` with stable SDA problem types and reason codes. Use `202 Accepted` and `Location` for asynchronous commands. Use `409` for idempotency/body conflicts or stale plans, `422` for admitted-contract or semantic findings, and fail without cross-tenant resource disclosure.
+
+The v1 evidence model must support reverse lookup from a physical workload identity to its causal realization lineage. Whether that operator capability is projected as `/lineage`, `/why-running`, a graph query, or an operations UI is deliberately left to interface design and authorization review; the underlying edges are mandatory in Slice 1.
 
 ### Why plan before apply
 
@@ -163,6 +202,10 @@ For low-risk simulation, the server may create and immediately apply a plan whil
     "requiredExperienceIds": [
       "document-facts-are-available"
     ]
+  },
+  "realizationPolicy": {
+    "policyId": "document-intelligence-on-demand",
+    "version": "1.0.0"
   },
   "targets": [
     {
@@ -219,6 +262,52 @@ A versioned, digestible authority binding:
 
 For v1, add this as an authority referenced by the capability bundle rather than forcing an immediate breaking change to `capability.v2`. A future capability version may incorporate it once the model is proven.
 
+### Capability registration
+
+An admitted registration makes one or more immutable capability releases available for planning. It contains:
+
+- stable registration and capability identities;
+- admitted release aliases resolved to bundle digests;
+- registration state: `REGISTERED`, `DEPRECATED`, or `REVOKED`;
+- allowed environment/profile scopes;
+- default and permitted realization-policy references;
+- compatibility, ownership, discovery, and revocation metadata; and
+- registration admission evidence.
+
+Registration is not physical installation. A registered capability can have zero active realizations. Eviction terminates a realization but leaves an eligible registration available. Deprecation may block new consumers after a policy window without destroying evidence. Revocation blocks new plans and activations; policy separately decides whether existing active realizations must be evicted.
+
+### Realization policy authority
+
+A versioned, digestible policy governs **when and for how long physical realization should exist**, independently of what the capability means. Avoid one overloaded mode enum; model the orthogonal decisions explicitly:
+
+```json
+{
+  "realizationPolicyType": "sda-realization-policy.v1",
+  "policyId": "document-intelligence-on-demand",
+  "activation": {
+    "mode": "ON_DEMAND"
+  },
+  "retention": {
+    "warmFor": "PT30M",
+    "idleDisposition": "EVICT"
+  },
+  "capacity": {
+    "minimumWarmInstances": 0,
+    "scaleToZero": true
+  },
+  "rehydration": {
+    "mode": "AUTOMATIC"
+  },
+  "placement": {
+    "mode": "PROFILE_RESOLVED"
+  }
+}
+```
+
+The bounded v1 vocabulary should leave room for `ALWAYS_WARM`, `ON_DEMAND`, `EVENT_DRIVEN`, and `SCHEDULED` activation; timed or pressure-based retention; `EVICT` or `HIBERNATE` idle disposition; automatic or approval-required rehydration; minimum warm capacity; scale-to-zero; and remote-only placement. Phase 1 admits the authority model. Slice 1 needs only the minimum `ON_DEMAND`/explicit-activation and eviction behavior; other modes are added only with executable conformance scenarios.
+
+Every plan pins the selected policy digest. Every physical activation records an activation cause such as an apply request, execution demand, event, schedule, always-warm reconciliation, operator intervention, or rehydration.
+
 ### Environment profile authority
 
 A versioned and digestible profile describing permitted physical variance:
@@ -234,11 +323,23 @@ A versioned and digestible profile describing permitted physical variance:
 
 Aliases such as `simulation` or `production-east` are resolved to immutable profile digests during planning.
 
+### Intentional Environment authority (reserved)
+
+This future authority describes the intended capability availability of a person, role, machine, fleet, simulation, or named environment. It composes, by immutable reference:
+
+- capability registrations;
+- realization policies and scope overrides;
+- environment profiles and target selectors;
+- availability, cost, security, and evidence policies; and
+- compatibility and composition decisions.
+
+It does not duplicate capability, scenario, or provider meaning. A future Intentional Environment reconciler will expand the composition into realization plans and policy-driven activations. Phase 0 reserves the ownership and boundary; Slice 1 does not implement this authority or reconciler.
+
 ### Realization plan
 
 An immutable, content-addressed snapshot containing:
 
-- intent, capability bundle, interface authority, and contract digests;
+- intent, capability registration, capability bundle, realization policy, interface authority, and contract digests;
 - target environment-profile digests;
 - policy and provider-catalog snapshot digests;
 - target-specific scenario/responsibility graph;
@@ -250,6 +351,29 @@ An immutable, content-addressed snapshot containing:
 - deterministic plan digest and provenance.
 
 The plan selects semantic providers and required mechanics. A scheduler may select ephemeral replicas, nodes, endpoints, or device instances during application; those physical decisions become realization evidence rather than changing the plan's meaning.
+
+### Independent lifetimes and cold availability
+
+Capability registration, plan, and realization must not share one status machine:
+
+```text
+CAPABILITY REGISTRATION
+REGISTERED -> DEPRECATED -> REVOKED
+
+PLAN
+REQUESTED -> PLANNING -> ADMITTED
+                    \-> BLOCKED
+ADMITTED -> STALE | SUPERSEDED | REVOKED
+
+REALIZATION
+REQUESTED -> APPLYING -> ACTIVE -> PROVING -> PROVED
+                 |          |         |
+                 +-------> BLOCKED <--+
+                 +-------> FAILED
+ACTIVE/PROVED -> EVICTING -> EVICTED
+```
+
+`COLD` is a derived availability state for a registered capability, target scope, and realization policy when no eligible active realization exists. It is not a hidden running instance and does not mutate a historical `EVICTED` realization back to life. Rehydration creates a newly fenced target realization with its own activation cause and a causal link to the prior realization or reusable admitted plan.
 
 ### Realization and target realization
 
@@ -284,18 +408,39 @@ An immutable proof binds:
 
 `ACTIVE` does not imply `PROVED`. A proof can be `SATISFIED`, `NOT_SATISFIED`, or `NOT_OBSERVABLE` without rewriting the underlying testimony.
 
+### Causal realization lineage and “why running” proof
+
+Every admitted physical workload must record enough immutable identity to traverse:
+
+```text
+physical workload or process
+  -> target realization
+  -> parent realization
+  -> realization plan and policy
+  -> provider binding and requirement
+  -> responsibility
+  -> scenario
+  -> capability registration and bundle
+  -> intent
+```
+
+The lineage also records the activation cause, actor or workload identity, target profile, policy decision, start time, lease/fencing identity, and any remaining warm-retention window. A workload without a complete chain is not conforming and must not contribute to a `PROVED` disposition.
+
 ## Component architecture
 
 ```mermaid
 flowchart LR
     C["Authorized caller or projected SDK"] --> G["Reference API host"]
     G --> A["Authority and profile registries"]
+    G --> CR["Capability registrations"]
+    G --> RP["Realization policies"]
     G --> P["Realization planning service"]
     P --> R["Responsibility and provider resolver"]
     P --> X["Projection planner and projectors"]
     P --> D["Admission and policy decisions"]
     P --> S["Immutable plan store"]
     G --> O["Durable realization orchestrator"]
+    RP --> O
     O --> T["Target-agent port"]
     T --> L["Local simulation agent"]
     T --> M["Remote realization agent"]
@@ -322,35 +467,40 @@ flowchart LR
 
 ### New application components
 
-1. **Authority registry ports** for intent, environment profile, provider declaration, policy snapshot, and interface authority lookup by immutable digest.
+1. **Authority registry ports** for intent, capability registration, environment profile, realization policy, provider declaration, policy snapshot, and interface authority lookup by immutable digest.
 2. **Realization planning service** that validates the request, resolves all aliases, creates per-target graphs, and produces a deterministic plan.
 3. **Provider resolution engine** that explains every selection and returns findings instead of silently falling back.
 4. **Projection coordinator** that invokes admitted projectors, stages artifacts transactionally, and records digests and provenance.
 5. **Durable realization orchestrator** that owns child-target state, idempotency, leases/fencing, rollout, retries, compensation, and eviction.
 6. **Target-agent port and protocol** that applies only signed/admitted plans, reports readiness and physical state, and returns trusted testimony.
-7. **Evidence repository and proof builder** that preserve immutable events and compute target and aggregate dispositions.
+7. **Evidence repository, causal-lineage index, and proof builder** that preserve immutable events, answer why-running queries, and compute target and aggregate dispositions.
 8. **Reference HTTP adapter** that authenticates, derives trusted context, enforces limits, maps problems, and delegates to application services.
 9. **API projection capability** that compiles SDA interface authority to an API operation graph, OpenAPI 3.1.2, and generated SDKs.
+10. **Capability availability projection** that derives `COLD`, active, and proved availability from registration, policy, target realizations, and evidence without merging their lifecycles.
 
 ## First two vertical slices
 
 ### Slice 1: one deterministic simulation target
 
-Use the existing generic example capability with concrete input/evidence contracts. Add an admitted intent authority and a simulation environment profile.
+Use the existing generic example capability with concrete input/evidence contracts. Add an admitted intent authority, capability registration, `ON_DEMAND` realization policy, and simulation environment profile.
 
 The demonstration must:
 
-1. submit a realization plan request;
-2. pin authority, profile, catalog, policy, and projector digests;
-3. resolve one deterministic simulator provider;
-4. project a runnable target artifact;
-5. apply it through the local target-agent port;
-6. invoke one scenario through the public execution API;
-7. execute the canonical corpus;
-8. produce an experience proof; and
-9. evict active state while preserving the plan and proof.
+1. show that the capability is `REGISTERED` and initially `COLD` for the target;
+2. submit a realization plan request;
+3. pin authority, registration, environment, realization-policy, catalog, policy, and projector digests;
+4. resolve one deterministic simulator provider;
+5. project a runnable target artifact;
+6. apply it through the local target-agent port with an explicit activation cause;
+7. invoke one scenario through the public execution API;
+8. execute the canonical corpus;
+9. produce an experience and causal-lineage proof;
+10. answer why the physical simulator workload is running;
+11. evict active state while preserving registration, plan, and proof;
+12. show the registered capability returned to `COLD`; and
+13. rehydrate it as a new target realization without changing capability meaning.
 
-Required negative cases are invalid authority, stale plan, unsupported target mechanic, policy denial, conflicting idempotency reuse, provider failure, unobservable evidence, and failed eviction.
+Required negative cases are invalid or revoked registration, invalid realization policy, invalid authority, stale plan, unsupported target mechanic, policy denial, conflicting idempotency reuse, provider failure, incomplete causal lineage, unobservable evidence, and failed eviction.
 
 ### Slice 2: unchanged authority across heterogeneous targets
 
@@ -372,7 +522,9 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Resolve the current three `K006C` workspace findings for Android Compose, JavaFX, and SwiftUI implementation metadata.
 - Make `npm run test:all` pass from a clean checkout and record source/toolchain digests.
 - Ratify the laws, plane boundaries, public resource model, and intent/environment ownership.
-- Record ADRs for plan-before-apply, one reference host, OpenAPI as projection, and target-agent authority limits.
+- Record independent capability-registration, plan, realization, and derived-availability lifetimes.
+- Reserve the Intentional Environment authority and ownership boundary without implementing it.
+- Record ADRs for plan-before-apply, realization-policy authority, mandatory causal lineage, one reference host, OpenAPI as projection, and target-agent authority limits.
 - Define the initial risk profile and first simulation target.
 
 **Exit:** the repository reference gate is green, and the team has approved the semantic decisions that would otherwise cause rework.
@@ -381,15 +533,15 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 
 **Estimate:** 3–5 engineer-weeks
 
-- Add schemas and capability contracts for intent authority, environment profile, plan request, plan, target resolution, stage evidence, and proof.
+- Add schemas and capability contracts for intent authority, capability registration, realization policy, environment profile, plan request, plan, target resolution, causal lineage, availability, stage evidence, and proof.
 - Add workspace ownership and placement rules before adding new top-level authority trees.
 - Implement immutable registry ports and in-memory conformance adapters.
-- Implement alias-to-digest resolution and canonical plan hashing.
+- Implement registration/release and alias-to-digest resolution, realization-policy selection, and canonical plan hashing.
 - Implement scenario/responsibility graph composition per target.
 - Implement explainable provider selection with no silent fallback.
 - Add compatibility, negative, determinism, and stale-input tests.
 
-**Exit:** one request produces a schema-admitted, byte-deterministic, per-target plan or explicit governed findings without changing a target.
+**Exit:** one registered capability and selected realization policy produce a schema-admitted, byte-deterministic, per-target plan or explicit governed findings without changing a target.
 
 ### Phase 2 — API projection substrate and execution boundary
 
@@ -400,6 +552,7 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Build the target-neutral API operation graph with `x-sda-*` lineage.
 - Project deterministic OpenAPI 3.1.2 under a bounded schema profile.
 - Implement the Node reference host, authenticated request context, request limits, and RFC 9457 problem mapping.
+- Expose read-only capability registration and derived availability without adding registration mutation to the realization API.
 - Expose the generic execution resource over `DurableExecutionOrchestrator` using a public submission DTO that cannot spoof tenant, subject, region, time, or trace lineage.
 - Add interface, host, and wire-conformance tests.
 
@@ -411,12 +564,13 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 
 - Implement the durable parent/child realization repository and orchestrator.
 - Implement local target-agent, projection, apply, readiness, retry, compensation, and eviction adapters.
+- Implement the minimum `ON_DEMAND` policy behavior, explicit activation causes, cold availability projection, and rehydration as a new fenced realization.
 - Bind realization to execution and canonical corpus invocation.
-- Implement stage testimony, proof construction, and redacted event/proof reads.
+- Implement stage testimony, causal-lineage indexing, why-running proof, proof construction, and redacted event/proof reads.
 - Run Slice 1 end to end, including the negative cases.
 - Add crash/restart, lease expiry, fencing, duplicate suppression, and orphan reconciliation tests.
 
-**Exit:** the simulation north-star demo is repeatable from a clean checkout and returns proof that traces intent to experience closure.
+**Exit:** the simulation north-star demo is repeatable from a clean checkout, returns proof that traces every active workload to intent and activation cause, and shows that eviction returns the still-registered capability to cold availability.
 
 ### Phase 4 — remote cross-apply and fleet behavior
 
@@ -454,6 +608,7 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Add load, longevity, failure-injection, recovery, and supply-chain tests.
 - Set and prove a named workload profile and SLO.
 - Add compatibility enforcement, controlled promotion, rollback, revocation, and package publication.
+- Implement additional admitted realization-policy modes only with lifecycle, recovery, and causal-lineage conformance scenarios.
 
 **Exit:** the API and target runtime satisfy named security, operability, scale, recovery, and release gates for one production pilot.
 
@@ -473,12 +628,12 @@ These ranges exclude a general marketplace, multi-region federation, disconnecte
 
 | Workstream | Primary output | Natural owner |
 | --- | --- | --- |
-| Semantic authority | Intent/profile/plan/proof contracts and compatibility laws | SDA architecture and capability governance |
+| Semantic authority | Intent/registration/policy/profile/plan/proof contracts, Intentional Environment boundary, and compatibility laws | SDA architecture and capability governance |
 | Planning and resolution | Deterministic graph, provider decisions, plan digest | Control-plane/runtime team |
 | Projection | API, artifact, and target projectors with conformance evidence | Projection/tooling team |
-| Realization runtime | Durable state, rollout, target-agent protocol, reconciliation, eviction | Platform/runtime team |
+| Realization runtime | Durable state, policy activation, availability, rollout, target-agent protocol, reconciliation, rehydration, and eviction | Platform/runtime team |
 | Execution | Public submission mapping and durable scenario execution | Runtime/API team |
-| Evidence and proof | Evidence store, redaction, evaluators, target/aggregate proof | Assurance/observability team |
+| Evidence and proof | Evidence store, redaction, causal-lineage index, why-running queries, evaluators, and target/aggregate proof | Assurance/observability team |
 | API and SDK | Interface authority, host, OpenAPI, wire corpus, packages | API/developer-experience team |
 | Security and operations | Identity, tenancy, policy, signing, limits, SLOs, recovery | Security/platform operations |
 
@@ -491,12 +646,15 @@ Do not overload `ADMITTED` or `KERNEL_CONFORMANT`. Add separately evidenced gate
 | Gate | Claim |
 | --- | --- |
 | `INTENT_AUTHORITY_CONFORMANT` | Intent is admitted, stable, capability-bound, and experience-complete |
+| `CAPABILITY_REGISTRATION_CONFORMANT` | Registration, releases, lifecycle, ownership, and revocation behavior are admitted and independent of realization |
+| `REALIZATION_POLICY_CONFORMANT:<policy>` | Activation, retention, capacity, rehydration, and placement authority is complete, bounded, and digest-pinned |
 | `ENVIRONMENT_PROFILE_CONFORMANT:<profile>` | Profile is complete, compatible, policy-admitted, and digest-pinned |
 | `REALIZATION_PLAN_CONFORMANT` | Plan is deterministic, complete, source-attributable, and free of unresolved findings |
 | `PROVIDER_RESOLUTION_CONFORMANT:<target>` | Every responsibility resolves to exactly one admitted provider or explicitly admitted strategy |
 | `PROJECTION_CONFORMANT:<target>` | Artifacts are deterministic, admitted, and equivalent to the plan |
 | `TARGET_AGENT_CONFORMANT:<profile>` | Agent verifies authority, applies only permitted mechanics, reconciles safely, and emits trusted testimony |
 | `REALIZATION_CONFORMANT:<target>` | Physical state matches the admitted plan and profile |
+| `CAUSAL_LINEAGE_CONFORMANT:<target>` | Every active workload traces without gaps to target realization, plan, policy, responsibility, scenario, capability, intent, and activation cause |
 | `EXPERIENCE_PROVED:<target>` | Canonical execution evidence satisfies the obligation and promised experience |
 | `CROSS_APPLY_CONFORMANT:<target-set>` | Admitted target variance preserves required semantic and experience equivalence |
 | `API_PROJECTION_CONFORMANT` | OpenAPI is deterministic, valid, and equivalent to interface authority |
@@ -511,10 +669,11 @@ Gate evidence must include subject digest, evaluator identity, policy version, d
 
 ### Contract and authority tests
 
-- Valid, invalid, incomplete, conflicting, deprecated, and unsupported intent/profile instances.
+- Valid, invalid, incomplete, conflicting, deprecated, revoked, and unsupported intent/registration/realization-policy/profile instances.
 - Every reference resolved from an allowlisted immutable source; no arbitrary remote `$ref` fetching.
 - Authority aliases resolved to digests before planning.
 - Additive and breaking compatibility vectors.
+- Registration state changes never silently mutate historical plan or realization evidence.
 
 ### Planning tests
 
@@ -523,6 +682,7 @@ Gate evidence must include subject digest, evaluator identity, policy version, d
 - Stable explanation for provider selection and rejection.
 - No target-language or provider vocabulary in canonical intent.
 - No silent fallback when mechanics or evidence capabilities are missing.
+- Realization-policy changes alter the plan digest but never capability meaning.
 
 ### Lifecycle and failure tests
 
@@ -531,6 +691,9 @@ Gate evidence must include subject digest, evaluator identity, policy version, d
 - Stale plan, revoked bundle, expired evidence, target drift, and concurrent mutation.
 - Provider failure, projection failure, partial apply, failed compensation, unreachable agent, and unobservable proof.
 - Aggregate state that accurately represents mixed target outcomes.
+- Eviction leaves the capability registered, derives cold availability, and never resurrects the terminal realization record.
+- Rehydration creates a new fenced realization with a causal link and activation cause.
+- Every active physical workload resolves a complete why-running chain; missing edges fail conformance.
 
 ### Security tests
 
@@ -555,6 +718,10 @@ Run one canonical corpus against every target. Compare semantic identities, admi
 | Dynamic provider capacity breaks deterministic plans | Identical intent produces unexplained differences | Separate semantic provider selection from ephemeral instance placement evidence |
 | Target agent grows into a second control plane | Meaning and policy diverge at the edge | Agent verifies and applies plans; central/federated authority owns resolution and admission |
 | `ACTIVE` is mistaken for success | Deployed mechanics fail the promised experience | Require a separate proof stage and `EXPERIENCE_PROVED` gate |
+| Registration and realization lifetimes collapse | Eviction looks like uninstallation and capability-on-demand becomes unsafe | Separate status machines and derive cold availability without mutating history |
+| Realization policy leaks into capability meaning | Physical optimization changes portable semantics | Separate digestible authority pinned by plans and evaluated by the runtime |
+| Physical workloads lack causal lineage | Operators cannot explain, govern, or safely evict running state | Make why-running lineage an admission gate, not an optional observability feature |
+| Realization API absorbs environment composition | The first API becomes an unbounded operating-environment manager | Reserve Intentional Environment authority as a higher composition layer |
 | Fleet aggregation hides partial failure | False enterprise-level success | First-class child realizations and explicit aggregate policy/disposition |
 | Public DTO reuses internal `ExecutionRequest` | Caller spoofs trusted context | Map a smaller public contract to the canonical request server-side |
 | API or OpenAPI becomes canonical | SDA meaning is reduced to transport shapes | Project from interface authority and retain `x-sda-*` lineage and digests |
@@ -566,31 +733,41 @@ Run one canonical corpus against every target. Compare semantic identities, admi
 The recommended choice is listed first.
 
 1. **Intent identity:** add explicit `intent-authority.v1` referenced by the bundle; alternatively use capability identity and purpose temporarily.
-2. **Apply safety:** require an immutable plan digest for production-class profiles; alternatively allow direct inline realization everywhere.
-3. **First public product:** realization API backed by an execution API foundation; alternatively release the generic execution API as a separate product first.
-4. **First host:** one Node/TypeScript host; alternatively choose C# and accept a new binding to the existing TypeScript application core.
-5. **First targets:** deterministic local simulation followed by one remote container/namespace target; select the actual second environment during Phase 0.
-6. **Provider selection:** deterministic policy over a pinned provider-catalog snapshot; define which capacity facts may remain apply-time placement concerns.
-7. **Fleet semantics:** default to `stop-on-first-unproved-target` for the pilot; define whether later profiles permit best-effort or quorum dispositions.
-8. **Proof timing:** automatically run the canonical corpus after realization for the pilot; define when production uses sampling, continuous proof, or an explicit proof request.
-9. **Artifact and plan trust:** select signing authority, artifact registry, and target-agent trust root for the remote slice.
-10. **Durable production providers:** select execution/realization store, evidence store, bundle/profile registry, identity provider, policy engine, and secret provider before Phase 6.
-11. **SDK order:** TypeScript and C# first, then Python, Java, and Go from unchanged authority.
-12. **Compatibility policy:** approve API versioning, capability/interface/profile evolution, deprecation window, and evidence retention.
+2. **Capability registration:** use an independent `REGISTERED -> DEPRECATED -> REVOKED` lifecycle and keep registration mutation out of the realization API.
+3. **Realization policy:** admit orthogonal activation, retention, capacity, rehydration, and placement fields rather than one overloaded mode enum.
+4. **Slice 1 policy scope:** implement `ON_DEMAND`/explicit activation, cold availability, eviction, and rehydration first; admit other modes only with executable scenarios.
+5. **Cold and rehydration semantics:** derive `COLD` from registration, policy, target, and absence of an active realization; create a new realization identity on rehydration rather than reopening an evicted record.
+6. **Intentional Environment:** reserve a higher composition authority now and defer its schema and reconciler until after cross-apply closes.
+7. **Causal lineage:** make the complete why-running chain a realization admission requirement; choose the operator-facing query projection during API authorization design.
+8. **Apply safety:** require an immutable plan digest for production-class profiles; alternatively allow direct inline realization everywhere.
+9. **First public product:** realization API backed by an execution API foundation; alternatively release the generic execution API as a separate product first.
+10. **First host:** one Node/TypeScript host; alternatively choose C# and accept a new binding to the existing TypeScript application core.
+11. **First targets:** deterministic local simulation followed by one remote container/namespace target; select the actual second environment during Phase 0.
+12. **Provider selection:** deterministic policy over a pinned provider-catalog snapshot; define which capacity facts may remain apply-time placement concerns.
+13. **Fleet semantics:** default to `stop-on-first-unproved-target` for the pilot; define whether later profiles permit best-effort or quorum dispositions.
+14. **Proof timing:** automatically run the canonical corpus after realization for the pilot; define when production uses sampling, continuous proof, or an explicit proof request.
+15. **Artifact and plan trust:** select signing authority, artifact registry, and target-agent trust root for the remote slice.
+16. **Durable production providers:** select execution/realization store, evidence store, bundle/profile/registration registry, identity provider, policy engine, and secret provider before Phase 6.
+17. **SDK order:** TypeScript and C# first, then Python, Java, and Go from unchanged authority.
+18. **Compatibility policy:** approve API versioning, capability/registration/policy/interface/profile evolution, deprecation window, and evidence retention.
 
 ## Definition of done for the first reviewable product
 
 The single-target vertical slice is done only when the team can demonstrate all of the following from a clean checkout:
 
 - one admitted intent and capability authority is submitted without provider-specific mechanics;
+- the capability is independently registered and cold before realization;
 - one immutable plan pins all material inputs and reproduces byte-for-byte;
+- the plan pins the selected realization-policy digest without changing capability meaning;
 - one simulation profile resolves a deterministic provider and projection;
 - the target agent realizes the plan idempotently and reports physical testimony;
+- every active physical workload can answer why it is running through a gap-free causal chain to intent and activation cause;
 - a scenario is invoked through the public execution boundary;
 - the canonical corpus closes with admitted outcome and obligation evidence;
 - the proof traces from intent ID to experience disposition;
 - stale, invalid, denied, failed, and unobservable cases fail closed with stable reasons;
-- eviction removes active state but retains authority, plan, and proof history;
+- eviction removes active state but retains registration, authority, plan, and proof history;
+- post-eviction availability is cold, and rehydration creates a new fenced realization without semantic changes;
 - the API description is projected from interface authority; and
 - the repository reference gate and all new realization gates pass.
 
@@ -599,12 +776,13 @@ The architecture is ready for the remote cross-apply slice when that demonstrati
 ## Suggested team review sequence
 
 1. Confirm the product boundary and non-goals.
-2. Ratify the ten architectural laws.
-3. Decide the intent authority and plan/apply contracts.
-4. Walk the single-target vertical slice and its failure cases.
-5. Confirm component ownership and the first remote target.
-6. Approve phase exits and named conformance gates.
-7. Re-estimate with named engineers and selected production technologies.
+2. Ratify the twelve architectural laws.
+3. Approve the independent lifetimes, realization policy, why-running lineage, and reserved Intentional Environment boundary.
+4. Decide the intent authority and plan/apply contracts.
+5. Walk the single-target vertical slice and its failure cases.
+6. Confirm component ownership and the first remote target.
+7. Approve phase exits and named conformance gates.
+8. Re-estimate with named engineers and selected production technologies.
 
 ## Recommended outcome
 
@@ -614,11 +792,13 @@ The smallest credible path is:
 
 ```text
 admitted intent
+  -> registered capability plus realization policy
   -> immutable realization plan
   -> one simulation target
   -> governed execution
-  -> experience proof
-  -> eviction with retained history
+  -> experience and why-running proof
+  -> eviction to cold availability with retained history
+  -> rehydration as a new realization
 ```
 
-Then cross-apply the unchanged authority to one remote target. Only after that proof should the project broaden into five SDKs, production Kubernetes realization, fleet-scale rollout, description-based authoring, federation, or a marketplace.
+Then cross-apply the unchanged authority to one remote target. Capability-on-demand and a future Intentional Environment become compositions of that proven primitive, not responsibilities smuggled into the first API. Only after that proof should the project broaden into five SDKs, production Kubernetes realization, fleet-scale rollout, description-based authoring, federation, or a marketplace.
