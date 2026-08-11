@@ -46,6 +46,15 @@ capability. Absence of that provider fails closed with
 `MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER`; it never authorizes a generic
 UI fallback or handwritten consumer UI glue.
 
+The reference Node embodiment realizes this boundary through
+`sda-node-authority-transformation-semantic-read-model.v1`. It admits
+consumer-owned `semantic-transformation-authority.v1` recipes, evaluates them
+with the existing generic transformation platform, and treats the resulting
+record keys as semantic output roles. Authority containment, canonical digest,
+and provider authority-type support are checked before the UI gateway listens.
+Raw-media decoding or external observation is a separate provider capability;
+read-model admission does not silently grant either mechanic.
+
 Cross-apply UI claims are digest-bound. A framework embodiment is compared only
 when it executes the same frozen `consumer-ui-authority.v1` digest and the same
 `consumer-ui-vector-corpus.v1` digest. Parity compares canonical semantic

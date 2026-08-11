@@ -6,15 +6,33 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-test("digest-bound input resolution delegates opaque authority and role-bound sources to a consumer provider", async (context) => {
+test("the admitted transformation provider derives a consumer read model entirely from digest-bound authority", async (context) => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-"));
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
   const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
   const authority = {
-    authorityType: "consumer-semantic-read-model-authority.v1",
-    authorityId: "catalog-source-resolution",
-    consumerMeaning: { fields: ["recordId", "displayName", "items"] }
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{
+      id: "import-catalog-source",
+      expression: {
+        op: "object",
+        fields: {
+          "review-model": {
+            op: "object",
+            fields: {
+              recordId: { op: "literal", value: "record-001" },
+              displayName: { op: "path", from: "root", path: "sources.source-description" },
+              sourceDocument: { op: "path", from: "root", path: "sources.selected-document" },
+              items: { op: "array", items: [{ op: "literal", value: "alpha" }, { op: "literal", value: "beta" }] }
+            }
+          }
+        }
+      }
+    }]
   };
   fs.writeFileSync(path.join(workspace, "input-resolution.authority.json"), `${JSON.stringify(authority, null, 2)}\n`, "utf8");
   const operation = {
@@ -31,21 +49,7 @@ test("digest-bound input resolution delegates opaque authority and role-bound so
     mediaType: "text/plain",
     contentBase64: Buffer.from("alpha\nbeta", "utf8").toString("base64")
   });
-  let admittedRequest;
-  const provider = {
-    providerId: "consumer-owned-catalog-read-model.v1",
-    authorityTypes: ["consumer-semantic-read-model-authority.v1"],
-    async resolve(request) {
-      admittedRequest = request;
-      return {
-        disposition: "ADMITTED",
-        outputs: {
-          "review-model": { recordId: "record-001", displayName: "Imported record", items: ["alpha", "beta"] }
-        },
-        evidence: { evidenceType: "consumer-semantic-read-model-evidence.v1", consumerOwned: true }
-      };
-    }
-  };
+  const provider = new NodeAuthorityTransformationSemanticReadModelProvider(path.resolve(__dirname, "../../.."));
   const result = await resolveConsumerInput(workspace, operation, {
     "selected-document-state": encodedDocument,
     "source-description-state": "Catalog source"
@@ -53,13 +57,37 @@ test("digest-bound input resolution delegates opaque authority and role-bound so
 
   assert.equal(result.disposition, "ADMITTED");
   assert.equal(result.providerId, provider.providerId);
-  assert.equal(result.outputs["review-model"].displayName, "Imported record");
-  assert.deepEqual(admittedRequest.authority, authority);
-  assert.equal(admittedRequest.recipeId, "import-catalog-source");
-  assert.deepEqual(Object.keys(admittedRequest.sources), ["selected-document", "source-description"]);
-  assert.equal(admittedRequest.sources["source-description"], "Catalog source");
-  assert.equal(admittedRequest.sources["selected-document"], encodedDocument);
-  assert.equal(result.evidence.consumerOwned, true);
+  assert.equal(result.outputs["review-model"].displayName, "Catalog source");
+  assert.equal(result.outputs["review-model"].sourceDocument, encodedDocument);
+  assert.deepEqual(result.outputs["review-model"].items, ["alpha", "beta"]);
+  assert.equal(result.evidence.authorityDigest, operation.authorityDigest);
+  assert.equal(result.evidence.transformationId, operation.recipeId);
+  assert.deepEqual(result.evidence.outputRoles, ["review-model"]);
+});
+
+test("the transformation provider reports a stable rejection when consumer authority omits the requested recipe", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-recipe-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
+  const authority = {
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{ id: "another-recipe", expression: { op: "object", fields: {} } }]
+  };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: canonicalDigest(authority),
+      recipeId: "requested-recipe",
+      sourceBindings: []
+    }, {}, new NodeAuthorityTransformationSemanticReadModelProvider(path.resolve(__dirname, "../../.."))),
+    /CONSUMER_SEMANTIC_READ_MODEL_PROVIDER_REJECTED:.*SEMANTIC_READ_MODEL_RECIPE_NOT_FOUND/
+  );
 });
 
 test("input resolution rejects authority drift before invoking a consumer provider", async (context) => {
@@ -79,6 +107,7 @@ test("input resolution rejects authority drift before invoking a consumer provid
     }, {}, {
       providerId: "must-not-run.v1",
       authorityTypes: [authority.authorityType],
+      admit() { throw new Error("must not admit"); },
       async resolve() { invoked = true; return { disposition: "ADMITTED", outputs: {} }; }
     }),
     /INPUT_RESOLUTION_AUTHORITY_DIGEST_DIVERGENCE/
@@ -121,6 +150,88 @@ test("the UI server rejects a projected source-resolution operation before runti
   await assert.rejects(
     startUiParityServer({ repositoryRoot: path.resolve(__dirname, "../../.."), workspaceRoot: workspace }),
     /MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER/
+  );
+});
+
+test("the UI server rejects a source-resolution authority type unsupported by its admitted provider before runtime", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-ui-server-authority-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const projected = path.join(workspace, "projected");
+  fs.mkdirSync(path.join(projected, "ui-parity"), { recursive: true });
+  fs.mkdirSync(path.join(projected, "react", "authority"), { recursive: true });
+  const legacyAuthority = { authorityType: "legacy-consumer-input-authority.v1", recipes: [] };
+  fs.writeFileSync(path.join(workspace, "legacy-authority.json"), JSON.stringify(legacyAuthority), "utf8");
+  fs.writeFileSync(path.join(projected, "ui-parity", "targets.json"), JSON.stringify({ admittedTargets: ["react"] }), "utf8");
+  fs.writeFileSync(path.join(projected, "react", "index.generated.html"), "<!doctype html>", "utf8");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  fs.writeFileSync(path.join(projected, "react", "authority", "ui-authority.react.json"), JSON.stringify({
+    interactionAuthority: {
+      operations: [{
+        operationId: "resolve-source",
+        kind: "resolve-input",
+        authorityRef: "legacy-authority.json",
+        authorityDigest: canonicalDigest(legacyAuthority),
+        recipeId: "legacy-recipe",
+        sourceBindings: []
+      }]
+    }
+  }), "utf8");
+  const { startUiParityServer } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-parity-server.js");
+
+  await assert.rejects(
+    startUiParityServer({
+      repositoryRoot: path.resolve(__dirname, "../../.."),
+      workspaceRoot: workspace,
+      consumerSemanticReadModelProvider: {
+        providerId: "semantic-transformations-only.v1",
+        authorityTypes: ["semantic-transformation-authority.v1"],
+        admit() {},
+        async resolve() { return { disposition: "ADMITTED", outputs: {} }; }
+      }
+    }),
+    /CONSUMER_SEMANTIC_READ_MODEL_AUTHORITY_NOT_SUPPORTED/
+  );
+});
+
+test("the UI server rejects a missing authority recipe before runtime", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-ui-server-recipe-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const projected = path.join(workspace, "projected");
+  fs.mkdirSync(path.join(projected, "ui-parity"), { recursive: true });
+  fs.mkdirSync(path.join(projected, "react", "authority"), { recursive: true });
+  const authority = {
+    authorityType: "semantic-transformation-authority.v1",
+    transformations: [{ id: "available-recipe", expression: { op: "object", fields: {} } }]
+  };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+  fs.writeFileSync(path.join(projected, "ui-parity", "targets.json"), JSON.stringify({ admittedTargets: ["react"] }), "utf8");
+  fs.writeFileSync(path.join(projected, "react", "index.generated.html"), "<!doctype html>", "utf8");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  fs.writeFileSync(path.join(projected, "react", "authority", "ui-authority.react.json"), JSON.stringify({
+    interactionAuthority: {
+      operations: [{
+        operationId: "resolve-source",
+        kind: "resolve-input",
+        authorityRef: "authority.json",
+        authorityDigest: canonicalDigest(authority),
+        recipeId: "missing-recipe",
+        sourceBindings: []
+      }]
+    }
+  }), "utf8");
+  const { NodeAuthorityTransformationSemanticReadModelProvider } = await import(
+    "../../../artifacts/tools/dist/adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js"
+  );
+  const { startUiParityServer } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-parity-server.js");
+  const repositoryRoot = path.resolve(__dirname, "../../..");
+
+  await assert.rejects(
+    startUiParityServer({
+      repositoryRoot,
+      workspaceRoot: workspace,
+      consumerSemanticReadModelProvider: new NodeAuthorityTransformationSemanticReadModelProvider(repositoryRoot)
+    }),
+    /CONSUMER_SEMANTIC_READ_MODEL_PROVIDER_REJECTED:.*SEMANTIC_READ_MODEL_RECIPE_NOT_FOUND/
   );
 });
 
