@@ -6,7 +6,7 @@ import { compareNamedShapes, type NamedShape } from "./shape-observer-mechanics.
 function load(files: readonly AdmittedProjectionFile[]): Map<string, NamedShape> {
   const found = new Map<string, NamedShape>();
   for (const file of files) {
-    const dataclassPattern = /@dataclass\(frozen=True\)\nclass (\w+):\n([\s\S]*?)(?=\n@dataclass|$)/g;
+    const dataclassPattern = /@dataclass\(frozen=True\)\r?\nclass (\w+):\r?\n([\s\S]*?)(?=\r?\n@dataclass|$)/g;
     let match: RegExpExecArray | null;
     while ((match = dataclassPattern.exec(file.content))) {
       const fields = (match[2] ?? "").split("\n").map((line) => line.trim())

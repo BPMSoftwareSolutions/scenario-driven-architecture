@@ -4,8 +4,8 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const REPO_ROOT = path.resolve(__dirname, "../../..");
-const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
+const { REPO_ROOT, createReferenceWorkspace } = require("./reference-workspace.cjs");
+const WORKSPACE_ROOT = createReferenceWorkspace();
 const { projectConsumerCapability } = require("../../../artifacts/tools/dist/interfaces/consumer-projection/project.js");
 
 test("C# projects and executes unchanged generic consumer authority", { timeout: 120000 }, async (t) => {

@@ -79,8 +79,8 @@ export class NodeProjectionRepository {
   }
 
   loadExecutionVector(): SourceFact<unknown> {
-    const relativePath = path.join("kernel", "contracts", "execution", "scenario-kernel-execution-vector.json");
-    const encoded = fs.readFileSync(path.join(this.repositoryRoot, relativePath), "utf8");
+    const relativePath = "kernel/contracts/execution/scenario-kernel-execution-vector.json";
+    const encoded = fs.readFileSync(path.join(this.repositoryRoot, ...relativePath.split("/")), "utf8");
     return fact(relativePath, JSON.parse(encoded) as unknown, this.clock.now(), encoded);
   }
 

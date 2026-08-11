@@ -16,7 +16,7 @@
     },
     {
       "relativePath": "execution-ports.ts",
-      "digest": "sha256:e1cc36f42f306b29df934e984c5fca13aab52fadf7204d4e9fa2421ca25a0574",
+      "digest": "sha256:e6f3497c8abe5efccc8acc0e216f92a4a1487035d5a96cb4c40cc00a132ac1cf",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
@@ -27,7 +27,7 @@
     },
     {
       "relativePath": "scenario-kernel-execution.ts",
-      "digest": "sha256:8e44c38b4fbe03be574defc69a05b52cb5eacd4199215a5483fc0ca971e4525f",
+      "digest": "sha256:3b3ce3657bb96373a5e2b55019473ede888f0771ef2c68cd79ea258a131f02f5",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",

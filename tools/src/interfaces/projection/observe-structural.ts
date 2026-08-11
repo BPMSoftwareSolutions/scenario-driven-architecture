@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { SystemClock } from "../../adapters/clock/system-clock.js";
 import { NodeProjectionRepository } from "../../adapters/projection/node-projection-repository.js";
 import { NodeTargetToolchain } from "../../adapters/projection/node-target-toolchain.js";
@@ -91,6 +92,6 @@ export function recordStructuralProjectionObservations(repositoryRoot: string): 
   return Object.freeze(results);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   recordStructuralProjectionObservations(process.cwd());
 }

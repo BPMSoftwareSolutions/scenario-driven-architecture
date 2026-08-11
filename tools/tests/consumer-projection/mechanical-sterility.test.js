@@ -2,8 +2,8 @@
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const REPO_ROOT = path.resolve(__dirname, "../../..");
-const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
+const { REPO_ROOT, createReferenceWorkspace } = require("./reference-workspace.cjs");
+const WORKSPACE_ROOT = createReferenceWorkspace();
 const { projectConsumerCapability } = require("../../../artifacts/tools/dist/interfaces/consumer-projection/project.js");
 const { validateProjectedMechanicalSterility, evaluateMechanicalSterility } = require("../../../artifacts/tools/dist/interfaces/consumer-projection/assure.js");
 const { NodeConsumerApplicationProvider, resolvePlatformRuntimeRef } = require("../../../artifacts/tools/dist/consumer-projection/providers/node/consumer-application-provider.js");

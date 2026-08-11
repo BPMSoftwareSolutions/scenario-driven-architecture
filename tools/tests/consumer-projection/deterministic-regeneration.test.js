@@ -4,12 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const REPO_ROOT = path.resolve(__dirname, "../../..");
+const { REPO_ROOT, createReferenceWorkspace } = require("./reference-workspace.cjs");
 const { projectConsumerCapability } = require("../../../artifacts/tools/dist/interfaces/consumer-projection/project.js");
 const { NodePlatformCapabilityRepository } = require("../../../artifacts/tools/dist/adapters/consumer-projection/node-platform-capability-repository.js");
 const { resolvePlatformMechanics } = require("../../../artifacts/tools/dist/consumer-projection/authority/platform-responsibility-resolver.js");
 
-const WORKSPACE_ROOT = path.join(REPO_ROOT, "examples", "generic-capability");
+const WORKSPACE_ROOT = createReferenceWorkspace();
 const PROJECTED_DIR = path.join(WORKSPACE_ROOT, "projected");
 
 function removeStagingDirs() {

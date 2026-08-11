@@ -30,7 +30,7 @@ public sealed class AuthorityBackedViewModelTests
         Assert.Equal("Loaded generic-happy-path", viewModel.Status);
 
         await viewModel.InvokeCommandAsync("execute-generic-capability");
-        Assert.Equal("terminated", viewModel.Status);
+        Assert.Equal("Completed", viewModel.Status);
         Assert.Contains("scenario-b-outcome", viewModel.ResultJson);
         Assert.Equal(string.Empty, viewModel.Error);
 

@@ -28,19 +28,7 @@ export function runReferenceGate(repositoryRoot: string): void {
       break;
     }
   }
-  const restore = spawnSync(process.execPath, [
-    path.join(repositoryRoot, "artifacts", "tools", "dist", "interfaces", "consumer-projection", "project.js"),
-    path.join(repositoryRoot, "examples", "generic-capability"),
-    "--targets=node,csharp,python"
-  ], {
-    cwd: repositoryRoot,
-    stdio: "inherit",
-    timeout: 600000
-  });
   if (failed) throw new Error(`Aggregate verification failed in ${failed}.`);
-  if (restore.error || restore.status !== 0) {
-    throw new Error("Aggregate verification passed but reference projection restoration failed.");
-  }
 }
 
 function main(): void {
