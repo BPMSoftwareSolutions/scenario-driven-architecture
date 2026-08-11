@@ -52,5 +52,5 @@ export interface TargetToolchainProfile {
   readonly targetId: ProjectionTarget;
   readonly driver: "legacy-built-in" | "argv.v1";
   readonly languageStandard?: string;
-  readonly operations: Readonly<Partial<Record<"availability" | "structural" | "execution" | "behavior", ToolchainOperationProfile>>>;
+  readonly operations: Readonly<Partial<Record<"availability" | "structural" | "execution" | "behavior" | "consumer", ToolchainOperationProfile>>>;
 }

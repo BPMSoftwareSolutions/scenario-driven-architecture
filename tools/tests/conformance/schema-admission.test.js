@@ -83,7 +83,7 @@ test("every declared native runtime boundary is schema-admitted and enforced by 
 
     const registration = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "language-target-registration.json"), "utf8"));
     const toolchain = JSON.parse(fs.readFileSync(path.join(targetRoot, registration.toolchainProfileRef), "utf8"));
-    const runtimeCommands = ["execution", "behavior"]
+    const runtimeCommands = ["execution", "behavior", "consumer"]
       .flatMap((operation) => toolchain.operations[operation]?.steps ?? [])
       .map((step) => step.command);
     assert.ok(runtimeCommands.length > 0);

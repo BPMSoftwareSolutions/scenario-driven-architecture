@@ -38,7 +38,7 @@
       "steps": [
         {
           "command": "c++",
-          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "-Iconformance", "generated/execution/scenario_kernel_execution.generated.cpp", "conformance/shared_fixture_authority.cpp", "conformance/execution_vector_test.cpp", "-o", "build/execution_vector_test"],
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "-Iconformance", "-Iplatform", "generated/execution/scenario_kernel_execution.generated.cpp", "platform/json_value.cpp", "conformance/shared_fixture_authority.cpp", "conformance/execution_vector_test.cpp", "-o", "build/execution_vector_test"],
           "workingDirectory": "target",
           "ensureDirectories": ["build"],
           "timeoutMs": 120000
@@ -46,6 +46,24 @@
         {
           "command": "./build/execution_vector_test",
           "args": ["../../conformance/corpus/execution", "../../conformance/expectations/execution", "../../kernel/contracts/execution/scenario-kernel-execution-vector.json"],
+          "workingDirectory": "target",
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    "consumer": {
+      "description": "Compile and execute the native C++ consumer-platform conformance circuit",
+      "steps": [
+        {
+          "command": "c++",
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "-Iplatform", "generated/execution/scenario_kernel_execution.generated.cpp", "platform/json_value.cpp", "platform/consumer_platform.cpp", "conformance/consumer_platform_test.cpp", "-o", "build/consumer_platform_test"],
+          "workingDirectory": "target",
+          "ensureDirectories": ["build"],
+          "timeoutMs": 120000
+        },
+        {
+          "command": "./build/consumer_platform_test",
+          "args": ["../.."],
           "workingDirectory": "target",
           "timeoutMs": 120000
         }

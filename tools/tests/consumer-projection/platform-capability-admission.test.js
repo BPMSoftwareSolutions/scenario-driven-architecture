@@ -25,6 +25,9 @@ function bindings() {
 
 test("every ADMITTED consumer platform capability resolves to implementation and proof", () => {
   const catalog = read(CATALOG_PATH);
+  const validation = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"))
+    .validate(catalog, "sda-platform-capability-catalog.schema.json");
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors, null, 2));
   assert.ok(catalog.capabilities.length > 0);
   for (const capability of catalog.capabilities) {
     assert.equal(capability.status, "ADMITTED");
@@ -32,6 +35,15 @@ test("every ADMITTED consumer platform capability resolves to implementation and
     assert.ok(fs.existsSync(path.join(REPO_ROOT, capability.conformanceRef)), capability.conformanceRef);
     assert.ok(!capability.implementationRef.startsWith("examples/"));
   }
+});
+
+test("platform capability catalog admits registered target identities without a closed language enum", () => {
+  const catalog = read(CATALOG_PATH);
+  const sample = catalog.capabilities[0];
+  const candidate = { ...catalog, capabilities: [{ ...sample, capabilityId: "future-target-capability.v1", projectionTarget: "future-target" }] };
+  const validation = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel", "schemas"))
+    .validate(candidate, "sda-platform-capability-catalog.schema.json");
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors, null, 2));
 });
 
 test("projected capability invocation v2 has an explicit admitted configuration contract", () => {
@@ -97,6 +109,29 @@ test("every active language has the canonical admitted platform mechanic floor",
   for (const language of active) {
     const mechanics = new Set(catalog.capabilities.filter((capability) => capability.projectionTarget === language && capability.status === "ADMITTED").flatMap((capability) => capability.providesMechanics));
     assert.deepEqual(parity.requiredMechanics.filter((mechanic) => !mechanics.has(mechanic)), []);
+  }
+});
+
+test("every registered argv consumer target has the canonical admitted platform mechanic floor", () => {
+  const catalog = read(CATALOG_PATH);
+  const parity = read(PARITY_PATH);
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  const registeredTargets = fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({ target: entry.name, root: path.join(languagesRoot, entry.name) }))
+    .filter(({ root }) => fs.existsSync(path.join(root, "projection", "language-target-registration.json")))
+    .filter(({ root }) => {
+      const registration = read(path.join(root, "projection", "language-target-registration.json"));
+      const profile = read(path.join(root, registration.toolchainProfileRef));
+      return profile.driver === "argv.v1" && Boolean(profile.operations.consumer);
+    })
+    .map(({ target }) => target);
+  assert.ok(registeredTargets.includes("cpp"));
+  for (const target of registeredTargets) {
+    const mechanics = new Set(catalog.capabilities
+      .filter((capability) => capability.projectionTarget === target && capability.status === "ADMITTED")
+      .flatMap((capability) => capability.providesMechanics));
+    assert.deepEqual(parity.requiredMechanics.filter((mechanic) => !mechanics.has(mechanic)), [], target);
   }
 });
 

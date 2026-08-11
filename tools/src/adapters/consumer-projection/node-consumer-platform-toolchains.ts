@@ -7,6 +7,8 @@ import {
 } from "./consumer-platform-input-digest.js";
 import type { ConsumerPlatformObservation } from "../../consumer-projection/model/platform-mechanic-conformance.js";
 import type { PlatformCapabilityCatalog } from "../../consumer-projection/model/consumer-workspace-facts.js";
+import { NodeLanguageTargetRegistry } from "../projection/node-language-target-registry.js";
+import { NodeTargetToolchain } from "../projection/node-target-toolchain.js";
 
 const { runJavaConformance } = toolchainModule;
 
@@ -23,7 +25,7 @@ export class NodeConsumerPlatformToolchains {
   constructor(private readonly repositoryRoot: string) {}
 
   observe(catalog: PlatformCapabilityCatalog): Readonly<Record<string, ConsumerPlatformObservation>> {
-    const executions: Readonly<Record<string, readonly [string, SpawnSyncReturns<string>]>> = {
+    const executions: Record<string, readonly [string, SpawnSyncReturns<string>]> = {
       csharp: [
         "dotnet test ScenarioKernel.ConformanceTests AdapterConformanceTests",
         available("dotnet", ["--version"], this.repositoryRoot)
@@ -48,6 +50,25 @@ export class NodeConsumerPlatformToolchains {
       node: ["node platform conformance and projected circuit tests", this.runNode()],
       python: ["python adapter and projected circuit tests", this.runPython()]
     };
+    const registry = new NodeLanguageTargetRegistry(this.repositoryRoot);
+    for (const registration of registry.discover()) {
+      if (executions[registration.targetId]) continue;
+      const profile = registry.toolchainProfile(registration.targetId);
+      if (profile.driver !== "argv.v1" || !profile.operations.consumer) continue;
+      const toolchain = new NodeTargetToolchain(this.repositoryRoot, registration.targetId);
+      const result = toolchain.available()
+        ? toolchain.proveConsumerPlatform()
+        : { command: `${registration.targetId} registered consumer toolchain`, ran: false, exitCode: null, conforming: false, reason: "required toolchain is not available" };
+      executions[registration.targetId] = [result.command, {
+        ...(result.ran ? {} : { error: new Error(result.reason ?? "registered consumer toolchain did not run") }),
+        status: result.exitCode,
+        signal: null,
+        output: [],
+        pid: 0,
+        stdout: "",
+        stderr: result.stderr ?? ""
+      }];
+    }
     return Object.freeze(Object.fromEntries(Object.entries(executions).map(([language, [command, execution]]) => {
       const ran = !execution.error;
       const conforming = ran && execution.status === 0;

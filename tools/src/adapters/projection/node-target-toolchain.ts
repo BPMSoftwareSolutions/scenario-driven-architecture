@@ -160,6 +160,13 @@ export class NodeTargetToolchain implements TargetToolchain {
     }
   }
 
+  proveConsumerPlatform(): ToolchainResult {
+    if (this.profile.driver !== "argv.v1") {
+      return Object.freeze({ command: `${this.target} consumer`, ran: false, exitCode: null, conforming: false, reason: "legacy consumer toolchains are observed by their existing conformance runners" });
+    }
+    return this.requiredOperation("consumer");
+  }
+
   private compileLanguage(command: string, execution: boolean): ToolchainResult {
     switch (this.target) {
       case "csharp":
@@ -191,7 +198,7 @@ export class NodeTargetToolchain implements TargetToolchain {
     return profile;
   }
 
-  private requiredOperation(name: "structural" | "execution" | "behavior"): ToolchainResult {
+  private requiredOperation(name: "structural" | "execution" | "behavior" | "consumer"): ToolchainResult {
     const operation = this.profile.operations[name];
     if (!operation) {
       return Object.freeze({ command: `${this.target} ${name}`, ran: false, exitCode: null, conforming: false, reason: `toolchain profile does not declare '${name}'` });

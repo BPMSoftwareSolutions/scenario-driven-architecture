@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
 const { NodeLanguageToolchains } = require("../../../artifacts/tools/dist/adapters/conformance/language-toolchains.cjs");
 
 const REPO_ROOT = path.resolve(__dirname, "../../..");
@@ -28,4 +29,16 @@ test("a registered argv target closes behavior and execution through its native 
     conforming: true,
     disposition: "SATISFIED"
   });
+});
+
+test("a registered argv target closes its native consumer-platform circuit", async () => {
+  const modulePath = path.join(REPO_ROOT, "artifacts", "tools", "dist", "adapters", "projection", "node-target-toolchain.js");
+  const { NodeTargetToolchain } = await import(pathToFileURL(modulePath).href);
+  const toolchain = new NodeTargetToolchain(REPO_ROOT, "cpp");
+  assert.equal(toolchain.available(), true);
+  const result = toolchain.proveConsumerPlatform();
+  assert.equal(result.ran, true);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.conforming, true);
+  assert.equal(result.command, "Compile and execute the native C++ consumer-platform conformance circuit");
 });

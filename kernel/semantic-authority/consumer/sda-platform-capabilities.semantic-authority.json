@@ -684,6 +684,49 @@
       "providesMechanics": ["durable-artifact-materialization"],
       "implementationRef": "languages/go/platform/platform.go",
       "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
+    },
+    {
+      "capabilityId": "sda-cpp-consumer-platform.v1",
+      "kind": "consumer-runtime",
+      "status": "ADMITTED",
+      "projectionTarget": "cpp",
+      "provider": "sda::platform::AdmittedConsumerPlatform",
+      "providesMechanics": [
+        "scenario-orchestration",
+        "contract-document-reading",
+        "canonicalization",
+        "schema-admission",
+        "authority-resolution",
+        "semantic-execution",
+        "telemetry-observation",
+        "scenario-invocation",
+        "transition-binding-projection",
+        "interface-delivery",
+        "runtime-projection",
+        "artifact-result-delivery"
+      ],
+      "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
+      "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
+    },
+    {
+      "capabilityId": "sda-cpp-semantic-transformation.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "cpp",
+      "provider": "sda::platform::SemanticTransformationEngine",
+      "providesMechanics": ["authority-driven-transformation"],
+      "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
+      "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
+    },
+    {
+      "capabilityId": "sda-cpp-filesystem-artifact-store.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "cpp",
+      "provider": "sda::platform::AtomicFilesystemArtifactStore",
+      "providesMechanics": ["durable-artifact-materialization"],
+      "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
+      "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
     }
   ]
 }

@@ -15,4 +15,5 @@ export interface TargetToolchain {
   compileStructural(): ToolchainResult;
   compileExecution(): ToolchainResult;
   proveExecutionBehavior(): ToolchainResult;
+  proveConsumerPlatform(): ToolchainResult;
 }

@@ -18,7 +18,8 @@
         "availability": { "$ref": "#/$defs/operation" },
         "structural": { "$ref": "#/$defs/operation" },
         "execution": { "$ref": "#/$defs/operation" },
-        "behavior": { "$ref": "#/$defs/operation" }
+        "behavior": { "$ref": "#/$defs/operation" },
+        "consumer": { "$ref": "#/$defs/operation" }
       }
     }
   },
