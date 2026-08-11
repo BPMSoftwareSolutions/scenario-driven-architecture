@@ -28,8 +28,12 @@
       "responses": [
         { "statusCode": 202, "disposition": "SUCCESS", "contract": { "contractId": "execution-resource.v1", "contractDigest": "sha256:649ea25b8f9c2ee56cd6417b682ed81afd8404ac78799e1229a583acbdb5914b" } },
         { "statusCode": 400, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 401, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 403, "disposition": "POLICY_DENIAL", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 408, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 409, "disposition": "CONFLICT", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 413, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 415, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
       ],
       "requiredScopes": ["sda.execution.submit"],
@@ -55,6 +59,9 @@
       ],
       "responses": [
         { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-resource.v1", "contractDigest": "sha256:649ea25b8f9c2ee56cd6417b682ed81afd8404ac78799e1229a583acbdb5914b" } },
+        { "statusCode": 400, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 401, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
       ],
@@ -83,6 +90,9 @@
       ],
       "responses": [
         { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-event-collection.v1", "contractDigest": "sha256:0308c80e7ce4c3fc976cf141ba66c17e7c58e14191e70d05af6b0f6cf92ebd2b" } },
+        { "statusCode": 400, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 401, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
       ],
@@ -109,6 +119,9 @@
       ],
       "responses": [
         { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-evidence-resource.v1", "contractDigest": "sha256:2447ab1ca849f165a1f58435c3f986eddfeedc2eb261f45d365690b340c93d5e" } },
+        { "statusCode": 400, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 401, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
         { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
       ],
@@ -117,5 +130,5 @@
       "deprecated": false
     }
   ],
-  "authorityDigest": "sha256:e2aa7d3d72f922509bb87ab6a225dca8b91fdc157afa91e9620b6eb1f390b5dd"
+  "authorityDigest": "sha256:9d7cda002052d3d4f5de3a187f27043f5caf01fbfb93f03c8a74da9da19a5d90"
 }

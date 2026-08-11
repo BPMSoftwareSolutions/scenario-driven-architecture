@@ -77,7 +77,7 @@ test("realization and execution authority close through one deterministic target
   assert.equal(run.closure.experienceDisposition, "REALIZED");
   const graph = run.closure.evidence;
   assert.ok(graph);
-  assert.equal(graph.graphDigest, "sha256:aef2f99425561a6773b6ca8b38d6f3221942c480716f26876191e506e1cd1196");
+  assert.equal(graph.graphDigest, "sha256:485b15c62b03983f6000ef1055e32b86b1a4fa8fba6d740c2be24e6726a7e2ec");
   assert.equal(graph.apis.length, 2);
   assert.equal(graph.apis.flatMap((api) => api.operations).length, 8);
   assert.equal(graph.contracts.length, 13);

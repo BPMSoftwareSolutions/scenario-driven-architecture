@@ -59,9 +59,9 @@ test("configured bounded OpenAPI profile, input, and evidence are closed and con
   assert.equal(run.closure.experienceDisposition, "REALIZED");
   const evidence = run.closure.evidence;
   assert.ok(evidence);
-  assert.equal(evidence.operationGraphDigest, "sha256:aef2f99425561a6773b6ca8b38d6f3221942c480716f26876191e506e1cd1196");
-  assert.equal(evidence.documentDigest, "sha256:cbf3658b58faf6fb5fd6a08df9272bb6c8b0c5e1a16c09b719035328ea91edf3");
-  assert.equal(evidence.evidenceDigest, "sha256:00e286ada1afb584c930f8f51a416cffd4c87b120c73a8077af26d38887dff8c");
+  assert.equal(evidence.operationGraphDigest, "sha256:485b15c62b03983f6000ef1055e32b86b1a4fa8fba6d740c2be24e6726a7e2ec");
+  assert.equal(evidence.documentDigest, "sha256:e2a9cef49c98a59dac7cea9e23ca3c4ba0cc9f7538d313097d3a3bcc05be48c8");
+  assert.equal(evidence.evidenceDigest, "sha256:63de34546076b3bad33ff1724f750620079e7e7d127d4e992fa39ec71160893c");
   assert.equal(evidence.documentDigest, sha256Digest(evidence.document));
   assert.equal(evidence.evidenceDigest, digestWithoutField(evidence, "evidenceDigest"));
   const evidenceAdmission = admission.validate(evidence, "openapi-projection-evidence.schema.json");
@@ -86,7 +86,7 @@ test("every graph operation, response, scope, contract, and lineage field surviv
   assert.deepEqual(evidence.equivalence, {
     disposition: "EQUIVALENT",
     operationCount: 8,
-    responseCount: 28,
+    responseCount: 54,
     scopeCount: 8,
     contractCount: 13,
     operationMappings: evidence.equivalence.operationMappings,

@@ -7,6 +7,7 @@ import type {
   DeriveApiOperationGraphInput
 } from "../../capabilities/api-interface-projection/derive-api-operation-graph/model.js";
 import type { OpenApiProjectionProfile } from "../../capabilities/api-interface-projection/project-openapi-description/model.js";
+import type { NodeApiReferenceHostProfile } from "../../enterprise/interfaces/http/model.js";
 
 interface ApiContractCatalog {
   readonly catalogType: "sda-api-contract-catalog.v1";
@@ -134,4 +135,15 @@ export function loadOpenApiProjectionFixture(options: {
     }),
     profile: readJson(repositoryRoot, fixture.profileRef) as OpenApiProjectionProfile
   });
+}
+
+export function loadNodeApiReferenceHostProfile(options: {
+  readonly repositoryRoot: string;
+  readonly profileRef?: string;
+}): NodeApiReferenceHostProfile {
+  const repositoryRoot = fs.realpathSync(options.repositoryRoot);
+  return freezeDeep(readJson(
+    repositoryRoot,
+    options.profileRef ?? "interfaces/sda-api/execution-host-profile.json"
+  ) as NodeApiReferenceHostProfile);
 }

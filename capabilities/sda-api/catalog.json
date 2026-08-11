@@ -3,8 +3,11 @@
   "capabilities": [
     {
       "capabilityId": "execution-resource-api",
-      "status": "AUTHORITY_ONLY",
-      "authorityRef": "execution-resource/capability.json"
+      "status": "REFERENCE_IMPLEMENTATION",
+      "authorityRef": "execution-resource/capability.json",
+      "hostProfileRef": "interfaces/sda-api/execution-host-profile.json",
+      "implementationRef": "tools/src/enterprise/interfaces/http/node-api-reference-host.ts",
+      "wireEvidenceContractId": "execution-api-wire-conformance-evidence.v1"
     },
     {
       "capabilityId": "realization-resource-api",

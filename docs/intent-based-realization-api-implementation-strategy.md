@@ -1,6 +1,6 @@
 # Intent-based realization API implementation strategy
 
-**Status:** Phase 0 and Phase 1 complete; Phase 2 interface authority, operation graph, and OpenAPI projection complete; reference host pending
+**Status:** Phase 0 and Phase 1 complete; Phase 2 execution reference host and wire boundary complete; realization host pending
 
 **Date:** 2026-08-11
 
@@ -28,9 +28,13 @@ The first Phase 2 increment now resolves the `http`/`api` vocabulary split witho
 
 The executable [API interface projection capability](../capabilities/sda-tooling/api-interface-projection/capability.json) admits two content-addressed interface authorities and thirteen closed public contracts, verifies exact capability/scenario/input/result/obligation/experience lineage, and emits one RFC 8785-canonical operation graph. Every operation carries `x-sda-*` source IDs plus capability and interface-authority digests. Duplicate routes, stale contracts, false lineage, unresolved references, path traversal, and caller attempts to submit trusted tenant/subject/environment/region/time/trace/execution identity fail closed.
 
-The next governed scenario consumes that admitted graph, the exact thirteen contract documents, and the content-addressed [`sda-openapi-sdk-profile.v1`](../interfaces/sda-api/openapi-profile.json). It deterministically produces an in-memory OpenAPI 3.1.2 description with JSON Schema 2020-12 components, OAuth2 client-credentials scopes, `application/problem+json` failures, original parameter constraints, and exact operation/contract digests and `x-sda-*` lineage. Its equivalence evidence accounts for all eight operations, twenty-eight responses, eight scope bindings, and thirteen contracts. Unsupported schema keywords identify their source contract and JSON pointer and reject projection; reordered registry input reproduces identical evidence.
+The next governed scenario consumes that admitted graph, the exact thirteen contract documents, and the content-addressed [`sda-openapi-sdk-profile.v1`](../interfaces/sda-api/openapi-profile.json). It deterministically produces an in-memory OpenAPI 3.1.2 description with JSON Schema 2020-12 components, OAuth2 client-credentials scopes, `application/problem+json` failures, original parameter constraints, and exact operation/contract digests and `x-sda-*` lineage. Its equivalence evidence accounts for all eight operations, fifty-four success and failure responses, eight scope bindings, and thirteen contracts. Unsupported schema keywords identify their source contract and JSON pointer and reject projection; reordered registry input reproduces identical evidence.
 
-The OpenAPI description deliberately declares no `servers` and is not materialized or published by this scenario. The authenticated Node host, trusted request-context derivation, RFC 9457 runtime mapping, durable public resources, and wire conformance remain pending Phase 2 work. Neither graph derivation nor OpenAPI projection causes target or execution side effects.
+The OpenAPI description deliberately declares no `servers` and is not materialized or published by this scenario. The content-addressed [execution host profile](../interfaces/sda-api/execution-host-profile.json) now pins the exact graph, OpenAPI document, internal execution-request contract, and evidence-redaction projector accepted by the Node reference host. At startup the host re-derives and verifies both projections, binds only the four admitted execution operations, and refuses a stale profile or an unbound operation.
+
+The host accepts no caller-supplied identity or platform-routing fields. A required access-token verification port supplies issuer-, audience-, tenant-, subject-, and scope-verified claims; profile authority supplies environment, region, default purpose, classification, and ingress limits. Public submissions are contract-admitted with duplicate-member and invalid-UTF-8 rejection, bounded by byte/depth/header/time policies, and mapped server-side to `sda-execution-request.v1`. Responses are contract-admitted, RFC 9457-compatible problems are sanitized, cross-tenant reads collapse to `404`, lifecycle events omit private detail, and an explicit evidence-projection port owns redaction before content addressing.
+
+The real TCP conformance suite proves twenty-two happy and negative vectors across authentication, issuer/audience trust, scope separation, media/content-encoding/body/JSON limits, trusted-context spoof rejection, identical retry, conflicting idempotency reuse, tenant isolation, pagination, event sanitization, evidence redaction, trace validation, method handling, and route handling. The reference host delegates submission and reads to `DurableExecutionOrchestrator` and `ExecutionRepository`; its in-memory registries and repositories remain conformance fixtures, not production durability or identity providers. A production OIDC verifier, durable repository deployment, realization-plan handlers, and operational packaging remain pending Phase 2 work.
 
 ## Decision requested
 
@@ -579,7 +583,7 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Expose the generic execution resource over `DurableExecutionOrchestrator` using a public submission DTO that cannot spoof tenant, subject, region, time, or trace lineage.
 - Add interface, host, and wire-conformance tests.
 
-**Checkpoint:** the canonical API vocabulary, realization/execution interface authority, public DTO contracts, deterministic target-neutral operation graph, and bounded content-addressed OpenAPI 3.1.2 projection are executable. Host and wire behavior remain pending.
+**Checkpoint:** the canonical API vocabulary, realization/execution interface authority, public DTO contracts, deterministic operation graph, bounded OpenAPI 3.1.2 projection, and authenticated execution API reference host are executable. The execution wire boundary is conforming; realization-plan hosting and production adapters remain pending.
 
 **Exit:** a real HTTP client can plan work and submit/read a governed execution through stable contracts while the existing orchestrator remains the application core.
 

@@ -22,6 +22,10 @@ export interface InvocationPolicyPort {
 }
 
 export interface ExecutionRepository {
+  /**
+   * Returns the original record for identical tenant/capability/idempotency authority and throws
+   * ExecutionIdempotencyConflictError when the same scope is reused for different admitted intent.
+   */
   admit(request: ExecutionRequest, admittedEvent: OrchestrationEventInput): SubmissionResult;
   deny(request: ExecutionRequest, deniedEvent: OrchestrationEventInput, reasonCode: string): ExecutionRecord;
   appendTestimony(executionId: string, event: OrchestrationEventInput): void;

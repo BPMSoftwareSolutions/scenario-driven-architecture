@@ -1,10 +1,11 @@
-import type {
-  ClaimedExecution,
-  ExecutionRecord,
-  ExecutionRequest,
-  OrchestrationEvent,
-  OrchestrationEventInput,
-  SubmissionResult
+import {
+  ExecutionIdempotencyConflictError,
+  type ClaimedExecution,
+  type ExecutionRecord,
+  type ExecutionRequest,
+  type OrchestrationEvent,
+  type OrchestrationEventInput,
+  type SubmissionResult
 } from "../data-plane/model.js";
 import type { ExecutionRepository } from "../data-plane/ports.js";
 import { canonicalizeJson } from "../control-plane/canonical-json.js";
@@ -32,6 +33,7 @@ export class InMemoryExecutionRepository implements ExecutionRepository {
   private readonly testimony = new Map<string, readonly OrchestrationEvent[]>();
   private readonly claims = new Map<string, ClaimLease>();
   private readonly requestAuthorities = new Map<string, string>();
+  private readonly idempotencyAuthorities = new Map<string, string>();
   private fencingSequence = 0;
 
   admit(request: ExecutionRequest, admittedEvent: OrchestrationEventInput): SubmissionResult {
@@ -40,6 +42,9 @@ export class InMemoryExecutionRepository implements ExecutionRepository {
     if (existingId) {
       const existing = this.records.get(existingId);
       if (!existing) throw new Error(`Idempotency index refers to missing execution '${existingId}'.`);
+      if (this.idempotencyAuthorities.get(idempotencyScope) !== this.idempotencyAuthority(request)) {
+        throw new ExecutionIdempotencyConflictError(existingId);
+      }
       return { record: existing, duplicate: true };
     }
     if (this.records.has(request.executionId)) throw new Error(`Execution '${request.executionId}' already exists.`);
@@ -54,6 +59,7 @@ export class InMemoryExecutionRepository implements ExecutionRepository {
     this.records.set(request.executionId, record);
     this.requestAuthorities.set(request.executionId, canonicalizeJson(admittedRequest));
     this.idempotency.set(idempotencyScope, request.executionId);
+    this.idempotencyAuthorities.set(idempotencyScope, this.idempotencyAuthority(admittedRequest));
     this.pending.push(request.executionId);
     this.appendEvents(request.executionId, [admittedEvent]);
     return { record, duplicate: false };
@@ -221,5 +227,21 @@ export class InMemoryExecutionRepository implements ExecutionRepository {
         throw new Error(`Orchestration event ${field} does not match immutable execution lineage.`);
       }
     }
+  }
+
+  private idempotencyAuthority(request: ExecutionRequest): string {
+    return canonicalizeJson({
+      bundleDigest: request.bundleDigest,
+      capabilityId: request.capabilityId,
+      scenarioId: request.scenarioId,
+      tenant: request.tenant,
+      subject: request.subject,
+      environment: request.environment,
+      region: request.region,
+      purpose: request.purpose,
+      ...(request.dataClassification ? { dataClassification: request.dataClassification } : {}),
+      ...(request.deadline ? { deadline: request.deadline } : {}),
+      input: request.input
+    });
   }
 }

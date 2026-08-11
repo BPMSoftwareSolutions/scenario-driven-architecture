@@ -1,5 +1,14 @@
 import type { ScenarioClosure } from "../../model/semantic-model.js";
 
+export class ExecutionIdempotencyConflictError extends Error {
+  readonly code = "EXECUTION_IDEMPOTENCY_CONFLICT";
+
+  constructor(readonly existingExecutionId: string) {
+    super(`Idempotency key is already bound to execution '${existingExecutionId}' with different admitted intent.`);
+    this.name = "ExecutionIdempotencyConflictError";
+  }
+}
+
 export interface ExecutionRequest {
   readonly requestType: "sda-execution-request.v1";
   readonly executionId: string;
