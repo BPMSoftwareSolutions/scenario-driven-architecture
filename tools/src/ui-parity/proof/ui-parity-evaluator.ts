@@ -22,10 +22,17 @@ function gate(disposition: UiParityGate["disposition"], findings: readonly strin
   return Object.freeze({ disposition, findings: Object.freeze([...findings]) });
 }
 
+function semanticObservation(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(semanticObservation);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Readonly<Record<string, unknown>>)
+    .map(([key, member]) => [key, key === "path" && typeof member === "string" ? "<physical-path>" : semanticObservation(member)]));
+  return value;
+}
+
 function dimensionValues(testimony: UiTestimony, dimension: UiDimension): unknown {
   return testimony.vectorResults.map((vector) => ({
     vectorId: vector.vectorId,
-    steps: vector.steps.map((step) => ({ stepId: step.stepId, values: step.observations[dimension] }))
+    steps: vector.steps.map((step) => ({ stepId: step.stepId, values: semanticObservation(step.observations[dimension]) as readonly unknown[] }))
       .filter((step) => step.values.length > 0)
   }));
 }

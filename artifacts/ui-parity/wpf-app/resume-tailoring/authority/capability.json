@@ -1,0 +1,615 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "tailor-resume-for-target-opportunity",
+  "userStory": {
+    "actor": "a job candidate",
+    "intent": "have admitted professional experience tailored to a target opportunity",
+    "outcome": "a truthful resume emphasizing the strongest supported alignment"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "produce-truthful-targeted-resume",
+      "input": {
+        "inputId": "candidate-evidence-and-target-opportunity",
+        "contract": {
+          "contractId": "candidate-evidence-and-target-opportunity.v1"
+        }
+      },
+      "event": {
+        "eventId": "tailor-resume",
+        "executionAuthorityId": "tailor-resume.v1"
+      },
+      "outcome": {
+        "outcomeId": "tailoring-input-delegated",
+        "contract": {
+          "contractId": "candidate-evidence-and-target-opportunity.v1"
+        },
+        "experience": {
+          "statement": "the admitted tailoring input is delegated into the scenario circuit"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "produce-truthful-targeted-resume.given",
+          "text": "admitted candidate evidence and a target opportunity"
+        },
+        "when": {
+          "semanticRef": "produce-truthful-targeted-resume.when",
+          "text": "the resume is tailored for the target opportunity"
+        },
+        "then": {
+          "semanticRef": "produce-truthful-targeted-resume.then",
+          "text": "the admitted tailoring input is delegated into the scenario circuit"
+        }
+      },
+      "name": "Begin truthful targeted resume production"
+    },
+    {
+      "scenarioId": "admit-target-opportunity",
+      "input": {
+        "inputId": "target-opportunity-reference",
+        "contract": {
+          "contractId": "target-opportunity-reference.v1"
+        }
+      },
+      "event": {
+        "eventId": "admit-target-opportunity",
+        "executionAuthorityId": "admit-target-opportunity.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-target-opportunity",
+        "contract": {
+          "contractId": "canonical-target-opportunity.v1"
+        },
+        "experience": {
+          "statement": "one canonical target opportunity is available"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "admit-target-opportunity.given",
+          "text": "a target opportunity reference"
+        },
+        "when": {
+          "semanticRef": "admit-target-opportunity.when",
+          "text": "the target opportunity is admitted"
+        },
+        "then": {
+          "semanticRef": "admit-target-opportunity.then",
+          "text": "one canonical target opportunity is available"
+        }
+      },
+      "name": "Admit the target opportunity"
+    },
+    {
+      "scenarioId": "resolve-opportunity-requirements",
+      "input": {
+        "inputId": "canonical-target-opportunity-input",
+        "contract": {
+          "contractId": "canonical-target-opportunity.v1"
+        }
+      },
+      "event": {
+        "eventId": "resolve-opportunity-requirements",
+        "executionAuthorityId": "resolve-opportunity-requirements.v1"
+      },
+      "outcome": {
+        "outcomeId": "opportunity-requirement-profile",
+        "contract": {
+          "contractId": "opportunity-requirement-profile.v1"
+        },
+        "experience": {
+          "statement": "one canonical opportunity requirement profile is produced"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "resolve-opportunity-requirements.given",
+          "text": "an admitted target opportunity"
+        },
+        "when": {
+          "semanticRef": "resolve-opportunity-requirements.when",
+          "text": "the opportunity requirements are resolved"
+        },
+        "then": {
+          "semanticRef": "resolve-opportunity-requirements.then",
+          "text": "one canonical opportunity requirement profile is produced"
+        }
+      },
+      "name": "Resolve the opportunity requirements"
+    },
+    {
+      "scenarioId": "admit-candidate-evidence",
+      "input": {
+        "inputId": "candidate-experience-authority",
+        "contract": {
+          "contractId": "opportunity-requirement-profile.v1"
+        }
+      },
+      "event": {
+        "eventId": "admit-candidate-evidence",
+        "executionAuthorityId": "admit-candidate-evidence.v1"
+      },
+      "outcome": {
+        "outcomeId": "candidate-evidence-set",
+        "contract": {
+          "contractId": "candidate-evidence-set.v1"
+        },
+        "experience": {
+          "statement": "one bounded candidate evidence set is available"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "admit-candidate-evidence.given",
+          "text": "the canonical candidate experience authority and resolved requirements"
+        },
+        "when": {
+          "semanticRef": "admit-candidate-evidence.when",
+          "text": "candidate experience is admitted as evidence"
+        },
+        "then": {
+          "semanticRef": "admit-candidate-evidence.then",
+          "text": "one bounded candidate evidence set is available"
+        }
+      },
+      "name": "Admit candidate evidence"
+    },
+    {
+      "scenarioId": "resolve-evidence-alignment",
+      "input": {
+        "inputId": "requirements-and-candidate-evidence",
+        "contract": {
+          "contractId": "candidate-evidence-set.v1"
+        }
+      },
+      "event": {
+        "eventId": "resolve-evidence-alignment",
+        "executionAuthorityId": "resolve-evidence-alignment.v1"
+      },
+      "outcome": {
+        "outcomeId": "evidence-alignment-profile",
+        "contract": {
+          "contractId": "evidence-alignment-profile.v1"
+        },
+        "experience": {
+          "statement": "supported and unsupported requirement alignments are resolved"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "resolve-evidence-alignment.given",
+          "text": "an opportunity requirement profile and admitted candidate evidence"
+        },
+        "when": {
+          "semanticRef": "resolve-evidence-alignment.when",
+          "text": "candidate evidence is aligned to opportunity requirements"
+        },
+        "then": {
+          "semanticRef": "resolve-evidence-alignment.then",
+          "text": "supported and unsupported requirement alignments are resolved"
+        }
+      },
+      "name": "Resolve candidate evidence alignment"
+    },
+    {
+      "scenarioId": "reject-unsupported-resume-claim",
+      "input": {
+        "inputId": "unsupported-requirements",
+        "contract": {
+          "contractId": "evidence-alignment-profile.v1"
+        }
+      },
+      "event": {
+        "eventId": "resolve-resume-claims",
+        "executionAuthorityId": "reject-unsupported-resume-claim.v1"
+      },
+      "outcome": {
+        "outcomeId": "unsupported-claims-rejected",
+        "contract": {
+          "contractId": "unsupported-claims-rejected.v1"
+        },
+        "experience": {
+          "statement": "unsupported requirements remain gaps rather than candidate claims"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "reject-unsupported-resume-claim.given",
+          "text": "requirements without admitted supporting candidate evidence"
+        },
+        "when": {
+          "semanticRef": "reject-unsupported-resume-claim.when",
+          "text": "resume representation of unsupported requirements is resolved"
+        },
+        "then": {
+          "semanticRef": "reject-unsupported-resume-claim.then",
+          "text": "unsupported requirements remain gaps rather than candidate claims"
+        }
+      },
+      "name": "Reject unsupported resume claims"
+    },
+    {
+      "scenarioId": "select-supported-evidence",
+      "input": {
+        "inputId": "evidence-alignment-with-rejected-claims",
+        "contract": {
+          "contractId": "unsupported-claims-rejected.v1"
+        }
+      },
+      "event": {
+        "eventId": "select-supported-evidence",
+        "executionAuthorityId": "select-supported-evidence.v1"
+      },
+      "outcome": {
+        "outcomeId": "selected-resume-evidence",
+        "contract": {
+          "contractId": "selected-resume-evidence.v1"
+        },
+        "experience": {
+          "statement": "only relevant admitted candidate evidence is selected"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "select-supported-evidence.given",
+          "text": "a resolved evidence alignment profile with unsupported claims rejected"
+        },
+        "when": {
+          "semanticRef": "select-supported-evidence.when",
+          "text": "evidence is selected for the target resume"
+        },
+        "then": {
+          "semanticRef": "select-supported-evidence.then",
+          "text": "only relevant admitted candidate evidence is selected"
+        }
+      },
+      "name": "Select supported evidence for the target resume"
+    },
+    {
+      "scenarioId": "resolve-target-aligned-wording",
+      "input": {
+        "inputId": "selected-evidence-and-opportunity-context",
+        "contract": {
+          "contractId": "selected-resume-evidence.v1"
+        }
+      },
+      "event": {
+        "eventId": "resolve-target-aligned-wording",
+        "executionAuthorityId": "resolve-target-aligned-wording.v1"
+      },
+      "outcome": {
+        "outcomeId": "target-aligned-resume-content",
+        "contract": {
+          "contractId": "target-aligned-resume-content.v1"
+        },
+        "experience": {
+          "statement": "truthful target-aligned resume content is produced"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "resolve-target-aligned-wording.given",
+          "text": "selected admitted evidence and target opportunity context"
+        },
+        "when": {
+          "semanticRef": "resolve-target-aligned-wording.when",
+          "text": "presentation wording is resolved"
+        },
+        "then": {
+          "semanticRef": "resolve-target-aligned-wording.then",
+          "text": "truthful target-aligned resume content is produced"
+        }
+      },
+      "name": "Resolve target-aligned resume wording"
+    },
+    {
+      "scenarioId": "assemble-target-resume-model",
+      "input": {
+        "inputId": "selected-evidence-and-resolved-content",
+        "contract": {
+          "contractId": "target-aligned-resume-content.v1"
+        }
+      },
+      "event": {
+        "eventId": "assemble-target-resume-model",
+        "executionAuthorityId": "assemble-target-resume-model.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-resume-model",
+        "contract": {
+          "contractId": "canonical-resume-model.v1"
+        },
+        "experience": {
+          "statement": "one canonical resume model is produced"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "assemble-target-resume-model.given",
+          "text": "selected evidence and resolved presentation content"
+        },
+        "when": {
+          "semanticRef": "assemble-target-resume-model.when",
+          "text": "the target resume is assembled"
+        },
+        "then": {
+          "semanticRef": "assemble-target-resume-model.then",
+          "text": "one canonical resume model is produced"
+        }
+      },
+      "name": "Assemble the target resume model"
+    },
+    {
+      "scenarioId": "validate-resume-evidence-lineage",
+      "input": {
+        "inputId": "canonical-resume-model-input",
+        "contract": {
+          "contractId": "canonical-resume-model.v1"
+        }
+      },
+      "event": {
+        "eventId": "validate-resume-evidence-lineage",
+        "executionAuthorityId": "validate-resume-evidence-lineage.v1"
+      },
+      "outcome": {
+        "outcomeId": "evidence-conforming-resume-model",
+        "contract": {
+          "contractId": "evidence-conforming-resume-model.v1"
+        },
+        "experience": {
+          "statement": "every substantive resume claim resolves to admitted candidate evidence"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "validate-resume-evidence-lineage.given",
+          "text": "a canonical target resume model"
+        },
+        "when": {
+          "semanticRef": "validate-resume-evidence-lineage.when",
+          "text": "its candidate evidence lineage is validated"
+        },
+        "then": {
+          "semanticRef": "validate-resume-evidence-lineage.then",
+          "text": "every substantive resume claim resolves to admitted candidate evidence"
+        }
+      },
+      "name": "Validate resume evidence lineage"
+    },
+    {
+      "scenarioId": "project-resume-artifact",
+      "input": {
+        "inputId": "evidence-conforming-resume-and-presentation",
+        "contract": {
+          "contractId": "evidence-conforming-resume-model.v1"
+        }
+      },
+      "event": {
+        "eventId": "project-resume-artifact",
+        "executionAuthorityId": "project-resume-artifact.v1"
+      },
+      "outcome": {
+        "outcomeId": "conforming-resume-artifact",
+        "contract": {
+          "contractId": "conforming-resume-artifact.v1"
+        },
+        "experience": {
+          "statement": "one conforming tailored resume artifact is produced"
+        }
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "project-resume-artifact.given",
+          "text": "an evidence-conforming resume model and requested presentation profile"
+        },
+        "when": {
+          "semanticRef": "project-resume-artifact.when",
+          "text": "the requested resume artifact is projected"
+        },
+        "then": {
+          "semanticRef": "project-resume-artifact.then",
+          "text": "one conforming tailored resume artifact is produced"
+        }
+      },
+      "name": "Project a tailored resume artifact"
+    },
+    {
+      "scenarioId": "register-tailored-resume",
+      "input": {
+        "inputId": "conforming-resume-artifact-input",
+        "contract": {
+          "contractId": "conforming-resume-artifact.v1"
+        }
+      },
+      "event": {
+        "eventId": "register-tailored-resume",
+        "executionAuthorityId": "register-tailored-resume.v1"
+      },
+      "outcome": {
+        "outcomeId": "registered-tailored-resume",
+        "contract": {
+          "contractId": "registered-tailored-resume.v1"
+        },
+        "experience": {
+          "statement": "the resume is durably associated with its target opportunity and evidence lineage"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "register-tailored-resume.given",
+          "text": "a conforming tailored resume artifact"
+        },
+        "when": {
+          "semanticRef": "register-tailored-resume.when",
+          "text": "the tailored resume is registered"
+        },
+        "then": {
+          "semanticRef": "register-tailored-resume.then",
+          "text": "the resume is durably associated with its target opportunity and evidence lineage"
+        }
+      },
+      "name": "Register the tailored resume"
+    }
+  ],
+  "transitions": [
+    {
+      "transitionId": "delegate-tailoring-to-opportunity-admission",
+      "from": {
+        "scenarioId": "produce-truthful-targeted-resume",
+        "outcomeId": "tailoring-input-delegated",
+        "contractId": "candidate-evidence-and-target-opportunity.v1"
+      },
+      "to": {
+        "scenarioId": "admit-target-opportunity",
+        "inputId": "target-opportunity-reference",
+        "contractId": "target-opportunity-reference.v1"
+      },
+      "semanticProgress": "narrowing",
+      "bindingAuthorityId": "delegate-tailoring-input.v1"
+    },
+    {
+      "transitionId": "admitted-opportunity-to-requirement-resolution",
+      "from": {
+        "scenarioId": "admit-target-opportunity",
+        "outcomeId": "canonical-target-opportunity",
+        "contractId": "canonical-target-opportunity.v1"
+      },
+      "to": {
+        "scenarioId": "resolve-opportunity-requirements",
+        "inputId": "canonical-target-opportunity-input",
+        "contractId": "canonical-target-opportunity.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "resolved-requirements-to-evidence-admission",
+      "from": {
+        "scenarioId": "resolve-opportunity-requirements",
+        "outcomeId": "opportunity-requirement-profile",
+        "contractId": "opportunity-requirement-profile.v1"
+      },
+      "to": {
+        "scenarioId": "admit-candidate-evidence",
+        "inputId": "candidate-experience-authority",
+        "contractId": "opportunity-requirement-profile.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "admitted-evidence-to-alignment",
+      "from": {
+        "scenarioId": "admit-candidate-evidence",
+        "outcomeId": "candidate-evidence-set",
+        "contractId": "candidate-evidence-set.v1"
+      },
+      "to": {
+        "scenarioId": "resolve-evidence-alignment",
+        "inputId": "requirements-and-candidate-evidence",
+        "contractId": "candidate-evidence-set.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "alignment-to-unsupported-claim-guard",
+      "from": {
+        "scenarioId": "resolve-evidence-alignment",
+        "outcomeId": "evidence-alignment-profile",
+        "contractId": "evidence-alignment-profile.v1"
+      },
+      "to": {
+        "scenarioId": "reject-unsupported-resume-claim",
+        "inputId": "unsupported-requirements",
+        "contractId": "evidence-alignment-profile.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "guarded-alignment-to-selection",
+      "from": {
+        "scenarioId": "reject-unsupported-resume-claim",
+        "outcomeId": "unsupported-claims-rejected",
+        "contractId": "unsupported-claims-rejected.v1"
+      },
+      "to": {
+        "scenarioId": "select-supported-evidence",
+        "inputId": "evidence-alignment-with-rejected-claims",
+        "contractId": "unsupported-claims-rejected.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "selected-evidence-to-wording",
+      "from": {
+        "scenarioId": "select-supported-evidence",
+        "outcomeId": "selected-resume-evidence",
+        "contractId": "selected-resume-evidence.v1"
+      },
+      "to": {
+        "scenarioId": "resolve-target-aligned-wording",
+        "inputId": "selected-evidence-and-opportunity-context",
+        "contractId": "selected-resume-evidence.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "resolved-content-to-model",
+      "from": {
+        "scenarioId": "resolve-target-aligned-wording",
+        "outcomeId": "target-aligned-resume-content",
+        "contractId": "target-aligned-resume-content.v1"
+      },
+      "to": {
+        "scenarioId": "assemble-target-resume-model",
+        "inputId": "selected-evidence-and-resolved-content",
+        "contractId": "target-aligned-resume-content.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "resume-model-to-lineage-validation",
+      "from": {
+        "scenarioId": "assemble-target-resume-model",
+        "outcomeId": "canonical-resume-model",
+        "contractId": "canonical-resume-model.v1"
+      },
+      "to": {
+        "scenarioId": "validate-resume-evidence-lineage",
+        "inputId": "canonical-resume-model-input",
+        "contractId": "canonical-resume-model.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "validated-model-to-artifact",
+      "from": {
+        "scenarioId": "validate-resume-evidence-lineage",
+        "outcomeId": "evidence-conforming-resume-model",
+        "contractId": "evidence-conforming-resume-model.v1"
+      },
+      "to": {
+        "scenarioId": "project-resume-artifact",
+        "inputId": "evidence-conforming-resume-and-presentation",
+        "contractId": "evidence-conforming-resume-model.v1"
+      },
+      "semanticProgress": "narrowing"
+    },
+    {
+      "transitionId": "artifact-to-registration",
+      "from": {
+        "scenarioId": "project-resume-artifact",
+        "outcomeId": "conforming-resume-artifact",
+        "contractId": "conforming-resume-artifact.v1"
+      },
+      "to": {
+        "scenarioId": "register-tailored-resume",
+        "inputId": "conforming-resume-artifact-input",
+        "contractId": "conforming-resume-artifact.v1"
+      },
+      "semanticProgress": "termination"
+    }
+  ],
+  "rootScenarioId": "produce-truthful-targeted-resume",
+  "name": "Tailor a resume for a target opportunity"
+}

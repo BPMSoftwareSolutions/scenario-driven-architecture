@@ -125,7 +125,8 @@ public sealed class SemanticTransformationEngine
 
     private static JsonNode? AtPath(JsonNode? source, string? path) =>
         (path ?? "").Split('.', StringSplitOptions.RemoveEmptyEntries)
-            .Aggregate(source, (current, segment) => current?[segment]);
+            .Aggregate(source, (current, segment) =>
+                current is JsonArray array && int.TryParse(segment, out var index) ? index >= 0 && index < array.Count ? array[index] : null : current?[segment]);
 
     private static JsonArray AsArray(JsonNode? value) => value as JsonArray ?? throw new InvalidOperationException("transformation value is not an array");
     private static bool AsBoolean(JsonNode? value) => value?.GetValue<bool>() ?? false;

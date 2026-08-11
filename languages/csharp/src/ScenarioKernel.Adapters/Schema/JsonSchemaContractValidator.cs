@@ -19,7 +19,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         "minLength", "maxLength", "pattern",
         "minimum", "maximum",
         "minItems", "maxItems", "items",
-        "required", "properties", "additionalProperties"
+        "required", "properties", "additionalProperties", "allOf"
     };
 
     private readonly IKernelSchemaRegistry _schemas;
@@ -88,6 +88,8 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             Reject(instancePath, "the value is not an admitted enum member");
 
         if (schema.TryGetProperty("type", out var type)) ValidateType(type, instance, instancePath);
+        if (schema.TryGetProperty("allOf", out var conjuncts))
+            foreach (var conjunct in conjuncts.EnumerateArray()) Validate(conjunct, instance, instancePath, cancellationToken);
         ValidateString(schema, instance, instancePath);
         ValidateNumber(schema, instance, instancePath);
         ValidateArray(schema, instance, instancePath, cancellationToken);

@@ -262,8 +262,10 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     ObjectNode densityIntent = JSON.createObjectNode(); densityIntent.set("density", presentation.path("density")); densityIntent.set("spacing", tokens.path("spacing"));
     observations.add(presentationObservation("spacing-density", "application-density", densityIntent, spacing,
         nativeEvidence("javafx-vbox-spacing", "Node.id=sda-presentation:application", surface)));
-    boolean stateObserved = !fx(() -> ((Button) nodeOnFx("action", "cancel-market-intelligence")).isDisabled()) ? false
-        : optionalNode("feedback", statusFeedback().feedbackId()) != null && optionalNode("feedback", errorFeedback().feedbackId()) != null;
+    UiAction initiallyUnavailable = application().interaction().actions().stream()
+        .filter(action -> "destructive".equals(action.importance())).findFirst().orElseThrow();
+    boolean stateObserved = fx(() -> ((Button) nodeOnFx("action", initiallyUnavailable.actionId())).isDisabled())
+        && optionalNode("feedback", statusFeedback().feedbackId()) != null && optionalNode("feedback", errorFeedback().feedbackId()) != null;
     observations.add(presentationObservation("state-distinction", "application-states", intent.path("stateDistinction"), stateObserved,
         nativeEvidence("javafx-disabled-and-feedback-styles", "Node.id=sda-presentation:application", surface)));
 
@@ -284,8 +286,11 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     boolean focus = fx(focusTarget::isFocused) && intent.path("focus").asText().equals(fx(() -> String.valueOf(focusTarget.getProperties().get("sda.presentation.focus"))));
     observations.add(presentationObservation("focus", "application-focus", intent.path("focus"), focus,
         nativeEvidence("javafx-keyboard-focus", "Node.id=" + focusTarget.getId(), focusTarget)));
-    observations.add(presentationObservation("media", "application-media", intent.path("media"),
-        "none-required".equals(intent.path("media").asText()), nativeEvidence("javafx-authority-media-requirement", "Stage.scene", surface)));
+    boolean mediaObserved = "none-required".equals(intent.path("media").asText()) || application().interaction().feedback().stream()
+        .filter(item -> "document".equals(item.feedbackIntent())).map(item -> optionalNodeUnchecked("feedback", item.feedbackId()))
+        .anyMatch(node -> node != null && "semantic-document".equals(node.getProperties().get("sda.media")));
+    observations.add(presentationObservation("media", "application-media", intent.path("media"), mediaObserved,
+        nativeEvidence("javafx-authority-media-requirement", "Stage.scene", surface)));
     boolean motion = intent.path("motion").equals(fx(() -> (JsonNode) surface.getProperties().get("sda.presentation.motion")));
     observations.add(presentationObservation("motion", "application-motion", intent.path("motion"), motion,
         nativeEvidence("javafx-immediate-state-replacement", "Node.id=sda-presentation:application", surface)));
@@ -374,7 +379,8 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
   private UiInput inputForState(String stateId) { return application().interaction().inputs().stream().filter(item -> stateId.equals(item.stateId())).findFirst().orElseThrow(); }
 
   private String feedbackText(String id) throws Exception {
-    return fx(() -> { Node node = nodeOnFx("feedback", id); return node instanceof TextInputControl input ? input.getText() : ((Labeled) node).getText(); });
+    return fx(() -> { Node node = nodeOnFx("feedback", id); Object document = node.getProperties().get("sda.document.value");
+      return document != null ? String.valueOf(document) : node instanceof TextInputControl input ? input.getText() : ((Labeled) node).getText(); });
   }
 
   private Node semanticNode(String id) throws Exception {

@@ -42,6 +42,20 @@ function presentationStyle(presentation) {
   };
 }
 
+function renderDocument(model, accessibleName) {
+  const blocks = records(model?.blocks);
+  const renderBlock = (block, index) => {
+    if (block.kind === "identity") return h("header", { key: index, className: "sda-document-identity" },
+      h("h1", null, block.primary), h("h2", null, block.secondary), h("p", null, block.metadata));
+    if (block.kind === "section") return h("section", { key: index, className: "sda-document-section" },
+      h("h2", null, block.title), ...records(block.content).map(renderBlock));
+    if (block.kind === "list") return h("ul", { key: index }, ...records(block.items).map((item, itemIndex) => h("li", { key: itemIndex }, item.text)));
+    return h("p", { key: index, className: block.kind === "emphasis" ? "sda-document-emphasis" : undefined }, block.text);
+  };
+  return h("article", { className: "sda-document-page", role: "document", "aria-label": accessibleName,
+    "data-sda-kind": "media", "data-sda-document-model": JSON.stringify(model) }, ...blocks.map(renderBlock));
+}
+
 function AuthorityBackedApplication({ application }) {
   const React = globalThis.React;
   const interaction = application.interaction;
@@ -110,10 +124,13 @@ function AuthorityBackedApplication({ application }) {
     const surface = presentation.intent.surfaces[item.feedbackIntent];
     const stateDistinction = item.feedbackIntent === "status" ? presentation.intent.stateDistinction.status
       : item.feedbackIntent === "error" ? presentation.intent.stateDistinction.error : undefined;
+    const content = displayValue(value);
     return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibleName, "aria-live": live, role,
       className: `sda-feedback sda-${item.feedbackIntent}`, "data-sda-surface": surface, "data-sda-state-distinction": stateDistinction },
       h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
-      item.feedbackIntent === "status" ? h("output", null, displayValue(value)) : h("pre", null, displayValue(value)));
+      item.feedbackIntent === "document"
+        ? renderDocument(value, item.accessibleName)
+        : item.feedbackIntent === "status" ? h("output", null, content) : h("pre", null, content));
   };
 
   const regionItems = (region) => {

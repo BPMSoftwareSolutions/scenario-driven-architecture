@@ -47,6 +47,8 @@ function definition(authority, kind, id) {
 
 async function feedbackValue(tab, feedbackId) {
   const element = semanticLocator(tab, "feedback", feedbackId);
+  const document = element.locator('[data-sda-document-model]').first();
+  if ((await document.count()) > 0) return normalizeText(await document.getAttribute("data-sda-document-model", { timeoutMs: 10000 }) ?? "");
   const value = element.locator("output, pre", {}).first();
   return normalizeText((await value.count()) > 0 ? await value.innerText({ timeoutMs: 10000 }) : "");
 }
@@ -376,4 +378,3 @@ export async function runBrowserUiVectors(tab, options) {
   }
   return { testimony, wiring, presentation, structure };
 }
-

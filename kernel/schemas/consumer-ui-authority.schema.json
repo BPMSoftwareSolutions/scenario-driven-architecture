@@ -154,7 +154,7 @@
       "properties": {
         "feedbackId": { "$ref": "#/$defs/semanticId" },
         "label": { "type": "string", "minLength": 1 },
-        "feedbackIntent": { "type": "string", "enum": ["status", "result", "error"] },
+        "feedbackIntent": { "type": "string", "enum": ["status", "result", "error", "document"] },
         "stateId": { "$ref": "#/$defs/semanticId" },
         "accessibility": { "$ref": "#/$defs/accessibility" }
       }
@@ -413,7 +413,7 @@
         "surfaces": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["page", "region", "control", "status", "error", "result", "collection"],
+          "required": ["page", "region", "control", "status", "error", "result", "document", "collection"],
           "properties": {
             "page": { "const": "page" },
             "region": { "enum": ["panel", "elevated-panel"] },
@@ -421,6 +421,7 @@
             "status": { "const": "status" },
             "error": { "const": "error" },
             "result": { "const": "supporting" },
+            "document": { "const": "document-canvas" },
             "collection": { "const": "collection" }
           }
         },

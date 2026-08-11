@@ -153,7 +153,11 @@ public final class AuthorityBackedJavaFxApplication extends Application {
       JsonNode resolved = state.resolve(application.interaction().state(value.stateId()));
       String text = resolved.isTextual() ? resolved.asText() : resolved.toPrettyString();
       Node output;
-      if ("result".equals(value.feedbackIntent())) {
+      if ("document".equals(value.feedbackIntent())) {
+        output = renderDocument(resolved);
+        output.getProperties().put("sda.document.value", text);
+        output.getProperties().put("sda.media", "semantic-document");
+      } else if ("result".equals(value.feedbackIntent())) {
         TextArea area = new TextArea(text); area.setEditable(false); area.setWrapText(false); area.setPrefRowCount(5); output = area;
       } else {
         Label label = new Label(text); label.setWrapText(true); output = label;
@@ -183,6 +187,31 @@ public final class AuthorityBackedJavaFxApplication extends Application {
   ConsumerUiApplication admittedApplication() { return application; }
   Parent nativeRoot() { return applicationSurface; }
   Stage nativeStage() { return stage; }
+
+  private Node renderDocument(JsonNode model) {
+    VBox page = new VBox(5); page.setPadding(new Insets(58)); page.setMaxWidth(816); page.setMinHeight(1056);
+    page.setStyle("-fx-background-color: white; -fx-effect: dropshadow(gaussian, rgba(0,0,0,.2), 24, 0, 0, 8);");
+    for (JsonNode block : model.path("blocks")) {
+      String kind = block.path("kind").asText("paragraph");
+      if ("identity".equals(kind)) {
+        for (String field : List.of("primary", "secondary", "metadata")) {
+          Label line = new Label(block.path(field).asText()); line.setMaxWidth(Double.MAX_VALUE); line.setAlignment(javafx.geometry.Pos.CENTER);
+          line.setFont(Font.font("Arial", "primary".equals(field) ? FontWeight.BOLD : "secondary".equals(field) ? FontWeight.BOLD : FontWeight.NORMAL, "primary".equals(field) ? 30 : "secondary".equals(field) ? 17 : 12));
+          if (!"metadata".equals(field)) line.setTextFill(Color.web("#1F4E79")); page.getChildren().add(line);
+        }
+      } else if ("section".equals(kind)) {
+        VBox section = new VBox(4); Label heading = new Label(block.path("title").asText()); heading.setMaxWidth(Double.MAX_VALUE);
+        heading.setFont(Font.font("Arial", FontWeight.BOLD, 16)); heading.setTextFill(Color.web("#1F4E79")); heading.setStyle("-fx-border-color: transparent transparent #1F4E79 transparent; -fx-padding: 7 0 4 0;"); section.getChildren().add(heading);
+        for (JsonNode child : block.path("content")) {
+          if ("list".equals(child.path("kind").asText())) for (JsonNode item : child.path("items")) { Label bullet = new Label("• " + item.path("text").asText()); bullet.setWrapText(true); bullet.setFont(Font.font("Arial", 12)); section.getChildren().add(bullet); }
+          else { Label paragraph = new Label(child.path("text").asText()); paragraph.setWrapText(true); paragraph.setFont(Font.font("Arial", 12)); section.getChildren().add(paragraph); }
+        }
+        page.getChildren().add(section);
+      }
+    }
+    StackPane desk = new StackPane(page); desk.setPadding(new Insets(24)); desk.setStyle("-fx-background-color: #d8d8d8;");
+    ScrollPane viewport = new ScrollPane(desk); viewport.setFitToWidth(true); viewport.setPrefHeight(900); return viewport;
+  }
 
   private FlowPane actionPane() {
     double small = tokenNumber("spacing", "sm", 8);

@@ -154,7 +154,8 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue, pr
   }
   if (semanticKind === "feedback") {
     const state = records(interaction.stateBindings).find((candidate) => candidate.stateId === item.stateId);
-    const source = state?.source === "query-result" ? "QueryResultJson"
+    const source = state?.source === "outcome" ? `StateValues[${xml(item.stateId)}]`
+      : state?.source === "query-result" ? "QueryResultJson"
       : state?.source === "execution-error" ? "Error"
         : state?.source === "execution-result" ? "ResultJson"
           : state?.source === "execution-status" ? "Status"
@@ -168,6 +169,9 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue, pr
     }
     if (item.feedbackIntent === "error") {
       return `          <Border Style="{StaticResource SdaErrorSurfaceStyle}">\n            <StackPanel>\n              <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" Foreground="{StaticResource SdaErrorAccentBrush}" />\n              <TextBlock Text="{Binding ${source}}" TextWrapping="Wrap" Foreground="{StaticResource SdaErrorAccentBrush}" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.error)};state-distinction:${xml((intent.stateDistinction as RecordValue).error)}" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n            </StackPanel>\n          </Border>`;
+    }
+    if (item.feedbackIntent === "document") {
+      return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <Border Background="#D8D8D8" Padding="20" CornerRadius="${xml(((presentation.tokens as RecordValue).shape as RecordValue).controlRadius)}">\n              <wpf:AuthorityDocumentSurface Html="{Binding ${source}, Mode=OneWay}" Height="900" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.document)};media:semantically-required" AutomationProperties.ItemStatus="{Binding ${source}}" />\n            </Border>\n          </StackPanel>`;
     }
     return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <TextBox Text="{Binding ${source}, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="120" Background="{StaticResource SdaSupportingSurfaceBrush}" AutomationProperties.AutomationId="sda-feedback:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.result)};typography:body" AutomationProperties.ItemStatus="{Binding ${source}}"${live} />\n          </StackPanel>`;
   }
@@ -194,7 +198,7 @@ export function renderWpfWindow(authority: RecordValue): string {
   }
   const [width, height] = profileView.sizeIntent === "workspace" ? [1500, 960]
     : profileView.sizeIntent === "compact" ? [700, 520] : [900, 700];
-  const view: RecordValue = { ...viewDefinition, width, height };
+  const view: RecordValue = { ...viewDefinition, title: authority.title, width, height };
   const tokens = presentation.tokens as RecordValue;
   const colors = tokens.colors as RecordValue;
   const spacing = tokens.spacing as RecordValue;
@@ -249,6 +253,7 @@ function realizeScalarPresentationResources(xaml: string, authority: RecordValue
   ].join(";");
   return Object.entries({ SdaSpaceXs: spacing.xs, SdaSpaceSm: spacing.sm, SdaSpaceMd: spacing.md, SdaSpaceLg: spacing.lg, SdaSpaceXl: spacing.xl })
     .reduce((result, [key, value]) => result.replaceAll(`{StaticResource ${key}}`, String(value)), xaml)
+    .replace('xmlns:projected="clr-namespace:Sda.ProjectedConsumer"', 'xmlns:projected="clr-namespace:Sda.ProjectedConsumer"\n        xmlns:wpf="clr-namespace:ScenarioKernel.Wpf;assembly=ScenarioKernel.Wpf"')
     .replace(`AutomationProperties.HelpText="platform-adaptation:${String(intent.platformAdaptation)}"`, `AutomationProperties.HelpText="${windowIntent}"`)
     .replace(`<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">`,
       `<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="sda-presentation:application" AutomationProperties.HelpText="${windowIntent}">`)

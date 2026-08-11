@@ -96,20 +96,30 @@ export interface UiProjectionEvidence {
   readonly disposition: "PROJECTED";
 }
 
+export interface UiProjectionOptions {
+  readonly targets?: readonly UiEmbodimentTarget[];
+}
+
 export class UiParityProjector {
   constructor(private readonly repositoryRoot: string) {}
 
-  project(workspaceRoot: string): UiProjectionEvidence {
+  project(workspaceRoot: string, options: UiProjectionOptions = {}): UiProjectionEvidence {
     const documents = loadUiParityWorkspace(workspaceRoot);
     const catalogRef = "kernel/semantic-authority/consumer/sda-ui-embodiment-capabilities.semantic-authority.json";
     const objectModelRef = "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json";
     const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8")) as UiObjectModel;
     const catalog = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, catalogRef), "utf8")) as { readonly capabilities: readonly UiEmbodimentCapability[] };
-    const admitted = catalog.capabilities.filter((capability) => capability.status === "ADMITTED");
-    const declared = catalog.capabilities.filter((capability) => capability.status === "DECLARED");
+    const requested = options.targets ? [...new Set(options.targets)] : catalog.capabilities.map((capability) => capability.embodimentTarget);
+    const capabilities = requested.map((target) => {
+      const capability = catalog.capabilities.find((candidate) => candidate.embodimentTarget === target);
+      if (!capability) throw new Error(`UNKNOWN_SDA_UI_EMBODIMENT_TARGET: '${target}'.`);
+      return capability;
+    });
+    const admitted = capabilities.filter((capability) => capability.status === "ADMITTED");
+    const declared = capabilities.filter((capability) => capability.status === "DECLARED");
     if (admitted.length < 2) throw new Error("Cross-apply UI projection requires at least two admitted embodiment capabilities.");
     const staticAdmissions = new Map<UiEmbodimentTarget, UiClaimantImplementationAdmission>();
-    for (const capability of catalog.capabilities) {
+    for (const capability of capabilities) {
       for (const reference of [capability.implementationRef, capability.conformanceRef, capability.staticConformanceRef]) {
         if (!fs.existsSync(path.join(this.repositoryRoot, reference))) throw new Error(`MISSING_SDA_UI_EMBODIMENT_CAPABILITY: '${capability.embodimentTarget}' reference '${reference}' does not exist.`);
       }
@@ -135,7 +145,7 @@ export class UiParityProjector {
       vectorCorpusDigest: canonicalDigest(documents.vectors),
       admittedTargets: admitted.map((capability) => capability.embodimentTarget),
       declaredTargets: declared.map((capability) => capability.embodimentTarget),
-      claimants: catalog.capabilities.map((capability) => ({ capabilityId: capability.capabilityId,
+      claimants: capabilities.map((capability) => ({ capabilityId: capability.capabilityId,
         target: capability.embodimentTarget, status: capability.status, implementationDisposition: capability.implementationDisposition,
         staticImplementation: staticAdmissions.get(capability.embodimentTarget) ?? null,
         toolchainRequirements: capability.toolchainRequirements ?? [] }))
@@ -180,7 +190,7 @@ export class UiParityProjector {
       appendTarget(target, admitted.find((capability) => capability.embodimentTarget === target)!, targetFiles);
     }
 
-    for (const capability of catalog.capabilities.filter((candidate) =>
+    for (const capability of capabilities.filter((candidate) =>
       candidate.embodimentTarget === "javafx" || candidate.embodimentTarget === "swiftui" || candidate.embodimentTarget === "android-compose")) {
       const target = capability.embodimentTarget;
       const authorityFiles = [
@@ -221,7 +231,7 @@ export class UiParityProjector {
       authorityDigest: documents.identity.authorityDigest, vectorCorpusDigest: canonicalDigest(documents.vectors),
       targets: Object.freeze(admitted.map((capability) => capability.embodimentTarget)),
       declaredTargets: Object.freeze(declared.map((capability) => capability.embodimentTarget)),
-      projectedTargets: Object.freeze(catalog.capabilities.map((capability) => capability.embodimentTarget)),
+      projectedTargets: Object.freeze(capabilities.map((capability) => capability.embodimentTarget)),
       outputDirectory: outputRoot, files: Object.freeze(files), executableOrigin: "PROJECTED_ONLY", disposition: "PROJECTED"
     });
   }

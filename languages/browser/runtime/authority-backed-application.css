@@ -33,6 +33,18 @@ textarea { resize: vertical; min-height: 150px; font-family: ui-monospace, SFMon
 .sda-feedback pre { overflow: auto; max-height: 320px; background: var(--sda-color-supporting, #f4f7fb); border-radius: var(--sda-radius-control, 7px); margin: 0; padding: 11px; white-space: pre-wrap; }
 .sda-status output { display: block; border-left: 4px solid var(--sda-color-status-accent, #1e5cb3); padding: 8px 11px; background: var(--sda-color-status-surface, #edf4ff); }
 .sda-error pre { color: var(--sda-color-error-accent, #9e1e17); background: var(--sda-color-error-surface, #fff1ef); border: 1px solid var(--sda-color-error-accent, #9e1e17); }
+.sda-document { padding: 0; background: #d8d8d8; border-radius: var(--sda-radius-control, 7px); overflow: auto; }
+.sda-document h3 { padding: 12px 14px; background: var(--sda-color-content, #fff); border-bottom: 1px solid var(--sda-color-border, #dfe5ee); }
+.sda-document-page { width: min(100%, 816px); min-height: 1056px; margin: 24px auto; padding: 58px 64px; background: #fff; color: #262626; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); font-family: Arial, sans-serif; font-size: 14px; line-height: 1.18; }
+.sda-document-identity { text-align: center; padding: 0 0 10px; }
+.sda-document-identity h1 { margin: 0; color: #1f4e79; font-size: 30px; letter-spacing: .3px; }
+.sda-document-identity h2 { margin: 3px 0; color: #1f4e79; font-size: 17px; text-transform: uppercase; }
+.sda-document-identity p { margin: 3px 0 8px; color: #4a4a4a; font-size: 12px; }
+.sda-document-section h2 { margin: 8px 0 7px; padding-bottom: 4px; color: #1f4e79; border-bottom: 1px solid #1f4e79; font-size: 16px; text-transform: uppercase; }
+.sda-document-section p { margin: 3px 0 5px; }
+.sda-document-section ul { margin: 4px 0 7px; padding-left: 21px; }
+.sda-document-section li { margin: 2px 0; }
+.sda-document-emphasis { font-weight: 700; text-align: center; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { border-bottom: 1px solid var(--sda-color-border, #dfe5ee); padding: 9px 10px; text-align: left; vertical-align: top; }
 th { background: var(--sda-color-supporting, #f3f6fa); }
@@ -44,5 +56,3 @@ th { background: var(--sda-color-supporting, #f3f6fa); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
-
-

@@ -29,6 +29,7 @@ public class AuthorityBackedViewModel : INotifyPropertyChanged
     public ObservableValueMap Inputs => _state.Inputs;
     public IReadOnlyDictionary<string, ICommand> Commands => _commands.ToDictionary(pair => pair.Key, pair => (ICommand)pair.Value, StringComparer.Ordinal);
     public IReadOnlyDictionary<string, ObservableCollection<AuthorityRow>> Collections { get; }
+    public ObservableValueMap StateValues { get; } = new();
     public string Status => _state.Status;
     public string ResultJson => _state.ResultJson;
     public string QueryResultJson => _state.QueryResultJson;
@@ -42,6 +43,8 @@ public class AuthorityBackedViewModel : INotifyPropertyChanged
     private void StatePropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         var projectedName = args.PropertyName == nameof(UiStateStore.Busy) ? nameof(IsBusy) : args.PropertyName;
+        foreach (var binding in Application.Interaction.StateBindings.Where(value => value.Source != "user-input"))
+            StateValues[binding.StateId] = _state.Resolve(binding)?.ToString() ?? string.Empty;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(projectedName));
         if (args.PropertyName == nameof(UiStateStore.Busy)) foreach (var command in _commands.Values) command.Refresh();
     }

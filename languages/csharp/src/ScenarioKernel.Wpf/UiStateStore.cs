@@ -50,7 +50,7 @@ public sealed class UiStateStore : INotifyPropertyChanged
 
     internal static JsonNode? AtPath(JsonNode? source, string path) =>
         path.Split('.', StringSplitOptions.RemoveEmptyEntries).Aggregate(source, (current, segment) =>
-            current is JsonArray array && int.TryParse(segment, out var index) ? array[index] : current?[segment]);
+            current is JsonArray array && int.TryParse(segment, out var index) ? index >= 0 && index < array.Count ? array[index] : null : current?[segment]);
 
     private void Set<T>(ref T field, T value, string property)
     {

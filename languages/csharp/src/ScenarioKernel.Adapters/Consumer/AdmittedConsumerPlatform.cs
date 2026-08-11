@@ -88,7 +88,8 @@ public static class AdmittedConsumerPlatform
         return new ConsumerApplication(
             ReadReference("capability"),
             ReadReference("query"),
-            ReadReference("fixtures"));
+            ReadReference("fixtures"),
+            directory);
     }
 
     private static JsonObject ReadObject(string path) =>
@@ -107,7 +108,8 @@ public static class AdmittedConsumerPlatform
             : new JsonSchemaContractValidator(schemas);
         var observer = new InMemoryExecutionObserver();
         var rootInput = input.DeepClone();
-        var ports = CreatePortHandlers(graph, rootInput);
+        var rootExecutionId = $"{application.Capability["capabilityId"]!.GetValue<string>()}.execution";
+        var ports = CreatePortHandlers(graph, rootInput, rootExecutionId, application.RootDirectory);
         var authorities = CreateExecutionAuthorities(graph, ports);
         var kernel = new global::ScenarioKernel.ScenarioKernel(
             validator,
@@ -122,7 +124,6 @@ public static class AdmittedConsumerPlatform
             .Select(node => node!.AsObject())
             .ToDictionary(node => node["from"]!["scenarioId"]!.GetValue<string>(), StringComparer.Ordinal);
         var executionResults = new JsonArray();
-        var rootExecutionId = $"{application.Capability["capabilityId"]!.GetValue<string>()}.execution";
         var scenarioId = application.Capability["rootScenarioId"]!.GetValue<string>();
         string? parentExecutionId = null;
         JsonNode? admittedInput = input.DeepClone();
@@ -182,7 +183,8 @@ public static class AdmittedConsumerPlatform
             var match = contracts.FirstOrDefault(contract =>
                 string.Equals(contract.Value?["schemaRef"]?.GetValue<string>(), reference, StringComparison.Ordinal) ||
                 string.Equals(Path.GetFileName(contract.Value?["schemaRef"]?.GetValue<string>()), Path.GetFileName(reference), StringComparison.Ordinal) ||
-                string.Equals(contract.Value?["schema"]?["$id"]?.GetValue<string>(), reference, StringComparison.Ordinal));
+                string.Equals(contract.Value?["schema"]?["$id"]?.GetValue<string>(), reference, StringComparison.Ordinal) ||
+                contract.Value?["schema"]?["$id"]?.GetValue<string>().EndsWith($"/{reference}", StringComparison.Ordinal) == true);
             if (match.Value is null)
                 throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: schema reference '{reference}' is unresolved.");
             return ResolveSchemaReferences(match.Value["schema"]!, contracts);
@@ -193,12 +195,16 @@ public static class AdmittedConsumerPlatform
         return result;
     }
 
-    private static IReadOnlyDictionary<string, IExecutionHandler> CreatePortHandlers(JsonObject graph, JsonNode rootInput)
+    private static IReadOnlyDictionary<string, IExecutionHandler> CreatePortHandlers(
+        JsonObject graph,
+        JsonNode rootInput,
+        string rootExecutionId,
+        string rootDirectory)
     {
         var bindings = graph["interfaceAuthority"]!["portBindings"]!.AsArray();
         return bindings.ToDictionary(
             node => node!["portId"]!.GetValue<string>(),
-            node => (IExecutionHandler)new AuthorityPortHandler(node!.AsObject(), rootInput),
+            node => (IExecutionHandler)new AuthorityPortHandler(node!.AsObject(), rootInput, rootExecutionId, rootDirectory),
             StringComparer.Ordinal);
     }
 
@@ -292,6 +298,8 @@ public static class AdmittedConsumerPlatform
             {
                 ["fixtureId"] = fixture["fixtureId"]!.GetValue<string>(),
                 ["disposition"] = findings.Count == 0 ? "PASS" : "FAIL",
+                ["actualDisposition"] = result.Disposition,
+                ["actualScenarioSequence"] = new JsonArray(result.Executions.Select(node => JsonValue.Create(node?["scenarioId"]?.GetValue<string>())).ToArray()),
                 ["findings"] = findings
             });
         }
@@ -345,7 +353,7 @@ public static class AdmittedConsumerPlatform
     private static JsonNode? AtPath(JsonNode? source, string path) =>
         path.Split('.', StringSplitOptions.RemoveEmptyEntries)
             .Aggregate(source, (current, segment) =>
-                current is JsonArray array && int.TryParse(segment, out var index) ? array[index] : current?[segment]);
+                current is JsonArray array && int.TryParse(segment, out var index) ? index >= 0 && index < array.Count ? array[index] : null : current?[segment]);
 
     private static bool Contains(JsonNode? actual, JsonNode? expected) => actual switch
     {
@@ -355,7 +363,7 @@ public static class AdmittedConsumerPlatform
         _ => false
     };
 
-    private sealed record ConsumerApplication(JsonObject Capability, JsonObject Query, JsonObject Fixtures);
+    private sealed record ConsumerApplication(JsonObject Capability, JsonObject Query, JsonObject Fixtures, string RootDirectory);
 
     private sealed class PassthroughContractValidator : IContractValidator
     {
@@ -379,7 +387,11 @@ public static class AdmittedConsumerPlatform
         }
     }
 
-    private sealed class AuthorityPortHandler(JsonObject binding, JsonNode rootInput) : IExecutionHandler
+    private sealed class AuthorityPortHandler(
+        JsonObject binding,
+        JsonNode rootInput,
+        string rootExecutionId,
+        string rootDirectory) : IExecutionHandler
     {
         public ValueTask<object?> InvokeAsync(object? admittedInput, CancellationToken cancellationToken = default)
         {
@@ -391,6 +403,25 @@ public static class AdmittedConsumerPlatform
             if (capability == "sda-authority-transformation-port.v1")
                 return ValueTask.FromResult<object?>(new SemanticTransformationEngine().Transform(
                     binding["configuration"]!["expression"]!.AsObject(), input, rootInput));
+            if (capability == "sda-filesystem-artifact-store.v1")
+            {
+                var configuration = binding["configuration"]!.AsObject();
+                var content = AtPath(input, configuration["contentPath"]!.GetValue<string>())?.GetValue<string>()
+                    ?? throw new InvalidOperationException("ARTIFACT_CONTENT_MISSING");
+                var result = input?.DeepClone()
+                    ?? throw new InvalidOperationException("ARTIFACT_INPUT_MISSING");
+                var target = AtPath(result, configuration["targetPath"]!.GetValue<string>()) as JsonObject
+                    ?? throw new InvalidOperationException("ARTIFACT_REFERENCE_TARGET_MISSING");
+                var reference = new AtomicFilesystemArtifactStore().Store(
+                    content,
+                    rootDirectory,
+                    configuration["directory"]!.GetValue<string>(),
+                    configuration["logicalName"]!.GetValue<string>());
+                target["path"] = reference.Path;
+                target["sha256"] = reference.Sha256;
+                target["rootExecutionId"] = rootExecutionId;
+                return ValueTask.FromResult<object?>(result);
+            }
             throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'");
         }
     }

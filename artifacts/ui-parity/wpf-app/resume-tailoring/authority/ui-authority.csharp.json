@@ -1,0 +1,556 @@
+{
+  "uiAuthorityType": "consumer-ui-authority.v1",
+  "applicationId": "agentic-tailored-resume",
+  "title": "Agentic Tailored Resume",
+  "experienceAuthority": {
+    "experienceId": "truthful-tailored-resume-experience",
+    "actor": "job candidate",
+    "promise": "A candidate can provide admitted experience and a target opportunity, produce a truthful targeted resume, and inspect its evidence lineage, unsupported gaps, and registered artifact.",
+    "conditions": [
+      {
+        "conditionId": "tailoring-input-is-provideable",
+        "statement": "Canonical candidate evidence and target opportunity input can be provided or loaded from an admitted fixture."
+      },
+      {
+        "conditionId": "invalid-input-is-rejected",
+        "statement": "Missing or malformed canonical input is rejected before resume tailoring executes."
+      },
+      {
+        "conditionId": "tailoring-status-is-observable",
+        "statement": "The candidate can observe loading, execution, completion, and failure status."
+      },
+      {
+        "conditionId": "supported-claims-are-visible",
+        "statement": "Every selected resume claim and its admitted evidence identifiers are observable."
+      },
+      {
+        "conditionId": "unsupported-gaps-are-visible",
+        "statement": "Target requirements without admitted evidence remain observable gaps rather than resume claims."
+      },
+      {
+        "conditionId": "registered-artifact-is-observable",
+        "statement": "The projected HTML artifact registration, digest, path, and evidence lineage are observable."
+      },
+      {
+        "conditionId": "native-interactions-are-accessible",
+        "statement": "Required inputs and actions preserve native availability and accessibility intent."
+      }
+    ]
+  },
+  "interactionAuthority": {
+    "startViewId": "resume-tailoring-main",
+    "views": [
+      {
+        "viewId": "resume-tailoring-main",
+        "title": "Truthful resume tailoring",
+        "members": [
+          {
+            "semanticKind": "information",
+            "refId": "truthful-tailoring-scope"
+          },
+          {
+            "semanticKind": "input",
+            "refId": "canonical-tailoring-input"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "load-platform-architect-fixture"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "load-data-engineer-fixture"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "tailor-resume"
+          },
+          {
+            "semanticKind": "action",
+            "refId": "cancel-tailoring"
+          },
+          {
+            "semanticKind": "feedback",
+            "refId": "tailoring-status"
+          },
+          {
+            "semanticKind": "feedback",
+            "refId": "tailoring-error"
+          },
+          {
+            "semanticKind": "collection",
+            "refId": "supported-resume-claims"
+          },
+          {
+            "semanticKind": "collection",
+            "refId": "unsupported-requirement-gaps"
+          },
+          {
+            "semanticKind": "feedback",
+            "refId": "registered-resume-artifact"
+          },
+          {
+            "semanticKind": "feedback",
+            "refId": "resume-artifact"
+          },
+          {
+            "semanticKind": "feedback",
+            "refId": "execution-testimony"
+          }
+        ]
+      }
+    ],
+    "stateBindings": [
+      {
+        "stateId": "canonical-input",
+        "valueIntent": "structured",
+        "source": "user-input",
+        "initialValue": ""
+      },
+      {
+        "stateId": "execution-busy",
+        "valueIntent": "boolean",
+        "source": "execution-busy"
+      },
+      {
+        "stateId": "execution-status",
+        "valueIntent": "status",
+        "source": "execution-status"
+      },
+      {
+        "stateId": "execution-error",
+        "valueIntent": "text",
+        "source": "execution-error"
+      },
+      {
+        "stateId": "execution-result",
+        "valueIntent": "structured",
+        "source": "execution-result"
+      },
+      {
+        "stateId": "supported-claims-state",
+        "valueIntent": "collection",
+        "source": "outcome",
+        "path": "resumeModel.claims"
+      },
+      {
+        "stateId": "unsupported-gaps-state",
+        "valueIntent": "collection",
+        "source": "outcome",
+        "path": "resumeModel.gaps"
+      },
+      {
+        "stateId": "registration-state",
+        "valueIntent": "structured",
+        "source": "outcome",
+        "path": "registration"
+      },
+      {
+        "stateId": "resume-document-state",
+        "valueIntent": "structured",
+        "source": "outcome",
+        "path": "resumeModel.document"
+      }
+    ],
+    "information": [
+      {
+        "informationId": "truthful-tailoring-scope",
+        "content": "Only admitted candidate evidence may become a resume claim. Requirements without supporting evidence remain explicit gaps.",
+        "importance": "primary",
+        "accessibility": {
+          "name": "Truthful resume tailoring boundary"
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "inputId": "canonical-tailoring-input",
+        "label": "Candidate evidence and target opportunity",
+        "inputIntent": "structured-text",
+        "stateId": "canonical-input",
+        "accessibility": {
+          "name": "Canonical candidate evidence and target opportunity JSON"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "actionId": "load-platform-architect-fixture",
+        "label": "Load platform architect example",
+        "operationId": "load-platform-architect-fixture-operation",
+        "importance": "secondary",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": false
+        },
+        "accessibility": {
+          "name": "Load the admitted platform architect resume example"
+        }
+      },
+      {
+        "actionId": "load-data-engineer-fixture",
+        "label": "Load data engineer example",
+        "operationId": "load-data-engineer-fixture-operation",
+        "importance": "secondary",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": false
+        },
+        "accessibility": {
+          "name": "Load the admitted data engineer resume example"
+        }
+      },
+      {
+        "actionId": "tailor-resume",
+        "label": "Tailor truthful resume",
+        "operationId": "execute-resume-tailoring-operation",
+        "importance": "primary",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": false
+        },
+        "accessibility": {
+          "name": "Tailor a truthful resume from admitted evidence"
+        }
+      },
+      {
+        "actionId": "cancel-tailoring",
+        "label": "Cancel",
+        "operationId": "cancel-resume-tailoring-operation",
+        "importance": "destructive",
+        "availability": {
+          "stateId": "execution-busy",
+          "operator": "equals",
+          "value": true
+        },
+        "accessibility": {
+          "name": "Cancel resume tailoring"
+        }
+      }
+    ],
+    "collections": [
+      {
+        "collectionId": "supported-resume-claims",
+        "label": "Supported resume claims",
+        "stateId": "supported-claims-state",
+        "accessibility": {
+          "name": "Resume claims with admitted evidence lineage"
+        },
+        "fields": [
+          {
+            "fieldId": "claim",
+            "label": "Claim",
+            "path": "text"
+          },
+          {
+            "fieldId": "evidence",
+            "label": "Evidence identifiers",
+            "path": "evidenceIds"
+          }
+        ]
+      },
+      {
+        "collectionId": "unsupported-requirement-gaps",
+        "label": "Unsupported requirement gaps",
+        "stateId": "unsupported-gaps-state",
+        "accessibility": {
+          "name": "Opportunity requirements without admitted supporting evidence"
+        },
+        "fields": [
+          {
+            "fieldId": "requirement",
+            "label": "Requirement",
+            "path": "text"
+          },
+          {
+            "fieldId": "reason",
+            "label": "Disposition",
+            "path": "reason"
+          }
+        ]
+      }
+    ],
+    "feedback": [
+      {
+        "feedbackId": "tailoring-status",
+        "label": "Tailoring status",
+        "feedbackIntent": "status",
+        "stateId": "execution-status",
+        "accessibility": {
+          "name": "Resume tailoring status",
+          "live": "assertive"
+        }
+      },
+      {
+        "feedbackId": "tailoring-error",
+        "label": "Tailoring error",
+        "feedbackIntent": "error",
+        "stateId": "execution-error",
+        "accessibility": {
+          "name": "Resume tailoring error",
+          "live": "assertive"
+        }
+      },
+      {
+        "feedbackId": "registered-resume-artifact",
+        "label": "Registered resume",
+        "feedbackIntent": "result",
+        "stateId": "registration-state",
+        "accessibility": {
+          "name": "Registered resume artifact and evidence lineage",
+          "live": "polite"
+        }
+      },
+      {
+        "feedbackId": "resume-artifact",
+        "label": "Generated resume",
+        "feedbackIntent": "document",
+        "stateId": "resume-document-state",
+        "accessibility": {
+          "name": "Generated resume document preview"
+        }
+      },
+      {
+        "feedbackId": "execution-testimony",
+        "label": "Canonical execution testimony",
+        "feedbackIntent": "result",
+        "stateId": "execution-result",
+        "accessibility": {
+          "name": "Resume tailoring execution result and lineage"
+        }
+      }
+    ],
+    "operations": [
+      {
+        "operationId": "load-platform-architect-fixture-operation",
+        "kind": "load-fixture",
+        "fixtureId": "platform-architect-truthful-resume",
+        "targetStateId": "canonical-input"
+      },
+      {
+        "operationId": "load-data-engineer-fixture-operation",
+        "kind": "load-fixture",
+        "fixtureId": "data-engineer-input-dependent-resume",
+        "targetStateId": "canonical-input"
+      },
+      {
+        "operationId": "execute-resume-tailoring-operation",
+        "kind": "execute-capability",
+        "inputStateId": "canonical-input"
+      },
+      {
+        "operationId": "cancel-resume-tailoring-operation",
+        "kind": "cancel"
+      }
+    ],
+    "validation": [
+      {
+        "validationId": "tailoring-input-required",
+        "stateId": "canonical-input",
+        "rule": "required",
+        "message": "Candidate evidence and target opportunity input is required."
+      },
+      {
+        "validationId": "tailoring-input-json",
+        "stateId": "canonical-input",
+        "rule": "json",
+        "message": "Candidate evidence and target opportunity input must be valid JSON."
+      }
+    ],
+    "navigation": []
+  },
+  "presentationProfile": {
+    "profileId": "truthful-resume-workspace",
+    "density": "comfortable",
+    "tokens": {
+      "colors": {
+        "pageSurface": "#F3F0EA",
+        "contentSurface": "#FFFDFC",
+        "supportingSurface": "#F7F3ED",
+        "border": "#D8D0C5",
+        "textPrimary": "#27231F",
+        "textSupporting": "#655E55",
+        "primaryAction": "#2D6651",
+        "primaryActionContent": "#FFFFFF",
+        "secondaryAction": "#E3ECE6",
+        "secondaryActionContent": "#213F34",
+        "destructiveAction": "#F9DFDA",
+        "destructiveActionContent": "#8A2D21",
+        "statusSurface": "#E8F2ED",
+        "statusAccent": "#2D6651",
+        "errorSurface": "#FFF0ED",
+        "errorAccent": "#A43B2D",
+        "focus": "#24745A"
+      },
+      "spacing": {
+        "xs": 4,
+        "sm": 8,
+        "md": 12,
+        "lg": 20,
+        "xl": 28
+      },
+      "typography": {
+        "display": {
+          "size": 34,
+          "weight": "strong"
+        },
+        "section": {
+          "size": 19,
+          "weight": "strong"
+        },
+        "body": {
+          "size": 14,
+          "weight": "regular"
+        },
+        "label": {
+          "size": 13,
+          "weight": "strong"
+        },
+        "supporting": {
+          "size": 13,
+          "weight": "regular"
+        }
+      },
+      "shape": {
+        "controlRadius": 7,
+        "panelRadius": 10
+      },
+      "elevation": {
+        "panel": "subtle"
+      }
+    },
+    "intent": {
+      "hierarchy": {
+        "pageTitle": "display",
+        "regionTitle": "section",
+        "itemLabel": "label"
+      },
+      "surfaces": {
+        "page": "page",
+        "region": "elevated-panel",
+        "control": "control",
+        "status": "status",
+        "error": "error",
+        "result": "supporting",
+        "document": "document-canvas",
+        "collection": "collection"
+      },
+      "actionEmphasis": {
+        "primary": "prominent",
+        "secondary": "standard",
+        "destructive": "caution"
+      },
+      "stateDistinction": {
+        "disabled": "muted",
+        "status": "informative",
+        "error": "assertive"
+      },
+      "focus": "prominent",
+      "media": "semantically-required",
+      "motion": {
+        "stateChange": "immediate",
+        "reducedMotionBehavior": "immediate"
+      },
+      "platformAdaptation": "native-controls"
+    },
+    "adaptation": {
+      "compactMaximumWidth": 720,
+      "wideMinimumWidth": 1200,
+      "contentWidth": "bounded-fluid",
+      "actionFlow": "wrap",
+      "collectionOverflow": "horizontal-scroll",
+      "textScale": "preserve"
+    },
+    "views": [
+      {
+        "viewId": "resume-tailoring-main",
+        "sizeIntent": "workspace",
+        "layoutIntent": "stack",
+        "regions": [
+          {
+            "regionId": "tailoring-input-and-actions",
+            "title": "Candidate evidence and target opportunity",
+            "layoutIntent": "group",
+            "items": [
+              {
+                "semanticKind": "information",
+                "refId": "truthful-tailoring-scope"
+              },
+              {
+                "semanticKind": "input",
+                "refId": "canonical-tailoring-input"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "load-platform-architect-fixture"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "load-data-engineer-fixture"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "tailor-resume"
+              },
+              {
+                "semanticKind": "action",
+                "refId": "cancel-tailoring"
+              },
+              {
+                "semanticKind": "feedback",
+                "refId": "tailoring-status"
+              },
+              {
+                "semanticKind": "feedback",
+                "refId": "tailoring-error"
+              }
+            ]
+          },
+          {
+            "regionId": "truthful-alignment",
+            "title": "Truthful opportunity alignment",
+            "layoutIntent": "stack",
+            "items": [
+              {
+                "semanticKind": "collection",
+                "refId": "supported-resume-claims"
+              },
+              {
+                "semanticKind": "collection",
+                "refId": "unsupported-requirement-gaps"
+              }
+            ]
+          },
+          {
+            "regionId": "registered-artifact",
+            "title": "Resume document",
+            "layoutIntent": "supporting-information",
+            "items": [
+              {
+                "semanticKind": "feedback",
+                "refId": "resume-artifact"
+              },
+              {
+                "semanticKind": "feedback",
+                "refId": "registered-resume-artifact"
+              }
+            ]
+          },
+          {
+            "regionId": "execution-testimony",
+            "title": "Execution testimony",
+            "layoutIntent": "supporting-information",
+            "items": [
+              {
+                "semanticKind": "feedback",
+                "refId": "execution-testimony"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
