@@ -48,6 +48,12 @@
       "status": "EXECUTABLE",
       "authorityRef": "consumer-assurance/capability.json",
       "promisedExperience": "A consumer can see that the projected capability is mechanical, equivalent, and observably useful."
+    },
+    {
+      "capabilityId": "realization-planning",
+      "status": "EXECUTABLE",
+      "authorityRef": "realization-planning/capability.json",
+      "promisedExperience": "An operator can review one deterministic, content-addressed realization plan before any target changes."
     }
   ]
 }

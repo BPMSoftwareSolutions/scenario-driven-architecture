@@ -16,7 +16,7 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
     authorityId: "test-input-resolution",
     profiles: [
       {
-        profileId: "candidate-resume",
+        profileId: "candidate-evidence",
         sectionHeadings: ["PROFESSIONAL EXPERIENCE"],
         experienceSectionHeadings: ["PROFESSIONAL EXPERIENCE"],
         skillVocabulary: ["React", "Java"],
@@ -31,7 +31,7 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
     recipes: [{
       recipeId: "import-sources",
       steps: [
-        { primitive: "extract-evidence-document", sourceRole: "candidate-document", profileId: "candidate-resume", targetRole: "candidate-review" },
+        { primitive: "extract-evidence-document", sourceRole: "candidate-document", profileId: "candidate-evidence", targetRole: "candidate-review" },
         { primitive: "extract-requirement-source", urlSourceRole: "opportunity-url", textSourceRole: "opportunity-description", profileId: "target-opportunity", targetRole: "opportunity-review" }
       ],
       outputs: [
@@ -51,7 +51,7 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
       { role: "opportunity-description", stateId: "opportunity-description-state" }
     ]
   };
-  const resume = [
+  const evidenceDocument = [
     "Jordan Candidate",
     "Principal Engineer",
     "PROFESSIONAL EXPERIENCE",
@@ -60,7 +60,7 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
     "· Built React and Java delivery platforms with governed evidence."
   ].join("\n");
   const opportunity = [
-    "Job Title: Principal Platform Engineer",
+    "Position: Principal Platform Engineer",
     "Company: Target Systems",
     "Requirements:",
     "- Lead React platform architecture.",
@@ -71,7 +71,7 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
     "candidate-document-state": JSON.stringify({
       fileName: "candidate.txt",
       mediaType: "text/plain",
-      contentBase64: Buffer.from(resume, "utf8").toString("base64")
+      contentBase64: Buffer.from(evidenceDocument, "utf8").toString("base64")
     }),
     "opportunity-url-state": "",
     "opportunity-description-state": opportunity

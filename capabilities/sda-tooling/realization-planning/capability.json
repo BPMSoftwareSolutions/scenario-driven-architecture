@@ -1,0 +1,54 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "realization-planning",
+  "name": "Realization Planning",
+  "purpose": "produce an immutable, deterministic realization plan from admitted semantic and environmental authority without changing a target",
+  "consumer": {
+    "actor": "realization operator"
+  },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "construct-deterministic-realization-plan",
+      "name": "Construct deterministic realization plan",
+      "input": {
+        "inputId": "admitted-realization-planning-authority",
+        "contract": {
+          "contractId": "construct-deterministic-realization-plan-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "deterministic-realization-plan-requested",
+        "responsibility": {
+          "responsibilityId": "resolve-admitted-authority-into-target-plans",
+          "statement": "validate immutable authority and resolve exactly one admitted provider for every target responsibility"
+        },
+        "executionAuthorityId": "deterministic-realization-plan-construction.v1"
+      },
+      "outcome": {
+        "outcomeId": "realization-plan-compilation-known",
+        "obligation": {
+          "obligationId": "planning-produces-one-content-addressed-plan-or-explicit-governed-findings",
+          "statement": "planning produces one content-addressed plan from pinned authority or blocks without target mutation",
+          "observableConditions": [
+            {
+              "conditionId": "every-target-responsibility-has-one-pinned-provider-binding",
+              "statement": "every requested target and responsibility has exactly one admitted provider binding and the plan digest covers every selected authority"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "realization-plan-compilation-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "realization-decisions-are-reviewable-before-side-effects",
+          "actor": "realization operator",
+          "promise": "the operator can review the exact authority and provider decisions before any target is changed"
+        }
+      }
+    }
+  ]
+}

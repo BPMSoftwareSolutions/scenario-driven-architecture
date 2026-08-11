@@ -60,7 +60,7 @@
     {
       "id": "K006C",
       "name": "Language conformance claim location",
-      "description": "Language implementation-conformance manifests must reside under /languages/{language}/conformance.",
+      "description": "Scenario Kernel implementation-conformance manifests named *.conformance.json must reside under /languages/{language}/conformance. Other explicitly typed language-specific conformance documents may share that boundary without becoming Scenario Kernel implementation claims.",
       "enabled": true,
       "enforcement": "hard"
     },

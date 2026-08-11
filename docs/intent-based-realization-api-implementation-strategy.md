@@ -1,6 +1,6 @@
 # Intent-based realization API implementation strategy
 
-**Status:** Revised after formal review; recommended for Phase 0 approval
+**Status:** Phase 0 complete; Phase 1 deterministic planning core in progress
 
 **Date:** 2026-08-11
 
@@ -8,7 +8,17 @@
 
 **Related architecture:** [Enterprise Capability Operating System reference architecture](enterprise-capability-operating-system-reference-architecture.md)
 
+**Accepted decisions:** [Intent realization architecture decisions](decisions/README.md)
+
 **Review disposition:** The formal review recommended approval with four additions. This revision incorporates all four: capability registration is distinct from realization, realization policy is first-class authority, causal “why running” lineage is mandatory, and Intentional Environment authority is reserved above the initial API.
+
+## Implementation checkpoint — 2026-08-11
+
+Phase 0 is complete: the reference gate is green, the workspace-conformance classifier is corrected, and the six boundary decisions above are accepted.
+
+The first Phase 1 increment is executable through the [realization-planning tooling capability](../capabilities/sda-tooling/realization-planning/capability.json). It admits closed contracts for intent authority, capability registration, realization policy, environment profile, provider-catalog snapshot, plan input, plan, target resolution, and planning evidence. The compiler produces an RFC 8785-canonical, SHA-256-addressed per-target plan from pinned inputs or stable blocking findings; it does not mutate a target.
+
+Still pending in Phase 1 are durable authority registries, alias-to-digest resolution, policy-decision and projector ports, causal-lineage/availability/stage/proof contracts, and an admitted repository fixture. HTTP resources, OpenAPI projection, target agents, apply/prove/evict lifecycles, and rehydration remain in later phases as planned below.
 
 ## Decision requested
 

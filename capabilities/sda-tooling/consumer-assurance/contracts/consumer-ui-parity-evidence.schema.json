@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/consumer-ui-parity-evidence.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "parityEvidenceType",
+    "applicationId",
+    "targets",
+    "authorityDigest",
+    "objectModelDigest",
+    "vectorCorpusDigest",
+    "experienceCoverageDigest",
+    "presentationProfileDigest",
+    "gates",
+    "targetGates",
+    "proofCellCount",
+    "crossApplyDisposition",
+    "experienceParity"
+  ],
+  "properties": {
+    "parityEvidenceType": { "const": "consumer-ui-parity-evidence.v1" },
+    "applicationId": { "type": "string", "minLength": 1 },
+    "targets": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string" } },
+    "authorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "objectModelDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "vectorCorpusDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "experienceCoverageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "presentationProfileDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "gates": { "type": "object" },
+    "targetGates": { "type": "object", "minProperties": 2 },
+    "proofCellCount": { "type": "integer", "minimum": 38 },
+    "crossApplyDisposition": { "type": "string", "enum": ["CROSS_APPLY_UI_CONFORMANT", "CROSS_APPLY_UI_DIVERGENT"] },
+    "experienceParity": { "type": "string", "enum": ["PASS", "FAIL"] }
+  }
+}

@@ -1,0 +1,268 @@
+import { sha256Digest } from "../../../enterprise/control-plane/canonical-json.js";
+
+export type RegistrationState = "REGISTERED" | "DEPRECATED" | "REVOKED";
+
+export interface IntentAuthority {
+  readonly authorityType: "sda-intent-authority.v1";
+  readonly intentId: string;
+  readonly version: string;
+  readonly statement: string;
+  readonly capabilityId: string;
+  readonly requiredScenarioIds: readonly string[];
+  readonly requiredObligationIds: readonly string[];
+  readonly requiredExperienceIds: readonly string[];
+  readonly admissionEvidenceDigest: string;
+  readonly authorityDigest: string;
+}
+
+export interface CapabilityRelease {
+  readonly releaseId: string;
+  readonly bundleDigest: string;
+}
+
+export interface CapabilityRegistration {
+  readonly registrationType: "sda-capability-registration.v1";
+  readonly registrationId: string;
+  readonly capabilityId: string;
+  readonly state: RegistrationState;
+  readonly releases: readonly CapabilityRelease[];
+  readonly defaultRealizationPolicyId: string;
+  readonly allowedRealizationPolicyIds: readonly string[];
+  readonly allowedEnvironmentProfileIds: readonly string[];
+  readonly ownerId: string;
+  readonly admissionEvidenceDigest: string;
+  readonly registrationDigest: string;
+}
+
+export interface RealizationPolicy {
+  readonly realizationPolicyType: "sda-realization-policy.v1";
+  readonly policyId: string;
+  readonly version: string;
+  readonly activation: {
+    readonly mode: "ALWAYS_WARM" | "ON_DEMAND" | "EVENT_DRIVEN" | "SCHEDULED";
+  };
+  readonly retention: {
+    readonly warmFor: string;
+    readonly idleDisposition: "RETAIN" | "EVICT" | "HIBERNATE";
+  };
+  readonly capacity: {
+    readonly minimumWarmInstances: number;
+    readonly scaleToZero: boolean;
+  };
+  readonly rehydration: {
+    readonly mode: "AUTOMATIC" | "APPROVAL_REQUIRED" | "MANUAL";
+  };
+  readonly placement: {
+    readonly mode: "PROFILE_RESOLVED" | "REMOTE_ONLY";
+  };
+  readonly admissionEvidenceDigest: string;
+  readonly policyDigest: string;
+}
+
+export interface EnvironmentProfile {
+  readonly environmentProfileType: "sda-environment-profile.v1";
+  readonly profileId: string;
+  readonly version: string;
+  readonly environmentClass: "SIMULATION" | "INTEGRATION" | "STAGING" | "PRODUCTION" | "DISASTER_RECOVERY" | "EDGE";
+  readonly supportedMechanics: readonly string[];
+  readonly permittedProviderClasses: readonly string[];
+  readonly admissionEvidenceDigest: string;
+  readonly profileDigest: string;
+}
+
+export interface ProviderDeclaration {
+  readonly providerId: string;
+  readonly providerClass: string;
+  readonly implementationDigest: string;
+  readonly responsibilityIds: readonly string[];
+  readonly environmentProfileIds: readonly string[];
+  readonly mechanics: readonly string[];
+}
+
+export interface ProviderCatalogSnapshot {
+  readonly catalogType: "sda-provider-catalog-snapshot.v1";
+  readonly providers: readonly ProviderDeclaration[];
+  readonly catalogDigest: string;
+}
+
+export interface CapabilityGraphEntry {
+  readonly scenarioId: string;
+  readonly responsibilityId: string;
+  readonly obligationId: string;
+  readonly experienceId: string;
+  readonly requiredMechanics: readonly string[];
+}
+
+export interface RealizationPlanRequest {
+  readonly requestType: "sda-realization-plan-request.v1";
+  readonly requestId: string;
+  readonly planId: string;
+  readonly intentId: string;
+  readonly registrationId: string;
+  readonly releaseId: string;
+  readonly realizationPolicyId: string;
+  readonly targets: readonly {
+    readonly targetId: string;
+    readonly environmentProfileId: string;
+  }[];
+}
+
+export interface ConstructDeterministicRealizationPlanInput {
+  readonly inputType: "construct-deterministic-realization-plan-input.v1";
+  readonly request: RealizationPlanRequest;
+  readonly intentAuthority: IntentAuthority;
+  readonly capabilityRegistration: CapabilityRegistration;
+  readonly realizationPolicy: RealizationPolicy;
+  readonly environmentProfiles: readonly EnvironmentProfile[];
+  readonly capabilityGraph: readonly CapabilityGraphEntry[];
+  readonly capabilityGraphDigest: string;
+  readonly providerCatalog: ProviderCatalogSnapshot;
+  readonly interfaceAuthorityDigest: string;
+  readonly contractDigests: readonly string[];
+  readonly policySnapshotDigest: string;
+  readonly projectorDigest: string;
+}
+
+export interface RealizationPlanProviderBinding {
+  readonly scenarioId: string;
+  readonly responsibilityId: string;
+  readonly obligationId: string;
+  readonly experienceId: string;
+  readonly requiredMechanics: readonly string[];
+  readonly providerId: string;
+  readonly providerClass: string;
+  readonly implementationDigest: string;
+}
+
+export interface RealizationTargetResolution {
+  readonly targetResolutionType: "sda-realization-target-resolution.v1";
+  readonly targetId: string;
+  readonly environmentProfileId: string;
+  readonly environmentProfileDigest: string;
+  readonly providerBindings: readonly RealizationPlanProviderBinding[];
+}
+
+export interface RealizationPlan {
+  readonly planType: "sda-realization-plan.v1";
+  readonly planId: string;
+  readonly intent: {
+    readonly intentId: string;
+    readonly version: string;
+    readonly authorityDigest: string;
+  };
+  readonly capabilityRegistration: {
+    readonly registrationId: string;
+    readonly registrationDigest: string;
+  };
+  readonly capabilityRelease: {
+    readonly capabilityId: string;
+    readonly releaseId: string;
+    readonly bundleDigest: string;
+  };
+  readonly realizationPolicy: {
+    readonly policyId: string;
+    readonly version: string;
+    readonly policyDigest: string;
+  };
+  readonly interfaceAuthorityDigest: string;
+  readonly contractDigests: readonly string[];
+  readonly capabilityGraphDigest: string;
+  readonly policySnapshotDigest: string;
+  readonly providerCatalogDigest: string;
+  readonly projectorDigest: string;
+  readonly targetResolutions: readonly RealizationTargetResolution[];
+  readonly provenance: {
+    readonly compilerId: "typescript-deterministic-realization-plan-provider.v1";
+    readonly canonicalization: "RFC8785";
+    readonly digestAlgorithm: "sha256";
+  };
+  readonly planDigest: string;
+}
+
+export type RealizationPlanFindingCode =
+  | "AUTHORITY_DIGEST_MISMATCH"
+  | "CAPABILITY_GRAPH_DIGEST_MISMATCH"
+  | "CAPABILITY_GRAPH_MISMATCH"
+  | "DUPLICATE_ENVIRONMENT_PROFILE"
+  | "DUPLICATE_GRAPH_ENTRY"
+  | "DUPLICATE_PROVIDER"
+  | "DUPLICATE_RELEASE"
+  | "DUPLICATE_TARGET"
+  | "ENVIRONMENT_PROFILE_NOT_FOUND"
+  | "ENVIRONMENT_PROFILE_NOT_PERMITTED"
+  | "EXTERNAL_DIGEST_INVALID"
+  | "INTENT_MISMATCH"
+  | "POLICY_MISMATCH"
+  | "POLICY_NOT_PERMITTED"
+  | "PROFILE_MECHANIC_UNSUPPORTED"
+  | "PROVIDER_AMBIGUOUS"
+  | "PROVIDER_NOT_FOUND"
+  | "REGISTRATION_MISMATCH"
+  | "REGISTRATION_NOT_ELIGIBLE"
+  | "RELEASE_NOT_FOUND";
+
+export interface RealizationPlanFinding {
+  readonly code: RealizationPlanFindingCode;
+  readonly detail: string;
+  readonly targetId?: string;
+  readonly responsibilityId?: string;
+}
+
+export type RealizationPlanCompilationEvidence =
+  | {
+    readonly evidenceType: "sda-realization-plan-compilation-evidence.v1";
+    readonly disposition: "PLANNED";
+    readonly findings: readonly [];
+    readonly plan: RealizationPlan;
+  }
+  | {
+    readonly evidenceType: "sda-realization-plan-compilation-evidence.v1";
+    readonly disposition: "BLOCKED";
+    readonly findings: readonly RealizationPlanFinding[];
+  };
+
+export function digestWithoutField(value: object, digestField: string): string {
+  const digestable = { ...(value as Record<string, unknown>) };
+  delete digestable[digestField];
+  return sha256Digest(digestable);
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+export function digestCapabilityGraph(entries: readonly CapabilityGraphEntry[]): string {
+  const normalized = entries.map((entry) => ({
+    ...entry,
+    requiredMechanics: [...entry.requiredMechanics].sort(compareText)
+  })).sort((left, right) => compareText(
+    `${left.scenarioId}\u0000${left.responsibilityId}\u0000${left.obligationId}\u0000${left.experienceId}`,
+    `${right.scenarioId}\u0000${right.responsibilityId}\u0000${right.obligationId}\u0000${right.experienceId}`
+  ));
+  return sha256Digest(normalized);
+}
+
+export function isConstructDeterministicRealizationPlanInput(value: unknown): value is ConstructDeterministicRealizationPlanInput {
+  if (!value || typeof value !== "object") return false;
+  const input = value as Partial<ConstructDeterministicRealizationPlanInput>;
+  return input.inputType === "construct-deterministic-realization-plan-input.v1" &&
+    !!input.request &&
+    !!input.intentAuthority &&
+    !!input.capabilityRegistration &&
+    !!input.realizationPolicy &&
+    Array.isArray(input.environmentProfiles) &&
+    Array.isArray(input.capabilityGraph) &&
+    !!input.providerCatalog;
+}
+
+export function isRealizationPlanCompilationEvidence(value: unknown): value is RealizationPlanCompilationEvidence {
+  if (!value || typeof value !== "object") return false;
+  const evidence = value as Partial<RealizationPlanCompilationEvidence> & { readonly plan?: unknown };
+  if (evidence.evidenceType !== "sda-realization-plan-compilation-evidence.v1" || !Array.isArray(evidence.findings)) {
+    return false;
+  }
+  if (evidence.disposition === "PLANNED") {
+    return evidence.findings.length === 0 && !!evidence.plan && typeof evidence.plan === "object";
+  }
+  return evidence.disposition === "BLOCKED" && evidence.findings.length > 0 && evidence.plan === undefined;
+}

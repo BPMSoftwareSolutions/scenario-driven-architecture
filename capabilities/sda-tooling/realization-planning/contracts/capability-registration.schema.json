@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/capability-registration.schema.json",
+  "title": "Capability registration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "registrationType",
+    "registrationId",
+    "capabilityId",
+    "state",
+    "releases",
+    "defaultRealizationPolicyId",
+    "allowedRealizationPolicyIds",
+    "allowedEnvironmentProfileIds",
+    "ownerId",
+    "admissionEvidenceDigest",
+    "registrationDigest"
+  ],
+  "properties": {
+    "registrationType": { "const": "sda-capability-registration.v1" },
+    "registrationId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "capabilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "state": { "enum": ["REGISTERED", "DEPRECATED", "REVOKED"] },
+    "releases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["releaseId", "bundleDigest"],
+        "properties": {
+          "releaseId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "bundleDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+        }
+      }
+    },
+    "defaultRealizationPolicyId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "allowedRealizationPolicyIds": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+    "allowedEnvironmentProfileIds": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+    "ownerId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "admissionEvidenceDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "registrationDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  }
+}

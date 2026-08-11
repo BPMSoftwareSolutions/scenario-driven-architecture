@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/environment-profile.schema.json",
+  "title": "Environment profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "environmentProfileType",
+    "profileId",
+    "version",
+    "environmentClass",
+    "supportedMechanics",
+    "permittedProviderClasses",
+    "admissionEvidenceDigest",
+    "profileDigest"
+  ],
+  "properties": {
+    "environmentProfileType": { "const": "sda-environment-profile.v1" },
+    "profileId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+    "version": { "$ref": "realization-contract-primitives.schema.json#/$defs/version" },
+    "environmentClass": { "enum": ["SIMULATION", "INTEGRATION", "STAGING", "PRODUCTION", "DISASTER_RECOVERY", "EDGE"] },
+    "supportedMechanics": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+    "permittedProviderClasses": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticIdSet" },
+    "admissionEvidenceDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
+    "profileDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
+  }
+}

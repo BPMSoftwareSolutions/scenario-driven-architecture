@@ -1,0 +1,11 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "resolve-admitted-authority-into-target-plans",
+      "providerId": "typescript-deterministic-realization-plan-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/realization-planning/construct-deterministic-realization-plan/provider.js",
+      "requires": []
+    }
+  ]
+}

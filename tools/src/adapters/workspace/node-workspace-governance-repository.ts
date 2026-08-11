@@ -46,6 +46,10 @@ function jsonFiles(directory: string): readonly string[] {
   }).sort();
 }
 
+function kernelImplementationConformanceFiles(directory: string): readonly string[] {
+  return jsonFiles(directory).filter((file) => path.basename(file).endsWith(".conformance.json"));
+}
+
 export class NodeWorkspaceGovernanceRepository {
   private readonly schemas: AjvSchemaAdmission;
 
@@ -74,7 +78,9 @@ export class NodeWorkspaceGovernanceRepository {
     const languageClaims = fs.existsSync(languagesRoot)
       ? fs.readdirSync(languagesRoot, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
-        .flatMap((entry) => jsonFiles(path.join(languagesRoot, entry.name, "conformance")))
+        .flatMap((entry) => kernelImplementationConformanceFiles(
+          path.join(languagesRoot, entry.name, "conformance")
+        ))
         .sort()
       : [];
 

@@ -13,12 +13,13 @@ function importDist(...segments) {
 }
 
 async function modules() {
-  const [run, provider, obligation] = await Promise.all([
+  const [run, provider, obligation, repository] = await Promise.all([
     importDist("interfaces", "workspace-placement-verification", "run.js"),
     importDist("capabilities", "workspace-governance", "verify-governed-placement", "provider.js"),
-    importDist("capabilities", "workspace-governance", "verify-governed-placement", "obligation.js")
+    importDist("capabilities", "workspace-governance", "verify-governed-placement", "obligation.js"),
+    importDist("adapters", "workspace", "node-workspace-governance-repository.js")
   ]);
-  return { ...run, ...provider, ...obligation };
+  return { ...run, ...provider, ...obligation, ...repository };
 }
 
 function fact(sourceRef, value) {
@@ -51,6 +52,25 @@ test("repository authority satisfies governed placement through the TypeScript s
     "execute-event-authority",
     "admit-outcome",
     "resolve-disposition"
+  ]);
+});
+
+test("workspace discovery distinguishes kernel claims from other language conformance documents", async () => {
+  const { NodeWorkspaceGovernanceRepository } = await modules();
+  const repository = new NodeWorkspaceGovernanceRepository(REPO_ROOT, {
+    now: () => "2026-08-11T00:00:00.000Z"
+  });
+  const input = repository.loadGovernedPlacement();
+  const claims = input.languageConformanceClaims.map((claim) => claim.fact.sourceRef);
+  assert.equal(claims.length, 5);
+  assert.equal(claims.every((claim) => claim.endsWith(".conformance.json")), true);
+  assert.equal(claims.some((claim) => claim.endsWith("semantic-implementation.json")), false);
+  assert.deepEqual(claims.map((claim) => path.basename(claim)).sort(), [
+    "scenario-kernel-csharp.conformance.json",
+    "scenario-kernel-go.conformance.json",
+    "scenario-kernel-java.conformance.json",
+    "scenario-kernel-node.conformance.json",
+    "scenario-kernel-python.conformance.json"
   ]);
 });
 

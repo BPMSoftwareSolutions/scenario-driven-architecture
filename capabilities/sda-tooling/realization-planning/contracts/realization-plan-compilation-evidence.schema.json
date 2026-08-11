@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-plan-compilation-evidence.v1.schema.json",
+  "title": "Realization plan compilation evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidenceType", "disposition", "findings"],
+  "properties": {
+    "evidenceType": { "const": "sda-realization-plan-compilation-evidence.v1" },
+    "disposition": { "enum": ["PLANNED", "BLOCKED"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "detail"],
+        "properties": {
+          "code": {
+            "enum": [
+              "AUTHORITY_DIGEST_MISMATCH",
+              "CAPABILITY_GRAPH_DIGEST_MISMATCH",
+              "CAPABILITY_GRAPH_MISMATCH",
+              "DUPLICATE_ENVIRONMENT_PROFILE",
+              "DUPLICATE_GRAPH_ENTRY",
+              "DUPLICATE_PROVIDER",
+              "DUPLICATE_RELEASE",
+              "DUPLICATE_TARGET",
+              "ENVIRONMENT_PROFILE_NOT_FOUND",
+              "ENVIRONMENT_PROFILE_NOT_PERMITTED",
+              "EXTERNAL_DIGEST_INVALID",
+              "INTENT_MISMATCH",
+              "POLICY_MISMATCH",
+              "POLICY_NOT_PERMITTED",
+              "PROFILE_MECHANIC_UNSUPPORTED",
+              "PROVIDER_AMBIGUOUS",
+              "PROVIDER_NOT_FOUND",
+              "REGISTRATION_MISMATCH",
+              "REGISTRATION_NOT_ELIGIBLE",
+              "RELEASE_NOT_FOUND"
+            ]
+          },
+          "detail": { "type": "string", "minLength": 1 },
+          "targetId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" },
+          "responsibilityId": { "$ref": "realization-contract-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    },
+    "plan": { "$ref": "realization-plan.schema.json" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "disposition": { "const": "PLANNED" } }, "required": ["disposition"] },
+      "then": {
+        "required": ["plan"],
+        "properties": { "findings": { "maxItems": 0 } }
+      }
+    },
+    {
+      "if": { "properties": { "disposition": { "const": "BLOCKED" } }, "required": ["disposition"] },
+      "then": {
+        "properties": { "findings": { "minItems": 1 } },
+        "not": { "required": ["plan"] }
+      }
+    }
+  ]
+}

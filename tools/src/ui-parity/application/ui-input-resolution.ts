@@ -180,13 +180,13 @@ function stripHtml(value: string): string {
 async function resolveOpportunitySource(urlValue: unknown, descriptionValue: unknown): Promise<{ readonly source: string; readonly text: string }> {
   const supplied = text(descriptionValue);
   const sourceUrl = text(urlValue);
-  if (supplied.length >= 20) return { source: sourceUrl || "pasted-job-description", text: supplied };
-  if (!sourceUrl) throw new Error("Paste a job description or provide an HTTP(S) job URL before importing.");
+  if (supplied.length >= 20) return { source: sourceUrl || "pasted-requirement-source", text: supplied };
+  if (!sourceUrl) throw new Error("Paste requirement text or provide an HTTP(S) source URL before importing.");
   let parsed: URL;
   try { parsed = new URL(sourceUrl); } catch { throw new Error("The target opportunity URL is invalid."); }
   if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error("The target opportunity URL must use HTTP or HTTPS.");
   const response = await fetch(parsed, { headers: { "user-agent": "SDA-Input-Resolution/1.0", accept: "text/html,text/plain;q=0.9" }, redirect: "follow" });
-  if (!response.ok) throw new Error(`The target opportunity URL returned HTTP ${response.status}. Paste the job description instead.`);
+  if (!response.ok) throw new Error(`The target source URL returned HTTP ${response.status}. Paste the source text instead.`);
   const length = Number(response.headers.get("content-length") ?? 0);
   if (length > 4 * 1024 * 1024) throw new Error("The target opportunity response exceeds 4 MB.");
   const raw = await response.text();
@@ -196,7 +196,7 @@ async function resolveOpportunitySource(urlValue: unknown, descriptionValue: unk
 async function extractRequirementSource(urlValue: unknown, descriptionValue: unknown, profile: JsonRecord): Promise<JsonRecord> {
   const resolved = await resolveOpportunitySource(urlValue, descriptionValue);
   const lines = normalizedLines(resolved.text).filter((line) => line.length >= 2);
-  const titleMatch = /^(?:job\s+title|position|role)\s*[:\-]\s*(.+)$/imu.exec(resolved.text);
+  const titleMatch = /^(?:target\s+title|position|role)\s*[:\-]\s*(.+)$/imu.exec(resolved.text);
   const organizationMatch = /^(?:company|organization|employer)\s*[:\-]\s*(.+)$/imu.exec(resolved.text);
   const title = titleMatch?.[1]?.trim() || lines.find((line) => line.length <= 100 && !/^(?:about|overview|summary|company|organization)\b/iu.test(line)) || "Imported opportunity";
   const organization = organizationMatch?.[1]?.trim() || (resolved.source.startsWith("http") ? new URL(resolved.source).hostname.replace(/^www\./u, "") : "Imported organization");
@@ -218,7 +218,7 @@ async function extractRequirementSource(urlValue: unknown, descriptionValue: unk
     }
   }
   const unique = [...new Set(candidateLines.filter((line) => line !== title && !line.startsWith("http")))].slice(0, 24);
-  if (unique.length === 0) throw new Error("No opportunity requirements could be resolved. Paste the complete job description and try again.");
+  if (unique.length === 0) throw new Error("No target requirements could be resolved. Paste the complete source text and try again.");
   const vocabulary = Array.isArray(profile.skillVocabulary) ? profile.skillVocabulary : [];
   const digest = sha256(resolved.text).slice("sha256:".length, "sha256:".length + 12);
   return {
