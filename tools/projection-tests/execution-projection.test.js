@@ -40,11 +40,12 @@ test("every target has a deterministic execution projection plan with source lin
 
 test("target projection data is digest-bound JSON rather than embedded provider policy", () => {
   const targetRoot = path.join(REPO_ROOT, "languages", "cpp");
+  const registration = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "language-target-registration.json"), "utf8"));
   const profile = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "scenario-kernel-cpp.projection.json"), "utf8"));
   const authorityPath = path.join(targetRoot, profile.executionMechanics.providerAuthorityRef);
   const authorityBytes = fs.readFileSync(authorityPath);
   const authority = JSON.parse(authorityBytes);
-  const provider = fs.readFileSync(path.join(targetRoot, "providers", "projection-provider.mjs"), "utf8");
+  const provider = fs.readFileSync(path.join(REPO_ROOT, registration.providers.executionRenderer.implementationRef), "utf8");
 
   assert.equal(`sha256:${createHash("sha256").update(authorityBytes).digest("hex")}`, profile.executionMechanics.providerAuthorityDigest);
   assert.equal(authority.target, profile.language);

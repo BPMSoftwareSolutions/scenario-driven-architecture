@@ -1,4 +1,5 @@
 #include "scenario_kernel_execution.generated.hpp"
+#include "shared_fixture_authority.hpp"
 
 #include <any>
 #include <iostream>
@@ -9,6 +10,8 @@
 
 namespace {
 
+using sda::conformance::SharedExecutionFixture;
+using sda::conformance::load_shared_execution_fixtures;
 using sda::execution::CanonicalDispositionResolver;
 using sda::execution::ContractAdmissionError;
 using sda::execution::ContractValidator;
@@ -31,33 +34,47 @@ void require(bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
 }
 
-Scenario scenario(bool terminal = false) {
+void require_native_runtime_boundary() {
+#if !defined(__clang__) || !defined(__apple_build_version__)
+  throw std::runtime_error("native boundary requires Apple Clang");
+#endif
+#if !defined(__APPLE__)
+  throw std::runtime_error("native boundary requires macOS");
+#endif
+#if !defined(__arm64__) && !defined(__aarch64__)
+  throw std::runtime_error("native boundary requires arm64");
+#endif
+}
+
+Scenario scenario(const SharedExecutionFixture& fixture) {
   return Scenario{
-      .scenario_id = "scenario.cpp.conformance",
+      .scenario_id = fixture.scenario_id,
       .input = ScenarioInput{
-          .input_id = "input.cpp.conformance",
-          .contract = ContractReference{.contract_id = "contract.input.v1"}},
+          .input_id = fixture.input_id,
+          .contract = ContractReference{.contract_id = fixture.input_contract_id}},
       .event = ScenarioEvent{
-          .event_id = "event.cpp.conformance",
-          .execution_authority_id = "authority.cpp.conformance"},
+          .event_id = fixture.event_id,
+          .execution_authority_id = fixture.execution_authority_id},
       .outcome = ScenarioOutcome{
-          .outcome_id = "outcome.cpp.conformance",
-          .contract = ContractReference{.contract_id = "contract.outcome.v1"},
-          .terminal = terminal}};
+          .outcome_id = fixture.outcome_id,
+          .contract = ContractReference{.contract_id = fixture.outcome_contract_id},
+          .terminal = fixture.terminal}};
 }
 
 class FixtureValidator final : public ContractValidator {
  public:
-  explicit FixtureValidator(int reject_call = 0) : reject_call_(reject_call) {}
+  explicit FixtureValidator(const SharedExecutionFixture& fixture) : fixture_(fixture) {}
 
   std::any admit(const ContractReference&, const std::any& value) override {
     calls_ += 1;
-    if (calls_ == reject_call_) throw ContractAdmissionError("fixture admission rejection");
+    if ((calls_ == 1 && fixture_.input_rejected) || (calls_ == 2 && fixture_.outcome_rejected)) {
+      throw ContractAdmissionError("fixture admission rejection");
+    }
     return value;
   }
 
  private:
-  int reject_call_;
+  const SharedExecutionFixture& fixture_;
   int calls_ = 0;
 };
 
@@ -70,7 +87,7 @@ class FixtureAuthorityResolver final : public ExecutionAuthorityResolver {
 
 class FixtureExecutor final : public SemanticExecutor {
  public:
-  explicit FixtureExecutor(bool fail = false) : fail_(fail) {}
+  explicit FixtureExecutor(bool fail) : fail_(fail) {}
 
   std::any execute(const ExecutionAuthority&, const std::any&) override {
     if (fail_) throw std::runtime_error("fixture execution failure");
@@ -97,110 +114,64 @@ class FixtureClock final : public ExecutionClock {
   }
 };
 
-void require_trace(const FixtureObserver& observer, const std::vector<std::string>& expected) {
-  require(observer.observations.size() == expected.size(), "unexpected observation count");
-  for (std::size_t index = 0; index < expected.size(); index += 1) {
-    require(observer.observations[index].step_id == expected[index], "unexpected execution step order");
-    require(observer.observations[index].sequence == static_cast<std::int64_t>(index), "unexpected execution sequence");
+std::string disposition_name(Disposition disposition) {
+  switch (disposition) {
+    case Disposition::completed: return "completed";
+    case Disposition::terminated: return "terminated";
+    case Disposition::rejected: return "rejected";
+    case Disposition::failed: return "failed";
+  }
+  throw std::runtime_error("unknown disposition");
+}
+
+void require_trace(const SharedExecutionFixture& fixture, const FixtureObserver& observer) {
+  require(observer.observations.size() == fixture.expected_trace.size(), fixture.fixture_id + ": unexpected observation count");
+  for (std::size_t index = 0; index < fixture.expected_trace.size(); index += 1) {
+    require(observer.observations[index].step_id == fixture.expected_trace[index], fixture.fixture_id + ": unexpected execution step order");
+    require(observer.observations[index].sequence == static_cast<std::int64_t>(index), fixture.fixture_id + ": unexpected execution sequence");
   }
 }
 
-void happy_path() {
-  FixtureValidator validator;
+void run_fixture(const SharedExecutionFixture& fixture) {
+  FixtureValidator validator(fixture);
   FixtureAuthorityResolver authority;
-  FixtureExecutor executor;
+  FixtureExecutor executor(fixture.execution_throws);
   CanonicalDispositionResolver dispositions;
   FixtureObserver observer;
   FixtureClock clock;
   ScenarioKernel kernel(validator, authority, executor, dispositions, observer, clock);
-  const auto result = kernel.execute(scenario(), ExecuteOptions{
-      .execution_id = "execution.happy",
-      .root_execution_id = "execution.happy",
-      .input = std::string("admitted-input")});
-  require(result.disposition == Disposition::completed, "happy path must complete");
-  require_trace(observer, {"admit-input", "resolve-event-authority", "execute-event-authority", "admit-outcome", "resolve-disposition"});
-}
+  const auto execution_id = fixture.fixture_id + ".cpp-execution";
+  const auto result = kernel.execute(scenario(fixture), ExecuteOptions{
+      .execution_id = execution_id,
+      .root_execution_id = execution_id,
+      .input = std::string("shared-corpus-input")});
 
-void input_admission_failure() {
-  FixtureValidator validator(1);
-  FixtureAuthorityResolver authority;
-  FixtureExecutor executor;
-  CanonicalDispositionResolver dispositions;
-  FixtureObserver observer;
-  FixtureClock clock;
-  ScenarioKernel kernel(validator, authority, executor, dispositions, observer, clock);
-  const auto result = kernel.execute(scenario(), ExecuteOptions{
-      .execution_id = "execution.input-rejected",
-      .root_execution_id = "execution.input-rejected",
-      .input = std::string("invalid-input")});
-  require(result.disposition == Disposition::rejected, "input admission failure must reject");
-  require_trace(observer, {"admit-input"});
-  require(observer.observations.back().status == "admission-rejected", "input rejection status drifted");
-}
-
-void execution_failure() {
-  FixtureValidator validator;
-  FixtureAuthorityResolver authority;
-  FixtureExecutor executor(true);
-  CanonicalDispositionResolver dispositions;
-  FixtureObserver observer;
-  FixtureClock clock;
-  ScenarioKernel kernel(validator, authority, executor, dispositions, observer, clock);
-  const auto result = kernel.execute(scenario(), ExecuteOptions{
-      .execution_id = "execution.failed",
-      .root_execution_id = "execution.failed",
-      .input = std::string("admitted-input")});
-  require(result.disposition == Disposition::failed, "execution failure must fail");
-  require_trace(observer, {"admit-input", "resolve-event-authority", "execute-event-authority"});
-  require(observer.observations.back().status == "execution-failed", "execution failure status drifted");
-}
-
-void outcome_admission_failure() {
-  FixtureValidator validator(2);
-  FixtureAuthorityResolver authority;
-  FixtureExecutor executor;
-  CanonicalDispositionResolver dispositions;
-  FixtureObserver observer;
-  FixtureClock clock;
-  ScenarioKernel kernel(validator, authority, executor, dispositions, observer, clock);
-  const auto result = kernel.execute(scenario(), ExecuteOptions{
-      .execution_id = "execution.outcome-rejected",
-      .root_execution_id = "execution.outcome-rejected",
-      .input = std::string("admitted-input")});
-  require(result.disposition == Disposition::rejected, "outcome admission failure must reject");
-  require_trace(observer, {"admit-input", "resolve-event-authority", "execute-event-authority", "admit-outcome"});
-  require(observer.observations.back().status == "admission-rejected", "outcome rejection status drifted");
-}
-
-void terminal_outcome() {
-  FixtureValidator validator;
-  FixtureAuthorityResolver authority;
-  FixtureExecutor executor;
-  CanonicalDispositionResolver dispositions;
-  FixtureObserver observer;
-  FixtureClock clock;
-  ScenarioKernel kernel(validator, authority, executor, dispositions, observer, clock);
-  const auto result = kernel.execute(scenario(true), ExecuteOptions{
-      .execution_id = "execution.terminal",
-      .root_execution_id = "execution.terminal",
-      .input = std::string("admitted-input")});
-  require(result.disposition == Disposition::terminated, "terminal outcome must terminate");
-  require_trace(observer, {"admit-input", "resolve-event-authority", "execute-event-authority", "admit-outcome", "resolve-disposition"});
+  require(result.disposition.has_value(), fixture.fixture_id + ": execution has no disposition");
+  require(disposition_name(*result.disposition) == fixture.expected_disposition, fixture.fixture_id + ": unexpected disposition");
+  require_trace(fixture, observer);
+  if (fixture.input_rejected || fixture.outcome_rejected) {
+    require(observer.observations.back().status == "admission-rejected", fixture.fixture_id + ": admission rejection status drifted");
+  } else if (fixture.execution_throws) {
+    require(observer.observations.back().status == "execution-failed", fixture.fixture_id + ": execution failure status drifted");
+  }
 }
 
 }  // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
+  std::vector<SharedExecutionFixture> fixtures;
   try {
-    happy_path();
-    input_admission_failure();
-    execution_failure();
-    outcome_admission_failure();
-    terminal_outcome();
-    std::cout << "CPP EXECUTION CONFORMANCE: tests 5, pass 5, fail 0\n";
+    require(argc == 4, "expected corpus, expectations, and execution-vector paths");
+    require_native_runtime_boundary();
+    fixtures = load_shared_execution_fixtures(argv[1], argv[2], argv[3]);
+    for (const auto& fixture : fixtures) run_fixture(fixture);
+    std::cout << "CPP NATIVE RUNTIME: compiler Apple Clang, target macOS-arm64, binary Mach-O, foreign-runtime NONE, semantic-delegation NONE\n";
+    std::cout << "CPP EXECUTION CONFORMANCE: tests " << fixtures.size()
+              << ", pass " << fixtures.size() << ", fail 0\n";
     return 0;
   } catch (const std::exception& error) {
-    std::cerr << "CPP EXECUTION CONFORMANCE: tests 5, pass 0, fail 1: " << error.what() << '\n';
+    std::cerr << "CPP EXECUTION CONFORMANCE: tests " << fixtures.size()
+              << ", pass 0, fail 1: " << error.what() << '\n';
     return 1;
   }
 }

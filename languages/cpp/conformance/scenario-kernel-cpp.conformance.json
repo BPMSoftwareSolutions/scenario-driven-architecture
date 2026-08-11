@@ -1,0 +1,227 @@
+{
+  "conformanceType": "scenario-kernel-implementation-conformance.v1",
+  "kernelSpecification": {
+    "specificationId": "scenario-kernel.v1",
+    "version": "1.0.0"
+  },
+  "languageBinding": {
+    "language": "cpp",
+    "implementationId": "scenario-kernel-cpp"
+  },
+  "executionVectorReference": "scenario-kernel-execution-vector.v1",
+  "semanticObjects": [
+    {
+      "objectId": "scenario",
+      "schemaRef": "scenario.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::Scenario",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "scenarioId", "member": "scenario_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "description", "member": "description" },
+        { "schemaProperty": "gherkin", "member": "gherkin" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" }
+      ]
+    },
+    {
+      "objectId": "scenario-input",
+      "schemaRef": "scenario-input.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::ScenarioInput",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "inputId", "member": "input_id" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semantic_type" }
+      ]
+    },
+    {
+      "objectId": "scenario-event",
+      "schemaRef": "scenario-event.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::ScenarioEvent",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "eventId", "member": "event_id" },
+        { "schemaProperty": "executionAuthorityId", "member": "execution_authority_id" },
+        { "schemaProperty": "executionAuthorityVersion", "member": "execution_authority_version" },
+        { "schemaProperty": "executionAuthorityDigest", "member": "execution_authority_digest" }
+      ]
+    },
+    {
+      "objectId": "scenario-outcome",
+      "schemaRef": "scenario-outcome.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::ScenarioOutcome",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "outcomeId", "member": "outcome_id" },
+        { "schemaProperty": "contract", "member": "contract" },
+        { "schemaProperty": "semanticType", "member": "semantic_type" },
+        { "schemaProperty": "terminal", "member": "terminal" }
+      ]
+    },
+    {
+      "objectId": "scenario-transition",
+      "schemaRef": "scenario-transition.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::ScenarioTransition",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "transitionId", "member": "transition_id" },
+        { "schemaProperty": "from", "member": "from" },
+        { "schemaProperty": "to", "member": "to" },
+        { "schemaProperty": "bindingAuthorityId", "member": "binding_authority_id" },
+        { "schemaProperty": "semanticProgress", "member": "semantic_progress" }
+      ]
+    },
+    {
+      "objectId": "scenario-execution",
+      "schemaRef": "scenario-execution.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::ScenarioExecution",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "executionId", "member": "execution_id" },
+        { "schemaProperty": "scenarioId", "member": "scenario_id" },
+        { "schemaProperty": "rootExecutionId", "member": "root_execution_id" },
+        { "schemaProperty": "parentExecutionId", "member": "parent_execution_id" },
+        { "schemaProperty": "input", "member": "input" },
+        { "schemaProperty": "event", "member": "event" },
+        { "schemaProperty": "outcome", "member": "outcome" },
+        { "schemaProperty": "disposition", "member": "disposition" }
+      ]
+    },
+    {
+      "objectId": "capability",
+      "schemaRef": "capability.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::Capability",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "capabilityId", "member": "capability_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "mode", "member": "mode" },
+        { "schemaProperty": "userStory", "member": "user_story" },
+        { "schemaProperty": "experience", "member": "experience" },
+        { "schemaProperty": "background", "member": "background" },
+        { "schemaProperty": "interfaces", "member": "interfaces" },
+        { "schemaProperty": "scenarios", "member": "scenarios" },
+        { "schemaProperty": "transitions", "member": "transitions" },
+        { "schemaProperty": "rootScenarioId", "member": "root_scenario_id" }
+      ]
+    },
+    {
+      "objectId": "language-binding",
+      "schemaRef": "language-binding.schema.json",
+      "embodiment": {
+        "kind": "struct",
+        "typeName": "sda::generated::LanguageBinding",
+        "sourceRef": "languages/cpp/generated/include/sda/scenario_kernel.generated.hpp"
+      },
+      "memberMappings": [
+        { "schemaProperty": "kernelSpecification", "member": "kernel_specification" },
+        { "schemaProperty": "language", "member": "language" },
+        { "schemaProperty": "implementationId", "member": "implementation_id" },
+        { "schemaProperty": "name", "member": "name" },
+        { "schemaProperty": "status", "member": "status" },
+        { "schemaProperty": "implementationVersion", "member": "implementation_version" },
+        { "schemaProperty": "implementationDigest", "member": "implementation_digest" },
+        { "schemaProperty": "implements", "member": "implements" },
+        { "schemaProperty": "conformanceCorpus", "member": "conformance_corpus" },
+        { "schemaProperty": "projectReferences", "member": "project_references" },
+        { "schemaProperty": "created", "member": "created" }
+      ]
+    }
+  ],
+  "executionStepEmbodiments": [
+    {
+      "stepId": "admit-input",
+      "embodiment": {
+        "typeName": "sda::execution::ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/cpp/generated/execution/scenario_kernel_execution.generated.cpp"
+      }
+    },
+    {
+      "stepId": "resolve-event-authority",
+      "embodiment": {
+        "typeName": "sda::execution::ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/cpp/generated/execution/scenario_kernel_execution.generated.cpp"
+      }
+    },
+    {
+      "stepId": "execute-event-authority",
+      "embodiment": {
+        "typeName": "sda::execution::ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/cpp/generated/execution/scenario_kernel_execution.generated.cpp"
+      }
+    },
+    {
+      "stepId": "admit-outcome",
+      "embodiment": {
+        "typeName": "sda::execution::ScenarioKernel",
+        "member": "execute",
+        "sourceRef": "languages/cpp/generated/execution/scenario_kernel_execution.generated.cpp"
+      }
+    },
+    {
+      "stepId": "resolve-disposition",
+      "embodiment": {
+        "typeName": "sda::execution::CanonicalDispositionResolver",
+        "member": "resolve",
+        "sourceRef": "languages/cpp/generated/execution/scenario_kernel_execution.generated.cpp"
+      }
+    }
+  ],
+  "dataAuthority": [
+    { "value": "input.contract", "source": "scenario.input.contract", "hardCoding": "forbidden" },
+    { "value": "event.executionAuthorityId", "source": "scenario.event.executionAuthorityId", "hardCoding": "forbidden" },
+    { "value": "outcome.contract", "source": "scenario.outcome.contract", "hardCoding": "forbidden" },
+    { "value": "outcome.terminal", "source": "scenario.outcome.terminal", "hardCoding": "forbidden" },
+    {
+      "value": "disposition.completed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.terminated",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.rejected",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    },
+    {
+      "value": "disposition.failed",
+      "source": "scenario-execution.schema.json#/properties/disposition/enum",
+      "hardCoding": "permitted-kernel-constant",
+      "kernelConstantRef": "scenario-execution.schema.json#/properties/disposition/enum"
+    }
+  ],
+  "conformanceCorpus": "scenario-kernel-conformance.v1"
+}

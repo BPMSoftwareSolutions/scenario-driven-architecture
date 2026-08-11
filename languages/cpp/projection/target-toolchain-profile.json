@@ -38,14 +38,14 @@
       "steps": [
         {
           "command": "c++",
-          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "generated/execution/scenario_kernel_execution.generated.cpp", "conformance/execution_vector_test.cpp", "-o", "build/execution_vector_test"],
+          "args": ["-std=c++20", "-Wall", "-Wextra", "-pedantic", "-Igenerated/include", "-Igenerated/execution", "-Iconformance", "generated/execution/scenario_kernel_execution.generated.cpp", "conformance/shared_fixture_authority.cpp", "conformance/execution_vector_test.cpp", "-o", "build/execution_vector_test"],
           "workingDirectory": "target",
           "ensureDirectories": ["build"],
           "timeoutMs": 120000
         },
         {
           "command": "./build/execution_vector_test",
-          "args": [],
+          "args": ["../../conformance/corpus/execution", "../../conformance/expectations/execution", "../../kernel/contracts/execution/scenario-kernel-execution-vector.json"],
           "workingDirectory": "target",
           "timeoutMs": 120000
         }

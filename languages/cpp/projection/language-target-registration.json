@@ -19,21 +19,21 @@
     "structuralRenderer": {
       "providerId": "sda-cpp-structural-renderer.v1",
       "transport": "process-json-v1",
-      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationRef": "tools/providers/target-projection-provider.mjs",
       "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
       "operation": "render-structural"
     },
     "executionRenderer": {
       "providerId": "sda-cpp-execution-renderer.v1",
       "transport": "process-json-v1",
-      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationRef": "tools/providers/target-projection-provider.mjs",
       "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
       "operation": "render-execution"
     },
     "shapeObserver": {
       "providerId": "sda-cpp-shape-observer.v1",
       "transport": "process-json-v1",
-      "implementationRef": "languages/cpp/providers/projection-provider.mjs",
+      "implementationRef": "tools/providers/target-projection-provider.mjs",
       "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
       "operation": "observe-shape"
     }

@@ -62,10 +62,11 @@ test("workspace discovery distinguishes kernel claims from other language confor
   });
   const input = repository.loadGovernedPlacement();
   const claims = input.languageConformanceClaims.map((claim) => claim.fact.sourceRef);
-  assert.equal(claims.length, 5);
+  assert.equal(claims.length, 6);
   assert.equal(claims.every((claim) => claim.endsWith(".conformance.json")), true);
   assert.equal(claims.some((claim) => claim.endsWith("semantic-implementation.json")), false);
   assert.deepEqual(claims.map((claim) => path.basename(claim)).sort(), [
+    "scenario-kernel-cpp.conformance.json",
     "scenario-kernel-csharp.conformance.json",
     "scenario-kernel-go.conformance.json",
     "scenario-kernel-java.conformance.json",

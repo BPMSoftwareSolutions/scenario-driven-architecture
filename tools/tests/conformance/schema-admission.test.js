@@ -62,3 +62,33 @@ test("every language target registration and toolchain profile is schema-admitte
   }
   assert.ok(registrations.some(({ target }) => target === "cpp"));
 });
+
+test("every declared native runtime boundary is schema-admitted and enforced by its argv profile", () => {
+  const languagesRoot = path.join(REPO_ROOT, "languages");
+  const boundaries = fs.readdirSync(languagesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      target: entry.name,
+      targetRoot: path.join(languagesRoot, entry.name),
+      boundaryPath: path.join(languagesRoot, entry.name, "conformance", "native-runtime-boundary.json")
+    }))
+    .filter(({ boundaryPath }) => fs.existsSync(boundaryPath));
+  assert.ok(boundaries.some(({ target }) => target === "cpp"));
+
+  for (const { target, targetRoot, boundaryPath } of boundaries) {
+    const boundary = JSON.parse(fs.readFileSync(boundaryPath, "utf8"));
+    const admitted = admission.validate(boundary, "native-runtime-boundary.schema.json");
+    assert.equal(admitted.valid, true, `${boundaryPath}: ${JSON.stringify(admitted.errors)}`);
+    assert.equal(boundary.targetId, target);
+
+    const registration = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "language-target-registration.json"), "utf8"));
+    const toolchain = JSON.parse(fs.readFileSync(path.join(targetRoot, registration.toolchainProfileRef), "utf8"));
+    const runtimeCommands = ["execution", "behavior"]
+      .flatMap((operation) => toolchain.operations[operation]?.steps ?? [])
+      .map((step) => step.command);
+    assert.ok(runtimeCommands.length > 0);
+    assert.ok(runtimeCommands.every((command) => boundary.permittedRuntimeCommands.includes(command)), `${target} runtime profile admits a foreign command: ${runtimeCommands.join(", ")}`);
+    assert.deepEqual(boundary.foreignRuntimeDependencies, []);
+    assert.deepEqual(boundary.foreignSemanticDelegations, []);
+  }
+});

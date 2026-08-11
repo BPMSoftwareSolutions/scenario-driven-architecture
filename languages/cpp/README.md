@@ -2,15 +2,19 @@
 
 This target is the native C++20 embodiment of the language-neutral Scenario Kernel. It is intentionally registered through `language-target-registration.v1`; shared projection code contains no C++ target branch.
 
-The target currently closes the first native projection slice:
+The target currently closes the native projection and shared-corpus execution slices:
 
 - canonical schema authority projects to value-semantic C++20 aggregates;
 - absence is explicit through `std::optional` and open payloads through `std::any`;
 - the five-step execution vector projects to injected native ports;
 - cancellation, admission rejection, and execution failure retain distinct typed paths;
-- the configured compiler proves both generated planes and runs five execution-vector cases.
+- the configured compiler proves both generated planes;
+- the C++ conformance executable parses the canonical JSON corpus, expectations, and execution vector directly through C++20 mechanics and runs all five cases;
+- Apple Clang produces a native macOS ARM64 Mach-O executable whose runtime boundary declares no foreign runtime dependency or semantic delegation.
 
-The language binding remains `DECLARED`. Promotion to `IMPLEMENTING` is reserved for the later full kernel-admission slice, including shared-corpus ingestion and source-mechanic observation coverage.
+Projection governance is an external repository concern: the registered process provider lives under `tools/providers`, while declarative C++ projection policy remains under `languages/cpp/projection`. No foreign-language runtime participates in the C++ execution or conformance boundary.
+
+The language binding remains `DECLARED` until kernel admission, mandatory consumer mechanics, and UI parity are all closed together.
 
 With CMake installed, the native package can also be built directly:
 

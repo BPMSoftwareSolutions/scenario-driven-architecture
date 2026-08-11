@@ -1,0 +1,22 @@
+{
+  "boundaryType": "native-runtime-boundary.v1",
+  "targetId": "cpp",
+  "implementationLanguage": "C++",
+  "languageStandard": "C++20",
+  "compiler": {
+    "family": "Apple Clang",
+    "driver": "c++"
+  },
+  "physicalTarget": {
+    "operatingSystem": "macOS",
+    "architecture": "arm64",
+    "binaryFormat": "Mach-O"
+  },
+  "canonicalCorpus": "scenario-kernel-conformance.v1",
+  "permittedRuntimeCommands": [
+    "c++",
+    "./build/execution_vector_test"
+  ],
+  "foreignRuntimeDependencies": [],
+  "foreignSemanticDelegations": []
+}

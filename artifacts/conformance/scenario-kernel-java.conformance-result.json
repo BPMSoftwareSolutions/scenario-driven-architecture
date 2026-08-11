@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-11T17:37:44.091Z",
-  "proofInputDigest": "sha256:f17636769677f474f3faa15f9d092719e41c4d50d5a23ef37e0c0c5f4398ab65",
+  "generatedAt": "2026-08-11T18:06:18.261Z",
+  "proofInputDigest": "sha256:6881b1af48dd46eea220adadf00e2280df967b5a1f01ec8a9a1338da442c9d6b",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -162,6 +162,7 @@
         "interface-binding.v2.schema.json",
         "language-binding.schema.json",
         "language-target-registration.schema.json",
+        "native-runtime-boundary.schema.json",
         "observation-binding.schema.json",
         "orchestration-event.schema.json",
         "physical-execution-policy.schema.json",
