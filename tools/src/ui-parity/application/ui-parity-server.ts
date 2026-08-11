@@ -4,8 +4,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
+import type { ConsumerSemanticReadModelProvider } from "../../ports/consumer-projection/consumer-semantic-read-model-provider.js";
 import type { UiEmbodimentTarget } from "../model/ui-parity.js";
-import { resolveConsumerInput } from "./ui-input-resolution.js";
+import { ConsumerSemanticReadModelError, resolveConsumerInput } from "./ui-input-resolution.js";
 
 function readJson<T>(file: string): T { return JSON.parse(fs.readFileSync(file, "utf8")) as T; }
 function contentType(file: string): string {
@@ -33,7 +34,10 @@ export interface UiParityServerHandle { readonly origin: string; readonly close:
 export type ReactUiServerHandle = UiParityServerHandle;
 
 export async function startUiParityServer(options: {
-  readonly repositoryRoot: string; readonly workspaceRoot: string; readonly port?: number;
+  readonly repositoryRoot: string;
+  readonly workspaceRoot: string;
+  readonly port?: number;
+  readonly consumerSemanticReadModelProvider?: ConsumerSemanticReadModelProvider;
 }): Promise<UiParityServerHandle> {
   const repositoryRoot = path.resolve(options.repositoryRoot);
   const workspaceRoot = path.resolve(options.workspaceRoot);
@@ -42,6 +46,23 @@ export async function startUiParityServer(options: {
   const browserTargets = registry.admittedTargets.filter((target) => target === "react" || target === "html");
   for (const target of browserTargets) if (!fs.existsSync(path.join(projectedRoot, target, "index.generated.html"))) {
     throw new Error(`${target} UI projection does not exist. Run project-ui-parity first.`);
+  }
+  const browserAuthorityTarget = browserTargets[0];
+  if (browserAuthorityTarget) {
+    const authority = readJson<JsonRecord>(path.join(
+      projectedRoot,
+      browserAuthorityTarget,
+      "authority",
+      `ui-authority.${browserAuthorityTarget}.json`
+    ));
+    const interaction = authority.interactionAuthority as JsonRecord | undefined;
+    const operations = Array.isArray(interaction?.operations) ? interaction.operations as readonly JsonRecord[] : [];
+    if (operations.some((operation) => operation.kind === "resolve-input") && !options.consumerSemanticReadModelProvider) {
+      throw new ConsumerSemanticReadModelError(
+        "MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER",
+        "the projected UI declares source interpretation but no admitted consumer-owned provider is available."
+      );
+    }
   }
   const workspace = readJson<JsonRecord>(path.join(workspaceRoot, "consumer-workspace.authority.json"));
   if (typeof workspace.queryCatalog !== "string") throw new Error("Browser UI query dispatch requires an inspectable query catalog.");
@@ -88,7 +109,12 @@ export async function startUiParityServer(options: {
         if (!operation || typeof operation !== "object" || Array.isArray(operation) || !sources || typeof sources !== "object" || Array.isArray(sources)) {
           return sendJson(response, 400, { error: "Input resolution requires an admitted operation and source states." });
         }
-        return sendJson(response, 200, await resolveConsumerInput(workspaceRoot, operation as never, sources as JsonRecord));
+        return sendJson(response, 200, await resolveConsumerInput(
+          workspaceRoot,
+          operation as never,
+          sources as JsonRecord,
+          options.consumerSemanticReadModelProvider
+        ));
       }
       if (request.method === "POST" && url.pathname === "/__sda/api/query") {
         const input = await body(request);
@@ -122,7 +148,13 @@ export async function startUiParityServer(options: {
       if (!requested || !fs.existsSync(requested) || fs.statSync(requested).isDirectory()) return sendJson(response, 404, { error: "Not found." });
       response.writeHead(200, { "content-type": contentType(requested), "cache-control": "no-store" });
       fs.createReadStream(requested).pipe(response);
-    } catch (error) { sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) }); }
+    } catch (error) {
+      const semanticReadModelFailure = error instanceof ConsumerSemanticReadModelError;
+      sendJson(response, semanticReadModelFailure ? 422 : 500, {
+        ...(semanticReadModelFailure ? { code: error.code } : {}),
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
   });
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(options.port ?? 0, "127.0.0.1", resolve); });
   const address = server.address() as AddressInfo;
@@ -131,4 +163,3 @@ export async function startUiParityServer(options: {
 }
 
 export const startReactUiServer = startUiParityServer;
-

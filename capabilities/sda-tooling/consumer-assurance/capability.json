@@ -37,7 +37,7 @@
       "event": { "eventId": "domain-isolation-proof-requested", "responsibility": { "responsibilityId": "detect-consumer-domain-vocabulary-in-platform-tooling", "statement": "detect external consumer vocabulary in reusable platform tooling" }, "executionAuthorityId": "consumer-domain-isolation-proof.v1" },
       "outcome": {
         "outcomeId": "domain-isolation-known",
-        "obligation": { "obligationId": "no-external-domain-term-or-rule-is-embedded-in-sda-mechanics", "statement": "no external domain term or rule is embedded in SDA mechanics", "observableConditions": [{ "conditionId": "consumer-tooling-and-generic-fixtures-remain-domain-neutral", "statement": "tooling and generic fixtures contain no external domain vocabulary" }] },
+        "obligation": { "obligationId": "no-external-domain-term-or-rule-is-embedded-in-sda-mechanics", "statement": "no external domain term or rule is embedded in SDA mechanics", "observableConditions": [{ "conditionId": "consumer-tooling-and-generic-fixtures-remain-domain-neutral", "statement": "tooling and generic fixtures contain no external domain vocabulary or consumer-interpretation algorithm" }] },
         "evidence": { "contract": { "contractId": "domain-isolation-evidence.v1" } },
         "experience": { "experienceId": "sda-remains-reusable", "actor": "consumer", "promise": "the consumer trusts that SDA remains reusable and domain-neutral" }
       }

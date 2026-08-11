@@ -65,6 +65,13 @@ remain below a shared browser semantic, state, operation, and collection
 platform. Each projected consumer contains only an exact mount seam and
 copied, digest-bound authority data.
 
+Input acquisition does not give a projector permission to interpret consumer
+meaning. The shared UI gateway may verify and route digest-bound source roles,
+but a consumer-owned semantic read-model provider must produce
+presentation-ready values. Framework renderers and generic UI tooling must not
+extract domain records, compute classifications, or construct consumer
+documents from raw source material.
+
 ## Cross-apply evidence model
 
 The parity harness uses four canonical artifact families plus native-wiring

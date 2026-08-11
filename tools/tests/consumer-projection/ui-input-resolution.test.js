@@ -6,106 +6,121 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-test("digest-bound input resolution turns ordinary sources into reviewable semantic records", async (context) => {
+test("digest-bound input resolution delegates opaque authority and role-bound sources to a consumer provider", async (context) => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-"));
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
   const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
   const authority = {
-    authorityType: "consumer-input-resolution-authority.v1",
-    authorityId: "test-input-resolution",
-    profiles: [
-      {
-        profileId: "candidate-evidence",
-        sectionHeadings: ["PROFESSIONAL EXPERIENCE"],
-        experienceSectionHeadings: ["PROFESSIONAL EXPERIENCE"],
-        skillVocabulary: ["React", "Java"],
-        styleRoles: { section: [], company: [], role: [], bullet: [] }
-      },
-      {
-        profileId: "target-opportunity",
-        requirementSectionHeadings: ["Requirements"],
-        skillVocabulary: ["React", "Java"]
-      }
-    ],
-    recipes: [{
-      recipeId: "import-sources",
-      steps: [
-        { primitive: "extract-evidence-document", sourceRole: "candidate-document", profileId: "candidate-evidence", targetRole: "candidate-review" },
-        { primitive: "project-evidence-document", sourceRole: "candidate-review", targetRole: "candidate-preview" },
-        { primitive: "extract-requirement-source", urlSourceRole: "opportunity-url", textSourceRole: "opportunity-description", profileId: "target-opportunity", targetRole: "opportunity-review" }
-      ],
-      outputs: [
-        { outputRole: "candidate-review", fromRole: "candidate-review" },
-        { outputRole: "candidate-preview", fromRole: "candidate-preview" },
-        { outputRole: "opportunity-review", fromRole: "opportunity-review" }
-      ]
-    }]
+    authorityType: "consumer-semantic-read-model-authority.v1",
+    authorityId: "catalog-source-resolution",
+    consumerMeaning: { fields: ["recordId", "displayName", "items"] }
   };
   fs.writeFileSync(path.join(workspace, "input-resolution.authority.json"), `${JSON.stringify(authority, null, 2)}\n`, "utf8");
   const operation = {
     authorityRef: "input-resolution.authority.json",
     authorityDigest: canonicalDigest(authority),
-    recipeId: "import-sources",
+    recipeId: "import-catalog-source",
     sourceBindings: [
-      { role: "candidate-document", stateId: "candidate-document-state" },
-      { role: "opportunity-url", stateId: "opportunity-url-state" },
-      { role: "opportunity-description", stateId: "opportunity-description-state" }
+      { role: "selected-document", stateId: "selected-document-state" },
+      { role: "source-description", stateId: "source-description-state" }
     ]
   };
-  const evidenceDocument = [
-    "Jordan Candidate",
-    "Principal Engineer",
-    "PROFESSIONAL EXPERIENCE",
-    "Example Systems",
-    "Platform Architect 2021 - Present",
-    "· Built React and Java delivery platforms with governed evidence."
-  ].join("\n");
-  const opportunity = [
-    "Position: Principal Platform Engineer",
-    "Company: Target Systems",
-    "Requirements:",
-    "- Lead React platform architecture.",
-    "- Establish Java delivery standards.",
-    "- Build accessible user experiences across native frameworks."
-  ].join("\n");
-  const result = await resolveConsumerInput(workspace, operation, {
-    "candidate-document-state": JSON.stringify({
-      fileName: "candidate.txt",
-      mediaType: "text/plain",
-      contentBase64: Buffer.from(evidenceDocument, "utf8").toString("base64")
-    }),
-    "opportunity-url-state": "",
-    "opportunity-description-state": opportunity
+  const encodedDocument = JSON.stringify({
+    fileName: "catalog.txt",
+    mediaType: "text/plain",
+    contentBase64: Buffer.from("alpha\nbeta", "utf8").toString("base64")
   });
+  let admittedRequest;
+  const provider = {
+    providerId: "consumer-owned-catalog-read-model.v1",
+    authorityTypes: ["consumer-semantic-read-model-authority.v1"],
+    async resolve(request) {
+      admittedRequest = request;
+      return {
+        disposition: "ADMITTED",
+        outputs: {
+          "review-model": { recordId: "record-001", displayName: "Imported record", items: ["alpha", "beta"] }
+        },
+        evidence: { evidenceType: "consumer-semantic-read-model-evidence.v1", consumerOwned: true }
+      };
+    }
+  };
+  const result = await resolveConsumerInput(workspace, operation, {
+    "selected-document-state": encodedDocument,
+    "source-description-state": "Catalog source"
+  }, provider);
 
   assert.equal(result.disposition, "ADMITTED");
-  assert.equal(result.outputs["candidate-review"].candidate.name, "Jordan Candidate");
-  assert.equal(result.outputs["candidate-review"].experiences.length, 1);
-  assert.deepEqual(result.outputs["candidate-review"].experiences[0].skills, ["React", "Java"]);
-  assert.equal(result.outputs["candidate-preview"].documentType, "semantic-document.v1");
-  assert.equal(result.outputs["candidate-preview"].blocks[0].primary, "Jordan Candidate");
-  assert.match(JSON.stringify(result.outputs["candidate-preview"]), /Built React and Java delivery platforms/);
-  assert.equal(result.outputs["opportunity-review"].title, "Principal Platform Engineer");
-  assert.equal(result.outputs["opportunity-review"].organization, "Target Systems");
-  assert.equal(result.outputs["opportunity-review"].requirements.length, 3);
+  assert.equal(result.providerId, provider.providerId);
+  assert.equal(result.outputs["review-model"].displayName, "Imported record");
+  assert.deepEqual(admittedRequest.authority, authority);
+  assert.equal(admittedRequest.recipeId, "import-catalog-source");
+  assert.deepEqual(Object.keys(admittedRequest.sources), ["selected-document", "source-description"]);
+  assert.equal(admittedRequest.sources["source-description"], "Catalog source");
+  assert.equal(admittedRequest.sources["selected-document"], encodedDocument);
+  assert.equal(result.evidence.consumerOwned, true);
 });
 
-test("input resolution rejects authority drift before executing a recipe", async (context) => {
+test("input resolution rejects authority drift before invoking a consumer provider", async (context) => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-drift-"));
   context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
-  const authority = { authorityType: "consumer-input-resolution-authority.v1", authorityId: "drift", profiles: [], recipes: [] };
+  const authority = { authorityType: "consumer-semantic-read-model-authority.v1", authorityId: "drift" };
   fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+  let invoked = false;
 
   await assert.rejects(
     resolveConsumerInput(workspace, {
       authorityRef: "authority.json",
       authorityDigest: `sha256:${"0".repeat(64)}`,
-      recipeId: "missing",
+      recipeId: "resolve-record",
       sourceBindings: []
-    }, {}),
+    }, {}, {
+      providerId: "must-not-run.v1",
+      authorityTypes: [authority.authorityType],
+      async resolve() { invoked = true; return { disposition: "ADMITTED", outputs: {} }; }
+    }),
     /INPUT_RESOLUTION_AUTHORITY_DIGEST_DIVERGENCE/
+  );
+  assert.equal(invoked, false);
+});
+
+test("input resolution fails closed when no consumer semantic read-model provider is admitted", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-input-resolution-provider-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const { resolveConsumerInput } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-input-resolution.js");
+  const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
+  const authority = { authorityType: "consumer-semantic-read-model-authority.v1", authorityId: "provider-required" };
+  fs.writeFileSync(path.join(workspace, "authority.json"), JSON.stringify(authority), "utf8");
+
+  await assert.rejects(
+    resolveConsumerInput(workspace, {
+      authorityRef: "authority.json",
+      authorityDigest: canonicalDigest(authority),
+      recipeId: "resolve-record",
+      sourceBindings: [{ role: "source", stateId: "source-state" }]
+    }, { "source-state": "opaque consumer source" }),
+    /MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER/
+  );
+});
+
+test("the UI server rejects a projected source-resolution operation before runtime when its provider is missing", async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "sda-ui-server-provider-"));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const projected = path.join(workspace, "projected");
+  fs.mkdirSync(path.join(projected, "ui-parity"), { recursive: true });
+  fs.mkdirSync(path.join(projected, "react", "authority"), { recursive: true });
+  fs.writeFileSync(path.join(projected, "ui-parity", "targets.json"), JSON.stringify({ admittedTargets: ["react"] }), "utf8");
+  fs.writeFileSync(path.join(projected, "react", "index.generated.html"), "<!doctype html>", "utf8");
+  fs.writeFileSync(path.join(projected, "react", "authority", "ui-authority.react.json"), JSON.stringify({
+    interactionAuthority: { operations: [{ operationId: "resolve-source", kind: "resolve-input" }] }
+  }), "utf8");
+  const { startUiParityServer } = await import("../../../artifacts/tools/dist/ui-parity/application/ui-parity-server.js");
+
+  await assert.rejects(
+    startUiParityServer({ repositoryRoot: path.resolve(__dirname, "../../.."), workspaceRoot: workspace }),
+    /MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER/
   );
 });
 
@@ -116,34 +131,34 @@ test("a committed file value overrides stale render state during automatic input
   let request;
   global.fetch = async (_url, options) => {
     request = JSON.parse(options.body);
-    return new Response(JSON.stringify({ outputs: { "candidate-review": { candidate: { name: "Jordan Candidate" }, experiences: [] } } }), {
+    return new Response(JSON.stringify({ outputs: { "review-model": { displayName: "Imported record", items: [] } } }), {
       status: 200,
       headers: { "content-type": "application/json" }
     });
   };
-  let model = { inputs: { "candidate-document-state": "" }, busy: false, status: "Ready", error: "", validation: {} };
+  let model = { inputs: { "selected-document-state": "" }, busy: false, status: "Ready", error: "", validation: {} };
   const updateModel = (update) => { model = update(model); };
   const state = { inputs: model.inputs };
   const executor = createUiOperationExecutor({ interaction: { validation: [] }, state, updateModel, activeRequest: { current: null } });
-  const committedDocument = JSON.stringify({ fileName: "candidate.docx", mediaType: "application/test", contentBase64: "AQ==" });
+  const committedDocument = JSON.stringify({ fileName: "catalog.txt", mediaType: "application/test", contentBase64: "AQ==" });
 
   await executor.execute({
     kind: "resolve-input",
     arguments: {
       authorityRef: "input-resolution.authority.json",
       authorityDigest: `sha256:${"1".repeat(64)}`,
-      recipeId: "import-candidate-document",
-      sourceBindings: [{ role: "candidate-document", stateId: "candidate-document-state" }],
-      targetBindings: [{ role: "candidate-review", stateId: "candidate-import-review-state" }]
+      recipeId: "import-selected-document",
+      sourceBindings: [{ role: "selected-document", stateId: "selected-document-state" }],
+      targetBindings: [{ role: "review-model", stateId: "import-review-state" }]
     }
-  }, { "candidate-document-state": committedDocument });
+  }, { "selected-document-state": committedDocument });
 
-  assert.equal(request.sources["candidate-document-state"], committedDocument);
-  assert.match(model.inputs["candidate-import-review-state"], /Jordan Candidate/);
+  assert.equal(request.sources["selected-document-state"], committedDocument);
+  assert.match(model.inputs["import-review-state"], /Imported record/);
   assert.equal(model.status, "Sources admitted");
 });
 
-test("capability outcome bindings replace the imported document in the same preview state", async (context) => {
+test("capability outcome bindings replace an imported document in the same preview state", async (context) => {
   const { createUiOperationExecutor } = await import("../../../languages/browser/runtime/ui-operation-executor.mjs");
   const originalFetch = global.fetch;
   context.after(() => { global.fetch = originalFetch; });
@@ -151,13 +166,13 @@ test("capability outcome bindings replace the imported document in the same prev
     disposition: "ADMITTED",
     outcome: {
       resultModel: {
-        document: { documentType: "semantic-document.v1", title: "Tailored document", blocks: [] }
+        document: { documentType: "semantic-document.v1", title: "Final document", blocks: [] }
       }
     }
   }), { status: 200, headers: { "content-type": "application/json" } });
   let model = {
     inputs: {
-      "canonical-input": JSON.stringify({ candidateProfile: {}, targetOpportunity: {} }),
+      "canonical-input": JSON.stringify({ source: {}, target: {} }),
       "document-preview-state": JSON.stringify({ documentType: "semantic-document.v1", title: "Imported document", blocks: [] })
     },
     busy: false, status: "Ready", error: "", validation: {}, result: null, queryResult: null, outcome: null
@@ -174,7 +189,7 @@ test("capability outcome bindings replace the imported document in the same prev
     }
   });
 
-  assert.match(model.inputs["document-preview-state"], /Tailored document/);
+  assert.match(model.inputs["document-preview-state"], /Final document/);
   assert.doesNotMatch(model.inputs["document-preview-state"], /Imported document/);
   assert.equal(model.status, "Completed");
 });

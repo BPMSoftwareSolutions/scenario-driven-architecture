@@ -5,6 +5,19 @@
 **Decision owners:** SDA architecture maintainers and consumer UI platform maintainers
 **Scope:** Phase 0 containment and Phase 1 seam establishment for consumer UI presentation
 
+## Implementation checkpoint — 2026-08-11
+
+The first Phase 0 enforcement increment is complete:
+
+- ADR-0007 is accepted and `consumer-ui-authority.v1` is guarded by a governed canonical digest;
+- generic UI tooling no longer interprets evidence documents, requirement sources, skill vocabularies, or consumer document structure;
+- the kernel-owned input-resolution schema that admitted those domain-shaped primitives has been removed;
+- the UI gateway now verifies workspace containment and authority digest, binds UI state to semantic source roles, and delegates the opaque authority to a `ConsumerSemanticReadModelProvider`;
+- the legacy DOCX/PDF parsing dependencies have been removed from SDA; and
+- domain-isolation conformance rejects the retired algorithm markers if they reappear in generic consumer/UI tooling.
+
+There is intentionally no compatibility fallback. A projected UI that declares `resolve-input` without an admitted consumer-owned provider is rejected before the UI server begins with `MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER`. Existing consumer input-resolution recipes must migrate their interpretation into consumer-owned scenario/transformation/read-model authority before their ordinary source-import workflow is admitted again. The provider boundary does not authorize handwritten consumer UI glue; consumer authority may be executed by an admitted generic platform capability.
+
 ## Context
 
 SDA currently accepts framework-neutral consumer UI authority and projects it into multiple native targets. The consumer boundary is declarative, but the platform below it is not yet independently data-driven. UI vocabulary, semantic models, layout decisions, interaction choreography, and testimony behavior are repeated across the kernel, central tooling, and target runtimes.
@@ -148,7 +161,7 @@ If a diff exceeds its permitted impact, governance fails with `CHANGE_AMPLIFICAT
 Phase 0 is complete when all of the following are true:
 
 1. `consumer-ui-authority.v1` is documented and mechanically guarded as frozen.
-2. Resume, job, coverage, proof, and other consumer-specific interpretation is absent from generic UI platform and renderer source.
+2. Resume, job, coverage, proof, source interpretation, and other consumer-specific meaning is absent from generic UI platform and renderer source.
 3. Every currently declared authority field is consumed, explicitly adapted, or rejected before runtime by each claimant.
 4. Admission evidence reports feature-level support instead of only a target-wide disposition.
 5. CI classifies UI changes and raises `CHANGE_AMPLIFICATION_VIOLATION` for an out-of-budget diff.

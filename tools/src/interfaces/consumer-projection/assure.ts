@@ -6,7 +6,11 @@ import type { ConsumerPlatformObservation } from "../../consumer-projection/mode
 export { canonicalize } from "../../consumer-projection/proof/projection-equivalence-observer.js";
 export { satisfies, valueAt } from "../../consumer-projection/proof/assertion-evaluator.js";
 export { evaluateMechanicalSterility, FORBIDDEN_EXECUTABLE_MECHANICS } from "../../consumer-projection/proof/mechanical-sterility-evaluator.js";
-export { DomainIsolationEvaluator, BANNED_DOMAIN_TERMS } from "../../consumer-projection/proof/domain-isolation-evaluator.js";
+export {
+  DomainIsolationEvaluator,
+  BANNED_DOMAIN_ALGORITHM_MARKERS,
+  BANNED_DOMAIN_TERMS
+} from "../../consumer-projection/proof/domain-isolation-evaluator.js";
 export { MechanicConformanceObserver } from "../../consumer-projection/proof/mechanic-conformance-observer.js";
 export { consumerPlatformInputDigest, consumerProofIsCurrent } from "../../adapters/consumer-projection/consumer-platform-input-digest.js";
 
