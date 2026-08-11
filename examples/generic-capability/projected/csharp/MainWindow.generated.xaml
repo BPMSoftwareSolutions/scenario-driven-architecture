@@ -60,7 +60,7 @@
   <Window.DataContext>
     <projected:ProjectedUiViewModel />
   </Window.DataContext>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="sda-presentation:application" AutomationProperties.HelpText="platform-adaptation:native-controls;density:comfortable;state-disabled:muted;state-status:informative;state-error:assertive;adaptation:wrap+horizontal-scroll;focus:prominent;media:none-required;motion:immediate+immediate">
     <StackPanel Margin="28" MaxWidth="1480" HorizontalAlignment="Stretch">
       <TextBlock Text="Generic Projected Consumer" Style="{StaticResource SdaPageTitleStyle}" AutomationProperties.AutomationId="sda-presentation:page-title" AutomationProperties.Name="Generic Projected Consumer" AutomationProperties.HelpText="hierarchy:display;typography:display" />
       <TextBlock Text="the operator can provide admitted input, execute the capability, inspect its outcome, and query the terminal value" Style="{StaticResource SdaSupportingTextStyle}" AutomationProperties.AutomationId="sda-presentation:experience-promise" AutomationProperties.Name="the operator can provide admitted input, execute the capability, inspect its outcome, and query the terminal value" />

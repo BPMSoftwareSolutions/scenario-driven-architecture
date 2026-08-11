@@ -250,6 +250,8 @@ function realizeScalarPresentationResources(xaml: string, authority: RecordValue
   return Object.entries({ SdaSpaceXs: spacing.xs, SdaSpaceSm: spacing.sm, SdaSpaceMd: spacing.md, SdaSpaceLg: spacing.lg, SdaSpaceXl: spacing.xl })
     .reduce((result, [key, value]) => result.replaceAll(`{StaticResource ${key}}`, String(value)), xaml)
     .replace(`AutomationProperties.HelpText="platform-adaptation:${String(intent.platformAdaptation)}"`, `AutomationProperties.HelpText="${windowIntent}"`)
+    .replace(`<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">`,
+      `<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="sda-presentation:application" AutomationProperties.HelpText="${windowIntent}">`)
     .replace(/^    <system:Double[^\n]*\n/gmu, "");
 }
 

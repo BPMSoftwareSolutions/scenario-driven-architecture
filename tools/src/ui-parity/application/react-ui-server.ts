@@ -64,6 +64,10 @@ export async function startReactUiServer(options: {
   const execute = platformModule.default(bindingBase, "../application-binding.node.json");
   const platformFiles = new Map<string, string>([
     ["/__sda/react/authority-backed-application.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "authority-backed-application.mjs")],
+    ["/__sda/react/consumer-ui-semantic-model.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "consumer-ui-semantic-model.mjs")],
+    ["/__sda/react/ui-state-store.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "ui-state-store.mjs")],
+    ["/__sda/react/ui-operation-executor.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "ui-operation-executor.mjs")],
+    ["/__sda/react/ui-collection-projector.mjs", path.join(repositoryRoot, "languages", "react", "runtime", "ui-collection-projector.mjs")],
     ["/__sda/react/authority-backed-application.css", path.join(repositoryRoot, "languages", "react", "runtime", "authority-backed-application.css")],
     ["/__sda/react/react.production.min.js", path.join(repositoryRoot, "languages", "react", "node_modules", "react", "umd", "react.production.min.js")],
     ["/__sda/react/react-dom.production.min.js", path.join(repositoryRoot, "languages", "react", "node_modules", "react-dom", "umd", "react-dom.production.min.js")]
@@ -108,6 +112,13 @@ export async function startReactUiServer(options: {
         const destination = path.join(projectedRoot, "ui-parity", "react-presentation-testimony.json");
         fs.mkdirSync(path.dirname(destination), { recursive: true });
         fs.writeFileSync(destination, `${JSON.stringify(presentation, null, 2)}\n`, "utf8");
+        return sendJson(response, 200, { disposition: "RECORDED", destination });
+      }
+      if (request.method === "POST" && url.pathname === "/__sda/api/structure/react") {
+        const structure = await body(request);
+        const destination = path.join(projectedRoot, "ui-parity", "react-structural-testimony.json");
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.writeFileSync(destination, `${JSON.stringify(structure, null, 2)}\n`, "utf8");
         return sendJson(response, 200, { disposition: "RECORDED", destination });
       }
       if (request.method === "GET" && url.pathname === "/__sda/api/health") {

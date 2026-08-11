@@ -91,7 +91,7 @@
     {
       "path": "csharp/MainWindow.generated.xaml",
       "executableOrigin": "PROJECTED",
-      "sha256": "dcef8e555601b72d4d719654bb410d75653436e7cf196b93313fbcbdf45d1b60"
+      "sha256": "addc3fe37c681dc6539a5afb91d6593645902ee664259b6e8cfa49a6de8e7387"
     },
     {
       "path": "csharp/Program.generated.cs",
@@ -224,6 +224,11 @@
       "sha256": "95f6fa6573ff48872b0c925bbb457d7bf4b46db642b210da7097a082f3e47d45"
     },
     {
+      "path": "react/authority/ui-object-model.react.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "64b21abbcbae4e39b29788730f31be406fe550740860a7df2eb015aa2eba3e40"
+    },
+    {
       "path": "react/authority/ui-vectors.react.json",
       "executableOrigin": "PROJECTED",
       "sha256": "1b21948d3ee1a28a7bb5fe08145c514a0d6942f5ff3652f68914beeefca9bd4b"
@@ -269,9 +274,14 @@
       "sha256": "95f6fa6573ff48872b0c925bbb457d7bf4b46db642b210da7097a082f3e47d45"
     },
     {
+      "path": "ui-parity/object-model.json",
+      "executableOrigin": "PROJECTED",
+      "sha256": "64b21abbcbae4e39b29788730f31be406fe550740860a7df2eb015aa2eba3e40"
+    },
+    {
       "path": "ui-parity/ui-parity-evidence.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "2ad317d23c2714d9321ea68cb3c04700f3364dd8f6103461aac534056c879e6d"
+      "sha256": "fe6b6b018b26daa0f212ea81500d930b1dc7b97f10e31e1e17724b5fe80bacf4"
     },
     {
       "path": "ui-parity/vectors.json",

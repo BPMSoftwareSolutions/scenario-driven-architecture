@@ -1,7 +1,8 @@
 import { canonicalDigest, canonicalJson } from "./canonical-ui-authority.js";
 import type {
   UiAuthorityIdentity, UiDimension, UiExperienceCoverage, UiParityEvidence, UiParityGate, UiParityGateId,
-  UiPresentationDimension, UiPresentationTestimony, UiTestimony, UiVectorCorpus, UiWiringConformance
+  UiObjectModel, UiObjectModelConcept, UiPresentationDimension, UiPresentationTestimony, UiStructuralConceptClaim,
+  UiStructuralTestimony, UiTestimony, UiVectorCorpus, UiWiringConformance
 } from "../model/ui-parity.js";
 
 const DIMENSION_GATES: Readonly<Record<UiDimension, UiParityGateId>> = Object.freeze({
@@ -69,9 +70,51 @@ function compare(label: string, left: unknown, right: unknown): UiParityGate {
     : gate("FAIL", [`${label} differs between WPF and React testimony.`]);
 }
 
+function relationshipSignature(values: readonly { readonly targetConceptId: string; readonly cardinality: string }[]): readonly string[] {
+  return values.map((value) => `${value.targetConceptId}:${value.cardinality}`).sort();
+}
+
+function conceptSignature(concept: UiStructuralConceptClaim): unknown {
+  return {
+    conceptId: concept.conceptId,
+    members: [...concept.members].sort(),
+    relationships: relationshipSignature(concept.relationships),
+    behaviors: [...concept.behaviors].sort()
+  };
+}
+
+function structuralFindings(model: UiObjectModel, testimony: UiStructuralTestimony): string[] {
+  const claims = new Map(testimony.concepts.map((concept) => [concept.conceptId, concept]));
+  const findings: string[] = [];
+  for (const required of model.concepts) {
+    const claim = claims.get(required.conceptId);
+    if (!claim) {
+      findings.push(`${testimony.embodimentTarget} does not represent ${required.conceptId}.`);
+      continue;
+    }
+    const members = new Set(claim.members);
+    const behaviors = new Set(claim.behaviors);
+    const relationships = new Set(relationshipSignature(claim.relationships));
+    findings.push(...required.requiredMembers.filter((member) => !members.has(member))
+      .map((member) => `${testimony.embodimentTarget}:${required.conceptId} is missing member ${member}.`));
+    findings.push(...required.requiredBehaviors.filter((behavior) => !behaviors.has(behavior))
+      .map((behavior) => `${testimony.embodimentTarget}:${required.conceptId} is missing behavior ${behavior}.`));
+    findings.push(...relationshipSignature(required.relationships).filter((relationship) => !relationships.has(relationship))
+      .map((relationship) => `${testimony.embodimentTarget}:${required.conceptId} is missing relationship ${relationship}.`));
+  }
+  return findings;
+}
+
+function structuralValues(model: UiObjectModel, testimony: UiStructuralTestimony, layer?: UiObjectModelConcept["layer"]): unknown {
+  const admitted = new Set(model.concepts.filter((concept) => layer === undefined || concept.layer === layer).map((concept) => concept.conceptId));
+  return testimony.concepts.filter((concept) => admitted.has(concept.conceptId)).map(conceptSignature)
+    .sort((left, right) => String((left as { conceptId: string }).conceptId).localeCompare(String((right as { conceptId: string }).conceptId)));
+}
+
 export class UiParityEvaluator {
   evaluate(input: {
     readonly identity: UiAuthorityIdentity;
+    readonly objectModel: UiObjectModel;
     readonly vectors: UiVectorCorpus;
     readonly coverage: UiExperienceCoverage;
     readonly wpfTestimony: UiTestimony;
@@ -80,14 +123,43 @@ export class UiParityEvaluator {
     readonly reactPresentation: UiPresentationTestimony;
     readonly wpfWiring: UiWiringConformance;
     readonly reactWiring: UiWiringConformance;
+    readonly wpfStructure: UiStructuralTestimony;
+    readonly reactStructure: UiStructuralTestimony;
   }): UiParityEvidence {
     const corpusDigest = canonicalDigest(input.vectors);
+    const objectModelDigest = canonicalDigest(input.objectModel);
     const testimonies = [input.wpfTestimony, input.reactTestimony] as const;
     const authorityIdentity = testimonies.every((item) => item.authorityDigest === input.identity.authorityDigest) &&
       [input.wpfPresentation, input.reactPresentation].every((item) => item.authorityDigest === input.identity.authorityDigest);
     const vectorIdentity = testimonies.every((item) => item.vectorCorpusDigest === corpusDigest);
     const gates = {} as Record<UiParityGateId, UiParityGate>;
     gates.AUTHORITY_IDENTITY = authorityIdentity ? gate("PASS") : gate("FAIL", ["One or more embodiments executed a different UI authority digest."]);
+    const structures = [input.wpfStructure, input.reactStructure] as const;
+    gates.OBJECT_MODEL_IDENTITY = structures.every((item) => item.objectModelDigest === objectModelDigest)
+      ? gate("PASS") : gate("FAIL", ["One or more embodiments claimed a different canonical UI object-model digest."]);
+    const wpfStructuralFindings = structuralFindings(input.objectModel, input.wpfStructure);
+    const reactStructuralFindings = structuralFindings(input.objectModel, input.reactStructure);
+    gates.SEMANTIC_STRUCTURE_WPF = wpfStructuralFindings.length === 0 && input.wpfStructure.disposition === "PASS"
+      ? gate("PASS") : gate("FAIL", wpfStructuralFindings.length > 0 ? wpfStructuralFindings : ["WPF structural testimony disposition is FAIL."]);
+    gates.SEMANTIC_STRUCTURE_REACT = reactStructuralFindings.length === 0 && input.reactStructure.disposition === "PASS"
+      ? gate("PASS") : gate("FAIL", reactStructuralFindings.length > 0 ? reactStructuralFindings : ["React structural testimony disposition is FAIL."]);
+    gates.STRUCTURAL_PARITY = compare("semantic implementation structure", structuralValues(input.objectModel, input.wpfStructure), structuralValues(input.objectModel, input.reactStructure));
+    gates.EVIDENCE_STRUCTURE_PARITY = compare("evidence object structure", structuralValues(input.objectModel, input.wpfStructure, "evidence"), structuralValues(input.objectModel, input.reactStructure, "evidence"));
+    gates.RAW_AUTHORITY_BOUNDARY_WPF = input.wpfStructure.rawAuthorityAccessSites.every((site) => site.disposition === "ADMISSION_BOUNDARY")
+      ? gate("PASS") : gate("FAIL", input.wpfStructure.rawAuthorityAccessSites.filter((site) => site.disposition !== "ADMISSION_BOUNDARY")
+        .map((site) => `WPF raw authority access leaked into ${site.implementationRef}:${site.member}.`));
+    gates.RAW_AUTHORITY_BOUNDARY_REACT = input.reactStructure.rawAuthorityAccessSites.every((site) => site.disposition === "ADMISSION_BOUNDARY")
+      ? gate("PASS") : gate("FAIL", input.reactStructure.rawAuthorityAccessSites.filter((site) => site.disposition !== "ADMISSION_BOUNDARY")
+        .map((site) => `React raw authority access leaked into ${site.implementationRef}:${site.member}.`));
+    const admittedConceptIds = new Set(input.objectModel.concepts.map((concept) => concept.conceptId));
+    const targetOwnershipFindings = (testimony: UiStructuralTestimony) => [
+      ...testimony.targetOwnedSemanticConcepts,
+      ...testimony.concepts.map((concept) => concept.conceptId).filter((conceptId) => !admittedConceptIds.has(conceptId))
+    ].map((conceptId) => `${testimony.embodimentTarget} owns undeclared semantic concept ${conceptId}.`);
+    const wpfOwnership = targetOwnershipFindings(input.wpfStructure);
+    const reactOwnership = targetOwnershipFindings(input.reactStructure);
+    gates.TARGET_SEMANTIC_OWNERSHIP_WPF = wpfOwnership.length === 0 ? gate("PASS") : gate("FAIL", wpfOwnership);
+    gates.TARGET_SEMANTIC_OWNERSHIP_REACT = reactOwnership.length === 0 ? gate("PASS") : gate("FAIL", reactOwnership);
     gates.VECTOR_CORPUS_IDENTITY = vectorIdentity ? gate("PASS") : gate("FAIL", ["One or more embodiments executed a different UI vector corpus digest."]);
     for (const [dimension, gateId] of Object.entries(DIMENSION_GATES) as readonly [UiDimension, UiParityGateId][]) {
       gates[gateId] = compare(dimension, dimensionValues(input.wpfTestimony, dimension), dimensionValues(input.reactTestimony, dimension));
@@ -146,6 +218,7 @@ export class UiParityEvaluator {
       applicationId: input.identity.applicationId,
       targets: Object.freeze(["wpf", "react"] as const),
       authorityDigest: input.identity.authorityDigest,
+      objectModelDigest,
       vectorCorpusDigest: corpusDigest,
       experienceCoverageDigest: canonicalDigest(input.coverage),
       presentationProfileDigest: input.wpfPresentation.presentationProfileDigest,

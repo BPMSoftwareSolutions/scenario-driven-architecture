@@ -4,7 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Windows.Automation;
+using ScenarioKernel.Wpf;
 
 if (args.Length != 2)
     throw new InvalidOperationException("Usage: ScenarioKernel.Wpf.Conformance <workspace-root> <projected-wpf-executable>");
@@ -14,48 +16,54 @@ collector.Collect();
 
 internal sealed class NativeWpfUiCollector(string workspaceRoot, string executablePath)
 {
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Indented = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
     private readonly JsonObject _authority = ReadObject(Path.Combine(workspaceRoot, "projected", "csharp", "ui", "ui-authority.csharp.json"));
     private readonly JsonObject _identity = ReadObject(Path.Combine(workspaceRoot, "projected", "ui-parity", "authority-identity.json"));
     private readonly JsonObject _vectors = ReadObject(Path.Combine(workspaceRoot, "projected", "ui-parity", "vectors.json"));
+    private readonly JsonObject _objectModel = ReadObject(Path.Combine(workspaceRoot, "projected", "ui-parity", "object-model.json"));
 
     public void Collect()
     {
-        var testimony = new JsonObject
-        {
-            ["testimonyType"] = "consumer-ui-testimony.v1",
-            ["applicationId"] = _authority["applicationId"]!.GetValue<string>(),
-            ["embodimentTarget"] = "wpf",
-            ["authorityDigest"] = _identity["authorityDigest"]!.GetValue<string>(),
-            ["vectorCorpusDigest"] = CanonicalDigest(_vectors),
-            ["executableOrigin"] = "PROJECTED_ONLY"
-        };
-        var vectorResults = new JsonArray();
-        JsonObject? wiring = null;
-        JsonObject? presentation = null;
+        var vectorResults = new List<UiVectorResult>();
+        UiWiringEvidence? wiring = null;
+        UiPresentationTestimony? presentation = null;
         foreach (var vectorNode in _vectors["vectors"]!.AsArray())
         {
             using var application = StartApplication();
             var window = WaitForWindow(application.Process);
-            wiring ??= ObserveWiring(window);
-            presentation ??= ObservePresentation(window);
-            vectorResults.Add(ApplyVector(window, vectorNode!.AsObject()));
+            wiring ??= Evidence<UiWiringEvidence>(ObserveWiring(window));
+            presentation ??= Evidence<UiPresentationTestimony>(ObservePresentation(window));
+            vectorResults.Add(Evidence<UiVectorResult>(ApplyVector(application.Process, window, vectorNode!.AsObject())));
         }
-        testimony["vectorResults"] = vectorResults;
+        var testimony = new UiTestimony(
+            "consumer-ui-testimony.v1", _authority["applicationId"]!.GetValue<string>(), "wpf",
+            _identity["authorityDigest"]!.GetValue<string>(), CanonicalDigest(_vectors), "PROJECTED_ONLY", vectorResults);
         var output = Path.Combine(workspaceRoot, "projected", "ui-parity");
         Directory.CreateDirectory(output);
-        File.WriteAllText(Path.Combine(output, "wpf-testimony.json"), testimony.ToJsonString(Indented) + Environment.NewLine);
-        File.WriteAllText(Path.Combine(output, "wpf-wiring.json"), wiring!.ToJsonString(Indented) + Environment.NewLine);
-        File.WriteAllText(Path.Combine(output, "wpf-presentation-testimony.json"), presentation!.ToJsonString(Indented) + Environment.NewLine);
+        File.WriteAllText(Path.Combine(output, "wpf-testimony.json"), JsonSerializer.Serialize(testimony, Indented) + Environment.NewLine);
+        File.WriteAllText(Path.Combine(output, "wpf-wiring.json"), JsonSerializer.Serialize(wiring!, Indented) + Environment.NewLine);
+        File.WriteAllText(Path.Combine(output, "wpf-presentation-testimony.json"), JsonSerializer.Serialize(presentation!, Indented) + Environment.NewLine);
+        var structure = UiStructuralContract.Emit(_objectModel, CanonicalDigest(_objectModel));
+        File.WriteAllText(Path.Combine(output, "wpf-structural-testimony.json"), structure.ToJsonString(Indented) + Environment.NewLine);
         Console.WriteLine(new JsonObject
         {
             ["embodimentTarget"] = "wpf",
             ["vectors"] = vectorResults.Count,
-            ["wiring"] = wiring["disposition"]!.GetValue<string>(),
-            ["presentation"] = presentation["platformNativeDisposition"]!.GetValue<string>(),
+            ["wiring"] = wiring!.Disposition,
+            ["presentation"] = presentation!.PlatformNativeDisposition,
+            ["structure"] = structure["disposition"]!.GetValue<string>(),
             ["disposition"] = "TESTIMONY_EMITTED"
         }.ToJsonString());
     }
+
+    private static T Evidence<T>(JsonObject value) => JsonSerializer.Deserialize<T>(value.ToJsonString(), Indented)
+        ?? throw new InvalidOperationException($"Native WPF collector could not admit evidence object '{typeof(T).Name}'.");
 
     private ProcessScope StartApplication()
     {
@@ -85,7 +93,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         throw new TimeoutException($"Projected WPF window '{title}' was not observable.");
     }
 
-    private JsonObject ApplyVector(AutomationElement window, JsonObject vector)
+    private JsonObject ApplyVector(Process process, AutomationElement window, JsonObject vector)
     {
         var stepResults = new JsonArray();
         var vectorDisposition = "COMPLETED";
@@ -110,7 +118,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
                     var priorStatus = FeedbackValue(window, StatusFeedback());
                     ScrollIntoView(element);
                     ((InvokePattern)element.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                    WaitForAction(window, priorStatus);
+                    window = WaitForAction(process, window, priorStatus);
                     var error = FeedbackValue(window, ErrorFeedback());
                     if (ValidationByMessage(error) is not null) disposition = "BLOCKED_BY_VALIDATION";
                     else if (FeedbackValue(window, StatusFeedback()) == "Failed") disposition = "FAILED_TO_REALIZE";
@@ -271,19 +279,20 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
             HasHelp(pageTitle, "typography:display") && regionElements.All(element => HasHelp(element, "hierarchy:section")),
             "UIAutomation+projected-native-style", "AutomationId=sda-presentation:page-title|sda-region:*", pageTitle,
             new JsonObject { ["regionHeadingCount"] = regionElements.Length }));
-        var windowHelp = window.Current.HelpText;
+        var applicationElement = ElementByAutomationId(window, "sda-presentation:application");
+        var windowHelp = applicationElement.Current.HelpText;
         observations.Add(PresentationObservation("spacing-density", "application-density", new JsonObject
         {
             ["density"] = presentation["density"]!.DeepClone(),
             ["spacing"] = tokens["spacing"]!.DeepClone()
         }, windowHelp.Contains($"density:{presentation["density"]!.GetValue<string>()}", StringComparison.Ordinal),
-            "UIAutomation+projected-native-resources", "AutomationId=sda-view:*", window));
+            "UIAutomation+projected-native-resources", "AutomationId=sda-presentation:application", applicationElement));
         var stateIntent = intent["stateDistinction"]!.AsObject();
         var statesObserved = windowHelp.Contains($"state-disabled:{stateIntent["disabled"]!.GetValue<string>()}", StringComparison.Ordinal) &&
             windowHelp.Contains($"state-status:{stateIntent["status"]!.GetValue<string>()}", StringComparison.Ordinal) &&
             windowHelp.Contains($"state-error:{stateIntent["error"]!.GetValue<string>()}", StringComparison.Ordinal);
         observations.Add(PresentationObservation("state-distinction", "application-states", stateIntent.DeepClone(), statesObserved,
-            "UIAutomation.HelpText+native-state-styles", "AutomationId=sda-view:*", window));
+            "UIAutomation.HelpText+native-state-styles", "AutomationId=sda-presentation:application", applicationElement));
 
         var renderContexts = new JsonArray();
         var standardBounds = window.Current.BoundingRectangle;
@@ -307,7 +316,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         adaptiveObserved &= Records(Interaction["actions"]).All(action => HasHelp(Element(window, action["actionId"]!.GetValue<string>()), $"adaptation:{adaptation["actionFlow"]!.GetValue<string>()}"));
         adaptiveObserved &= Records(Interaction["collections"]).All(collection => HasHelp(Element(window, collection["collectionId"]!.GetValue<string>()), $"adaptation:{adaptation["collectionOverflow"]!.GetValue<string>()}"));
         observations.Add(PresentationObservation("responsive-adaptive", "application-adaptation", adaptation.DeepClone(), adaptiveObserved,
-            "UIAutomation.TransformPattern+native-wrap-and-scroll", "AutomationId=sda-view:*", window,
+            "UIAutomation.TransformPattern+native-wrap-and-scroll", "AutomationId=sda-presentation:application", applicationElement,
             new JsonObject { ["renderContextCount"] = renderContexts.Count }));
 
         var focusTarget = Records(Interaction["actions"]).Select(action => Element(window, action["actionId"]!.GetValue<string>())).First(element => element.Current.IsEnabled);
@@ -323,13 +332,13 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         var motion = intent["motion"]!.AsObject();
         observations.Add(PresentationObservation("motion", "application-motion", motion.DeepClone(),
             windowHelp.Contains($"motion:{motion["stateChange"]!.GetValue<string>()}+{motion["reducedMotionBehavior"]!.GetValue<string>()}", StringComparison.Ordinal),
-            "UIAutomation+native-immediate-state", "AutomationId=sda-view:*", window));
+            "UIAutomation+native-immediate-state", "AutomationId=sda-presentation:application", applicationElement));
         var nativeElementsObserved = Records(Interaction["actions"]).All(action => Element(window, action["actionId"]!.GetValue<string>()).Current.ControlType == ControlType.Button) &&
             Records(Interaction["inputs"]).All(input => Element(window, input["inputId"]!.GetValue<string>()).Current.ControlType == ControlType.Edit) &&
             Records(Interaction["collections"]).All(collection => Element(window, collection["collectionId"]!.GetValue<string>()).Current.ControlType == ControlType.DataGrid);
         observations.Add(PresentationObservation("platform-adaptation", "application-native-embodiment", intent["platformAdaptation"]!.DeepClone(),
             nativeElementsObserved && windowHelp.Contains($"platform-adaptation:{intent["platformAdaptation"]!.GetValue<string>()}", StringComparison.Ordinal),
-            "UIAutomation.NativeControlTypes", "AutomationId=sda-input:*|sda-action:*|sda-collection:*", window));
+            "UIAutomation.NativeControlTypes", "AutomationId=sda-input:*|sda-action:*|sda-collection:*", applicationElement));
 
         foreach (var (region, element) in regionDefinitions.Zip(regionElements))
         {
@@ -415,15 +424,17 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, automationId))
         ?? throw new InvalidOperationException($"Projected WPF native presentation element '{automationId}' was not observable.");
 
-    private void WaitForAction(AutomationElement window, string priorStatus)
+    private AutomationElement WaitForAction(Process process, AutomationElement window, string priorStatus)
     {
         var expires = DateTime.UtcNow.AddSeconds(120);
         var changed = false;
         while (DateTime.UtcNow < expires)
         {
-            var status = FeedbackValue(window, StatusFeedback());
+            string status;
+            try { status = FeedbackValue(window, StatusFeedback()); }
+            catch (ElementNotAvailableException) { window = WaitForWindow(process); continue; }
             changed |= status != priorStatus;
-            if (changed && status is not ("Executing" or "Querying" or "Cancelling")) return;
+            if (changed && status is not ("Executing" or "Querying" or "Cancelling")) return window;
             Thread.Sleep(75);
         }
         throw new TimeoutException("Projected WPF action did not reach an observable terminal UI state.");

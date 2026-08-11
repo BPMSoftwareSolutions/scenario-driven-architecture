@@ -43,6 +43,8 @@ export class UiParityProjector {
   project(workspaceRoot: string): UiProjectionEvidence {
     const documents = loadUiParityWorkspace(workspaceRoot);
     const catalogPath = path.join(this.repositoryRoot, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json");
+    const objectModelRef = "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json";
+    const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8"));
     const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8")) as { readonly capabilities?: readonly Readonly<Record<string, unknown>>[] };
     for (const target of ["wpf", "react"] as const) {
       const capability = catalog.capabilities?.find((candidate) => candidate.embodimentTarget === target);
@@ -57,14 +59,17 @@ export class UiParityProjector {
     const identityContent = `${JSON.stringify(documents.identity, null, 2)}\n`;
     const vectorContent = `${JSON.stringify(documents.vectors, null, 2)}\n`;
     const coverageContent = `${JSON.stringify(documents.coverage, null, 2)}\n`;
+    const objectModelContent = `${JSON.stringify(objectModel, null, 2)}\n`;
     const files = [
       projected("ui-parity/authority-identity.json", identityContent, [documents.authorityRef]),
       projected("ui-parity/vectors.json", vectorContent, [documents.vectorRef]),
       projected("ui-parity/experience-coverage.json", coverageContent, [documents.coverageRef]),
+      projected("ui-parity/object-model.json", objectModelContent, [objectModelRef]),
       projected("react/authority/ui-authority.react.json", authorityContent, [documents.authorityRef]),
       projected("react/authority/ui-authority.identity.json", identityContent, [documents.authorityRef]),
       projected("react/authority/ui-vectors.react.json", vectorContent, [documents.vectorRef]),
       projected("react/authority/ui-experience-coverage.react.json", coverageContent, [documents.coverageRef]),
+      projected("react/authority/ui-object-model.react.json", objectModelContent, [objectModelRef]),
       projected("react/index.generated.html", renderHtml(documents.authority.title), [documents.authorityRef]),
       projected("react/application.generated.mjs", renderApplicationSeam(), [documents.authorityRef])
     ];
@@ -85,11 +90,12 @@ export class UiParityProjector {
       generator: "scenario-driven-architecture/tools/src/ui-parity",
       admittedUiEmbodimentCapabilities: ["sda-wpf-ui.v1", "sda-react-ui.v1"],
       authorityDigest: documents.identity.authorityDigest,
+      objectModelDigest: canonicalDigest(objectModel),
       vectorCorpusDigest: canonicalDigest(documents.vectors),
       executableOrigin: "PROJECTED_ONLY",
       files: files.map((file) => ({ path: file.relativePath, digest: file.digest, sourcePointers: file.sourcePointers }))
     };
-    files.push(projected("react/projection-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, [documents.authorityRef, documents.vectorRef, documents.coverageRef]));
+    files.push(projected("react/projection-manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef]));
     for (const file of files) {
       const destination = path.join(outputRoot, file.relativePath);
       fs.mkdirSync(path.dirname(destination), { recursive: true });

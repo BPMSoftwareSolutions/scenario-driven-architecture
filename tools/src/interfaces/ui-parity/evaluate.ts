@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { AjvSchemaAdmission } from "../../adapters/contracts/ajv-schema-admission.cjs";
 import { ConsumerAssuranceService } from "../../consumer-projection/application/consumer-assurance-service.js";
 import { loadUiParityWorkspace } from "../../ui-parity/proof/canonical-ui-authority.js";
-import type { UiPresentationTestimony, UiTestimony, UiWiringConformance } from "../../ui-parity/model/ui-parity.js";
+import type { UiObjectModel, UiPresentationTestimony, UiStructuralTestimony, UiTestimony, UiWiringConformance } from "../../ui-parity/model/ui-parity.js";
 
 function repositoryRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../..");
@@ -30,6 +30,9 @@ export async function evaluateUiParity(workspaceRoot: string) {
   const reactPresentation = read<UiPresentationTestimony>(path.join(evidenceRoot, "react-presentation-testimony.json"));
   const wpfWiring = read<UiWiringConformance>(path.join(evidenceRoot, "wpf-wiring.json"));
   const reactWiring = read<UiWiringConformance>(path.join(evidenceRoot, "react-wiring.json"));
+  const objectModel = read<UiObjectModel>(path.join(evidenceRoot, "object-model.json"));
+  const wpfStructure = read<UiStructuralTestimony>(path.join(evidenceRoot, "wpf-structural-testimony.json"));
+  const reactStructure = read<UiStructuralTestimony>(path.join(evidenceRoot, "react-structural-testimony.json"));
   const admission = new AjvSchemaAdmission(path.join(repositoryRoot(), "kernel", "schemas"));
   validate(admission, documents.identity, "consumer-ui-authority-identity.schema.json");
   validate(admission, documents.vectors, "consumer-ui-vector.schema.json");
@@ -39,8 +42,12 @@ export async function evaluateUiParity(workspaceRoot: string) {
   validate(admission, reactPresentation, "consumer-ui-presentation-testimony.schema.json");
   validate(admission, wpfWiring, "consumer-ui-wiring-conformance.schema.json");
   validate(admission, reactWiring, "consumer-ui-wiring-conformance.schema.json");
+  validate(admission, objectModel, "consumer-ui-object-model.schema.json");
+  validate(admission, wpfStructure, "consumer-ui-structural-testimony.schema.json");
+  validate(admission, reactStructure, "consumer-ui-structural-testimony.schema.json");
   const assurance = await new ConsumerAssuranceService(repositoryRoot()).proveCrossApplyUiParity(root, {
     identity: documents.identity,
+    objectModel,
     vectors: documents.vectors,
     coverage: documents.coverage,
     wpfTestimony,
@@ -48,7 +55,9 @@ export async function evaluateUiParity(workspaceRoot: string) {
     wpfPresentation,
     reactPresentation,
     wpfWiring,
-    reactWiring
+    reactWiring,
+    wpfStructure,
+    reactStructure
   });
   const evidence = assurance.closure.evidence;
   if (!evidence || assurance.closure.obligationDisposition.kind !== "SATISFIED") {

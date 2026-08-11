@@ -16,6 +16,10 @@ public sealed class AuthorityBackedViewModelTests
         Assert.Contains("load-generic-fixture", viewModel.Commands.Keys);
         Assert.Contains("execute-generic-capability", viewModel.Commands.Keys);
         Assert.Contains("query-terminal-outcome", viewModel.Commands.Keys);
+        Assert.Equal("generic-consumer-ui", viewModel.Application.ApplicationId);
+        Assert.IsType<ExecuteCapabilityOperation>(viewModel.Application.Interaction.Operations
+            .Single(operation => operation.OperationId == "execute-generic-capability-operation"));
+        Assert.All(viewModel.Application.Interaction.Validation, rule => Assert.True(rule.Rule is "required" or "json"));
 
         await viewModel.InvokeCommandAsync("execute-generic-capability");
         Assert.Equal("Failed", viewModel.Status);

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { emitReactStructuralTestimony } from "../runtime/ui-structural-contract.mjs";
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -349,6 +350,7 @@ export async function runReactUiVectors(tab, options) {
   const authority = readJson(path.join(projected, "react", "authority", "ui-authority.react.json"));
   const identity = readJson(path.join(projected, "ui-parity", "authority-identity.json"));
   const vectors = readJson(path.join(projected, "ui-parity", "vectors.json"));
+  const objectModel = readJson(path.join(projected, "ui-parity", "object-model.json"));
   const vectorResults = [];
   for (const vector of vectors.vectors) vectorResults.push(await applyVector(tab, options.origin, authority, vector));
   await tab.goto(`${options.origin}/`);
@@ -364,6 +366,7 @@ export async function runReactUiVectors(tab, options) {
     executableOrigin: "PROJECTED_ONLY",
     vectorResults
   };
+  const structure = emitReactStructuralTestimony(objectModel, digest(objectModel));
   const testimonyResponse = await fetch(`${options.origin}/__sda/api/testimony/react`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(testimony)
   });
@@ -373,6 +376,9 @@ export async function runReactUiVectors(tab, options) {
   const presentationResponse = await fetch(`${options.origin}/__sda/api/presentation/react`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(presentation)
   });
-  if (!testimonyResponse.ok || !wiringResponse.ok || !presentationResponse.ok) throw new Error("React UI evidence could not be recorded.");
-  return { testimony, wiring, presentation };
+  const structureResponse = await fetch(`${options.origin}/__sda/api/structure/react`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(structure)
+  });
+  if (!testimonyResponse.ok || !wiringResponse.ok || !presentationResponse.ok || !structureResponse.ok) throw new Error("React UI evidence could not be recorded.");
+  return { testimony, wiring, presentation, structure };
 }

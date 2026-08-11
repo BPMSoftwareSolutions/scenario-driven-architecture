@@ -7,6 +7,54 @@ export type UiPresentationDimension =
   | "state-distinction" | "responsive-adaptive" | "focus" | "media" | "motion" | "platform-adaptation";
 export type UiInteractionDisposition = "COMPLETED" | "BLOCKED_BY_VALIDATION" | "UNAVAILABLE" | "FAILED_TO_REALIZE";
 
+export interface UiObjectModelRelationship extends JsonRecord {
+  readonly targetConceptId: string;
+  readonly cardinality: "one" | "optional" | "many";
+}
+
+export interface UiObjectModelConcept extends JsonRecord {
+  readonly conceptId: string;
+  readonly layer: "authority" | "runtime" | "evidence";
+  readonly requiredMembers: readonly string[];
+  readonly relationships: readonly UiObjectModelRelationship[];
+  readonly requiredBehaviors: readonly string[];
+}
+
+export interface UiObjectModel extends JsonRecord {
+  readonly objectModelType: "consumer-ui-object-model.v1";
+  readonly modelId: string;
+  readonly concepts: readonly UiObjectModelConcept[];
+  readonly targetRules: {
+    readonly languageNativeRepresentation: "ALLOWED";
+    readonly rawAuthorityAccess: "ADMISSION_BOUNDARY_ONLY";
+    readonly targetOwnedSemanticConcepts: "FORBIDDEN";
+  };
+}
+
+export interface UiStructuralConceptClaim extends JsonRecord {
+  readonly conceptId: string;
+  readonly representation: string;
+  readonly implementationRef: string;
+  readonly members: readonly string[];
+  readonly relationships: readonly UiObjectModelRelationship[];
+  readonly behaviors: readonly string[];
+}
+
+export interface UiStructuralTestimony extends JsonRecord {
+  readonly structuralTestimonyType: "consumer-ui-structural-testimony.v1";
+  readonly embodimentTarget: UiEmbodimentTarget;
+  readonly objectModelDigest: `sha256:${string}`;
+  readonly implementationRefs: readonly string[];
+  readonly concepts: readonly UiStructuralConceptClaim[];
+  readonly rawAuthorityAccessSites: readonly {
+    readonly implementationRef: string;
+    readonly member: string;
+    readonly disposition: "ADMISSION_BOUNDARY" | "RUNTIME_LEAK";
+  }[];
+  readonly targetOwnedSemanticConcepts: readonly string[];
+  readonly disposition: "PASS" | "FAIL";
+}
+
 export interface UiAuthorityIdentity extends JsonRecord {
   readonly identityType: "consumer-ui-authority-identity.v1";
   readonly authorityRef: string;
@@ -132,7 +180,10 @@ export interface UiWiringConformance extends JsonRecord {
 }
 
 export type UiParityGateId =
-  | "AUTHORITY_IDENTITY" | "VECTOR_CORPUS_IDENTITY" | "INFORMATION_PARITY" | "AVAILABILITY_PARITY"
+  | "AUTHORITY_IDENTITY" | "OBJECT_MODEL_IDENTITY" | "SEMANTIC_STRUCTURE_WPF" | "SEMANTIC_STRUCTURE_REACT"
+  | "STRUCTURAL_PARITY" | "EVIDENCE_STRUCTURE_PARITY" | "RAW_AUTHORITY_BOUNDARY_WPF" | "RAW_AUTHORITY_BOUNDARY_REACT"
+  | "TARGET_SEMANTIC_OWNERSHIP_WPF" | "TARGET_SEMANTIC_OWNERSHIP_REACT"
+  | "VECTOR_CORPUS_IDENTITY" | "INFORMATION_PARITY" | "AVAILABILITY_PARITY"
   | "STATE_PARITY" | "ACTION_PARITY" | "VALIDATION_PARITY" | "FEEDBACK_PARITY" | "NAVIGATION_PARITY"
   | "ACCESSIBILITY_PARITY" | "PRESENTATION_PROFILE_IDENTITY" | "VISUAL_HIERARCHY_PARITY" | "GROUPING_PARITY"
   | "ACTION_EMPHASIS_PARITY" | "TYPOGRAPHY_PARITY" | "SPACING_DENSITY_PARITY" | "SURFACE_PARITY"
@@ -150,6 +201,7 @@ export interface UiParityEvidence extends JsonRecord {
   readonly applicationId: string;
   readonly targets: readonly UiEmbodimentTarget[];
   readonly authorityDigest: `sha256:${string}`;
+  readonly objectModelDigest: `sha256:${string}`;
   readonly vectorCorpusDigest: `sha256:${string}`;
   readonly experienceCoverageDigest: `sha256:${string}`;
   readonly presentationProfileDigest: `sha256:${string}`;

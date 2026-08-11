@@ -6,11 +6,48 @@
     "react"
   ],
   "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
+  "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
   "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
   "experienceCoverageDigest": "sha256:dfdf56264cbdc2e1a4e0749cbbcda4d66e8866bebe813f18bb0cfa0cfc42423a",
   "presentationProfileDigest": "sha256:ebfd76bc19733453efa421da40143759a9b3944bae96347a49a507a02478df97",
   "gates": {
     "AUTHORITY_IDENTITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "OBJECT_MODEL_IDENTITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "SEMANTIC_STRUCTURE_WPF": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "SEMANTIC_STRUCTURE_REACT": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "STRUCTURAL_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "EVIDENCE_STRUCTURE_PARITY": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "RAW_AUTHORITY_BOUNDARY_WPF": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "RAW_AUTHORITY_BOUNDARY_REACT": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "TARGET_SEMANTIC_OWNERSHIP_WPF": {
+      "disposition": "PASS",
+      "findings": []
+    },
+    "TARGET_SEMANTIC_OWNERSHIP_REACT": {
       "disposition": "PASS",
       "findings": []
     },

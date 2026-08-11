@@ -6,6 +6,7 @@
     "sda-react-ui.v1"
   ],
   "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
+  "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
   "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
   "executableOrigin": "PROJECTED_ONLY",
   "files": [
@@ -28,6 +29,13 @@
       "digest": "sha256:95f6fa6573ff48872b0c925bbb457d7bf4b46db642b210da7097a082f3e47d45",
       "sourcePointers": [
         "ui.experience-coverage.json"
+      ]
+    },
+    {
+      "path": "ui-parity/object-model.json",
+      "digest": "sha256:87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac",
+      "sourcePointers": [
+        "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json"
       ]
     },
     {
@@ -56,6 +64,13 @@
       "digest": "sha256:95f6fa6573ff48872b0c925bbb457d7bf4b46db642b210da7097a082f3e47d45",
       "sourcePointers": [
         "ui.experience-coverage.json"
+      ]
+    },
+    {
+      "path": "react/authority/ui-object-model.react.json",
+      "digest": "sha256:87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac",
+      "sourcePointers": [
+        "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json"
       ]
     },
     {
