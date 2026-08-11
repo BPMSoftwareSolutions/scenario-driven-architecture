@@ -1,0 +1,29 @@
+{
+  "profilesType": "sda-realization-adapter-profiles.v1",
+  "policyDecision": {
+    "profileType": "sda-realization-policy-decision-profile.v1",
+    "profileId": "generic-simulation-policy-decision",
+    "version": "1.0.0",
+    "evaluatorId": "node-profiled-policy-decision.v1",
+    "rulesAuthorityDigest": "sha256:53e54d107726ab2fef5acb65d9df953aeb1c7799508cf8955ffe67ee56e964ca",
+    "supportedActivationModes": ["ON_DEMAND"],
+    "supportedIdleDispositions": ["EVICT"],
+    "maximumMinimumWarmInstances": 0,
+    "requireScaleToZero": true,
+    "supportedRehydrationModes": ["AUTOMATIC"],
+    "supportedPlacementModes": ["PROFILE_RESOLVED"],
+    "supportedEnvironmentClasses": ["SIMULATION"],
+    "profileDigest": "sha256:e9e87ccea04f8df17e9d81fa269a694d386d5203d2b94978eb4348bdece3ead5"
+  },
+  "projector": {
+    "profileType": "sda-realization-projector-profile.v1",
+    "profileId": "generic-simulation-projector",
+    "version": "1.0.0",
+    "projectorId": "node-profiled-digest-projector.v1",
+    "projectionAuthorityDigest": "sha256:0d946f7312e892c862e056aa41b01e580ab73a985de0ad0372e351ef10235ae4",
+    "actionType": "PROJECT_PROVIDER_ARTIFACT",
+    "artifactMediaType": "application/vnd.scenario-driven.realization-provider+json",
+    "artifactNaming": "TARGET_RESPONSIBILITY",
+    "profileDigest": "sha256:adb9219e5d09acd171b1d92dea1ed906c70624e8d08baabf21a0d65f056eb74a"
+  }
+}

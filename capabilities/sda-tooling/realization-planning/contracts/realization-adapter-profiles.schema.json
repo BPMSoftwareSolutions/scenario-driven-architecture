@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-adapter-profiles.schema.json",
+  "title": "Realization planning adapter profiles fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profilesType", "policyDecision", "projector"],
+  "properties": {
+    "profilesType": { "const": "sda-realization-adapter-profiles.v1" },
+    "policyDecision": { "$ref": "realization-policy-decision-profile.schema.json" },
+    "projector": { "$ref": "realization-projector-profile.schema.json" }
+  }
+}

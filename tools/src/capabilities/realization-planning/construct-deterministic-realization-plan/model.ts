@@ -139,6 +139,7 @@ export interface RealizationPlanProviderBinding {
 export type RealizationPolicyDecisionReasonCode =
   | "ACTIVATION_MODE_UNSUPPORTED"
   | "IDLE_DISPOSITION_UNSUPPORTED"
+  | "ENVIRONMENT_CLASS_UNSUPPORTED"
   | "MINIMUM_WARM_CAPACITY_UNSUPPORTED"
   | "PLACEMENT_MODE_UNSUPPORTED"
   | "REHYDRATION_MODE_UNSUPPORTED";
@@ -158,7 +159,8 @@ export interface RealizationPolicyDecision {
   readonly placementMode: RealizationPolicy["placement"]["mode"];
   readonly idleDisposition: RealizationPolicy["retention"]["idleDisposition"];
   readonly reasonCodes: readonly RealizationPolicyDecisionReasonCode[];
-  readonly evaluatorId: "typescript-on-demand-realization-policy-decision.v1";
+  readonly evaluatorId: string;
+  readonly evaluatorDigest: string;
   readonly decisionDigest: string;
 }
 
@@ -183,8 +185,9 @@ export interface RealizationProjectionPlan {
   readonly targetId: string;
   readonly environmentProfileId: string;
   readonly environmentProfileDigest: string;
-  readonly projectorId: "typescript-digest-realization-projector.v1";
+  readonly projectorId: string;
   readonly projectorDigest: string;
+  readonly projectorProfileDigest: string;
   readonly actions: readonly RealizationProjectionAction[];
   readonly projectionDigest: string;
 }

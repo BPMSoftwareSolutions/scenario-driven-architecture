@@ -20,6 +20,7 @@
     "idleDisposition",
     "reasonCodes",
     "evaluatorId",
+    "evaluatorDigest",
     "decisionDigest"
   ],
   "properties": {
@@ -42,6 +43,7 @@
       "items": {
         "enum": [
           "ACTIVATION_MODE_UNSUPPORTED",
+          "ENVIRONMENT_CLASS_UNSUPPORTED",
           "IDLE_DISPOSITION_UNSUPPORTED",
           "MINIMUM_WARM_CAPACITY_UNSUPPORTED",
           "PLACEMENT_MODE_UNSUPPORTED",
@@ -49,7 +51,11 @@
         ]
       }
     },
-    "evaluatorId": { "const": "typescript-on-demand-realization-policy-decision.v1" },
+    "evaluatorId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.v[1-9][0-9]*)?$"
+    },
+    "evaluatorDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" },
     "decisionDigest": { "$ref": "realization-contract-primitives.schema.json#/$defs/digest" }
   },
   "allOf": [

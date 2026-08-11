@@ -1,0 +1,97 @@
+{
+  "registryType": "sda-file-authority-registry.v1",
+  "registryId": "generic-realization-authority",
+  "entries": [
+    {
+      "authorityKind": "INTENT",
+      "authorityId": "generic-capability-intent",
+      "authorityDigest": "sha256:f66a5df8f298a5b3ced018699590d56d5a2fa3fc087b6f3b954e0b84a8020958",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/intentAuthority",
+      "documentDigest": "sha256:d1e3252313e5893d7761c4a4f15e397e7ebc44e92fd96625c1488edd8989af39",
+      "schemaFilename": "intent-authority.schema.json"
+    },
+    {
+      "authorityKind": "CAPABILITY_REGISTRATION",
+      "authorityId": "generic-capability-registration",
+      "authorityDigest": "sha256:b03ba6c9e27c90b0fadda441153c4a5bad6ad52ce40734313e7b3b2b5c38dc15",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/capabilityRegistration",
+      "documentDigest": "sha256:0eb59c614da3a09be9a0d12c38debd708594791d345f8c45ba2325cd0b44b190",
+      "schemaFilename": "capability-registration.schema.json"
+    },
+    {
+      "authorityKind": "REALIZATION_POLICY",
+      "authorityId": "generic-simulation-on-demand",
+      "authorityDigest": "sha256:1cc3f4afbdc4fd7f9b9b569ad3222dd1e48938dfc56d7707d521a2968e98fd87",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/realizationPolicy",
+      "documentDigest": "sha256:ce3220880c1e015330438373a4df31f493f0780160e81a63517e424111d1f039",
+      "schemaFilename": "realization-policy.schema.json"
+    },
+    {
+      "authorityKind": "ENVIRONMENT_PROFILE",
+      "authorityId": "deterministic-simulation",
+      "authorityDigest": "sha256:80b149c21e1031e488a7a3b9c17a9ae1681a299e0b43b1f4e3d358201e9cf0cb",
+      "aliases": ["current", "simulation", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/environmentProfiles/0",
+      "documentDigest": "sha256:d5e6fcb05ea821de9e07320bd8e5efdb0a308216c78f179ad72a773bd391ebfe",
+      "schemaFilename": "environment-profile.schema.json"
+    },
+    {
+      "authorityKind": "CAPABILITY_GRAPH",
+      "authorityId": "capability-a",
+      "authorityDigest": "sha256:e30690f90154e0ea465df137789aa99f84970e4d14430f8f44dd78cda00e98a4",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/capabilityGraph",
+      "documentDigest": "sha256:df031f082bbed18e9919021a718c89d4a1356c3095aaf8d6a20926b5c10db873",
+      "schemaFilename": "capability-graph-authority.schema.json"
+    },
+    {
+      "authorityKind": "PROVIDER_CATALOG",
+      "authorityId": "generic-simulation-catalog",
+      "authorityDigest": "sha256:1993503ce874653b4c4fd0194c3dfca304d8bc5c13fd02c804c430b73be8df46",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/providerCatalog",
+      "documentDigest": "sha256:81ac12a83f705a6763433f095c640828af0fb347926f2dde79a0061bc3fa1b9c",
+      "schemaFilename": "provider-catalog-snapshot.schema.json"
+    },
+    {
+      "authorityKind": "PLANNING_SNAPSHOT",
+      "authorityId": "generic-simulation-planning",
+      "authorityDigest": "sha256:0d4ec85223743b00bfbb3b0c03cb0fcca03ebd4f7db7b94d1d8bb1b8ac565d31",
+      "aliases": ["current", "v1"],
+      "documentRef": "fixture.json",
+      "documentPointer": "/planningSnapshot",
+      "documentDigest": "sha256:f721a8bee2d697f70025a240cab883b1eb981c8992284d503596de35e298c922",
+      "schemaFilename": "planning-authority-snapshot.schema.json"
+    },
+    {
+      "authorityKind": "POLICY_DECISION_PROFILE",
+      "authorityId": "generic-simulation-policy-decision",
+      "authorityDigest": "sha256:e9e87ccea04f8df17e9d81fa269a694d386d5203d2b94978eb4348bdece3ead5",
+      "aliases": ["current", "v1"],
+      "documentRef": "adapter-profiles.json",
+      "documentPointer": "/policyDecision",
+      "documentDigest": "sha256:c7ee48183c341799715ce3452d1b5ae42c7574263b65299539abf79bbbe8fd33",
+      "schemaFilename": "realization-policy-decision-profile.schema.json"
+    },
+    {
+      "authorityKind": "PROJECTOR_PROFILE",
+      "authorityId": "generic-simulation-projector",
+      "authorityDigest": "sha256:adb9219e5d09acd171b1d92dea1ed906c70624e8d08baabf21a0d65f056eb74a",
+      "aliases": ["current", "v1"],
+      "documentRef": "adapter-profiles.json",
+      "documentPointer": "/projector",
+      "documentDigest": "sha256:c060ad79bb854136ebb7c655fec8c8db8ddf37febf94d5bb3b9900eb6f409b70",
+      "schemaFilename": "realization-projector-profile.schema.json"
+    }
+  ],
+  "registryDigest": "sha256:11d79723fd05bd63d456091426d8dbdc27e7d11d24f8a3b09fa50451cd4f2969"
+}

@@ -40,7 +40,8 @@ export class OnDemandRealizationPolicyDecision implements RealizationPolicyDecis
       placementMode: policy.placement.mode,
       idleDisposition: policy.retention.idleDisposition,
       reasonCodes,
-      evaluatorId: "typescript-on-demand-realization-policy-decision.v1"
+      evaluatorId: "typescript-on-demand-realization-policy-decision.v1",
+      evaluatorDigest: input.policySnapshotDigest
     };
     return Object.freeze({
       ...decisionWithoutDigest,

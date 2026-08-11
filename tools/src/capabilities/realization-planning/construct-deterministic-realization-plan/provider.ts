@@ -220,6 +220,7 @@ function policyDecisionIsValid(
   if (!Array.isArray(decision.reasonCodes) || typeof decision.decisionDigest !== "string") return false;
   const validReasonCodes = new Set([
     "ACTIVATION_MODE_UNSUPPORTED",
+    "ENVIRONMENT_CLASS_UNSUPPORTED",
     "IDLE_DISPOSITION_UNSUPPORTED",
     "MINIMUM_WARM_CAPACITY_UNSUPPORTED",
     "PLACEMENT_MODE_UNSUPPORTED",
@@ -241,11 +242,13 @@ function policyDecisionIsValid(
     "idleDisposition",
     "reasonCodes",
     "evaluatorId",
+    "evaluatorDigest",
     "decisionDigest"
   ]) &&
     decision.decisionType === "sda-realization-policy-decision.v1" &&
     decision.decisionId === `${input.request.planId}-${targetId}-policy-decision` &&
-    decision.evaluatorId === "typescript-on-demand-realization-policy-decision.v1" &&
+    typeof decision.evaluatorId === "string" && /^[a-z][a-z0-9-]*(?:\.v[1-9][0-9]*)?$/.test(decision.evaluatorId) &&
+    typeof decision.evaluatorDigest === "string" && DIGEST_PATTERN.test(decision.evaluatorDigest) &&
     (decision.disposition === "PERMITTED" || decision.disposition === "DENIED") &&
     isSortedUnique(decision.reasonCodes) && decision.reasonCodes.every((reason) => validReasonCodes.has(reason)) &&
     decision.decisionDigest === digestWithoutField(decision, "decisionDigest") &&
@@ -282,17 +285,21 @@ function projectionIsValid(
     "environmentProfileDigest",
     "projectorId",
     "projectorDigest",
+    "projectorProfileDigest",
     "actions",
     "projectionDigest"
   ]) ||
       projection.projectionType !== "sda-realization-projection-plan.v1" ||
       projection.projectionId !== `${input.request.planId}-${targetId}-projection` ||
-      projection.projectorId !== "typescript-digest-realization-projector.v1" ||
+      typeof projection.projectorId !== "string" ||
+      !/^[a-z][a-z0-9-]*(?:\.v[1-9][0-9]*)?$/.test(projection.projectorId) ||
       projection.projectionDigest !== digestWithoutField(projection, "projectionDigest") ||
       projection.targetId !== targetId ||
       projection.environmentProfileId !== profile.profileId ||
       projection.environmentProfileDigest !== profile.profileDigest ||
       projection.projectorDigest !== input.projectorDigest ||
+      typeof projection.projectorProfileDigest !== "string" ||
+      !DIGEST_PATTERN.test(projection.projectorProfileDigest) ||
       !DIGEST_PATTERN.test(projection.projectionDigest) ||
       projection.actions.length !== bindings.length) return false;
 

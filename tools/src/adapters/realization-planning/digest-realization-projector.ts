@@ -65,6 +65,7 @@ export class DigestRealizationProjector implements RealizationProjectorPort {
       environmentProfileDigest: input.environmentProfileDigest,
       projectorId: "typescript-digest-realization-projector.v1",
       projectorDigest: input.projectorDigest,
+      projectorProfileDigest: input.projectorDigest,
       actions,
     };
     return Object.freeze({
