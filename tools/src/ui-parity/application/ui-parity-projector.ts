@@ -37,7 +37,7 @@ function renderBrowserHtml(title: unknown, target: "react" | "html"): string {
   const scripts = target === "react"
     ? "  <script src=\"/__sda/react/react.production.min.js\"></script>\n  <script src=\"/__sda/react/react-dom.production.min.js\"></script>\n"
     : "";
-  return `<!doctype html>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  <title>${safe(title)}</title>\n  <link rel="stylesheet" href="/__sda/browser/authority-backed-application.css" />\n</head>\n<body>\n  <main id="sda-root"></main>\n${scripts}  <script type="module" src="./application.generated.mjs"></script>\n</body>\n</html>\n`;
+  return `<!doctype html>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  <base href="/${target}/" />\n  <title>${safe(title)}</title>\n  <link rel="stylesheet" href="/__sda/browser/authority-backed-application.css" />\n</head>\n<body>\n  <main id="sda-root"></main>\n${scripts}  <script type="module" src="./application.generated.mjs"></script>\n</body>\n</html>\n`;
 }
 
 function renderApplicationSeam(target: "react" | "html"): string {

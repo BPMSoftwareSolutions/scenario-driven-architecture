@@ -10,6 +10,66 @@ function records(value) {
   return Array.isArray(value) ? value : [];
 }
 
+function titleize(value) {
+  return String(value ?? "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll(/[-_]/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function scalarEntries(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value).filter(([, item]) => item === null || ["string", "number", "boolean"].includes(typeof item));
+}
+
+function renderStructured(value, intent) {
+  if (value === undefined || value === null) return h("p", { className: "sda-empty" }, "Available after resume tailoring.");
+  if (intent === "proof" && Array.isArray(value.executions)) {
+    return h("ol", { className: "sda-proof-steps" }, ...value.executions.map((execution, index) => h("li", { key: `${execution.scenarioId}:${index}` },
+      h("span", { className: "sda-proof-index" }, String(index + 1)),
+      h("span", null, h("strong", null, titleize(execution.scenarioId)), h("small", null, execution.disposition ?? "observed")))));
+  }
+  const entries = scalarEntries(value);
+  if (entries.length > 0) return h("dl", { className: `sda-structured sda-structured-${intent}` },
+    ...entries.map(([key, item]) => h("div", { key }, h("dt", null, titleize(key)), h("dd", null, displayValue(item)))));
+  return h("pre", null, displayValue(value));
+}
+
+function renderCollection(item, rows) {
+  const intent = item.presentationIntent ?? "tabular";
+  const fieldValue = (row, field) => atPath(row, field.path);
+  if (intent === "metrics") {
+    const statusField = records(item.fields).find((field) => field.fieldId === "status") ?? records(item.fields)[0];
+    const counts = rows.reduce((result, row) => {
+      const status = String(fieldValue(row, statusField) ?? "unknown").toLowerCase();
+      result[status] = (result[status] ?? 0) + 1;
+      return result;
+    }, {});
+    const supported = counts.supported ?? 0;
+    const partial = counts.partial ?? 0;
+    const gaps = (counts.unsupported ?? 0) + (counts.gap ?? 0);
+    const coverage = rows.length === 0 ? 0 : Math.round(((supported + partial * .5) / rows.length) * 100);
+    return h("div", { className: "sda-metrics" },
+      ...[[supported, "Supported", "supported"], [partial, "Partial", "partial"], [gaps, "Gaps", "gap"], [`${coverage}%`, "Evidence coverage", "coverage"]]
+        .map(([value, label, tone]) => h("div", { key: label, className: `sda-metric sda-tone-${tone}` }, h("strong", null, value), h("span", null, label))));
+  }
+  if (["cards", "lineage", "steps", "navigation"].includes(intent)) {
+    const listTag = intent === "steps" ? "ol" : "div";
+    return h(listTag, { className: `sda-collection-${intent}` }, ...rows.map((row, index) => {
+      const cells = records(item.fields).map((field) => ({ field, value: fieldValue(row, field) }));
+      const status = cells.find(({ field }) => field.fieldId === "status");
+      return h("article", { key: index, className: "sda-collection-card", "data-sda-row": String(index) },
+        intent === "steps" ? h("span", { className: "sda-proof-index" }, String(index + 1)) : null,
+        ...cells.map(({ field, value }, fieldIndex) => h("div", { key: field.fieldId, className: `sda-card-field sda-card-field-${field.fieldId}` },
+          fieldIndex === 0 ? h("strong", null, displayValue(value)) : h("small", null, field.label),
+          fieldIndex === 0 ? null : h("span", { className: status?.field === field ? `sda-status-badge sda-tone-${String(value).toLowerCase()}` : undefined }, displayValue(value)),
+          intent === "lineage" && fieldIndex < cells.length - 1 ? h("b", { className: "sda-lineage-arrow", "aria-hidden": "true" }, "→") : null)));
+    }));
+  }
+  return h("table", null,
+    h("thead", null, h("tr", null, ...records(item.fields).map((field) => h("th", { key: field.fieldId, scope: "col", "data-sda-field-id": field.fieldId }, field.label)))),
+    h("tbody", null, ...rows.map((row, index) => h("tr", { key: index, "data-sda-row": String(index) },
+      ...records(item.fields).map((field) => h("td", { key: field.fieldId, "data-sda-field-id": field.fieldId }, displayValue(fieldValue(row, field))))))));
+}
+
 function presentationStyle(presentation) {
   const { colors, spacing, typography, shape } = presentation.tokens;
   return {
@@ -54,6 +114,16 @@ function renderDocument(model, accessibleName) {
   };
   return h("article", { className: "sda-document-page", role: "document", "aria-label": accessibleName,
     "data-sda-kind": "media", "data-sda-document-model": JSON.stringify(model) }, ...blocks.map(renderBlock));
+}
+
+class UiProjectionBoundary extends globalThis.React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return h("section", { role: "alert", className: "sda-projection-error", "data-sda-ready": "false" },
+      `UI projection failed: ${this.state.error instanceof Error ? this.state.error.message : String(this.state.error)}`);
+  }
 }
 
 function AuthorityBackedApplication({ application }) {
@@ -109,13 +179,12 @@ function AuthorityBackedApplication({ application }) {
     }
     if (reference.semanticKind === "collection") {
       const rows = collectionProjector.project(item);
+      const semanticRows = rows.map((row) => Object.fromEntries(records(item.fields).map((field) => [field.fieldId, atPath(row, field.path)])));
       return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibleName, className: "sda-collection",
-        "data-sda-surface": presentation.intent.surfaces.collection, "data-sda-adaptation": presentation.adaptation.collectionOverflow },
+        "data-sda-surface": presentation.intent.surfaces.collection, "data-sda-adaptation": presentation.adaptation.collectionOverflow,
+        "data-sda-presentation-intent": item.presentationIntent, "data-sda-collection-value": JSON.stringify(semanticRows) },
         h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
-        h("table", null,
-          h("thead", null, h("tr", null, ...records(item.fields).map((field) => h("th", { key: field.fieldId, scope: "col", "data-sda-field-id": field.fieldId }, field.label)))),
-          h("tbody", null, ...rows.map((row, index) => h("tr", { key: index, "data-sda-row": String(index) },
-            ...records(item.fields).map((field) => h("td", { key: field.fieldId, "data-sda-field-id": field.fieldId }, displayValue(atPath(row, field.path)))))))));
+        renderCollection(item, rows));
     }
     const binding = interaction.stateBindingIndex.get(item.stateId);
     const value = state.resolve(binding);
@@ -126,11 +195,12 @@ function AuthorityBackedApplication({ application }) {
       : item.feedbackIntent === "error" ? presentation.intent.stateDistinction.error : undefined;
     const content = displayValue(value);
     return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibleName, "aria-live": live, role,
-      className: `sda-feedback sda-${item.feedbackIntent}`, "data-sda-surface": surface, "data-sda-state-distinction": stateDistinction },
+      className: `sda-feedback sda-${item.feedbackIntent}`, "data-sda-surface": surface, "data-sda-state-distinction": stateDistinction,
+      "data-sda-presentation-intent": item.presentationIntent, "data-sda-feedback-value": JSON.stringify(value) },
       h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
       item.feedbackIntent === "document"
         ? renderDocument(value, item.accessibleName)
-        : item.feedbackIntent === "status" ? h("output", null, content) : h("pre", null, content));
+        : item.feedbackIntent === "status" ? h("output", null, content) : renderStructured(value, item.presentationIntent));
   };
 
   const regionItems = (region) => {
@@ -161,20 +231,30 @@ function AuthorityBackedApplication({ application }) {
     "data-sda-motion": presentation.intent.motion.stateChange, "data-sda-reduced-motion": presentation.intent.motion.reducedMotionBehavior,
     "data-sda-media": presentation.intent.media
   },
-  h("header", null,
-    h("h1", { "data-sda-presentation-id": "page-title", "data-sda-hierarchy": presentation.intent.hierarchy.pageTitle, "data-sda-typography": "display" }, application.title),
-    h("p", { className: "sda-experience-promise" }, application.experience.promise)),
+  h("header", { className: "sda-topbar" },
+    h("div", { className: "sda-brand-mark", "aria-hidden": "true" }, application.title.split(/\s+/).map((word) => word[0]).slice(0, 2).join("")),
+    h("div", { className: "sda-brand-copy" },
+      h("h1", { "data-sda-presentation-id": "page-title", "data-sda-hierarchy": presentation.intent.hierarchy.pageTitle, "data-sda-typography": "display" }, application.title),
+      h("p", { className: "sda-experience-promise" }, application.experience.promise))),
+  h("main", { className: `sda-view sda-view-${view.layoutIntent}`, "data-sda-experience-pattern": presentation.intent.experiencePattern },
   ...records(view.regions).map((region) => h("section", {
     key: region.regionId, className: `sda-region sda-layout-${region.layoutIntent}`, "data-sda-region-id": region.regionId,
+    "data-sda-region-role": region.role, "data-sda-region-importance": region.importance,
     "data-sda-grouping": region.layoutIntent, "data-sda-surface": presentation.intent.surfaces.region
   }, h("h2", { "data-sda-hierarchy": presentation.intent.hierarchy.regionTitle, "data-sda-typography": "section" }, region.title),
-  h("div", { className: "sda-region-content" }, ...regionItems(region)))));
+  h("div", { className: "sda-region-content" }, ...regionItems(region))))));
 }
 
 export default async function mountAuthorityApplication(rootId, authorityUrl) {
   if (!globalThis.React || !globalThis.ReactDOM) throw new Error("The admitted React platform runtime is unavailable.");
   const rootElement = document.getElementById(rootId);
   if (!rootElement) throw new Error(`Projected React root '${rootId}' does not exist.`);
-  const application = await loadConsumerUiApplication(authorityUrl);
-  globalThis.ReactDOM.createRoot(rootElement).render(h(AuthorityBackedApplication, { application }));
+  try {
+    const application = await loadConsumerUiApplication(authorityUrl);
+    globalThis.ReactDOM.createRoot(rootElement).render(h(UiProjectionBoundary, null, h(AuthorityBackedApplication, { application })));
+  } catch (error) {
+    rootElement.setAttribute("data-sda-ready", "false"); rootElement.setAttribute("role", "alert");
+    rootElement.textContent = `UI projection failed: ${error instanceof Error ? error.message : String(error)}`;
+    throw error;
+  }
 }

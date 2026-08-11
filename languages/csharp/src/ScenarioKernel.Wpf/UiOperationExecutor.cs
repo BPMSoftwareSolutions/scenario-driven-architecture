@@ -76,7 +76,7 @@ public sealed class UiOperationExecutor
         State.ResultJson = State.Result.ToJsonString(IndentedJson);
         State.QueryResult = null;
         State.QueryResultJson = string.Empty;
-        State.Status = result.Disposition;
+        State.Status = result.Outcome is null ? result.Disposition : "Completed";
         CollectionProjector.Project(State.Outcome);
     }
 

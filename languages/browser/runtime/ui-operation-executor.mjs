@@ -34,7 +34,8 @@ export function createUiOperationExecutor({ interaction, state, updateModel, act
       try {
         const result = await requestJson("/__sda/api/execute", { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ input: JSON.parse(state.inputs[args.inputStateId]) }), signal: request.signal });
-        updateModel((current) => ({ ...current, busy: false, status: result.disposition, result, queryResult: null, outcome: result.outcome, error: "" }));
+        updateModel((current) => ({ ...current, busy: false, status: result.outcome == null ? result.disposition : "Completed",
+          result, queryResult: null, outcome: result.outcome, error: "" }));
       } catch (error) {
         const cancelled = error.name === "AbortError";
         updateModel((current) => ({ ...current, busy: false, status: cancelled ? "Cancelled" : "Failed", error: cancelled ? "" : error.message }));
@@ -77,5 +78,4 @@ export function createUiActionDispatcher(interaction, state, executor) {
     }
   });
 }
-
 

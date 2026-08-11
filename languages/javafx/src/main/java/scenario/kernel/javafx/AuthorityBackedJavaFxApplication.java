@@ -3,7 +3,9 @@ package scenario.kernel.javafx;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -39,7 +41,7 @@ public final class AuthorityBackedJavaFxApplication extends Application {
     this.stage = stage;
     application = ConsumerUiApplication.admitAuthority(Path.of(System.getProperty("sda.ui.authority")));
     double largeSpacing = tokenNumber("spacing", "lg", 20);
-    root = new VBox(largeSpacing); root.setPadding(new Insets(largeSpacing)); root.setAccessibleText(application.title());
+    root = new VBox(0); root.setPadding(Insets.EMPTY); root.setAccessibleText(application.title());
     root.setStyle("-fx-background-color: " + tokenText("colors", "pageSurface", "#EEF2F7") + ";");
     state = new UiStateStore(application.interaction(), () -> Platform.runLater(this::render));
     var executor = new UiOperationExecutor(application.interaction(), state,
@@ -77,38 +79,71 @@ public final class AuthorityBackedJavaFxApplication extends Application {
     title.setTextFill(Color.web(tokenText("colors", "textPrimary", "#152033")));
     title.getProperties().put("sda.presentation.hierarchy", textAt(application.presentation().intent().hierarchy(), "pageTitle", "display"));
     title.getProperties().put("sda.presentation.typography", "display");
-    root.getChildren().add(title);
+    Label brand = new Label(initials(application.title()));
+    brand.setMinSize(36, 36); brand.setAlignment(javafx.geometry.Pos.CENTER);
+    brand.setStyle("-fx-background-color: #111827; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 10;");
     Label promise = new Label(application.experience().promise());
     promise.setWrapText(true);
     promise.setFont(Font.font("System", tokenNumber("typography", "supporting", "size", 13)));
     promise.setTextFill(Color.web(tokenText("colors", "textSupporting", "#526176")));
-    root.getChildren().add(promise);
+    VBox brandCopy = new VBox(2, title, promise);
+    HBox topbar = new HBox(12, brand, brandCopy); topbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+    topbar.setPadding(new Insets(10, 28, 10, 28)); topbar.setStyle("-fx-background-color: white; -fx-border-color: transparent transparent " + tokenText("colors", "border", "#D7DFEB") + " transparent;");
+    root.getChildren().add(topbar);
     UiView view = application.presentation().views().stream().filter(value -> value.viewId().equals(application.interaction().startViewId())).findFirst().orElseThrow();
-    for (UiRegion region : view.regions()) {
-      VBox regionBox = new VBox(tokenNumber("spacing", "md", 12));
-      regionBox.setId("sda-region:" + region.regionId());
-      regionBox.setUserData(region.regionId());
-      regionBox.setPadding(new Insets(tokenNumber("spacing", "lg", 20)));
-      regionBox.setStyle("-fx-background-color: " + tokenText("colors", "contentSurface", "#FFFFFF") + "; " +
-          "-fx-background-radius: " + tokenNumber("shape", "panelRadius", 10) + "; " +
-          "-fx-border-color: " + tokenText("colors", "border", "#D7DFEB") + "; " +
-          "-fx-border-radius: " + tokenNumber("shape", "panelRadius", 10) + ";");
-      regionBox.getProperties().put("sda.presentation.grouping", region.layoutIntent());
-      regionBox.getProperties().put("sda.presentation.surface", textAt(application.presentation().intent().surfaces(), "region", "elevated-panel"));
-      Label heading = new Label(region.title());
-      heading.setId("sda-region-title:" + region.regionId());
-      heading.setFont(Font.font("System", FontWeight.BOLD, tokenNumber("typography", "section", "size", 19)));
-      heading.getProperties().put("sda.presentation.hierarchy", "section");
-      regionBox.getChildren().add(heading);
-      FlowPane actions = actionPane();
-      for (UiSemanticReference reference : region.elements()) {
-        Node node = render(reference);
-        if (reference.semanticKind().equals("action")) actions.getChildren().add(node);
-        else { if (!actions.getChildren().isEmpty()) { regionBox.getChildren().add(actions); actions = actionPane(); } regionBox.getChildren().add(node); }
-      }
-      if (!actions.getChildren().isEmpty()) regionBox.getChildren().add(actions);
-      root.getChildren().add(regionBox);
+    if ("workspace".equals(view.layoutIntent()) || "assurance-workspace".equals(application.presentation().intent().admittedExperiencePattern()))
+      root.getChildren().add(workspace(view));
+    else {
+      double gap = tokenNumber("spacing", "lg", 18); root.setSpacing(gap); root.setPadding(new Insets(gap));
+      for (UiRegion region : view.regions()) root.getChildren().add(region(region));
     }
+  }
+
+  private Node workspace(UiView view) {
+    double gap = tokenNumber("spacing", "lg", 18);
+    GridPane content = new GridPane(); content.setId("sda-presentation:workspace"); content.setHgap(gap); content.setVgap(gap); content.setPadding(new Insets(gap));
+    ColumnConstraints left = new ColumnConstraints(); left.setPercentWidth(52.5); left.setHgrow(Priority.ALWAYS);
+    ColumnConstraints right = new ColumnConstraints(); right.setPercentWidth(47.5); right.setHgrow(Priority.ALWAYS);
+    content.getColumnConstraints().addAll(left, right);
+    VBox navigation = new VBox(gap); navigation.setPrefWidth(250); navigation.setMinWidth(220); navigation.setPadding(new Insets(gap));
+    navigation.setStyle("-fx-background-color: white; -fx-border-color: transparent " + tokenText("colors", "border", "#D7DFEB") + " transparent transparent;");
+    int fallbackRow = 6;
+    for (UiRegion definition : view.regions()) {
+      Node value = region(definition); String role = definition.admittedRole();
+      if ("navigation".equals(role)) { navigation.getChildren().add(value); continue; }
+      int column = switch (role) { case "summary", "document", "assurance" -> 1; default -> 0; };
+      int row = switch (role) { case "hero" -> 0; case "context", "summary" -> 1; case "primary-content", "document" -> 2; case "assurance" -> 3; case "proof" -> 4; case "actions" -> 5; default -> fallbackRow++; };
+      int columnSpan = List.of("hero", "proof", "actions").contains(role) ? 2 : 1;
+      int rowSpan = "document".equals(role) ? 2 : 1;
+      content.add(value, column, row, columnSpan, rowSpan); GridPane.setHgrow(value, Priority.ALWAYS); GridPane.setVgrow(value, Priority.SOMETIMES);
+    }
+    HBox shell = new HBox(); shell.getChildren().addAll(navigation, content); HBox.setHgrow(content, Priority.ALWAYS); return shell;
+  }
+
+  private VBox region(UiRegion definition) {
+    VBox regionBox = new VBox(tokenNumber("spacing", "md", 12));
+    regionBox.setId("sda-region:" + definition.regionId()); regionBox.setUserData(definition.regionId());
+    regionBox.setPadding(new Insets(tokenNumber("spacing", "lg", 18)));
+    boolean navigation = "navigation".equals(definition.admittedRole()); boolean hero = "hero".equals(definition.admittedRole());
+    regionBox.setStyle(hero || navigation ? "-fx-background-color: transparent;" : "-fx-background-color: " + tokenText("colors", "contentSurface", "#FFFFFF") + "; " +
+        "-fx-background-radius: " + tokenNumber("shape", "panelRadius", 16) + "; " +
+        "-fx-border-color: " + tokenText("colors", "border", "#D7DFEB") + "; " +
+        "-fx-border-radius: " + tokenNumber("shape", "panelRadius", 16) + "; -fx-effect: dropshadow(gaussian, rgba(23,32,51,.08), 30, 0, 0, 10);");
+    regionBox.getProperties().put("sda.presentation.grouping", definition.layoutIntent());
+    regionBox.getProperties().put("sda.presentation.role", definition.admittedRole());
+    regionBox.getProperties().put("sda.presentation.surface", textAt(application.presentation().intent().surfaces(), "region", "elevated-panel"));
+    Label heading = new Label(definition.title()); heading.setWrapText(true); heading.setId("sda-region-title:" + definition.regionId());
+    heading.setFont(Font.font("System", FontWeight.BOLD, hero ? 26 : navigation ? 11 : tokenNumber("typography", "section", "size", 19)));
+    if (navigation) heading.setTextFill(Color.web("#8B95A9"));
+    heading.getProperties().put("sda.presentation.hierarchy", "section"); regionBox.getChildren().add(heading);
+    FlowPane actions = actionPane();
+    for (UiSemanticReference reference : definition.elements()) {
+      Node node = render(reference);
+      if (reference.semanticKind().equals("action")) actions.getChildren().add(node);
+      else { if (!actions.getChildren().isEmpty()) { regionBox.getChildren().add(actions); actions = actionPane(); } regionBox.getChildren().add(node); }
+    }
+    if (!actions.getChildren().isEmpty()) regionBox.getChildren().add(actions);
+    return regionBox;
   }
 
   private Node render(UiSemanticReference reference) {
@@ -158,11 +193,12 @@ public final class AuthorityBackedJavaFxApplication extends Application {
         output.getProperties().put("sda.document.value", text);
         output.getProperties().put("sda.media", "semantic-document");
       } else if ("result".equals(value.feedbackIntent())) {
-        TextArea area = new TextArea(text); area.setEditable(false); area.setWrapText(false); area.setPrefRowCount(5); output = area;
+        output = renderStructured(resolved, value.admittedPresentationIntent());
       } else {
         Label label = new Label(text); label.setWrapText(true); output = label;
       }
       output.setAccessibleText(value.accessibleName()); semantic(output, "feedback", value.feedbackId());
+      output.getProperties().put("sda.feedback.value", resolved.deepCopy());
       String surface = textAt(application.presentation().intent().surfaces(), value.feedbackIntent(), "supporting");
       output.getProperties().put("sda.presentation.surface", surface);
       String background = "error".equals(surface) ? tokenText("colors", "errorSurface", "#FFF1EF")
@@ -173,16 +209,88 @@ public final class AuthorityBackedJavaFxApplication extends Application {
       return new VBox(tokenNumber("spacing", "xs", 4), feedbackLabel, output);
     }
     UiCollection value = (UiCollection) definition;
-    TableView<JsonNode> table = new TableView<>(); table.setAccessibleText(value.accessibleName());
-    for (UiCollectionField field : value.fields()) { TableColumn<JsonNode, String> column = new TableColumn<>(field.label()); column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(atPath(cell.getValue(), field.path()))); table.getColumns().add(column); }
-    table.getItems().setAll(collections.project(value)); table.setPrefHeight(180); table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-    semantic(table, "collection", value.collectionId());
-    table.getProperties().put("sda.presentation.surface", textAt(application.presentation().intent().surfaces(), "collection", "collection"));
-    table.getProperties().put("sda.presentation.overflow", application.presentation().adaptation().collectionOverflow());
+    List<JsonNode> rows = collections.project(value);
+    Node collection = renderCollection(value, rows); collection.setAccessibleText(value.accessibleName());
+    semantic(collection, "collection", value.collectionId());
+    collection.getProperties().put("sda.collection.rows", List.copyOf(rows));
+    collection.getProperties().put("sda.presentation.surface", textAt(application.presentation().intent().surfaces(), "collection", "collection"));
+    collection.getProperties().put("sda.presentation.overflow", application.presentation().adaptation().collectionOverflow());
+    collection.getProperties().put("sda.presentation.intent", value.admittedPresentationIntent());
     Label collectionLabel = new Label(value.label());
     collectionLabel.setFont(Font.font("System", FontWeight.BOLD, tokenNumber("typography", "label", "size", 13)));
-    return new VBox(tokenNumber("spacing", "xs", 4), collectionLabel, table);
+    return new VBox(tokenNumber("spacing", "xs", 4), collectionLabel, collection);
   }
+
+  private Node renderCollection(UiCollection definition, List<JsonNode> rows) {
+    String intent = definition.admittedPresentationIntent();
+    if ("metrics".equals(intent)) {
+      UiCollectionField status = definition.fields().stream().filter(field -> "status".equals(field.fieldId())).findFirst().orElse(definition.fields().getFirst());
+      Map<String, Integer> counts = new LinkedHashMap<>();
+      for (JsonNode row : rows) counts.merge(atPath(row, status.path()).toLowerCase(), 1, Integer::sum);
+      int supported = counts.getOrDefault("supported", 0), partial = counts.getOrDefault("partial", 0);
+      int gaps = counts.getOrDefault("unsupported", 0) + counts.getOrDefault("gap", 0);
+      int coverage = rows.isEmpty() ? 0 : (int)Math.round(((supported + partial * .5) / rows.size()) * 100);
+      TilePane metrics = new TilePane(10, 10); metrics.setPrefColumns(4);
+      metrics.getChildren().addAll(metric(String.valueOf(supported), "Supported", "#EDF9F2", "#14804A"),
+          metric(String.valueOf(partial), "Partial", "#FFF8E6", "#9A6700"), metric(String.valueOf(gaps), "Gaps", "#FFF0EE", "#B42318"),
+          metric(coverage + "%", "Evidence coverage", "#EEF4FF", "#1746B5")); return metrics;
+    }
+    if (List.of("cards", "lineage", "steps", "navigation").contains(intent)) {
+      VBox cards = new VBox(10); int index = 1;
+      for (JsonNode row : rows) {
+        HBox card = new HBox(10); card.setAlignment(javafx.geometry.Pos.CENTER_LEFT); card.setPadding(new Insets(11, 13, 11, 13));
+        card.setStyle("-fx-background-color: " + ("navigation".equals(intent) && index == 1 ? "#EEF4FF" : "white") + "; -fx-border-color: " +
+            ("navigation".equals(intent) ? "transparent" : tokenText("colors", "border", "#D7DFEB")) + "; -fx-background-radius: 10; -fx-border-radius: 10;");
+        if ("steps".equals(intent)) card.getChildren().add(stepIndex(index));
+        for (int fieldIndex = 0; fieldIndex < definition.fields().size(); fieldIndex++) {
+          UiCollectionField field = definition.fields().get(fieldIndex); String text = atPath(row, field.path());
+          VBox fieldBox = new VBox(2); Label fieldLabel = new Label(fieldIndex == 0 ? text : field.label());
+          fieldLabel.setFont(Font.font("System", fieldIndex == 0 ? FontWeight.BOLD : FontWeight.NORMAL, fieldIndex == 0 ? 13 : 10));
+          fieldBox.getChildren().add(fieldLabel);
+          if (fieldIndex > 0) { Label fieldValue = new Label(text); fieldValue.setWrapText(true); fieldBox.getChildren().add(fieldValue); }
+          HBox.setHgrow(fieldBox, Priority.ALWAYS); card.getChildren().add(fieldBox);
+          if ("lineage".equals(intent) && fieldIndex < definition.fields().size() - 1) { Label arrow = new Label("→"); arrow.setTextFill(Color.web(tokenText("colors", "primaryAction", "#2563EB"))); card.getChildren().add(arrow); }
+        }
+        cards.getChildren().add(card); index++;
+      }
+      return cards;
+    }
+    TableView<JsonNode> table = new TableView<>();
+    for (UiCollectionField field : definition.fields()) { TableColumn<JsonNode, String> column = new TableColumn<>(field.label()); column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(atPath(cell.getValue(), field.path()))); table.getColumns().add(column); }
+    table.getItems().setAll(rows); table.setPrefHeight(180); table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY); return table;
+  }
+
+  private Node renderStructured(JsonNode value, String intent) {
+    if (value == null || value.isNull() || value.isMissingNode()) { Label empty = new Label("Available after resume tailoring."); empty.setTextFill(Color.web(tokenText("colors", "textSupporting", "#526176"))); return empty; }
+    if ("proof".equals(intent) && value.path("executions").isArray()) {
+      TilePane steps = new TilePane(10, 10); steps.setPrefColumns(3); int index = 1;
+      for (JsonNode execution : value.path("executions")) {
+        HBox step = new HBox(9, stepIndex(index++)); step.setPadding(new Insets(11)); step.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+        VBox copy = new VBox(3, new Label(titleize(execution.path("scenarioId").asText())), new Label(execution.path("disposition").asText("observed")));
+        ((Label)copy.getChildren().getFirst()).setFont(Font.font("System", FontWeight.BOLD, 12)); ((Label)copy.getChildren().get(1)).setTextFill(Color.web(tokenText("colors", "textSupporting", "#526176")));
+        step.getChildren().add(copy); step.setStyle("-fx-background-color: " + tokenText("colors", "supportingSurface", "#F4F7FB") + "; -fx-border-color: " + tokenText("colors", "border", "#D7DFEB") + "; -fx-background-radius: 10; -fx-border-radius: 10;"); steps.getChildren().add(step);
+      }
+      return steps;
+    }
+    GridPane fields = new GridPane(); fields.setHgap(12); fields.setVgap(8); int row = 0;
+    var iterator = value.fields();
+    while (iterator.hasNext()) {
+      var entry = iterator.next(); if (!entry.getValue().isValueNode()) continue;
+      Label key = new Label(titleize(entry.getKey())); key.setTextFill(Color.web(tokenText("colors", "textSupporting", "#526176"))); key.setFont(Font.font("System", FontWeight.BOLD, 10));
+      Label item = new Label(entry.getValue().asText()); item.setWrapText(true); item.setFont(Font.font("System", FontWeight.BOLD, 12));
+      fields.add(key, 0, row); fields.add(item, 1, row++); GridPane.setHgrow(item, Priority.ALWAYS);
+    }
+    if (row > 0) return fields;
+    TextArea raw = new TextArea(value.toPrettyString()); raw.setEditable(false); raw.setPrefRowCount(5); return raw;
+  }
+
+  private VBox metric(String value, String label, String background, String foreground) {
+    Label amount = new Label(value); amount.setFont(Font.font("System", FontWeight.BOLD, 22)); amount.setTextFill(Color.web(foreground));
+    Label caption = new Label(label); caption.setTextFill(Color.web(foreground)); VBox box = new VBox(4, amount, caption); box.setPadding(new Insets(12));
+    box.setStyle("-fx-background-color: " + background + "; -fx-border-color: " + foreground + "44; -fx-background-radius: 10; -fx-border-radius: 10;"); return box;
+  }
+
+  private Label stepIndex(int index) { Label value = new Label(String.valueOf(index)); value.setMinSize(24, 24); value.setAlignment(javafx.geometry.Pos.CENTER); value.setStyle("-fx-background-color: " + tokenText("colors", "primaryAction", "#2563EB") + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 12;"); return value; }
 
   ConsumerUiApplication admittedApplication() { return application; }
   Parent nativeRoot() { return applicationSurface; }
@@ -254,6 +362,16 @@ public final class AuthorityBackedJavaFxApplication extends Application {
   private static String textAt(JsonNode value, String name, String fallback) {
     JsonNode resolved = value == null ? null : value.path(name);
     return resolved != null && resolved.isTextual() ? resolved.asText() : fallback;
+  }
+
+  private static String initials(String value) {
+    return java.util.Arrays.stream(value.split("\\s+")).filter(part -> !part.isBlank()).limit(2)
+        .map(part -> part.substring(0, 1).toUpperCase()).reduce("", String::concat);
+  }
+
+  private static String titleize(String value) {
+    return java.util.Arrays.stream(value.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replace('-', ' ').replace('_', ' ').split("\\s+"))
+        .filter(part -> !part.isBlank()).map(part -> part.substring(0, 1).toUpperCase() + part.substring(1)).reduce((left, right) -> left + " " + right).orElse("");
   }
 
   private static String atPath(JsonNode value, String path) { JsonNode current = value; for (String segment : path.split("\\.")) current = current.path(segment); return current.isValueNode() ? current.asText() : current.toString(); }

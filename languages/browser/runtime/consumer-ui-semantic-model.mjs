@@ -68,12 +68,16 @@ function admitValidation(raw) {
 }
 
 function admitFeedback(raw) {
-  return Object.freeze({ feedbackId: raw.feedbackId, stateId: raw.stateId, label: raw.label, feedbackIntent: raw.feedbackIntent, ...accessibility(raw.accessibility) });
+  return Object.freeze({
+    feedbackId: raw.feedbackId, stateId: raw.stateId, label: raw.label, feedbackIntent: raw.feedbackIntent,
+    presentationIntent: raw.presentationIntent ?? "plain", ...accessibility(raw.accessibility)
+  });
 }
 
 function admitCollection(raw) {
   return Object.freeze({
     collectionId: raw.collectionId, stateId: raw.stateId, label: raw.label, ...accessibility(raw.accessibility),
+    presentationIntent: raw.presentationIntent ?? "tabular",
     fields: Object.freeze(values(raw.fields).map((field) => Object.freeze({ fieldId: field.fieldId, label: field.label, path: field.path })))
   });
 }
@@ -114,15 +118,16 @@ function admitPresentation(raw) {
     selectContext(width) { return width <= raw.adaptation.compactMaximumWidth ? "compact" : width >= raw.adaptation.wideMinimumWidth ? "wide" : "standard"; }
   });
   const views = values(raw.views).map((view) => Object.freeze({
-    viewId: view.viewId, title: view.title,
+    viewId: view.viewId, title: view.title, sizeIntent: view.sizeIntent ?? "standard", layoutIntent: view.layoutIntent ?? "stack",
     regions: Object.freeze(values(view.regions).map((region) => Object.freeze({
-      regionId: region.regionId, title: region.title, layoutIntent: region.layoutIntent, importance: region.importance,
+      regionId: region.regionId, title: region.title, layoutIntent: region.layoutIntent,
+      role: region.role ?? "primary-content", importance: region.importance ?? "secondary",
       elements: Object.freeze(values(region.items).map((item) => Object.freeze({ ...item })))
     })))
   }));
   return Object.freeze({
     profileId: raw.profileId, density: raw.density,
-    tokens: Object.freeze({ ...raw.tokens }), intent: Object.freeze({ ...raw.intent }), adaptation,
+    tokens: Object.freeze({ ...raw.tokens }), intent: Object.freeze({ experiencePattern: "standard", ...raw.intent }), adaptation,
     views: Object.freeze(views), viewIndex: indexed(views, "viewId")
   });
 }
@@ -159,5 +164,3 @@ export function displayValue(value) {
   if (value === undefined || value === null) return "";
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
-
-

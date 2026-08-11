@@ -22,10 +22,17 @@ function gate(disposition: UiParityGate["disposition"], findings: readonly strin
   return Object.freeze({ disposition, findings: Object.freeze([...findings]) });
 }
 
-function semanticObservation(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(semanticObservation);
+function semanticKey(key: string): string { return `${key.slice(0, 1).toLowerCase()}${key.slice(1)}`; }
+
+function semanticObservation(value: unknown, containingKey = ""): unknown {
+  if (Array.isArray(value)) return value.map((member) => semanticObservation(member, containingKey));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Readonly<Record<string, unknown>>)
-    .map(([key, member]) => [key, key === "path" && typeof member === "string" ? "<physical-path>" : semanticObservation(member)]));
+    .map(([key, member]) => {
+      const admittedKey = semanticKey(key);
+      return [admittedKey, semanticObservation(member, admittedKey)];
+    }));
+  if (typeof value === "string" && containingKey === "path") return "<physical-path>";
+  if (typeof value === "string" && ["observedAt", "startedAt", "completedAt", "timestamp"].includes(containingKey)) return "<runtime-time>";
   return value;
 }
 

@@ -1,4 +1,5 @@
 node_modules/
+.tmp/
 
 # Microsoft Office temporary owner/lock files
 ~$*.docx

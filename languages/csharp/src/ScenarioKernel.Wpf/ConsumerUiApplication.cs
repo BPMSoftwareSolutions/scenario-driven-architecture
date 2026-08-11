@@ -52,9 +52,9 @@ public sealed record ConsumerUiApplication(
             Text(value, "validationId"), Text(value, "stateId"), Text(value, "rule"), Text(value, "message"))).ToArray();
         var feedback = Objects(raw, "feedback").Select(value => new UiFeedback(
             Text(value, "feedbackId"), Text(value, "stateId"), Text(value, "label"), Text(value, "feedbackIntent"),
-            AccessibleName(value), OptionalText(Object(value, "accessibility"), "live", "off"))).ToArray();
+            OptionalText(value, "presentationIntent", "plain"), AccessibleName(value), OptionalText(Object(value, "accessibility"), "live", "off"))).ToArray();
         var collections = Objects(raw, "collections").Select(value => new UiCollection(
-            Text(value, "collectionId"), Text(value, "stateId"), Text(value, "label"), AccessibleName(value),
+            Text(value, "collectionId"), Text(value, "stateId"), Text(value, "label"), OptionalText(value, "presentationIntent", "tabular"), AccessibleName(value),
             Objects(value, "fields").Select(field => new UiCollectionField(Text(field, "fieldId"), Text(field, "label"), Text(field, "path"))).ToArray())).ToArray();
         return new InteractionAuthority(Text(raw, "startViewId"), states, information, inputs, actions, operations, validation, feedback, collections);
     }
@@ -85,15 +85,16 @@ public sealed record ConsumerUiApplication(
             new AdaptationProfile(
                 Number(adaptation, "compactMaximumWidth"), Number(adaptation, "wideMinimumWidth"),
                 Strings(adaptation, "compactRegionOrder"), Strings(adaptation, "standardRegionOrder"), Strings(adaptation, "wideRegionOrder")),
-            Objects(raw, "views").Select(view => new UiView(Text(view, "viewId"), OptionalText(view, "title"),
+            Objects(raw, "views").Select(view => new UiView(Text(view, "viewId"), OptionalText(view, "title"), OptionalText(view, "layoutIntent", "stack"),
                 Objects(view, "regions").Select(region => new UiRegion(
-                    Text(region, "regionId"), Text(region, "title"), Text(region, "layoutIntent"), OptionalText(region, "importance", "standard"),
+                    Text(region, "regionId"), Text(region, "title"), Text(region, "layoutIntent"), OptionalText(region, "role", "primary-content"), OptionalText(region, "importance", "secondary"),
                     Objects(region, "items").Select(item => new UiSemanticReference(Text(item, "semanticKind"), Text(item, "refId"))).ToArray())).ToArray())).ToArray());
     }
 
     private static PresentationIntent AdmitPresentationIntent(JsonObject raw) => new(
         Map(raw["hierarchy"]), Map(raw["actionEmphasis"]), Map(raw["surfaces"]), Map(raw["stateDistinction"]),
-        SemanticValue(raw["focus"]), SemanticValue(raw["media"]), Map(raw["motion"]), SemanticValue(raw["platformAdaptation"]));
+        SemanticValue(raw["focus"]), SemanticValue(raw["media"]), Map(raw["motion"]), SemanticValue(raw["platformAdaptation"]),
+        OptionalText(raw, "experiencePattern", "standard"));
 
     private static string AccessibleName(JsonObject value) => Text(Object(value, "accessibility"), "name");
     private static JsonObject Object(JsonObject value, string property) => value[property] as JsonObject
@@ -179,8 +180,8 @@ public sealed record UiValidationRule(string ValidationId, string StateId, strin
     private static bool IsJson(string value) { try { return JsonNode.Parse(value) is not null; } catch (JsonException) { return false; } }
 }
 
-public sealed record UiFeedback(string FeedbackId, string StateId, string Label, string FeedbackIntent, string AccessibleName, string Live);
-public sealed record UiCollection(string CollectionId, string StateId, string Label, string AccessibleName, IReadOnlyList<UiCollectionField> Fields);
+public sealed record UiFeedback(string FeedbackId, string StateId, string Label, string FeedbackIntent, string PresentationIntent, string AccessibleName, string Live);
+public sealed record UiCollection(string CollectionId, string StateId, string Label, string PresentationIntent, string AccessibleName, IReadOnlyList<UiCollectionField> Fields);
 public sealed record UiCollectionField(string FieldId, string Label, string Path);
 public sealed record InteractionAuthority(
     string StartViewId, IReadOnlyList<UiStateBinding> StateBindings, IReadOnlyList<UiInformation> Information,
@@ -209,7 +210,8 @@ public sealed record PresentationIntent(
     object? Focus,
     object? Media,
     IReadOnlyDictionary<string, object?> Motion,
-    object? PlatformAdaptation);
+    object? PlatformAdaptation,
+    string ExperiencePattern);
 public sealed record AdaptationProfile(
     double CompactMaximumWidth, double WideMinimumWidth, IReadOnlyList<string> CompactRegionOrder,
     IReadOnlyList<string> StandardRegionOrder, IReadOnlyList<string> WideRegionOrder)
@@ -219,6 +221,6 @@ public sealed record AdaptationProfile(
 public sealed record PresentationProfile(
     string ProfileId, string Density, PresentationTokens Tokens, PresentationIntent Intent,
     AdaptationProfile Adaptation, IReadOnlyList<UiView> Views);
-public sealed record UiView(string ViewId, string Title, IReadOnlyList<UiRegion> Regions);
-public sealed record UiRegion(string RegionId, string Title, string LayoutIntent, string Importance, IReadOnlyList<UiSemanticReference> Elements);
+public sealed record UiView(string ViewId, string Title, string LayoutIntent, IReadOnlyList<UiRegion> Regions);
+public sealed record UiRegion(string RegionId, string Title, string LayoutIntent, string Role, string Importance, IReadOnlyList<UiSemanticReference> Elements);
 public sealed record UiSemanticReference(string SemanticKind, string RefId);

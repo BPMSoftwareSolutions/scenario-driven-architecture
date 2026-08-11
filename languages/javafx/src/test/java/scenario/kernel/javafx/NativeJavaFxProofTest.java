@@ -36,6 +36,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,8 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     ObjectNode structure = UiStructuralContract.emit(objectModel, digest(objectModel));
 
     assertEquals("PASS", wiring.path("disposition").asText());
-    assertEquals("PASS", presentation.path("platformNativeDisposition").asText());
+    assertEquals("PASS", presentation.path("platformNativeDisposition").asText(), () -> "JavaFX presentation gaps: " +
+        presentation.path("observations").findValuesAsText("disposition").stream().filter("NOT_OBSERVED"::equals).count() + " not observed; " + presentation.path("observations"));
     assertEquals("PASS", structure.path("disposition").asText());
 
     Path output = workspace.resolve("projected/ui-parity/candidates/javafx");
@@ -191,9 +193,17 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
 
   private ArrayNode gridValue(UiCollection definition) throws Exception {
     return fx(() -> {
-      @SuppressWarnings("unchecked") TableView<JsonNode> table = (TableView<JsonNode>) nodeOnFx("collection", definition.collectionId());
+      Node collection = nodeOnFx("collection", definition.collectionId());
+      List<JsonNode> rows;
+      if (collection instanceof TableView<?> table) {
+        rows = table.getItems().stream().map(JsonNode.class::cast).toList();
+      } else {
+        Object value = collection.getProperties().get("sda.collection.rows");
+        if (!(value instanceof List<?> values)) throw new IllegalStateException("Native semantic collection rows are unavailable.");
+        rows = values.stream().map(JsonNode.class::cast).toList();
+      }
       ArrayNode result = JSON.createArrayNode();
-      for (JsonNode row : table.getItems()) {
+      for (JsonNode row : rows) {
         ObjectNode value = JSON.createObjectNode();
         for (UiCollectionField field : definition.fields()) value.set(field.fieldId(), normalizeText(atPath(row, field.path())));
         result.add(value);
@@ -247,7 +257,8 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     observations.add(presentationObservation("hierarchy", "application-hierarchy", intent.path("hierarchy"), hierarchy,
         nativeEvidence("javafx-label-font", "Node.id=sda-presentation:page-title", pageTitle)));
     List<Node> regionHeadings = new ArrayList<>();
-    for (JsonNode view : presentation.path("views")) for (JsonNode region : view.path("regions")) regionHeadings.add(nodeById("sda-region-title:" + region.path("regionId").asText()));
+    for (JsonNode view : presentation.path("views")) for (JsonNode region : view.path("regions"))
+      if (!List.of("navigation", "hero").contains(region.path("role").asText())) regionHeadings.add(nodeById("sda-region-title:" + region.path("regionId").asText()));
     boolean typography = hierarchy && regionHeadings.stream().allMatch(node -> node instanceof Label label
         && Math.abs(fxUnchecked(label::getFont).getSize() - tokens.path("typography").path("section").path("size").asDouble()) < 0.01);
     ObjectNode typographyEvidence = nativeEvidence("javafx-font", "Node.id=sda-presentation:page-title|sda-region-title:*", pageTitle);
@@ -255,13 +266,15 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     observations.add(presentationObservation("typography", "application-typography", tokens.path("typography"), typography, typographyEvidence));
 
     ScrollPane surface = (ScrollPane) nodeById("sda-presentation:application");
-    VBox content = fx(() -> (VBox) surface.getContent());
     double expectedLarge = tokens.path("spacing").path("lg").asDouble();
-    boolean spacing = fx(() -> Math.abs(content.getSpacing() - expectedLarge) < 0.01 && Math.abs(content.getPadding().getTop() - expectedLarge) < 0.01)
+    Node spacingSurface = fx(() -> allNodes(stage.getScene().getRoot()).stream().filter(node -> "sda-presentation:workspace".equals(node.getId())).findFirst().orElse(surface.getContent()));
+    boolean spacing = fx(() -> spacingSurface instanceof GridPane workspace
+        ? Math.abs(workspace.getHgap() - expectedLarge) < 0.01 && Math.abs(workspace.getVgap() - expectedLarge) < 0.01 && Math.abs(workspace.getPadding().getTop() - expectedLarge) < 0.01
+        : spacingSurface instanceof VBox content && Math.abs(content.getSpacing() - expectedLarge) < 0.01 && Math.abs(content.getPadding().getTop() - expectedLarge) < 0.01)
         && presentation.path("density").asText().equals(fx(() -> String.valueOf(surface.getProperties().get("sda.presentation.density"))));
     ObjectNode densityIntent = JSON.createObjectNode(); densityIntent.set("density", presentation.path("density")); densityIntent.set("spacing", tokens.path("spacing"));
     observations.add(presentationObservation("spacing-density", "application-density", densityIntent, spacing,
-        nativeEvidence("javafx-vbox-spacing", "Node.id=sda-presentation:application", surface)));
+        nativeEvidence("javafx-semantic-layout-spacing", "Node.id=sda-presentation:workspace|application-content", spacingSurface)));
     UiAction initiallyUnavailable = application().interaction().actions().stream()
         .filter(action -> "destructive".equals(action.importance())).findFirst().orElseThrow();
     boolean stateObserved = fx(() -> ((Button) nodeOnFx("action", initiallyUnavailable.actionId())).isDisabled())
@@ -296,7 +309,7 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
         nativeEvidence("javafx-immediate-state-replacement", "Node.id=sda-presentation:application", surface)));
     boolean platformNative = application().interaction().actions().stream().allMatch(action -> optionalNodeUnchecked("action", action.actionId()) instanceof Button)
         && application().interaction().inputs().stream().allMatch(input -> optionalNodeUnchecked("input", input.inputId()) instanceof TextInputControl)
-        && application().interaction().collections().stream().allMatch(collection -> optionalNodeUnchecked("collection", collection.collectionId()) instanceof TableView);
+        && application().interaction().collections().stream().allMatch(collection -> optionalNodeUnchecked("collection", collection.collectionId()) instanceof Parent);
     observations.add(presentationObservation("platform-adaptation", "application-native-embodiment", intent.path("platformAdaptation"), platformNative,
         nativeEvidence("javafx-native-control-types", "Node.properties[sda.semanticKind]", surface)));
 
@@ -326,9 +339,9 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     }
     for (UiCollection collection : application().interaction().collections()) {
       Node node = node("collection", collection.collectionId()); String expected = intent.path("surfaces").path("collection").asText();
-      boolean observed = expected.equals(fx(() -> String.valueOf(node.getProperties().get("sda.presentation.surface")))) && node instanceof TableView;
+      boolean observed = expected.equals(fx(() -> String.valueOf(node.getProperties().get("sda.presentation.surface")))) && node instanceof Parent;
       observations.add(presentationObservation("surface", collection.collectionId(), intent.path("surfaces").path("collection"), observed,
-          nativeEvidence("javafx-table-view", "Node.id=sda-collection:" + collection.collectionId(), node)));
+          nativeEvidence("javafx-semantic-collection-surface", "Node.id=sda-collection:" + collection.collectionId(), node)));
     }
 
     boolean allObserved = true; for (JsonNode observation : observations) allObserved &= "OBSERVED".equals(observation.path("disposition").asText());
@@ -379,8 +392,13 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
   private UiInput inputForState(String stateId) { return application().interaction().inputs().stream().filter(item -> stateId.equals(item.stateId())).findFirst().orElseThrow(); }
 
   private String feedbackText(String id) throws Exception {
-    return fx(() -> { Node node = nodeOnFx("feedback", id); Object document = node.getProperties().get("sda.document.value");
-      return document != null ? String.valueOf(document) : node instanceof TextInputControl input ? input.getText() : ((Labeled) node).getText(); });
+    return fx(() -> {
+      Node node = nodeOnFx("feedback", id); Object semanticValue = node.getProperties().get("sda.feedback.value");
+      if (semanticValue instanceof JsonNode value) return value.isTextual() ? value.asText() : value.toString();
+      Object document = node.getProperties().get("sda.document.value");
+      return document != null ? String.valueOf(document) : node instanceof TextInputControl input ? input.getText()
+          : node instanceof Labeled labeled ? labeled.getText() : "";
+    });
   }
 
   private Node semanticNode(String id) throws Exception {

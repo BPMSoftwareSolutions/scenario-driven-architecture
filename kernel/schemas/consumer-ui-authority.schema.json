@@ -130,6 +130,10 @@
         "collectionId": { "$ref": "#/$defs/semanticId" },
         "label": { "type": "string", "minLength": 1 },
         "stateId": { "$ref": "#/$defs/semanticId" },
+        "presentationIntent": {
+          "type": "string",
+          "enum": ["tabular", "cards", "metrics", "lineage", "steps", "navigation"]
+        },
         "fields": {
           "type": "array",
           "minItems": 1,
@@ -155,6 +159,10 @@
         "feedbackId": { "$ref": "#/$defs/semanticId" },
         "label": { "type": "string", "minLength": 1 },
         "feedbackIntent": { "type": "string", "enum": ["status", "result", "error", "document"] },
+        "presentationIntent": {
+          "type": "string",
+          "enum": ["plain", "context", "registration", "lineage", "proof"]
+        },
         "stateId": { "$ref": "#/$defs/semanticId" },
         "accessibility": { "$ref": "#/$defs/accessibility" }
       }
@@ -288,7 +296,7 @@
             "properties": {
               "viewId": { "$ref": "#/$defs/semanticId" },
               "sizeIntent": { "type": "string", "enum": ["compact", "standard", "workspace"] },
-              "layoutIntent": { "type": "string", "enum": ["stack", "row", "column", "split"] },
+              "layoutIntent": { "type": "string", "enum": ["stack", "row", "column", "split", "workspace"] },
               "regions": {
                 "type": "array",
                 "minItems": 1,
@@ -300,6 +308,11 @@
                     "regionId": { "$ref": "#/$defs/semanticId" },
                     "title": { "type": "string", "minLength": 1 },
                     "layoutIntent": { "type": "string", "enum": ["group", "stack", "row", "column", "primary-action-region", "supporting-information"] },
+                    "role": {
+                      "type": "string",
+                      "enum": ["navigation", "hero", "context", "summary", "primary-content", "document", "assurance", "proof", "actions"]
+                    },
+                    "importance": { "type": "string", "enum": ["primary", "secondary", "supporting"] },
                     "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/semanticReference" } }
                   }
                 }
@@ -456,7 +469,8 @@
             "reducedMotionBehavior": { "const": "immediate" }
           }
         },
-        "platformAdaptation": { "const": "native-controls" }
+        "platformAdaptation": { "const": "native-controls" },
+        "experiencePattern": { "type": "string", "enum": ["standard", "assurance-workspace"] }
       }
     },
     "adaptationIntent": {
@@ -469,7 +483,10 @@
         "contentWidth": { "const": "bounded-fluid" },
         "actionFlow": { "const": "wrap" },
         "collectionOverflow": { "const": "horizontal-scroll" },
-        "textScale": { "const": "preserve" }
+        "textScale": { "const": "preserve" },
+        "compactRegionOrder": { "type": "array", "items": { "$ref": "#/$defs/semanticId" } },
+        "standardRegionOrder": { "type": "array", "items": { "$ref": "#/$defs/semanticId" } },
+        "wideRegionOrder": { "type": "array", "items": { "$ref": "#/$defs/semanticId" } }
       }
     }
   }

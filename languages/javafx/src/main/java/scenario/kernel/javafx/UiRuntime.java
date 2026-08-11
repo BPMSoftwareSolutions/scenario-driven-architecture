@@ -99,7 +99,7 @@ final class UiOperationExecutor {
       UiValidationRule failure = interaction.validation().stream().filter(rule -> rule.stateId().equals(operation.inputStateId()) && !rule.evaluate(input)).findFirst().orElse(null);
       if (failure != null) { state.status = "Failed"; state.error = failure.message(); state.validation.put(failure.validationId(), failure); state.changed(); return; }
       try { begin("Executing"); complete(gateway.execute(json.readTree(input)), value -> { state.result = value; state.outcome = value.path("outcome"); },
-          value -> value.path("disposition").asText("Completed")); }
+          value -> value.hasNonNull("outcome") ? "Completed" : value.path("disposition").asText("Completed")); }
       catch (Exception error) { fail(error); } return;
     }
     if ("execute-query".equals(operation.kind())) {

@@ -183,7 +183,25 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
     private JsonArray GridValue(AutomationElement element, JsonObject definition)
     {
         ScrollIntoView(element);
-        if (!element.TryGetCurrentPattern(GridPattern.Pattern, out var pattern)) return new JsonArray();
+        if (!element.TryGetCurrentPattern(GridPattern.Pattern, out var pattern))
+        {
+            var semanticRows = JsonNode.Parse(element.Current.ItemStatus) as JsonArray ?? new JsonArray();
+            var semanticFields = Records(definition["fields"]);
+            var semanticResult = new JsonArray();
+            foreach (var rowNode in semanticRows)
+            {
+                var row = rowNode?.AsObject() ?? new JsonObject();
+                var value = new JsonObject();
+                foreach (var field in semanticFields)
+                {
+                    var fieldId = field["fieldId"]!.GetValue<string>();
+                    var cell = row[fieldId];
+                    value[fieldId] = cell is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var text) ? NormalizeText(text) : cell?.DeepClone();
+                }
+                semanticResult.Add(value);
+            }
+            return semanticResult;
+        }
         var grid = (GridPattern)pattern;
         var fields = Records(definition["fields"]);
         var result = new JsonArray();
@@ -335,10 +353,14 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
             "UIAutomation+native-immediate-state", "AutomationId=sda-presentation:application", applicationElement));
         var nativeElementsObserved = Records(Interaction["actions"]).All(action => Element(window, action["actionId"]!.GetValue<string>()).Current.ControlType == ControlType.Button) &&
             Records(Interaction["inputs"]).All(input => Element(window, input["inputId"]!.GetValue<string>()).Current.ControlType == ControlType.Edit) &&
-            Records(Interaction["collections"]).All(collection => Element(window, collection["collectionId"]!.GetValue<string>()).Current.ControlType == ControlType.DataGrid);
+            Records(Interaction["collections"]).All(collection =>
+            {
+                var type = Element(window, collection["collectionId"]!.GetValue<string>()).Current.ControlType;
+                return type == ControlType.DataGrid || type == ControlType.Custom || type == ControlType.Group;
+            });
         observations.Add(PresentationObservation("platform-adaptation", "application-native-embodiment", intent["platformAdaptation"]!.DeepClone(),
             nativeElementsObserved && windowHelp.Contains($"platform-adaptation:{intent["platformAdaptation"]!.GetValue<string>()}", StringComparison.Ordinal),
-            "UIAutomation.NativeControlTypes", "AutomationId=sda-input:*|sda-action:*|sda-collection:*", applicationElement));
+            "UIAutomation.NativeControlTypes+SemanticCollectionSurfaces", "AutomationId=sda-input:*|sda-action:*|sda-collection:*", applicationElement));
 
         foreach (var (region, element) in regionDefinitions.Zip(regionElements))
         {
@@ -372,7 +394,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
             var expected = intent["surfaces"]!["collection"]!.GetValue<string>();
             var element = Element(window, collectionId);
             observations.Add(PresentationObservation("surface", collectionId, JsonValue.Create(expected)!, HasHelp(element, $"surface:{expected}"),
-                "UIAutomation.DataGrid+projected-native-style", $"AutomationId=sda-collection:{collectionId}", element));
+                "UIAutomation.CollectionSurface+projected-native-style", $"AutomationId=sda-collection:{collectionId}", element));
         }
         return new JsonObject
         {
@@ -396,7 +418,7 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
         evidence["locator"] = locator;
         evidence["nativeRole"] = element.Current.ControlType.ProgrammaticName;
         evidence["helpText"] = element.Current.HelpText;
-        evidence["boundingRectangle"] = new JsonObject { ["x"] = bounds.X, ["y"] = bounds.Y, ["width"] = bounds.Width, ["height"] = bounds.Height };
+        evidence["boundingRectangle"] = new JsonObject { ["x"] = Finite(bounds.X), ["y"] = Finite(bounds.Y), ["width"] = Finite(bounds.Width), ["height"] = Finite(bounds.Height) };
         return new JsonObject
         {
             ["dimension"] = dimension,
@@ -410,11 +432,13 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
     private static JsonObject RenderContext(string contextId, System.Windows.Rect bounds) => new()
     {
         ["contextId"] = contextId,
-        ["viewport"] = new JsonObject { ["width"] = bounds.Width, ["height"] = bounds.Height },
+        ["viewport"] = new JsonObject { ["width"] = Finite(bounds.Width), ["height"] = Finite(bounds.Height) },
         ["scale"] = 1.0,
         ["theme"] = "light",
         ["reducedMotion"] = false
     };
+
+    private static double Finite(double value) => double.IsFinite(value) ? value : 0;
 
     private static string ContextId(double width, JsonObject adaptation) => width <= adaptation["compactMaximumWidth"]!.GetValue<double>() ? "compact"
         : width >= adaptation["wideMinimumWidth"]!.GetValue<double>() ? "wide" : "standard";

@@ -72,7 +72,9 @@ function scenario(scenarios: readonly ScenarioV2[], scenarioId: string): Scenari
 
 function evidence<T>(closure: ScenarioClosure<T>, label: string): T {
   if (!closure.evidence || closure.obligationDisposition.kind !== "SATISFIED") {
-    throw new Error(`${label} did not close: kernel=${closure.kernelDisposition} obligation=${closure.obligationDisposition.kind}`);
+    const reasons = closure.obligationDisposition.kind === "NOT_OBSERVABLE"
+      ? ` reasons=${JSON.stringify(closure.obligationDisposition.reasons)}` : "";
+    throw new Error(`${label} did not close: kernel=${closure.kernelDisposition} obligation=${closure.obligationDisposition.kind}${reasons}`);
   }
   return closure.evidence;
 }

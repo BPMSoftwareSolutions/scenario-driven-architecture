@@ -3,7 +3,7 @@
   "corpusId": "generic-consumer-ui-vectors",
   "authorityIdentity": {
     "authorityRef": "ui.authority.json",
-    "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae"
+    "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6"
   },
   "vectors": [
     {

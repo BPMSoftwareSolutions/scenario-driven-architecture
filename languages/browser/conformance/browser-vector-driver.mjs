@@ -47,6 +47,8 @@ function definition(authority, kind, id) {
 
 async function feedbackValue(tab, feedbackId) {
   const element = semanticLocator(tab, "feedback", feedbackId);
+  const semanticValue = await element.getAttribute("data-sda-feedback-value", { timeoutMs: 10000 });
+  if (semanticValue !== null) return JSON.parse(semanticValue);
   const document = element.locator('[data-sda-document-model]').first();
   if ((await document.count()) > 0) return normalizeText(await document.getAttribute("data-sda-document-model", { timeoutMs: 10000 }) ?? "");
   const value = element.locator("output, pre", {}).first();
@@ -70,6 +72,9 @@ async function waitForAction(tab, authority, priorStatus) {
 async function observeState(tab, authority, target) {
   const collection = definition(authority, "collection", target);
   if (collection) {
+    const semanticValue = await semanticLocator(tab, "collection", target).getAttribute("data-sda-collection-value", { timeoutMs: 10000 });
+    if (semanticValue !== null) return JSON.parse(semanticValue).map((row) => Object.fromEntries(
+      collection.fields.map((field) => [field.fieldId, normalizeText(typeof row[field.fieldId] === "string" ? row[field.fieldId] : JSON.stringify(row[field.fieldId]))])));
     const rows = await semanticLocator(tab, "collection", target).locator("tbody tr", {}).all();
     const result = [];
     for (const row of rows) {
@@ -245,7 +250,7 @@ async function observePresentation(tab, target, authority, identity) {
     { mechanism: "rendered-dom", locator: '[data-sda-presentation-id="page-title"]', ...pageSnapshot }));
   const typographyEvidence = await root.evaluate((element) => ({
     display: getComputedStyle(element.querySelector("h1")).fontSize,
-    section: getComputedStyle(element.querySelector("h2")).fontSize,
+    section: getComputedStyle(element.querySelector('.sda-region:not([data-sda-region-role="navigation"]):not([data-sda-region-role="hero"]) h2')).fontSize,
     label: getComputedStyle(element.querySelector("label, h3")).fontSize,
     body: getComputedStyle(element).fontSize
   }), undefined, { timeoutMs: 10000 });
@@ -299,11 +304,13 @@ async function observePresentation(tab, target, authority, identity) {
   const nativeCounts = await root.evaluate((element) => ({
     buttons: element.querySelectorAll("button").length,
     textEntries: element.querySelectorAll("input,textarea").length,
-    tables: element.querySelectorAll("table").length
+    collections: element.querySelectorAll('[data-sda-kind="collection"]').length,
+    tables: element.querySelectorAll("table").length,
+    structuredCollections: element.querySelectorAll('[data-sda-kind="collection"] article,[data-sda-kind="collection"] .sda-metrics').length
   }), undefined, { timeoutMs: 10000 });
   observations.push(presentationObservation("platform-adaptation", "application-native-embodiment", presentation.intent.platformAdaptation,
-    nativeCounts.buttons === authority.interactionAuthority.actions.length && nativeCounts.textEntries === authority.interactionAuthority.inputs.length && nativeCounts.tables === authority.interactionAuthority.collections.length,
-    { mechanism: "native-dom-roles", locator: 'button,input,textarea,table', ...nativeCounts }));
+    nativeCounts.buttons === authority.interactionAuthority.actions.length && nativeCounts.textEntries === authority.interactionAuthority.inputs.length && nativeCounts.collections === authority.interactionAuthority.collections.length,
+    { mechanism: "native-dom-roles+semantic-collection-surfaces", locator: 'button,input,textarea,[data-sda-kind="collection"]', ...nativeCounts }));
   for (const view of presentation.views) for (const region of view.regions) {
     const locator = tab.playwright.locator(`[data-sda-region-id="${attributeSelector(region.regionId)}"]`);
     observations.push(presentationObservation("grouping", region.regionId, region.layoutIntent,

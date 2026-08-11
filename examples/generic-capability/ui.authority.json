@@ -170,7 +170,7 @@
     },
     "intent": {
       "hierarchy": { "pageTitle": "display", "regionTitle": "section", "itemLabel": "label" },
-      "surfaces": { "page": "page", "region": "elevated-panel", "control": "control", "status": "status", "error": "error", "result": "supporting", "collection": "collection" },
+      "surfaces": { "page": "page", "region": "elevated-panel", "control": "control", "status": "status", "error": "error", "result": "supporting", "document": "document-canvas", "collection": "collection" },
       "actionEmphasis": { "primary": "prominent", "secondary": "standard", "destructive": "caution" },
       "stateDistinction": { "disabled": "muted", "status": "informative", "error": "assertive" },
       "focus": "prominent",

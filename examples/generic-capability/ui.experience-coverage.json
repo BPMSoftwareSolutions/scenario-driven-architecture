@@ -1,7 +1,7 @@
 {
   "coverageType": "consumer-ui-experience-coverage.v1",
-  "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
-  "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
+  "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6",
+  "vectorCorpusDigest": "sha256:ea23f302a56412317d39e505bf4aa0929435266e8db0abf6e0c5fac36f6c380b",
   "conditions": [
     {
       "conditionId": "admitted-input-is-provideable",

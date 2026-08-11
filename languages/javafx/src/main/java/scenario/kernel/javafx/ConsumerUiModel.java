@@ -98,12 +98,16 @@ public final class ConsumerUiModel {
     }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiFeedback(String feedbackId, String stateId, String label, String feedbackIntent, Accessibility accessibility) {
+  public record UiFeedback(String feedbackId, String stateId, String label, String feedbackIntent,
+      String presentationIntent, Accessibility accessibility) {
     public String accessibleName() { return accessibility == null ? "" : accessibility.name(); }
+    public String admittedPresentationIntent() { return presentationIntent == null ? "plain" : presentationIntent; }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiCollection(String collectionId, String stateId, String label, Accessibility accessibility, List<UiCollectionField> fields) {
+  public record UiCollection(String collectionId, String stateId, String label, String presentationIntent,
+      Accessibility accessibility, List<UiCollectionField> fields) {
     public String accessibleName() { return accessibility == null ? "" : accessibility.name(); }
+    public String admittedPresentationIntent() { return presentationIntent == null ? "tabular" : presentationIntent; }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiCollectionField(String fieldId, String label, String path) {}
@@ -115,7 +119,10 @@ public final class ConsumerUiModel {
   public record PresentationTokens(JsonNode colors, JsonNode spacing, JsonNode typography, JsonNode shape) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record PresentationIntent(JsonNode hierarchy, JsonNode actionEmphasis, JsonNode surfaces,
-      JsonNode stateDistinction, String focus, String media, JsonNode motion, String platformAdaptation) {}
+      JsonNode stateDistinction, String focus, String media, JsonNode motion, String platformAdaptation,
+      String experiencePattern) {
+    public String admittedExperiencePattern() { return experiencePattern == null ? "standard" : experiencePattern; }
+  }
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record AdaptationProfile(double compactMaximumWidth, double wideMinimumWidth,
       String contentWidth, String actionFlow, String collectionOverflow, String textScale,
@@ -123,10 +130,12 @@ public final class ConsumerUiModel {
     public String selectContext(double width) { return width <= compactMaximumWidth ? "compact" : width >= wideMinimumWidth ? "wide" : "standard"; }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiView(String viewId, String title, List<UiRegion> regions) {}
+  public record UiView(String viewId, String title, String sizeIntent, String layoutIntent, List<UiRegion> regions) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiRegion(String regionId, String title, String layoutIntent, String importance,
-      @JsonProperty("items") List<UiSemanticReference> elements) {}
+  public record UiRegion(String regionId, String title, String layoutIntent, String role, String importance,
+      @JsonProperty("items") List<UiSemanticReference> elements) {
+    public String admittedRole() { return role == null ? "primary-content" : role; }
+  }
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiSemanticReference(String semanticKind, String refId) {}
 }
