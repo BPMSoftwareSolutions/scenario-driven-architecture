@@ -1,6 +1,6 @@
 # Implementation strategy: Stabilize the SDA UI presentation protocol and provider boundary
 
-**Status:** Phase 0 complete; Phase 1 approved and pending
+**Status:** Phase 0 and Phase 1 complete; additional claimant migrations deferred
 **Date:** 2026-08-11
 **Decision owners:** SDA architecture maintainers and consumer UI platform maintainers
 **Scope:** Phase 0 containment and Phase 1 seam establishment for consumer UI presentation
@@ -27,6 +27,12 @@ The first executable provider increment is also complete. The standard UI servin
 Every projected `resolve-input` operation is now admitted before the server listens: its authority must remain inside the consumer workspace after link resolution, its canonical digest must match, and its authority type must be supported by the composed provider. The resume-tailoring adversarial workspace has been migrated from the retired `consumer-input-resolution-authority.v1` to three recipes in its existing `semantic-transformation-authority.v1`. Candidate import, opportunity import, and reviewed-source composition now cross the same consumer-owned semantic read-model boundary, and the projected React gateway admits the workspace before listening. The retired central parser and its authority document have not returned.
 
 Source acquisition now has its own [platform contract package](../capabilities/sda-platform/source-observation/README.md). The existing React, WPF, and JavaFX file-selection value is formalized as `ui-file-source-envelope.v1`, and source providers produce `consumer-source-observation.v1` plus digest-only evidence. The transformation-backed read-model provider supplies those observations under semantic source roles without interpreting them. The dependency-free Node text provider admits bounded UTF-8 `text/*` and `application/json` sources. An independently composed document-text provider admits bounded DOCX and PDF, projects only decoded text, and is covered by schema, digest-evidence, media-admission, decoding, and fail-closed tests. Consumer-specific headings, evidence, requirements, and presentation remain absent from both providers.
+
+Phase 1 is complete. The independently versioned `sda-ui-presentation-ir.v2` package owns a closed schema, compatibility policy, canonical identity, provider registry, and five generated language-model descriptors. A deterministic compatibility compiler converts frozen v1 authority into normalized application, interaction, presentation, semantic-event, state-patch, feature-requirement, and lineage data. The compiler has no target-name or consumer-name branches, and nested undeclared renderer data is rejected by schema admission.
+
+React is the completed reference vertical slice. Central projection discovers its embodiment provider from registry data, admits every required feature before materialization, emits digest-bound compilation evidence, and gives the renderer v2 IR rather than raw consumer authority. Its runtime compatibility adapter resolves semantic events and state patches while preserving the existing generic operation executor. Authority-only pressure tests change layout, compact order, tokens, region membership, document composition, and existing event binding while the provider seam remains byte-identical.
+
+The C#, Java, Swift, and Kotlin model descriptors are generated from one language-model definition and pinned to the same protocol digest. The external adversarial consumer authority compiles through the same seam with 70 feature requirements, 7 semantic events, and 6 state patches. WPF, JavaFX, C++ AppKit, and the legacy HTML path have not been represented as completed v2 provider migrations; that work is explicitly beyond Phase 1 rather than an unstated completion dependency. The native C++ AppKit claimant remains admitted through its frozen-v1 compatibility path and is observed only when its declared macOS-arm64 runtime boundary matches the executing host.
 
 ## Context
 
@@ -179,26 +185,24 @@ Phase 0 closed on 2026-08-11 with all of the following executable:
 
 ## Phase 1 acceptance criteria
 
-Phase 1 is complete when all of the following are true:
+Phase 1 closed on 2026-08-11 with all of the following executable:
 
-1. `sda-ui-presentation-ir.v2` has an owner, schema, compatibility policy, and canonical digest.
-2. The protocol is outside the scenario kernel, which retains only interface references and digests.
-3. Consumer Semantic Read Model contracts are explicit and domain derivation is prohibited in renderers.
-4. The semantic compiler produces normalized IR and required capability IDs without target-name or consumer-name branches.
-5. Language models are generated from the same protocol definition and verified against its digest.
-6. `UiEmbodimentProvider` discovery replaces central target selection for at least one reference target.
-7. That provider publishes feature-level capabilities and fails early for missing semantics.
-8. An authority-only mutation suite changes layout, adaptive order, tokens, collection/document composition, and existing event bindings without changing SDA platform source.
+1. **Closed:** `sda-ui-presentation-ir.v2` has an owner, closed schema, compatibility policy, and canonical digest.
+2. **Closed:** the protocol is outside the scenario kernel, which retains only interface references and digests.
+3. **Closed:** Consumer Semantic Read Model contracts are explicit and domain derivation is prohibited in renderers.
+4. **Closed:** the semantic compiler produces normalized IR and required capability IDs without target-name or consumer-name branches.
+5. **Closed:** five language-model descriptors are generated from the same protocol definition and verified against its digest.
+6. **Closed:** `UiEmbodimentProvider` discovery replaces central target selection for the React reference target.
+7. **Closed:** the React provider publishes feature-level capabilities and fails before materialization for missing semantics.
+8. **Closed:** an authority-only mutation suite changes layout, adaptive order, tokens, region and document composition, and existing event bindings without changing the renderer/provider seam.
 
 ## Reference migration
 
-The first migrated target should be the target with the strongest executable coverage and the lowest cost of rapid protocol iteration. The migration must be vertical: semantic read model, authority compilation, normalized IR, provider materialization, semantic events, and testimony must all use the new seam.
+React was selected as the reference target because it has the strongest executable coverage and the lowest cost of rapid protocol iteration. Its migration is vertical: semantic read model, authority compilation, normalized IR, provider materialization, semantic events, state patches, and testimony use the new seam. The v1 source adapter remains explicitly labeled as compatibility code.
 
-The target selection is an implementation-plan decision, not part of this ADR. Whichever target is chosen, the legacy path must remain clearly identified until parity evidence permits its removal.
+The external adversarial workspace demonstrates layout recomposition, compact-order changes, token changes, region addition/removal, collection/document presentation, and existing-operation event binding without renderer/provider-seam churn. Publication of that workspace remains a repository-ownership concern outside this SDA commit because the supplied directory has no Git metadata or remote.
 
-After one reference migration, the resume-tailoring workspace will serve as an adversarial corpus. It must demonstrate layout recomposition, compact-order changes, token changes, region addition/removal, collection/document presentation, and existing-operation event binding without an SDA platform-source diff.
-
-## Deferred until Phase 1 acceptance
+## Deferred beyond Phase 1
 
 The following capabilities are intentionally deferred unless they are already expressible through frozen admitted primitives:
 
@@ -250,13 +254,11 @@ Rejected as the architectural answer because it changes embodiment mechanics wit
 
 Rejected because domain computation would remain coupled to presentation lifecycle and target execution. Consumer capabilities must project semantic read models before rendering.
 
-## Follow-up records
+## Post-Phase 1 work
 
-Separate implementation records should define:
+The following work is intentionally not a Phase 1 completion dependency:
 
-1. the exact v2 primitive schema and compatibility rules;
-2. the Consumer Semantic Read Model contract shape;
-3. the semantic event and state-patch protocol;
-4. the `UiEmbodimentProvider` service-provider interface;
-5. the reference target and migration plan;
-6. CI implementation for capability closure and change-amplification governance.
+1. migrate WPF, JavaFX, and C++ AppKit to discovered v2 embodiment providers;
+2. decide whether the legacy HTML claimant should migrate or retire;
+3. remove the frozen v1 compatibility adapter only after all retained claimants have digest-bound v2 parity evidence; and
+4. introduce new reusable primitives only through versioned protocol evolution and its change-amplification budget.

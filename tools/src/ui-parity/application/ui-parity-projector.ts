@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AjvSchemaAdmission } from "../../adapters/contracts/ajv-schema-admission.cjs";
+import { NodeUiEmbodimentProviderRegistry } from "../../adapters/ui-parity/node-ui-embodiment-provider-registry.js";
 import { sha256 } from "../../primitives/sha256.js";
 import { evaluateMechanicalSterility } from "../../consumer-projection/proof/mechanical-sterility-evaluator.js";
 import type { ConsumerProjectionPlanFile } from "../../consumer-projection/model/consumer-projection-plan.js";
 import type { UiEmbodimentTarget, UiObjectModel } from "../model/ui-parity.js";
+import type { UiEmbodimentProvider, UiEmbodimentProviderDiscovery } from "../../ports/ui-parity/ui-embodiment-provider.js";
 import { canonicalDigest, loadUiParityWorkspace } from "../proof/canonical-ui-authority.js";
 import { admitUiClaimantImplementation, type UiClaimantImplementationAdmission } from "../proof/claimant-implementation-admission.js";
 import {
@@ -12,6 +14,7 @@ import {
   type UiEmbodimentFeatureCatalog,
   type UiFeatureAdmissionEvidence
 } from "../proof/ui-feature-admission.js";
+import { UiPresentationCompiler } from "./ui-presentation-compiler.js";
 
 interface UiProjectionFile {
   readonly relativePath: string;
@@ -50,16 +53,12 @@ function safe(value: unknown): string {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-function renderBrowserHtml(title: unknown, target: "react" | "html"): string {
-  const scripts = target === "react"
-    ? "  <script src=\"/__sda/react/react.production.min.js\"></script>\n  <script src=\"/__sda/react/react-dom.production.min.js\"></script>\n"
-    : "";
-  return `<!doctype html>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  <base href="/${target}/" />\n  <title>${safe(title)}</title>\n  <link rel="stylesheet" href="/__sda/browser/authority-backed-application.css" />\n</head>\n<body>\n  <main id="sda-root"></main>\n${scripts}  <script type="module" src="./application.generated.mjs"></script>\n</body>\n</html>\n`;
+function renderHtml(title: unknown): string {
+  return `<!doctype html>\n<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  <base href="/html/" />\n  <title>${safe(title)}</title>\n  <link rel="stylesheet" href="/__sda/browser/authority-backed-application.css" />\n</head>\n<body>\n  <main id="sda-root"></main>\n  <script type="module" src="./application.generated.mjs"></script>\n</body>\n</html>\n`;
 }
 
-function renderApplicationSeam(target: "react" | "html"): string {
-  const module = target === "react" ? "/__sda/react/authority-backed-application.mjs" : "/__sda/html/authority-backed-dom-application.mjs";
-  return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\nimport mountAuthorityApplication from "${module}";\nmountAuthorityApplication("sda-root", "./authority/ui-authority.${target}.json");\n`;
+function renderHtmlApplicationSeam(): string {
+  return `// GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.\nimport mountAuthorityApplication from "/__sda/html/authority-backed-dom-application.mjs";\nmountAuthorityApplication("sda-root", "./authority/ui-authority.html.json");\n`;
 }
 
 function renderJavaFxSeam(): string {
@@ -126,7 +125,11 @@ export interface UiProjectionOptions {
 }
 
 export class UiParityProjector {
-  constructor(private readonly repositoryRoot: string) {}
+  private readonly providerDiscovery: UiEmbodimentProviderDiscovery;
+
+  constructor(private readonly repositoryRoot: string, providerDiscovery?: UiEmbodimentProviderDiscovery) {
+    this.providerDiscovery = providerDiscovery ?? new NodeUiEmbodimentProviderRegistry(repositoryRoot);
+  }
 
   project(workspaceRoot: string, options: UiProjectionOptions = {}): UiProjectionEvidence {
     const documents = loadUiParityWorkspace(workspaceRoot);
@@ -135,6 +138,8 @@ export class UiParityProjector {
     if (!authorityAdmission.valid) throw new Error(`UNCONSUMED_UI_AUTHORITY_FIELD: ${JSON.stringify(authorityAdmission.errors)}`);
     const catalogRef = "kernel/semantic-authority/consumer/sda-ui-embodiment-capabilities.semantic-authority.json";
     const featureCatalogRef = "capabilities/sda-platform/ui-embodiment/feature-capabilities.json";
+    const protocolIdentityRef = "capabilities/sda-platform/ui-presentation-protocol/protocol.identity.json";
+    const providerRegistryRef = "capabilities/sda-platform/ui-presentation-protocol/provider-registry.json";
     const objectModelRef = "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json";
     const objectModel = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, objectModelRef), "utf8")) as UiObjectModel;
     const catalog = JSON.parse(fs.readFileSync(path.join(this.repositoryRoot, catalogRef), "utf8")) as { readonly capabilities: readonly UiEmbodimentCapability[] };
@@ -149,6 +154,12 @@ export class UiParityProjector {
       if (!capability) throw new Error(`UNKNOWN_SDA_UI_EMBODIMENT_TARGET: '${target}'.`);
       return capability;
     });
+    const compilation = new UiPresentationCompiler(this.repositoryRoot).compile(documents.authority);
+    const discoveredProviders = new Map<UiEmbodimentTarget, UiEmbodimentProvider>();
+    for (const capability of capabilities) {
+      const provider = this.providerDiscovery.discover(capability.embodimentTarget, capability.capabilityId);
+      if (provider) discoveredProviders.set(capability.embodimentTarget, provider);
+    }
     const admitted = capabilities.filter((capability) => capability.status === "ADMITTED");
     const declared = capabilities.filter((capability) => capability.status === "DECLARED");
     if (admitted.length < 2) throw new Error("Cross-apply UI projection requires at least two admitted embodiment capabilities.");
@@ -203,6 +214,9 @@ export class UiParityProjector {
       declaredTargets: declared.map((capability) => capability.embodimentTarget),
       claimants: capabilities.map((capability) => ({ capabilityId: capability.capabilityId,
         target: capability.embodimentTarget, status: capability.status, implementationDisposition: capability.implementationDisposition,
+        embodimentProviderId: discoveredProviders.get(capability.embodimentTarget)?.providerId ?? null,
+        presentationProtocolType: compilation.ir.presentationIrType,
+        presentationIrDigest: compilation.evidence.presentationIrDigest,
         featureAdmission: featureAdmissions.get(capability.embodimentTarget),
         staticImplementation: staticAdmissions.get(capability.embodimentTarget) ?? null,
         toolchainRequirements: capability.toolchainRequirements ?? [] }))
@@ -212,7 +226,9 @@ export class UiParityProjector {
       projected("ui-parity/vectors.json", vectorContent, [documents.vectorRef]),
       projected("ui-parity/experience-coverage.json", coverageContent, [documents.coverageRef]),
       projected("ui-parity/object-model.json", objectModelContent, [objectModelRef]),
-      projected("ui-parity/targets.json", `${JSON.stringify(registry, null, 2)}\n`, [catalogRef, featureCatalogRef, documents.authorityRef, documents.vectorRef])
+      projected("ui-parity/presentation-ir.json", `${JSON.stringify(compilation.ir, null, 2)}\n`, [documents.authorityRef, protocolIdentityRef]),
+      projected("ui-parity/presentation-compilation-evidence.json", `${JSON.stringify(compilation.evidence, null, 2)}\n`, [documents.authorityRef, protocolIdentityRef]),
+      projected("ui-parity/targets.json", `${JSON.stringify(registry, null, 2)}\n`, [catalogRef, featureCatalogRef, providerRegistryRef, documents.authorityRef, documents.vectorRef])
     ];
 
     const appendTarget = (target: UiEmbodimentTarget, capability: UiEmbodimentCapability, targetFiles: UiProjectionFile[]): void => {
@@ -225,25 +241,55 @@ export class UiParityProjector {
         projectionManifestType: "consumer-ui-embodiment-projection-manifest.v1", generator: "scenario-driven-architecture/tools/src/ui-parity",
         target, claimantStatus: capability.status, implementationDisposition: capability.implementationDisposition,
         uiEmbodimentCapability: capability.capabilityId, authorityDigest: documents.identity.authorityDigest,
+        embodimentProviderId: discoveredProviders.get(target)?.providerId ?? null,
+        presentationProtocolType: compilation.ir.presentationIrType,
+        presentationProtocolSchemaDigest: compilation.evidence.protocolSchemaDigest,
+        presentationIrDigest: compilation.evidence.presentationIrDigest,
         featureCatalogDigest: canonicalDigest(featureCatalog), featureAdmission: featureAdmissions.get(target),
         objectModelDigest: canonicalDigest(objectModel), vectorCorpusDigest: canonicalDigest(documents.vectors),
         executableOrigin: "PROJECTED_ONLY", nativeTestimonyDisposition: capability.status === "ADMITTED" ? "REQUIRED" : "NOT_ADMITTED",
         files: targetFiles.map((file) => ({ path: file.relativePath, digest: file.digest, sourcePointers: file.sourcePointers }))
       };
       targetFiles.push(projected(`${target}/projection-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`,
-        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef, featureCatalogRef, capability.staticConformanceRef]));
+        [documents.authorityRef, documents.vectorRef, documents.coverageRef, objectModelRef, catalogRef, featureCatalogRef,
+          protocolIdentityRef, providerRegistryRef, capability.staticConformanceRef]));
       files.push(...targetFiles);
     };
 
-    for (const target of admitted.map((capability) => capability.embodimentTarget).filter((value): value is "react" | "html" => value === "react" || value === "html")) {
+    for (const capability of capabilities.filter((candidate) => discoveredProviders.has(candidate.embodimentTarget))) {
+      const provider = discoveredProviders.get(capability.embodimentTarget)!;
+      const drafts = provider.materialize({
+        target: capability.embodimentTarget,
+        capabilityId: capability.capabilityId,
+        authority: documents.authority,
+        authorityRef: documents.authorityRef,
+        authorityContent,
+        identity: documents.identity,
+        identityContent,
+        vectorRef: documents.vectorRef,
+        vectorContent,
+        coverageRef: documents.coverageRef,
+        coverageContent,
+        objectModelRef,
+        objectModel,
+        objectModelContent,
+        compilation
+      });
+      appendTarget(capability.embodimentTarget, capability, drafts.map((draft) => projected(
+        draft.relativePath, draft.content, draft.sourcePointers
+      )));
+    }
+
+    for (const target of admitted.map((capability) => capability.embodimentTarget)
+      .filter((value): value is "html" => value === "html" && !discoveredProviders.has(value))) {
       const targetFiles = [
         projected(`${target}/authority/ui-authority.${target}.json`, authorityContent, [documents.authorityRef]),
         projected(`${target}/authority/ui-authority.identity.json`, identityContent, [documents.authorityRef]),
         projected(`${target}/authority/ui-vectors.${target}.json`, vectorContent, [documents.vectorRef]),
         projected(`${target}/authority/ui-experience-coverage.${target}.json`, coverageContent, [documents.coverageRef]),
         projected(`${target}/authority/ui-object-model.${target}.json`, objectModelContent, [objectModelRef]),
-        projected(`${target}/index.generated.html`, renderBrowserHtml(documents.authority.title, target), [documents.authorityRef]),
-        projected(`${target}/application.generated.mjs`, renderApplicationSeam(target), [documents.authorityRef])
+        projected(`${target}/index.generated.html`, renderHtml(documents.authority.title), [documents.authorityRef]),
+        projected(`${target}/application.generated.mjs`, renderHtmlApplicationSeam(), [documents.authorityRef])
       ];
       appendTarget(target, admitted.find((capability) => capability.embodimentTarget === target)!, targetFiles);
     }

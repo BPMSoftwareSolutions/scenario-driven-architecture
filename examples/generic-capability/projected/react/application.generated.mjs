@@ -1,3 +1,3 @@
 // GENERATED PURE UI PROJECTION SEAM. Do not hand-edit.
-import mountAuthorityApplication from "/__sda/react/authority-backed-application.mjs";
-mountAuthorityApplication("sda-root", "./authority/ui-authority.react.json");
+import mountPresentationApplication from "/__sda/react/authority-backed-application.mjs";
+mountPresentationApplication("sda-root", "./authority/ui-presentation-ir.react.json");

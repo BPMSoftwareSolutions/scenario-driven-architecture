@@ -1,7 +1,7 @@
 {
   "targetRegistryType": "consumer-ui-claimant-registry.v1",
-  "authorityDigest": "sha256:c9f1ab722fba1398b320490e9d6cf2da4a15bfc12d4f9c7c17354d0617959aae",
-  "vectorCorpusDigest": "sha256:f5844b90296d166da83332eee86c71f0e7e87362f7b1aca97e0cc80dba8a6492",
+  "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6",
+  "vectorCorpusDigest": "sha256:ea23f302a56412317d39e505bf4aa0929435266e8db0abf6e0c5fac36f6c380b",
   "admittedTargets": [
     "wpf",
     "react",
@@ -18,6 +18,654 @@
       "target": "wpf",
       "status": "ADMITTED",
       "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "embodimentProviderId": null,
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-wpf-ui.v1",
+        "embodimentTarget": "wpf",
+        "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/csharp/src/ScenarioKernel.Wpf.Conformance/Program.cs",
+              "languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/AuthorityBackedViewModelTests.cs"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": null,
       "toolchainRequirements": []
     },
@@ -26,6 +674,654 @@
       "target": "react",
       "status": "ADMITTED",
       "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "embodimentProviderId": "sda-react-ir-embodiment-provider.v1",
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-react-ui.v1",
+        "embodimentTarget": "react",
+        "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/react/conformance/browser-vector-driver.mjs",
+              "languages/react/runtime/authority-backed-application.mjs"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": null,
       "toolchainRequirements": []
     },
@@ -34,6 +1330,654 @@
       "target": "html",
       "status": "ADMITTED",
       "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "embodimentProviderId": null,
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-html-ui.v1",
+        "embodimentTarget": "html",
+        "featureProfileId": "consumer-ui-v1-browser-reference.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/html/conformance/browser-vector-driver.mjs",
+              "languages/html/runtime/authority-backed-dom-application.mjs"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": null,
       "toolchainRequirements": [
         "standards-compliant-browser"
@@ -44,6 +1988,654 @@
       "target": "javafx",
       "status": "ADMITTED",
       "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+      "embodimentProviderId": null,
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-javafx-ui.v1",
+        "embodimentTarget": "javafx",
+        "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/javafx/src/test/java/scenario/kernel/javafx/NativeJavaFxProofTest.java",
+              "languages/javafx/src/main/java/scenario/kernel/javafx/AuthorityBackedJavaFxApplication.java"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": null,
       "toolchainRequirements": [
         "jdk-21-or-newer",
@@ -56,6 +2648,651 @@
       "target": "swiftui",
       "status": "DECLARED",
       "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "embodimentProviderId": null,
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-swiftui-ui.v1",
+        "embodimentTarget": "swiftui",
+        "featureProfileId": "consumer-ui-v1-reference.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-scroll-and-stack-adaptation.v1",
+            "evidenceRefs": [
+              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-swiftui-presentation.v1",
+            "evidenceRefs": [
+              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-swiftui-token-subset.v1",
+            "evidenceRefs": [
+              "languages/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/swiftui/NativeProofUITests/NativeSwiftUiProofTests.swift",
+              "languages/swiftui/conformance/semantic-implementation.json"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": {
         "target": "swiftui",
         "claimedConceptCount": 42,
@@ -75,6 +3312,651 @@
       "target": "android-compose",
       "status": "DECLARED",
       "implementationDisposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+      "embodimentProviderId": null,
+      "presentationProtocolType": "sda-ui-presentation-ir.v2",
+      "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+      "featureAdmission": {
+        "evidenceType": "sda-ui-feature-admission-evidence.v1",
+        "authorityType": "consumer-ui-authority.v1",
+        "capabilityId": "sda-android-compose-ui.v1",
+        "embodimentTarget": "android-compose",
+        "featureProfileId": "consumer-ui-v1-reference.v1",
+        "requiredFeatureCount": 42,
+        "resolutions": [
+          {
+            "featureId": "ui.accessibility-live-assertive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.accessibility-name.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/inputs/*/accessibility/name"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-destructive.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-primary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action-secondary.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.action.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/accessibility/name",
+              "/interactionAuthority/actions/*/actionId",
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value",
+              "/interactionAuthority/actions/*/importance",
+              "/interactionAuthority/actions/*/label",
+              "/interactionAuthority/actions/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.adaptation.v1",
+            "authorityPaths": [
+              "/presentationProfile/adaptation/actionFlow",
+              "/presentationProfile/adaptation/collectionOverflow",
+              "/presentationProfile/adaptation/compactMaximumWidth",
+              "/presentationProfile/adaptation/contentWidth",
+              "/presentationProfile/adaptation/textScale",
+              "/presentationProfile/adaptation/wideMinimumWidth"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-scroll-and-flow-adaptation.v1",
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+            ]
+          },
+          {
+            "featureId": "ui.application.v1",
+            "authorityPaths": [
+              "/applicationId",
+              "/title",
+              "/uiAuthorityType"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.availability-equals.v1",
+            "authorityPaths": [
+              "/interactionAuthority/actions/*/availability/operator",
+              "/interactionAuthority/actions/*/availability/stateId",
+              "/interactionAuthority/actions/*/availability/value"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.density-comfortable.v1",
+            "authorityPaths": [
+              "/presentationProfile/density"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.experience.v1",
+            "authorityPaths": [
+              "/experienceAuthority/actor",
+              "/experienceAuthority/conditions/*/conditionId",
+              "/experienceAuthority/conditions/*/statement",
+              "/experienceAuthority/experienceId",
+              "/experienceAuthority/promise"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "experience-promise-and-evidence.v1",
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-presentation-plain.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.feedback-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/feedback/*/accessibility/live",
+              "/interactionAuthority/feedback/*/accessibility/name",
+              "/interactionAuthority/feedback/*/feedbackId",
+              "/interactionAuthority/feedback/*/feedbackIntent",
+              "/interactionAuthority/feedback/*/label",
+              "/interactionAuthority/feedback/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.information-supporting.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/importance"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.information.v1",
+            "authorityPaths": [
+              "/interactionAuthority/information/*/accessibility/name",
+              "/interactionAuthority/information/*/content",
+              "/interactionAuthority/information/*/importance",
+              "/interactionAuthority/information/*/informationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.input-structured-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/inputs/*/accessibility/name",
+              "/interactionAuthority/inputs/*/inputId",
+              "/interactionAuthority/inputs/*/inputIntent",
+              "/interactionAuthority/inputs/*/label",
+              "/interactionAuthority/inputs/*/stateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-cancel.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-capability.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/inputStateId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-execute-query.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/queryId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.operation-load-fixture.v1",
+            "authorityPaths": [
+              "/interactionAuthority/operations/*/fixtureId",
+              "/interactionAuthority/operations/*/kind",
+              "/interactionAuthority/operations/*/operationId",
+              "/interactionAuthority/operations/*/targetStateId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-intent.v1",
+            "authorityPaths": [
+              "/presentationProfile/intent/actionEmphasis/destructive",
+              "/presentationProfile/intent/actionEmphasis/primary",
+              "/presentationProfile/intent/actionEmphasis/secondary",
+              "/presentationProfile/intent/focus",
+              "/presentationProfile/intent/hierarchy/itemLabel",
+              "/presentationProfile/intent/hierarchy/pageTitle",
+              "/presentationProfile/intent/hierarchy/regionTitle",
+              "/presentationProfile/intent/media",
+              "/presentationProfile/intent/motion/reducedMotionBehavior",
+              "/presentationProfile/intent/motion/stateChange",
+              "/presentationProfile/intent/platformAdaptation",
+              "/presentationProfile/intent/stateDistinction/disabled",
+              "/presentationProfile/intent/stateDistinction/error",
+              "/presentationProfile/intent/stateDistinction/status",
+              "/presentationProfile/intent/surfaces/collection",
+              "/presentationProfile/intent/surfaces/control",
+              "/presentationProfile/intent/surfaces/document",
+              "/presentationProfile/intent/surfaces/error",
+              "/presentationProfile/intent/surfaces/page",
+              "/presentationProfile/intent/surfaces/region",
+              "/presentationProfile/intent/surfaces/result",
+              "/presentationProfile/intent/surfaces/status"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-compose-presentation.v1",
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-profile.v1",
+            "authorityPaths": [
+              "/presentationProfile/profileId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-tokens.v1",
+            "authorityPaths": [
+              "/presentationProfile/tokens/colors/border",
+              "/presentationProfile/tokens/colors/contentSurface",
+              "/presentationProfile/tokens/colors/destructiveAction",
+              "/presentationProfile/tokens/colors/destructiveActionContent",
+              "/presentationProfile/tokens/colors/errorAccent",
+              "/presentationProfile/tokens/colors/errorSurface",
+              "/presentationProfile/tokens/colors/focus",
+              "/presentationProfile/tokens/colors/pageSurface",
+              "/presentationProfile/tokens/colors/primaryAction",
+              "/presentationProfile/tokens/colors/primaryActionContent",
+              "/presentationProfile/tokens/colors/secondaryAction",
+              "/presentationProfile/tokens/colors/secondaryActionContent",
+              "/presentationProfile/tokens/colors/statusAccent",
+              "/presentationProfile/tokens/colors/statusSurface",
+              "/presentationProfile/tokens/colors/supportingSurface",
+              "/presentationProfile/tokens/colors/textPrimary",
+              "/presentationProfile/tokens/colors/textSupporting",
+              "/presentationProfile/tokens/elevation/panel",
+              "/presentationProfile/tokens/shape/controlRadius",
+              "/presentationProfile/tokens/shape/panelRadius",
+              "/presentationProfile/tokens/spacing/lg",
+              "/presentationProfile/tokens/spacing/md",
+              "/presentationProfile/tokens/spacing/sm",
+              "/presentationProfile/tokens/spacing/xl",
+              "/presentationProfile/tokens/spacing/xs",
+              "/presentationProfile/tokens/typography/body/size",
+              "/presentationProfile/tokens/typography/body/weight",
+              "/presentationProfile/tokens/typography/display/size",
+              "/presentationProfile/tokens/typography/display/weight",
+              "/presentationProfile/tokens/typography/label/size",
+              "/presentationProfile/tokens/typography/label/weight",
+              "/presentationProfile/tokens/typography/section/size",
+              "/presentationProfile/tokens/typography/section/weight",
+              "/presentationProfile/tokens/typography/supporting/size",
+              "/presentationProfile/tokens/typography/supporting/weight"
+            ],
+            "disposition": "ADAPTED",
+            "adaptationId": "native-compose-token-subset.v1",
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
+            ]
+          },
+          {
+            "featureId": "ui.presentation-view-standard.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title",
+              "/presentationProfile/views/*/sizeIntent",
+              "/presentationProfile/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.region-layout-group.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/regions/*/items/*/refId",
+              "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+              "/presentationProfile/views/*/regions/*/layoutIntent",
+              "/presentationProfile/views/*/regions/*/regionId",
+              "/presentationProfile/views/*/regions/*/title"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-binding.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/initialValue",
+              "/interactionAuthority/stateBindings/*/source",
+              "/interactionAuthority/stateBindings/*/stateId",
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-busy.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-error.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-execution-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-query-result.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-source-user-input.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/source"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-boolean.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-status.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-structured.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.state-value-text.v1",
+            "authorityPaths": [
+              "/interactionAuthority/stateBindings/*/valueIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.validation-json.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.validation-required.v1",
+            "authorityPaths": [
+              "/interactionAuthority/validation/*/message",
+              "/interactionAuthority/validation/*/rule",
+              "/interactionAuthority/validation/*/stateId",
+              "/interactionAuthority/validation/*/validationId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.view-layout-stack.v1",
+            "authorityPaths": [
+              "/presentationProfile/views/*/layoutIntent"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          },
+          {
+            "featureId": "ui.view-topology.v1",
+            "authorityPaths": [
+              "/interactionAuthority/startViewId",
+              "/interactionAuthority/views/*/members/*/refId",
+              "/interactionAuthority/views/*/members/*/semanticKind",
+              "/interactionAuthority/views/*/title",
+              "/interactionAuthority/views/*/viewId"
+            ],
+            "disposition": "SUPPORTED",
+            "adaptationId": null,
+            "evidenceRefs": [
+              "languages/android-compose/runtime/src/androidTest/kotlin/dev/scenariodriven/compose/NativeComposeProofTest.kt",
+              "languages/android-compose/conformance/semantic-implementation.json"
+            ]
+          }
+        ],
+        "disposition": "SUPPORTED"
+      },
       "staticImplementation": {
         "target": "android-compose",
         "claimedConceptCount": 42,

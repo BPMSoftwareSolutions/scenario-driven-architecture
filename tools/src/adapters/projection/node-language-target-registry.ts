@@ -15,6 +15,11 @@ function digest(content: string | Buffer): string {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
 }
 
+export function repositoryTextDigest(content: string | Buffer): string {
+  const text = typeof content === "string" ? content : content.toString("utf8");
+  return digest(text.replace(/\r\n?/g, "\n"));
+}
+
 function assertRelative(reference: string, label: string): void {
   if (path.isAbsolute(reference) || reference.split(/[\\/]/).includes("..")) {
     throw new Error(`${label} must be a contained repository-relative path.`);
@@ -85,7 +90,7 @@ export class NodeLanguageTargetRegistry {
     if (!provider) throw new Error(`Target '${target}' has no admitted '${role}' provider.`);
     const implementationPath = this.repositoryPath(provider.implementationRef);
     if (!fs.existsSync(implementationPath)) throw new Error(`Provider '${provider.providerId}' implementation is missing at '${provider.implementationRef}'.`);
-    const observed = digest(fs.readFileSync(implementationPath));
+    const observed = repositoryTextDigest(fs.readFileSync(implementationPath));
     if (observed !== provider.implementationDigest) {
       throw new Error(`Provider '${provider.providerId}' digest mismatch: declared ${provider.implementationDigest}, observed ${observed}.`);
     }

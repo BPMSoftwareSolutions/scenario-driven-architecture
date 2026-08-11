@@ -367,10 +367,18 @@ test("a committed file value overrides stale render state during automatic input
   let model = { inputs: { "selected-document-state": "" }, busy: false, status: "Ready", error: "", validation: {} };
   const updateModel = (update) => { model = update(model); };
   const state = { inputs: model.inputs };
-  const executor = createUiOperationExecutor({ interaction: { validation: [] }, state, updateModel, activeRequest: { current: null } });
+  const interaction = {
+    validation: [],
+    applyStatePatch(operationId, inputs, sources) {
+      assert.equal(operationId, "resolve-source");
+      return { ...inputs, "import-review-state": JSON.stringify(sources["semantic-output-role"]["review-model"], null, 2) };
+    }
+  };
+  const executor = createUiOperationExecutor({ interaction, state, updateModel, activeRequest: { current: null } });
   const committedDocument = JSON.stringify({ fileName: "catalog.txt", mediaType: "application/test", contentBase64: "AQ==" });
 
   await executor.execute({
+    operationId: "resolve-source",
     kind: "resolve-input",
     arguments: {
       authorityRef: "input-resolution.authority.json",
@@ -407,9 +415,17 @@ test("capability outcome bindings replace an imported document in the same previ
   };
   const updateModel = (update) => { model = update(model); };
   const state = { inputs: model.inputs };
-  const executor = createUiOperationExecutor({ interaction: { validation: [] }, state, updateModel, activeRequest: { current: null } });
+  const interaction = {
+    validation: [],
+    applyStatePatch(operationId, inputs, sources) {
+      assert.equal(operationId, "execute-capability");
+      return { ...inputs, "document-preview-state": JSON.stringify(sources["outcome-path"].resultModel.document, null, 2) };
+    }
+  };
+  const executor = createUiOperationExecutor({ interaction, state, updateModel, activeRequest: { current: null } });
 
   await executor.execute({
+    operationId: "execute-capability",
     kind: "execute-capability",
     arguments: {
       inputStateId: "canonical-input",

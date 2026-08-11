@@ -1,17 +1,20 @@
 <Project>
+  <PropertyGroup>
+    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a</SdaConsumerProjectionBuildRoot>
+  </PropertyGroup>
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerSdk.generated'))">
-    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\sdk\</BaseOutputPath>
-    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\sdk\</BaseIntermediateOutputPath>
-    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\sdk\</MSBuildProjectExtensionsPath>
+    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\sdk\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\obj\sdk\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\obj\sdk\</MSBuildProjectExtensionsPath>
   </PropertyGroup>
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerCli.generated'))">
-    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\cli\</BaseOutputPath>
-    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\cli\</BaseIntermediateOutputPath>
-    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\cli\</MSBuildProjectExtensionsPath>
+    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\cli\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\obj\cli\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\obj\cli\</MSBuildProjectExtensionsPath>
   </PropertyGroup>
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerWpf.generated'))">
-    <BaseOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\bin\wpf\</BaseOutputPath>
-    <BaseIntermediateOutputPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\wpf\</BaseIntermediateOutputPath>
-    <MSBuildProjectExtensionsPath>..\..\..\..\artifacts\consumer-projection\csharp-build\capability-a\obj\wpf\</MSBuildProjectExtensionsPath>
+    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\wpf\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\obj\wpf\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\obj\wpf\</MSBuildProjectExtensionsPath>
   </PropertyGroup>
 </Project>

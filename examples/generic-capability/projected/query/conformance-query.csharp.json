@@ -181,7 +181,7 @@
           ],
           "configuration": {
             "authorityRef": "ui.authority.json",
-            "authorityDigest": "sha256:8ab1f114c4ee6529a6f09a9f9da96a2a5457e611f5c825829ff9ae01d177983e",
+            "authorityDigest": "sha256:7f5bf606a0b21bac181734138f9aa28de716a20d69f5162b39c3ee88c53fa185",
             "authority": {
               "uiAuthorityType": "consumer-ui-authority.v1",
               "applicationId": "generic-consumer-ui",
@@ -520,6 +520,7 @@
                     "status": "status",
                     "error": "error",
                     "result": "supporting",
+                    "document": "document-canvas",
                     "collection": "collection"
                   },
                   "actionEmphasis": {

@@ -13,9 +13,13 @@ test("C# projects and executes unchanged generic consumer authority", { timeout:
   if (availability.error || availability.status !== 0) return t.skip("required dotnet toolchain is not available");
   const projection = await projectConsumerCapability(WORKSPACE_ROOT, { repositoryRoot: REPO_ROOT, projectionTargets: ["node", "csharp"] });
   const project = path.join(WORKSPACE_ROOT, "projected", "csharp", "ProjectedConsumerCli.generated.csproj");
+  const isolatedBuildRoot = path.join(WORKSPACE_ROOT, "csharp-projection-build");
   assert.equal(projection.mechanicResolutions.csharp.disposition, "RESOLVED");
   assert.ok(fs.existsSync(project));
-  const execution = spawnSync("dotnet", ["run", "--project", project, "--", "--test"], { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 });
+  const execution = spawnSync("dotnet", [
+    "run", "--project", project, "--disable-build-servers",
+    `-p:SdaConsumerProjectionBuildRoot=${isolatedBuildRoot}`, "--", "--test"
+  ], { cwd: REPO_ROOT, encoding: "utf8", timeout: 120000 });
   spawnSync("dotnet", ["build-server", "shutdown"], { cwd: REPO_ROOT, encoding: "utf8", timeout: 30000 });
   assert.equal(execution.status, 0, execution.stderr || execution.stdout);
   const proof = JSON.parse(execution.stdout.trim().split(/\r?\n/).at(-1));

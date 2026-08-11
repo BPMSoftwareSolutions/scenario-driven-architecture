@@ -30,7 +30,8 @@ export interface UiChangeAmplificationEvidence {
 const targetPrefixes: Readonly<Record<string, readonly string[]>> = {
   wpf: ["languages/csharp/src/ScenarioKernel.Wpf", "languages/csharp/tests/ScenarioKernel.Wpf"],
   react: ["languages/react/"], html: ["languages/html/"], javafx: ["languages/javafx/"],
-  swiftui: ["languages/swiftui/"], "android-compose": ["languages/android-compose/"]
+  swiftui: ["languages/swiftui/"], "android-compose": ["languages/android-compose/"],
+  "cpp-appkit": ["languages/cpp/ui/", "languages/cpp/conformance/ui_parity_test.cpp", "languages/cpp/projection/target-toolchain-profile.json"]
 };
 
 function under(path: string, prefixes: readonly string[]): boolean {

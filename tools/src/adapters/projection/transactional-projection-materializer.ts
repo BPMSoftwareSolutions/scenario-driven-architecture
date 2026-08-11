@@ -37,6 +37,10 @@ function renameWithRetry(source: string, destination: string): void {
   }
 }
 
+function removeDirectoryWithRetry(directory: string): void {
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
 export class TransactionalProjectionMaterializer {
   constructor(private readonly repositoryRoot: string) {}
 
@@ -100,7 +104,7 @@ export class TransactionalProjectionMaterializer {
     try {
       populate(stagingDirectory);
     } catch (error) {
-      fs.rmSync(stagingDirectory, { recursive: true, force: true });
+      removeDirectoryWithRetry(stagingDirectory);
       throw error;
     }
     let activated = false;
@@ -121,14 +125,14 @@ export class TransactionalProjectionMaterializer {
       },
       commit(): void {
         if (!activated || completed) throw new Error("Only an active projection transaction can commit.");
-        if (fs.existsSync(backupDirectory)) fs.rmSync(backupDirectory, { recursive: true, force: true });
+        if (fs.existsSync(backupDirectory)) removeDirectoryWithRetry(backupDirectory);
         completed = true;
       },
       rollback(): void {
         if (completed) return;
-        if (activated && fs.existsSync(resolvedDestination)) fs.rmSync(resolvedDestination, { recursive: true, force: true });
+        if (activated && fs.existsSync(resolvedDestination)) removeDirectoryWithRetry(resolvedDestination);
         if (fs.existsSync(backupDirectory)) renameWithRetry(backupDirectory, resolvedDestination);
-        if (fs.existsSync(stagingDirectory)) fs.rmSync(stagingDirectory, { recursive: true, force: true });
+        if (fs.existsSync(stagingDirectory)) removeDirectoryWithRetry(stagingDirectory);
         completed = true;
       }
     };

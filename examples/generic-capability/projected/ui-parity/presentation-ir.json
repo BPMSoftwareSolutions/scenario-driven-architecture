@@ -1,0 +1,511 @@
+{
+  "presentationIrType": "sda-ui-presentation-ir.v2",
+  "protocol": {
+    "schemaDigest": "sha256:9d4dbc6a5b355754bc96cf27ed9112b31cc93f61d41646f8aeba30ef984618b0",
+    "compatibilityPolicyDigest": "sha256:31b2c5574da616dc469e2b865bc51726e7f15144b77d2b11fd15f41fbd826011"
+  },
+  "source": {
+    "authorityType": "consumer-ui-authority.v1",
+    "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6",
+    "adapterId": "consumer-ui-v1-to-presentation-ir-v2.v1"
+  },
+  "application": {
+    "applicationId": "generic-consumer-ui",
+    "title": "Generic Projected Consumer",
+    "experience": {
+      "experienceId": "generic-capability-is-operable",
+      "actor": "operator",
+      "promise": "the operator can provide admitted input, execute the capability, inspect its outcome, and query the terminal value",
+      "conditions": [
+        {
+          "conditionId": "admitted-input-is-provideable",
+          "assertion": "canonical input can be supplied without consumer code"
+        },
+        {
+          "conditionId": "capability-outcome-is-observable",
+          "assertion": "capability completion and its outcome are observable"
+        },
+        {
+          "conditionId": "terminal-value-is-queryable",
+          "assertion": "the terminal outcome value can be queried"
+        }
+      ]
+    },
+    "interaction": {
+      "startViewId": "generic-main",
+      "stateBindings": [
+        {
+          "stateId": "canonical-input",
+          "valueIntent": "structured",
+          "source": "user-input",
+          "path": "",
+          "initialValue": ""
+        },
+        {
+          "stateId": "execution-busy",
+          "valueIntent": "boolean",
+          "source": "execution-busy",
+          "path": "",
+          "initialValue": false
+        },
+        {
+          "stateId": "execution-status",
+          "valueIntent": "status",
+          "source": "execution-status",
+          "path": "",
+          "initialValue": ""
+        },
+        {
+          "stateId": "execution-result",
+          "valueIntent": "structured",
+          "source": "execution-result",
+          "path": "",
+          "initialValue": ""
+        },
+        {
+          "stateId": "query-result",
+          "valueIntent": "structured",
+          "source": "query-result",
+          "path": "",
+          "initialValue": ""
+        },
+        {
+          "stateId": "execution-error",
+          "valueIntent": "text",
+          "source": "execution-error",
+          "path": "",
+          "initialValue": ""
+        }
+      ],
+      "information": [
+        {
+          "informationId": "capability-description",
+          "content": "This application is projected entirely from canonical experience, interaction, and presentation authority.",
+          "importance": "supporting",
+          "accessibility": {
+            "name": "Capability description",
+            "live": "off"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "inputId": "canonical-input-entry",
+          "label": "Canonical input",
+          "inputIntent": "structured-text",
+          "stateId": "canonical-input",
+          "commitEventId": "",
+          "acceptedFileTypes": [],
+          "placeholder": "",
+          "accessibility": {
+            "name": "Canonical capability input",
+            "live": "off"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "actionId": "load-generic-fixture",
+          "label": "Load canonical fixture",
+          "eventId": "event.action.load-generic-fixture",
+          "importance": "secondary",
+          "availability": {
+            "stateId": "execution-busy",
+            "operator": "equals",
+            "value": false
+          },
+          "accessibility": {
+            "name": "Load canonical fixture",
+            "live": "off"
+          }
+        },
+        {
+          "actionId": "execute-generic-capability",
+          "label": "Execute capability",
+          "eventId": "event.action.execute-generic-capability",
+          "importance": "primary",
+          "availability": {
+            "stateId": "execution-busy",
+            "operator": "equals",
+            "value": false
+          },
+          "accessibility": {
+            "name": "Execute capability",
+            "live": "off"
+          }
+        },
+        {
+          "actionId": "query-terminal-outcome",
+          "label": "Query terminal outcome",
+          "eventId": "event.action.query-terminal-outcome",
+          "importance": "secondary",
+          "availability": {
+            "stateId": "execution-busy",
+            "operator": "equals",
+            "value": false
+          },
+          "accessibility": {
+            "name": "Query terminal outcome",
+            "live": "off"
+          }
+        },
+        {
+          "actionId": "cancel-execution",
+          "label": "Cancel execution",
+          "eventId": "event.action.cancel-execution",
+          "importance": "destructive",
+          "availability": {
+            "stateId": "execution-busy",
+            "operator": "equals",
+            "value": true
+          },
+          "accessibility": {
+            "name": "Cancel execution",
+            "live": "off"
+          }
+        }
+      ],
+      "collections": [],
+      "feedback": [
+        {
+          "feedbackId": "execution-status-feedback",
+          "label": "Execution status",
+          "feedbackIntent": "status",
+          "presentationIntent": "plain",
+          "stateId": "execution-status",
+          "accessibility": {
+            "name": "Execution status",
+            "live": "assertive"
+          }
+        },
+        {
+          "feedbackId": "execution-result-feedback",
+          "label": "Execution result",
+          "feedbackIntent": "result",
+          "presentationIntent": "plain",
+          "stateId": "execution-result",
+          "accessibility": {
+            "name": "Execution result",
+            "live": "off"
+          }
+        },
+        {
+          "feedbackId": "query-result-feedback",
+          "label": "Query result",
+          "feedbackIntent": "result",
+          "presentationIntent": "plain",
+          "stateId": "query-result",
+          "accessibility": {
+            "name": "Query result",
+            "live": "off"
+          }
+        },
+        {
+          "feedbackId": "execution-error-feedback",
+          "label": "Execution error",
+          "feedbackIntent": "error",
+          "presentationIntent": "plain",
+          "stateId": "execution-error",
+          "accessibility": {
+            "name": "Execution error",
+            "live": "assertive"
+          }
+        }
+      ],
+      "operations": [
+        {
+          "operationId": "load-generic-fixture-operation",
+          "kind": "load-fixture",
+          "arguments": {
+            "fixtureId": "generic-happy-path",
+            "targetStateId": "canonical-input"
+          }
+        },
+        {
+          "operationId": "execute-generic-capability-operation",
+          "kind": "execute-capability",
+          "arguments": {
+            "inputStateId": "canonical-input"
+          }
+        },
+        {
+          "operationId": "query-terminal-outcome-operation",
+          "kind": "execute-query",
+          "arguments": {
+            "queryId": "terminal-outcome-value"
+          }
+        },
+        {
+          "operationId": "cancel-execution-operation",
+          "kind": "cancel",
+          "arguments": {}
+        }
+      ],
+      "validation": [
+        {
+          "validationId": "canonical-input-required",
+          "stateId": "canonical-input",
+          "rule": "required",
+          "message": "Canonical input is required."
+        },
+        {
+          "validationId": "canonical-input-json",
+          "stateId": "canonical-input",
+          "rule": "json",
+          "message": "Canonical input must be valid JSON."
+        }
+      ],
+      "navigation": [],
+      "events": [
+        {
+          "eventId": "event.action.cancel-execution",
+          "eventType": "ui.action-invoked.v1",
+          "sourceElementId": "cancel-execution",
+          "operationId": "cancel-execution-operation"
+        },
+        {
+          "eventId": "event.action.execute-generic-capability",
+          "eventType": "ui.action-invoked.v1",
+          "sourceElementId": "execute-generic-capability",
+          "operationId": "execute-generic-capability-operation"
+        },
+        {
+          "eventId": "event.action.load-generic-fixture",
+          "eventType": "ui.action-invoked.v1",
+          "sourceElementId": "load-generic-fixture",
+          "operationId": "load-generic-fixture-operation"
+        },
+        {
+          "eventId": "event.action.query-terminal-outcome",
+          "eventType": "ui.action-invoked.v1",
+          "sourceElementId": "query-terminal-outcome",
+          "operationId": "query-terminal-outcome-operation"
+        }
+      ],
+      "statePatches": [
+        {
+          "patchId": "patch.load-generic-fixture-operation",
+          "operationId": "load-generic-fixture-operation",
+          "mode": "replace",
+          "assignments": [
+            {
+              "stateId": "canonical-input",
+              "sourceKind": "fixture-value",
+              "sourcePath": "generic-happy-path"
+            }
+          ]
+        }
+      ]
+    },
+    "presentation": {
+      "profileId": "generic-desktop-presentation",
+      "density": "comfortable",
+      "tokens": {
+        "colors": {
+          "pageSurface": "#EEF2F7",
+          "contentSurface": "#FFFFFF",
+          "supportingSurface": "#F4F7FB",
+          "border": "#D7DFEB",
+          "textPrimary": "#152033",
+          "textSupporting": "#526176",
+          "primaryAction": "#1E5CB3",
+          "primaryActionContent": "#FFFFFF",
+          "secondaryAction": "#DFE8F5",
+          "secondaryActionContent": "#17243A",
+          "destructiveAction": "#FFE2DF",
+          "destructiveActionContent": "#8D1A13",
+          "statusSurface": "#EDF4FF",
+          "statusAccent": "#1E5CB3",
+          "errorSurface": "#FFF1EF",
+          "errorAccent": "#A4231C",
+          "focus": "#0B63CE"
+        },
+        "spacing": {
+          "xs": 4,
+          "sm": 8,
+          "md": 12,
+          "lg": 20,
+          "xl": 28
+        },
+        "typography": {
+          "display": {
+            "size": 36,
+            "weight": "strong"
+          },
+          "section": {
+            "size": 19,
+            "weight": "strong"
+          },
+          "body": {
+            "size": 14,
+            "weight": "regular"
+          },
+          "label": {
+            "size": 13,
+            "weight": "strong"
+          },
+          "supporting": {
+            "size": 13,
+            "weight": "regular"
+          }
+        },
+        "shape": {
+          "controlRadius": 7,
+          "panelRadius": 10
+        },
+        "elevation": {
+          "panel": "subtle"
+        }
+      },
+      "intent": {
+        "experiencePattern": "standard",
+        "hierarchy": {
+          "pageTitle": "display",
+          "regionTitle": "section",
+          "itemLabel": "label"
+        },
+        "surfaces": {
+          "page": "page",
+          "region": "elevated-panel",
+          "control": "control",
+          "status": "status",
+          "error": "error",
+          "result": "supporting",
+          "document": "document-canvas",
+          "collection": "collection"
+        },
+        "actionEmphasis": {
+          "primary": "prominent",
+          "secondary": "standard",
+          "destructive": "caution"
+        },
+        "stateDistinction": {
+          "disabled": "muted",
+          "status": "informative",
+          "error": "assertive"
+        },
+        "focus": "prominent",
+        "media": "none-required",
+        "motion": {
+          "stateChange": "immediate",
+          "reducedMotionBehavior": "immediate"
+        },
+        "platformAdaptation": "native-controls"
+      },
+      "adaptation": {
+        "compactMaximumWidth": 720,
+        "wideMinimumWidth": 1200,
+        "contentWidth": "bounded-fluid",
+        "actionFlow": "wrap",
+        "collectionOverflow": "horizontal-scroll",
+        "textScale": "preserve",
+        "compactRegionOrder": [],
+        "standardRegionOrder": [],
+        "wideRegionOrder": []
+      },
+      "views": [
+        {
+          "viewId": "generic-main",
+          "title": "Generic Projected Consumer",
+          "sizeIntent": "standard",
+          "layoutIntent": "stack",
+          "regions": [
+            {
+              "regionId": "execution",
+              "title": "Capability execution",
+              "layoutIntent": "group",
+              "role": "primary-content",
+              "importance": "secondary",
+              "elements": [
+                {
+                  "semanticKind": "information",
+                  "refId": "capability-description"
+                },
+                {
+                  "semanticKind": "input",
+                  "refId": "canonical-input-entry"
+                },
+                {
+                  "semanticKind": "action",
+                  "refId": "load-generic-fixture"
+                },
+                {
+                  "semanticKind": "action",
+                  "refId": "execute-generic-capability"
+                },
+                {
+                  "semanticKind": "action",
+                  "refId": "cancel-execution"
+                },
+                {
+                  "semanticKind": "feedback",
+                  "refId": "execution-status-feedback"
+                },
+                {
+                  "semanticKind": "feedback",
+                  "refId": "execution-result-feedback"
+                },
+                {
+                  "semanticKind": "action",
+                  "refId": "query-terminal-outcome"
+                },
+                {
+                  "semanticKind": "feedback",
+                  "refId": "query-result-feedback"
+                },
+                {
+                  "semanticKind": "feedback",
+                  "refId": "execution-error-feedback"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "requiredFeatureIds": [
+    "ui.accessibility-live-assertive.v1",
+    "ui.accessibility-name.v1",
+    "ui.action-destructive.v1",
+    "ui.action-primary.v1",
+    "ui.action-secondary.v1",
+    "ui.action.v1",
+    "ui.adaptation.v1",
+    "ui.application.v1",
+    "ui.availability-equals.v1",
+    "ui.density-comfortable.v1",
+    "ui.experience.v1",
+    "ui.feedback-error.v1",
+    "ui.feedback-presentation-plain.v1",
+    "ui.feedback-result.v1",
+    "ui.feedback-status.v1",
+    "ui.information-supporting.v1",
+    "ui.information.v1",
+    "ui.input-structured-text.v1",
+    "ui.operation-cancel.v1",
+    "ui.operation-execute-capability.v1",
+    "ui.operation-execute-query.v1",
+    "ui.operation-load-fixture.v1",
+    "ui.presentation-intent.v1",
+    "ui.presentation-profile.v1",
+    "ui.presentation-tokens.v1",
+    "ui.presentation-view-standard.v1",
+    "ui.region-layout-group.v1",
+    "ui.state-binding.v1",
+    "ui.state-source-execution-busy.v1",
+    "ui.state-source-execution-error.v1",
+    "ui.state-source-execution-result.v1",
+    "ui.state-source-execution-status.v1",
+    "ui.state-source-query-result.v1",
+    "ui.state-source-user-input.v1",
+    "ui.state-value-boolean.v1",
+    "ui.state-value-status.v1",
+    "ui.state-value-structured.v1",
+    "ui.state-value-text.v1",
+    "ui.validation-json.v1",
+    "ui.validation-required.v1",
+    "ui.view-layout-stack.v1",
+    "ui.view-topology.v1"
+  ]
+}

@@ -1,0 +1,44 @@
+# SDA UI presentation protocol
+
+This platform package owns the target-neutral presentation seam between
+consumer UI authority and UI embodiment providers. It is outside the Scenario
+Kernel.
+
+`sda-ui-presentation-ir.v2` is compiled deterministically from an admitted
+consumer semantic UI source. The IR contains normalized application,
+interaction, presentation, semantic-event, state-patch, feature-requirement,
+and source-lineage data. Renderers and providers may not read consumer
+authority directly or derive consumer-domain meaning.
+
+The v1 compatibility adapter is one-way and digest-bound. It may normalize the
+frozen `consumer-ui-authority.v1` source into v2, but v2 providers do not depend
+on the source schema or consumer identity. Unsupported fields and missing
+features fail before materialization.
+
+## Owned artifacts
+
+- `contracts/sda-ui-presentation-ir.v2.schema.json`: closed IR contract;
+- `contracts/ui-embodiment-provider-registry.v1.schema.json`: provider discovery contract;
+- `compatibility-policy.json`: admitted source and evolution rules;
+- `protocol.identity.json`: canonical protocol and policy digests;
+- `provider-registry.json`: discovered provider profiles; and
+- `generated-models/`: language bindings generated from the protocol identity.
+
+## Reference migration status
+
+React is the Phase 1 reference provider. It is discovered through
+`provider-registry.json`, consumes `sda-ui-presentation-ir.v2`, and emits
+digest-bound compilation and feature-admission evidence before materializing
+its sterile application seam. Semantic actions and input commits enter the
+runtime as protocol events and resolve through versioned state patches.
+
+WPF, JavaFX, and the legacy HTML claimant remain on clearly identified legacy
+materialization paths. Their migration or retirement is post-Phase 1 work and
+does not weaken the rule that ordinary consumer changes must remain authority
+or semantic-read-model data changes.
+
+Executable acceptance lives in
+`tools/tests/consumer-projection/ui-presentation-protocol.test.js`. It includes
+closed-schema rejection, deterministic compilation, common-digest language
+models, registry discovery, and authority-only pressure mutations with a
+byte-identical React provider seam.

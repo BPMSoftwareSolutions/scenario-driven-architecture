@@ -336,6 +336,7 @@
         "status": "status",
         "error": "error",
         "result": "supporting",
+        "document": "document-canvas",
         "collection": "collection"
       },
       "actionEmphasis": {

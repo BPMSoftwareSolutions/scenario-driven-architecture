@@ -1,9 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { AuthoritySourceInspection } from "../../capabilities/kernel-implementation-admission/determine-authority-conformance/model.js";
-import { NodeLanguageTargetRegistry } from "../projection/node-language-target-registry.js";
+import { NodeLanguageTargetRegistry, repositoryTextDigest } from "../projection/node-language-target-registry.js";
 
 type InspectionDefinition = readonly [value: string, pattern: RegExp];
 
@@ -109,7 +108,7 @@ export class NodeAuthoritySourceInspector {
       }
       const authorityPath = registry.targetPath(language, provider.authorityRef);
       const encodedAuthority = fs.readFileSync(authorityPath, "utf8");
-      const observedDigest = `sha256:${createHash("sha256").update(encodedAuthority).digest("hex")}`;
+      const observedDigest = repositoryTextDigest(encodedAuthority);
       if (observedDigest !== provider.authorityDigest) {
         return { conforming: false, sourceRefs, missingSourceRefs, checks: [], reason: `registered authority source inspector authority digest mismatch for ${language}` };
       }

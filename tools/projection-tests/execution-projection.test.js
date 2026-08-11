@@ -1,7 +1,9 @@
 "use strict";
 
 const { createHash } = require("node:crypto");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -43,17 +45,58 @@ test("target projection data is digest-bound JSON rather than embedded provider 
   const registration = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "language-target-registration.json"), "utf8"));
   const profile = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "scenario-kernel-cpp.projection.json"), "utf8"));
   const authorityPath = path.join(targetRoot, profile.executionMechanics.providerAuthorityRef);
-  const authorityBytes = fs.readFileSync(authorityPath);
-  const authority = JSON.parse(authorityBytes);
+  const authorityText = fs.readFileSync(authorityPath, "utf8").replace(/\r\n?/g, "\n");
+  const authority = JSON.parse(authorityText);
   const provider = fs.readFileSync(path.join(REPO_ROOT, registration.providers.executionRenderer.implementationRef), "utf8");
 
-  assert.equal(`sha256:${createHash("sha256").update(authorityBytes).digest("hex")}`, profile.executionMechanics.providerAuthorityDigest);
+  assert.equal(`sha256:${createHash("sha256").update(authorityText).digest("hex")}`, profile.executionMechanics.providerAuthorityDigest);
   assert.equal(authority.target, profile.language);
   assert.ok(authority.execution.files.length > 0);
   for (const { stepId } of authority.execution.admittedSteps) {
     assert.equal(provider.includes(JSON.stringify(stepId)), false, `provider embeds admitted step '${stepId}'`);
   }
   assert.equal(provider.includes(JSON.stringify(authority.target)), false, "provider embeds the target identity");
+});
+
+test("target projection authority admission is stable across checkout line endings", () => {
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projection-authority-eol-"));
+  const authority = {
+    authorityType: "target-projection-provider-authority.v1",
+    target: "synthetic",
+    execution: { admittedSteps: [], files: [] }
+  };
+  const canonicalAuthority = `${JSON.stringify(authority, null, 2)}\n`;
+  const authorityPath = path.join(temporaryRoot, "languages", "synthetic", "projection", "provider-authority.json");
+  fs.mkdirSync(path.dirname(authorityPath), { recursive: true });
+  fs.writeFileSync(authorityPath, canonicalAuthority.replaceAll("\n", "\r\n"), "utf8");
+  const input = {
+    graph: { target: "synthetic", steps: [] },
+    profile: {
+      language: "synthetic",
+      executionMechanics: {
+        providerAuthorityRef: "projection/provider-authority.json",
+        providerAuthorityDigest: `sha256:${createHash("sha256").update(canonicalAuthority).digest("hex")}`,
+        kernelOutputDirectory: "generated"
+      }
+    }
+  };
+  const providerPath = path.join(REPO_ROOT, "tools", "providers", "target-projection-provider.mjs");
+  const child = spawnSync(process.execPath, [providerPath, "render-execution"], {
+    cwd: temporaryRoot,
+    input: JSON.stringify(input),
+    encoding: "utf8"
+  });
+  try {
+    assert.equal(child.status, 0, child.stderr);
+    assert.deepStrictEqual(JSON.parse(child.stdout), {
+      planType: "projection-plan.v1",
+      target: "synthetic",
+      outputDirectory: "generated",
+      files: []
+    });
+  } finally {
+    fs.rmSync(temporaryRoot, { recursive: true, force: true });
+  }
 });
 
 test("recorded execution observations are contract-valid and all observable targets preserve behavior", async () => {

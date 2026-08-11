@@ -43,6 +43,7 @@ test("C# WPF application is projected from UI authority and resolves every UI me
 
   const projected = path.join(WORKSPACE_ROOT, "projected", "csharp");
   const project = path.join(projected, "ProjectedConsumerWpf.generated.csproj");
+  const isolatedBuildRoot = path.join(WORKSPACE_ROOT, "csharp-projection-build");
   const xaml = fs.readFileSync(path.join(projected, "MainWindow.generated.xaml"), "utf8");
   const viewModel = fs.readFileSync(path.join(projected, "ProjectedUiViewModel.generated.cs"), "utf8");
   const uiAuthority = JSON.parse(fs.readFileSync(path.join(projected, "ui", "ui-authority.csharp.json"), "utf8"));
@@ -61,7 +62,10 @@ test("C# WPF application is projected from UI authority and resolves every UI me
   assert.doesNotMatch(xaml, /(?:Click=|x:Code|Converter=|DataTrigger|ObjectDataProvider)/);
   assert.match(viewModel, /: AuthorityBackedViewModel/);
 
-  const build = spawnSync("dotnet", ["build", project, "--nologo"], {
+  const build = spawnSync("dotnet", [
+    "build", project, "--nologo", "--disable-build-servers",
+    `-p:SdaConsumerProjectionBuildRoot=${isolatedBuildRoot}`
+  ], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     timeout: 180000

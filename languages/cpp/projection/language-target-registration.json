@@ -20,21 +20,21 @@
       "providerId": "sda-cpp-structural-renderer.v1",
       "transport": "process-json-v1",
       "implementationRef": "tools/providers/target-projection-provider.mjs",
-      "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
+      "implementationDigest": "sha256:f43f52e4b8c7a609f73621f8aba5304e4c9400feb116a257bc6117e279ef2269",
       "operation": "render-structural"
     },
     "executionRenderer": {
       "providerId": "sda-cpp-execution-renderer.v1",
       "transport": "process-json-v1",
       "implementationRef": "tools/providers/target-projection-provider.mjs",
-      "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
+      "implementationDigest": "sha256:f43f52e4b8c7a609f73621f8aba5304e4c9400feb116a257bc6117e279ef2269",
       "operation": "render-execution"
     },
     "shapeObserver": {
       "providerId": "sda-cpp-shape-observer.v1",
       "transport": "process-json-v1",
       "implementationRef": "tools/providers/target-projection-provider.mjs",
-      "implementationDigest": "sha256:9a49fff5e257fc68bdddefca8119c67f20a8f14ec9191812c34437d6ba795f20",
+      "implementationDigest": "sha256:f43f52e4b8c7a609f73621f8aba5304e4c9400feb116a257bc6117e279ef2269",
       "operation": "observe-shape"
     },
     "sourceMechanicObserver": {

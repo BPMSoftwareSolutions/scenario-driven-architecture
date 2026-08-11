@@ -10,6 +10,10 @@ function digest(content) {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
 }
 
+function repositoryTextDigest(content) {
+  return digest(content.replace(/\r\n?/g, "\n"));
+}
+
 function containedTargetPath(target, reference) {
   if (typeof reference !== "string" || path.isAbsolute(reference) || reference.split(/[\\/]/).includes("..")) {
     throw new Error("Projection authority reference must be a contained target-relative path.");
@@ -25,7 +29,7 @@ function projectionAuthority(graph, profile) {
   const expectedDigest = profile.executionMechanics?.providerAuthorityDigest;
   const authorityPath = containedTargetPath(graph.target, reference);
   const encoded = fs.readFileSync(authorityPath, "utf8");
-  const observedDigest = digest(encoded);
+  const observedDigest = repositoryTextDigest(encoded);
   if (observedDigest !== expectedDigest) {
     throw new Error(`Projection authority digest mismatch: declared ${expectedDigest}, observed ${observedDigest}.`);
   }

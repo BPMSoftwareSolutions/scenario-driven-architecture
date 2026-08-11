@@ -41,6 +41,26 @@ const commands: Readonly<Record<LegacyProjectionTarget, { readonly availability:
   }
 };
 
+function nativeRuntimeHostCompatible(repositoryRoot: string, target: ProjectionTarget): boolean {
+  const boundaryPath = path.join(repositoryRoot, "languages", target, "conformance", "native-runtime-boundary.json");
+  if (!fs.existsSync(boundaryPath)) return true;
+  try {
+    const boundary = JSON.parse(fs.readFileSync(boundaryPath, "utf8")) as {
+      readonly boundaryType?: string;
+      readonly targetId?: string;
+      readonly physicalTarget?: { readonly operatingSystem?: string; readonly architecture?: string };
+    };
+    const operatingSystem = ({ darwin: "macOS", linux: "Linux", win32: "Windows" } as Readonly<Record<string, string>>)[process.platform];
+    const physicalTarget = boundary.physicalTarget;
+    return boundary.boundaryType === "native-runtime-boundary.v1" &&
+      boundary.targetId === target &&
+      physicalTarget?.operatingSystem === operatingSystem &&
+      physicalTarget?.architecture === process.arch;
+  } catch {
+    return false;
+  }
+}
+
 function javaSources(root: string, includeTests: boolean): string[] {
   const files: string[] = [];
   const walk = (directory: string): void => {
@@ -77,6 +97,7 @@ export class NodeTargetToolchain implements TargetToolchain {
   private readonly languageRoot: string;
   private readonly pythonExecutable: string;
   private readonly profile: TargetToolchainProfile;
+  private readonly hostCompatible: boolean;
 
   constructor(
     private readonly repositoryRoot: string,
@@ -84,6 +105,7 @@ export class NodeTargetToolchain implements TargetToolchain {
   ) {
     this.languageRoot = path.join(repositoryRoot, "languages", target);
     this.profile = new NodeLanguageTargetRegistry(repositoryRoot).toolchainProfile(target);
+    this.hostCompatible = nativeRuntimeHostCompatible(repositoryRoot, target);
     const candidates = [
       path.join(this.languageRoot, ".venv", "bin", "python"),
       path.join(this.languageRoot, ".venv", "Scripts", "python.exe")
@@ -92,6 +114,7 @@ export class NodeTargetToolchain implements TargetToolchain {
   }
 
   available(): boolean {
+    if (!this.hostCompatible) return false;
     if (this.profile.driver === "argv.v1") {
       const operation = this.profile.operations.availability;
       return operation ? this.runOperation(operation).conforming : false;
@@ -206,6 +229,9 @@ export class NodeTargetToolchain implements TargetToolchain {
   }
 
   private requiredOperation(name: "structural" | "execution" | "behavior" | "consumer" | "ui"): ToolchainResult {
+    if (!this.hostCompatible) {
+      return Object.freeze({ command: `${this.target} ${name}`, ran: false, exitCode: null, conforming: false, reason: "declared native runtime target is not compatible with the current host" });
+    }
     const operation = this.profile.operations[name];
     if (!operation) {
       return Object.freeze({ command: `${this.target} ${name}`, ran: false, exitCode: null, conforming: false, reason: `toolchain profile does not declare '${name}'` });

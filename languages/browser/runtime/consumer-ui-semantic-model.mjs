@@ -27,6 +27,7 @@ function admitInformation(raw) {
 function admitInput(raw) {
   return Object.freeze({
     inputId: raw.inputId, stateId: raw.stateId, label: raw.label, inputIntent: raw.inputIntent,
+    commitEventId: raw.commitEventId ?? (raw.commitOperationId ? `event.input.${raw.inputId}` : ""),
     commitOperationId: raw.commitOperationId ?? "",
     acceptedFileTypes: Object.freeze(values(raw.acceptedFileTypes).map(String)), placeholder: raw.placeholder ?? "",
     ...accessibility(raw.accessibility)
@@ -48,6 +49,7 @@ function admitAction(raw) {
   const availability = admitAvailability(raw.availability);
   return Object.freeze({
     actionId: raw.actionId, operationId: raw.operationId, label: raw.label, importance: raw.importance,
+    eventId: raw.eventId ?? `event.action.${raw.actionId}`,
     accessibleName: accessibility(raw.accessibility).accessibleName, availability,
     isAvailable(state, stateBindings) { return availability.evaluate(state, stateBindings); }
   });
@@ -63,6 +65,51 @@ function admitOperation(raw) {
   if (Array.isArray(argumentsValue.targetBindings)) admittedArguments.targetBindings = Object.freeze(
     argumentsValue.targetBindings.map((binding) => Object.freeze({ role: binding.role, path: binding.path, stateId: binding.stateId })));
   return Object.freeze({ operationId, kind, arguments: Object.freeze(admittedArguments) });
+}
+
+function derivedStatePatch(operation) {
+  const assignments = [];
+  const args = operation.arguments;
+  if (operation.kind === "load-fixture") {
+    assignments.push({ stateId: args.targetStateId, sourceKind: "fixture-value", sourcePath: args.fixtureId });
+  }
+  for (const binding of values(args.targetBindings)) {
+    if (binding.path) assignments.push({ stateId: binding.stateId, sourceKind: "outcome-path", sourcePath: binding.path });
+    else if (binding.role) assignments.push({ stateId: binding.stateId, sourceKind: "semantic-output-role", sourcePath: binding.role });
+  }
+  return assignments.length === 0 ? null : {
+    patchId: `patch.${operation.operationId}`,
+    operationId: operation.operationId,
+    mode: "replace",
+    assignments
+  };
+}
+
+function admitStatePatch(raw) {
+  return Object.freeze({
+    patchId: raw.patchId,
+    operationId: raw.operationId,
+    mode: raw.mode,
+    assignments: Object.freeze(values(raw.assignments).map((assignment) => Object.freeze({ ...assignment })))
+  });
+}
+
+function admitSemanticEvent(raw) {
+  return Object.freeze({
+    eventId: raw.eventId,
+    eventType: raw.eventType,
+    sourceElementId: raw.sourceElementId,
+    operationId: raw.operationId
+  });
+}
+
+function patchValue(assignment, sources) {
+  if (assignment.sourceKind === "outcome-path") return atPath(sources[assignment.sourceKind], assignment.sourcePath);
+  return sources[assignment.sourceKind]?.[assignment.sourcePath];
+}
+
+function serializedPatchValue(value) {
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 
 function admitValidation(raw) {
@@ -97,6 +144,26 @@ function admitInteraction(raw) {
   const inputs = values(raw.inputs).map(admitInput);
   const actions = values(raw.actions).map(admitAction);
   const operations = values(raw.operations).map(admitOperation);
+  const suppliedEvents = values(raw.events);
+  const events = (suppliedEvents.length > 0 ? suppliedEvents : [
+    ...actions.map((action) => ({
+      eventId: action.eventId,
+      eventType: "ui.action-invoked.v1",
+      sourceElementId: action.actionId,
+      operationId: action.operationId
+    })),
+    ...inputs.filter((input) => input.commitOperationId).map((input) => ({
+      eventId: input.commitEventId,
+      eventType: "ui.input-committed.v1",
+      sourceElementId: input.inputId,
+      operationId: input.commitOperationId
+    }))
+  ]).map(admitSemanticEvent);
+  const suppliedPatches = values(raw.statePatches);
+  const statePatches = (suppliedPatches.length > 0 ? suppliedPatches : operations.map(derivedStatePatch).filter(Boolean))
+    .map(admitStatePatch);
+  const eventIndex = indexed(events, "eventId");
+  const statePatchIndex = indexed(statePatches, "operationId");
   const validation = values(raw.validation).map(admitValidation);
   const feedback = values(raw.feedback).map(admitFeedback);
   const collections = values(raw.collections).map(admitCollection);
@@ -110,6 +177,16 @@ function admitInteraction(raw) {
     information: Object.freeze(information), inputs: Object.freeze(inputs), actions: Object.freeze(actions),
     operations: Object.freeze(operations), operationIndex: indexed(operations, "operationId"), validation: Object.freeze(validation),
     feedback: Object.freeze(feedback), collections: Object.freeze(collections),
+    events: Object.freeze(events), eventIndex,
+    statePatches: Object.freeze(statePatches), statePatchIndex,
+    applyStatePatch(operationId, currentInputs, sources) {
+      const patch = statePatchIndex.get(operationId);
+      if (!patch) return currentInputs;
+      return Object.fromEntries([
+        ...Object.entries(currentInputs),
+        ...patch.assignments.map((assignment) => [assignment.stateId, serializedPatchValue(patchValue(assignment, sources))])
+      ]);
+    },
     resolveDefinition(reference) {
       const definition = definitions[reference.semanticKind]?.get(reference.refId);
       if (!definition) throw new Error(`UI authority has no ${reference.semanticKind} '${reference.refId}'.`);
@@ -163,6 +240,76 @@ export async function loadConsumerUiApplication(authorityUrl) {
   const response = await fetch(authorityUrl);
   if (!response.ok) throw new Error(`UI authority request failed with ${response.status}.`);
   return admitConsumerUiApplication(await response.json());
+}
+
+function eventOperation(events, eventId, elementId) {
+  if (!eventId) return "";
+  const event = events.get(eventId);
+  if (!event) throw new Error(`UI presentation IR has no semantic event '${eventId}' for '${elementId}'.`);
+  return event.operationId;
+}
+
+function admitCompiledInteraction(raw) {
+  const events = indexed(values(raw.events), "eventId");
+  const compatibilityShape = {
+    ...raw,
+    inputs: values(raw.inputs).map((input) => ({
+      ...input,
+      ...(input.commitEventId ? { commitOperationId: eventOperation(events, input.commitEventId, input.inputId) } : {})
+    })),
+    actions: values(raw.actions).map((action) => ({
+      ...action,
+      operationId: eventOperation(events, action.eventId, action.actionId)
+    })),
+    operations: values(raw.operations).map((operation) => ({
+      operationId: operation.operationId,
+      kind: operation.kind,
+      ...operation.arguments
+    }))
+  };
+  return admitInteraction(compatibilityShape);
+}
+
+function admitCompiledPresentation(raw) {
+  return admitPresentation({
+    ...raw,
+    views: values(raw.views).map((view) => ({
+      ...view,
+      regions: values(view.regions).map((region) => ({ ...region, items: values(region.elements) }))
+    }))
+  });
+}
+
+export function admitConsumerUiPresentationIr(rawIr) {
+  required(rawIr, "presentation IR document");
+  if (rawIr.presentationIrType !== "sda-ui-presentation-ir.v2") {
+    throw new Error(`Unsupported UI presentation protocol '${rawIr.presentationIrType}'.`);
+  }
+  const raw = required(rawIr.application, "compiled application");
+  const interaction = admitCompiledInteraction(required(raw.interaction, "compiled interaction"));
+  const presentation = admitCompiledPresentation(required(raw.presentation, "compiled presentation"));
+  return Object.freeze({
+    applicationId: raw.applicationId,
+    title: raw.title,
+    protocol: Object.freeze({ ...rawIr.protocol }),
+    source: Object.freeze({ ...rawIr.source }),
+    requiredFeatureIds: Object.freeze(values(rawIr.requiredFeatureIds)),
+    experience: Object.freeze({
+      experienceId: raw.experience.experienceId,
+      actor: raw.experience.actor,
+      promise: raw.experience.promise,
+      conditions: Object.freeze(values(raw.experience.conditions).map((condition) => Object.freeze({ ...condition })))
+    }),
+    interaction,
+    presentation,
+    admitPresentationIr: admitConsumerUiPresentationIr
+  });
+}
+
+export async function loadConsumerUiPresentationIr(irUrl) {
+  const response = await fetch(irUrl);
+  if (!response.ok) throw new Error(`UI presentation IR request failed with ${response.status}.`);
+  return admitConsumerUiPresentationIr(await response.json());
 }
 
 export function atPath(source, dottedPath = "") {

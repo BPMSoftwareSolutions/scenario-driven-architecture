@@ -1,5 +1,5 @@
 // GENERIC ADMITTED UI PLATFORM CAPABILITY: sda-react-ui.v1
-import { atPath, displayValue, loadConsumerUiApplication } from "/__sda/browser/consumer-ui-semantic-model.mjs";
+import { atPath, displayValue, loadConsumerUiPresentationIr } from "/__sda/browser/consumer-ui-semantic-model.mjs";
 import { createInitialUiState, createUiStateStore } from "/__sda/browser/ui-state-store.mjs";
 import { createUiActionDispatcher, createUiOperationExecutor } from "/__sda/browser/ui-operation-executor.mjs";
 import { createUiCollectionProjector } from "/__sda/browser/ui-collection-projector.mjs";
@@ -162,6 +162,7 @@ function AuthorityBackedApplication({ application }) {
       const inputProps = {
         "data-sda-kind": "input", "data-sda-id": item.inputId, "data-sda-state-id": item.stateId,
         "data-sda-commit-operation-id": item.commitOperationId || undefined,
+        "data-sda-commit-event-id": item.commitEventId || undefined,
         "data-sda-focus": presentation.intent.focus,
         "aria-label": item.accessibleName, placeholder: item.placeholder, value: model.inputs[item.stateId] ?? "",
         onChange: (event) => state.updateInput(item.stateId, event.target.value)
@@ -179,11 +180,7 @@ function AuthorityBackedApplication({ application }) {
               for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
               const serialized = JSON.stringify({ fileName: file.name, mediaType: file.type || "application/octet-stream", contentBase64: btoa(binary) });
               state.updateInput(item.stateId, serialized);
-              if (item.commitOperationId) {
-                const operation = interaction.operationIndex.get(item.commitOperationId);
-                if (!operation) throw new Error(`Unknown input commit operation '${item.commitOperationId}'.`);
-                await executor.execute(operation, { [item.stateId]: serialized });
-              }
+              if (item.commitEventId) await executor.executeEvent(item.commitEventId, { [item.stateId]: serialized });
             } }),
           h("span", { className: "sda-file-name", "aria-live": "polite" }, selected || "No document selected"));
       } else control = item.inputIntent === "structured-text" ? h("textarea", { ...inputProps, rows: 10 }) : h("input", { ...inputProps, type: "text" });
@@ -274,12 +271,12 @@ function AuthorityBackedApplication({ application }) {
   h("div", { className: "sda-region-content" }, ...regionItems(region))))));
 }
 
-export default async function mountAuthorityApplication(rootId, authorityUrl) {
+export default async function mountPresentationApplication(rootId, presentationIrUrl) {
   if (!globalThis.React || !globalThis.ReactDOM) throw new Error("The admitted React platform runtime is unavailable.");
   const rootElement = document.getElementById(rootId);
   if (!rootElement) throw new Error(`Projected React root '${rootId}' does not exist.`);
   try {
-    const application = await loadConsumerUiApplication(authorityUrl);
+    const application = await loadConsumerUiPresentationIr(presentationIrUrl);
     globalThis.ReactDOM.createRoot(rootElement).render(h(UiProjectionBoundary, null, h(AuthorityBackedApplication, { application })));
   } catch (error) {
     rootElement.setAttribute("data-sda-ready", "false"); rootElement.setAttribute("role", "alert");

@@ -28,6 +28,13 @@ test("a named target provider change cannot spill into an unrelated provider", (
   ]);
   assert.equal(evidence.disposition, "CHANGE_AMPLIFICATION_VIOLATION");
   assert.deepEqual(evidence.unexpectedPaths, ["languages/react/runtime/authority-backed-application.mjs"]);
+
+  const nativeEvidence = evaluateUiChangeAmplification(policy, declaration("TARGET_PROVIDER_EVOLUTION", ["cpp-appkit"]), [
+    "governance/ui/current-change.json",
+    "languages/cpp/ui/authority_backed_appkit_application.cpp",
+    "languages/cpp/conformance/ui_parity_test.cpp"
+  ]);
+  assert.equal(nativeEvidence.disposition, "PASS");
 });
 
 test("protocol evolution and non-UI changes receive deterministic dispositions", () => {

@@ -39,6 +39,9 @@ function executable(file: ConsumerProjectionPlanFile): boolean {
 }
 
 function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
+  if (file.content.includes("\r")) {
+    return recognizedSeam({ ...file, content: file.content.replace(/\r\n?/g, "\n") });
+  }
   const base = file.relativePath.split("/").at(-1) ?? "";
   if (base === "Program.generated.cs") {
     return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nusing ScenarioKernel\.Adapters\.Consumer;\nreturn await AdmittedConsumerPlatform\.RunAsync\("authority\/application-binding\.csharp\.json", args\);\n$/.test(file.content);
@@ -53,7 +56,7 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
     return /^# GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nfrom scenario_kernel\.platform\.consumer import main\n\nraise SystemExit\(main\(__file__\)\)\n$/.test(file.content);
   }
   if (base === "application.generated.mjs") {
-    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountAuthorityApplication from "\/__sda\/(?:react\/authority-backed-application|html\/authority-backed-dom-application)\.mjs";\nmountAuthorityApplication\("sda-root", "\.\/authority\/ui-authority\.(?:react|html)\.json"\);\n$/.test(file.content);
+    return /^(?:\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountAuthorityApplication from "\/__sda\/(?:react\/authority-backed-application|html\/authority-backed-dom-application)\.mjs";\nmountAuthorityApplication\("sda-root", "\.\/authority\/ui-authority\.(?:react|html)\.json"\);|\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nimport mountPresentationApplication from "\/__sda\/react\/authority-backed-application\.mjs";\nmountPresentationApplication\("sda-root", "\.\/authority\/ui-presentation-ir\.react\.json"\);)\n$/.test(file.content);
   }
   if (base === "ProjectedApplication.java") {
     return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\npackage sda\.projected;\n\nimport scenario\.kernel\.javafx\.AuthorityBackedJavaFxApplication;\n\npublic final class ProjectedApplication \{\n  private ProjectedApplication\(\) \{\}\n  public static void main\(String\[\] args\) \{\n    AuthorityBackedJavaFxApplication\.launchAuthority\("authority\/ui-authority\.javafx\.json", System\.getProperty\("sda\.ui\.platform-origin", "http:\/\/127\.0\.0\.1:43137"\), args\);\n  \}\n\}\n$/.test(file.content);
@@ -79,7 +82,7 @@ export function evaluateMechanicalSterility(files: readonly ConsumerProjectionPl
   for (const file of files.filter((candidate) => candidate.relativePath.endsWith(".xaml"))) {
     const marker = "<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n";
     const count = file.content.match(forbiddenMarkup)?.length ?? 0;
-    if (!file.content.startsWith(marker) || count > 0) {
+    if (!file.content.replace(/\r\n?/g, "\n").startsWith(marker) || count > 0) {
       violations.push({ file: file.relativePath, mechanic: "meaning-hidden-in-text", count: Math.max(1, count) });
     }
   }

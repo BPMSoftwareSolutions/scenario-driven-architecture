@@ -167,6 +167,12 @@ test("UI parity projection freezes one authority and emits every admitted and de
   assert.deepEqual(registry.admittedTargets, ["wpf", "react", "html", "javafx", "cpp-appkit"]);
   assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.disposition === "SUPPORTED"));
   assert.ok(registry.claimants.every((claimant) => claimant.featureAdmission.resolutions.length > 30));
+  assert.equal(registry.claimants.find((claimant) => claimant.target === "react").embodimentProviderId, "sda-react-ir-embodiment-provider.v1");
+  const presentationIr = readFrom(isolatedWorkspace, "projected/react/authority/ui-presentation-ir.react.json");
+  const reactManifest = readFrom(isolatedWorkspace, "projected/react/projection-manifest.json");
+  assert.equal(presentationIr.presentationIrType, "sda-ui-presentation-ir.v2");
+  assert.equal(reactManifest.presentationIrDigest, canonicalDigest(presentationIr));
+  assert.equal(reactManifest.embodimentProviderId, "sda-react-ir-embodiment-provider.v1");
   const javaFxManifest = readFrom(isolatedWorkspace, "projected/javafx/projection-manifest.json");
   assert.equal(javaFxManifest.claimantStatus, "ADMITTED");
   assert.equal(javaFxManifest.implementationDisposition, "NATIVE_PROOF_ADMITTED");
@@ -282,6 +288,11 @@ test("native C++ AppKit testimony closes against every admitted UI claimant", as
   const { NodeTargetToolchain } = await import(pathToFileURL(modulePath).href);
   const toolchain = new NodeTargetToolchain(REPO_ROOT, "cpp");
   const execution = toolchain.proveUiClaimant();
+  if (!toolchain.available()) {
+    assert.equal(execution.ran, false);
+    assert.match(execution.reason, /native runtime target is not compatible with the current host/);
+    return;
+  }
   assert.equal(execution.conforming, true, execution.stderr);
 
   const evidenceRoot = path.join(REPO_ROOT, "languages", "cpp", "build", "ui-parity-evidence");

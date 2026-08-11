@@ -48,8 +48,8 @@ export function emitReactStructuralTestimony(objectModel, objectModelDigest) {
     structuralTestimonyType: "consumer-ui-structural-testimony.v1", embodimentTarget: "react", objectModelDigest,
     implementationRefs: [...new Set(Object.values(refs))], concepts,
     rawAuthorityAccessSites: [
-      { implementationRef: refs.authority, member: "loadConsumerUiApplication", disposition: "ADMISSION_BOUNDARY" },
-      { implementationRef: refs.authority, member: "admitConsumerUiApplication", disposition: "ADMISSION_BOUNDARY" },
+      { implementationRef: refs.authority, member: "loadConsumerUiPresentationIr", disposition: "ADMISSION_BOUNDARY" },
+      { implementationRef: refs.authority, member: "admitConsumerUiPresentationIr", disposition: "ADMISSION_BOUNDARY" },
       { implementationRef: refs.evidence, member: "runReactUiVectors", disposition: "ADMISSION_BOUNDARY" }
     ],
     targetOwnedSemanticConcepts: [], disposition: missing.length === 0 ? "PASS" : "FAIL"

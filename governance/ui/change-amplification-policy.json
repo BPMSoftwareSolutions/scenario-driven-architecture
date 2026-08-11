@@ -5,6 +5,7 @@
     "artifacts/ui-parity/",
     ".github/workflows/conformance.yml",
     "capabilities/sda-platform/ui-embodiment/",
+    "capabilities/sda-platform/ui-presentation-protocol/",
     "examples/",
     "governance/ui/",
     "governance/workspace/governance-rules.json",
@@ -12,6 +13,10 @@
     "kernel/semantic-authority/consumer/consumer-ui-",
     "kernel/semantic-authority/consumer/sda-ui-",
     "languages/android-compose/",
+    "languages/browser/runtime/",
+    "languages/cpp/ui/",
+    "languages/cpp/conformance/ui_parity_test.cpp",
+    "languages/cpp/projection/target-toolchain-profile.json",
     "languages/csharp/src/ScenarioKernel.Wpf",
     "languages/csharp/tests/ScenarioKernel.Wpf",
     "languages/html/",
@@ -21,8 +26,14 @@
     "tools/src/interfaces/ui-parity/",
     "tools/src/interfaces/governance/check-ui-change-amplification.ts",
     "tools/src/governance/ui-change-amplification.ts",
+    "tools/src/adapters/ui-parity/",
+    "tools/src/ports/ui-parity/",
+    "tools/src/consumer-projection/proof/mechanical-sterility-evaluator.ts",
+    "tools/src/consumer-projection/providers/csharp/consumer-application-provider.ts",
     "tools/src/ui-parity/",
+    "tools/tests/consumer-projection/csharp-consumer-projection.test.js",
     "tools/tests/consumer-projection/ui-",
+    "tools/tests/consumer-projection/wpf-consumer-projection.test.js",
     "tools/tests/conformance/ui-",
     "tools/tests/ui-change-amplification.test.js"
   ],
@@ -38,12 +49,13 @@
     {
       "changeClass": "UI_PROTOCOL_EVOLUTION",
       "allowedPrefixes": [
-        ".github/workflows/conformance.yml", "artifacts/ui-parity/", "capabilities/sda-platform/ui-embodiment/", "examples/", "governance/ui/", "governance/workspace/governance-rules.json",
+        ".github/workflows/conformance.yml", "artifacts/ui-parity/", "capabilities/sda-platform/ui-embodiment/", "capabilities/sda-platform/ui-presentation-protocol/", "examples/", "governance/ui/", "governance/workspace/governance-rules.json",
         "kernel/schemas/consumer-ui-", "kernel/semantic-authority/consumer/consumer-ui-", "kernel/semantic-authority/consumer/sda-ui-",
-        "languages/android-compose/", "languages/csharp/src/ScenarioKernel.Wpf", "languages/csharp/tests/ScenarioKernel.Wpf",
+        "languages/android-compose/", "languages/browser/runtime/", "languages/csharp/src/ScenarioKernel.Wpf", "languages/csharp/tests/ScenarioKernel.Wpf",
+        "languages/cpp/ui/", "languages/cpp/conformance/ui_parity_test.cpp", "languages/cpp/projection/target-toolchain-profile.json",
         "languages/html/", "languages/javafx/", "languages/react/", "languages/swiftui/",
-        "tools/src/governance/ui-change-amplification.ts", "tools/src/interfaces/governance/check-ui-change-amplification.ts", "tools/src/interfaces/ui-parity/", "tools/src/ui-parity/",
-        "tools/tests/consumer-projection/ui-", "tools/tests/conformance/ui-", "tools/tests/ui-change-amplification.test.js"
+        "tools/src/adapters/ui-parity/", "tools/src/consumer-projection/proof/mechanical-sterility-evaluator.ts", "tools/src/consumer-projection/providers/csharp/consumer-application-provider.ts", "tools/src/governance/ui-change-amplification.ts", "tools/src/interfaces/governance/check-ui-change-amplification.ts", "tools/src/interfaces/ui-parity/", "tools/src/ports/ui-parity/", "tools/src/ui-parity/",
+        "tools/tests/consumer-projection/csharp-consumer-projection.test.js", "tools/tests/consumer-projection/ui-", "tools/tests/consumer-projection/wpf-consumer-projection.test.js", "tools/tests/conformance/ui-", "tools/tests/ui-change-amplification.test.js"
       ]
     },
     {
