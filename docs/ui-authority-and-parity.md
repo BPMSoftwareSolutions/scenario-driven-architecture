@@ -72,6 +72,16 @@ presentation-ready values. Framework renderers and generic UI tooling must not
 extract domain records, compute classifications, or construct consumer
 documents from raw source material.
 
+The first reference adapter is transformation-backed. A `resolve-input`
+operation may reference a digest-bound `semantic-transformation-authority.v1`
+document and name one transformation as its recipe. The standard Node provider
+evaluates that transformation over a source envelope whose `sources` property
+contains values bound by semantic role; the resulting record is returned as
+output roles.
+The adapter does not recognize consumer recipe names or result fields. Missing
+recipes, unsupported authority types, authority drift, and authorities outside
+the consumer workspace are rejected without starting or falling back.
+
 ## Cross-apply evidence model
 
 The parity harness uses four canonical artifact families plus native-wiring

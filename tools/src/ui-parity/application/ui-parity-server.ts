@@ -6,7 +6,11 @@ import type { AddressInfo } from "node:net";
 import type { JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
 import type { ConsumerSemanticReadModelProvider } from "../../ports/consumer-projection/consumer-semantic-read-model-provider.js";
 import type { UiEmbodimentTarget } from "../model/ui-parity.js";
-import { ConsumerSemanticReadModelError, resolveConsumerInput } from "./ui-input-resolution.js";
+import {
+  assertConsumerInputResolutionOperationSupported,
+  ConsumerSemanticReadModelError,
+  resolveConsumerInput
+} from "./ui-input-resolution.js";
 
 function readJson<T>(file: string): T { return JSON.parse(fs.readFileSync(file, "utf8")) as T; }
 function contentType(file: string): string {
@@ -47,8 +51,7 @@ export async function startUiParityServer(options: {
   for (const target of browserTargets) if (!fs.existsSync(path.join(projectedRoot, target, "index.generated.html"))) {
     throw new Error(`${target} UI projection does not exist. Run project-ui-parity first.`);
   }
-  const browserAuthorityTarget = browserTargets[0];
-  if (browserAuthorityTarget) {
+  for (const browserAuthorityTarget of browserTargets) {
     const authority = readJson<JsonRecord>(path.join(
       projectedRoot,
       browserAuthorityTarget,
@@ -57,10 +60,18 @@ export async function startUiParityServer(options: {
     ));
     const interaction = authority.interactionAuthority as JsonRecord | undefined;
     const operations = Array.isArray(interaction?.operations) ? interaction.operations as readonly JsonRecord[] : [];
-    if (operations.some((operation) => operation.kind === "resolve-input") && !options.consumerSemanticReadModelProvider) {
+    const resolutionOperations = operations.filter((operation) => operation.kind === "resolve-input");
+    if (resolutionOperations.length > 0 && !options.consumerSemanticReadModelProvider) {
       throw new ConsumerSemanticReadModelError(
         "MISSING_CONSUMER_SEMANTIC_READ_MODEL_PROVIDER",
         "the projected UI declares source interpretation but no admitted consumer-owned provider is available."
+      );
+    }
+    for (const operation of resolutionOperations) {
+      assertConsumerInputResolutionOperationSupported(
+        workspaceRoot,
+        operation as never,
+        options.consumerSemanticReadModelProvider
       );
     }
   }

@@ -15,6 +15,7 @@ export class NodeDomainIsolationRepository implements DomainIsolationRepository 
 
   load(): SourceFact<readonly DomainIsolationSourceFile[]> {
     const roots = [
+      "tools/src/adapters/consumer-projection",
       "tools/src/consumer-projection",
       "tools/src/capabilities/consumer-capability-compilation",
       "tools/src/capabilities/consumer-assurance",
