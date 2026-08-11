@@ -583,4 +583,4 @@ The next step is to turn those pieces into a true semantic interpreter architect
 
 That is the architectural pressure boundary the project should enforce before adding more consumers or presentation patterns.
 
-The Phase 0 containment and Phase 1 seam decisions, acceptance criteria, and deferred-feature gate are captured in `docs/adr-sda-ui-presentation-protocol-phase-0-1.md`.
+The normative boundary is accepted in `docs/decisions/0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md`. Its Phase 0 containment and Phase 1 seam acceptance criteria are maintained in `docs/adr-sda-ui-presentation-protocol-phase-0-1.md`.

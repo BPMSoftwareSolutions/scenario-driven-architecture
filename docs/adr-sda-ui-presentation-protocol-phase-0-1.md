@@ -1,6 +1,6 @@
-# ADR: Stabilize the SDA UI presentation protocol and provider boundary
+# Implementation strategy: Stabilize the SDA UI presentation protocol and provider boundary
 
-**Status:** Proposed
+**Status:** Approved for implementation by [ADR-0007](decisions/0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md)
 **Date:** 2026-08-11
 **Decision owners:** SDA architecture maintainers and consumer UI platform maintainers
 **Scope:** Phase 0 containment and Phase 1 seam establishment for consumer UI presentation
@@ -13,7 +13,7 @@ Recent UI increments demonstrate that an ordinary interaction or composition cha
 
 Continuing to add workspace features under this structure would increase connascence of name, meaning, algorithm, position, and execution across every admitted target. The architecture therefore needs a stable semantic seam before further vocabulary expansion.
 
-This ADR operationalizes the findings in `docs/sda-ui-presentation-connascence-and-coupling-analysis-2026-08-11.md`.
+This strategy operationalizes the findings in `docs/sda-ui-presentation-connascence-and-coupling-analysis-2026-08-11.md` under the boundaries accepted by ADR-0007.
 
 ## Decision
 

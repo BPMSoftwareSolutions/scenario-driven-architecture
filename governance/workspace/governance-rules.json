@@ -189,6 +189,13 @@
       "description": "A consumer that declares artifact materialization must use an admitted durable artifact-store capability. The provider owns safe path resolution, directory creation, encoding, writing, atomic replacement, digest calculation, and execution-lineage reference creation. Serialization to stdout or an ephemeral stream does not satisfy artifact-materialization.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K023",
+      "name": "Consumer UI authority v1 freeze",
+      "description": "consumer-ui-authority.v1 must match its governed canonical schema digest. New presentation or interaction semantics require a separately versioned UI presentation protocol; an unapproved v1 mutation yields UI_PROTOCOL_V1_MUTATION.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

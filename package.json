@@ -8,6 +8,7 @@
     "test:kernel": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/observe.js . behavior && node artifacts/tools/dist/interfaces/conformance/observe.js . closure && node --test tools/tests/conformance/",
     "test:workspace": "npm run build:tools && node --test tools/tests/workspace-placement-verification-capability.test.js",
     "test:schemas": "npm run build:tools && node --test tools/tests/conformance/schema-admission.test.js",
+    "test:ui-protocol-freeze": "node --test tools/tests/conformance/ui-authority-version-freeze.test.js",
     "test:specification": "npm run test:admission",
     "test:bindings": "npm run build:tools && node --test tools/tests/language-binding-discovery-capability.test.js tools/tests/language-obligation-determination-capability.test.js tools/tests/language-declaration-admission-capability.test.js",
     "test:shape": "npm run test:admission",

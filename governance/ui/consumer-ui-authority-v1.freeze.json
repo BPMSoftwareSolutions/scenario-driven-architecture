@@ -1,0 +1,11 @@
+{
+  "freezeType": "sda-ui-authority-schema-freeze.v1",
+  "status": "FROZEN",
+  "authorityType": "consumer-ui-authority.v1",
+  "schemaRef": "kernel/schemas/consumer-ui-authority.schema.json",
+  "schemaId": "https://schemas.scenario-driven.dev/kernel/consumer-ui-authority.v1.schema.json",
+  "canonicalization": "recursive-key-order.v1",
+  "schemaDigest": "sha256:06caa7d4910a21dc6e50c6ad79d0ac0151b6dc879c7e9fae0e54086b25dd6786",
+  "decisionRef": "docs/decisions/0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md",
+  "violationCode": "UI_PROTOCOL_V1_MUTATION"
+}
