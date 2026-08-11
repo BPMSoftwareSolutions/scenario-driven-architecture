@@ -1,3 +1,5 @@
+import { atPath } from "./consumer-ui-semantic-model.mjs";
+
 async function requestJson(path, options) {
   const response = await fetch(path, options);
   const value = await response.json();
@@ -6,7 +8,7 @@ async function requestJson(path, options) {
 }
 
 export function createUiOperationExecutor({ interaction, state, updateModel, activeRequest }) {
-  async function execute(operation) {
+  async function execute(operation, sourceOverrides = {}) {
     const args = operation.arguments;
     if (operation.kind === "cancel") {
       updateModel((current) => ({ ...current, status: "Cancelling" }));
@@ -34,8 +36,15 @@ export function createUiOperationExecutor({ interaction, state, updateModel, act
       try {
         const result = await requestJson("/__sda/api/execute", { method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ input: JSON.parse(state.inputs[args.inputStateId]) }), signal: request.signal });
-        updateModel((current) => ({ ...current, busy: false, status: result.outcome == null ? result.disposition : "Completed",
-          result, queryResult: null, outcome: result.outcome, error: "" }));
+        updateModel((current) => {
+          const inputs = { ...current.inputs };
+          for (const binding of args.targetBindings ?? []) {
+            const value = atPath(result.outcome, binding.path);
+            inputs[binding.stateId] = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+          }
+          return { ...current, inputs, busy: false, status: result.outcome == null ? result.disposition : "Completed",
+            result, queryResult: null, outcome: result.outcome, error: "" };
+        });
       } catch (error) {
         const cancelled = error.name === "AbortError";
         updateModel((current) => ({ ...current, busy: false, status: cancelled ? "Cancelled" : "Failed", error: cancelled ? "" : error.message }));
@@ -43,7 +52,12 @@ export function createUiOperationExecutor({ interaction, state, updateModel, act
       return;
     }
     if (operation.kind === "resolve-input") {
-      const sources = Object.fromEntries((args.sourceBindings ?? []).map((binding) => [binding.stateId, state.inputs[binding.stateId] ?? ""]));
+      const sources = Object.fromEntries((args.sourceBindings ?? []).map((binding) => [
+        binding.stateId,
+        Object.prototype.hasOwnProperty.call(sourceOverrides, binding.stateId)
+          ? sourceOverrides[binding.stateId]
+          : state.inputs[binding.stateId] ?? ""
+      ]));
       const request = new AbortController();
       activeRequest.current = request;
       updateModel((current) => ({ ...current, busy: true, status: "Importing", error: "", validation: {} }));

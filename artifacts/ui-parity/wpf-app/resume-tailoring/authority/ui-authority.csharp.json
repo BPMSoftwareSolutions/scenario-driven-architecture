@@ -13,7 +13,7 @@
       },
       {
         "conditionId": "source-import-is-observable",
-        "statement": "The candidate can choose a DOCX or PDF resume, provide a job URL or pasted description, and inspect the resolved evidence and opportunity before tailoring."
+        "statement": "Choosing a DOCX or PDF resume immediately imports reviewable candidate evidence and displays a document-quality preview; a job URL or pasted description can be imported independently before tailoring."
       },
       {
         "conditionId": "invalid-input-is-rejected",
@@ -98,7 +98,7 @@
           },
           {
             "semanticKind": "action",
-            "refId": "import-resume-sources"
+            "refId": "import-opportunity"
           },
           {
             "semanticKind": "input",
@@ -289,8 +289,8 @@
       {
         "stateId": "resume-document-state",
         "valueIntent": "structured",
-        "source": "outcome",
-        "path": "resumeModel.document"
+        "source": "user-input",
+        "initialValue": ""
       }
     ],
     "information": [
@@ -333,6 +333,7 @@
         "label": "Current resume or experience document",
         "inputIntent": "file-selection",
         "stateId": "candidate-document-state",
+        "commitOperationId": "import-candidate-document-operation",
         "acceptedFileTypes": [
           ".docx",
           ".pdf"
@@ -391,9 +392,9 @@
     ],
     "actions": [
       {
-        "actionId": "import-resume-sources",
-        "label": "Import and review sources",
-        "operationId": "import-resume-sources-operation",
+        "actionId": "import-opportunity",
+        "label": "Import opportunity",
+        "operationId": "import-target-opportunity-operation",
         "importance": "primary",
         "availability": {
           "stateId": "execution-busy",
@@ -401,7 +402,7 @@
           "value": false
         },
         "accessibility": {
-          "name": "Import candidate resume and target opportunity for review"
+          "name": "Import target opportunity for review"
         }
       },
       {
@@ -629,7 +630,8 @@
         "feedbackIntent": "document",
         "stateId": "resume-document-state",
         "accessibility": {
-          "name": "Generated resume document preview"
+          "name": "Target resume document preview",
+          "live": "polite"
         }
       },
       {
@@ -667,16 +669,35 @@
     ],
     "operations": [
       {
-        "operationId": "import-resume-sources-operation",
+        "operationId": "import-candidate-document-operation",
         "kind": "resolve-input",
         "authorityRef": "input-resolution.authority.json",
-        "authorityDigest": "sha256:16212ed2887f4da22d94dd219fbb777bbcb1f6cb7f73542b12117c4763f31e35",
-        "recipeId": "import-resume-and-opportunity",
+        "authorityDigest": "sha256:5e47c48ea19e8242df54a6fde1bd4655db0d18b05a6f7a810638056abded2144",
+        "recipeId": "import-candidate-document",
         "sourceBindings": [
           {
             "role": "candidate-document",
             "stateId": "candidate-document-state"
+          }
+        ],
+        "targetBindings": [
+          {
+            "role": "candidate-review",
+            "stateId": "candidate-import-review-state"
           },
+          {
+            "role": "candidate-preview",
+            "stateId": "resume-document-state"
+          }
+        ]
+      },
+      {
+        "operationId": "import-target-opportunity-operation",
+        "kind": "resolve-input",
+        "authorityRef": "input-resolution.authority.json",
+        "authorityDigest": "sha256:5e47c48ea19e8242df54a6fde1bd4655db0d18b05a6f7a810638056abded2144",
+        "recipeId": "import-target-opportunity",
+        "sourceBindings": [
           {
             "role": "opportunity-url",
             "stateId": "opportunity-url-state"
@@ -688,16 +709,8 @@
         ],
         "targetBindings": [
           {
-            "role": "candidate-review",
-            "stateId": "candidate-import-review-state"
-          },
-          {
             "role": "opportunity-review",
             "stateId": "opportunity-import-review-state"
-          },
-          {
-            "role": "canonical-input",
-            "stateId": "canonical-input"
           }
         ]
       },
@@ -705,7 +718,7 @@
         "operationId": "apply-reviewed-sources-operation",
         "kind": "resolve-input",
         "authorityRef": "input-resolution.authority.json",
-        "authorityDigest": "sha256:16212ed2887f4da22d94dd219fbb777bbcb1f6cb7f73542b12117c4763f31e35",
+        "authorityDigest": "sha256:5e47c48ea19e8242df54a6fde1bd4655db0d18b05a6f7a810638056abded2144",
         "recipeId": "apply-reviewed-sources",
         "sourceBindings": [
           {
@@ -739,7 +752,13 @@
       {
         "operationId": "execute-resume-tailoring-operation",
         "kind": "execute-capability",
-        "inputStateId": "canonical-input"
+        "inputStateId": "canonical-input",
+        "targetBindings": [
+          {
+            "path": "resumeModel.document",
+            "stateId": "resume-document-state"
+          }
+        ]
       },
       {
         "operationId": "cancel-resume-tailoring-operation",
@@ -960,7 +979,7 @@
               },
               {
                 "semanticKind": "action",
-                "refId": "import-resume-sources"
+                "refId": "import-opportunity"
               },
               {
                 "semanticKind": "input",

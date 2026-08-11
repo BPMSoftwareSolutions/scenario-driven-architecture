@@ -48,7 +48,13 @@ function definition(authority, kind, id) {
 async function feedbackValue(tab, feedbackId) {
   const element = semanticLocator(tab, "feedback", feedbackId);
   const semanticValue = await element.getAttribute("data-sda-feedback-value", { timeoutMs: 10000 });
-  if (semanticValue !== null) return JSON.parse(semanticValue);
+  if (semanticValue !== null) {
+    const value = JSON.parse(semanticValue);
+    if (typeof value === "string" && /^[\s]*[\[{]/u.test(value)) {
+      try { return JSON.parse(value); } catch { return value; }
+    }
+    return value;
+  }
   const document = element.locator('[data-sda-document-model]').first();
   if ((await document.count()) > 0) return normalizeText(await document.getAttribute("data-sda-document-model", { timeoutMs: 10000 }) ?? "");
   const value = element.locator("output, pre", {}).first();
@@ -163,14 +169,21 @@ async function applyVector(tab, origin, applicationPath, authority, vector) {
 
 async function observeWiring(tab, target, authority, identity) {
   const requiredInteractions = [
-    ...authority.interactionAuthority.inputs.map((item) => ({ semanticKind: "input", refId: item.inputId })),
+    ...authority.interactionAuthority.inputs.map((item) => ({
+      semanticKind: "input", refId: item.inputId,
+      ...(item.commitOperationId ? { commitOperationId: item.commitOperationId } : {})
+    })),
     ...authority.interactionAuthority.actions.map((item) => ({ semanticKind: "action", refId: item.actionId }))
   ];
   const realizedInteractions = [];
   const unboundRequiredInteractions = [];
   for (const required of requiredInteractions) {
     const locator = semanticLocator(tab, required.semanticKind, required.refId);
-    if ((await locator.count()) === 1) realizedInteractions.push({
+    const count = await locator.count();
+    const commitOperationId = count === 1 && required.semanticKind === "input"
+      ? await locator.getAttribute("data-sda-commit-operation-id", { timeoutMs: 10000 }) : null;
+    const commitIsWired = !required.commitOperationId || commitOperationId === required.commitOperationId;
+    if (count === 1 && commitIsWired) realizedInteractions.push({
       ...required,
       nativeRole: required.semanticKind === "action" ? "button" : "textbox",
       nativeLocator: `[data-sda-kind=${required.semanticKind}][data-sda-id=${required.refId}]`

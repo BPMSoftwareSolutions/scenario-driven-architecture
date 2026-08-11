@@ -80,6 +80,12 @@ public sealed class UiOperationExecutor
         State.ResultJson = State.Result.ToJsonString(IndentedJson);
         State.QueryResult = null;
         State.QueryResultJson = string.Empty;
+        foreach (var binding in operation.TargetBindings)
+        {
+            var value = UiStateStore.AtPath(State.Outcome, binding.Path);
+            State.UpdateInput(binding.StateId, value is JsonValue scalar && scalar.TryGetValue<string>(out var stringValue)
+                ? stringValue : value?.ToJsonString(IndentedJson) ?? string.Empty);
+        }
         State.Status = result.Outcome is null ? result.Disposition : "Completed";
         CollectionProjector.Project(State.Outcome);
     }

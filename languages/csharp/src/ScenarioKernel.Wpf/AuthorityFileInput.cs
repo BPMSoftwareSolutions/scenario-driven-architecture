@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace ScenarioKernel.Wpf;
@@ -17,8 +18,12 @@ public sealed class AuthorityFileInput : Button
     public static readonly DependencyProperty AcceptedFileTypesProperty = DependencyProperty.Register(
         nameof(AcceptedFileTypes), typeof(string), typeof(AuthorityFileInput), new PropertyMetadata(".docx,.pdf"));
 
+    public static readonly DependencyProperty CommitCommandProperty = DependencyProperty.Register(
+        nameof(CommitCommand), typeof(ICommand), typeof(AuthorityFileInput), new PropertyMetadata(null));
+
     public string SerializedDocument { get => (string)GetValue(SerializedDocumentProperty); set => SetValue(SerializedDocumentProperty, value); }
     public string AcceptedFileTypes { get => (string)GetValue(AcceptedFileTypesProperty); set => SetValue(AcceptedFileTypesProperty, value); }
+    public ICommand? CommitCommand { get => (ICommand?)GetValue(CommitCommandProperty); set => SetValue(CommitCommandProperty, value); }
 
     public AuthorityFileInput()
     {
@@ -51,5 +56,7 @@ public sealed class AuthorityFileInput : Button
         };
         SerializedDocument = payload.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
         Content = Path.GetFileName(dialog.FileName);
+        GetBindingExpression(SerializedDocumentProperty)?.UpdateSource();
+        if (CommitCommand?.CanExecute(null) == true) CommitCommand.Execute(null);
     }
 }

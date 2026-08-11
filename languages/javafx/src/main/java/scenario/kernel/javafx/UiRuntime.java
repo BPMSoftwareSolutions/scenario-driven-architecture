@@ -47,7 +47,7 @@ final class UiStateStore {
   }
   void updateInput(String stateId, String value) { inputs.put(stateId, value); validation.values().removeIf(rule -> rule.stateId().equals(stateId)); }
   void changed() { changed.run(); }
-  private static JsonNode atPath(JsonNode value, String path) {
+  static JsonNode atPath(JsonNode value, String path) {
     JsonNode current = value;
     for (String segment : path == null ? new String[0] : path.split("\\.")) current = current == null ? null : current.path(segment);
     return current == null ? NullNode.instance : current;
@@ -102,7 +102,14 @@ final class UiOperationExecutor {
       String input = state.inputs.getOrDefault(operation.inputStateId(), "");
       UiValidationRule failure = interaction.validation().stream().filter(rule -> rule.stateId().equals(operation.inputStateId()) && !rule.evaluate(input)).findFirst().orElse(null);
       if (failure != null) { state.status = "Failed"; state.error = failure.message(); state.validation.put(failure.validationId(), failure); state.changed(); return; }
-      try { begin("Executing"); complete(gateway.execute(json.readTree(input)), value -> { state.result = value; state.outcome = value.path("outcome"); },
+      try { begin("Executing"); complete(gateway.execute(json.readTree(input)), value -> {
+            state.result = value;
+            state.outcome = value.path("outcome");
+            for (UiRoleStateBinding binding : operation.targetBindings() == null ? List.<UiRoleStateBinding>of() : operation.targetBindings()) {
+              JsonNode output = UiStateStore.atPath(state.outcome, binding.path());
+              state.inputs.put(binding.stateId(), output.isTextual() ? output.asText() : output.toPrettyString());
+            }
+          },
           value -> value.hasNonNull("outcome") ? "Completed" : value.path("disposition").asText("Completed")); }
       catch (Exception error) { fail(error); } return;
     }

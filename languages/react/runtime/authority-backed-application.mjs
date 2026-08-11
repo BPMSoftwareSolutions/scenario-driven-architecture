@@ -116,6 +116,13 @@ function renderDocument(model, accessibleName) {
     "data-sda-kind": "media", "data-sda-document-model": JSON.stringify(model) }, ...blocks.map(renderBlock));
 }
 
+function structuredValue(value) {
+  if (typeof value !== "string") return value;
+  const candidate = value.trim();
+  if (!(candidate.startsWith("{") || candidate.startsWith("["))) return value;
+  try { return JSON.parse(candidate); } catch { return value; }
+}
+
 class UiProjectionBoundary extends globalThis.React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
@@ -154,6 +161,7 @@ function AuthorityBackedApplication({ application }) {
     if (reference.semanticKind === "input") {
       const inputProps = {
         "data-sda-kind": "input", "data-sda-id": item.inputId, "data-sda-state-id": item.stateId,
+        "data-sda-commit-operation-id": item.commitOperationId || undefined,
         "data-sda-focus": presentation.intent.focus,
         "aria-label": item.accessibleName, placeholder: item.placeholder, value: model.inputs[item.stateId] ?? "",
         onChange: (event) => state.updateInput(item.stateId, event.target.value)
@@ -169,7 +177,13 @@ function AuthorityBackedApplication({ application }) {
               const bytes = new Uint8Array(await file.arrayBuffer());
               let binary = "";
               for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-              state.updateInput(item.stateId, JSON.stringify({ fileName: file.name, mediaType: file.type || "application/octet-stream", contentBase64: btoa(binary) }));
+              const serialized = JSON.stringify({ fileName: file.name, mediaType: file.type || "application/octet-stream", contentBase64: btoa(binary) });
+              state.updateInput(item.stateId, serialized);
+              if (item.commitOperationId) {
+                const operation = interaction.operationIndex.get(item.commitOperationId);
+                if (!operation) throw new Error(`Unknown input commit operation '${item.commitOperationId}'.`);
+                await executor.execute(operation, { [item.stateId]: serialized });
+              }
             } }),
           h("span", { className: "sda-file-name", "aria-live": "polite" }, selected || "No document selected"));
       } else control = item.inputIntent === "structured-text" ? h("textarea", { ...inputProps, rows: 10 }) : h("input", { ...inputProps, type: "text" });
@@ -208,12 +222,13 @@ function AuthorityBackedApplication({ application }) {
     const stateDistinction = item.feedbackIntent === "status" ? presentation.intent.stateDistinction.status
       : item.feedbackIntent === "error" ? presentation.intent.stateDistinction.error : undefined;
     const content = displayValue(value);
+    const admittedValue = item.feedbackIntent === "document" ? structuredValue(value) : value;
     return h("section", { ...common, "data-sda-state-id": item.stateId, "aria-label": item.accessibleName, "aria-live": live, role,
       className: `sda-feedback sda-${item.feedbackIntent}`, "data-sda-surface": surface, "data-sda-state-distinction": stateDistinction,
-      "data-sda-presentation-intent": item.presentationIntent, "data-sda-feedback-value": JSON.stringify(value) },
+      "data-sda-presentation-intent": item.presentationIntent, "data-sda-feedback-value": JSON.stringify(admittedValue) },
       h("h3", { "data-sda-hierarchy": presentation.intent.hierarchy.itemLabel, "data-sda-typography": "label" }, item.label),
       item.feedbackIntent === "document"
-        ? renderDocument(value, item.accessibleName)
+        ? renderDocument(admittedValue, item.accessibleName)
         : item.feedbackIntent === "status" ? h("output", null, content) : renderStructured(value, item.presentationIntent));
   };
 

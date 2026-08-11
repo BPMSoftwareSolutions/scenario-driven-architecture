@@ -9,6 +9,7 @@ namespace ScenarioKernel.Wpf;
 public class AuthorityBackedViewModel : INotifyPropertyChanged
 {
     private readonly Dictionary<string, AuthorityCommand> _commands = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AuthorityCommand> _operationCommands = new(StringComparer.Ordinal);
     private readonly UiStateStore _state;
     private readonly UiActionDispatcher _dispatcher;
 
@@ -21,6 +22,12 @@ public class AuthorityBackedViewModel : INotifyPropertyChanged
         _dispatcher = new UiActionDispatcher(Application.Interaction, _state, executor);
         foreach (var action in Application.Interaction.Actions)
             _commands[action.ActionId] = new AuthorityCommand(token => _dispatcher.Dispatch(action.ActionId, token), () => _dispatcher.IsAvailable(action));
+        foreach (var input in Application.Interaction.Inputs.Where(value => !string.IsNullOrWhiteSpace(value.CommitOperationId)))
+        {
+            var operation = Application.Interaction.Operations.SingleOrDefault(value => value.OperationId == input.CommitOperationId)
+                ?? throw new InvalidOperationException($"Unknown input commit operation '{input.CommitOperationId}'.");
+            _operationCommands[input.CommitOperationId] = new AuthorityCommand(token => executor.Execute(operation, token), () => !_state.Busy);
+        }
         Collections = collections.Collections;
         _state.PropertyChanged += StatePropertyChanged;
     }
@@ -28,6 +35,7 @@ public class AuthorityBackedViewModel : INotifyPropertyChanged
     public ConsumerUiApplication Application { get; }
     public ObservableValueMap Inputs => _state.Inputs;
     public IReadOnlyDictionary<string, ICommand> Commands => _commands.ToDictionary(pair => pair.Key, pair => (ICommand)pair.Value, StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, ICommand> OperationCommands => _operationCommands.ToDictionary(pair => pair.Key, pair => (ICommand)pair.Value, StringComparer.Ordinal);
     public IReadOnlyDictionary<string, ObservableCollection<AuthorityRow>> Collections { get; }
     public ObservableValueMap StateValues { get; } = new();
     public string Status => _state.Status;
@@ -46,7 +54,11 @@ public class AuthorityBackedViewModel : INotifyPropertyChanged
         foreach (var binding in Application.Interaction.StateBindings.Where(value => value.Source != "user-input"))
             StateValues[binding.StateId] = _state.Resolve(binding)?.ToString() ?? string.Empty;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(projectedName));
-        if (args.PropertyName == nameof(UiStateStore.Busy)) foreach (var command in _commands.Values) command.Refresh();
+        if (args.PropertyName == nameof(UiStateStore.Busy))
+        {
+            foreach (var command in _commands.Values) command.Refresh();
+            foreach (var command in _operationCommands.Values) command.Refresh();
+        }
     }
 
     private static string ResolvePath(string value) => Path.IsPathRooted(value) ? value : Path.Combine(AppContext.BaseDirectory, value);

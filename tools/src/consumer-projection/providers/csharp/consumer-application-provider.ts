@@ -145,7 +145,11 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue, pr
     }
     if (inputIntent === "file-selection") {
       const accepted = records(item.acceptedFileTypes).map(String).join(",");
-      return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <wpf:AuthorityFileInput SerializedDocument="{Binding Inputs[${xml(item.stateId)}], Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptedFileTypes="${xml(accepted)}" AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)};input-intent:file-selection" />\n          </StackPanel>`;
+      const commit = typeof item.commitOperationId === "string" && item.commitOperationId.length > 0
+        ? ` CommitCommand="{Binding OperationCommands[${xml(item.commitOperationId)}]}"` : "";
+      const commitHelp = typeof item.commitOperationId === "string" && item.commitOperationId.length > 0
+        ? `;commit-operation:${xml(item.commitOperationId)}` : "";
+      return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <wpf:AuthorityFileInput SerializedDocument="{Binding Inputs[${xml(item.stateId)}], Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptedFileTypes="${xml(accepted)}"${commit} AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)};input-intent:file-selection${commitHelp}" />\n          </StackPanel>`;
     }
     const structured = inputIntent === "structured-text";
     return `          <StackPanel Margin="0,0,0,${xml(spacing.md)}">\n            <TextBlock Text="${label}" Style="{StaticResource SdaLabelStyle}" />\n            <TextBox Text="{Binding Inputs[${xml(item.stateId)}], UpdateSourceTrigger=PropertyChanged}"${structured ? ' AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="180" FontFamily="Consolas"' : ""} AutomationProperties.AutomationId="sda-input:${xml(refId)}" AutomationProperties.Name="${automation}" AutomationProperties.HelpText="surface:${xml(surfaces.control)};typography:body;focus:${xml(intent.focus)}" />\n          </StackPanel>`;
@@ -159,6 +163,7 @@ function renderSemanticItem(reference: RecordValue, interaction: RecordValue, pr
   if (semanticKind === "feedback") {
     const state = records(interaction.stateBindings).find((candidate) => candidate.stateId === item.stateId);
     const source = state?.source === "outcome" ? `StateValues[${xml(item.stateId)}]`
+      : state?.source === "user-input" ? `Inputs[${xml(item.stateId)}]`
       : state?.source === "query-result" ? "QueryResultJson"
       : state?.source === "execution-error" ? "Error"
         : state?.source === "execution-result" ? "ResultJson"

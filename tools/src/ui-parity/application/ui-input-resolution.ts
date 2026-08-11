@@ -237,6 +237,30 @@ function parseJsonSource(value: unknown, role: string): unknown {
   try { return JSON.parse(value); } catch { throw new Error(`Reviewed source '${role}' must contain valid JSON.`); }
 }
 
+function projectEvidenceDocument(value: unknown): JsonRecord {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Candidate evidence is required before a document can be projected.");
+  const evidence = value as JsonRecord;
+  const candidate = evidence.candidate && typeof evidence.candidate === "object" && !Array.isArray(evidence.candidate)
+    ? evidence.candidate as JsonRecord : {};
+  const experiences = records(evidence.experiences);
+  const contact = [text(candidate.email), text(candidate.phone)].filter(Boolean).join(" | ");
+  const skills = [...new Set(experiences.flatMap((item) => Array.isArray(item.skills) ? item.skills.map(String) : []))];
+  const experienceItems = experiences.map((item) => {
+    const context = [text(item.role), text(item.organization)].filter(Boolean).join(", ");
+    const dates = [text(item.start), text(item.end)].filter(Boolean).join(" - ");
+    const prefix = [context, dates ? `(${dates})` : ""].filter(Boolean).join(" ");
+    return { text: `${prefix}${prefix ? ": " : ""}${text(item.statement)}` };
+  });
+  const blocks: JsonRecord[] = [
+    { kind: "identity", primary: text(candidate.name) || "Imported candidate", secondary: text(candidate.headline), metadata: contact },
+    ...(text(candidate.headline) ? [{ kind: "section", title: "PROFESSIONAL PROFILE", content: [{ kind: "paragraph", text: text(candidate.headline) }] }] : []),
+    ...(skills.length > 0 ? [{ kind: "section", title: "CORE EXPERTISE", content: [{ kind: "paragraph", text: skills.join(" · ") }] }] : []),
+    { kind: "section", title: "PROFESSIONAL EXPERIENCE", content: [{ kind: "list", items: experienceItems }] },
+    { kind: "section", title: "EVIDENCE INTEGRITY", content: [{ kind: "emphasis", text: "This preview is projected only from evidence resolved from the selected candidate document." }] }
+  ];
+  return { documentType: "semantic-document.v1", page: { size: "letter", orientation: "portrait", marginIntent: "professional-resume" }, blocks };
+}
+
 function materialize(value: unknown, roles: ReadonlyMap<string, unknown>): unknown {
   if (Array.isArray(value)) return value.map((item) => materialize(item, roles));
   if (!value || typeof value !== "object") return value;
@@ -268,6 +292,9 @@ export async function resolveConsumerInput(workspaceRoot: string, operation: Res
       roles.set(text(step.targetRole), await extractRequirementSource(sources.get(text(step.urlSourceRole)), sources.get(text(step.textSourceRole)), findProfile(authority, step.profileId)));
     } else if (primitive === "parse-json") {
       roles.set(text(step.targetRole), parseJsonSource(sources.get(text(step.sourceRole)), text(step.sourceRole)));
+    } else if (primitive === "project-evidence-document") {
+      if (!roles.has(text(step.sourceRole))) throw new Error(`Document projection role '${text(step.sourceRole)}' has not been resolved.`);
+      roles.set(text(step.targetRole), projectEvidenceDocument(roles.get(text(step.sourceRole))));
     } else if (primitive === "compose-record") {
       roles.set(text(step.targetRole), materialize(step.template, roles));
     } else throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: input resolution primitive '${primitive}'.`);

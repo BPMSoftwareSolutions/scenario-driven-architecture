@@ -32,10 +32,12 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
       recipeId: "import-sources",
       steps: [
         { primitive: "extract-evidence-document", sourceRole: "candidate-document", profileId: "candidate-resume", targetRole: "candidate-review" },
+        { primitive: "project-evidence-document", sourceRole: "candidate-review", targetRole: "candidate-preview" },
         { primitive: "extract-requirement-source", urlSourceRole: "opportunity-url", textSourceRole: "opportunity-description", profileId: "target-opportunity", targetRole: "opportunity-review" }
       ],
       outputs: [
         { outputRole: "candidate-review", fromRole: "candidate-review" },
+        { outputRole: "candidate-preview", fromRole: "candidate-preview" },
         { outputRole: "opportunity-review", fromRole: "opportunity-review" }
       ]
     }]
@@ -81,6 +83,9 @@ test("digest-bound input resolution turns ordinary sources into reviewable seman
   assert.equal(result.outputs["candidate-review"].candidate.name, "Jordan Candidate");
   assert.equal(result.outputs["candidate-review"].experiences.length, 1);
   assert.deepEqual(result.outputs["candidate-review"].experiences[0].skills, ["React", "Java"]);
+  assert.equal(result.outputs["candidate-preview"].documentType, "semantic-document.v1");
+  assert.equal(result.outputs["candidate-preview"].blocks[0].primary, "Jordan Candidate");
+  assert.match(JSON.stringify(result.outputs["candidate-preview"]), /Built React and Java delivery platforms/);
   assert.equal(result.outputs["opportunity-review"].title, "Principal Platform Engineer");
   assert.equal(result.outputs["opportunity-review"].organization, "Target Systems");
   assert.equal(result.outputs["opportunity-review"].requirements.length, 3);
@@ -102,4 +107,74 @@ test("input resolution rejects authority drift before executing a recipe", async
     }, {}),
     /INPUT_RESOLUTION_AUTHORITY_DIGEST_DIVERGENCE/
   );
+});
+
+test("a committed file value overrides stale render state during automatic input resolution", async (context) => {
+  const { createUiOperationExecutor } = await import("../../../languages/browser/runtime/ui-operation-executor.mjs");
+  const originalFetch = global.fetch;
+  context.after(() => { global.fetch = originalFetch; });
+  let request;
+  global.fetch = async (_url, options) => {
+    request = JSON.parse(options.body);
+    return new Response(JSON.stringify({ outputs: { "candidate-review": { candidate: { name: "Jordan Candidate" }, experiences: [] } } }), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  let model = { inputs: { "candidate-document-state": "" }, busy: false, status: "Ready", error: "", validation: {} };
+  const updateModel = (update) => { model = update(model); };
+  const state = { inputs: model.inputs };
+  const executor = createUiOperationExecutor({ interaction: { validation: [] }, state, updateModel, activeRequest: { current: null } });
+  const committedDocument = JSON.stringify({ fileName: "candidate.docx", mediaType: "application/test", contentBase64: "AQ==" });
+
+  await executor.execute({
+    kind: "resolve-input",
+    arguments: {
+      authorityRef: "input-resolution.authority.json",
+      authorityDigest: `sha256:${"1".repeat(64)}`,
+      recipeId: "import-candidate-document",
+      sourceBindings: [{ role: "candidate-document", stateId: "candidate-document-state" }],
+      targetBindings: [{ role: "candidate-review", stateId: "candidate-import-review-state" }]
+    }
+  }, { "candidate-document-state": committedDocument });
+
+  assert.equal(request.sources["candidate-document-state"], committedDocument);
+  assert.match(model.inputs["candidate-import-review-state"], /Jordan Candidate/);
+  assert.equal(model.status, "Sources admitted");
+});
+
+test("capability outcome bindings replace the imported document in the same preview state", async (context) => {
+  const { createUiOperationExecutor } = await import("../../../languages/browser/runtime/ui-operation-executor.mjs");
+  const originalFetch = global.fetch;
+  context.after(() => { global.fetch = originalFetch; });
+  global.fetch = async () => new Response(JSON.stringify({
+    disposition: "ADMITTED",
+    outcome: {
+      resumeModel: {
+        document: { documentType: "semantic-document.v1", title: "Tailored resume", blocks: [] }
+      }
+    }
+  }), { status: 200, headers: { "content-type": "application/json" } });
+  let model = {
+    inputs: {
+      "canonical-input": JSON.stringify({ candidateProfile: {}, targetOpportunity: {} }),
+      "resume-document-state": JSON.stringify({ documentType: "semantic-document.v1", title: "Imported resume", blocks: [] })
+    },
+    busy: false, status: "Ready", error: "", validation: {}, result: null, queryResult: null, outcome: null
+  };
+  const updateModel = (update) => { model = update(model); };
+  const state = { inputs: model.inputs };
+  const executor = createUiOperationExecutor({ interaction: { validation: [] }, state, updateModel, activeRequest: { current: null } });
+
+  await executor.execute({
+    kind: "execute-capability",
+    arguments: {
+      inputStateId: "canonical-input",
+      targetBindings: [{ path: "resumeModel.document", stateId: "resume-document-state" }]
+    }
+  });
+
+  assert.match(model.inputs["resume-document-state"], /Tailored resume/);
+  assert.doesNotMatch(model.inputs["resume-document-state"], /Imported resume/);
+  assert.equal(model.status, "Completed");
 });

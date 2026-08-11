@@ -64,7 +64,7 @@ public final class ConsumerUiModel {
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiInput(String inputId, String stateId, String label, String inputIntent,
-      List<String> acceptedFileTypes, String placeholder, Accessibility accessibility) {
+      String commitOperationId, List<String> acceptedFileTypes, String placeholder, Accessibility accessibility) {
     public String accessibleName() { return accessibility == null ? "" : accessibility.name(); }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
@@ -95,7 +95,7 @@ public final class ConsumerUiModel {
     private static Object nullable(Object value) { return value == null ? "" : value; }
   }
   @JsonIgnoreProperties(ignoreUnknown = true)
-  public record UiRoleStateBinding(String role, String stateId) {}
+  public record UiRoleStateBinding(String role, String stateId, String path) {}
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record UiValidationRule(String validationId, String stateId, String rule, String message) {
     public boolean evaluate(String value) {

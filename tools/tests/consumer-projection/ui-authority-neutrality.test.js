@@ -51,6 +51,7 @@ test("canonical UI authority is framework-neutral and topologically closed", () 
   }
   for (const input of interaction.inputs) {
     assert.ok(states.has(input.stateId), input.inputId);
+    if (input.commitOperationId) assert.ok(operations.has(input.commitOperationId), input.inputId);
     assert.ok(input.accessibility.name, input.inputId);
   }
   for (const action of interaction.actions) {
@@ -65,6 +66,12 @@ test("canonical UI authority is framework-neutral and topologically closed", () 
   for (const feedback of interaction.feedback) {
     assert.ok(states.has(feedback.stateId), feedback.feedbackId);
     assert.ok(feedback.accessibility.name, feedback.feedbackId);
+  }
+  for (const operation of interaction.operations) {
+    for (const binding of operation.targetBindings ?? []) {
+      assert.ok(states.has(binding.stateId), `${operation.operationId}:${binding.stateId}`);
+      if (operation.kind === "execute-capability") assert.ok(binding.path, operation.operationId);
+    }
   }
   for (const validation of interaction.validation) assert.ok(states.has(validation.stateId), validation.validationId);
   assert.ok(authority.experienceAuthority.conditions.length > 0);

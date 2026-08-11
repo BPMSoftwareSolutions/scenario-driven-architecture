@@ -65,6 +65,11 @@
                 },
                 {
                   "type": "object", "additionalProperties": false,
+                  "required": ["primitive", "sourceRole", "targetRole"],
+                  "properties": { "primitive": { "const": "project-evidence-document" }, "sourceRole": { "type": "string" }, "targetRole": { "type": "string" } }
+                },
+                {
+                  "type": "object", "additionalProperties": false,
                   "required": ["primitive", "targetRole", "template"],
                   "properties": { "primitive": { "const": "compose-record" }, "targetRole": { "type": "string" }, "template": { "type": "object" } }
                 }

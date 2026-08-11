@@ -41,7 +41,7 @@ public sealed record ConsumerUiApplication(
             Text(value, "informationId"), Text(value, "content"), Text(value, "importance"), AccessibleName(value))).ToArray();
         var inputs = Objects(raw, "inputs").Select(value => new UiInput(
             Text(value, "inputId"), Text(value, "stateId"), Text(value, "label"), Text(value, "inputIntent"),
-            Strings(value, "acceptedFileTypes"), OptionalText(value, "placeholder"), AccessibleName(value))).ToArray();
+            OptionalText(value, "commitOperationId"), Strings(value, "acceptedFileTypes"), OptionalText(value, "placeholder"), AccessibleName(value))).ToArray();
         var actions = Objects(raw, "actions").Select(value =>
         {
             var availability = Object(value, "availability");
@@ -68,12 +68,15 @@ public sealed record ConsumerUiApplication(
         {
             "cancel" => new CancelOperation(operationId),
             "load-fixture" => new LoadFixtureOperation(operationId, Text(raw, "fixtureId"), Text(raw, "targetStateId")),
-            "execute-capability" => new ExecuteCapabilityOperation(operationId, Text(raw, "inputStateId")),
+            "execute-capability" => new ExecuteCapabilityOperation(operationId, Text(raw, "inputStateId"),
+                Objects(raw, "targetBindings").Select(value => new UiRoleStateBinding(
+                    OptionalText(value, "role"), Text(value, "stateId"), OptionalText(value, "path"))).ToArray()),
             "execute-query" => new ExecuteQueryOperation(operationId, Text(raw, "queryId"),
                 Objects(raw, "parameterBindings").Select(value => new UiQueryParameterBinding(Text(value, "parameter"), Text(value, "stateId"))).ToArray()),
             "resolve-input" => new ResolveInputOperation(operationId, Text(raw, "authorityRef"), Text(raw, "authorityDigest"), Text(raw, "recipeId"),
                 Objects(raw, "sourceBindings").Select(value => new UiRoleStateBinding(Text(value, "role"), Text(value, "stateId"))).ToArray(),
-                Objects(raw, "targetBindings").Select(value => new UiRoleStateBinding(Text(value, "role"), Text(value, "stateId"))).ToArray()),
+                Objects(raw, "targetBindings").Select(value => new UiRoleStateBinding(
+                    OptionalText(value, "role"), Text(value, "stateId"), OptionalText(value, "path"))).ToArray()),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: UI operation kind '{kind}' is unsupported.")
         };
     }
@@ -134,7 +137,7 @@ public sealed record ExperienceAuthority(string ExperienceId, string CapabilityB
 public sealed record ExperienceCondition(string ConditionId, string Assertion);
 public sealed record UiStateBinding(string StateId, string Source, string Path, object? InitialValue);
 public sealed record UiInformation(string InformationId, string Content, string Importance, string AccessibleName);
-public sealed record UiInput(string InputId, string StateId, string Label, string InputIntent,
+public sealed record UiInput(string InputId, string StateId, string Label, string InputIntent, string CommitOperationId,
     IReadOnlyList<string> AcceptedFileTypes, string Placeholder, string AccessibleName);
 
 public sealed record ActionAvailability(string StateId, string Operator, object? Value)
@@ -164,9 +167,13 @@ public sealed record LoadFixtureOperation(string Id, string FixtureId, string Ta
 {
     public override IReadOnlyDictionary<string, object?> Arguments => new Dictionary<string, object?> { ["fixtureId"] = FixtureId, ["targetStateId"] = TargetStateId };
 }
-public sealed record ExecuteCapabilityOperation(string Id, string InputStateId) : UiOperation(Id, "execute-capability")
+public sealed record ExecuteCapabilityOperation(string Id, string InputStateId,
+    IReadOnlyList<UiRoleStateBinding> TargetBindings) : UiOperation(Id, "execute-capability")
 {
-    public override IReadOnlyDictionary<string, object?> Arguments => new Dictionary<string, object?> { ["inputStateId"] = InputStateId };
+    public override IReadOnlyDictionary<string, object?> Arguments => new Dictionary<string, object?>
+    {
+        ["inputStateId"] = InputStateId, ["targetBindings"] = TargetBindings
+    };
 }
 public sealed record ExecuteQueryOperation(string Id, string QueryId, IReadOnlyList<UiQueryParameterBinding> ParameterBindings) : UiOperation(Id, "execute-query")
 {
@@ -182,7 +189,7 @@ public sealed record ResolveInputOperation(string Id, string AuthorityRef, strin
     };
 }
 public sealed record UiQueryParameterBinding(string Parameter, string StateId);
-public sealed record UiRoleStateBinding(string Role, string StateId);
+public sealed record UiRoleStateBinding(string Role, string StateId, string Path = "");
 
 public sealed record UiValidationRule(string ValidationId, string StateId, string Rule, string Message)
 {

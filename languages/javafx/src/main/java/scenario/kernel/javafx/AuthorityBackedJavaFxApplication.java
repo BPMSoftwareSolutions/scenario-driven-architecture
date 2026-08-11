@@ -1,6 +1,7 @@
 package scenario.kernel.javafx;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Files;
@@ -26,8 +27,10 @@ import scenario.kernel.javafx.ConsumerUiModel.*;
 
 /** Generic JavaFX renderer. It owns JavaFX mechanics and no consumer vocabulary. */
 public final class AuthorityBackedJavaFxApplication extends Application {
+  private static final ObjectMapper JSON = new ObjectMapper();
   private ConsumerUiApplication application;
   private UiStateStore state;
+  private UiOperationExecutor executor;
   private UiActionDispatcher dispatcher;
   private UiCollectionProjector collections;
   private VBox root;
@@ -47,7 +50,7 @@ public final class AuthorityBackedJavaFxApplication extends Application {
     root = new VBox(0); root.setPadding(Insets.EMPTY); root.setAccessibleText(application.title());
     root.setStyle("-fx-background-color: " + tokenText("colors", "pageSurface", "#EEF2F7") + ";");
     state = new UiStateStore(application.interaction(), () -> Platform.runLater(this::render));
-    var executor = new UiOperationExecutor(application.interaction(), state,
+    executor = new UiOperationExecutor(application.interaction(), state,
         new HttpUiPlatformGateway(URI.create(System.getProperty("sda.ui.platform-origin", "http://127.0.0.1:43137"))));
     dispatcher = new UiActionDispatcher(application.interaction(), state, executor);
     collections = new UiCollectionProjector(application.interaction(), state);
@@ -159,6 +162,8 @@ public final class AuthorityBackedJavaFxApplication extends Application {
     if (definition instanceof UiInput value) {
       if ("file-selection".equals(value.inputIntent())) {
         Button picker = semantic(new Button("Choose document…"), "input", value.inputId());
+        if (value.commitOperationId() != null && !value.commitOperationId().isBlank())
+          picker.getProperties().put("sda.commitOperationId", value.commitOperationId());
         picker.setAccessibleText(value.accessibleName());
         picker.setMaxWidth(Double.MAX_VALUE);
         picker.setOnAction(ignored -> {
@@ -175,6 +180,8 @@ public final class AuthorityBackedJavaFxApplication extends Application {
             var payload = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode(); payload.put("fileName", selected.getName());
             payload.put("mediaType", mediaType); payload.put("contentBase64", Base64.getEncoder().encodeToString(Files.readAllBytes(selected.toPath())));
             state.updateInput(value.stateId(), payload.toString()); picker.setText(selected.getName());
+            if (value.commitOperationId() != null && !value.commitOperationId().isBlank())
+              executor.execute(application.interaction().operation(value.commitOperationId()));
           } catch (Exception error) { state.error = error.getMessage(); state.status = "Failed"; state.changed(); }
         });
         Label fieldLabel = new Label(value.label());
@@ -214,6 +221,9 @@ public final class AuthorityBackedJavaFxApplication extends Application {
     }
     if (definition instanceof UiFeedback value) {
       JsonNode resolved = state.resolve(application.interaction().state(value.stateId()));
+      if ("document".equals(value.feedbackIntent()) && resolved.isTextual()) {
+        try { resolved = JSON.readTree(resolved.asText()); } catch (Exception ignored) { }
+      }
       String text = resolved.isTextual() ? resolved.asText() : resolved.toPrettyString();
       Node output;
       if ("document".equals(value.feedbackIntent())) {
