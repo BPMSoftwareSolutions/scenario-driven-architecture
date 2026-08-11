@@ -24,7 +24,8 @@
       "required": ["semanticKind", "refId"],
       "properties": {
         "semanticKind": { "type": "string", "enum": ["input", "action"] },
-        "refId": { "$ref": "#/$defs/semanticId" }
+        "refId": { "$ref": "#/$defs/semanticId" },
+        "commitOperationId": { "$ref": "#/$defs/semanticId" }
       }
     },
     "realization": {
@@ -34,6 +35,7 @@
       "properties": {
         "semanticKind": { "type": "string", "enum": ["input", "action"] },
         "refId": { "$ref": "#/$defs/semanticId" },
+        "commitOperationId": { "$ref": "#/$defs/semanticId" },
         "nativeRole": { "type": "string", "minLength": 1 },
         "nativeLocator": { "type": "string", "minLength": 1 }
       }

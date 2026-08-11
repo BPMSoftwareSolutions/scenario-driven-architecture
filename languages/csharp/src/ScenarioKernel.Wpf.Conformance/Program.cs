@@ -235,16 +235,25 @@ internal sealed class NativeWpfUiCollector(string workspaceRoot, string executab
                 var id = definition[idName]!.GetValue<string>();
                 declared.Add($"{kind}:{id}");
                 var requirement = new JsonObject { ["semanticKind"] = kind, ["refId"] = id };
+                var commitOperationId = kind == "input" ? definition["commitOperationId"]?.GetValue<string>() : null;
+                if (!string.IsNullOrWhiteSpace(commitOperationId)) requirement["commitOperationId"] = commitOperationId;
                 required.Add(requirement.DeepClone());
                 var element = TryElement(window, id);
-                if (element is null) unbound.Add(requirement.DeepClone());
-                else realized.Add(new JsonObject
+                var commitIsWired = string.IsNullOrWhiteSpace(commitOperationId) ||
+                    element?.Current.HelpText.Contains($"commit-operation:{commitOperationId}", StringComparison.Ordinal) == true;
+                if (element is null || !commitIsWired) unbound.Add(requirement.DeepClone());
+                else
                 {
-                    ["semanticKind"] = kind,
-                    ["refId"] = id,
-                    ["nativeRole"] = role,
-                    ["nativeLocator"] = $"AutomationId=sda-{kind}:{id}"
-                });
+                    var realization = new JsonObject
+                    {
+                        ["semanticKind"] = kind,
+                        ["refId"] = id,
+                        ["nativeRole"] = role,
+                        ["nativeLocator"] = $"AutomationId=sda-{kind}:{id}"
+                    };
+                    if (!string.IsNullOrWhiteSpace(commitOperationId)) realization["commitOperationId"] = commitOperationId;
+                    realized.Add(realization);
+                }
             }
         }
         var invented = new JsonArray();

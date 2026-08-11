@@ -27,6 +27,7 @@ function admitInformation(raw) {
 function admitInput(raw) {
   return Object.freeze({
     inputId: raw.inputId, stateId: raw.stateId, label: raw.label, inputIntent: raw.inputIntent,
+    commitOperationId: raw.commitOperationId ?? "",
     acceptedFileTypes: Object.freeze(values(raw.acceptedFileTypes).map(String)), placeholder: raw.placeholder ?? "",
     ...accessibility(raw.accessibility)
   });
@@ -60,7 +61,7 @@ function admitOperation(raw) {
   if (Array.isArray(argumentsValue.sourceBindings)) admittedArguments.sourceBindings = Object.freeze(
     argumentsValue.sourceBindings.map((binding) => Object.freeze({ role: binding.role, stateId: binding.stateId })));
   if (Array.isArray(argumentsValue.targetBindings)) admittedArguments.targetBindings = Object.freeze(
-    argumentsValue.targetBindings.map((binding) => Object.freeze({ role: binding.role, stateId: binding.stateId })));
+    argumentsValue.targetBindings.map((binding) => Object.freeze({ role: binding.role, path: binding.path, stateId: binding.stateId })));
   return Object.freeze({ operationId, kind, arguments: Object.freeze(admittedArguments) });
 }
 

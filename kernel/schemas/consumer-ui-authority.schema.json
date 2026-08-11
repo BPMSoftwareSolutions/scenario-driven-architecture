@@ -96,6 +96,7 @@
         "label": { "type": "string", "minLength": 1 },
         "inputIntent": { "type": "string", "enum": ["text", "structured-text", "single-choice", "boolean-choice", "date", "file-selection"] },
         "stateId": { "$ref": "#/$defs/semanticId" },
+        "commitOperationId": { "$ref": "#/$defs/semanticId" },
         "acceptedFileTypes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
         "placeholder": { "type": "string" },
         "accessibility": { "$ref": "#/$defs/accessibility" }
@@ -189,7 +190,20 @@
           "properties": {
             "operationId": { "$ref": "#/$defs/semanticId" },
             "kind": { "const": "execute-capability" },
-            "inputStateId": { "$ref": "#/$defs/semanticId" }
+            "inputStateId": { "$ref": "#/$defs/semanticId" },
+            "targetBindings": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path", "stateId"],
+                "properties": {
+                  "path": { "type": "string", "minLength": 1 },
+                  "stateId": { "$ref": "#/$defs/semanticId" }
+                }
+              }
+            }
           }
         },
         {

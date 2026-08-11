@@ -215,15 +215,15 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
   private ObjectNode observeWiring(String authorityDigest) throws Exception {
     ArrayNode required = JSON.createArrayNode(); ArrayNode realized = JSON.createArrayNode(); ArrayNode unbound = JSON.createArrayNode();
     Set<String> declared = new HashSet<>();
-    for (UiInput input : application().interaction().inputs()) wiringItem("input", input.inputId(), "text-entry", required, realized, unbound, declared);
-    for (UiAction action : application().interaction().actions()) wiringItem("action", action.actionId(), "button", required, realized, unbound, declared);
+    for (UiInput input : application().interaction().inputs()) wiringItem("input", input.inputId(), "text-entry", input.commitOperationId(), required, realized, unbound, declared);
+    for (UiAction action : application().interaction().actions()) wiringItem("action", action.actionId(), "button", null, required, realized, unbound, declared);
     ArrayNode invented = JSON.createArrayNode();
     for (Node node : semanticNodes()) {
       String kind = String.valueOf(node.getProperties().get("sda.semanticKind"));
       String id = String.valueOf(node.getProperties().get("sda.refId"));
       if (!(node instanceof Button) && !(node instanceof TextInputControl)) continue;
       if (!("input".equals(kind) || "action".equals(kind)) || declared.contains(kind + ":" + id)) continue;
-      invented.add(nativeRealization(kind, id, node instanceof Button ? "button" : "text-entry", node));
+      invented.add(nativeRealization(kind, id, node instanceof Button ? "button" : "text-entry", null, node));
     }
     ObjectNode result = JSON.createObjectNode();
     result.put("wiringConformanceType", "consumer-ui-wiring-conformance.v1");
@@ -234,16 +234,20 @@ public final class NativeJavaFxProofTest extends ApplicationTest {
     return result;
   }
 
-  private void wiringItem(String kind, String id, String role, ArrayNode required, ArrayNode realized, ArrayNode unbound,
+  private void wiringItem(String kind, String id, String role, String commitOperationId, ArrayNode required, ArrayNode realized, ArrayNode unbound,
       Set<String> declared) throws Exception {
     ObjectNode requirement = JSON.createObjectNode(); requirement.put("semanticKind", kind); requirement.put("refId", id);
+    if (commitOperationId != null && !commitOperationId.isBlank()) requirement.put("commitOperationId", commitOperationId);
     required.add(requirement.deepCopy()); declared.add(kind + ":" + id);
     Node node = optionalNode(kind, id);
-    if (node == null) unbound.add(requirement); else realized.add(nativeRealization(kind, id, role, node));
+    boolean commitIsWired = commitOperationId == null || commitOperationId.isBlank() ||
+        commitOperationId.equals(node == null ? null : node.getProperties().get("sda.commitOperationId"));
+    if (node == null || !commitIsWired) unbound.add(requirement); else realized.add(nativeRealization(kind, id, role, commitOperationId, node));
   }
 
-  private ObjectNode nativeRealization(String kind, String id, String role, Node node) throws Exception {
+  private ObjectNode nativeRealization(String kind, String id, String role, String commitOperationId, Node node) throws Exception {
     ObjectNode value = JSON.createObjectNode(); value.put("semanticKind", kind); value.put("refId", id); value.put("nativeRole", role);
+    if (commitOperationId != null && !commitOperationId.isBlank()) value.put("commitOperationId", commitOperationId);
     value.put("nativeLocator", "Node.id=" + fx(node::getId)); return value;
   }
 

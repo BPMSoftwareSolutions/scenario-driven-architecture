@@ -58,7 +58,7 @@ public sealed class AuthorityStructuredSurface : UserControl
         return panel;
     }
 
-    private static UIElement Empty() => new TextBlock { Text = "Available after resume tailoring.", Foreground = Brush("#6C768B"), FontSize = 12 };
+    private static UIElement Empty() => new TextBlock { Text = "Available after capability execution.", Foreground = Brush("#6C768B"), FontSize = 12 };
     private static SolidColorBrush Brush(string value) => new((Color)ColorConverter.ConvertFromString(value));
     private static string Titleize(string value) => System.Text.RegularExpressions.Regex.Replace(value.Replace('-', ' ').Replace('_', ' '), "([a-z0-9])([A-Z])", "$1 $2");
 }
