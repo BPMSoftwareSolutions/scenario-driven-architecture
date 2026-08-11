@@ -1,0 +1,11 @@
+{
+  "bindingType": "responsibility-provider-bindings.v1",
+  "bindings": [
+    {
+      "responsibilityId": "resolve-interface-authority-into-target-neutral-operation-graph",
+      "providerId": "typescript-api-operation-graph-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/api-interface-projection/derive-api-operation-graph/provider.js",
+      "requires": []
+    }
+  ]
+}

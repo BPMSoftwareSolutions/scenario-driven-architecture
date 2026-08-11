@@ -1,0 +1,11 @@
+{
+  "bindingType": "observation-bindings.v1",
+  "bindings": [
+    {
+      "conditionId": "api-operation-graph-is-complete-target-neutral-and-content-addressed",
+      "evaluatorId": "typescript-api-operation-graph-obligation-evaluator.v1",
+      "evidenceContractId": "api-operation-graph-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/api-interface-projection/derive-api-operation-graph/obligation.js"
+    }
+  ]
+}

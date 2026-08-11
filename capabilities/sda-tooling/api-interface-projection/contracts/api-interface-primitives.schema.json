@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/api-interface-primitives.schema.json",
+  "title": "API interface authority primitives",
+  "$defs": {
+    "semanticId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*\\.[0-9]+\\.[0-9]+$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "contractId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.v[1-9][0-9]*$"
+    },
+    "scope": {
+      "type": "string",
+      "pattern": "^sda\\.[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$"
+    },
+    "routePath": {
+      "type": "string",
+      "pattern": "^/v[1-9][0-9]*(?:/[a-z0-9-]+|/\\{[a-z][A-Za-z0-9]*\\})+$"
+    },
+    "contractBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractId", "contractDigest"],
+      "properties": {
+        "contractId": { "$ref": "#/$defs/contractId" },
+        "contractDigest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameterId", "wireName", "location", "required", "valueType"],
+      "properties": {
+        "parameterId": { "$ref": "#/$defs/semanticId" },
+        "wireName": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+        },
+        "location": { "enum": ["PATH", "QUERY", "HEADER"] },
+        "required": { "type": "boolean" },
+        "valueType": { "enum": ["STRING", "POSITIVE_INTEGER"] }
+      }
+    }
+  }
+}

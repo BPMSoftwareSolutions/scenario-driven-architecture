@@ -1,0 +1,18 @@
+{
+  "catalogType": "sda-api-contract-catalog.v1",
+  "contracts": [
+    { "contractId": "api-problem.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/api-problem.schema.json", "schemaDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" },
+    { "contractId": "capability-availability-resource.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/capability-availability-resource.schema.json", "schemaDigest": "sha256:ef4f3a9b5917b7a35133637a7517058ab2a9addf94d6ae5cefbe470dd0f76a96" },
+    { "contractId": "capability-registration-identifier-request.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/capability-registration-identifier-request.schema.json", "schemaDigest": "sha256:ecf34638624d48bfadd5cd4f59eb444bd40bae2f329f10ceeb1f5d828421c791" },
+    { "contractId": "capability-registration-resource.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/capability-registration-resource.schema.json", "schemaDigest": "sha256:4540f03242f103939f5aa530489b33896f4c06bc13b0be5889468a514cf677bf" },
+    { "contractId": "execution-event-collection.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-event-collection.schema.json", "schemaDigest": "sha256:0308c80e7ce4c3fc976cf141ba66c17e7c58e14191e70d05af6b0f6cf92ebd2b" },
+    { "contractId": "execution-event-query.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-event-query.schema.json", "schemaDigest": "sha256:e8a61fb52331365a0c10096f06a57a8a6893dd9686f6745cf86743de4a855d8f" },
+    { "contractId": "execution-evidence-resource.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-evidence-resource.schema.json", "schemaDigest": "sha256:2447ab1ca849f165a1f58435c3f986eddfeedc2eb261f45d365690b340c93d5e" },
+    { "contractId": "execution-identifier-request.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-identifier-request.schema.json", "schemaDigest": "sha256:e7c7010893ebf69819483ac3a3906534cb349a322828292fd65adc3c50840bf4" },
+    { "contractId": "execution-resource.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-resource.schema.json", "schemaDigest": "sha256:649ea25b8f9c2ee56cd6417b682ed81afd8404ac78799e1229a583acbdb5914b" },
+    { "contractId": "execution-submission.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/execution-submission.schema.json", "schemaDigest": "sha256:85004aa87af27856cd3b2459a980efbaa88a8cc0fc4e5ec049a866a1d35d6d84" },
+    { "contractId": "realization-plan-identifier-request.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/realization-plan-identifier-request.schema.json", "schemaDigest": "sha256:c1ae62f27e05d1e8fbf0ee111d2f5a4de0333e2bfc4d0785d8a8622962ac5785" },
+    { "contractId": "realization-plan-resource.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/realization-plan-resource.schema.json", "schemaDigest": "sha256:4e5bbe165c28830b7fef77b301f3f730c02a1ecb42d7b9c869608b325f9951b5" },
+    { "contractId": "realization-plan-submission.v1", "schemaRef": "capabilities/sda-tooling/api-interface-projection/contracts/realization-plan-submission.schema.json", "schemaDigest": "sha256:b562195a91b01ceb4b6a9a7a20fd3d90ecd7a6799bfe893e950cc8632279d331" }
+  ]
+}

@@ -203,6 +203,13 @@
       "description": "Generic UI tooling may verify and route consumer source roles but cannot interpret consumer meaning. Domain interpretation must resolve through a consumer-owned semantic read-model provider; embedded domain algorithms yield CONSUMER_DOMAIN_INTERPRETATION_LEAKAGE.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K025",
+      "name": "Public interface authority boundary",
+      "description": "Canonical public interface authority lives under /interfaces and uses the api vocabulary. HTTP, OpenAPI, SDK, and host artifacts are derived transport embodiments and cannot redefine capability, scenario, obligation, experience, or contract meaning.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

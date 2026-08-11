@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/api/capability-registration-identifier-request.v1.schema.json",
+  "title": "Capability registration identifier request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registrationId"],
+  "properties": {
+    "registrationId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$" }
+  }
+}

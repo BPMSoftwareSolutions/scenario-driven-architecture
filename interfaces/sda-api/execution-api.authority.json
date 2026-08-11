@@ -1,0 +1,121 @@
+{
+  "interfaceAuthorityType": "sda-api-interface-authority.v1",
+  "apiId": "sda-execution-api",
+  "apiVersion": "1.0.0",
+  "title": "SDA Execution API",
+  "operations": [
+    {
+      "operationId": "submit-governed-execution",
+      "summary": "Submit caller-controlled intent for governed asynchronous execution",
+      "method": "POST",
+      "path": "/v1/executions",
+      "interaction": "ASYNCHRONOUS",
+      "source": {
+        "capabilityId": "execution-resource-api",
+        "scenarioId": "submit-governed-execution",
+        "inputContractId": "execution-submission.v1",
+        "resultContractId": "execution-resource.v1",
+        "obligationId": "public-submission-cannot-assert-trusted-platform-context",
+        "experienceId": "execution-submission-is-safe-and-retryable"
+      },
+      "body": {
+        "contractId": "execution-submission.v1",
+        "contractDigest": "sha256:85004aa87af27856cd3b2459a980efbaa88a8cc0fc4e5ec049a866a1d35d6d84"
+      },
+      "parameters": [
+        { "parameterId": "idempotency-key", "wireName": "Idempotency-Key", "location": "HEADER", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 202, "disposition": "SUCCESS", "contract": { "contractId": "execution-resource.v1", "contractDigest": "sha256:649ea25b8f9c2ee56cd6417b682ed81afd8404ac78799e1229a583acbdb5914b" } },
+        { "statusCode": 400, "disposition": "REJECTION", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 409, "disposition": "CONFLICT", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
+      ],
+      "requiredScopes": ["sda.execution.submit"],
+      "idempotency": "REQUIRED",
+      "deprecated": false
+    },
+    {
+      "operationId": "inspect-governed-execution",
+      "summary": "Read the current tenant-authorized execution resource",
+      "method": "GET",
+      "path": "/v1/executions/{executionId}",
+      "interaction": "SYNCHRONOUS",
+      "source": {
+        "capabilityId": "execution-resource-api",
+        "scenarioId": "inspect-governed-execution",
+        "inputContractId": "execution-identifier-request.v1",
+        "resultContractId": "execution-resource.v1",
+        "obligationId": "execution-state-read-does-not-disclose-another-tenant",
+        "experienceId": "execution-progress-is-inspectable"
+      },
+      "parameters": [
+        { "parameterId": "execution-id", "wireName": "executionId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-resource.v1", "contractDigest": "sha256:649ea25b8f9c2ee56cd6417b682ed81afd8404ac78799e1229a583acbdb5914b" } },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
+      ],
+      "requiredScopes": ["sda.execution.read"],
+      "idempotency": "NOT_APPLICABLE",
+      "deprecated": false
+    },
+    {
+      "operationId": "read-execution-events",
+      "summary": "Read a bounded page of sanitized execution lifecycle testimony",
+      "method": "GET",
+      "path": "/v1/executions/{executionId}/events",
+      "interaction": "SYNCHRONOUS",
+      "source": {
+        "capabilityId": "execution-resource-api",
+        "scenarioId": "read-execution-events",
+        "inputContractId": "execution-event-query.v1",
+        "resultContractId": "execution-event-collection.v1",
+        "obligationId": "event-testimony-is-bounded-authorized-and-sanitized",
+        "experienceId": "execution-lifecycle-is-auditable"
+      },
+      "parameters": [
+        { "parameterId": "execution-id", "wireName": "executionId", "location": "PATH", "required": true, "valueType": "STRING" },
+        { "parameterId": "cursor", "wireName": "cursor", "location": "QUERY", "required": false, "valueType": "STRING" },
+        { "parameterId": "limit", "wireName": "limit", "location": "QUERY", "required": false, "valueType": "POSITIVE_INTEGER" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-event-collection.v1", "contractDigest": "sha256:0308c80e7ce4c3fc976cf141ba66c17e7c58e14191e70d05af6b0f6cf92ebd2b" } },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
+      ],
+      "requiredScopes": ["sda.execution.events.read"],
+      "idempotency": "NOT_APPLICABLE",
+      "deprecated": false
+    },
+    {
+      "operationId": "read-execution-evidence",
+      "summary": "Read content-addressed admitted execution evidence",
+      "method": "GET",
+      "path": "/v1/executions/{executionId}/evidence",
+      "interaction": "SYNCHRONOUS",
+      "source": {
+        "capabilityId": "execution-resource-api",
+        "scenarioId": "read-execution-evidence",
+        "inputContractId": "execution-identifier-request.v1",
+        "resultContractId": "execution-evidence-resource.v1",
+        "obligationId": "execution-evidence-retains-bundle-and-scenario-lineage",
+        "experienceId": "execution-outcome-is-provable"
+      },
+      "parameters": [
+        { "parameterId": "execution-id", "wireName": "executionId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "contract": { "contractId": "execution-evidence-resource.v1", "contractDigest": "sha256:2447ab1ca849f165a1f58435c3f986eddfeedc2eb261f45d365690b340c93d5e" } },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } },
+        { "statusCode": 500, "disposition": "FAILURE", "contract": { "contractId": "api-problem.v1", "contractDigest": "sha256:672132a3e74385462741553695028783e54fe9befb6ce98baf8cded239e584ff" } }
+      ],
+      "requiredScopes": ["sda.execution.evidence.read"],
+      "idempotency": "NOT_APPLICABLE",
+      "deprecated": false
+    }
+  ],
+  "authorityDigest": "sha256:e2aa7d3d72f922509bb87ab6a225dca8b91fdc157afa91e9620b6eb1f390b5dd"
+}

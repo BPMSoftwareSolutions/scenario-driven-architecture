@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/sda-api-interface-authority.v1.schema.json",
+  "title": "SDA API interface authority",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["interfaceAuthorityType", "apiId", "apiVersion", "title", "operations", "authorityDigest"],
+  "properties": {
+    "interfaceAuthorityType": { "const": "sda-api-interface-authority.v1" },
+    "apiId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+    "apiVersion": { "$ref": "api-interface-primitives.schema.json#/$defs/version" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "summary",
+          "method",
+          "path",
+          "interaction",
+          "source",
+          "parameters",
+          "responses",
+          "requiredScopes",
+          "idempotency",
+          "deprecated"
+        ],
+        "properties": {
+          "operationId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "method": { "enum": ["GET", "POST"] },
+          "path": { "$ref": "api-interface-primitives.schema.json#/$defs/routePath" },
+          "interaction": { "enum": ["SYNCHRONOUS", "ASYNCHRONOUS"] },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capabilityId", "scenarioId", "inputContractId", "resultContractId", "obligationId", "experienceId"],
+            "properties": {
+              "capabilityId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "scenarioId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "inputContractId": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+              "resultContractId": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+              "obligationId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+              "experienceId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" }
+            }
+          },
+          "body": { "$ref": "api-interface-primitives.schema.json#/$defs/contractBinding" },
+          "parameters": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "api-interface-primitives.schema.json#/$defs/parameter" }
+          },
+          "responses": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["statusCode", "disposition", "contract"],
+              "properties": {
+                "statusCode": { "type": "integer", "minimum": 100, "maximum": 599 },
+                "disposition": { "enum": ["SUCCESS", "REJECTION", "POLICY_DENIAL", "CONFLICT", "NOT_FOUND", "FAILURE"] },
+                "contract": { "$ref": "api-interface-primitives.schema.json#/$defs/contractBinding" }
+              }
+            }
+          },
+          "requiredScopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "api-interface-primitives.schema.json#/$defs/scope" }
+          },
+          "idempotency": { "enum": ["REQUIRED", "CONDITIONAL", "NOT_APPLICABLE"] },
+          "deprecated": { "type": "boolean" }
+        }
+      }
+    },
+    "authorityDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "fixtureType": "sda-api-operation-graph-projection-fixture.v1",
+  "interfaceAuthorityRefs": [
+    "interfaces/sda-api/execution-api.authority.json",
+    "interfaces/sda-api/realization-api.authority.json"
+  ],
+  "capabilityRefs": [
+    "capabilities/sda-api/execution-resource/capability.json",
+    "capabilities/sda-api/realization-resource/capability.json"
+  ],
+  "contractCatalogRef": "interfaces/sda-api/contract-catalog.json"
+}

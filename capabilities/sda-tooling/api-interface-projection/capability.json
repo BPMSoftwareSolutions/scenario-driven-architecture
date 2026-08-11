@@ -1,0 +1,46 @@
+{
+  "capabilityType": "scenario-driven-capability.v2",
+  "capabilityId": "api-interface-projection",
+  "name": "API Interface Projection",
+  "purpose": "derive one complete target-neutral API operation graph from admitted interface, capability, and contract authority before applying HTTP or OpenAPI policy",
+  "consumer": { "actor": "API product maintainer" },
+  "interfaces": [],
+  "scenarios": [
+    {
+      "scenarioType": "scenario.v2",
+      "scenarioId": "derive-api-operation-graph",
+      "name": "Derive API operation graph",
+      "input": {
+        "inputId": "admitted-api-interface-capability-and-contract-authority",
+        "contract": { "contractId": "derive-api-operation-graph-input.v1" }
+      },
+      "event": {
+        "eventId": "api-operation-graph-derivation-requested",
+        "responsibility": {
+          "responsibilityId": "resolve-interface-authority-into-target-neutral-operation-graph",
+          "statement": "verify content-addressed interface and contract authority, resolve every scenario binding, and derive one deterministic target-neutral operation graph"
+        },
+        "executionAuthorityId": "api-operation-graph-derivation.v1"
+      },
+      "outcome": {
+        "outcomeId": "api-operation-graph-known",
+        "obligation": {
+          "obligationId": "every-operation-is-unambiguous-resolved-and-source-attributable",
+          "statement": "every operation has one unique route, resolved request and response contracts, and exact capability scenario lineage",
+          "observableConditions": [
+            {
+              "conditionId": "api-operation-graph-is-complete-target-neutral-and-content-addressed",
+              "statement": "the graph contains every admitted API operation with x-sda lineage and one verified graph digest before transport projection"
+            }
+          ]
+        },
+        "evidence": { "contract": { "contractId": "api-operation-graph-evidence.v1" } },
+        "experience": {
+          "experienceId": "api-surface-is-reviewable-before-transport-projection",
+          "actor": "API product maintainer",
+          "promise": "the maintainer can review the complete semantic API surface before OpenAPI, hosting, or SDK mechanics are introduced"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+import fs from "node:fs";
+import path from "node:path";
+import type {
+  ApiContractDocument,
+  ApiInterfaceAuthority,
+  ApiSourceCapability,
+  DeriveApiOperationGraphInput
+} from "../../capabilities/api-interface-projection/derive-api-operation-graph/model.js";
+
+interface ApiContractCatalog {
+  readonly catalogType: "sda-api-contract-catalog.v1";
+  readonly contracts: readonly {
+    readonly contractId: string;
+    readonly schemaRef: string;
+    readonly schemaDigest: string;
+  }[];
+}
+
+interface ApiOperationGraphProjectionFixture {
+  readonly fixtureType: "sda-api-operation-graph-projection-fixture.v1";
+  readonly interfaceAuthorityRefs: readonly string[];
+  readonly capabilityRefs: readonly string[];
+  readonly contractCatalogRef: string;
+}
+
+function safeRegularFile(repositoryRoot: string, relativeRef: string): string {
+  if (path.isAbsolute(relativeRef) || relativeRef.includes("\\")) {
+    throw new Error(`API authority reference '${relativeRef}' is not a portable repository-relative path.`);
+  }
+  const segments = relativeRef.split("/");
+  if (segments.some((segment) => segment.length === 0 || segment === "." || segment === "..")) {
+    throw new Error(`API authority reference '${relativeRef}' escapes the repository root.`);
+  }
+  const resolved = path.resolve(repositoryRoot, ...segments);
+  const relative = path.relative(repositoryRoot, resolved);
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error(`API authority reference '${relativeRef}' escapes the repository root.`);
+  }
+  const status = fs.lstatSync(resolved);
+  if (status.isSymbolicLink() || !status.isFile()) {
+    throw new Error(`API authority reference '${relativeRef}' is not a regular file.`);
+  }
+  const realFile = fs.realpathSync(resolved);
+  const realRelative = path.relative(repositoryRoot, realFile);
+  if (realRelative === ".." || realRelative.startsWith(`..${path.sep}`) || path.isAbsolute(realRelative)) {
+    throw new Error(`API authority reference '${relativeRef}' resolves outside the repository root.`);
+  }
+  return realFile;
+}
+
+function readJson(repositoryRoot: string, relativeRef: string): unknown {
+  const file = safeRegularFile(repositoryRoot, relativeRef);
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`API authority JSON '${relativeRef}' could not be parsed: ${message}`);
+  }
+}
+
+function freezeDeep<TValue>(value: TValue): TValue {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  for (const member of Object.values(value as Record<string, unknown>)) freezeDeep(member);
+  return Object.freeze(value);
+}
+
+export function loadApiOperationGraphFixture(options: {
+  readonly repositoryRoot: string;
+  readonly fixtureRef: string;
+}): DeriveApiOperationGraphInput {
+  const repositoryRoot = fs.realpathSync(options.repositoryRoot);
+  const fixture = readJson(repositoryRoot, options.fixtureRef) as ApiOperationGraphProjectionFixture;
+  if (fixture.fixtureType !== "sda-api-operation-graph-projection-fixture.v1" ||
+      !Array.isArray(fixture.interfaceAuthorityRefs) || fixture.interfaceAuthorityRefs.length === 0 ||
+      !Array.isArray(fixture.capabilityRefs) || fixture.capabilityRefs.length === 0 ||
+      typeof fixture.contractCatalogRef !== "string") {
+    throw new Error("API operation graph fixture is incomplete.");
+  }
+  const catalog = readJson(repositoryRoot, fixture.contractCatalogRef) as ApiContractCatalog;
+  if (catalog.catalogType !== "sda-api-contract-catalog.v1" ||
+      !Array.isArray(catalog.contracts) || catalog.contracts.length === 0) {
+    throw new Error("API contract catalog is incomplete.");
+  }
+  const contracts: ApiContractDocument[] = catalog.contracts.map((entry) => {
+    const schema = readJson(repositoryRoot, entry.schemaRef) as Readonly<Record<string, unknown>>;
+    if (!schema || typeof schema !== "object" || typeof schema["$id"] !== "string") {
+      throw new Error(`API contract '${entry.contractId}' has no schema identity.`);
+    }
+    return {
+      contractId: entry.contractId,
+      schemaRef: entry.schemaRef,
+      schemaId: schema["$id"],
+      schemaDigest: entry.schemaDigest,
+      schema
+    };
+  });
+  return freezeDeep({
+    inputType: "sda-api-operation-graph-derivation-input.v1",
+    interfaceAuthorities: fixture.interfaceAuthorityRefs.map((reference) =>
+      readJson(repositoryRoot, reference) as ApiInterfaceAuthority),
+    capabilities: fixture.capabilityRefs.map((reference) =>
+      readJson(repositoryRoot, reference) as ApiSourceCapability),
+    contracts
+  });
+}

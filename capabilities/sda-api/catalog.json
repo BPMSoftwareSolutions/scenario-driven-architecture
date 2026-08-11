@@ -1,0 +1,15 @@
+{
+  "catalogType": "sda-api-capability-catalog.v1",
+  "capabilities": [
+    {
+      "capabilityId": "execution-resource-api",
+      "status": "AUTHORITY_ONLY",
+      "authorityRef": "execution-resource/capability.json"
+    },
+    {
+      "capabilityId": "realization-resource-api",
+      "status": "AUTHORITY_ONLY",
+      "authorityRef": "realization-resource/capability.json"
+    }
+  ]
+}

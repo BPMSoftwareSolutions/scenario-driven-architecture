@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/api-contract-document.v1.schema.json",
+  "title": "Resolved API contract document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "schemaRef", "schemaId", "schemaDigest", "schema"],
+  "properties": {
+    "contractId": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+    "schemaRef": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[A-Za-z0-9][A-Za-z0-9._/-]*\\.schema\\.json$"
+    },
+    "schemaId": { "type": "string", "pattern": "^https://schemas\\.scenario-driven\\.dev/api/[a-z0-9.-]+\\.schema\\.json$" },
+    "schemaDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "schema": {
+      "type": "object",
+      "required": ["$schema", "$id", "type", "additionalProperties", "required", "properties"]
+    }
+  }
+}

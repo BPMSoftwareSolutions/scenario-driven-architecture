@@ -1,6 +1,6 @@
 # Intent-based realization API implementation strategy
 
-**Status:** Phase 0 complete; Phase 1 reference exit complete
+**Status:** Phase 0 and Phase 1 complete; Phase 2 interface authority and API operation graph in progress
 
 **Date:** 2026-08-11
 
@@ -23,6 +23,12 @@ Immutable registry ports and defensive in-memory conformance adapters resolve ad
 The planner invokes explicit policy-decision and projector ports. Besides the bounded reference adapters, admitted configurable profiles now bind evaluator/projector identities, allowed policy vocabulary, and their governing authority digests. Each target plan pins the selected adapter-profile digests, and changed or missing profiles fail closed. The digest projector emits target-specific expected-artifact actions without materializing files, and the compiler rejects unbound port output. The [lifecycle fixture](../examples/generic-capability/realization/lifecycle-fixture.json) makes the causal-lineage, ordered-stage-evidence, immutable-proof, and post-eviction cold-availability laws executable through the same tooling capability.
 
 The Phase 1 exit is intentionally a local reference boundary, not a claim that a cloud registry or external policy engine has been deployed. Remote registry/policy integrations can replace the ports without changing the compiler. HTTP resources, OpenAPI projection, target agents, actual projection materialization, apply/prove/evict application services, availability repositories, and rehydration remain in later phases as planned below.
+
+The first Phase 2 increment now resolves the `http`/`api` vocabulary split without mutating v1: `interface-binding.v2` and `capability.v3` make `api` canonical, while frozen v1 `http` authority has an explicit normalization path. Canonical [execution-resource](../capabilities/sda-api/execution-resource/capability.json) and [realization-resource](../capabilities/sda-api/realization-resource/capability.json) capabilities define eight public scenarios without claiming that a host exists. Their interface authority lives under the governed [interfaces boundary](../interfaces/README.md), independently from kernel and transport implementations.
+
+The executable [API interface projection capability](../capabilities/sda-tooling/api-interface-projection/capability.json) admits two content-addressed interface authorities and thirteen closed public contracts, verifies exact capability/scenario/input/result/obligation/experience lineage, and emits one RFC 8785-canonical operation graph. Every operation carries `x-sda-*` source IDs plus capability and interface-authority digests. Duplicate routes, stale contracts, false lineage, unresolved references, path traversal, and caller attempts to submit trusted tenant/subject/environment/region/time/trace/execution identity fail closed.
+
+OpenAPI 3.1.2 projection, the authenticated Node host, RFC 9457 runtime mapping, durable public resources, and wire conformance remain pending Phase 2 work. The operation graph does not contain OpenAPI or server mechanics and causes no target or execution side effects.
 
 ## Decision requested
 
@@ -570,6 +576,8 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Expose read-only capability registration and derived availability without adding registration mutation to the realization API.
 - Expose the generic execution resource over `DurableExecutionOrchestrator` using a public submission DTO that cannot spoof tenant, subject, region, time, or trace lineage.
 - Add interface, host, and wire-conformance tests.
+
+**Checkpoint:** the canonical API vocabulary, realization/execution interface authority, public DTO contracts, and deterministic target-neutral operation graph are executable. OpenAPI projection and host/wire behavior remain pending.
 
 **Exit:** a real HTTP client can plan work and submit/read a governed execution through stable contracts while the existing orchestrator remains the application core.
 
