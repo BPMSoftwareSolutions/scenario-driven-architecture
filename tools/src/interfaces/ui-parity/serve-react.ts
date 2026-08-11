@@ -2,6 +2,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeAuthorityTransformationSemanticReadModelProvider } from "../../adapters/consumer-projection/node-authority-transformation-semantic-read-model-provider.js";
+import { NodeDocumentTextSourceObservationProvider } from "../../adapters/consumer-projection/node-document-text-source-observation-provider.js";
 import { NodeTextSourceObservationProvider } from "../../adapters/consumer-projection/node-text-source-observation-provider.js";
 import { startUiParityServer } from "../../ui-parity/application/ui-parity-server.js";
 
@@ -19,7 +20,7 @@ async function main(): Promise<void> {
     workspaceRoot: path.resolve(workspace),
     consumerSemanticReadModelProvider: new NodeAuthorityTransformationSemanticReadModelProvider(
       root,
-      [new NodeTextSourceObservationProvider()]
+      [new NodeDocumentTextSourceObservationProvider(), new NodeTextSourceObservationProvider()]
     ),
     ...(portArgument ? { port: Number(portArgument.slice("--port=".length)) } : {})
   });
