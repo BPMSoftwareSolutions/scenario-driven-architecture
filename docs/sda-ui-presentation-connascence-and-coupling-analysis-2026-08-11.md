@@ -18,6 +18,12 @@ The architecture should not pursue literal zero coupling. Every target renderer 
 
 The immediate architectural pressure should therefore be to freeze the scenario kernel's knowledge of UI presentation, introduce a normalized semantic presentation intermediate representation (IR), make target mechanics registry-driven and capability-scoped, and replace monolithic target admission with feature-level vocabulary admission.
 
+The architecture must also make the **Consumer Semantic Read Model** an explicit boundary. Consumer capabilities compute domain meaning; presentation authority binds that already-computed meaning to semantic presentation primitives. Renderers must not calculate coverage, alignment, proof status, resume sections, or any other consumer interpretation.
+
+### Presentation Connascence Boundary
+
+> Consumer UI authority may depend on a stable semantic presentation protocol. Target embodiments may depend on that protocol once. Ordinary consumer composition and interaction changes using admitted primitives must not propagate into the scenario kernel, central tooling, or unrelated target providers.
+
 ## Review basis
 
 This analysis examined:
@@ -270,9 +276,20 @@ Scenario kernel
   - interface contract reference + digest
                  |
                  v
+Consumer domain capability
+  - computes consumer meaning
+  - owns domain algorithms and terminology
+                 |
+                 v
+Consumer Semantic Read Model
+  - presentation-ready semantic values
+  - no target-framework mechanics
+  - no renderer-side domain inference
+                 |
+                 v
 Consumer interaction authority
   - semantic events/actions
-  - state and read-model bindings
+  - state and semantic read-model bindings
   - accessibility intent
                  |
                  v
@@ -302,7 +319,13 @@ Target capability registry
 
 The kernel should know that a consumer exposes a UI interface and should bind that interface to a contract identity and digest. UI layout, styling, component variants, device controls, and framework targets belong to a separately versioned UI platform capability.
 
-### 2. Compile rich authority into a small, normalized IR
+### 2. Make the Consumer Semantic Read Model explicit
+
+The consumer capability must project domain results into a presentation-ready semantic read model before UI compilation. This layer owns consumer terminology, derived values, aggregation, evidence classification, and document structure. Presentation authority may select and compose those values, but generic renderers may only materialize them.
+
+For example, a renderer may display a supplied coverage percentage and semantic status. It must not inspect requirements, infer evidence, recognize resume fields, or calculate the percentage. This boundary removes the current temptation to hide consumer algorithms behind generic-looking presentation variants.
+
+### 3. Compile rich authority into a small, normalized IR
 
 Consumer authors may use higher-level recipes, but target renderers should consume a stable primitive graph. Suggested primitive families:
 
@@ -315,11 +338,11 @@ Consumer authors may use higher-level recipes, but target renderers should consu
 
 High-level recipes such as an assurance workspace must compile to these primitives. A renderer must never branch on the recipe name.
 
-### 3. Separate role from placement
+### 4. Separate role from placement
 
 `role: navigation` may influence accessibility and native conventions. It must not imply `Grid.Column=0`. Placement should be explicit generic layout data, for example a grid-area assignment and adaptive span/order rules.
 
-### 4. Replace renderer switches with registries
+### 5. Replace renderer switches with registries
 
 Each target provider should register handlers for:
 
@@ -333,7 +356,7 @@ Each target provider should register handlers for:
 
 The central system resolves a handler by semantic capability ID. Adding a target or optional primitive should add a provider or handler package, not change the central projector.
 
-### 5. Centralize semantic behavior
+### 6. Centralize semantic behavior
 
 Use a generic semantic event protocol such as:
 
@@ -348,13 +371,13 @@ Use a generic semantic event protocol such as:
 
 The headless semantic runtime returns state patches and effect requests. A generic authority binding can declare `onSelect`, `onChange`, `onSubmit`, or `onActivate` sequences without adding fields to individual control types.
 
-### 6. Generate language models from the protocol
+### 7. Generate language models from the protocol
 
 Use SDA's existing structural model projection capability to produce C#, Java, Swift, Kotlin, and TypeScript representations from the normalized protocol. Hand-written target code should implement native adapters, not duplicate the semantic graph schema.
 
 Unknown fields must not be silently ignored by admitted claimants. A target either admits the exact protocol version/capability digest or rejects it with a structured missing-capability result.
 
-### 7. Admit features, not only targets
+### 8. Admit features, not only targets
 
 A target capability profile should state exact support, for example:
 
@@ -484,6 +507,14 @@ Classify UI pull requests before admission:
 
 A data-only classification that changes kernel, tooling, or renderer source must fail governance.
 
+The governance result should be explicit and machine-readable:
+
+```text
+CHANGE_AMPLIFICATION_VIOLATION
+```
+
+This result applies when the declared change class permits no SDA platform-source change but the diff touches the scenario kernel, central UI tooling, generic language runtimes, or an unrelated target provider. The gate should report the unexpected paths and the capability classification that authorized the change.
+
 ## Recommended implementation sequence
 
 ### Phase 0 — Contain current leakage
@@ -492,6 +523,7 @@ A data-only classification that changes kernel, tooling, or renderer source must
 2. Remove resume/job interpretation and consumer-specific copy from SDA UI platform code.
 3. Mark target support by feature; do not treat target-wide admission as vocabulary completeness.
 4. Make declared-but-unconsumed authority fields fail fast instead of being silently ignored.
+5. Pause admission of richer workspace semantics until the stable presentation protocol and provider boundary exist.
 
 ### Phase 1 — Establish the stable seam
 
@@ -500,6 +532,7 @@ A data-only classification that changes kernel, tooling, or renderer source must
 3. Generate language models from the IR schema.
 4. Define the target provider and handler registry.
 5. Add exact feature-capability manifests.
+6. Establish the Consumer Semantic Read Model contract and forbid renderer-side domain derivation.
 
 ### Phase 2 — Remove duplicated semantic behavior
 
@@ -535,6 +568,7 @@ Use the resume-tailoring authority as the pressure corpus. Demonstrate all of th
 5. **An admitted target must declare exact vocabulary support.** Target-wide `ADMITTED` is insufficient.
 6. **The scenario kernel remains UI-opaque.** UI protocol evolution occurs in a separately versioned platform capability.
 7. **Ordinary UI evolution must be demonstrated by authority-only mutation tests.**
+8. **Richer workspace behavior is gated on the stable seam.** Resizable regions, collapsible panels, focus modes, document scrolling policies, drawers, gauges, and export controls must not extend `consumer-ui-authority.v1` or add target-specific branches before Phase 1 acceptance criteria pass.
 
 ## Final assessment
 
@@ -548,3 +582,5 @@ The existing SDA UI work is not wasted. It has already established four hard pre
 The next step is to turn those pieces into a true semantic interpreter architecture. Until that seam exists, each new UI idea will continue to enlarge the kernel vocabulary and force cross-language edits. Once it exists, UI composition can evolve at consumer speed while SDA changes only when a genuinely new, reusable platform capability is introduced.
 
 That is the architectural pressure boundary the project should enforce before adding more consumers or presentation patterns.
+
+The Phase 0 containment and Phase 1 seam decisions, acceptance criteria, and deferred-feature gate are captured in `docs/adr-sda-ui-presentation-protocol-phase-0-1.md`.
