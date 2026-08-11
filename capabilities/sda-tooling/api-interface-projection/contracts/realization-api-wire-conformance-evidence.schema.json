@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/realization-api-wire-conformance-evidence.v1.schema.json",
+  "title": "Realization API wire conformance evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidenceType", "hostProfileDigest", "operationGraphDigest", "openApiDocumentDigest",
+    "cases", "totals", "disposition", "evidenceDigest"
+  ],
+  "properties": {
+    "evidenceType": { "const": "sda-realization-api-wire-conformance-evidence.v1" },
+    "hostProfileDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "operationGraphDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "openApiDocumentDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caseId", "operationId", "expectedStatus", "actualStatus", "responseContractId",
+          "contractAdmitted", "trustedContextAbsent", "disposition"
+        ],
+        "properties": {
+          "caseId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+          "operationId": { "type": "string", "minLength": 1 },
+          "expectedStatus": { "type": "integer", "minimum": 200, "maximum": 599 },
+          "actualStatus": { "type": "integer", "minimum": 200, "maximum": 599 },
+          "responseContractId": { "$ref": "api-interface-primitives.schema.json#/$defs/contractId" },
+          "contractAdmitted": { "type": "boolean" },
+          "trustedContextAbsent": { "type": "boolean" },
+          "disposition": { "enum": ["CONFORMING", "NONCONFORMING"] }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cases", "conforming"],
+      "properties": {
+        "cases": { "type": "integer", "minimum": 1 },
+        "conforming": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "disposition": { "enum": ["CONFORMING", "NONCONFORMING"] },
+    "evidenceDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+  }
+}

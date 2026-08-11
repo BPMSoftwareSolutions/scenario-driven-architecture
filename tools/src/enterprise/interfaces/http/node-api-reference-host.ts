@@ -10,6 +10,7 @@ import type {
 import { runConfiguredOpenApiProjection } from "../../../interfaces/api-interface-projection/run.js";
 import type { ClockPort } from "../../../ports/infrastructure-ports.js";
 import { ExecutionApiApplication } from "./execution-api-application.js";
+import { RealizationApiApplication } from "./realization-api-application.js";
 import {
   ApiProblemError,
   isNodeApiReferenceHostProfile,
@@ -22,7 +23,20 @@ import {
   type VerifiedAccessToken
 } from "./model.js";
 import type { AccessTokenVerificationPort, ExecutionIdentityPort } from "./ports.js";
+import {
+  isNodeRealizationApiReferenceHostProfile,
+  type CapabilityRegistrationIdentifierRequest,
+  type NodeRealizationApiReferenceHostProfile,
+  type RealizationPlanIdentifierRequest,
+  type RealizationPlanSubmission
+} from "./realization-api-model.js";
+import type { RealizationPlanIdentityPort } from "./realization-api-ports.js";
 import { parseStrictJson, StrictJsonError } from "./strict-json.js";
+
+type ReferenceHostProfile = NodeApiReferenceHostProfile | NodeRealizationApiReferenceHostProfile;
+type ReferenceHostApplication = ExecutionApiApplication | RealizationApiApplication;
+type ReferenceHostIdentities = ExecutionIdentityPort | RealizationPlanIdentityPort;
+type OperationHandler = (input: unknown, context: TrustedApiRequestContext) => Promise<unknown>;
 
 interface CompiledRoute {
   readonly operation: ApiOperationGraphOperation;
@@ -160,8 +174,11 @@ function assertDeclaredResponse(operation: ApiOperationGraphOperation, status: n
   }
 }
 
-function validateProfile(profile: NodeApiReferenceHostProfile): void {
-  if (!isNodeApiReferenceHostProfile(profile)) {
+function validateProfile(profile: ReferenceHostProfile): void {
+  const contentAddressed = profile.apiId === "sda-execution-api"
+    ? isNodeApiReferenceHostProfile(profile)
+    : isNodeRealizationApiReferenceHostProfile(profile);
+  if (!contentAddressed) {
     throw new Error("Node API reference host profile failed content-address verification.");
   }
   if (profile.authentication.acceptedIssuers.length === 0 ||
@@ -171,7 +188,7 @@ function validateProfile(profile: NodeApiReferenceHostProfile): void {
   for (const limit of Object.values(profile.limits)) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Node API reference host limits must be positive safe integers.");
   }
-  if (profile.limits.maximumEventPageSize > 200) {
+  if ("maximumEventPageSize" in profile.limits && profile.limits.maximumEventPageSize > 200) {
     throw new Error("Node API reference host event page limit exceeds the admitted public contract.");
   }
 }
@@ -179,7 +196,7 @@ function validateProfile(profile: NodeApiReferenceHostProfile): void {
 async function verifiedPrincipal(
   request: IncomingMessage,
   verifier: AccessTokenVerificationPort,
-  profile: NodeApiReferenceHostProfile
+  profile: ReferenceHostProfile
 ): Promise<VerifiedAccessToken> {
   const authorization = singleHeader(request, "authorization", 401);
   const match = authorization ? /^Bearer ([A-Za-z0-9._~+\/-]+=*)$/.exec(authorization) : null;
@@ -225,7 +242,7 @@ function requestContentType(request: IncomingMessage): string | undefined {
   return singleHeader(request, "content-type")?.trim();
 }
 
-function readBody(request: IncomingMessage, profile: NodeApiReferenceHostProfile): Promise<Buffer> {
+function readBody(request: IncomingMessage, profile: ReferenceHostProfile): Promise<Buffer> {
   const declaredLength = singleHeader(request, "content-length");
   if (declaredLength !== undefined) {
     if (!/^(?:0|[1-9][0-9]*)$/.test(declaredLength)) {
@@ -317,12 +334,46 @@ function schemaFilename(schemaRef: string): string {
   return path.basename(schemaRef);
 }
 
+function operationHandlers(
+  profile: ReferenceHostProfile,
+  application: ReferenceHostApplication
+): Readonly<Record<string, OperationHandler>> {
+  if (profile.apiId === "sda-execution-api") {
+    if (!(application instanceof ExecutionApiApplication)) {
+      throw new Error("Execution API profile requires an execution API application.");
+    }
+    return Object.freeze({
+      "submit-governed-execution": (input, context) =>
+        application.submit(input as ExecutionSubmission, context),
+      "inspect-governed-execution": (input, context) =>
+        application.inspect(input as ExecutionIdentifierRequest, context),
+      "read-execution-events": (input, context) =>
+        application.events(input as ExecutionEventQuery, context),
+      "read-execution-evidence": (input, context) =>
+        application.evidence(input as ExecutionIdentifierRequest, context)
+    });
+  }
+  if (!(application instanceof RealizationApiApplication)) {
+    throw new Error("Realization API profile requires a realization API application.");
+  }
+  return Object.freeze({
+    "submit-realization-plan": (input, context) =>
+      application.submit(input as RealizationPlanSubmission, context),
+    "inspect-realization-plan": (input, context) =>
+      application.inspect(input as RealizationPlanIdentifierRequest, context),
+    "read-capability-registration": (input, context) =>
+      application.registration(input as CapabilityRegistrationIdentifierRequest, context),
+    "read-capability-availability": (input, context) =>
+      application.availability(input as CapabilityRegistrationIdentifierRequest, context)
+  });
+}
+
 export async function startNodeApiReferenceHost(options: {
   readonly repositoryRoot: string;
-  readonly profile: NodeApiReferenceHostProfile;
-  readonly application: ExecutionApiApplication;
+  readonly profile: ReferenceHostProfile;
+  readonly application: ReferenceHostApplication;
   readonly accessTokens: AccessTokenVerificationPort;
-  readonly identities: ExecutionIdentityPort;
+  readonly identities: ReferenceHostIdentities;
   readonly clock: ClockPort;
   readonly port?: number;
   readonly projectionFixtureRef?: string;
@@ -335,7 +386,10 @@ export async function startNodeApiReferenceHost(options: {
   const profileAdmission = new AjvSchemaAdmission(path.join(
     options.repositoryRoot, "capabilities", "sda-tooling", "api-interface-projection", "contracts"
   ));
-  const admittedProfile = profileAdmission.validate(options.profile, "node-api-reference-host-profile.schema.json");
+  const profileSchema = options.profile.apiId === "sda-execution-api"
+    ? "node-api-reference-host-profile.schema.json"
+    : "node-realization-api-reference-host-profile.schema.json";
+  const admittedProfile = profileAdmission.validate(options.profile, profileSchema);
   if (!admittedProfile.valid) throw new Error(`Node API reference host profile admission failed: ${JSON.stringify(admittedProfile.errors)}.`);
   const projection = await runConfiguredOpenApiProjection({
     repositoryRoot: options.repositoryRoot,
@@ -353,27 +407,11 @@ export async function startNodeApiReferenceHost(options: {
   const api = graph.apis.find((candidate) => candidate.apiId === options.profile.apiId);
   if (!api) throw new Error(`Node API reference host profile references unknown API '${options.profile.apiId}'.`);
   const routes = Object.freeze(api.operations.map(compileRoute));
-  const handlers: Readonly<Record<string, (input: unknown, context: TrustedApiRequestContext) => Promise<unknown>>> = {
-    "derive-trusted-context-and-submit-execution": (input, context) =>
-      options.application.submit(input as ExecutionSubmission, context),
-    "read-tenant-authorized-execution-resource": (input, context) =>
-      options.application.inspect(input as ExecutionIdentifierRequest, context),
-    "read-sanitized-execution-events": (input, context) =>
-      options.application.events(input as ExecutionEventQuery, context),
-    "read-authorized-admitted-execution-evidence": (input, context) =>
-      options.application.evidence(input as ExecutionIdentifierRequest, context)
-  };
+  const handlers = operationHandlers(options.profile, options.application);
   for (const route of routes) {
-    const responsibilityId = route.operation.operationId === "submit-governed-execution"
-      ? "derive-trusted-context-and-submit-execution"
-      : route.operation.operationId === "inspect-governed-execution"
-        ? "read-tenant-authorized-execution-resource"
-        : route.operation.operationId === "read-execution-events"
-          ? "read-sanitized-execution-events"
-          : route.operation.operationId === "read-execution-evidence"
-            ? "read-authorized-admitted-execution-evidence"
-            : "";
-    if (!handlers[responsibilityId]) throw new Error(`Node API reference host has no handler for '${route.operation.operationId}'.`);
+    if (!handlers[route.operation.operationId]) {
+      throw new Error(`Node API reference host has no handler for '${route.operation.operationId}'.`);
+    }
     for (const requiredStatus of route.operation.method === "POST"
       ? [400, 401, 403, 408, 413, 415, 500]
       : [400, 401, 403, 404, 500]) assertDeclaredResponse(route.operation, requiredStatus);
@@ -458,20 +496,15 @@ export async function startNodeApiReferenceHost(options: {
       if (!inputAdmission.valid) {
         throw new ApiProblemError(400, "CONTRACT_ADMISSION_REJECTED", "Request contract admission failed");
       }
-      const responsibilityId = activeOperation.operationId === "submit-governed-execution"
-        ? "derive-trusted-context-and-submit-execution"
-        : activeOperation.operationId === "inspect-governed-execution"
-          ? "read-tenant-authorized-execution-resource"
-          : activeOperation.operationId === "read-execution-events"
-            ? "read-sanitized-execution-events"
-            : "read-authorized-admitted-execution-evidence";
-      const result = await handlers[responsibilityId]?.(input, context);
-      if (result === undefined) throw new Error(`Execution API responsibility '${responsibilityId}' returned no evidence.`);
+      const result = await handlers[activeOperation.operationId]?.(input, context);
+      if (result === undefined) {
+        throw new Error(`API operation '${activeOperation.operationId}' returned no evidence.`);
+      }
       const resultContractId = activeOperation["x-sda-result-contract-id"];
       const resultContract = sourceContracts.get(resultContractId);
       if (!resultContract) throw new Error(`Result contract '${resultContractId}' did not resolve.`);
       const resultAdmission = schemaAdmission.validate(result, schemaFilename(resultContract.schemaRef));
-      if (!resultAdmission.valid) throw new Error(`Execution API result failed '${resultContractId}' admission.`);
+      if (!resultAdmission.valid) throw new Error(`API result failed '${resultContractId}' admission.`);
       const success = activeOperation.responses.find((candidate) => candidate.disposition === "SUCCESS");
       if (!success) throw new Error(`Operation '${activeOperation.operationId}' has no success response.`);
       const location = result && typeof result === "object" && "links" in result &&

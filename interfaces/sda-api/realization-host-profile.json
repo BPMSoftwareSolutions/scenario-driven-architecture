@@ -1,0 +1,29 @@
+{
+  "profileType": "sda-node-realization-api-reference-host-profile.v1",
+  "profileId": "sda-realization-reference-host",
+  "profileVersion": "1.0.0",
+  "apiId": "sda-realization-api",
+  "operationGraphDigest": "sha256:485b15c62b03983f6000ef1055e32b86b1a4fa8fba6d740c2be24e6726a7e2ec",
+  "openApiDocumentDigest": "sha256:e2a9cef49c98a59dac7cea9e23ca3c4ba0cc9f7538d313097d3a3bcc05be48c8",
+  "authentication": {
+    "realm": "sda-public-api",
+    "acceptedIssuers": ["https://identity.example.test"],
+    "audience": "sda-public-api"
+  },
+  "bindings": {
+    "registryBackedRequestContractDigest": "sha256:b9fd5557b87a2a5894b96ded0ad01532b9ec2e914e426f3a34548a913218ff8e",
+    "plannerId": "scenario-hosted-registered-realization-planner",
+    "plannerDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "selectorResolverId": "reference-realization-authority-selector",
+    "selectorResolverDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "availabilityReaderId": "reference-capability-availability-reader",
+    "availabilityReaderDigest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "limits": {
+    "maximumBodyBytes": 65536,
+    "maximumHeaderBytes": 16384,
+    "bodyReadTimeoutMilliseconds": 5000,
+    "maximumJsonDepth": 32
+  },
+  "hostProfileDigest": "sha256:b0679732ccb138fc81774b38de506929da28b45132389134032c5b00526d9bbd"
+}

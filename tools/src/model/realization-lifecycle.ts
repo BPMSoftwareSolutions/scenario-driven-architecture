@@ -61,6 +61,7 @@ export interface RealizationProof {
 export interface CapabilityAvailability {
   readonly availabilityType: "sda-capability-availability.v1";
   readonly capabilityRegistration: {
+    readonly registrationId: string;
     readonly registrationDigest: string;
     readonly state: "REGISTERED" | "DEPRECATED" | "REVOKED";
   };

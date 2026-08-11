@@ -11,8 +11,11 @@
     },
     {
       "capabilityId": "realization-resource-api",
-      "status": "AUTHORITY_ONLY",
-      "authorityRef": "realization-resource/capability.json"
+      "status": "REFERENCE_IMPLEMENTATION",
+      "authorityRef": "realization-resource/capability.json",
+      "hostProfileRef": "interfaces/sda-api/realization-host-profile.json",
+      "implementationRef": "tools/src/enterprise/interfaces/http/realization-api-application.ts",
+      "wireEvidenceContractId": "realization-api-wire-conformance-evidence.v1"
     }
   ]
 }

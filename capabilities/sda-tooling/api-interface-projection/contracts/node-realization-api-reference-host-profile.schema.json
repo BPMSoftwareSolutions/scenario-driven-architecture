@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/node-realization-api-reference-host-profile.v1.schema.json",
+  "title": "Node realization API reference host profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profileType", "profileId", "profileVersion", "apiId", "operationGraphDigest",
+    "openApiDocumentDigest", "authentication", "bindings", "limits", "hostProfileDigest"
+  ],
+  "properties": {
+    "profileType": { "const": "sda-node-realization-api-reference-host-profile.v1" },
+    "profileId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+    "profileVersion": { "$ref": "api-interface-primitives.schema.json#/$defs/version" },
+    "apiId": { "const": "sda-realization-api" },
+    "operationGraphDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "openApiDocumentDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+    "authentication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["realm", "acceptedIssuers", "audience"],
+      "properties": {
+        "realm": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+        "acceptedIssuers": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)*$" }
+        },
+        "audience": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,256}$" }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registryBackedRequestContractDigest", "plannerId", "plannerDigest",
+        "selectorResolverId", "selectorResolverDigest", "availabilityReaderId", "availabilityReaderDigest"
+      ],
+      "properties": {
+        "registryBackedRequestContractDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "plannerId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "plannerDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "selectorResolverId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "selectorResolverDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" },
+        "availabilityReaderId": { "$ref": "api-interface-primitives.schema.json#/$defs/semanticId" },
+        "availabilityReaderDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maximumBodyBytes", "maximumHeaderBytes", "bodyReadTimeoutMilliseconds", "maximumJsonDepth"],
+      "properties": {
+        "maximumBodyBytes": { "type": "integer", "minimum": 1024, "maximum": 10485760 },
+        "maximumHeaderBytes": { "type": "integer", "minimum": 1024, "maximum": 65536 },
+        "bodyReadTimeoutMilliseconds": { "type": "integer", "minimum": 100, "maximum": 120000 },
+        "maximumJsonDepth": { "type": "integer", "minimum": 1, "maximum": 128 }
+      }
+    },
+    "hostProfileDigest": { "$ref": "api-interface-primitives.schema.json#/$defs/digest" }
+  }
+}

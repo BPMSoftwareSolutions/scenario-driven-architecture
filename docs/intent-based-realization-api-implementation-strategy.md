@@ -1,6 +1,6 @@
 # Intent-based realization API implementation strategy
 
-**Status:** Phase 0 and Phase 1 complete; Phase 2 execution reference host and wire boundary complete; realization host pending
+**Status:** Phase 0 and Phase 1 complete; Phase 2 API projection and both authenticated reference hosts complete
 
 **Date:** 2026-08-11
 
@@ -22,9 +22,9 @@ Immutable registry ports and defensive in-memory conformance adapters resolve ad
 
 The planner invokes explicit policy-decision and projector ports. Besides the bounded reference adapters, admitted configurable profiles now bind evaluator/projector identities, allowed policy vocabulary, and their governing authority digests. Each target plan pins the selected adapter-profile digests, and changed or missing profiles fail closed. The digest projector emits target-specific expected-artifact actions without materializing files, and the compiler rejects unbound port output. The [lifecycle fixture](../examples/generic-capability/realization/lifecycle-fixture.json) makes the causal-lineage, ordered-stage-evidence, immutable-proof, and post-eviction cold-availability laws executable through the same tooling capability.
 
-The Phase 1 exit is intentionally a local reference boundary, not a claim that a cloud registry or external policy engine has been deployed. Remote registry/policy integrations can replace the ports without changing the compiler. HTTP hosting, target agents, actual target projection materialization, apply/prove/evict application services, availability repositories, and rehydration remain in later phases as planned below.
+The Phase 1 exit is intentionally a local reference boundary, not a claim that a cloud registry or external policy engine has been deployed. Remote registry/policy integrations can replace the ports without changing the compiler. Production host packaging, target agents, actual target projection materialization, apply/prove/evict application services, durable availability repositories, and rehydration remain in later phases as planned below.
 
-The first Phase 2 increment now resolves the `http`/`api` vocabulary split without mutating v1: `interface-binding.v2` and `capability.v3` make `api` canonical, while frozen v1 `http` authority has an explicit normalization path. Canonical [execution-resource](../capabilities/sda-api/execution-resource/capability.json) and [realization-resource](../capabilities/sda-api/realization-resource/capability.json) capabilities define eight public scenarios without claiming that a host exists. Their interface authority lives under the governed [interfaces boundary](../interfaces/README.md), independently from kernel and transport implementations.
+The first Phase 2 increment resolves the `http`/`api` vocabulary split without mutating v1: `interface-binding.v2` and `capability.v3` make `api` canonical, while frozen v1 `http` authority has an explicit normalization path. Canonical [execution-resource](../capabilities/sda-api/execution-resource/capability.json) and [realization-resource](../capabilities/sda-api/realization-resource/capability.json) capabilities define eight public scenarios independently from their hosts. Their interface authority lives under the governed [interfaces boundary](../interfaces/README.md), independently from kernel and transport implementations.
 
 The executable [API interface projection capability](../capabilities/sda-tooling/api-interface-projection/capability.json) admits two content-addressed interface authorities and thirteen closed public contracts, verifies exact capability/scenario/input/result/obligation/experience lineage, and emits one RFC 8785-canonical operation graph. Every operation carries `x-sda-*` source IDs plus capability and interface-authority digests. Duplicate routes, stale contracts, false lineage, unresolved references, path traversal, and caller attempts to submit trusted tenant/subject/environment/region/time/trace/execution identity fail closed.
 
@@ -34,7 +34,11 @@ The OpenAPI description deliberately declares no `servers` and is not materializ
 
 The host accepts no caller-supplied identity or platform-routing fields. A required access-token verification port supplies issuer-, audience-, tenant-, subject-, and scope-verified claims; profile authority supplies environment, region, default purpose, classification, and ingress limits. Public submissions are contract-admitted with duplicate-member and invalid-UTF-8 rejection, bounded by byte/depth/header/time policies, and mapped server-side to `sda-execution-request.v1`. Responses are contract-admitted, RFC 9457-compatible problems are sanitized, cross-tenant reads collapse to `404`, lifecycle events omit private detail, and an explicit evidence-projection port owns redaction before content addressing.
 
-The real TCP conformance suite proves twenty-two happy and negative vectors across authentication, issuer/audience trust, scope separation, media/content-encoding/body/JSON limits, trusted-context spoof rejection, identical retry, conflicting idempotency reuse, tenant isolation, pagination, event sanitization, evidence redaction, trace validation, method handling, and route handling. The reference host delegates submission and reads to `DurableExecutionOrchestrator` and `ExecutionRepository`; its in-memory registries and repositories remain conformance fixtures, not production durability or identity providers. A production OIDC verifier, durable repository deployment, realization-plan handlers, and operational packaging remain pending Phase 2 work.
+The execution TCP conformance suite proves twenty-two happy and negative vectors across authentication, issuer/audience trust, scope separation, media/content-encoding/body/JSON limits, trusted-context spoof rejection, identical retry, conflicting idempotency reuse, tenant isolation, pagination, event sanitization, evidence redaction, trace validation, method handling, and route handling. The execution application delegates submission and reads to `DurableExecutionOrchestrator` and `ExecutionRepository`.
+
+The content-addressed [realization host profile](../interfaces/sda-api/realization-host-profile.json) pins the same admitted graph and OpenAPI document plus the registry-backed internal request contract, scenario-hosted planner, trusted authority selector, and availability reader. The public submission deliberately cannot name a capability release or planning snapshot. The pinned selector port supplies those server-owned mechanics, after which the application contract-admits `sda-registry-backed-realization-plan-request.v1` and executes the existing deterministic planning scenario. Planned evidence is rechecked against the admitted request and plan digest before a tenant-isolated immutable resource is persisted; blocked selector or planning evidence becomes a sanitized governed rejection without target mutation.
+
+The realization TCP conformance suite proves twenty-four vectors across authentication, scope separation, strict ingress handling, trusted-selector spoof rejection, public-to-internal request admission, content-addressed planning, identical retry, conflicting idempotency reuse, tenant-isolated plan reads, sanitized blocking findings, read-only registration projection, derived cold availability, trace validation, method handling, and route handling. The shared host re-derives graph and OpenAPI evidence at startup and contract-admits every success and problem response for either API profile. Its in-memory registries, repositories, token verifier, selector, and availability reader remain conformance fixtures rather than production providers. Production OIDC, durable plan/execution/availability persistence, remote registries, target apply/prove/evict services, operational packaging, and publication remain pending.
 
 ## Decision requested
 
@@ -199,7 +203,7 @@ Capability registration management is likewise a separate maintainer concern. Th
 | `GET /v1/executions/{executionId}` | Read execution state and admitted result reference | Existing durable orchestrator is the application core |
 | `GET /v1/executions/{executionId}/evidence` | Read admitted kernel and obligation evidence | Separate result and evidence permissions where required |
 
-Use `application/problem+json` with stable SDA problem types and reason codes. Use `202 Accepted` and `Location` for asynchronous commands. Use `409` for idempotency/body conflicts or stale plans, `422` for admitted-contract or semantic findings, and fail without cross-tenant resource disclosure.
+Use `application/problem+json` with stable SDA problem types and reason codes. Use `202 Accepted` and `Location` for asynchronous commands. Use `400` for public contract or selector-admission findings, `409` for idempotency/body conflicts or stale plans, and fail without cross-tenant resource disclosure.
 
 The v1 evidence model must support reverse lookup from a physical workload identity to its causal realization lineage. Whether that operator capability is projected as `/lineage`, `/why-running`, a graph query, or an operations UI is deliberately left to interface design and authorization review; the underlying edges are mandatory in Slice 1.
 
@@ -570,7 +574,7 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 
 **Exit:** one registered capability and selected realization policy produce a schema-admitted, byte-deterministic, per-target plan or explicit governed findings without changing a target.
 
-### Phase 2 — API projection substrate and execution boundary
+### Phase 2 — API projection substrate and authenticated reference boundaries
 
 **Estimate:** 4–6 engineer-weeks
 
@@ -583,7 +587,7 @@ Estimates are engineering effort, not calendar commitments. They assume two engi
 - Expose the generic execution resource over `DurableExecutionOrchestrator` using a public submission DTO that cannot spoof tenant, subject, region, time, or trace lineage.
 - Add interface, host, and wire-conformance tests.
 
-**Checkpoint:** the canonical API vocabulary, realization/execution interface authority, public DTO contracts, deterministic operation graph, bounded OpenAPI 3.1.2 projection, and authenticated execution API reference host are executable. The execution wire boundary is conforming; realization-plan hosting and production adapters remain pending.
+**Checkpoint:** the canonical API vocabulary, realization/execution interface authority, public DTO contracts, deterministic operation graph, bounded OpenAPI 3.1.2 projection, and both authenticated API reference hosts are executable. Execution and realization wire boundaries are conforming; production identity, durability, remote-registry, target-agent, apply/prove/evict, packaging, SDK materialization, and publication adapters remain pending.
 
 **Exit:** a real HTTP client can plan work and submit/read a governed execution through stable contracts while the existing orchestrator remains the application core.
 
