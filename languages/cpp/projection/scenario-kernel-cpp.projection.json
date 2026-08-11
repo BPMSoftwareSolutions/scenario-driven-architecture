@@ -48,6 +48,8 @@
     "language-binding.schema.json#/properties/status": "BindingStatus"
   },
   "executionMechanics": {
+    "providerAuthorityRef": "projection/provider-authority.json",
+    "providerAuthorityDigest": "sha256:7ab256c03fec00655f8cb56dddc85f5a742a99b529946c12c993f526d1fa2d42",
     "renderingMode": "generated-orchestrator",
     "asyncType": "synchronous value-returning ports",
     "resultType": "sda::generated::ScenarioExecution",

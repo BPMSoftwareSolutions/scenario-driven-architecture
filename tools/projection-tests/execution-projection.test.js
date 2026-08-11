@@ -1,5 +1,7 @@
 "use strict";
 
+const { createHash } = require("node:crypto");
+const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -34,6 +36,23 @@ test("every target has a deterministic execution projection plan with source lin
     assert.ok(first.plan.files.length > 0);
     assert.ok(first.plan.files.every((file) => file.sourcePointers.length === 5 && file.digest.startsWith("sha256:")));
   }
+});
+
+test("target projection data is digest-bound JSON rather than embedded provider policy", () => {
+  const targetRoot = path.join(REPO_ROOT, "languages", "cpp");
+  const profile = JSON.parse(fs.readFileSync(path.join(targetRoot, "projection", "scenario-kernel-cpp.projection.json"), "utf8"));
+  const authorityPath = path.join(targetRoot, profile.executionMechanics.providerAuthorityRef);
+  const authorityBytes = fs.readFileSync(authorityPath);
+  const authority = JSON.parse(authorityBytes);
+  const provider = fs.readFileSync(path.join(targetRoot, "providers", "projection-provider.mjs"), "utf8");
+
+  assert.equal(`sha256:${createHash("sha256").update(authorityBytes).digest("hex")}`, profile.executionMechanics.providerAuthorityDigest);
+  assert.equal(authority.target, profile.language);
+  assert.ok(authority.execution.files.length > 0);
+  for (const { stepId } of authority.execution.admittedSteps) {
+    assert.equal(provider.includes(JSON.stringify(stepId)), false, `provider embeds admitted step '${stepId}'`);
+  }
+  assert.equal(provider.includes(JSON.stringify(authority.target)), false, "provider embeds the target identity");
 });
 
 test("recorded execution observations are contract-valid and all observable targets preserve behavior", async () => {

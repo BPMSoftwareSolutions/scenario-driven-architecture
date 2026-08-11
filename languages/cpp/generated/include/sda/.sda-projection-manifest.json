@@ -5,7 +5,7 @@
   "files": [
     {
       "relativePath": "scenario_kernel.generated.hpp",
-      "digest": "sha256:18dd8e3e8d8b19eae86eefcdf675a9300a0c96151a7a603d1128d9e513c50216",
+      "digest": "sha256:c8d56bd2648aa8d7dd38afae577caf6db26410ae648bc84f0f97910a49fc30dd",
       "sourcePointers": [
         "semantic-primitives.schema.json#/$defs/contractReference",
         "semantic-primitives.schema.json#/$defs/contractReference/properties/contractId",

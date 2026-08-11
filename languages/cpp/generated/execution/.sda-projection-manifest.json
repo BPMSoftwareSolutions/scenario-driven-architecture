@@ -5,7 +5,7 @@
   "files": [
     {
       "relativePath": "scenario_kernel_execution.generated.hpp",
-      "digest": "sha256:2248d68f9c48b609e6e3ead1b992f693a5574ea84f5233be1ea9a089ffcf71e2",
+      "digest": "sha256:2d2796afa4e55e4be6dce7c2b5c828e2b8b8dd3a4d526552b0e0d0c609f5f481",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
@@ -16,7 +16,7 @@
     },
     {
       "relativePath": "scenario_kernel_execution.generated.cpp",
-      "digest": "sha256:f7b6dff98e8313fa909ab3ca24503dad55ce61bc91bdca27c40dfd10385c5089",
+      "digest": "sha256:4159ab3b6c697b40fbfa1f6b08a4fdba9f6ac2af8fc0009793fa984ef447e940",
       "sourcePointers": [
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/0",
         "kernel/contracts/execution/scenario-kernel-execution-vector.json#/steps/1",
