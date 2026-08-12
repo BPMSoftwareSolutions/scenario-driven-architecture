@@ -142,6 +142,16 @@
       "conformanceRef": "languages/typescript/runtimes/node/generic-llm-connector-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-tooling-binding-transaction-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedToolingBindingTransaction",
+      "providesMechanics": ["event-port-invocation", "governed-binding-transaction", "exact-byte-rollback", "gate-execution-lineage"],
+      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-binding-transaction-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-batch-filesystem-shaper-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",

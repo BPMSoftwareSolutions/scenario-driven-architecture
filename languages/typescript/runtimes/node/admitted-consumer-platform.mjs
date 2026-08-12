@@ -173,15 +173,16 @@ async function executePlan(application, input, options = {}) {
             }
             const portId = binding.bindingId.replace(/^port:/, "");
             const declaredOutcome = options.portOutcomes?.[portId];
-            if (declaredOutcome !== undefined) {
-              if (!declaredOutcome || typeof declaredOutcome !== "object" || Array.isArray(declaredOutcome)) {
+            const carrierOutcome = declaredOutcome?.byCarrierType?.[produced?.carrierType] ?? declaredOutcome;
+            if (carrierOutcome !== undefined) {
+              if (!carrierOutcome || typeof carrierOutcome !== "object" || Array.isArray(carrierOutcome)) {
                 throw new Error(`FIXTURE_PORT_OUTCOME_INVALID: '${portId}'.`);
               }
-              if (declaredOutcome.status === "FAILURE") {
-                throw new Error(declaredOutcome.error?.code ?? `FIXTURE_PORT_FAILURE: '${portId}'.`);
+              if (carrierOutcome.status === "FAILURE") {
+                throw new Error(carrierOutcome.error?.code ?? `FIXTURE_PORT_FAILURE: '${portId}'.`);
               }
-              if (!("output" in declaredOutcome)) throw new Error(`FIXTURE_PORT_OUTPUT_MISSING: '${portId}'.`);
-              produced = structuredClone(declaredOutcome.output);
+              if (!("output" in carrierOutcome)) throw new Error(`FIXTURE_PORT_OUTPUT_MISSING: '${portId}'.`);
+              produced = structuredClone(carrierOutcome.output);
             } else {
               const provider = resolveMechanic(mechanics.eventPorts, binding, "event-port");
               produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
