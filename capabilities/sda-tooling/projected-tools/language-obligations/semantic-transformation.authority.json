@@ -1,0 +1,77 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "determine-active-language-obligations.v1",
+      "expression": {
+        "op": "object",
+        "fields": {
+          "obligations": {
+            "op": "map",
+            "from": { "op": "path", "from": "input", "path": "bindingFiles" },
+            "as": "bindingFile",
+            "value": {
+              "op": "let",
+              "bindings": {
+                "rawStatus": { "op": "path", "from": "bindingFile", "path": "fact.value.status" },
+                "hasStatus": {
+                  "op": "if",
+                  "when": {
+                    "op": "equals",
+                    "left": { "op": "path", "from": "rawStatus", "path": "" },
+                    "right": { "op": "literal", "value": null }
+                  },
+                  "then": { "op": "literal", "value": false },
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": { "op": "path", "from": "rawStatus", "path": "" },
+                      "right": { "op": "literal", "value": "" }
+                    },
+                    "then": { "op": "literal", "value": false },
+                    "else": { "op": "literal", "value": true }
+                  }
+                },
+                "normalizedStatus": {
+                  "op": "if",
+                  "when": { "op": "path", "from": "hasStatus", "path": "" },
+                  "then": { "op": "path", "from": "rawStatus", "path": "" },
+                  "else": { "op": "literal", "value": "UNKNOWN" }
+                }
+              },
+              "value": {
+                "op": "object",
+                "fields": {
+                  "language": { "op": "path", "from": "bindingFile", "path": "language" },
+                  "bindingPath": { "op": "path", "from": "bindingFile", "path": "fact.sourceRef" },
+                  "binding": { "op": "path", "from": "bindingFile", "path": "fact.value" },
+                  "status": { "op": "path", "from": "normalizedStatus", "path": "" },
+                  "isActiveObligation": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": { "op": "path", "from": "rawStatus", "path": "" },
+                      "right": { "op": "literal", "value": null }
+                    },
+                    "then": { "op": "literal", "value": false },
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "equals",
+                        "left": { "op": "path", "from": "rawStatus", "path": "" },
+                        "right": { "op": "literal", "value": "DECLARED" }
+                      },
+                      "then": { "op": "literal", "value": false },
+                      "else": { "op": "literal", "value": true }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

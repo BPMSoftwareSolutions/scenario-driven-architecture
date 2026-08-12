@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-12T03:03:25.567Z",
-  "proofInputDigest": "sha256:1c21b833d2f5892710e631ee27b9a50801ad4e24726b98de298fc3f2502e7a2d",
+  "generatedAt": "2026-08-12T03:36:46.012Z",
+  "proofInputDigest": "sha256:1e1554c9f7fb376741016235b57a2b2b54bb280fa3bf4b16bca0c629f491605d",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {

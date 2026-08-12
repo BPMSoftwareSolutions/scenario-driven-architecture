@@ -2,9 +2,39 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/language-obligation-determination-input.v1.schema.json",
   "title": "Language Obligation Determination Input",
-  "description": "Admitted binding facts classified by the determine-active-language-obligations scenario.",
+  "description": "Admitted binding facts classified by the determine-active-language-obligations scenario. Observation normalizes an absent status to null before this responsibility is invoked.",
   "type": "object",
   "additionalProperties": false,
   "required": ["bindingFiles"],
-  "properties": { "bindingFiles": { "type": "array", "items": { "type": "object" } } }
+  "properties": {
+    "bindingFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "fact"],
+        "properties": {
+          "language": { "type": "string", "minLength": 1 },
+          "fact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sourceRef", "digest", "observedAt", "value"],
+            "properties": {
+              "sourceRef": { "type": "string", "minLength": 1 },
+              "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+              "observedAt": { "type": "string", "minLength": 1 },
+              "value": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": { "type": ["string", "null"] }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

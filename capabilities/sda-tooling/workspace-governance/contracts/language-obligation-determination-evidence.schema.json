@@ -7,6 +7,20 @@
   "additionalProperties": false,
   "required": ["obligations"],
   "properties": {
-    "obligations": { "type": "array", "items": { "type": "object", "required": ["language", "bindingPath", "binding", "status", "isActiveObligation"] } }
+    "obligations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "bindingPath", "binding", "status", "isActiveObligation"],
+        "properties": {
+          "language": { "type": "string", "minLength": 1 },
+          "bindingPath": { "type": "string", "minLength": 1 },
+          "binding": { "type": "object", "additionalProperties": true },
+          "status": { "type": "string", "minLength": 1 },
+          "isActiveObligation": { "type": "boolean" }
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,4 @@
+{
+  "language-obligation-determination-input.v1": "../../../workspace-governance/contracts/language-obligation-determination-input.schema.json",
+  "language-obligation-determination-evidence.v1": "../../../workspace-governance/contracts/language-obligation-determination-evidence.schema.json"
+}

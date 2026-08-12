@@ -25,3 +25,21 @@ test("Python projects and executes unchanged generic consumer authority", { time
   assert.ok(proof.fixtures.every((fixture) => fixture.disposition === "PASS"));
   assert.equal(proof.disposition, "ADMITTED");
 });
+
+test("Python semantic length matches the canonical string and array behavior", (t) => {
+  const executable = path.join(REPO_ROOT, "languages", "python", ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  if (!fs.existsSync(executable)) return t.skip("required project Python toolchain is not available");
+  const sourceRoot = path.join(REPO_ROOT, "languages", "python", "src");
+  const program = [
+    "from scenario_kernel.adapters import SemanticTransformationEngine",
+    "engine = SemanticTransformationEngine()",
+    "assert engine.transform({'op':'length','value':{'op':'literal','value':'abc'}}, {}) == 3",
+    "assert engine.transform({'op':'length','value':{'op':'literal','value':[1,2]}}, {}) == 2"
+  ].join("; ");
+  const execution = spawnSync(executable, ["-c", program], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: { ...process.env, PYTHONPATH: [sourceRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) }
+  });
+  assert.equal(execution.status, 0, execution.stderr || execution.stdout);
+});

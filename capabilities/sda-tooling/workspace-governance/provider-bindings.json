@@ -11,11 +11,12 @@
     },
     {
       "responsibilityId": "classify-binding-as-active-or-informational",
-      "providerId": "typescript-language-obligation-determination-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/determine-active-language-obligations/provider.js",
+      "providerId": "projected-node-determine-active-language-obligations-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/language-obligations/projected/node/capability-runtime.generated.mjs",
       "requires": [
         "language-binding-repository"
-      ]
+      ],
+      "protocol": "projected-consumer-runtime-v2"
     },
     {
       "responsibilityId": "evaluate-placement-and-reference-integrity",

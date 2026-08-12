@@ -1,0 +1,38 @@
+{
+  "scenarioId": "determine-active-language-obligations",
+  "input": {
+    "inputId": "language-obligation-determination-input",
+    "contract": {
+      "contractId": "language-obligation-determination-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "language-obligation-determination-requested",
+    "executionAuthorityId": "language-obligation-determination.v1"
+  },
+  "outcome": {
+    "outcomeId": "active-language-obligations-known",
+    "contract": {
+      "contractId": "language-obligation-determination-evidence.v1"
+    },
+    "experience": {
+      "statement": "The system reports the normalized status and active obligation classification for every language binding"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "determine-active-language-obligations.given",
+      "text": "A list of admitted language bindings with various lifecycle statuses exists in the system configuration"
+    },
+    "when": {
+      "semanticRef": "determine-active-language-obligations.when",
+      "text": "The maintainer requests determination of active language obligations for the admitted language bindings"
+    },
+    "then": {
+      "semanticRef": "determine-active-language-obligations.then",
+      "text": "The system reports the normalized status and active obligation classification for every language binding"
+    }
+  },
+  "name": "Determine active language obligations for admitted language bindings"
+}

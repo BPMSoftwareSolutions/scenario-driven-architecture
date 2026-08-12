@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { NodeLanguageBindingRepository } from "../../adapters/workspace/node-language-binding-repository.js";
 import { SystemClock } from "../../adapters/clock/system-clock.js";
 import {
@@ -13,10 +14,12 @@ import { LanguageObligationDeterminationProvider } from "../../capabilities/work
 import {
   isLanguageObligationEvidence,
   isLanguageObligationInput,
-  type LanguageObligationEvidence
+  type LanguageObligationEvidence,
+  type LanguageObligationInput
 } from "../../capabilities/workspace-governance/determine-active-language-obligations/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
+import type { ResponsibilityProvider } from "../../ports/capability-ports.js";
 
 export interface LanguageObligationDeterminationRun {
   readonly closure: ScenarioClosure<LanguageObligationEvidence>;
@@ -40,6 +43,55 @@ function loadScenario(repositoryRoot: string): ScenarioV2 {
   return scenario;
 }
 
+async function loadProvider(repositoryRoot: string): Promise<ResponsibilityProvider<
+  LanguageObligationInput,
+  LanguageObligationEvidence
+>> {
+  const bindingPath = path.join(
+    repositoryRoot,
+    "capabilities",
+    "sda-tooling",
+    "workspace-governance",
+    "provider-bindings.json"
+  );
+  const authority = JSON.parse(fs.readFileSync(bindingPath, "utf8")) as {
+    readonly bindings?: readonly {
+      readonly responsibilityId?: string;
+      readonly implementationRef?: string;
+      readonly protocol?: string;
+    }[];
+  };
+  const binding = authority.bindings?.find((candidate) =>
+    candidate.responsibilityId === "classify-binding-as-active-or-informational");
+  if (!binding?.implementationRef) throw new Error("Language obligation provider binding is unavailable.");
+  if (binding.protocol !== "projected-consumer-runtime-v2") {
+    return new LanguageObligationDeterminationProvider();
+  }
+  const implementationPath = path.resolve(repositoryRoot, binding.implementationRef);
+  if (!implementationPath.startsWith(`${path.resolve(repositoryRoot)}${path.sep}`)) {
+    throw new Error("Projected language obligation provider escapes the repository.");
+  }
+  const projected = await import(pathToFileURL(implementationPath).href) as {
+    readonly executeCapability?: (input: unknown) => Promise<{
+      readonly disposition: string;
+      readonly outcome: LanguageObligationEvidence;
+    }>;
+  };
+  if (typeof projected.executeCapability !== "function") {
+    throw new Error("Projected language obligation provider has no executeCapability export.");
+  }
+  return {
+    responsibilityId: "classify-binding-as-active-or-informational",
+    async execute(input) {
+      const result = await projected.executeCapability!(structuredClone(input));
+      if (result.disposition !== "terminated") {
+        throw new Error(`Projected language obligation provider returned '${result.disposition}'.`);
+      }
+      return result.outcome;
+    }
+  };
+}
+
 export async function runLanguageObligationDetermination(options: {
   readonly repositoryRoot: string;
   readonly executionId?: string;
@@ -58,10 +110,11 @@ export async function runLanguageObligationDetermination(options: {
     observer
   );
   const executionId = options.executionId ?? "determine-active-language-obligations";
+  const provider = await loadProvider(options.repositoryRoot);
   const closure = await host.executeScenario({
     scenario,
     input,
-    provider: new LanguageObligationDeterminationProvider(),
+    provider,
     obligation: new LanguageObligationDeterminationObligation(),
     executionId
   });

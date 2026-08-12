@@ -275,7 +275,10 @@ class SemanticTransformationEngine:
         if operation == "includes": return evaluate(expression.get("value")) in self._as_list(evaluate(expression.get("in")))
         if operation == "intersects": return bool(set(self._as_list(evaluate(expression.get("left")))) & set(self._as_list(evaluate(expression.get("right")))))
         if operation == "equals": return evaluate(expression.get("left")) == evaluate(expression.get("right"))
-        if operation == "length": return len(self._as_list(evaluate(expression.get("value"))))
+        if operation == "length":
+            value = evaluate(expression.get("value"))
+            if not isinstance(value, (list, str)): raise TypeError("transformation value has no admitted length")
+            return len(value)
         if operation == "greater-than": return self._as_number(evaluate(expression.get("left"))) > self._as_number(evaluate(expression.get("right")))
         if operation == "if": return evaluate(expression.get("then")) if evaluate(expression.get("when")) else evaluate(expression.get("else"))
         if operation == "unique": return list(dict.fromkeys(self._as_list(evaluate(expression.get("value")))))
