@@ -1,0 +1,4 @@
+interface:
+  display_name: "Controlled SDA Tooling Batches"
+  short_description: "Migrate tooling capabilities in governed batches"
+  default_prompt: "Use $migrate-sda-tooling-batches to migrate the next controlled batch of tooling capabilities through Gemini-assisted authoring and deterministic promotion."
