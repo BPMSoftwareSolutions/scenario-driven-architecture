@@ -5,7 +5,10 @@
 | Concern | Authority |
 |---|---|
 | Semantic IDs and responsibility | Existing SDA authority |
-| Feature prose and user-story wording | Gemini candidate testimony |
+| Feature prose and initial complete companion scaffold | Gemini candidate testimony |
+| Raw request and response | Immutable retained testimony |
+| Derived companion workspace curation | Human or governed agent, bound to exact deterministic findings and before/after hashes |
+| Artifact names and allowed candidate surface | Harness-owned bounded authoring profile |
 | Input/output shape | Closed admitted contracts |
 | Behavior partitions | Fixtures derived from legacy behavior and requirements |
 | Observable equivalence | Frozen legacy provider oracle |
@@ -14,7 +17,18 @@
 | Active implementation | Responsibility provider binding |
 | Retain or roll back | Deterministic conveyor plus full-gate exit code |
 
-Gemini cannot supply executable mechanics, choose the replacement provider, alter the oracle, declare conformance, or promote itself.
+Gemini may author declarative authority, contracts, transformations, and
+fixtures only as candidate testimony. It cannot supply executable source,
+choose the replacement provider, alter the oracle, declare admission or
+conformance, claim projection success, or promote itself.
+
+Preserve the raw testimony. Derive an editable workbench rather than discarding
+a useful scaffold. A human or governed agent may correct bounded declarative
+defects when each edit cites admitted authority or an exact deterministic
+finding and retains source/derived hashes. Never edit projected executable
+source. Regenerate the entire scaffold only when it is incomplete, semantically
+misidentified, broadly unusable, executable-bearing, or explicitly rejected by
+the steward.
 
 ## Batch admission profile
 
@@ -52,6 +66,9 @@ Do not assume a conventional interpretation when the legacy provider implements 
 |---|---|
 | Gemini request rejected or requires a second attempt | Hold batch size; repair the closed request before retrying as a new authorized run |
 | Candidate identity or wording hash mismatch | Reject testimony and restore exact binding data |
+| Local JSON, schema-vocabulary, path, connector, catalog, or fixture defect | Preserve raw testimony; minimally curate the derived workbench; retain the finding and before/after hashes; rerun the gate |
+| Reviewer diagnosis conflicts with deterministic evidence | Retain reviewer testimony but do not edit or regenerate from it; use the deterministic receipt |
+| Scaffold is missing artifacts or requires broad semantic replacement | Retain it as testimony and request one new complete generation |
 | Cross-target mismatch | Diagnose shared semantic/platform behavior; add a regression test before continuing |
 | Legacy-oracle mismatch | Correct transformation or fixture authority; do not update the oracle to match the candidate |
 | Direct legacy construction bypasses binding | Repair and test the operational seam before promotion |
@@ -63,8 +80,8 @@ Do not assume a conventional interpretation when the legacy provider implements 
 
 Start with a batch size of three.
 
-- **Scale by at most two**, to a maximum of five, only when every capability used one schema-valid Gemini attempt, passed verification, retained promotion, required no unresolved shared-platform correction, and passed the final audit.
-- **Hold the same size** when all promotions succeed but the batch exposes a reusable platform or archetype gap. Fix and regression-test the gap before the next batch.
+- **Scale by at most two**, to a maximum of five, only when every capability produced a complete scaffold, retained full curation lineage, passed verification, retained promotion, required no unresolved shared-platform correction, and passed the final audit.
+- **Hold the same size** when promotions succeed but the batch exposes a repeated curation pattern or reusable platform/archetype gap. Feed the pattern into the authoring profile and regression-test it before the next batch.
 - **Shrink to one** after rollback, unexplained oracle drift, nondeterminism, or an operational seam failure. Resume larger batches only after one clean calibration capability.
 
 Never use `tooling:run` to promote an unreviewed backlog. Use serial `tooling:promote` calls for controlled batches.
@@ -75,6 +92,8 @@ For each capability require:
 
 - raw request and response file hashes;
 - structured candidate hash;
+- every changed artifact's source hash, derived hash, exact finding, and edit operation;
+- final workbench hash set and unchanged-artifact count;
 - Gemini provider/model identity and one-attempt proof;
 - exact canonical-feature wording binding;
 - target fixture results;
@@ -85,4 +104,3 @@ For each capability require:
 - updated inventory state `PROMOTED`.
 
 Retain the legacy oracle after promotion for repeat projection and upgrade equivalence testing.
-

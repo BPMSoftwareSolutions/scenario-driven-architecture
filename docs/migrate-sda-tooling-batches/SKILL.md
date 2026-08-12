@@ -1,13 +1,13 @@
 ---
 name: migrate-sda-tooling-batches
-description: Run repeatable, controlled batches that migrate legacy SDA repository tooling into projected SDA capabilities, with Gemini limited to feature and authority wording testimony and the deterministic conveyor retaining sole verification and promotion authority. Use when asked to migrate the next tooling capabilities, continue or scale tooling migration, run a migration batch, turn legacy tooling providers into SDA projected capabilities, or audit a Gemini-assisted migration across agentic-harness and scenario-driven-architecture.
+description: Run repeatable, controlled batches that migrate legacy SDA repository tooling into projected SDA capabilities, with Gemini authoring complete declarative scaffolds as untrusted testimony, useful generated artifacts preserved in lineage-bound editable workbenches, and deterministic gates retaining sole admission, verification, and promotion authority. Use when asked to migrate the next tooling capabilities, continue or scale tooling migration, run a migration batch, curate an LLM-generated SDA candidate, turn legacy tooling providers into SDA projected capabilities, or audit a Gemini-assisted migration across agentic-harness and scenario-driven-architecture.
 ---
 
 # Migrate SDA tooling batches
 
 Preserve this invariant throughout the run:
 
-> Gemini produces candidate testimony. Contracts, fixtures, legacy-oracle equality, cross-target execution, repository tests, and conveyor exit codes decide acceptance and promotion.
+> Gemini produces a complete declarative scaffold as testimony. The raw response remains immutable; a lineage-bound workbench preserves and may minimally curate that scaffold. Contracts, source admission, fixtures, legacy-oracle equality, cross-target execution, repository tests, and conveyor exit codes decide acceptance and promotion.
 
 Never treat a model response, explanation, confidence statement, or generated implementation as an acceptance signal.
 
@@ -37,7 +37,7 @@ For every proposed capability, inspect:
 
 State the selected IDs and why each is sufficiently independent and bounded before authoring them. Selection is reversible; promotion is handled serially.
 
-## Author one bounded candidate
+## Author and preserve one bounded candidate scaffold
 
 Repeat these steps for each selected capability.
 
@@ -45,7 +45,7 @@ Repeat these steps for each selected capability.
 
 Derive capability, scenario, responsibility, input/event/outcome, and contract IDs from admitted repository authority. The model must not invent or alter these identities.
 
-### 2. Obtain Gemini testimony
+### 2. Delegate the complete candidate workspace to Gemini
 
 Create a closed model request under `agentic-harness/live/` that:
 
@@ -53,8 +53,19 @@ Create a closed model request under `agentic-harness/live/` that:
 - permits exactly one attempt and no provider substitution;
 - uses structured generation with temperature zero;
 - fixes every semantic identity;
-- permits only feature name, narrative, scenario Given/When/Then wording, actor, intent, outcome, and promise;
-- forbids executable code, fixtures, provider selection, admission claims, and promotion claims.
+- fixes the exact harness-owned logical names for every required artifact;
+- supplies admitted SDA artifact archetypes and permitted semantic-transformation vocabulary;
+- requests complete capability, workspace, graph, execution, projection,
+  interface, transformation, fixture, catalog, input-contract, and
+  outcome-contract JSON content;
+- forbids executable source, model-selected filenames, identity changes,
+  provider substitution, admission claims, projection claims, acceptance
+  claims, and promotion claims.
+
+Use fixed named response slots rather than a model-authored filename array. If
+the provider cannot carry open JSON objects in its response schema, use one
+canonical JSON text value per fixed slot. Retain the response bytes before
+deriving any editable workspace.
 
 Invoke the generic connector from its repository:
 
@@ -70,20 +81,79 @@ Generate the testimony binding fields without reserializing the response:
 node <skill-root>\scripts\hash-testimony.mjs --request <request-path> --response <response-path>
 ```
 
-### 3. Construct admitted mechanics
+### 3. Preserve, curate, and admit the generated scaffold
 
-Use Gemini's accepted wording exactly in the annotated canonical feature. Construct the following from repository authority and observed legacy behavior—not from model assertions:
+Treat every artifact returned by Gemini as untrusted testimony. Preserve the
+raw response immutably, then derive an editable workbench that initially
+contains every fixed artifact slot. Do not discard valid artifacts merely
+because another artifact has a bounded defect.
 
-- closed portable input and evidence contracts;
-- capability, execution, projection, interface, and contract-catalog authorities;
-- a pure semantic transformation;
-- complete partition fixtures with expected outcomes and obligation dispositions;
-- the projected Node, Python, and C# workspace;
-- the migration entry, frozen legacy provider/obligation oracle, replacement binding, and `authoringTestimony` hashes.
+Run deterministic preflight and ordinary SDA admission. The workbench cannot
+advance unless all of the following are true:
+
+- the artifact set exactly matches the bounded profile, with no missing,
+  duplicate, extra, absolute, or traversal path;
+- every content value parses as JSON and contains no executable source;
+- all feature-derived identities and connectors are preserved exactly;
+- every authority and contract passes its applicable admitted schema;
+- cross-file references, transformation IDs, port bindings, fixture contracts,
+  and projection targets close;
+- transformations use only admitted declarative operations;
+- fixture partitions cover observed legacy behavior and carry exact expected
+  outcomes and obligation dispositions;
+- request, response, provider, model, attempt, feature, archetype profile, and
+  structured candidate hashes are retained.
+
+Allow a human or governed agent to make minimal declarative corrections in the
+derived workbench. Never alter the raw request or response, and never hand-edit
+projected executable source. For every changed artifact retain:
+
+- its logical name;
+- the exact deterministic finding or approved semantic decision;
+- the source artifact hash and curated artifact hash;
+- the bounded edit operation;
+- the cumulative unchanged-artifact count; and
+- explicit non-claims for admission, projection, acceptance, and promotion.
+
+Prefer incremental curation when the scaffold has the complete envelope and
+the defect is local: malformed JSON, wrong schema vocabulary, a path prefix,
+catalog key, connector reference, or fixture assertion syntax. Submit the same
+workbench again after each correction and let the next deterministic finding
+drive the next edit.
+
+Request a full new one-attempt generation only when the scaffold is missing a
+required artifact, drifts semantic identity, contains executable source,
+requires broad semantic replacement, or the user explicitly asks to regenerate
+it. Do not use regeneration as the default response to a one-line defect.
+
+An optional reviewer LLM may translate compact deterministic findings into
+correction advice. Give it candidate hashes, exact gate findings, admitted
+archetype excerpts, and only the relevant artifacts. Do not embed an enormous
+accumulated transcript. Reviewer output is testimony and cannot justify an edit
+unless admitted authority or a deterministic finding supports it.
+
+A provider-unavailable run is immutable execution testimony, not a candidate
+admission attempt. Continue with a new run ID when the provider becomes
+available. The curation loop terminates only when all expected artifacts are
+present, parseable, cross-file closed, schema-admitted, and accepted together by
+SDA source admission. Behavioral fixtures, legacy equality, and promotion
+remain subsequent gates and must not be inferred from source admission.
+
+### 4. Materialize and project the admitted candidate
+
+After candidate-content admission succeeds, atomically materialize the
+unchanged feature and the admitted workbench artifacts beneath the governed
+capability destination. Require byte hashes to match the admitted derived
+bundle, retain its chain to the raw model testimony, and require partial
+publication to leave no admitted workspace.
+
+Use the ordinary SDA projector to produce the Node, Python, and C# executable
+workspace. Executable source must originate only from projection. The operator
+must not write or patch generated executable files.
 
 Use a shorter physical workspace alias when Windows path budgets require it. Preserve the semantic capability ID.
 
-### 4. Prove before promotion
+### 5. Prove before promotion
 
 Run focused fixture suites on Node, Python, and C#. Then run from the harness:
 
@@ -98,15 +168,16 @@ Require all of the following:
 - every fixture passes on every required target;
 - projected Node outcomes deeply equal the legacy provider outcomes;
 - obligation dispositions exactly match;
-- request, response, structured candidate, provider, model, attempt, identities, and canonical wording are hash-bound.
+- request, response, structured candidate, curation receipts, final workbench,
+  provider, model, attempt, identities, and canonical wording are hash-bound.
 
 Treat every mismatch as information about the candidate or shared platform. Fix reusable platform causes and add regression coverage before re-verifying. Never weaken a fixture or oracle merely to obtain a pass.
 
-### 5. Close the operational seam
+### 6. Close the operational seam
 
 Prove that the repository's real interface loads the provider selected by binding authority. Replace direct legacy construction with binding-driven loading when necessary, while preserving a legitimate legacy fallback before promotion. Exercise the real interface in the full gate.
 
-### 6. Promote serially
+### 7. Promote serially
 
 Promote only one verified capability at a time:
 
@@ -129,4 +200,3 @@ node <skill-root>\scripts\audit-batch.mjs --harness <agentic-harness-root> <capa
 Require exit code zero. Run `git diff --check` in both repositories and report tests, promotion receipts, inventory movement, reusable fixes, deferred candidates, and uncommitted changes.
 
 Apply the scale/hold/shrink rule from the control policy. A successful batch authorizes only the next bounded increment; it never authorizes unattended migration of the remaining inventory.
-
