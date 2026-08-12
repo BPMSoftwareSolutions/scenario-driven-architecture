@@ -30,7 +30,8 @@ for (const capabilityId of [
   "consumer-capability-compilation",
   "consumer-assurance",
   "realization-planning",
-  "api-interface-projection"
+  "api-interface-projection",
+  "tooling-migration-conveyor"
 ]) {
   test(`${capabilityId} authority is schema-valid and completely bound`, async () => {
     const root = path.join(REPO_ROOT, "capabilities", "sda-tooling", capabilityId);
@@ -78,7 +79,7 @@ for (const capabilityId of [
     for (const binding of observations.bindings) {
       assert.ok(fs.existsSync(path.join(REPO_ROOT, binding.configurationRef)), binding.configurationRef);
     }
-    if (["workspace-governance", "kernel-implementation-admission", "conformance-evidence-publication", "consumer-capability-compilation", "consumer-assurance", "realization-planning", "api-interface-projection"].includes(capabilityId)) {
+    if (["workspace-governance", "kernel-implementation-admission", "conformance-evidence-publication", "consumer-capability-compilation", "consumer-assurance", "realization-planning", "api-interface-projection", "tooling-migration-conveyor"].includes(capabilityId)) {
       const contractsDirectory = path.join(root, "contracts");
       const contractSchemas = fs.readdirSync(contractsDirectory)
         .filter((file) => file.endsWith(".schema.json"))

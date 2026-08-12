@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/tooling-migration-decision.v1.schema.json",
+  "title": "Tooling Migration Decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decisionType"],
+  "properties": {
+    "decisionType": { "enum": ["CLASSIFY_INVENTORY", "PLAN_BINDING_REPLACEMENT", "EVALUATE_GATE", "DETERMINE_EVIDENCE_DISPOSITION", "FINALIZE_RUN"] },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inventoryType", "entries", "summary"],
+      "properties": {
+        "inventoryType": { "const": "tooling-projection-migration-inventory.v1" },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capabilityId", "groupId", "responsibilityId", "providerId", "protocol", "featureRef", "workspaceRef", "state"],
+            "properties": {
+              "capabilityId": { "type": "string" },
+              "groupId": { "type": "string" },
+              "responsibilityId": { "type": "string" },
+              "providerId": { "type": ["string", "null"] },
+              "protocol": { "type": "string" },
+              "featureRef": { "type": "string" },
+              "workspaceRef": { "type": "string" },
+              "state": { "enum": ["FEATURE_REQUIRED", "WORKSPACE_REQUIRED", "CANDIDATE_READY", "PROMOTED"] }
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["FEATURE_REQUIRED", "WORKSPACE_REQUIRED", "CANDIDATE_READY", "PROMOTED"],
+          "properties": {
+            "FEATURE_REQUIRED": { "type": "integer", "minimum": 0 },
+            "WORKSPACE_REQUIRED": { "type": "integer", "minimum": 0 },
+            "CANDIDATE_READY": { "type": "integer", "minimum": 0 },
+            "PROMOTED": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "replacementDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingType", "bindings"],
+      "properties": {
+        "bindingType": { "const": "responsibility-provider-bindings.v1" },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["responsibilityId", "providerId", "implementationRef", "requires"],
+            "properties": {
+              "responsibilityId": { "type": "string" },
+              "providerId": { "type": "string" },
+              "implementationRef": { "type": "string" },
+              "requires": { "type": "array", "items": { "type": "string" } },
+              "protocol": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "promotionDisposition": { "enum": ["PROMOTED", "ROLLED_BACK"] },
+    "bindingAction": { "enum": ["KEEP_REPLACEMENT", "RESTORE_ORIGINAL"] },
+    "evidenceDisposition": { "enum": ["VERIFIED", "PROMOTED", "REJECTED"] },
+    "runDisposition": { "enum": ["COMPLETED", "COMPLETED_WITH_REJECTIONS"] },
+    "continueIndependentCandidates": { "type": "boolean" }
+  }
+}
