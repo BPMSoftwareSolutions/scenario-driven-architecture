@@ -1,0 +1,38 @@
+{
+  "scenarioId": "construct-consumer-projection-plan",
+  "input": {
+    "inputId": "consumer-projection-planning-facts",
+    "contract": {
+      "contractId": "construct-consumer-projection-plan-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "consumer-projection-planning-requested",
+    "executionAuthorityId": "consumer-projection-planning.v1"
+  },
+  "outcome": {
+    "outcomeId": "consumer-projection-plan-known",
+    "contract": {
+      "contractId": "consumer-projection-plan-evidence.v1"
+    },
+    "experience": {
+      "statement": "every requested shared and target artifact has stable bytes, a unique path, exact source lineage, and typed invoke-port or invoke-scenario execution operations without publication or acceptance claims"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "construct-consumer-projection-plan.given",
+      "text": "admitted consumer authority, one canonical scenario graph, resolved platform responsibilities, and requested projection targets"
+    },
+    "when": {
+      "semanticRef": "construct-consumer-projection-plan.when",
+      "text": "a complete in-memory consumer projection plan is constructed"
+    },
+    "then": {
+      "semanticRef": "construct-consumer-projection-plan.then",
+      "text": "every requested shared and target artifact has stable bytes, a unique path, exact source lineage, and typed invoke-port or invoke-scenario execution operations without publication or acceptance claims"
+    }
+  },
+  "name": "Construct a deterministic plan for every requested consumer artifact"
+}

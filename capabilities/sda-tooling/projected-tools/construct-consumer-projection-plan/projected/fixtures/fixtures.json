@@ -1,0 +1,63 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "construct-consumer-projection-plan-fixture",
+      "input": {
+        "sourceAdmission": {
+          "status": "admitted"
+        },
+        "graph": {
+          "scenarios": [
+            {
+              "id": "construct-consumer-projection-plan"
+            }
+          ],
+          "transitions": [],
+          "capability": {
+            "capabilityId": "construct-consumer-projection-plan"
+          }
+        },
+        "responsibilityEvidence": {
+          "responsibility": "construct-complete-in-memory-consumer-file-plan"
+        },
+        "targets": [
+          "node",
+          "csharp",
+          "python"
+        ],
+        "preserveUntargeted": true,
+        "precomputedPlan": {
+          "plan": {
+            "files": []
+          },
+          "query": {},
+          "queries": {},
+          "mechanicResolution": {},
+          "mechanicResolutions": {},
+          "expectedTelemetry": {}
+        }
+      },
+      "portOutcomes": {
+        "authority-driven-composition": {
+          "authority": "interfaces.authority.json"
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "construct-consumer-projection-plan",
+        "scenarioSequence": [
+          "construct-consumer-projection-plan"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-is-known",
+            "path": "$.evidenceType",
+            "operator": "equals",
+            "value": "consumer-projection-plan-evidence.v1"
+          }
+        ]
+      }
+    }
+  ]
+}

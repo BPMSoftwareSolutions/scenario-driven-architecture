@@ -1,0 +1,26 @@
+{
+  "capabilityId": "construct-consumer-projection-plan",
+  "name": "construct-consumer-projection-plan",
+  "mode": [
+    "feature",
+    "capability"
+  ],
+  "userStory": {
+    "actor": "consumer-developer",
+    "intent": "construct a consumer projection plan",
+    "outcome": "projection plan is known"
+  },
+  "experience": {
+    "experienceType": "promised-experience.v1",
+    "experienceId": "construct-consumer-projection-plan-experience",
+    "actor": "consumer-developer",
+    "promise": "construct complete in-memory consumer file plan",
+    "observableConditions": [
+      {
+        "conditionId": "plan-is-known",
+        "statement": "Consumer projection plan evidence is emitted."
+      }
+    ]
+  },
+  "rootScenarioId": "construct-consumer-projection-plan"
+}

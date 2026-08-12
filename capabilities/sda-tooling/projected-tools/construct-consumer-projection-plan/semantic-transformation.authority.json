@@ -1,0 +1,62 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "construct-consumer-projection-plan.v1",
+      "expression": {
+        "op": "object",
+        "fields": {
+          "evidenceType": {
+            "op": "literal",
+            "value": "consumer-projection-plan-evidence.v1"
+          },
+          "plan": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.plan"
+          },
+          "scenarios": {
+            "op": "path",
+            "from": "input",
+            "path": "graph.scenarios"
+          },
+          "transitions": {
+            "op": "path",
+            "from": "input",
+            "path": "graph.transitions"
+          },
+          "capability": {
+            "op": "path",
+            "from": "input",
+            "path": "graph.capability"
+          },
+          "query": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.query"
+          },
+          "queries": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.queries"
+          },
+          "mechanicResolution": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.mechanicResolution"
+          },
+          "mechanicResolutions": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.mechanicResolutions"
+          },
+          "expectedTelemetry": {
+            "op": "path",
+            "from": "input",
+            "path": "precomputedPlan.expectedTelemetry"
+          }
+        }
+      }
+    }
+  ]
+}
