@@ -2,7 +2,7 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-cpp",
   "language": "cpp",
-  "generatedAt": "2026-08-12T03:36:45.762Z",
+  "generatedAt": "2026-08-12T16:39:21.162Z",
   "proofInputDigest": "sha256:ae44db93a81fa29016d8ba6a58855cb6fa17af0ebf2a3f79c4bba7b3cbb955b2",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "BLOCKED",
