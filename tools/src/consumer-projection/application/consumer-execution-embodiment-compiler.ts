@@ -136,7 +136,9 @@ function staticFindings(closureId: string, query: JsonRecord): readonly Consumer
   if (closureId === "outcome-to-transition") return scenarios.flatMap((scenario) => {
     const outcome = record(scenario.outcome, "SCENARIO_OUTCOME");
     const outgoing = transitions.filter((transition) => record(transition.from, "TRANSITION_FROM").scenarioId === scenario.scenarioId);
-    if (outcome.terminal !== true && outgoing.length === 0) return [finding("OPEN_BEHAVIORAL_PATH", { scenarioId: scenario.scenarioId })];
+    const invokedByComposition = executions.some((authority) => records(authority.operations, "EXECUTION_OPERATIONS")
+      .some((operation) => operation.kind === "invoke-scenario" && operation.scenarioId === scenario.scenarioId));
+    if (outcome.terminal !== true && outgoing.length === 0 && !invokedByComposition) return [finding("OPEN_BEHAVIORAL_PATH", { scenarioId: scenario.scenarioId })];
     if (outcome.terminal === true && outgoing.length > 0) return [finding("TERMINAL_SCENARIO_HAS_TRANSITION", { scenarioId: scenario.scenarioId })];
     return [];
   });
@@ -192,6 +194,10 @@ function staticFindings(closureId: string, query: JsonRecord): readonly Consumer
       for (const transition of transitions.filter((item) => record(item.from, "TRANSITION_FROM").scenarioId === scenarioId)) {
         pending.push(record(transition.to, "TRANSITION_TO").scenarioId);
       }
+      const authority = executions.find((item) => item.owningScenarioId === scenarioId);
+      for (const operation of authority ? records(authority.operations, "EXECUTION_OPERATIONS") : []) {
+        if (operation.kind === "invoke-scenario") pending.push(operation.scenarioId);
+      }
     }
     const terminals = scenarios.filter((scenario) => record(scenario.outcome, "SCENARIO_OUTCOME").terminal === true);
     return reached.size === scenarios.length && terminals.length > 0 && terminals.every((scenario) => reached.has(scenario.scenarioId))
@@ -235,6 +241,8 @@ export class ConsumerExecutionEmbodimentCompiler {
     const interfaces = record(graph.interfaceAuthority, "INTERFACE_AUTHORITY");
     const portBindings = records(interfaces.portBindings, "PORT_BINDINGS");
     const projectionBindings = records(interfaces.projectionBindings, "PROJECTION_BINDINGS");
+    const usesComposition = executions.some((authority) => records(authority.operations, "EXECUTION_OPERATIONS")
+      .some((operation) => operation.kind === "invoke-scenario"));
     const mechanicBindings = new Map<string, ConsumerExecutionPlanMechanicBinding>();
 
     const validatorCapabilityId = text(interfaces.contractValidatorCapabilityId, "CONTRACT_VALIDATOR_CAPABILITY_ID");
@@ -251,6 +259,27 @@ export class ConsumerExecutionEmbodimentCompiler {
       const authority = executions.find((candidate) => candidate.id === event.executionAuthorityId);
       if (!authority) throw new Error(`CONSUMER_EXECUTION_PLAN_MISSING_AUTHORITY: '${String(event.executionAuthorityId)}'.`);
       const operations = records(authority.operations, "EXECUTION_OPERATIONS").map((operation, index) => {
+        if (operation.kind === "invoke-scenario") {
+          const scenarioNodeId = text(operation.scenarioId, "SCENARIO_NODE_ID");
+          if (!scenarios.some((candidate) => candidate.scenarioId === scenarioNodeId)) {
+            throw new Error(`CONSUMER_EXECUTION_PLAN_MISSING_SCENARIO: '${scenarioNodeId}'.`);
+          }
+          return Object.freeze({ operationId: `${scenarioId}.operation.${index + 1}`, kind: "invoke-scenario" as const, scenarioNodeId });
+        }
+        if (operation.kind === "project-state") {
+          const projectionId = text(operation.projectionId, "OPERATION_PROJECTION_ID");
+          const binding = projectionBindings.find((candidate) => candidate.projectionId === projectionId);
+          if (!binding) throw new Error(`CONSUMER_EXECUTION_PLAN_MISSING_PROJECTION: '${projectionId}'.`);
+          const capabilityId = text(binding.platformCapabilityId, "PROJECTION_CAPABILITY_ID");
+          const bindingId = `projection:${projectionId}`;
+          if (!mechanicBindings.has(bindingId)) {
+            mechanicBindings.set(bindingId, bindingFromResolution(
+              bindingId, "state-projection", resolution(query, bindingId, capabilityId),
+              record(binding.configuration ?? {}, "PROJECTION_CONFIGURATION")
+            ));
+          }
+          return Object.freeze({ operationId: `${scenarioId}.operation.${index + 1}`, kind: "project-state" as const, mechanicBindingId: bindingId });
+        }
         if (operation.kind !== "invoke-port") throw new Error(`CONSUMER_EXECUTION_PLAN_UNSUPPORTED_OPERATION: '${String(operation.kind)}'.`);
         const portId = text(operation.portId, "PORT_ID");
         const binding = portBindings.find((candidate) => candidate.portId === portId);
@@ -263,7 +292,9 @@ export class ConsumerExecutionEmbodimentCompiler {
             record(binding.configuration ?? {}, "PORT_CONFIGURATION")
           ));
         }
-        return Object.freeze({ operationId: `${scenarioId}.operation.${index + 1}`, mechanicBindingId: bindingId });
+        return usesComposition
+          ? Object.freeze({ operationId: `${scenarioId}.operation.${index + 1}`, kind: "invoke-port" as const, mechanicBindingId: bindingId })
+          : Object.freeze({ operationId: `${scenarioId}.operation.${index + 1}`, mechanicBindingId: bindingId });
       });
       const outgoing = transitions.filter((candidate) => record(candidate.from, "TRANSITION_FROM").scenarioId === scenarioId);
       if (outgoing.length > 1) throw new Error(`CONSUMER_EXECUTION_PLAN_AMBIGUOUS_TRANSITION: '${scenarioId}'.`);
@@ -324,7 +355,8 @@ export class ConsumerExecutionEmbodimentCompiler {
     });
     const mechanicResolution = record(query.mechanicResolution, "MECHANIC_RESOLUTION");
     const plan: ConsumerExecutionEmbodimentPlan = Object.freeze({
-      executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v1",
+      executionEmbodimentPlanType: usesComposition
+        ? "consumer-execution-embodiment-plan.v2" : "consumer-execution-embodiment-plan.v1",
       target,
       capabilityId: text(query.capabilityId, "CAPABILITY_ID"),
       source: Object.freeze({
@@ -336,6 +368,15 @@ export class ConsumerExecutionEmbodimentCompiler {
       }),
       rootNodeId: text(graph.rootScenarioId, "ROOT_SCENARIO_ID"),
       nodes: Object.freeze(nodes),
+      ...(usesComposition ? {
+        compositionPolicy: Object.freeze({
+          carrierMode: "previous-admitted-outcome" as const,
+          contractAdmissionMode: "each-scenario-boundary" as const,
+          lineageMode: "retain-root-and-parent-execution" as const,
+          failureMode: "stop-at-first-non-success" as const,
+          cycleMode: "reject-recursive-invocation" as const
+        })
+      } : {}),
       mechanicBindings: Object.freeze([...mechanicBindings.values()].sort((left, right) => left.bindingId.localeCompare(right.bindingId))),
       conformance: Object.freeze({
         queryId: text(query.queryId, "QUERY_ID"),

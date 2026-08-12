@@ -59,6 +59,16 @@
         "scenarioNodeId": { "$ref": "consumer-execution-embodiment-plan.v1.schema.json#/$defs/id" }
       }
     },
+    "projectStateOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operationId", "kind", "mechanicBindingId"],
+      "properties": {
+        "operationId": { "$ref": "consumer-execution-embodiment-plan.v1.schema.json#/$defs/id" },
+        "kind": { "const": "project-state" },
+        "mechanicBindingId": { "$ref": "consumer-execution-embodiment-plan.v1.schema.json#/$defs/id" }
+      }
+    },
     "node": {
       "type": "object",
       "additionalProperties": false,
@@ -72,7 +82,8 @@
           "items": {
             "oneOf": [
               { "$ref": "#/$defs/invokePortOperation" },
-              { "$ref": "#/$defs/invokeScenarioOperation" }
+              { "$ref": "#/$defs/invokeScenarioOperation" },
+              { "$ref": "#/$defs/projectStateOperation" }
             ]
           }
         },

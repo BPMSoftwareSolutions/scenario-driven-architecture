@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import crypto from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +33,10 @@ function loadPlanApplication(baseUrl, bindingRef) {
     throw new Error(`CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH: expected '${binding.executionPlanDigest}' observed '${observedDigest}'.`);
   }
   const plan = JSON.parse(encodedPlan);
-  if (plan.executionEmbodimentPlanType !== "consumer-execution-embodiment-plan.v1" || plan.target !== "node") {
+  if (![
+    "consumer-execution-embodiment-plan.v1",
+    "consumer-execution-embodiment-plan.v2"
+  ].includes(plan.executionEmbodimentPlanType) || plan.target !== "node") {
     throw new Error("CONSUMER_EXECUTION_PLAN_NOT_ADMITTED");
   }
   return Object.freeze({
@@ -63,15 +68,36 @@ function resultRecord(execution) {
   };
 }
 
+function rejectConsumerTestArtifactOverride(options = {}) {
+  if (options.testExecution !== undefined || options.testArtifactRoot !== undefined || options.testArtifactRootMarker !== undefined) {
+    throw new Error("TEST_ARTIFACT_OVERRIDE_NOT_AVAILABLE_TO_CONSUMERS");
+  }
+}
+
 async function executePlan(application, input, options = {}) {
   const plan = application.plan;
   const bindings = new Map(plan.mechanicBindings.map((binding) => [binding.bindingId, binding]));
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
     const nestedApplication = loadPlanApplication(application.bindingUrl, bindingRef);
-    const invoke = () => executePlan(nestedApplication, nestedInput, nestedOptions);
+    const invoke = () => executePlan(nestedApplication, nestedInput, {
+      ...nestedOptions,
+      ...(options.testExecution === true ? {
+        testExecution: true,
+        testArtifactRoot: options.testArtifactRoot,
+        testArtifactRootMarker: options.testArtifactRootMarker
+      } : {})
+    });
     return deferred ? { application: nestedApplication, execute: invoke } : { application: nestedApplication, result: await invoke() };
   };
-  const mechanics = createNodeMechanicRegistry({ bindingUrl: application.bindingUrl, invokeBinding });
+  const mechanics = createNodeMechanicRegistry({
+    bindingUrl: application.bindingUrl,
+    invokeBinding,
+    testArtifactContext: options.testExecution === true ? {
+      testExecution: true,
+      testArtifactRoot: options.testArtifactRoot,
+      testArtifactRootMarker: options.testArtifactRootMarker
+    } : undefined
+  });
   const missingProviders = plan.requiredProviderCapabilityIds.filter((capabilityId) =>
     ![mechanics.contractAdmissions, mechanics.eventPorts, mechanics.stateProjections]
       .some((registry) => registry.has(capabilityId)));
@@ -85,12 +111,13 @@ async function executePlan(application, input, options = {}) {
   const observations = [];
   const executions = [];
   const nestedExecutions = [];
+  const nestedObservations = [];
   const rootExecutionId = options.rootExecutionId ?? `${plan.capabilityId}.execution`;
   const rootInput = structuredClone(input);
   const visited = new Set();
-  let nodeId = plan.rootNodeId;
+  let nodeId = options.startNodeId ?? plan.rootNodeId;
   let admittedInput = input;
-  let parentExecutionId = null;
+  let parentExecutionId = options.parentExecutionId ?? null;
 
   while (nodeId) {
     if (visited.has(nodeId)) throw new Error(`CONSUMER_EXECUTION_PLAN_CYCLE: '${nodeId}'.`);
@@ -102,7 +129,7 @@ async function executePlan(application, input, options = {}) {
     const contracts = {
       async admit(contract, value, signal) {
         try { return await nativeContractValidator.admit(contract, value, signal); }
-        catch (error) { latestFailure = error; throw error; }
+        catch (error) { latestFailure ??= error; throw error; }
       }
     };
     const authorityResolver = {
@@ -118,13 +145,50 @@ async function executePlan(application, input, options = {}) {
         let produced = candidate;
         try {
           for (const operation of authority.handler) {
+            if (operation.kind === "invoke-scenario") {
+              if (options.ancestryNodeIds?.includes(operation.scenarioNodeId) || operation.scenarioNodeId === nodeId) {
+                throw new Error(`CONSUMER_EXECUTION_PLAN_RECURSIVE_SCENARIO: '${operation.scenarioNodeId}'.`);
+              }
+              const nested = await executePlan(application, produced, {
+                ...options,
+                startNodeId: operation.scenarioNodeId,
+                parentExecutionId: executionId,
+                rootExecutionId,
+                ancestryNodeIds: [...(options.ancestryNodeIds ?? []), nodeId]
+              });
+              nestedExecutions.push(...nested.executions);
+              nestedObservations.push(...nested.observations);
+              if (nested.disposition === "failed" || nested.disposition === "rejected") {
+                throw new Error(nested.errorCode ?? `CONSUMER_EXECUTION_PLAN_NESTED_${nested.disposition.toUpperCase()}`);
+              }
+              produced = nested.outcome;
+              continue;
+            }
             const binding = bindings.get(operation.mechanicBindingId);
             if (!binding) throw new Error(`CONSUMER_EXECUTION_PLAN_BINDING_MISSING: '${operation.mechanicBindingId}'.`);
-            const provider = resolveMechanic(mechanics.eventPorts, binding, "event-port");
-            produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
+            if (operation.kind === "project-state") {
+              const provider = resolveMechanic(mechanics.stateProjections, binding, "state-projection");
+              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
+              continue;
+            }
+            const portId = binding.bindingId.replace(/^port:/, "");
+            const declaredOutcome = options.portOutcomes?.[portId];
+            if (declaredOutcome !== undefined) {
+              if (!declaredOutcome || typeof declaredOutcome !== "object" || Array.isArray(declaredOutcome)) {
+                throw new Error(`FIXTURE_PORT_OUTCOME_INVALID: '${portId}'.`);
+              }
+              if (declaredOutcome.status === "FAILURE") {
+                throw new Error(declaredOutcome.error?.code ?? `FIXTURE_PORT_FAILURE: '${portId}'.`);
+              }
+              if (!("output" in declaredOutcome)) throw new Error(`FIXTURE_PORT_OUTPUT_MISSING: '${portId}'.`);
+              produced = structuredClone(declaredOutcome.output);
+            } else {
+              const provider = resolveMechanic(mechanics.eventPorts, binding, "event-port");
+              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
+            }
           }
           return produced;
-        } catch (error) { latestFailure = error; throw error; }
+        } catch (error) { latestFailure ??= error; throw error; }
       }
     };
     const observer = { observe(observation) { observations.push(observation); } };
@@ -144,7 +208,7 @@ async function executePlan(application, input, options = {}) {
         disposition: execution.disposition,
         outcome: execution.outcome,
         executions,
-        observations,
+        observations: [...observations, ...nestedObservations],
         ...(nestedExecutions.length > 0 ? { nestedExecutions } : {}),
         ...(latestFailure ? { errorCode: latestFailure.message } : {})
       };
@@ -154,7 +218,7 @@ async function executePlan(application, input, options = {}) {
         disposition: execution.disposition,
         outcome: execution.outcome,
         executions,
-        observations,
+        observations: [...observations, ...nestedObservations],
         ...(nestedExecutions.length > 0 ? { nestedExecutions } : {})
       };
     }
@@ -209,7 +273,10 @@ function evaluatePlanConformance(application, observedExecution = null) {
 
 function bind(baseUrl, bindingRef) {
   const application = loadPlanApplication(baseUrl, bindingRef);
-  return (input, options) => executePlan(application, input, options);
+  return (input, options = {}) => {
+    rejectConsumerTestArtifactOverride(options);
+    return executePlan(application, input, options);
+  };
 }
 
 bind.conformance = (baseUrl, bindingRef) => {
@@ -232,8 +299,20 @@ bind.tests = (baseUrl, bindingRef) => {
     assert.ok(result.findings.some((item) => item.code === "EXECUTION_NOT_OBSERVED"));
   });
   for (const fixture of application.fixtures.fixtures) {
-    test(`projected consumer circuit: ${fixture.fixtureId}`, async () => {
-      const result = await executePlan(application, fixture.input);
+    test(`projected consumer circuit: ${fixture.fixtureId}`, async (t) => {
+      const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projected-fixture-"));
+      const testArtifactRootMarker = crypto.randomUUID();
+      fs.writeFileSync(path.join(testArtifactRoot, ".sda-test-artifact-root.json"), JSON.stringify({
+        marker: testArtifactRootMarker,
+        root: testArtifactRoot
+      }), "utf8");
+      t.after(() => fs.rmSync(testArtifactRoot, { recursive: true, force: true }));
+      const result = await executePlan(application, fixture.input, {
+        portOutcomes: fixture.portOutcomes,
+        testExecution: true,
+        testArtifactRoot,
+        testArtifactRootMarker
+      });
       assert.equal(result.disposition, fixture.expected.disposition);
       assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
       for (const expectation of fixture.expected.outcomeAssertions ?? []) {
@@ -262,9 +341,13 @@ export const platformMechanics = Object.freeze({
     const admission = createSchemaAdmission(contractAuthorities);
     return (contract, value, signal) => admission.admit(contract, value, signal);
   },
-  invokeScenario(application, input, options) { return executePlan(application, input, options); },
+  invokeScenario(application, input, options = {}) {
+    rejectConsumerTestArtifactOverride(options);
+    return executePlan(application, input, options);
+  },
   observeExternalRepresentation,
   async invokeProjectedCapability(bindingRef, input, options = {}) {
+    rejectConsumerTestArtifactOverride(options);
     const application = loadPlanApplication(options.baseUrl ?? import.meta.url, bindingRef);
     return executePlan(application, input, { rootExecutionId: options.rootExecutionId });
   },

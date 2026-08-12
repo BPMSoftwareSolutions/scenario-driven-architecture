@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { spawn } from "node:child_process";
 import { ContractAdmissionException } from "../../dist/src/execution/contract-validator.js";
 
 const require = createRequire(import.meta.url);
@@ -22,6 +23,125 @@ export function canonicalizeValue(value) {
 
 export function canonicalDigest(value) {
   return `sha256:${crypto.createHash("sha256").update(JSON.stringify(canonicalizeValue(value))).digest("hex")}`;
+}
+
+function normalizeProviderAuthorities(loaded) {
+  if (Array.isArray(loaded)) return loaded;
+  if (loaded && typeof loaded === "object" && Array.isArray(loaded.providerAuthorities)) {
+    return loaded.providerAuthorities;
+  }
+  return [loaded];
+}
+
+const genericConnectorModules = new Map();
+const fsShaperModules = new Map();
+
+async function loadFsShaper(fsShaperRootUrl) {
+  const root = fileURLToPath(fsShaperRootUrl);
+  const cached = fsShaperModules.get(root);
+  if (cached) return cached;
+  const tsxApiUrl = pathToFileURL(path.join(root, "node_modules", "tsx", "dist", "esm", "api", "index.mjs"));
+  const { tsImport } = await import(tsxApiUrl.href);
+  const shaper = await tsImport(pathToFileURL(path.join(root, "semantic-authority", "shapes-file-system.ts")).href, {
+    parentURL: pathToFileURL(path.join(root, "sda-platform-provider.mjs")).href
+  });
+  fsShaperModules.set(root, shaper);
+  return shaper;
+}
+
+export async function invokeBatchFsShaper(configuration, input, context, bindingUrl) {
+  const required = ["fsShaperRootRef", "lineageMode"];
+  const missing = required.filter((property) => configuration?.[property] === undefined || configuration?.[property] === "");
+  if (missing.length > 0) throw new Error(`BATCH_FS_SHAPER_CONFIGURATION_MISSING: '${missing.join(",")}'`);
+  if (configuration.lineageMode !== "retain-effect-lineage") throw new Error("BATCH_FS_SHAPER_LINEAGE_MODE_UNSUPPORTED");
+  const shape = configuration.shape ?? valueAt(input, configuration.shapePath);
+  const sourceRootRef = configuration.sourceRootRef ?? valueAt(input, configuration.sourceRootPath);
+  const targetRootRef = configuration.targetRootRef ?? valueAt(input, configuration.targetRootPath);
+  if (!shape || typeof shape !== "object" || Array.isArray(shape)) throw new Error("BATCH_FS_SHAPER_SHAPE_MISSING");
+  if (typeof sourceRootRef !== "string" || typeof targetRootRef !== "string") throw new Error("BATCH_FS_SHAPER_ROOTS_MISSING");
+  const rootUrl = new URL(configuration.fsShaperRootRef, bindingUrl);
+  const sourceRootUrl = new URL(sourceRootRef, bindingUrl);
+  const targetRootUrl = new URL(targetRootRef, bindingUrl);
+  for (const url of [rootUrl, sourceRootUrl, targetRootUrl]) if (url.protocol !== "file:") throw new Error("BATCH_FS_SHAPER_LOCAL_FILE_AUTHORITY_REQUIRED");
+  const shaper = await loadFsShaper(rootUrl);
+  const receipt = await shaper.shapesFileSystem(structuredClone(shape), {
+    sourceRoot: fileURLToPath(sourceRootUrl),
+    targetRoot: fileURLToPath(targetRootUrl)
+  });
+  return {
+    carrierType: "batch-file-system-shape-evidence.v1",
+    receipt,
+    acceptanceClaimed: false,
+    effectLineage: [...(configuration.lineage ?? []), context.rootExecutionId].filter(Boolean)
+  };
+}
+
+async function loadGenericConnector(providerAuthorityUrl) {
+  const connectorRoot = path.dirname(path.dirname(fileURLToPath(providerAuthorityUrl)));
+  const cached = genericConnectorModules.get(connectorRoot);
+  if (cached) return cached;
+  const tsxApiUrl = pathToFileURL(path.join(connectorRoot, "node_modules", "tsx", "dist", "esm", "api", "index.mjs"));
+  const { tsImport } = await import(tsxApiUrl.href);
+  const connector = await tsImport(pathToFileURL(path.join(connectorRoot, "src", "index.ts")).href, {
+    parentURL: pathToFileURL(path.join(connectorRoot, "sda-platform-provider.mjs")).href
+  });
+  genericConnectorModules.set(connectorRoot, connector);
+  return connector;
+}
+
+async function obtainGenericModelResponse(request, providerAuthorityUrl) {
+  const connector = await loadGenericConnector(providerAuthorityUrl);
+  const providerAuthorities = normalizeProviderAuthorities(JSON.parse(fs.readFileSync(providerAuthorityUrl, "utf8")));
+  return connector.obtainsModelResponse(request, {
+    providerAuthorities,
+    providerAdapters: [connector.createsGeminiAdapter({
+      http: connector.fetchHttpPort,
+      credentials: connector.environmentCredentials,
+      clock: connector.systemClock
+    })],
+    clock: connector.systemClock,
+    hashes: connector.sha256Hashes,
+    identity: connector.uuidIdentity
+  });
+}
+
+export async function invokeGenericLlmConnector(configuration, input, context, bindingUrl, obtainResponse = obtainGenericModelResponse) {
+  const required = ["connectorAuthorityRef", "requestPath", "lineageMode", "credentialsMode"];
+  const missing = required.filter((property) => typeof configuration[property] !== "string" || configuration[property].length === 0);
+  if (missing.length > 0) throw new Error(`GENERIC_LLM_CONNECTOR_CONFIGURATION_MISSING: '${missing.join(",")}'`);
+  if (configuration.lineageMode !== "retain-external-execution") {
+    throw new Error(`GENERIC_LLM_CONNECTOR_LINEAGE_MODE_UNSUPPORTED: '${configuration.lineageMode}'`);
+  }
+  if (configuration.credentialsMode !== "external-reference-only") {
+    throw new Error(`GENERIC_LLM_CONNECTOR_CREDENTIALS_MODE_UNSUPPORTED: '${configuration.credentialsMode}'`);
+  }
+  const request = valueAt(input, configuration.requestPath);
+  if (!request || typeof request !== "object" || Array.isArray(request)) throw new Error("GENERIC_LLM_CONNECTOR_REQUEST_MISSING");
+  const providerAuthorityUrl = new URL(configuration.connectorAuthorityRef, bindingUrl);
+  if (providerAuthorityUrl.protocol !== "file:") throw new Error("GENERIC_LLM_CONNECTOR_AUTHORITY_MUST_BE_LOCAL");
+  const response = await obtainResponse(request, providerAuthorityUrl, context);
+  return {
+    carrierType: "governed-model-response-evidence.v1",
+    requestId: response.requestId,
+    disposition: response.disposition,
+    resolvedProvider: response.resolvedAuthority?.providerKind ?? null,
+    resolvedModel: response.resolvedAuthority?.resolvedModel ?? null,
+    attemptCount: response.proof.attemptCount,
+    timing: {
+      startedAt: response.proof.startedAt,
+      completedAt: response.proof.completedAt,
+      durationMilliseconds: response.proof.durationMilliseconds
+    },
+    requestHash: response.proof.requestHash ?? input.requestHash,
+    responseHash: response.proof.responseHash ?? null,
+    normalizedResponse: response.result ?? null,
+    acceptanceClaimed: false,
+    effectLineage: [
+      ...(Array.isArray(input.requestLineage) ? input.requestLineage : []),
+      context.rootExecutionId,
+      ...(typeof response.invocationId === "string" ? [response.invocationId] : [])
+    ]
+  };
 }
 
 function bindValueAt(source, dottedPath, value) {
@@ -118,16 +238,76 @@ export function createSchemaAdmission(contractAuthorities) {
   };
 }
 
-function storeArtifact(configuration, input, context, bindingUrl) {
+function resolveTestArtifactRoot(testArtifactContext) {
+  if (!testArtifactContext || testArtifactContext.testExecution !== true ||
+    typeof testArtifactContext.testArtifactRoot !== "string" ||
+    typeof testArtifactContext.testArtifactRootMarker !== "string") {
+    throw new Error("TEST_ARTIFACT_ROOT_CONTEXT_INVALID");
+  }
+  const root = testArtifactContext.testArtifactRoot;
+  if (!path.isAbsolute(root) || !fs.existsSync(root) || !fs.statSync(root).isDirectory() || fs.lstatSync(root).isSymbolicLink()) {
+    throw new Error("TEST_ARTIFACT_ROOT_INVALID");
+  }
+  const markerPath = path.join(root, ".sda-test-artifact-root.json");
+  if (!fs.existsSync(markerPath) || fs.lstatSync(markerPath).isSymbolicLink()) throw new Error("TEST_ARTIFACT_ROOT_NOT_OWNED");
+  let marker;
+  try { marker = JSON.parse(fs.readFileSync(markerPath, "utf8")); }
+  catch { throw new Error("TEST_ARTIFACT_ROOT_NOT_OWNED"); }
+  if (marker?.marker !== testArtifactContext.testArtifactRootMarker || marker?.root !== root) {
+    throw new Error("TEST_ARTIFACT_ROOT_NOT_OWNED");
+  }
+  return fs.realpathSync(root);
+}
+
+function storeArtifact(configuration, input, context, bindingUrl, testArtifactContext) {
   const content = valueAt(input, configuration.contentPath);
   if (typeof content !== "string") throw new Error("ARTIFACT_CONTENT_MISSING");
-  const projectedRoot = path.dirname(fileURLToPath(bindingUrl));
-  const directory = path.resolve(projectedRoot, configuration.directory);
+  const projectedRoot = testArtifactContext === undefined
+    ? path.dirname(fileURLToPath(bindingUrl))
+    : resolveTestArtifactRoot(testArtifactContext);
+  const dynamicDirectory = configuration.directoryPath === undefined
+    ? undefined
+    : valueAt(input, configuration.directoryPath);
+  const declaredDirectory = configuration.directory ?? dynamicDirectory;
+  if (typeof declaredDirectory !== "string" || declaredDirectory.length === 0 || path.isAbsolute(declaredDirectory)) {
+    throw new Error("ARTIFACT_DIRECTORY_INVALID");
+  }
+  const directory = path.resolve(projectedRoot, declaredDirectory);
   if (!(directory + path.sep).startsWith(projectedRoot + path.sep)) {
     throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: artifact directory escapes the projected workspace.");
   }
+  const segments = declaredDirectory.split(/[\\/]+/);
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new Error("ARTIFACT_DIRECTORY_INVALID");
+  }
+  if (fs.existsSync(directory) && fs.lstatSync(directory).isSymbolicLink()) {
+    throw new Error("ARTIFACT_DIRECTORY_SYMLINK_REJECTED");
+  }
+  const relativeDirectory = path.relative(projectedRoot, directory);
+  let cursor = projectedRoot;
+  for (const segment of relativeDirectory.split(path.sep).filter(Boolean)) {
+    cursor = path.join(cursor, segment);
+    if (fs.existsSync(cursor) && fs.lstatSync(cursor).isSymbolicLink()) {
+      throw new Error("ARTIFACT_DIRECTORY_SYMBOLIC_LINK_REJECTED");
+    }
+  }
   fs.mkdirSync(directory, { recursive: true });
-  const destination = path.join(directory, configuration.logicalName);
+  const dynamicName = configuration.logicalNamePath === undefined
+    ? undefined
+    : valueAt(input, configuration.logicalNamePath);
+  const logicalName = configuration.logicalName ?? (typeof dynamicName === "string"
+    ? `${dynamicName}${configuration.logicalNameSuffix ?? ""}`
+    : undefined);
+  if (typeof logicalName !== "string" || logicalName.length === 0 || logicalName !== path.basename(logicalName)) {
+    throw new Error("ARTIFACT_LOGICAL_NAME_INVALID");
+  }
+  const destination = path.join(directory, logicalName);
+  if (fs.existsSync(destination) && fs.lstatSync(destination).isSymbolicLink()) {
+    throw new Error("ARTIFACT_DESTINATION_SYMBOLIC_LINK_REJECTED");
+  }
+  if (configuration.existingDestinationPolicy === "reject" && fs.existsSync(destination)) {
+    throw new Error("ARTIFACT_DESTINATION_EXISTS");
+  }
   const temporary = `${destination}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temporary, content, { encoding: configuration.encoding ?? "utf8" });
   fs.renameSync(temporary, destination);
@@ -263,6 +443,137 @@ export function observeGovernedRepository(configuration, input, context, binding
   };
 }
 
+function targetExecutionFinding(code, targetId, fixtureId, message) {
+  return { code, targetId: targetId ?? null, fixtureId: fixtureId ?? null, message };
+}
+
+function digestDirectory(directory) {
+  const entries = [];
+  const visit = (relative = "") => {
+    const absolute = path.join(directory, relative);
+    for (const name of fs.readdirSync(absolute).sort()) {
+      const next = path.join(relative, name);
+      const stat = fs.lstatSync(path.join(directory, next));
+      if (stat.isSymbolicLink()) entries.push({ path: next.replaceAll("\\", "/"), type: "symlink" });
+      else if (stat.isDirectory()) visit(next);
+      else if (stat.isFile()) entries.push({ path: next.replaceAll("\\", "/"), type: "file", sha256: canonicalDigest(fs.readFileSync(path.join(directory, next))) });
+    }
+  };
+  visit();
+  return canonicalDigest(entries);
+}
+
+function isBoundedCommandValue(value) {
+  return typeof value === "string" && value.length > 0 && !/[\r\n|&;><`$]/.test(value);
+}
+
+function runsBoundedCommand(executable, args, cwd, timeoutMilliseconds) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(executable, args, { cwd, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      resolve({ disposition: "RUNTIME_UNAVAILABLE", error: String(error.message ?? error), stdout: "", stderr: "" });
+      return;
+    }
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMilliseconds);
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ disposition: "RUNTIME_UNAVAILABLE", error: String(error.message ?? error), stdout, stderr });
+    });
+    child.on("close", (exitCode, signal) => {
+      clearTimeout(timer);
+      resolve({ disposition: timedOut ? "TIMED_OUT" : exitCode === 0 ? "SUCCEEDED" : "NONZERO_EXIT", exitCode, signal, stdout, stderr });
+    });
+  });
+}
+
+export async function observeGovernedTargetExecution(configuration, input, context, bindingUrl) {
+  if (!input || input.carrierType !== "bounded-projected-target-execution-context.v1") {
+    throw new Error("BOUNDED_PROJECTED_TARGET_EXECUTION_CONTEXT_REQUIRED");
+  }
+  let authority = configuration.executionAuthority;
+  if (!authority && typeof configuration.executionAuthorityRef === "string") {
+    const authorityUrl = new URL(configuration.executionAuthorityRef, bindingUrl);
+    if (authorityUrl.protocol !== "file:") throw new Error("GOVERNED_TARGET_EXECUTION_AUTHORITY_MUST_BE_LOCAL");
+    authority = JSON.parse(fs.readFileSync(authorityUrl, "utf8"));
+  }
+  if (!authority || authority.authorityType !== "governed-target-execution-observation-authority.v1" || !Array.isArray(authority.targets)) {
+    throw new Error("GOVERNED_TARGET_EXECUTION_AUTHORITY_MISSING");
+  }
+  const projectedRoot = path.dirname(fileURLToPath(bindingUrl));
+  const artifactRelativePath = authority.generatedArtifactRelativePath ?? ".";
+  const artifactRoot = path.resolve(projectedRoot, artifactRelativePath);
+  const safeRoot = artifactRoot === projectedRoot || artifactRoot.startsWith(`${projectedRoot}${path.sep}`);
+  if (!safeRoot || !fs.existsSync(artifactRoot) || !fs.statSync(artifactRoot).isDirectory()) {
+    throw new Error("GOVERNED_TARGET_EXECUTION_ARTIFACT_ROOT_UNAVAILABLE");
+  }
+  const requestedTargets = Array.isArray(input.targetScope) ? input.targetScope : Array.isArray(input.targets) ? input.targets : [];
+  const stableTargetOrder = Array.isArray(input.stableTargetOrder) ? input.stableTargetOrder : requestedTargets;
+  const declaredById = new Map(authority.targets.map((target) => [target.targetId, target]));
+  const findings = [];
+  const duplicateTargets = stableTargetOrder.filter((id, index) => stableTargetOrder.indexOf(id) !== index);
+  for (const targetId of [...new Set([...requestedTargets, ...stableTargetOrder])]) {
+    if (!declaredById.has(targetId)) findings.push(targetExecutionFinding("UNDECLARED_TARGET", targetId, null, `Target '${targetId}' is not declared by execution authority.`));
+  }
+  for (const targetId of duplicateTargets) findings.push(targetExecutionFinding("DUPLICATE_TARGET", targetId, null, `Target '${targetId}' appears more than once in stable target order.`));
+  const beforeDigest = digestDirectory(artifactRoot);
+  const targetObservations = [];
+  for (const targetId of stableTargetOrder) {
+    const target = declaredById.get(targetId);
+    if (!target || duplicateTargets.includes(targetId)) continue;
+    const executable = target.executable;
+    const cwdRelativePath = target.cwdRelativePath ?? artifactRelativePath;
+    const cwd = path.resolve(projectedRoot, cwdRelativePath);
+    if (!isBoundedCommandValue(executable) || path.basename(executable) !== executable || ["cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe", "sh", "bash"].includes(executable.toLowerCase()) || !Array.isArray(target.args) || target.args.some((arg) => !isBoundedCommandValue(arg)) ||
+      !(cwd === projectedRoot || cwd.startsWith(`${projectedRoot}${path.sep}`)) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
+      findings.push(targetExecutionFinding("UNSAFE_TARGET_CONFIGURATION", targetId, null, `Target '${targetId}' has an unsafe executable, arguments, or working directory.`));
+      continue;
+    }
+    const fixtureById = new Map((target.fixtures ?? []).map((fixture) => [fixture.fixtureId, fixture]));
+    const requestedFixtures = Array.isArray(input.fixtureScope?.[targetId]) ? input.fixtureScope[targetId] : [...fixtureById.keys()];
+    const fixtureOrder = Array.isArray(target.stableFixtureOrder) ? target.stableFixtureOrder : requestedFixtures;
+    const fixtureObservations = [];
+    for (const fixtureId of fixtureOrder) {
+      const fixture = fixtureById.get(fixtureId);
+      if (!fixture || !requestedFixtures.includes(fixtureId)) {
+        findings.push(targetExecutionFinding("UNDECLARED_FIXTURE", targetId, fixtureId, `Fixture '${fixtureId}' is not declared for target '${targetId}'.`));
+        continue;
+      }
+      if (!Array.isArray(fixture.args) || fixture.args.some((arg) => !isBoundedCommandValue(arg))) {
+        findings.push(targetExecutionFinding("UNSAFE_FIXTURE_ARGUMENTS", targetId, fixtureId, `Fixture '${fixtureId}' declares unsafe arguments.`));
+        continue;
+      }
+      const command = await runsBoundedCommand(executable, [...target.args, ...fixture.args], cwd, target.timeoutMilliseconds ?? authority.timeoutMilliseconds ?? 30000);
+      const receipt = { fixtureId, disposition: command.disposition, exitCode: command.exitCode ?? null, signal: command.signal ?? null,
+        stdoutSha256: canonicalDigest(command.stdout), stderrSha256: canonicalDigest(command.stderr) };
+      fixtureObservations.push(receipt);
+      if (command.disposition !== "SUCCEEDED") findings.push(targetExecutionFinding(command.disposition, targetId, fixtureId, `Fixture '${fixtureId}' did not succeed on '${targetId}'.`));
+    }
+    targetObservations.push({ targetId, fixtureObservations });
+  }
+  const afterDigest = digestDirectory(artifactRoot);
+  if (beforeDigest !== afterDigest) findings.push(targetExecutionFinding("GENERATED_ARTIFACT_DRIFT", null, null, "Governed target execution changed the generated artifact manifest."));
+  return {
+    carrierType: "projected-target-execution-observation.v1",
+    bounded: findings.length === 0,
+    acceptanceClaimed: false,
+    promotionClaimed: false,
+    generatedArtifactUnchanged: beforeDigest === afterDigest,
+    beforeGeneratedArtifactManifestDigest: beforeDigest,
+    afterGeneratedArtifactManifestDigest: afterDigest,
+    stableTargetOrder,
+    targetObservations,
+    attributableRejections: findings,
+    effectLineage: [...(input.lineage ?? input.requestLineage ?? []), configuration.executionAuthorityRef ?? null, context.rootExecutionId].filter(Boolean)
+  };
+}
+
 export async function observeExternalRepresentation(referenceUrl, { method = "GET", allowedHosts } = {}) {
   const url = new URL(referenceUrl);
   if (url.protocol !== "https:") throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: external observation admits https references only.");
@@ -299,9 +610,41 @@ function nestedExecutionTestimony(binding, application, result) {
   return { ...testimony, nestedExecutionDigest: canonicalDigest(testimony) };
 }
 
+async function invokeGovernedSerialExecution(configuration, carrier, context, bindingUrl, invokeBinding) {
+  if (!carrier || typeof carrier !== "object" || Array.isArray(carrier)) throw new Error("GOVERNED_SERIAL_EXECUTION_CARRIER_REQUIRED");
+  const transactions = valueAt(carrier, configuration.transactionsPath ?? "boundedTransactions");
+  if (!Array.isArray(transactions)) throw new Error("GOVERNED_SERIAL_EXECUTION_TRANSACTIONS_REQUIRED");
+  const stableIdentityPath = configuration.stableIdentityPath ?? "capabilityId";
+  const identities = transactions.map((transaction) => valueAt(transaction, stableIdentityPath));
+  if (identities.some((identity) => typeof identity !== "string" || identity.length === 0)) throw new Error("GOVERNED_SERIAL_EXECUTION_IDENTITY_REQUIRED");
+  if (new Set(identities).size !== identities.length) throw new Error("GOVERNED_SERIAL_EXECUTION_DUPLICATE_IDENTITY");
+  const configured = new Map((configuration.transactionBindings ?? []).map((entry) => [entry.capabilityId, entry]));
+  const observations = [];
+  const continuationDecisions = [];
+  for (const transaction of transactions) {
+    const entry = configured.get(valueAt(transaction, stableIdentityPath));
+    if (!entry) throw new Error(`GOVERNED_SERIAL_EXECUTION_CHILD_UNAVAILABLE: '${valueAt(transaction, stableIdentityPath)}'`);
+    const request = valueAt(transaction, entry.requestPath ?? "request");
+    if (request === undefined) throw new Error("GOVERNED_SERIAL_EXECUTION_CHILD_REQUEST_MISSING");
+    const invocation = await invokeBinding(entry.bindingRef, request, { rootExecutionId: `${context.rootExecutionId}.${entry.capabilityId}` }, true);
+    if (canonicalDigest(invocation.application.binding) !== entry.bindingDigest || invocation.application.plan.source.capabilityAuthorityDigest !== entry.capabilityAuthorityDigest) {
+      throw new Error("GOVERNED_SERIAL_EXECUTION_CHILD_LINEAGE_MISMATCH");
+    }
+    const result = await invocation.execute();
+    const testimony = nestedExecutionTestimony({ bindingId: `port:${entry.capabilityId}`, configuration: { bindingRef: entry.bindingRef } }, invocation.application, result);
+    context.nestedExecutions.push(testimony);
+    if (!["terminated", "completed"].includes(result.disposition)) throw new Error(`GOVERNED_SERIAL_EXECUTION_CHILD_FAILED: ${result.errorCode ?? result.disposition}`);
+    observations.push({ capabilityId: entry.capabilityId, transactionId: transaction.transactionId, disposition: result.disposition, outcome: result.outcome, nestedExecutionDigest: testimony.nestedExecutionDigest });
+    const decision = valueAt(transaction, entry.continuationDecisionPath ?? "continuationDecision") ?? "STOP";
+    continuationDecisions.push({ capabilityId: entry.capabilityId, decision, suppliedBy: configuration.continuationAuthorityRef ?? null });
+    if (decision !== "CONTINUE") break;
+  }
+  return { ...structuredClone(carrier), observations, continuationDecisions, effectLineage: [...(carrier.effectLineage ?? []), context.rootExecutionId] };
+}
+
 function runtimeFinding(code, context = {}) { return { code, context }; }
 
-export function createNodeMechanicRegistry({ bindingUrl, invokeBinding }) {
+export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericModelConnector, testArtifactContext }) {
   const contractAdmissions = new Map([
     ["sda-fixture-contract-validator.v1", () => ({ admit: async (_contract, value) => value })],
     ["sda-schema-contract-admission.v1", (binding) => createSchemaAdmission(binding.configuration.contractAuthorities)]
@@ -311,7 +654,8 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding }) {
     ["sda-authority-transformation-port.v1", async (binding, input, context) => evaluateExpression(binding.configuration.expression, {
       input, root: context.rootInput
     })],
-    ["sda-filesystem-artifact-store.v1", async (binding, input, context) => storeArtifact(binding.configuration, input, context, bindingUrl)],
+    ["sda-filesystem-artifact-store.v1", async (binding, input, context) =>
+      storeArtifact(binding.configuration, input, context, bindingUrl, testArtifactContext)],
     ["sda-external-observation-port.v1", async (binding, input, context) => {
       const reference = valueAt(input, binding.configuration.referencePath);
       if (!reference || typeof reference.url !== "string" || reference.url.length === 0) throw new Error("EXTERNAL_REFERENCE_MISSING");
@@ -327,6 +671,12 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding }) {
     }],
     ["sda-governed-repository-observation-port.v1", async (binding, input, context) =>
       observeGovernedRepository(binding.configuration, input, context, bindingUrl)],
+    ["sda-generic-llm-connector-port.v1", async (binding, input, context) =>
+      invokeGenericLlmConnector(binding.configuration, input, context, bindingUrl, genericModelConnector ?? obtainGenericModelResponse)],
+    ["sda-batch-filesystem-shaper-port.v1", async (binding, input, context) =>
+      invokeBatchFsShaper(binding.configuration, input, context, bindingUrl)],
+    ["sda-governed-target-execution-observation-port.v1", async (binding, input, context) =>
+      observeGovernedTargetExecution(binding.configuration, input, context, bindingUrl)],
     ["sda-projected-capability-invocation-port.v1", async (binding, input, context) => {
       const bindingRef = binding.configuration.bindingRef;
       if (typeof bindingRef !== "string" || bindingRef.length === 0) throw new Error("PROJECTED_CAPABILITY_BINDING_MISSING");
@@ -366,7 +716,9 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding }) {
         throw new Error(`PROJECTED_CAPABILITY_INVOCATION_FAILED: ${result.errorCode ?? result.disposition}`);
       }
       return bindValueAt(carrier, configuration.resultPath, result.outcome);
-    }]
+    }],
+    ["sda-governed-serial-execution-port.v1", async (binding, carrier, context) =>
+      invokeGovernedSerialExecution(binding.configuration, carrier, context, bindingUrl, invokeBinding)]
   ]);
   const stateProjections = new Map([
     ["sda-declarative-state-projection.v1", async (binding) => structuredClone(binding.configuration.output)],

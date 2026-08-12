@@ -153,6 +153,8 @@ test("v2 binds only the child outcome into a preserved parent carrier and retain
     assert.equal(result.disposition, "terminated");
     assert.deepEqual(result.outcome, { ...input, marketIntelligence: { scope: "child-only" } });
     assert.deepEqual(input.marketIntelligence, null);
+    assert.equal(result.executions.length, 1);
+    assert.equal(result.executions[0].scenarioId, "compose-market-intelligence");
     assert.equal(result.nestedExecutions.length, 1);
     const testimony = result.nestedExecutions[0];
     assert.equal(testimony.testimonyType, "nested-capability-execution-testimony.v1");

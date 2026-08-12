@@ -14,6 +14,12 @@ export interface ConsumerExecutionPlanMechanicBinding {
   readonly configuration: JsonRecord;
 }
 
+export type ConsumerExecutionEmbodimentOperation =
+  | Readonly<{ readonly operationId: string; readonly mechanicBindingId: string }>
+  | Readonly<{ readonly operationId: string; readonly kind: "invoke-port"; readonly mechanicBindingId: string }>
+  | Readonly<{ readonly operationId: string; readonly kind: "invoke-scenario"; readonly scenarioNodeId: string }>
+  | Readonly<{ readonly operationId: string; readonly kind: "project-state"; readonly mechanicBindingId: string }>;
+
 export interface ConsumerExecutionPlanClosure {
   readonly closureId: string;
   readonly evaluation: "compiled" | "runtime-evidence";
@@ -24,7 +30,7 @@ export interface ConsumerExecutionPlanClosure {
 }
 
 export interface ConsumerExecutionEmbodimentPlan {
-  readonly executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v1";
+  readonly executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v1" | "consumer-execution-embodiment-plan.v2";
   readonly target: ConsumerProjectionTarget;
   readonly capabilityId: string;
   readonly source: {
@@ -38,13 +44,20 @@ export interface ConsumerExecutionEmbodimentPlan {
   readonly nodes: readonly {
     readonly nodeId: string;
     readonly scenario: JsonRecord;
-    readonly operations: readonly { readonly operationId: string; readonly mechanicBindingId: string }[];
+    readonly operations: readonly ConsumerExecutionEmbodimentOperation[];
     readonly transition: {
       readonly transitionId: string;
       readonly nextNodeId: string;
       readonly mechanicBindingId: string | null;
     } | null;
   }[];
+  readonly compositionPolicy?: {
+    readonly carrierMode: "previous-admitted-outcome";
+    readonly contractAdmissionMode: "each-scenario-boundary";
+    readonly lineageMode: "retain-root-and-parent-execution";
+    readonly failureMode: "stop-at-first-non-success";
+    readonly cycleMode: "reject-recursive-invocation";
+  };
   readonly mechanicBindings: readonly ConsumerExecutionPlanMechanicBinding[];
   readonly conformance: {
     readonly queryId: string;
