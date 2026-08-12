@@ -23,6 +23,12 @@ DerivedData/
 xcuserdata/
 languages/swift/presentation/swiftui/ScenarioKernelSwiftUINativeProof.xcodeproj/
 
+# C++/WinRT and WinUI 3 generated, intermediate, and deployment output
+languages/cpp/presentation/winui3/Generated Files/
+languages/cpp/presentation/winui3/SdaCppWinUI3/
+languages/cpp/presentation/winui3/x64/
+languages/cpp/presentation/winui3/obj-pkgless/
+
 # Python build/venv output
 .venv/
 __pycache__/

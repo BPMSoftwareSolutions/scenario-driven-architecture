@@ -12,6 +12,11 @@ For the capability-first strategy to refactor SDA's JavaScript tools into
 scenario-aligned TypeScript responsibilities, providers, obligations, and
 evidence, see [SDA tooling capability refactoring strategy](docs/sda-tooling-capability-refactoring-strategy.md).
 
+For the proposed common boundary between expression languages, admitted
+authority, provider-independent tool capabilities, agent-facing MCP
+projection, and digest-bound evidence, see [Language, authority, tool, and
+evidence implementation strategy](docs/language-authority-tool-evidence-implementation-strategy.md).
+
 For the north-star model in which SDA governs enterprise capability meaning
 and proof while Kubernetes reconciles admitted provider realization, see
 [SDA as an enterprise capability operating system](docs/enterprise-capability-operating-system.md).
