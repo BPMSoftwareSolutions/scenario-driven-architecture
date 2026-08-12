@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createNodeMechanicRegistry } from "./node-native-mechanic-providers.mjs";
+
+function digest(bytes) {
+  return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function observes(directory, input) {
+  const projected = path.join(directory, "projected");
+  fs.mkdirSync(projected);
+  const bindingUrl = pathToFileURL(path.join(projected, "application-binding.node.json"));
+  const provider = createNodeMechanicRegistry({
+    bindingUrl,
+    invokeBinding: () => { throw new Error("Nested invocation is not used by repository observation."); }
+  }).eventPorts.get("sda-governed-repository-observation-port.v1");
+  return provider({
+    bindingId: "port:observe-repository",
+    configuration: {
+      observationAuthorityRef: "interfaces.authority.json#/repository-observation",
+      observationAuthority: {
+        authorityType: "governed-repository-observation-authority.v1",
+        roots: [{ rootId: "fixture-root", relativePath: ".." }]
+      }
+    }
+  }, input, { rootExecutionId: "repository-observation.conformance" });
+}
+
+function request(resources, stableIdentityOrder) {
+  return {
+    carrierType: "bounded-governed-repository-observation-context.v1",
+    admittedRoot: "fixture-root",
+    observationAuthorityRef: "interfaces.authority.json#/repository-observation",
+    declaredResources: resources,
+    requestedFactForms: ["presence", "bytes", "digest"],
+    stableIdentityOrder,
+    requestLineage: ["repository-observation.request"]
+  };
+}
+
+test("governed repository observation returns ordered exact facts without mutation", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-repository-observation-"));
+  try {
+    const before = Buffer.from("alpha\nbeta", "utf8");
+    fs.writeFileSync(path.join(directory, "observed.txt"), before);
+    const outcome = await observes(directory, request([
+      { semanticIdentity: "observed", relativePath: "observed.txt", requestedFactForms: ["presence", "bytes", "digest"] },
+      { semanticIdentity: "missing", relativePath: "missing.txt", requestedFactForms: ["presence"] }
+    ], ["missing", "observed"]));
+    assert.equal(outcome.carrierType, "governed-repository-observation.v1");
+    assert.equal(outcome.bounded, true);
+    assert.equal(outcome.unchangedRepository, true);
+    assert.equal(outcome.interpretationMade, false);
+    assert.equal(outcome.bytesEncoding, "base64");
+    assert.deepEqual(outcome.stableOrder, ["missing", "observed"]);
+    assert.deepEqual(outcome.observedFacts[0], {
+      semanticIdentity: "missing", relativePath: "missing.txt", presence: false, factForms: ["presence"]
+    });
+    assert.deepEqual(outcome.observedFacts[1], {
+      semanticIdentity: "observed",
+      relativePath: "observed.txt",
+      presence: true,
+      factForms: ["presence", "bytes", "digest"],
+      exactBytes: before.toString("base64"),
+      sha256: digest(before)
+    });
+    assert.deepEqual(outcome.attributableRejections, []);
+    assert.deepEqual(fs.readFileSync(path.join(directory, "observed.txt")), before);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("governed repository observation returns attributable boundary and digest findings", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-repository-observation-rejection-"));
+  try {
+    fs.writeFileSync(path.join(directory, "observed.txt"), "alpha", "utf8");
+    const outcome = await observes(directory, request([
+      {
+        semanticIdentity: "digest-mismatch",
+        relativePath: "observed.txt",
+        requestedFactForms: ["digest"],
+        expectedSha256: `sha256:${"0".repeat(64)}`
+      },
+      { semanticIdentity: "escaped", relativePath: "../escaped.txt", requestedFactForms: ["presence"] }
+    ], ["digest-mismatch", "escaped", "undeclared"]));
+    assert.equal(outcome.bounded, false);
+    assert.deepEqual(outcome.attributableRejections.map((finding) => finding.code), [
+      "UNDECLARED_RESOURCE", "DIGEST_MISMATCH", "OUT_OF_ROOT_TRAVERSAL"
+    ]);
+    assert.match(outcome.observedFacts[0].sha256, /^sha256:[a-f0-9]{64}$/);
+    assert.ok(outcome.effectLineage.includes("repository-observation.conformance"));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

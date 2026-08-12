@@ -117,6 +117,16 @@
       "conformanceRef": "languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-repository-observation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Observation.GovernedRepository",
+      "providesMechanics": ["event-port-invocation", "governed-repository-observation"],
+      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-repository-observation-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-projected-capability-invocation-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
