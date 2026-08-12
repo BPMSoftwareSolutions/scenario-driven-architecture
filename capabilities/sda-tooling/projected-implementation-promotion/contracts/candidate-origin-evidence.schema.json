@@ -2,6 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/candidate-origin-evidence.v1.schema.json",
   "title": "Candidate Origin Evidence",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["origin", "projectedCount", "handWrittenCount"],
+  "properties": {
+    "origin": {
+      "type": "string",
+      "enum": ["PROJECTED", "HAND_AUTHORED", "MIXED", "UNKNOWN"]
+    },
+    "projectedCount": { "type": "integer", "minimum": 0 },
+    "handWrittenCount": { "type": "integer", "minimum": 0 }
+  }
 }
 
