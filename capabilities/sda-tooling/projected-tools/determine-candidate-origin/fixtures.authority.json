@@ -1,0 +1,102 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "all-files-with-source-pointers-are-projected",
+      "input": {
+        "plan": {
+          "planType": "projection-plan.v1",
+          "target": "node",
+          "outputDirectory": "projected/node",
+          "files": [
+            { "relativePath": "alpha.mjs", "content": "export const alpha = true;", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sourcePointers": ["scenario://determine-candidate-origin"] },
+            { "relativePath": "beta.mjs", "content": "export const beta = true;", "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "sourcePointers": ["authority://candidate-origin-determination.v1"] }
+          ]
+        }
+      },
+      "portOutcomes": { "authority-driven-composition": { "authority": "interfaces.authority.json" } },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-candidate-origin",
+        "scenarioSequence": ["determine-candidate-origin"],
+        "outcomeAssertions": [
+          { "conditionId": "origin-classification-is-derived", "path": "origin", "operator": "equals", "value": "PROJECTED" },
+          { "conditionId": "projected-count-is-derived", "path": "projectedCount", "operator": "equals", "value": 2 },
+          { "conditionId": "hand-written-count-is-derived", "path": "handWrittenCount", "operator": "equals", "value": 0 }
+        ]
+      }
+    },
+    {
+      "fixtureId": "all-files-without-source-pointers-are-hand-authored",
+      "input": {
+        "plan": {
+          "planType": "projection-plan.v1",
+          "target": "node",
+          "outputDirectory": "projected/node",
+          "files": [
+            { "relativePath": "alpha.mjs", "content": "export const alpha = true;", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sourcePointers": [] },
+            { "relativePath": "beta.mjs", "content": "export const beta = true;", "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "sourcePointers": [] }
+          ]
+        }
+      },
+      "portOutcomes": { "authority-driven-composition": { "authority": "interfaces.authority.json" } },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-candidate-origin",
+        "scenarioSequence": ["determine-candidate-origin"],
+        "outcomeAssertions": [
+          { "conditionId": "origin-classification-is-derived", "path": "origin", "operator": "equals", "value": "HAND_AUTHORED" },
+          { "conditionId": "projected-count-is-derived", "path": "projectedCount", "operator": "equals", "value": 0 },
+          { "conditionId": "hand-written-count-is-derived", "path": "handWrittenCount", "operator": "equals", "value": 2 }
+        ]
+      }
+    },
+    {
+      "fixtureId": "files-with-and-without-source-pointers-are-mixed",
+      "input": {
+        "plan": {
+          "planType": "projection-plan.v1",
+          "target": "node",
+          "outputDirectory": "projected/node",
+          "files": [
+            { "relativePath": "projected.mjs", "content": "export const projected = true;", "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "sourcePointers": ["scenario://determine-candidate-origin"] },
+            { "relativePath": "hand-authored.mjs", "content": "export const handAuthored = true;", "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "sourcePointers": [] }
+          ]
+        }
+      },
+      "portOutcomes": { "authority-driven-composition": { "authority": "interfaces.authority.json" } },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-candidate-origin",
+        "scenarioSequence": ["determine-candidate-origin"],
+        "outcomeAssertions": [
+          { "conditionId": "origin-classification-is-derived", "path": "origin", "operator": "equals", "value": "MIXED" },
+          { "conditionId": "projected-count-is-derived", "path": "projectedCount", "operator": "equals", "value": 1 },
+          { "conditionId": "hand-written-count-is-derived", "path": "handWrittenCount", "operator": "equals", "value": 1 }
+        ]
+      }
+    },
+    {
+      "fixtureId": "empty-candidate-origin-is-unknown",
+      "input": {
+        "plan": {
+          "planType": "projection-plan.v1",
+          "target": "node",
+          "outputDirectory": "projected/node",
+          "files": []
+        }
+      },
+      "portOutcomes": { "authority-driven-composition": { "authority": "interfaces.authority.json" } },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-candidate-origin",
+        "scenarioSequence": ["determine-candidate-origin"],
+        "outcomeAssertions": [
+          { "conditionId": "origin-classification-is-derived", "path": "origin", "operator": "equals", "value": "UNKNOWN" },
+          { "conditionId": "projected-count-is-derived", "path": "projectedCount", "operator": "equals", "value": 0 },
+          { "conditionId": "hand-written-count-is-derived", "path": "handWrittenCount", "operator": "equals", "value": 0 }
+        ]
+      }
+    }
+  ]
+}

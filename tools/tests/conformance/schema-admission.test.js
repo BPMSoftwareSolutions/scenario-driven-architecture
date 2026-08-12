@@ -50,11 +50,14 @@ test("every language target registration and toolchain profile is schema-admitte
     }))
     .filter(({ registrationPath }) => fs.existsSync(registrationPath));
   assert.ok(registrations.length > 0);
+  const registeredTargetIds = new Set();
   for (const { target, registrationPath } of registrations) {
     const registration = JSON.parse(fs.readFileSync(registrationPath, "utf8"));
     const registrationResult = admission.validate(registration, "language-target-registration.schema.json");
     assert.equal(registrationResult.valid, true, `${registrationPath}: ${JSON.stringify(registrationResult.errors)}`);
-    assert.equal(registration.targetId, target);
+    assert.ok(!registeredTargetIds.has(registration.targetId),
+      `projection target '${registration.targetId}' is registered by more than one language ecosystem`);
+    registeredTargetIds.add(registration.targetId);
     const toolchainPath = path.join(languagesRoot, target, registration.toolchainProfileRef);
     const toolchain = JSON.parse(fs.readFileSync(toolchainPath, "utf8"));
     const toolchainResult = admission.validate(toolchain, "target-toolchain-profile.schema.json");

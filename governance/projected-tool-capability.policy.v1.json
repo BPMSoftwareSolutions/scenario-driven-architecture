@@ -1,0 +1,27 @@
+{
+  "policyType": "semantic-source-governance.v1",
+  "policyId": "sda-projected-tool-capability.v1",
+  "sourceTruth": "canonical-semantic-authority",
+  "authoredArtifactKinds": [
+    "gherkin-intent",
+    "semantic-executable-json",
+    "json-schema-contract",
+    "scenario-authority",
+    "responsibility-authority",
+    "obligation-authority",
+    "conformance-vector",
+    "proof-expectation",
+    "governance-policy",
+    "architectural-documentation"
+  ],
+  "handAuthoredExecutableBodyAllowed": false,
+  "projectedArtifactRoot": "projected",
+  "requiredPromotionEvidence": [
+    "canonical-feature-admission",
+    "projected-origin",
+    "cross-target-acceptance",
+    "legacy-provider-equivalence",
+    "repository-full-gate"
+  ],
+  "failureDisposition": "PROJECTED_TOOL_REPLACEMENT_REJECTED"
+}

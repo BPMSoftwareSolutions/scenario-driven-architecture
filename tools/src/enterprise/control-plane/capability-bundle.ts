@@ -8,6 +8,7 @@ export interface ProviderBindingAuthority {
     readonly responsibilityId: string;
     readonly providerId: string;
     readonly implementationRef: string;
+    readonly protocol?: "responsibility-provider-v1" | "projected-consumer-runtime-v2";
     readonly requires: readonly string[];
   }[];
 }

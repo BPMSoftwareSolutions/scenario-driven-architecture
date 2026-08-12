@@ -1,0 +1,70 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "determine-candidate-origin.v1",
+      "expression": {
+        "op": "let",
+        "bindings": {
+          "projectedFiles": {
+            "op": "filter",
+            "from": { "op": "path", "from": "input", "path": "plan.files" },
+            "as": "file",
+            "where": {
+              "op": "greater-than",
+              "left": { "op": "length", "value": { "op": "path", "from": "file", "path": "sourcePointers" } },
+              "right": { "op": "literal", "value": 0 }
+            }
+          },
+          "handWrittenFiles": {
+            "op": "filter",
+            "from": { "op": "path", "from": "input", "path": "plan.files" },
+            "as": "file",
+            "where": {
+              "op": "equals",
+              "left": { "op": "length", "value": { "op": "path", "from": "file", "path": "sourcePointers" } },
+              "right": { "op": "literal", "value": 0 }
+            }
+          },
+          "projectedCount": { "op": "length", "value": { "op": "path", "from": "projectedFiles" } },
+          "handWrittenCount": { "op": "length", "value": { "op": "path", "from": "handWrittenFiles" } }
+        },
+        "value": {
+          "op": "object",
+          "fields": {
+            "origin": {
+              "op": "if",
+              "when": {
+                "op": "greater-than",
+                "left": { "op": "path", "from": "projectedCount" },
+                "right": { "op": "literal", "value": 0 }
+              },
+              "then": {
+                "op": "if",
+                "when": {
+                  "op": "greater-than",
+                  "left": { "op": "path", "from": "handWrittenCount" },
+                  "right": { "op": "literal", "value": 0 }
+                },
+                "then": { "op": "literal", "value": "MIXED" },
+                "else": { "op": "literal", "value": "PROJECTED" }
+              },
+              "else": {
+                "op": "if",
+                "when": {
+                  "op": "greater-than",
+                  "left": { "op": "path", "from": "handWrittenCount" },
+                  "right": { "op": "literal", "value": 0 }
+                },
+                "then": { "op": "literal", "value": "HAND_AUTHORED" },
+                "else": { "op": "literal", "value": "UNKNOWN" }
+              }
+            },
+            "projectedCount": { "op": "path", "from": "projectedCount" },
+            "handWrittenCount": { "op": "path", "from": "handWrittenCount" }
+          }
+        }
+      }
+    }
+  ]
+}

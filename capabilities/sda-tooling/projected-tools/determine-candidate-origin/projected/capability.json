@@ -1,0 +1,72 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "determine-candidate-origin",
+  "userStory": {
+    "actor": "language maintainer",
+    "intent": "determine whether candidate files are projected, hand authored, mixed, or absent",
+    "outcome": "candidate origin evidence with origin classification and file counts"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "determine-candidate-origin",
+      "input": {
+        "inputId": "candidate-file-and-manifest-facts",
+        "contract": {
+          "contractId": "determine-candidate-origin-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "candidate-origin-determination-requested",
+        "executionAuthorityId": "candidate-origin-determination.v1"
+      },
+      "outcome": {
+        "outcomeId": "candidate-origin-known",
+        "contract": {
+          "contractId": "candidate-origin-evidence.v1"
+        },
+        "experience": {
+          "statement": "candidate origin evidence is generated with origin classification and file counts"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "determine-candidate-origin.given",
+          "text": "a candidate file set and manifest facts are ready for evaluation"
+        },
+        "when": {
+          "semanticRef": "determine-candidate-origin.when",
+          "text": "candidate origin determination is requested"
+        },
+        "then": {
+          "semanticRef": "determine-candidate-origin.then",
+          "text": "candidate origin evidence is generated with origin classification and file counts"
+        }
+      },
+      "name": "Determine candidate origin from candidate files and manifest facts"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "determine-candidate-origin",
+  "name": "Determine candidate origin",
+  "experience": {
+    "experienceType": "promised-experience.v1",
+    "experienceId": "candidate-origin-is-visible",
+    "actor": "language maintainer",
+    "promise": "candidate origin classification and file counts are provided",
+    "observableConditions": [
+      {
+        "conditionId": "origin-classification-is-derived",
+        "statement": "the origin classification is derived from the presence of canonical source pointers on each file"
+      },
+      {
+        "conditionId": "projected-count-is-derived",
+        "statement": "the projected count equals the number of files with at least one canonical source pointer"
+      },
+      {
+        "conditionId": "hand-written-count-is-derived",
+        "statement": "the hand authored count equals the number of files without a canonical source pointer"
+      }
+    ]
+  }
+}

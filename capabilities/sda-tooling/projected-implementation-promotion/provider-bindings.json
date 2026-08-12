@@ -3,9 +3,10 @@
   "bindings": [
     {
       "responsibilityId": "derive-candidate-source-origin",
-      "providerId": "typescript-determine-candidate-origin-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/determine-candidate-origin/provider.js",
-      "requires": []
+      "providerId": "projected-node-determine-candidate-origin-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-candidate-origin/projected/node/capability-runtime.generated.mjs",
+      "requires": [],
+      "protocol": "projected-consumer-runtime-v2"
     },
     {
       "responsibilityId": "evaluate-isolated-candidate-staging",
@@ -31,4 +32,3 @@
     }
   ]
 }
-

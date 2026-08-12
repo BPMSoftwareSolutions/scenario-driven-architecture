@@ -19,6 +19,10 @@
           "responsibilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "providerId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
           "implementationRef": { "type": "string", "minLength": 1 },
+          "protocol": {
+            "type": "string",
+            "enum": ["responsibility-provider-v1", "projected-consumer-runtime-v2"]
+          },
           "requires": {
             "type": "array",
             "uniqueItems": true,
