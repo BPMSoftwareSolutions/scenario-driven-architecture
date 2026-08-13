@@ -70,7 +70,10 @@ test("Phase H admits two reference providers above one shared plan interpreter",
     assert.equal(api.planner.providerDigest(provider), provider.providerDigest, provider.providerId);
     assert.equal(fs.existsSync(path.join(ROOT, provider.implementationRef)), true, provider.providerId);
   }
-  const admitted = api.registry.providers.filter((provider) => provider.admissionStatus === "PROVIDER_ADMITTED");
+  const admitted = api.registry.providers.filter((provider) =>
+    provider.admissionStatus === "PROVIDER_ADMITTED" &&
+    provider.targetKinds.some((targetKind) => ["browser-dom-web", "react-web"].includes(targetKind))
+  );
   assert.deepEqual(admitted.map((provider) => provider.providerId), [
     "sda-browser-dom-v3-embodiment-provider.v1",
     "sda-react-v3-embodiment-provider.v1"

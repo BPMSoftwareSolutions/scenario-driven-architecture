@@ -1,7 +1,7 @@
 {
   "identityType": "sda-ui-presentation-successor-identity.v1",
   "protocolType": "sda-ui-presentation-ir.v3",
-  "status": "REFERENCE_WEB_PROVIDERS_IMPLEMENTED",
+  "status": "CSHARP_REFERENCE_PROVIDERS_IMPLEMENTED",
   "schemaRef": "capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v3.schema.json",
   "schemaDigest": "sha256:a075cd28d63f51500018549feacca600f2dacb769c06f386c559d9e39b2f8f53",
   "sourceContractType": "sda-ui-semantic-presentation.v1",
@@ -17,6 +17,8 @@
   "legacyCompatibilityRef": "capabilities/sda-platform/import-legacy-ui-presentation/capability.feature",
   "referenceProviderDisposition": "REACT_AND_DOM_STRUCTURAL_ADMITTED",
   "referenceProviderCapabilityRef": "capabilities/sda-platform/materialize-ui-embodiment/capability.feature",
+  "csharpProviderDisposition": "WPF_AND_AVALONIA_STRUCTURAL_ADMITTED",
+  "csharpSharedInterpreterRef": "languages/csharp/src/ScenarioKernel.UiEmbodiment/UiEmbodimentPlan.cs",
   "canonicalization": "recursive-key-order.v1",
   "decisionRef": "docs/decisions/0009-successor-normalized-ui-presentation-ir-identity.md",
   "owner": "sda-platform/ui-presentation-protocol"

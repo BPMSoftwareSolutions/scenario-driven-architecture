@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-go",
   "language": "go",
-  "generatedAt": "2026-08-13T11:25:53.383Z",
-  "proofInputDigest": "sha256:287e2243ea6c4c590163620f5e312f0a5e6dc39b3384c7b032cd7fdcb0f649df",
+  "generatedAt": "2026-08-13T12:22:05.421Z",
+  "proofInputDigest": "sha256:b1d5cab10a8f5dc32012082ae226cb97b003b2f2ccef29b26e3cc11cd9e667ce",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {

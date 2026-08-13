@@ -125,3 +125,15 @@ structural testimony covers semantic native roles, event and accessibility
 attachment, composition, and adaptation preservation. The admission is
 deliberately `PROVIDER_ADMITTED` with `STRUCTURAL` observation; it is not
 browser-native proof.
+
+## Phase I C# increment 1 implementation record
+
+On 2026-08-13, a framework-neutral C# plan parser and projector was added
+beneath new WPF and Avalonia successor adapters. Both targets resolve through
+provider registry v2, consume the same semantic/mechanic instructions, create
+native controls, wire the declared activation, preserve accessibility and
+adaptation facts, and remove deleted authority from their native trees. The
+new providers are `PROVIDER_ADMITTED` with `STRUCTURAL` observation. Existing
+legacy native collectors remain unchanged; successor-specific native
+automation testimony is required before either provider can advance to
+`NATIVE_PROOF_ADMITTED`.

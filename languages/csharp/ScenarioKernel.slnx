@@ -5,6 +5,7 @@
     <Project Path="src/ScenarioKernel.Adapters/ScenarioKernel.Adapters.csproj" />
     <Project Path="src/ScenarioKernel/ScenarioKernel.csproj" />
     <Project Path="src/ScenarioKernel.UiAuthority/ScenarioKernel.UiAuthority.csproj" />
+    <Project Path="src/ScenarioKernel.UiEmbodiment/ScenarioKernel.UiEmbodiment.csproj" />
     <Project Path="src/ScenarioKernel.Wpf/ScenarioKernel.Wpf.csproj" />
     <Project Path="src/ScenarioKernel.Wpf.Conformance/ScenarioKernel.Wpf.Conformance.csproj" />
     <Project Path="src/ScenarioKernel.Avalonia/ScenarioKernel.Avalonia.csproj" />

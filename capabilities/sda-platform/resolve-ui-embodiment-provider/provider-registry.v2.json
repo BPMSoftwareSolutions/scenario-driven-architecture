@@ -5,6 +5,29 @@
   "protocolSchemaDigest": "sha256:a075cd28d63f51500018549feacca600f2dacb769c06f386c559d9e39b2f8f53",
   "providers": [
     {
+      "providerId": "sda-avalonia-v3-embodiment-provider.v1",
+      "providerVersion": "1.0.0",
+      "providerDigest": "sha256:edeb7e88421a678c8858145a2af72c52b05a799cacfbdf192b516adacdfcddde",
+      "admissionStatus": "PROVIDER_ADMITTED",
+      "targetKinds": ["avalonia-v3"],
+      "priority": 100,
+      "features": [
+        { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "csharp.accessibility.live-feedback.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.name.v1", "mechanicId": "csharp.accessibility.name.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "csharp.accessibility.operable-action.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.grouping.v1", "mechanicId": "csharp.adaptation.grouping.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.order.v1", "mechanicId": "csharp.adaptation.order.v1", "versionRange": "1.x" },
+        { "capabilityId": "composition.flow.v1", "mechanicId": "csharp.composition.flow.v1", "versionRange": "1.x" },
+        { "capabilityId": "content.semantic-element.v1", "mechanicId": "csharp.content.semantic-element.v1", "versionRange": "1.x" },
+        { "capabilityId": "interaction.activate.v1", "mechanicId": "csharp.interaction.activate.v1", "versionRange": "1.x" },
+        { "capabilityId": "profile.reference.v1", "mechanicId": "csharp.profile.reference.v1", "versionRange": "1.x" }
+      ],
+      "evidenceCapabilities": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+      "observationCapability": "STRUCTURAL",
+      "knownConstraints": ["Avalonia controls are constructed in-process; successor native automation testimony remains required for native-proof admission."],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Avalonia/V3PlanEmbodiment.cs"
+    },
+    {
       "providerId": "sda-browser-dom-v3-embodiment-provider.v1",
       "providerVersion": "1.0.0",
       "providerDigest": "sha256:1315af332833596f980bbb4f0433d965b5cedc9f50cae9b99328a1a16be90d58",
@@ -72,7 +95,30 @@
       "observationCapability": "STRUCTURAL",
       "knownConstraints": ["Structural React testimony is admitted; browser-native automation remains required for native-proof admission."],
       "implementationRef": "languages/typescript/presentation/react/runtime/v3-plan-embodiment.mjs"
+    },
+    {
+      "providerId": "sda-wpf-v3-embodiment-provider.v1",
+      "providerVersion": "1.0.0",
+      "providerDigest": "sha256:2ba347ce751bf2067d87077031c63bd0557acc11b0a55e03bea8aee9f2392071",
+      "admissionStatus": "PROVIDER_ADMITTED",
+      "targetKinds": ["wpf-v3"],
+      "priority": 100,
+      "features": [
+        { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "csharp.accessibility.live-feedback.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.name.v1", "mechanicId": "csharp.accessibility.name.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "csharp.accessibility.operable-action.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.grouping.v1", "mechanicId": "csharp.adaptation.grouping.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.order.v1", "mechanicId": "csharp.adaptation.order.v1", "versionRange": "1.x" },
+        { "capabilityId": "composition.flow.v1", "mechanicId": "csharp.composition.flow.v1", "versionRange": "1.x" },
+        { "capabilityId": "content.semantic-element.v1", "mechanicId": "csharp.content.semantic-element.v1", "versionRange": "1.x" },
+        { "capabilityId": "interaction.activate.v1", "mechanicId": "csharp.interaction.activate.v1", "versionRange": "1.x" },
+        { "capabilityId": "profile.reference.v1", "mechanicId": "csharp.profile.reference.v1", "versionRange": "1.x" }
+      ],
+      "evidenceCapabilities": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+      "observationCapability": "STRUCTURAL",
+      "knownConstraints": ["WPF controls are constructed in-process; successor UI Automation testimony remains required for native-proof admission."],
+      "implementationRef": "languages/csharp/src/ScenarioKernel.Wpf/V3PlanEmbodiment.cs"
     }
   ],
-  "catalogDigest": "sha256:a1200ec480be02a7725dd054833f66c6b15b05fb6be5882b4e05ccd8713e2449"
+  "catalogDigest": "sha256:c08d8a3ab929f2de86bad48d70a065047c8c82a8b510e449b7720d524a228407"
 }

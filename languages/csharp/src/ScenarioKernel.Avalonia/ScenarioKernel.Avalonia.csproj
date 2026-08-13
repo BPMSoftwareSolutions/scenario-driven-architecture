@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ScenarioKernel.UiAuthority\ScenarioKernel.UiAuthority.csproj" />
+    <ProjectReference Include="..\ScenarioKernel.UiEmbodiment\ScenarioKernel.UiEmbodiment.csproj" />
   </ItemGroup>
 
 </Project>

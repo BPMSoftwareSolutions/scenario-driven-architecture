@@ -5,7 +5,7 @@
   "compilerAuthorityDigest": "sha256:f3b82ee8d5136d70006f68c4b619828995b9fcb915a02995fd0d869d66a22333",
   "capabilityVectorDigest": "sha256:96ccfedae2000305091b1c37130816cb917c1a1d4b03d9b5b3d50cb5b2113489",
   "targetProfileDigest": "sha256:689933510518e49c02a517250a1e2751afbcabad2bfddf3662491ddbcea34d6f",
-  "providerCatalogDigest": "sha256:a1200ec480be02a7725dd054833f66c6b15b05fb6be5882b4e05ccd8713e2449",
+  "providerCatalogDigest": "sha256:c08d8a3ab929f2de86bad48d70a065047c8c82a8b510e449b7720d524a228407",
   "providerId": "sda-headless-v3-proof-provider.v1",
   "providerVersion": "1.0.0",
   "providerDigest": "sha256:50a8920c65c79493cf696bfd7589bd85dba4313e59b183d815f3afd405d5eefa",
@@ -35,5 +35,5 @@
   "adaptationObligationRefs": ["rule.adaptation.compact-wide"],
   "accessibilityObligationRefs": ["accessibility.resolve-operable", "accessibility.result-name", "accessibility.status-live"],
   "observationRequirements": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
-  "canonicalDigest": "sha256:b42a3fc3227300b9b82f63968b20e84dd25af3e277aa28059d3f81e88f2160c9"
+  "canonicalDigest": "sha256:13b492a325a7c40a1887e35a0570bf75c8e8bd704608a7c72b9a2b82a7e1e973"
 }
