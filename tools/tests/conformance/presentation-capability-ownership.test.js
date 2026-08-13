@@ -87,3 +87,48 @@ test("provider unavailability remains execution testimony without a candidate cl
   assert.equal(evidence.promotionAttempted, false);
   assert.equal(evidence.disposition, "RETAINED_EXECUTION_TESTIMONY");
 });
+
+test("run 006 curation is hash-bound to every materialized authority document", () => {
+  const receipt = JSON.parse(fs.readFileSync(path.join(PACKAGE, "candidate-calibration", "project-semantic-element-realization-006.curation.json"), "utf8"));
+  const capabilityRoot = path.join(PACKAGE, "project-semantic-element-realization");
+  assert.equal(receipt.resolvedModel, "gemini-flash-latest");
+  assert.equal(receipt.attemptCount, 1);
+  assert.equal(receipt.changedArtifacts.length, 11);
+  assert.equal(receipt.unchangedArtifactCount, 0);
+  for (const artifact of receipt.changedArtifacts) {
+    const bytes = fs.readFileSync(path.join(capabilityRoot, artifact.logicalName));
+    assert.equal(`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`, artifact.curatedArtifactHash, artifact.logicalName);
+    assert.match(artifact.sourceArtifactHash, /^sha256:[0-9a-f]{64}$/u);
+    assert.ok(artifact.finding.length > 0);
+    assert.ok(artifact.editOperation.length > 0);
+  }
+  assert.deepEqual(new Set(Object.values(receipt.claims)), new Set([
+    "NOT_CLAIMED_BY_CURATION"
+  ]));
+  assert.equal(receipt.disposition, "CURATED_FOR_DETERMINISTIC_ADMISSION");
+});
+
+test("semantic element realization is projected-only and equivalent across Node, Python, and C#", () => {
+  const capabilityRoot = path.join(PACKAGE, "project-semantic-element-realization");
+  const projectedRoot = path.join(capabilityRoot, "projected");
+  const evidence = JSON.parse(fs.readFileSync(path.join(capabilityRoot, "projection-evidence.v1.json"), "utf8"));
+  const manifestBytes = fs.readFileSync(path.join(projectedRoot, "projection-manifest.json"));
+  const manifest = JSON.parse(manifestBytes.toString("utf8"));
+  assert.equal(`sha256:${crypto.createHash("sha256").update(manifestBytes).digest("hex")}`, evidence.projectionManifestHash);
+  assert.deepEqual(evidence.projectionTargets, ["node", "python", "csharp"]);
+  assert.equal(evidence.executableOrigin, "PROJECTED_ONLY");
+  assert.ok(manifest.files.length > 0);
+  assert.ok(manifest.files.every((file) => file.executableOrigin === "PROJECTED"));
+  for (const [target, relativePath] of Object.entries({
+    node: "node/capability-runtime.generated.mjs",
+    python: "python/consumer.generated.py",
+    csharp: "csharp/Program.generated.cs"
+  })) {
+    const bytes = fs.readFileSync(path.join(projectedRoot, relativePath));
+    assert.equal(`sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`, evidence.runtimeHashes[target]);
+  }
+  assert.equal(Object.keys(evidence.fixtureOutcomeHashes).length, 6);
+  assert.equal(evidence.crossTargetDisposition, "EQUIVALENT");
+  assert.equal(evidence.legacyOracleDisposition, "PENDING_NATIVE_REALIZATION_EQUIVALENCE");
+  assert.equal(evidence.promotionDisposition, "NOT_PROMOTED");
+});
