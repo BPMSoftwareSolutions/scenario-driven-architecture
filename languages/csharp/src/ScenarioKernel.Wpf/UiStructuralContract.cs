@@ -84,7 +84,7 @@ public static class UiStructuralContract
             ["concepts"] = concepts,
             ["rawAuthorityAccessSites"] = new JsonArray(new JsonObject
             {
-                ["implementationRef"] = "languages/csharp/src/ScenarioKernel.Wpf/ConsumerUiApplication.cs",
+                ["implementationRef"] = "languages/csharp/src/ScenarioKernel.UiAuthority/ConsumerUiApplication.cs",
                 ["member"] = "AdmitAuthority", ["disposition"] = "ADMISSION_BOUNDARY"
             }),
             ["targetOwnedSemanticConcepts"] = new JsonArray(), ["disposition"] = pass ? "PASS" : "FAIL"
@@ -92,7 +92,7 @@ public static class UiStructuralContract
     }
 
     private static Implementation Model<T>(string representation, string file) =>
-        new(typeof(T), representation, $"languages/csharp/src/ScenarioKernel.Wpf/{file}");
+        new(typeof(T), representation, $"languages/csharp/src/ScenarioKernel.UiAuthority/{file}");
     private static Implementation Evidence<T>() =>
-        new(typeof(T), "record", "languages/csharp/src/ScenarioKernel.Wpf/UiEvidenceObjects.cs");
+        new(typeof(T), "record", "languages/csharp/src/ScenarioKernel.UiAuthority/UiEvidenceObjects.cs");
 }

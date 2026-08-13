@@ -315,7 +315,7 @@
         "query-command-dispatch",
         "cancellation-command-dispatch"
       ],
-      "implementationRef": "languages/csharp/src/ScenarioKernel.Wpf/AuthorityBackedViewModel.cs",
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/AuthorityBackedViewModel.cs",
       "conformanceRef": "tools/tests/consumer-projection/wpf-consumer-projection.test.js"
     },
     {

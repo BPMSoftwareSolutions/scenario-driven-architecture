@@ -4,11 +4,15 @@
     <Project Path="src/ScenarioKernel.Execution/ScenarioKernel.Execution.csproj" />
     <Project Path="src/ScenarioKernel.Adapters/ScenarioKernel.Adapters.csproj" />
     <Project Path="src/ScenarioKernel/ScenarioKernel.csproj" />
+    <Project Path="src/ScenarioKernel.UiAuthority/ScenarioKernel.UiAuthority.csproj" />
     <Project Path="src/ScenarioKernel.Wpf/ScenarioKernel.Wpf.csproj" />
     <Project Path="src/ScenarioKernel.Wpf.Conformance/ScenarioKernel.Wpf.Conformance.csproj" />
+    <Project Path="src/ScenarioKernel.Avalonia/ScenarioKernel.Avalonia.csproj" />
+    <Project Path="src/ScenarioKernel.Avalonia.Conformance/ScenarioKernel.Avalonia.Conformance.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj" />
     <Project Path="tests/ScenarioKernel.Wpf.ConformanceTests/ScenarioKernel.Wpf.ConformanceTests.csproj" />
+    <Project Path="tests/ScenarioKernel.Avalonia.ConformanceTests/ScenarioKernel.Avalonia.ConformanceTests.csproj" />
   </Folder>
 </Solution>

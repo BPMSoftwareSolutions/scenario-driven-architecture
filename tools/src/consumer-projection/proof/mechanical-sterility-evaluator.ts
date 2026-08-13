@@ -70,6 +70,15 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
   if (base === "ProjectedConsumerActivity.generated.kt") {
     return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\npackage sda\.projected\n\nimport dev\.scenariodriven\.compose\.AuthorityBackedComposeActivity\n\nclass ProjectedConsumerActivity : AuthorityBackedComposeActivity\(\) \{\n  override val authorityAsset = "ui-authority\.android-compose\.json"\n\}\n$/.test(file.content);
   }
+  if (base === "App.generated.axaml.cs") {
+    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nusing Avalonia;\nusing Avalonia\.Controls\.ApplicationLifetimes;\nusing Avalonia\.Markup\.Xaml;\n\nnamespace Sda\.ProjectedConsumer;\n\npublic partial class App : Application\n\{\n    public override void Initialize\(\) => AvaloniaXamlLoader\.Load\(this\);\n\n    public override void OnFrameworkInitializationCompleted\(\)\n    \{\n        if \(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop\) desktop\.MainWindow = new MainWindow\(\);\n        base\.OnFrameworkInitializationCompleted\(\);\n    \}\n\}\n$/.test(file.content);
+  }
+  if (base === "AvaloniaProgram.generated.cs") {
+    return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nusing Avalonia;\n\nnamespace Sda\.ProjectedConsumer;\n\ninternal static class AvaloniaProgram\n\{\n    \[STAThread\]\n    public static void Main\(string\[\] args\) => BuildAvaloniaApp\(\)\.StartWithClassicDesktopLifetime\(args\);\n\n    public static AppBuilder BuildAvaloniaApp\(\) => AppBuilder\.Configure<App>\(\)\.UsePlatformDetect\(\)\.LogToTrace\(\);\n\}\n$/.test(file.content);
+  }
+  if (base === "MainWindow.generated.axaml.cs") {
+    return /^\/\/ GENERATED PURE UI PROJECTION SEAM\. Do not hand-edit\.\nusing Avalonia\.Controls;\n\nnamespace Sda\.ProjectedConsumer;\n\npublic partial class MainWindow : Window\n\{\n    public MainWindow\(\) => InitializeComponent\(\);\n\}\n$/.test(file.content);
+  }
   if (base.endsWith(".generated.mjs") || base === "capability.projected.test.mjs") {
     return /^(?:#!\/usr\/bin\/env node\n)?\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nimport [A-Za-z]+ from "[^"]+";\n(?:export const [A-Za-z]+ = [^\n]+;|[A-Za-z]+\.[A-Za-z]+\([^\n]+\);)\n$/.test(file.content);
   }
@@ -78,8 +87,8 @@ function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
 
 export function evaluateMechanicalSterility(files: readonly ConsumerProjectionPlanFile[]): MechanicalSterilityEvidence {
   const violations: { file: string; mechanic: ForbiddenMechanic; count: number }[] = [];
-  const forbiddenMarkup = /(?:x:Code|ObjectDataProvider|EventSetter|MethodName\s*=|Converter\s*=|MultiBinding|DataTrigger|EventTrigger|Click\s*=|Loaded\s*=|SelectionChanged\s*=)/g;
-  for (const file of files.filter((candidate) => candidate.relativePath.endsWith(".xaml"))) {
+  const forbiddenMarkup = /(?:x:Code|ObjectDataProvider|EventSetter|MethodName\s*=|Converter\s*=|MultiBinding|DataTrigger|EventTrigger|Click\s*=|Loaded\s*=|SelectionChanged\s*=|Interaction\.Behaviors|x:CompileBindings)/g;
+  for (const file of files.filter((candidate) => candidate.relativePath.endsWith(".xaml") || candidate.relativePath.endsWith(".axaml"))) {
     const marker = "<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n";
     const count = file.content.match(forbiddenMarkup)?.length ?? 0;
     if (!file.content.replace(/\r\n?/g, "\n").startsWith(marker) || count > 0) {

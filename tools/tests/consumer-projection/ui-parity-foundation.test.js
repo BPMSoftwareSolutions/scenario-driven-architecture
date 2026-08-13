@@ -154,8 +154,8 @@ test("UI parity projection freezes one authority and emits every admitted and de
   assert.equal(fs.existsSync(generatedCache), false);
   assert.equal(result.executableOrigin, "PROJECTED_ONLY");
   assert.deepEqual(result.targets, ["wpf", "react", "html", "javafx", "cpp-appkit"]);
-  assert.deepEqual(result.declaredTargets, ["swiftui", "android-compose"]);
-  assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "cpp-appkit", "swiftui", "android-compose"]);
+  assert.deepEqual(result.declaredTargets, ["swiftui", "android-compose", "avalonia"]);
+  assert.deepEqual(result.projectedTargets, ["wpf", "react", "html", "javafx", "cpp-appkit", "swiftui", "android-compose", "avalonia"]);
   for (const target of ["react", "html"]) {
     const seam = fs.readFileSync(path.join(isolatedWorkspace, "projected", target, "application.generated.mjs"), "utf8");
     const conformance = readFrom(isolatedWorkspace, `projected/${target}/projection-conformance.json`);
@@ -353,7 +353,8 @@ test("UI parity canonical artifacts are schema-admitted", () => {
   for (const implementationRoot of [
     ["java", "presentation", "javafx"],
     ["swift", "presentation", "swiftui"],
-    ["kotlin", "presentation", "android-compose"]
+    ["kotlin", "presentation", "android-compose"],
+    ["csharp", "src", "ScenarioKernel.Avalonia"]
   ]) values.push([
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "languages", ...implementationRoot, "conformance", "semantic-implementation.json"), "utf8")),
     "consumer-ui-claimant-implementation.schema.json"
@@ -375,7 +376,7 @@ test("UI parity canonical artifacts are schema-admitted", () => {
 test("unadmitted native claimant implementations cover all 42 concepts without emitting testimony", () => {
   const objectModel = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "consumer-ui-object-model.semantic-authority.json"), "utf8"));
   const catalog = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer", "sda-ui-embodiment-capabilities.semantic-authority.json"), "utf8"));
-  for (const target of ["swiftui", "android-compose"]) {
+  for (const target of ["swiftui", "android-compose", "avalonia"]) {
     const capability = catalog.capabilities.find((candidate) => candidate.embodimentTarget === target);
     const admission = admitUiClaimantImplementation(REPO_ROOT, capability.staticConformanceRef, target, objectModel);
     assert.equal(capability.status, "DECLARED");

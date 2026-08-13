@@ -1,0 +1,86 @@
+{
+  "claimantImplementationType": "consumer-ui-claimant-implementation.v1",
+  "embodimentTarget": "avalonia",
+  "objectModelRef": "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json",
+  "disposition": "IMPLEMENTED_AWAITING_NATIVE_PROOF",
+  "conceptGroups": [
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/ConsumerUiApplication.cs",
+      "representation": "csharp-record",
+      "conceptIds": [
+        "ConsumerUiApplication",
+        "ExperienceAuthority",
+        "ExperienceCondition",
+        "InteractionAuthority",
+        "UiStateBinding",
+        "UiInformation",
+        "UiInput",
+        "UiAction",
+        "ActionAvailability",
+        "UiOperation",
+        "UiQueryParameterBinding",
+        "UiValidationRule",
+        "UiFeedback",
+        "UiCollection",
+        "UiCollectionField",
+        "PresentationProfile",
+        "PresentationTokens",
+        "PresentationIntent",
+        "AdaptationProfile",
+        "UiView",
+        "UiRegion",
+        "UiSemanticReference"
+      ]
+    },
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/UiStateStore.cs",
+      "representation": "csharp-observable-class",
+      "conceptIds": ["UiStateStore"]
+    },
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/UiActionDispatcher.cs",
+      "representation": "csharp-class",
+      "conceptIds": ["UiActionDispatcher"]
+    },
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/UiOperationExecutor.cs",
+      "representation": "csharp-class",
+      "conceptIds": ["UiOperationExecutor"]
+    },
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/UiCollectionProjector.cs",
+      "representation": "csharp-class",
+      "conceptIds": ["UiCollectionProjector"]
+    },
+    {
+      "implementationRef": "languages/csharp/src/ScenarioKernel.UiAuthority/UiEvidenceObjects.cs",
+      "representation": "csharp-record",
+      "conceptIds": [
+        "UiVector",
+        "UiVectorStep",
+        "UiVectorResult",
+        "UiStepTestimony",
+        "UiObservations",
+        "UiTestimony",
+        "UiObservation",
+        "UiWiringEvidence",
+        "UiRequiredInteraction",
+        "UiNativeRealization",
+        "UiPresentationTestimony",
+        "UiPresentationObservation",
+        "UiRenderContext",
+        "UiViewport",
+        "UiParityEvidence",
+        "UiParityGate"
+      ]
+    }
+  ],
+  "nativeAdmissionRequirements": [
+    "dotnet-sdk-10",
+    "avalonia-headless",
+    "shared-vector-testimony",
+    "native-presentation-testimony",
+    "bidirectional-wiring-proof",
+    "projected-only-origin"
+  ]
+}

@@ -116,6 +116,22 @@
       ]
     },
     {
+      "capabilityId": "sda-avalonia-ui.v1",
+      "embodimentTarget": "avalonia",
+      "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+      "evidenceRefs": [
+        "languages/csharp/src/ScenarioKernel.Avalonia.Conformance/Program.cs",
+        "languages/csharp/tests/ScenarioKernel.Avalonia.ConformanceTests/AuthorityCollectionSurfaceTests.cs"
+      ],
+      "adaptedFeatures": [
+        {
+          "featureId": "ui.experience.v1",
+          "adaptationId": "experience-promise-and-evidence.v1",
+          "evidenceRefs": ["languages/csharp/src/ScenarioKernel.Avalonia.Conformance/Program.cs"]
+        }
+      ]
+    },
+    {
       "capabilityId": "sda-react-ui.v1",
       "embodimentTarget": "react",
       "featureProfileId": "consumer-ui-v1-rich-desktop.v1",

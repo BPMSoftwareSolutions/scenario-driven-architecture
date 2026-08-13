@@ -61,7 +61,7 @@ public sealed class AuthorityCollectionSurface : UserControl
 
     private static UIElement Metrics(IReadOnlyList<AuthorityRow> rows, IReadOnlyList<(string Id, string Label)> fields)
     {
-        var statusId = fields.FirstOrDefault(field => field.Id == "status").Id ?? fields.FirstOrDefault().Id;
+        var statusId = fields.FirstOrDefault(field => field.Id == "status").Id ?? (fields.Count > 0 ? fields[0].Id : "status");
         var counts = rows.GroupBy(row => row.Values.GetValueOrDefault(statusId, "unknown").ToLowerInvariant()).ToDictionary(group => group.Key, group => group.Count());
         var supported = counts.GetValueOrDefault("supported"); var partial = counts.GetValueOrDefault("partial"); var gaps = counts.GetValueOrDefault("unsupported") + counts.GetValueOrDefault("gap");
         var coverage = rows.Count == 0 ? 0 : (int)Math.Round((supported + partial * .5) / rows.Count * 100);
