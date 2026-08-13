@@ -139,13 +139,15 @@ Phases 1 through 3 may proceed concurrently; none depends on the other two. Phas
 
 ### Phase 4 — Completely replace one presentation-layer provider (WPF pilot)
 
-**Status:** WPF selected; semantic-closure sequence accepted by ADR-0011.
+**Status:** WPF selected as proof target; semantic-only authoring accepted by ADR-0012.
 
 Deliverables:
 
 - Use `ScenarioKernel.Wpf` as the sole closure target before expanding presentation-mechanic projection to another framework. It is the most mature implementation and already has a full conformance corpus (`gaps-to-wpf-consumer-readiness.md`) available as the equivalence oracle.
-- Express its currently hand-authored mechanics — observable state, command dispatch, cancellation, fixture loading, capability execution, query execution, collection adaptation — as capability authority, following the pattern `capabilities/sda-platform/ui-embodiment/` already uses to express consumer UI meaning.
-- Project the complete replacement through the same conveyor used in Phase 3, retaining the hand-authored `ScenarioKernel.Wpf` temporarily and only as the frozen oracle for exact-equivalence comparison.
+- Express each observable mechanic — state, dispatch, cancellation, fixture loading, capability execution, query execution, and adaptation — first as a target-neutral `capability.feature`.
+- Use the Agentic Harness to author complete declarative candidates, preserve raw testimony, and apply only deterministic semantic repair before admission.
+- Project the admitted capabilities through the ordinary generic conveyor using a data-only WPF target-binding profile. Do not add WPF-specific projectors, generators, inventory tools, migration runtimes, or handwritten replacement code.
+- Retain the handwritten `ScenarioKernel.Wpf` temporarily and only as the frozen oracle for exact-equivalence comparison.
 - Prove that all semantic authority and target configuration survive canonical database round trip and can regenerate the native provider from an empty projected-output directory.
 - Switch the real provider binding and remove `ScenarioKernel.Wpf` from the active language tree and build graph after equivalence closes.
 
@@ -157,7 +159,7 @@ C# language ecosystem              semantic capability authority
   │     language/kernel only        WPF target-binding profile
   └── ScenarioKernel.Wpf                      |
         handwritten mechanics                v
-                                      generic projector
+                                   ordinary generic capability conveyor
                                               |
                                               v
                                    capability-owned projected/WPF
@@ -173,6 +175,8 @@ Exit evidence:
 - The reprojected provider passes the full existing Job Market Intelligence conformance corpus — C# fixture proof, WPF build, cross-runtime lineage, inspectable queries, native UI Automation — with zero regression against the frozen oracle.
 - `projection-conformance.json` for the new provider reports `PURE_PROJECTION_CONFORMS`.
 - The projected provider has no runtime, compile, project, or provider-binding dependency on `ScenarioKernel.Wpf`.
+- No WPF-specific executable migration tool, projector, or generator participates in authoring or projection.
+- Every projected native artifact traces to a target-neutral feature, admitted semantic authority, and a data-only WPF binding profile.
 - Canonical semantic authority round-trips through the planned database representation without digest change and regenerates the complete provider after projected output is deleted.
 - The real application resolves the projected provider, `ScenarioKernel.Wpf` is absent from the active build and language tree, and governance rejects its reintroduction.
 - An admitted WPF closure receipt authorizes horizontal projection to JavaFX, C++ AppKit, SwiftUI, Android Compose, and other targets through target-binding profiles over the same semantic authority.

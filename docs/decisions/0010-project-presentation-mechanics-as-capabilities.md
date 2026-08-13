@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-13
 - Supersedes: ADR-0008 presentation-provider ownership
-- Refined by: ADR-0011 WPF-first semantic closure and migration sequencing
+- Refined by: ADR-0011 WPF-first semantic closure and ADR-0012 semantic-only authoring
 
 ## Context
 
@@ -52,6 +52,12 @@ targets. Per-mechanic or structural parity is intermediate evidence, not
 provider replacement. The closing projection must have no active dependency on
 the handwritten WPF provider, and the legacy provider must leave the active
 language tree and build graph after binding cutover.
+
+ADR-0012 fixes the authoring method: the WPF oracle is decomposed into
+target-neutral capability features, the Agentic Harness authors semantic
+candidates, deterministic repair and admission govern them, and the ordinary
+generic projector emits native artifacts from semantics plus data-only target
+bindings. Target-specific migration tools and projectors are prohibited.
 
 ## Consequences
 

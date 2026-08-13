@@ -124,9 +124,29 @@ The WPF ↔ React cross-apply run additionally produced:
 
 The primary remaining boundary is provider semantic closure. The active WPF
 application still compiles against handwritten presentation mechanics. The WPF
-pilot must project those mechanics, switch the real binding, pass the complete
-native corpus, and remove `ScenarioKernel.Wpf` from the active language tree and
-build graph before work broadens to other presentation frameworks.
+pilot must express those mechanics as target-neutral capability features, use
+the Agentic Harness to author and repair semantic authority, project them
+through the ordinary generic conveyor, switch the real binding, pass the
+complete native corpus, and remove `ScenarioKernel.Wpf` from the active
+language tree and build graph before work broadens to other presentation
+frameworks. WPF-specific migration tools or generators do not count toward
+closure and are prohibited by ADR-0012.
+
+## Calibration artifacts are not the migration path
+
+The current `project-native-semantic-element-realization.mjs` experiment and
+its generated WPF proof workspace established an oracle comparison boundary.
+They are calibration evidence, not an approved projector architecture. They
+must not be extended with additional WPF behavior, used for provider cutover,
+or counted as semantic-closure progress. Their demonstrated behavior must be
+re-expressed through target-neutral feature scenarios, Agentic Harness-authored
+semantic authority, the generic capability conveyor, and a data-only WPF
+binding profile. The experiment is retired before the ADR-0011 closure receipt.
+
+The next authorized increment is declarative: close the bounded target-neutral
+presentation capability features, submit them to the Agentic Harness authoring
+and deterministic-repair workflow, and project only after semantic admission
+succeeds. No WPF-specific executable is authored in that increment.
 
 This increment intentionally starts from admitted JSON or canonical fixtures.
 JMI live observation still depends on HTTP observation ports and nested

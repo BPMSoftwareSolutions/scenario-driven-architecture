@@ -786,20 +786,32 @@ Repairs should be driven only by deterministic findings. Preserve the raw model 
 
 ## Incremental delivery plan
 
-### Ratified sequencing correction — WPF semantic closure before breadth
+### Ratified correction — WPF proof through semantic capabilities, not WPF tooling
 
-ADR-0011 refines the research sequence. Phases H and I are not a target-by-target
+ADR-0011 refines the research sequence, and ADR-0012 fixes the authoring method.
+Phases H and I are not a target-by-target
 implementation queue. WPF is the sole vertical closure pilot: every active
-presentation responsibility must become canonical semantic authority or a
-generic language/native binding, the complete provider must regenerate from
-that data, the real application must cut over, and the handwritten provider
-must leave the active language tree and build graph. React, browser DOM,
+presentation responsibility must first become a target-neutral capability
+feature. The Agentic Harness authors its semantic candidate, deterministic
+repair and admission govern it, and the ordinary generic capability projector
+regenerates the provider from semantic data plus a data-only target-binding
+profile. The real application must cut over, and the handwritten provider must
+leave the active language tree and build graph. React, browser DOM,
 Avalonia, and the other targets remain protocol and oracle evidence until that
 closure receipt exists.
 
 This correction distinguishes generated consumer code from semantic provider
 closure. A generated XAML shell that depends on a handwritten WPF runtime is
 consumer-zero-code, but it is not a fully declarable presentation system.
+Likewise, a WPF-specific generator or migration script is replacement code, not
+semantic closure. It is prohibited even when its output is generated.
+
+Implementation rule: no presentation replacement code is authored before its
+target-neutral capability feature and semantic candidate are admitted. The next
+increment begins in `features/` and the adjacent Agentic Harness authoring
+workbench, not in `tools/`, `languages/csharp/`, or a WPF-specific projected
+workspace. Existing target-specific projection experiments are frozen
+calibration evidence and must be retired before closure.
 
 ### Phase A — Freeze v1/v2 and baseline
 
@@ -917,19 +929,25 @@ horizontal mechanic migration precedes WPF closure.
 
 Deliverables:
 
-- a complete inventory of active `ScenarioKernel.Wpf` responsibilities and dependencies;
-- closed semantic authority for every presentation responsibility and target-binding choice;
+- target-neutral `capability.feature` files covering every observable
+  presentation responsibility exposed by the frozen WPF oracle;
+- Agentic Harness candidate testimony and deterministic repair lineage for each
+  semantic capability;
+- closed semantic authority for every presentation responsibility;
+- a data-only WPF target-binding profile with no executable source or embedded behavior;
 - canonical filesystem/database round-trip and digest identity;
-- a generic projector that regenerates the complete WPF provider without handwritten presentation source;
+- regeneration of the complete WPF provider through the ordinary generic
+  capability projector, without a WPF-specific projector or migration tool;
 - full fixture, state, command, cancellation, query, adaptation, accessibility, focus, lifecycle, and native UI Automation equivalence;
 - real provider-binding cutover; and
 - removal of `ScenarioKernel.Wpf` from the active language tree and build graph.
 
 Exit criterion: deleting all projected WPF output and rerunning the admitted
-projector restores a provider that passes the complete native corpus, has no
+generic capability conveyor restores a provider that passes the complete native corpus, has no
 dependency on handwritten WPF presentation code, and is selected by the real
 application binding. An admitted closure receipt confirms that the legacy
-provider is no longer active.
+provider is no longer active and no WPF-specific migration executable is on the
+projection path.
 
 ### Phase I — Cross-apply the closed semantic presentation to other targets
 
