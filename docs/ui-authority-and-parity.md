@@ -196,13 +196,28 @@ React, Vanilla HTML, JavaFX, and C++ AppKit in a dedicated UI-embodiment catalog
 It deliberately does not add browser embodiments to the consumer execution-target
 union or the language platform capability catalog.
 
-SwiftUI and Android Compose remain `DECLARED` claimants against the now-frozen
-harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each
+SwiftUI, Android Compose, and Avalonia remain `DECLARED` claimants against the
+now-frozen harness with disposition `IMPLEMENTED_AWAITING_NATIVE_PROOF`. Each
 has a typed native semantic graph, framework runtime and renderer, canonical
 evidence contracts, native automation driver, and projected zero-code consumer
 seam. Static admission verifies one native representation for each of the 42
 canonical concepts and rejects missing, duplicate, invented, or unresolved
 source claims. Static coverage is deliberately not runtime testimony.
+
+Avalonia is the second C# desktop claimant, generated alongside WPF for every
+C# UI consumer rather than gated behind a separate consumer opt-in. Where WPF
+is Windows-only, Avalonia's generated project targets plain `net10.0` and
+builds and runs on Linux and macOS as well as Windows. Its framework-neutral
+authority parsing, state, and dispatch logic is not duplicated: it lives in a
+shared `ScenarioKernel.UiAuthority` package that both WPF and Avalonia
+reference, extracted from `ScenarioKernel.Wpf` when the Avalonia claimant was
+introduced. Only native control materialization
+(`AuthorityCollectionSurface`, `AuthorityDocumentSurface`, `AuthorityFileInput`,
+`AuthorityStructuredSurface`) is Avalonia-specific. Its native proof collector
+uses `Avalonia.Headless` to render the real control tree in-process rather
+than driving an out-of-process window through platform UI Automation, which is
+what lets its native-proof CI job run on `ubuntu-latest` instead of requiring
+Windows.
 
 Their projection manifests therefore say:
 
@@ -217,7 +232,9 @@ JavaFX crossed that boundary under JDK 21 with TestFX: candidate artifacts were
 schema-admitted, compared with every admitted claimant across 50 proof cells,
 and only then promoted into the normal parity corpus. SwiftUI requires macOS,
 Xcode, and XCUI; Compose requires JDK 21, Gradle, an Android SDK, and an emulator
-or device. A target becomes `ADMITTED` only after that native environment executes
+or device; Avalonia requires only the .NET SDK and `Avalonia.Headless`, so
+unlike every other native desktop claimant its proof job runs on ordinary Linux
+CI. A target becomes `ADMITTED` only after that native environment executes
 the unchanged vectors and emits structural, interaction, presentation,
 accessibility, wiring, and origin evidence accepted by the N-target hub. A
 separate optional visual-identity profile may add exact brand tokens or
@@ -246,13 +263,23 @@ The same projection command also emits buildable claimant workspaces under
 `projected/javafx`, `projected/swiftui`, and `projected/android-compose`. JavaFX
 is admitted; the SwiftUI and Compose workspaces remain implementation artifacts,
 not parity claimants, until their native collectors return admitted testimony.
+Avalonia does not get a separate `projected/avalonia` workspace: because it is a
+real consumer deliverable rather than a parity-only claimant, its files land in
+`projected/csharp/avalonia` from the ordinary `project:consumer-capability`
+command, next to (and unconditionally alongside) WPF's own `projected/csharp`
+output.
+
 The manual workflow `.github/workflows/ui-native-proof.yml` runs the native
-candidate collectors on Windows, macOS, and an Android emulator. On matching
-native hosts the initial build/run commands are:
+candidate collectors on Windows, macOS, an Android emulator, and Linux. On
+matching native hosts the initial build/run commands are:
 
 ```text
 # JavaFX
 mvn -f languages/java/presentation/javafx/pom.xml -Dtest=NativeJavaFxProofTest -Dsda.ui.native-proof=true -Dsda.ui.workspace=<consumer> -Dsda.ui.platform-origin=http://127.0.0.1:43138 test
+
+# Avalonia (headless; any OS, including Linux CI)
+dotnet build projected/csharp/avalonia/ProjectedConsumerAvalonia.generated.csproj -c Release
+SDA_UI_PLATFORM_ORIGIN=http://127.0.0.1:43141 dotnet run --project languages/csharp/src/ScenarioKernel.Avalonia.Conformance -c Release -- <consumer> <path-to-built-ProjectedConsumerAvalonia.generated.dll>
 
 # SwiftUI (macOS)
 cd languages/swift/presentation/swiftui

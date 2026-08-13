@@ -173,3 +173,47 @@ jobs:
         with:
           name: android-compose-native-proof
           path: consumer/projected/ui-parity/candidates/android-compose
+
+  avalonia:
+    name: Avalonia native claimant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: BPMSoftwareSolutions/job-market-intelligence
+          ref: ${{ inputs.consumer_ref }}
+          path: consumer
+          token: ${{ secrets.CROSS_APPLY_REPOSITORY_TOKEN || github.token }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci
+      - run: npm run build:tools
+      - run: node artifacts/tools/dist/interfaces/consumer-projection/project.js "${{ github.workspace }}/consumer" --targets=node,csharp
+      - run: node artifacts/tools/dist/interfaces/ui-parity/project.js "${{ github.workspace }}/consumer"
+      - name: Build the projected Avalonia consumer
+        run: dotnet build "${{ github.workspace }}/consumer/projected/csharp/avalonia/ProjectedConsumerAvalonia.generated.csproj" -c Release
+      - name: Execute native Avalonia vectors (headless)
+        env:
+          SDA_UI_PLATFORM_ORIGIN: http://127.0.0.1:43141
+        run: |
+          node artifacts/tools/dist/interfaces/ui-parity/serve-react.js "${{ github.workspace }}/consumer" --port=43141 > /tmp/sda-avalonia-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..100}; do
+            if curl --fail --silent http://127.0.0.1:43141/__sda/api/health >/dev/null; then break; fi
+            sleep 0.1
+          done
+          curl --fail --silent http://127.0.0.1:43141/__sda/api/health >/dev/null
+          assembly=$(find "${{ github.workspace }}/consumer/artifacts/consumer-projection" -iname "ProjectedConsumerAvalonia.generated.dll" -path "*Release*" | head -1)
+          dotnet run --project languages/csharp/src/ScenarioKernel.Avalonia.Conformance -c Release -- "${{ github.workspace }}/consumer" "$assembly"
+      - run: node artifacts/tools/dist/interfaces/ui-parity/evaluate-candidate.js "${{ github.workspace }}/consumer" avalonia
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avalonia-native-proof
+          path: consumer/projected/ui-parity/candidates/avalonia
