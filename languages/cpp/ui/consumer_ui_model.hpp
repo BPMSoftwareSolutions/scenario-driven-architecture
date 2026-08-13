@@ -11,7 +11,7 @@ namespace sda::ui {
 using JsonValue = sda::platform::JsonValue;
 
 struct ExperienceCondition { std::string conditionId; std::string assertion; };
-struct ExperienceAuthority { std::string experienceId; JsonValue capabilityBinding; std::vector<ExperienceCondition> conditions; };
+struct ExperienceAuthority { std::string experienceId; std::string promise; JsonValue capabilityBinding; std::vector<ExperienceCondition> conditions; };
 struct UiStateBinding { std::string stateId; std::string source; std::string path; JsonValue initialValue; };
 struct UiInformation { std::string informationId; std::string content; std::string importance; std::string accessibleName; };
 struct UiInput { std::string inputId; std::string stateId; std::string label; std::string inputIntent; std::string accessibleName; };
@@ -20,7 +20,7 @@ struct UiAction { std::string actionId; std::string operationId; std::string lab
 struct UiQueryParameterBinding { std::string parameter; std::string stateId; };
 struct UiOperation { std::string operationId; std::string kind; JsonValue arguments; std::vector<UiQueryParameterBinding> parameterBindings; };
 struct UiValidationRule { std::string validationId; std::string stateId; std::string rule; std::string message; bool evaluate(const JsonValue& value) const; };
-struct UiFeedback { std::string feedbackId; std::string stateId; std::string feedbackIntent; std::string accessibleName; };
+struct UiFeedback { std::string feedbackId; std::string label; std::string stateId; std::string feedbackIntent; std::string accessibleName; };
 struct UiCollectionField { std::string fieldId; std::string label; std::string path; };
 struct UiCollection { std::string collectionId; std::string stateId; std::string label; std::string accessibleName; std::vector<UiCollectionField> fields; };
 struct UiSemanticReference { std::string semanticKind; std::string refId; };

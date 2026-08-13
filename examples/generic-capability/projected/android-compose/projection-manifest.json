@@ -10,7 +10,7 @@
   "presentationProtocolType": "sda-ui-presentation-ir.v2",
   "presentationProtocolSchemaDigest": "sha256:9d4dbc6a5b355754bc96cf27ed9112b31cc93f61d41646f8aeba30ef984618b0",
   "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
-  "featureCatalogDigest": "sha256:1b29f42bf8cc8f56c5c43cbfd77ac4ea60f7a3d76246f3cfa71480aa04f4d3d4",
+  "featureCatalogDigest": "sha256:07a90cb6e4caa535eb49c8cb9de3002ff2e7bf6b049b56fd432c97d209f668ae",
   "featureAdmission": {
     "evidenceType": "sda-ui-feature-admission-evidence.v1",
     "authorityType": "consumer-ui-authority.v1",
@@ -695,7 +695,7 @@
     },
     {
       "path": "android-compose/settings.gradle.kts",
-      "digest": "sha256:5f699f8af33beaabad7e3382bc21189e4819e38a3da33034bbb3e1b354f0d652",
+      "digest": "sha256:325e31d8f26706d9784d6d7fcd3d8f31191f974e737097524fa111f53298f0fe",
       "sourcePointers": [
         "languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/dev/scenariodriven/compose/AuthorityBackedComposeApplication.kt"
       ]

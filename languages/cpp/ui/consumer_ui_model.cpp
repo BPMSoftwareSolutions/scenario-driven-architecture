@@ -75,6 +75,7 @@ ConsumerUiApplication ConsumerUiApplication::admitAuthority(const JsonValue& aut
 
   const auto& experience = authority.member("experienceAuthority");
   result.experience.experienceId = experience.member("experienceId").as_string();
+  result.experience.promise = string_member(experience, "promise");
   result.experience.capabilityBinding = value_member(experience, "capabilityBinding");
   for (const auto& condition : experience.member("conditions").as_array()) {
     result.experience.conditions.push_back({
@@ -117,8 +118,8 @@ ConsumerUiApplication ConsumerUiApplication::admitAuthority(const JsonValue& aut
         string_member(value, "rule"), string_member(value, "message")});
   }
   for (const auto& value : interaction.member("feedback").as_array()) {
-    result.interaction.feedback.push_back({string_member(value, "feedbackId"), string_member(value, "stateId"),
-        string_member(value, "feedbackIntent"), accessible_name(value)});
+    result.interaction.feedback.push_back({string_member(value, "feedbackId"), string_member(value, "label"),
+        string_member(value, "stateId"), string_member(value, "feedbackIntent"), accessible_name(value)});
   }
   for (const auto& value : interaction.member("collections").as_array()) {
     UiCollection collection{string_member(value, "collectionId"), string_member(value, "stateId"),

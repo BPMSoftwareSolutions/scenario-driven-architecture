@@ -1,0 +1,720 @@
+{
+  "projectionManifestType": "consumer-ui-embodiment-projection-manifest.v1",
+  "generator": "scenario-driven-architecture/tools/src/ui-parity",
+  "target": "cpp-appkit",
+  "claimantStatus": "ADMITTED",
+  "implementationDisposition": "NATIVE_PROOF_ADMITTED",
+  "uiEmbodimentCapability": "sda-cpp-appkit-ui.v1",
+  "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6",
+  "embodimentProviderId": null,
+  "presentationProtocolType": "sda-ui-presentation-ir.v2",
+  "presentationProtocolSchemaDigest": "sha256:9d4dbc6a5b355754bc96cf27ed9112b31cc93f61d41646f8aeba30ef984618b0",
+  "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
+  "featureCatalogDigest": "sha256:07a90cb6e4caa535eb49c8cb9de3002ff2e7bf6b049b56fd432c97d209f668ae",
+  "featureAdmission": {
+    "evidenceType": "sda-ui-feature-admission-evidence.v1",
+    "authorityType": "consumer-ui-authority.v1",
+    "capabilityId": "sda-cpp-appkit-ui.v1",
+    "embodimentTarget": "cpp-appkit",
+    "featureProfileId": "consumer-ui-v1-rich-desktop.v1",
+    "requiredFeatureCount": 42,
+    "resolutions": [
+      {
+        "featureId": "ui.accessibility-live-assertive.v1",
+        "authorityPaths": [
+          "/interactionAuthority/feedback/*/accessibility/live"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.accessibility-name.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/accessibility/name",
+          "/interactionAuthority/feedback/*/accessibility/name",
+          "/interactionAuthority/information/*/accessibility/name",
+          "/interactionAuthority/inputs/*/accessibility/name"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.action-destructive.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/importance"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.action-primary.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/importance"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.action-secondary.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/importance"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.action.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/accessibility/name",
+          "/interactionAuthority/actions/*/actionId",
+          "/interactionAuthority/actions/*/availability/operator",
+          "/interactionAuthority/actions/*/availability/stateId",
+          "/interactionAuthority/actions/*/availability/value",
+          "/interactionAuthority/actions/*/importance",
+          "/interactionAuthority/actions/*/label",
+          "/interactionAuthority/actions/*/operationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.adaptation.v1",
+        "authorityPaths": [
+          "/presentationProfile/adaptation/actionFlow",
+          "/presentationProfile/adaptation/collectionOverflow",
+          "/presentationProfile/adaptation/compactMaximumWidth",
+          "/presentationProfile/adaptation/contentWidth",
+          "/presentationProfile/adaptation/textScale",
+          "/presentationProfile/adaptation/wideMinimumWidth"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.application.v1",
+        "authorityPaths": [
+          "/applicationId",
+          "/title",
+          "/uiAuthorityType"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.availability-equals.v1",
+        "authorityPaths": [
+          "/interactionAuthority/actions/*/availability/operator",
+          "/interactionAuthority/actions/*/availability/stateId",
+          "/interactionAuthority/actions/*/availability/value"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.density-comfortable.v1",
+        "authorityPaths": [
+          "/presentationProfile/density"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.experience.v1",
+        "authorityPaths": [
+          "/experienceAuthority/actor",
+          "/experienceAuthority/conditions/*/conditionId",
+          "/experienceAuthority/conditions/*/statement",
+          "/experienceAuthority/experienceId",
+          "/experienceAuthority/promise"
+        ],
+        "disposition": "ADAPTED",
+        "adaptationId": "experience-promise-and-evidence.v1",
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.feedback-error.v1",
+        "authorityPaths": [
+          "/interactionAuthority/feedback/*/accessibility/live",
+          "/interactionAuthority/feedback/*/accessibility/name",
+          "/interactionAuthority/feedback/*/feedbackId",
+          "/interactionAuthority/feedback/*/feedbackIntent",
+          "/interactionAuthority/feedback/*/label",
+          "/interactionAuthority/feedback/*/stateId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.feedback-presentation-plain.v1",
+        "authorityPaths": [
+          "/interactionAuthority/feedback/*/presentationIntent#default=plain"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.feedback-result.v1",
+        "authorityPaths": [
+          "/interactionAuthority/feedback/*/accessibility/name",
+          "/interactionAuthority/feedback/*/feedbackId",
+          "/interactionAuthority/feedback/*/feedbackIntent",
+          "/interactionAuthority/feedback/*/label",
+          "/interactionAuthority/feedback/*/stateId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.feedback-status.v1",
+        "authorityPaths": [
+          "/interactionAuthority/feedback/*/accessibility/live",
+          "/interactionAuthority/feedback/*/accessibility/name",
+          "/interactionAuthority/feedback/*/feedbackId",
+          "/interactionAuthority/feedback/*/feedbackIntent",
+          "/interactionAuthority/feedback/*/label",
+          "/interactionAuthority/feedback/*/stateId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.information-supporting.v1",
+        "authorityPaths": [
+          "/interactionAuthority/information/*/importance"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.information.v1",
+        "authorityPaths": [
+          "/interactionAuthority/information/*/accessibility/name",
+          "/interactionAuthority/information/*/content",
+          "/interactionAuthority/information/*/importance",
+          "/interactionAuthority/information/*/informationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.input-structured-text.v1",
+        "authorityPaths": [
+          "/interactionAuthority/inputs/*/accessibility/name",
+          "/interactionAuthority/inputs/*/inputId",
+          "/interactionAuthority/inputs/*/inputIntent",
+          "/interactionAuthority/inputs/*/label",
+          "/interactionAuthority/inputs/*/stateId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.operation-cancel.v1",
+        "authorityPaths": [
+          "/interactionAuthority/operations/*/kind",
+          "/interactionAuthority/operations/*/operationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.operation-execute-capability.v1",
+        "authorityPaths": [
+          "/interactionAuthority/operations/*/inputStateId",
+          "/interactionAuthority/operations/*/kind",
+          "/interactionAuthority/operations/*/operationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.operation-execute-query.v1",
+        "authorityPaths": [
+          "/interactionAuthority/operations/*/kind",
+          "/interactionAuthority/operations/*/operationId",
+          "/interactionAuthority/operations/*/queryId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.operation-load-fixture.v1",
+        "authorityPaths": [
+          "/interactionAuthority/operations/*/fixtureId",
+          "/interactionAuthority/operations/*/kind",
+          "/interactionAuthority/operations/*/operationId",
+          "/interactionAuthority/operations/*/targetStateId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.presentation-intent.v1",
+        "authorityPaths": [
+          "/presentationProfile/intent/actionEmphasis/destructive",
+          "/presentationProfile/intent/actionEmphasis/primary",
+          "/presentationProfile/intent/actionEmphasis/secondary",
+          "/presentationProfile/intent/focus",
+          "/presentationProfile/intent/hierarchy/itemLabel",
+          "/presentationProfile/intent/hierarchy/pageTitle",
+          "/presentationProfile/intent/hierarchy/regionTitle",
+          "/presentationProfile/intent/media",
+          "/presentationProfile/intent/motion/reducedMotionBehavior",
+          "/presentationProfile/intent/motion/stateChange",
+          "/presentationProfile/intent/platformAdaptation",
+          "/presentationProfile/intent/stateDistinction/disabled",
+          "/presentationProfile/intent/stateDistinction/error",
+          "/presentationProfile/intent/stateDistinction/status",
+          "/presentationProfile/intent/surfaces/collection",
+          "/presentationProfile/intent/surfaces/control",
+          "/presentationProfile/intent/surfaces/document",
+          "/presentationProfile/intent/surfaces/error",
+          "/presentationProfile/intent/surfaces/page",
+          "/presentationProfile/intent/surfaces/region",
+          "/presentationProfile/intent/surfaces/result",
+          "/presentationProfile/intent/surfaces/status"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.presentation-profile.v1",
+        "authorityPaths": [
+          "/presentationProfile/profileId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.presentation-tokens.v1",
+        "authorityPaths": [
+          "/presentationProfile/tokens/colors/border",
+          "/presentationProfile/tokens/colors/contentSurface",
+          "/presentationProfile/tokens/colors/destructiveAction",
+          "/presentationProfile/tokens/colors/destructiveActionContent",
+          "/presentationProfile/tokens/colors/errorAccent",
+          "/presentationProfile/tokens/colors/errorSurface",
+          "/presentationProfile/tokens/colors/focus",
+          "/presentationProfile/tokens/colors/pageSurface",
+          "/presentationProfile/tokens/colors/primaryAction",
+          "/presentationProfile/tokens/colors/primaryActionContent",
+          "/presentationProfile/tokens/colors/secondaryAction",
+          "/presentationProfile/tokens/colors/secondaryActionContent",
+          "/presentationProfile/tokens/colors/statusAccent",
+          "/presentationProfile/tokens/colors/statusSurface",
+          "/presentationProfile/tokens/colors/supportingSurface",
+          "/presentationProfile/tokens/colors/textPrimary",
+          "/presentationProfile/tokens/colors/textSupporting",
+          "/presentationProfile/tokens/elevation/panel",
+          "/presentationProfile/tokens/shape/controlRadius",
+          "/presentationProfile/tokens/shape/panelRadius",
+          "/presentationProfile/tokens/spacing/lg",
+          "/presentationProfile/tokens/spacing/md",
+          "/presentationProfile/tokens/spacing/sm",
+          "/presentationProfile/tokens/spacing/xl",
+          "/presentationProfile/tokens/spacing/xs",
+          "/presentationProfile/tokens/typography/body/size",
+          "/presentationProfile/tokens/typography/body/weight",
+          "/presentationProfile/tokens/typography/display/size",
+          "/presentationProfile/tokens/typography/display/weight",
+          "/presentationProfile/tokens/typography/label/size",
+          "/presentationProfile/tokens/typography/label/weight",
+          "/presentationProfile/tokens/typography/section/size",
+          "/presentationProfile/tokens/typography/section/weight",
+          "/presentationProfile/tokens/typography/supporting/size",
+          "/presentationProfile/tokens/typography/supporting/weight"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.presentation-view-standard.v1",
+        "authorityPaths": [
+          "/presentationProfile/views/*/layoutIntent",
+          "/presentationProfile/views/*/regions/*/items/*/refId",
+          "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+          "/presentationProfile/views/*/regions/*/layoutIntent",
+          "/presentationProfile/views/*/regions/*/regionId",
+          "/presentationProfile/views/*/regions/*/title",
+          "/presentationProfile/views/*/sizeIntent",
+          "/presentationProfile/views/*/viewId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.region-layout-group.v1",
+        "authorityPaths": [
+          "/presentationProfile/views/*/regions/*/items/*/refId",
+          "/presentationProfile/views/*/regions/*/items/*/semanticKind",
+          "/presentationProfile/views/*/regions/*/layoutIntent",
+          "/presentationProfile/views/*/regions/*/regionId",
+          "/presentationProfile/views/*/regions/*/title"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-binding.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/initialValue",
+          "/interactionAuthority/stateBindings/*/source",
+          "/interactionAuthority/stateBindings/*/stateId",
+          "/interactionAuthority/stateBindings/*/valueIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-execution-busy.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-execution-error.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-execution-result.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-execution-status.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-query-result.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-source-user-input.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/source"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-value-boolean.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/valueIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-value-status.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/valueIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-value-structured.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/valueIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.state-value-text.v1",
+        "authorityPaths": [
+          "/interactionAuthority/stateBindings/*/valueIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.validation-json.v1",
+        "authorityPaths": [
+          "/interactionAuthority/validation/*/message",
+          "/interactionAuthority/validation/*/rule",
+          "/interactionAuthority/validation/*/stateId",
+          "/interactionAuthority/validation/*/validationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.validation-required.v1",
+        "authorityPaths": [
+          "/interactionAuthority/validation/*/message",
+          "/interactionAuthority/validation/*/rule",
+          "/interactionAuthority/validation/*/stateId",
+          "/interactionAuthority/validation/*/validationId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.view-layout-stack.v1",
+        "authorityPaths": [
+          "/presentationProfile/views/*/layoutIntent"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      },
+      {
+        "featureId": "ui.view-topology.v1",
+        "authorityPaths": [
+          "/interactionAuthority/startViewId",
+          "/interactionAuthority/views/*/members/*/refId",
+          "/interactionAuthority/views/*/members/*/semanticKind",
+          "/interactionAuthority/views/*/title",
+          "/interactionAuthority/views/*/viewId"
+        ],
+        "disposition": "SUPPORTED",
+        "adaptationId": null,
+        "evidenceRefs": [
+          "languages/cpp/conformance/ui_parity_test.cpp",
+          "languages/cpp/ui/authority_backed_appkit_application.cpp"
+        ]
+      }
+    ],
+    "disposition": "SUPPORTED"
+  },
+  "objectModelDigest": "sha256:c9d8cf0b9f40b3f9239193adb2435c1f522da92537bc1c0c2c55ccef03cb68c2",
+  "vectorCorpusDigest": "sha256:ea23f302a56412317d39e505bf4aa0929435266e8db0abf6e0c5fac36f6c380b",
+  "executableOrigin": "PROJECTED_ONLY",
+  "nativeTestimonyDisposition": "REQUIRED",
+  "files": [
+    {
+      "path": "cpp-appkit/authority/ui-authority.cpp-appkit.json",
+      "digest": "sha256:08fc831e506ba0ec67f83df7cb0db15f5c1900de58fbd70428064f755326dc7e",
+      "sourcePointers": [
+        "ui.authority.json",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/authority/ui-authority.identity.json",
+      "digest": "sha256:bd85efd0937f7309a6712426b9163ef9c391cfb338d4d7de132e46984c07c98c",
+      "sourcePointers": [
+        "ui.authority.json",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/authority/ui-vectors.cpp-appkit.json",
+      "digest": "sha256:3321d57b074d174a67107f674cc348fb87b19b3995c19da22b7c87c842fb33cb",
+      "sourcePointers": [
+        "ui.vectors.json",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/authority/ui-experience-coverage.cpp-appkit.json",
+      "digest": "sha256:17553d5eeccf72326f47cfd62adbd562c8f4410a3a580ff6c599b086c7c0e8be",
+      "sourcePointers": [
+        "ui.experience-coverage.json",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/authority/ui-object-model.cpp-appkit.json",
+      "digest": "sha256:87b42897953147017445afec3766c944f923287bd7ef9236edc9730bd44573ac",
+      "sourcePointers": [
+        "kernel/semantic-authority/consumer/consumer-ui-object-model.semantic-authority.json",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/main.generated.cpp",
+      "digest": "sha256:37f2edfe940911e83f4f7672987d4456f34880375e96efee72222e7c60c1ed45",
+      "sourcePointers": [
+        "languages/cpp/ui/projected-main.cpp.template",
+        "languages/cpp/ui/projection-profile.json"
+      ]
+    },
+    {
+      "path": "cpp-appkit/projection-conformance.json",
+      "digest": "sha256:eff29d9d763919b405a021fc126f66b5b0c552c3cbe74d8ddb85f9781e4b2eed",
+      "sourcePointers": [
+        "ui.authority.json"
+      ]
+    }
+  ]
+}

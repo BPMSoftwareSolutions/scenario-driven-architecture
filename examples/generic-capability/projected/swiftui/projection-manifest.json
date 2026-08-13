@@ -10,7 +10,7 @@
   "presentationProtocolType": "sda-ui-presentation-ir.v2",
   "presentationProtocolSchemaDigest": "sha256:9d4dbc6a5b355754bc96cf27ed9112b31cc93f61d41646f8aeba30ef984618b0",
   "presentationIrDigest": "sha256:2277a313cfc6ae76db7dfca546d0329423e7036abc942c4a1bced527b2577af6",
-  "featureCatalogDigest": "sha256:1b29f42bf8cc8f56c5c43cbfd77ac4ea60f7a3d76246f3cfa71480aa04f4d3d4",
+  "featureCatalogDigest": "sha256:07a90cb6e4caa535eb49c8cb9de3002ff2e7bf6b049b56fd432c97d209f668ae",
   "featureAdmission": {
     "evidenceType": "sda-ui-feature-admission-evidence.v1",
     "authorityType": "consumer-ui-authority.v1",
@@ -695,7 +695,7 @@
     },
     {
       "path": "swiftui/Package.swift",
-      "digest": "sha256:d03a58e46a7e166cf37f541c59ad562581f4ec63eccb9eee3a3bf83a5fea3a0c",
+      "digest": "sha256:73890362c38c5c08dd9bdfcf707f3db62811b699d38230d4caf47e6982acfe60",
       "sourcePointers": [
         "languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/AuthorityBackedApplication.swift"
       ]

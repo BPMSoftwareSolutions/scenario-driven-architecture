@@ -1,0 +1,26 @@
+{
+  "coverageType": "consumer-ui-experience-coverage.v1",
+  "authorityDigest": "sha256:28871fab58daff6680330afa6ab6dcf6aee49eaa819e1293514eaec56ebf04b6",
+  "vectorCorpusDigest": "sha256:ea23f302a56412317d39e505bf4aa0929435266e8db0abf6e0c5fac36f6c380b",
+  "conditions": [
+    {
+      "conditionId": "admitted-input-is-provideable",
+      "vectorIds": [
+        "required-input-is-enforced",
+        "capability-and-query-close"
+      ]
+    },
+    {
+      "conditionId": "capability-outcome-is-observable",
+      "vectorIds": [
+        "capability-and-query-close"
+      ]
+    },
+    {
+      "conditionId": "terminal-value-is-queryable",
+      "vectorIds": [
+        "capability-and-query-close"
+      ]
+    }
+  ]
+}
