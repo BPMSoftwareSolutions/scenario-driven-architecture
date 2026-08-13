@@ -86,7 +86,7 @@ function writePlanApplication(directory, name, options) {
   return { binding, plan };
 }
 
-function createComposedApplications(directory, digestOverrides = {}) {
+function createComposedApplications(directory, digestOverrides = {}, resultMode) {
   const child = writePlanApplication(directory, "child", {
     capabilityId: "market-intelligence-child",
     scenarioId: "return-request",
@@ -108,7 +108,7 @@ function createComposedApplications(directory, digestOverrides = {}) {
       bindingDigest: digestOverrides.bindingDigest ?? digest(child.binding),
       capabilityAuthorityDigest: digestOverrides.capabilityAuthorityDigest ?? child.plan.source.capabilityAuthorityDigest,
       requestPath: "marketRequest",
-      resultPath: "marketIntelligence",
+      ...(resultMode === "replace-carrier" ? { resultMode } : { resultPath: "marketIntelligence" }),
       lineageMode: "retain-nested-execution"
     }
   });
@@ -134,6 +134,19 @@ test("projected capability invocation executes a separately bound plan", async (
     assert.equal(result.disposition, "terminated");
     assert.deepEqual(result.outcome, { proof: "invoked" });
     assert.equal(result.executions[0].rootExecutionId, "host.execution.invoked-proof");
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("v2 can return the pinned child outcome as the parent scenario carrier", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-capability-replacement-"));
+  try {
+    const execute = createComposedApplications(directory, {}, "replace-carrier");
+    const result = await execute({ marketRequest: { scope: "child-only" }, parentMetadata: { correlationId: "not-output" } });
+    assert.equal(result.disposition, "terminated");
+    assert.deepEqual(result.outcome, { scope: "child-only" });
+    assert.equal(result.nestedExecutions.length, 1);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

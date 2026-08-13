@@ -172,6 +172,21 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-target-execution-observation-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-canonical-capability-feature-resolution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Observation.CanonicalCapabilityFeatureResolution",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-feature-reference-resolution",
+        "canonical-feature-byte-observation",
+        "canonical-root-identity-resolution"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/canonical-capability-feature-resolution-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-projected-capability-invocation-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
