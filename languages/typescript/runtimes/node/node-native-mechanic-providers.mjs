@@ -176,6 +176,32 @@ export async function transactGovernedToolingBinding(configuration, carrier, con
   throw new Error("GOVERNED_BINDING_TRANSACTION_CARRIER_UNSUPPORTED");
 }
 
+export async function invokeGovernedToolingMigrationOperation(configuration, input, context, bindingUrl) {
+  const required = ["providerRef", "authorityRef", "operation"];
+  const missing = required.filter((key) => typeof configuration?.[key] !== "string" || configuration[key].length === 0);
+  if (missing.length) throw new Error(`GOVERNED_TOOLING_MIGRATION_CONFIGURATION_MISSING: '${missing.join(",")}'`);
+  if (!["inventory", "verify", "promote", "run"].includes(configuration.operation)) {
+    throw new Error(`GOVERNED_TOOLING_MIGRATION_OPERATION_UNSUPPORTED: '${configuration.operation}'`);
+  }
+  const providerUrl = new URL(configuration.providerRef, bindingUrl);
+  const authorityUrl = new URL(configuration.authorityRef, bindingUrl);
+  if (providerUrl.protocol !== "file:" || authorityUrl.protocol !== "file:") {
+    throw new Error("GOVERNED_TOOLING_MIGRATION_LOCAL_AUTHORITY_REQUIRED");
+  }
+  const provider = await import(`${providerUrl.href}?execution=${encodeURIComponent(context.rootExecutionId)}`);
+  if (typeof provider.executeToolingMigrationOperation !== "function") {
+    throw new Error("GOVERNED_TOOLING_MIGRATION_PROVIDER_INVALID");
+  }
+  const outcome = await provider.executeToolingMigrationOperation({
+    operation: configuration.operation,
+    authorityPath: fileURLToPath(authorityUrl)
+  }, structuredClone(input));
+  return {
+    ...outcome,
+    effectLineage: [...(outcome.effectLineage ?? []), context.rootExecutionId]
+  };
+}
+
 function normalizeProviderAuthorities(loaded) {
   if (Array.isArray(loaded)) return loaded;
   if (loaded && typeof loaded === "object" && Array.isArray(loaded.providerAuthorities)) {
@@ -833,6 +859,8 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
       invokeGenericLlmConnector(binding.configuration, input, context, bindingUrl, genericModelConnector ?? obtainGenericModelResponse)],
     ["sda-governed-tooling-binding-transaction-port.v1", async (binding, input, context) =>
       transactGovernedToolingBinding(binding.configuration, input, context, bindingUrl)],
+    ["sda-governed-tooling-migration-operation-port.v1", async (binding, input, context) =>
+      invokeGovernedToolingMigrationOperation(binding.configuration, input, context, bindingUrl)],
     ["sda-batch-filesystem-shaper-port.v1", async (binding, input, context) =>
       invokeBatchFsShaper(binding.configuration, input, context, bindingUrl)],
     ["sda-governed-target-execution-observation-port.v1", async (binding, input, context) =>

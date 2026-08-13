@@ -37,15 +37,21 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
     .map((item) => ({ typeName: item.typeName, detail: item.detail ?? "" }));
   const handWrittenOnly = evidence.results.filter((item) => item.status === "HAND_WRITTEN_ONLY").map((item) => item.typeName);
   const generatedOnly = evidence.results.filter((item) => item.status === "GENERATED_ONLY").map((item) => item.typeName);
+  const shapeConforming = mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
+  const registry = new NodeLanguageTargetRegistry(repositoryRoot);
+  const registration = registry.registration(target);
   const toolchain = new NodeTargetToolchain(repositoryRoot, target);
   const available = toolchain.available();
   let toolchainValidation = unavailable(target);
   if (available) {
-    const transaction = new TransactionalProjectionMaterializer(repositoryRoot).stage(build.plan);
+    const transaction = new TransactionalProjectionMaterializer(repositoryRoot).stage(build.plan, {
+      preserveExistingFiles: true,
+      managedFileExtensions: registration.promotion.managedExtensions
+    });
     try {
       transaction.activate();
       toolchainValidation = toolchain.compileStructural();
-      if (toolchainValidation.conforming) transaction.commit();
+      if (toolchainValidation.conforming && shapeConforming) transaction.commit();
       else transaction.rollback();
     } catch (error) {
       transaction.rollback();
@@ -58,10 +64,7 @@ export function observeStructuralProjection(repositoryRoot: string, target: Proj
       });
     }
   }
-  const shapeConforming = mismatched.length === 0 && handWrittenOnly.length === 0 && generatedOnly.length === 0;
   const conforming = available && toolchainValidation.conforming && shapeConforming;
-  const registry = new NodeLanguageTargetRegistry(repositoryRoot);
-  const registration = registry.registration(target);
   const targetRoot = path.relative(repositoryRoot, registry.targetRoot(target));
   return Object.freeze({
     projectionConformanceType: "scenario-kernel-projection-conformance.v1",

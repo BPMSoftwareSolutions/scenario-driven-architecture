@@ -8,7 +8,8 @@
   "toolchainProfileRef": "projection/target-toolchain-profile.json",
   "admittedStructuralSource": {
     "directory": "generated/include/sda",
-    "extensions": [".hpp"]
+    "extensions": [".hpp"],
+    "excludedFiles": ["ui_protocol_v3.generated.hpp"]
   },
   "promotion": {
     "structuralOutputDirectory": "generated/include/sda",

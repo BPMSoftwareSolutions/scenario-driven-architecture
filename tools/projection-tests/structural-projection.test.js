@@ -137,6 +137,32 @@ test("promotion staging preserves project files while replacing only managed sou
   fs.rmSync(temporaryRoot, { recursive: true, force: true });
 });
 
+test("projection staging replaces only manifest-owned files in a shared generated directory", async () => {
+  const { TransactionalProjectionMaterializer } = await dist("adapters", "projection", "transactional-projection-materializer.js");
+  const { sha256 } = await dist("primitives", "sha256.js");
+  const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projection-shared-output-"));
+  const destination = path.join(admitTemporaryTarget(temporaryRoot, "csharp"), "generated");
+  fs.mkdirSync(destination, { recursive: true });
+  fs.writeFileSync(path.join(destination, "Old.cs"), "old kernel projection\n", "utf8");
+  fs.writeFileSync(path.join(destination, "Ui.Generated.cs"), "separately governed projection\n", "utf8");
+  fs.writeFileSync(path.join(destination, ".sda-projection-manifest.json"), `${JSON.stringify({
+    manifestType: "sda-projection-manifest.v1",
+    target: "csharp",
+    outputDirectory: "generated",
+    files: [{ relativePath: "Old.cs", digest: sha256("old kernel projection\n"), sourcePointers: ["fixture#/old"] }]
+  }, null, 2)}\n`, "utf8");
+  const content = "new kernel projection\n";
+  const transaction = new TransactionalProjectionMaterializer(temporaryRoot).stage({
+    planType: "projection-plan.v1", target: "csharp", outputDirectory: "generated",
+    files: [{ relativePath: "New.cs", content, digest: sha256(content), sourcePointers: ["fixture#/new"] }]
+  }, { preserveExistingFiles: true, managedFileExtensions: [".cs"] });
+  assert.equal(fs.existsSync(path.join(transaction.stagingDirectory, "Old.cs")), false);
+  assert.equal(fs.readFileSync(path.join(transaction.stagingDirectory, "Ui.Generated.cs"), "utf8"), "separately governed projection\n");
+  assert.equal(fs.readFileSync(path.join(transaction.stagingDirectory, "New.cs"), "utf8"), content);
+  transaction.rollback();
+  fs.rmSync(temporaryRoot, { recursive: true, force: true });
+});
+
 test("recorded structural observations are contract-valid and all observable targets conform", async () => {
   const { evaluateStructuralProjection } = await dist("interfaces", "projection", "evaluate-observation.js");
   const { projectionTargets } = await dist("projection", "proof", "projection-observation.js");

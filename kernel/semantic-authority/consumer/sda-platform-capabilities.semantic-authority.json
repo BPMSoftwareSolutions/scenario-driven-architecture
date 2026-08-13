@@ -152,6 +152,16 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-binding-transaction-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-tooling-migration-operation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedToolingMigrationOperation",
+      "providesMechanics": ["event-port-invocation", "governed-tooling-migration-operation", "effect-lineage"],
+      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-migration-operation-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-batch-filesystem-shaper-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",

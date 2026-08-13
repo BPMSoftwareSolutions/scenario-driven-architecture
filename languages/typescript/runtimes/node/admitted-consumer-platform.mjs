@@ -289,7 +289,14 @@ bind.cli = async (baseUrl, bindingRef) => {
   const application = loadPlanApplication(baseUrl, bindingRef);
   const encodedInput = process.argv[2] ?? (!process.stdin.isTTY ? fs.readFileSync(0, "utf8").trim() : "");
   if (!encodedInput) throw new Error("Expected canonical JSON input as one argument or on stdin.");
-  process.stdout.write(`${JSON.stringify(await executePlan(application, JSON.parse(encodedInput)))}\n`);
+  let input;
+  try {
+    input = JSON.parse(encodedInput);
+  } catch (error) {
+    if (encodedInput.startsWith("{") || encodedInput.startsWith("[") || encodedInput.startsWith('"')) throw error;
+    input = encodedInput;
+  }
+  process.stdout.write(`${JSON.stringify(await executePlan(application, input))}\n`);
 };
 
 bind.tests = (baseUrl, bindingRef) => {

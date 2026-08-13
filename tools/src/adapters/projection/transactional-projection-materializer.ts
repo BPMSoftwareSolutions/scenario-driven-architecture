@@ -18,6 +18,11 @@ export interface ProjectionStageOptions {
   readonly managedFileExtensions?: readonly string[];
 }
 
+interface ProjectionManifest {
+  readonly manifestType: "sda-projection-manifest.v1";
+  readonly files: readonly { readonly relativePath: string }[];
+}
+
 function assertRelativeFile(relativePath: string): void {
   if (!relativePath || path.isAbsolute(relativePath) || relativePath.split(/[\\/]/).includes("..")) {
     throw new Error(`Projection plan path '${relativePath}' escapes its target directory.`);
@@ -55,12 +60,24 @@ export class TransactionalProjectionMaterializer {
       const seen = new Set<string>();
       if (options.preserveExistingFiles && fs.existsSync(destination)) {
         fs.cpSync(destination, stagingDirectory, { recursive: true, force: true });
-        for (const entry of fs.readdirSync(stagingDirectory, { withFileTypes: true })) {
-          if (entry.isFile() && options.managedFileExtensions?.some((extension) => entry.name.endsWith(extension))) {
-            fs.unlinkSync(path.join(stagingDirectory, entry.name));
+        const priorManifest = path.join(stagingDirectory, ".sda-projection-manifest.json");
+        if (fs.existsSync(priorManifest)) {
+          const manifest = JSON.parse(fs.readFileSync(priorManifest, "utf8")) as ProjectionManifest;
+          if (manifest.manifestType !== "sda-projection-manifest.v1" || !Array.isArray(manifest.files)) {
+            throw new Error(`Existing projection manifest at '${priorManifest}' is invalid.`);
+          }
+          for (const file of manifest.files) {
+            assertRelativeFile(file.relativePath);
+            const managedPath = path.join(stagingDirectory, file.relativePath);
+            if (fs.existsSync(managedPath) && fs.statSync(managedPath).isFile()) fs.unlinkSync(managedPath);
+          }
+        } else {
+          for (const entry of fs.readdirSync(stagingDirectory, { withFileTypes: true })) {
+            if (entry.isFile() && options.managedFileExtensions?.some((extension) => entry.name.endsWith(extension))) {
+              fs.unlinkSync(path.join(stagingDirectory, entry.name));
+            }
           }
         }
-        const priorManifest = path.join(stagingDirectory, ".sda-projection-manifest.json");
         if (fs.existsSync(priorManifest)) fs.unlinkSync(priorManifest);
       }
       for (const file of plan.files) {

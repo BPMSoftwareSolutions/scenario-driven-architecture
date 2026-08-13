@@ -6,7 +6,11 @@
   "bindingRef": "binding/scenario-kernel-java.binding.json",
   "projectionProfileRef": "projection/scenario-kernel-java.projection.json",
   "toolchainProfileRef": "projection/target-toolchain-profile.json",
-  "admittedStructuralSource": { "directory": "src/main/java/scenario/kernel/generated", "extensions": [".java"] },
+  "admittedStructuralSource": {
+    "directory": "src/main/java/scenario/kernel/generated",
+    "extensions": [".java"],
+    "excludedFiles": ["SdaUiProtocolV3.java"]
+  },
   "promotion": {
     "structuralOutputDirectory": "src/main/java/scenario/kernel/generated",
     "preserveExistingStructuralFiles": false,

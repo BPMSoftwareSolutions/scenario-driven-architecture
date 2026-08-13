@@ -1,0 +1,9 @@
+# Deterministic projected sources are byte-addressed and must survive platform checkouts unchanged.
+languages/cpp/generated/include/sda/ui_protocol_v3.generated.hpp text eol=lf
+languages/csharp/src/ScenarioKernel.Contracts/Generated/UiProtocolV3.Generated.cs text eol=lf
+languages/go/generatedui/ui_protocol_v3.generated.go text eol=lf
+languages/java/src/main/java/scenario/kernel/generated/SdaUiProtocolV3.java text eol=lf
+languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/scenario/kernel/generated/UiProtocolV3.generated.kt text eol=lf
+languages/python/src/scenario_kernel/generated/ui_protocol_v3.py text eol=lf
+languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/Generated/UiProtocolV3.generated.swift text eol=lf
+languages/typescript/src/generated/ui-protocol-v3.generated.ts text eol=lf

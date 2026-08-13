@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">..\..\..\..\..\..\artifacts\consumer-projection\csharp-build\decide-tooling-migration</SdaConsumerProjectionBuildRoot>
+    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\..\..\artifacts\consumer-projection\csharp-build\decide-tooling-migration</SdaConsumerProjectionBuildRoot>
   </PropertyGroup>
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerSdk.generated'))">
     <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\sdk\</BaseOutputPath>
@@ -16,5 +16,10 @@
     <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\wpf\</BaseOutputPath>
     <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\obj\wpf\</BaseIntermediateOutputPath>
     <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\obj\wpf\</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerAvalonia.generated'))">
+    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\avalonia\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\obj\avalonia\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\obj\avalonia\</MSBuildProjectExtensionsPath>
   </PropertyGroup>
 </Project>

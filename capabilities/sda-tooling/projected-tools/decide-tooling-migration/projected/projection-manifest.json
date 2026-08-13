@@ -15,6 +15,8 @@
   "admittedPlatformCapabilities": [
     "sda-authority-state-projection.v1",
     "sda-authority-transformation-port.v1",
+    "sda-batch-filesystem-shaper-port.v1",
+    "sda-canonical-capability-feature-resolution-port.v1",
     "sda-csharp-admitted-consumer-platform.v1",
     "sda-csharp-consumer-runtime.v1",
     "sda-csharp-declarative-consumer-mechanics.v1",
@@ -31,6 +33,12 @@
     "sda-external-observation-port.v1",
     "sda-filesystem-artifact-store.v1",
     "sda-fixture-contract-validator.v1",
+    "sda-generic-llm-connector-port.v1",
+    "sda-governed-repository-observation-port.v1",
+    "sda-governed-serial-execution-port.v1",
+    "sda-governed-target-execution-observation-port.v1",
+    "sda-governed-tooling-binding-transaction-port.v1",
+    "sda-governed-tooling-migration-operation-port.v1",
     "sda-json-cli.v1",
     "sda-json-query-cli.v1",
     "sda-node-consumer-runtime.v1",
@@ -59,12 +67,12 @@
     {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "68af5d1d95820992d445f45e8bbed87b999deede82668ee091da85ab1f86bc6e"
+      "sha256": "55d500e9b5e1d7660918b1ecfdf7b8c50ec18b2d65ca48f09a75b58bfad0ad02"
     },
     {
       "path": "application-binding.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "68af5d1d95820992d445f45e8bbed87b999deede82668ee091da85ab1f86bc6e"
+      "sha256": "55d500e9b5e1d7660918b1ecfdf7b8c50ec18b2d65ca48f09a75b58bfad0ad02"
     },
     {
       "path": "application-binding.python.json",
@@ -79,7 +87,7 @@
     {
       "path": "csharp/Directory.Build.props",
       "executableOrigin": "PROJECTED",
-      "sha256": "9bfb8d1052038dc8644f3e58c3d206c5783943444e65aeef2cb016cfc11921cf"
+      "sha256": "4cc04f5bb7bfafafe7cb9fff4242c2eade1cceb69fd3da14102d9d5d54a883bc"
     },
     {
       "path": "csharp/Program.generated.cs",
@@ -89,7 +97,7 @@
     {
       "path": "csharp/ProjectedConsumerCli.generated.csproj",
       "executableOrigin": "PROJECTED",
-      "sha256": "278383a4485b524ecad5fe3089d33739caaa5cf3f008a53a426c019b959425ef"
+      "sha256": "00323e416b20f89995e59a61947f4e85dd0a84817cc3acd5cc6c7f747d2fdc57"
     },
     {
       "path": "csharp/ProjectedConsumerClient.generated.cs",
@@ -99,12 +107,12 @@
     {
       "path": "csharp/ProjectedConsumerSdk.generated.csproj",
       "executableOrigin": "PROJECTED",
-      "sha256": "0b68a3e1db0f5d3017b689f03a48cf5dd928ef20ae75f314c54f0c9431d77381"
+      "sha256": "a1c82de452f7cb06800145f29164cb85a45294b980d3bddb8ae10b787d891ecc"
     },
     {
       "path": "execution-plans/consumer-execution-plan.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "977ebbe74f052316329c2aad73169d6431cc4e87c0bfce507a4ec78f2b83d4ba"
+      "sha256": "edb0e8d213bd7343e89d33a4c3dcf1e85fd10f6e515eee810ca00754acc60320"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -144,22 +152,22 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "3b75a7c35db8f25624bf87601bc35091cbfc3f0ebd327efc7c48bc74aadb5655"
+      "sha256": "694385d1ef156496918563b4a01e693e7119892e221975c13307276c90652848"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "74d6a0d99c7e2692e1f125c5f51969be36c3ef32bae37369394df9bdda0ed89b"
+      "sha256": "691b6a87db86619493004ebb20f4bea1163b5dfc11c5e7c424b5c28bb17098b5"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "74d6a0d99c7e2692e1f125c5f51969be36c3ef32bae37369394df9bdda0ed89b"
+      "sha256": "691b6a87db86619493004ebb20f4bea1163b5dfc11c5e7c424b5c28bb17098b5"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "f93efee1554a3235037870440eea1b1c86eef09de7ca25dc4c19447ec9a42a84"
+      "sha256": "71f1810ba6c9344fc3751a02e1276ea53cf59aca76001db7d9116c54a1dacd83"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",
