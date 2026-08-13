@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\..\..\artifacts\consumer-projection\csharp-build\decide-tooling-migration</SdaConsumerProjectionBuildRoot>
+    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\..\..\artifacts\cb\0e4e874b0d20a8f7</SdaConsumerProjectionBuildRoot>
   </PropertyGroup>
   <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerSdk.generated'))">
     <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\bin\sdk\</BaseOutputPath>

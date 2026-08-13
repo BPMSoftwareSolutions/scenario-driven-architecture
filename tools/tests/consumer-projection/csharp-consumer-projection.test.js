@@ -16,6 +16,8 @@ test("C# projects and executes unchanged generic consumer authority", { timeout:
   const isolatedBuildRoot = path.join(WORKSPACE_ROOT, "csharp-projection-build");
   assert.equal(projection.mechanicResolutions.csharp.disposition, "RESOLVED");
   assert.ok(fs.existsSync(project));
+  const buildProps = fs.readFileSync(path.join(WORKSPACE_ROOT, "projected", "csharp", "Directory.Build.props"), "utf8");
+  assert.match(buildProps, /artifacts\\cb\\[a-f0-9]{16}/u, "default C# build output uses a bounded content-derived cache address");
   const execution = spawnSync("dotnet", [
     "run", "--project", project, "--disable-build-servers",
     `-p:SdaConsumerProjectionBuildRoot=${isolatedBuildRoot}`, "--", "--test"

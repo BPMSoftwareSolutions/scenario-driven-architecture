@@ -4,7 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { projectedCliExitCode } from "./admitted-consumer-platform.mjs";
 import { invokeGovernedToolingMigrationOperation } from "./node-native-mechanic-providers.mjs";
+
+test("projected CLI exit status follows execution and declared interface disposition", () => {
+  assert.equal(projectedCliExitCode({ disposition: "terminated", outcome: { interfaceExitDisposition: "ZERO" } }), 0);
+  assert.equal(projectedCliExitCode({ disposition: "terminated", outcome: { interfaceExitDisposition: "NONZERO" } }), 1);
+  assert.equal(projectedCliExitCode({ disposition: "failed", outcome: null }), 1);
+});
 
 test("governed tooling migration operation invokes the admitted local provider and retains lineage", async (context) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-tooling-migration-port-"));

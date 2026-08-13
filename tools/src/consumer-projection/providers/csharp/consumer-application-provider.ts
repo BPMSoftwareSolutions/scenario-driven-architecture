@@ -489,9 +489,10 @@ export class CsharpConsumerApplicationProvider implements ConsumerApplicationPro
 
   render(input: ConsumerApplicationProviderInput): readonly ConsumerProjectionPlanFile[] {
     const directory = path.join(input.workspaceRoot, "projected", "csharp");
+    const buildCacheKey = sha256(input.capabilityId).slice("sha256:".length, "sha256:".length + 16);
     const buildRoot = path.relative(
       directory,
-      path.join(input.repositoryRoot, "artifacts", "consumer-projection", "csharp-build", input.capabilityId)
+      path.join(input.repositoryRoot, "artifacts", "cb", buildCacheKey)
     ).replaceAll("/", "\\");
     const activeInterfaces = input.interfaceAuthority.interfaces.filter((binding) =>
       !binding.projectionTargets || binding.projectionTargets.includes("csharp"));

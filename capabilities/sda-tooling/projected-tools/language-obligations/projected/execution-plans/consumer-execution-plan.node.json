@@ -5,7 +5,7 @@
   "source": {
     "queryType": "projected-consumer-conformance-query.v1",
     "queryId": "scenario-conformance-closure",
-    "queryDigest": "sha256:d71276140a43671387cc59952fd1762c4fed6fdcfc1a862687d2cb0066b57c96",
+    "queryDigest": "sha256:9f16c809603b6c4538af2604ecb58ea06df2d095f5feb69f3471efe287034002",
     "capabilityAuthorityDigest": "sha256:0c7cdd74d9afd4ca0048252aea5f836935dcc987ead3092b33cdc0b0b4c85b80",
     "mechanicResolutionDigest": "sha256:d4574c4aff6d63c2073f279d73922855881577b830aab65b48b4b7f187737424"
   },

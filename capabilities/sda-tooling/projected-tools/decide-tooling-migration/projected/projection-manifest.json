@@ -87,7 +87,7 @@
     {
       "path": "csharp/Directory.Build.props",
       "executableOrigin": "PROJECTED",
-      "sha256": "4cc04f5bb7bfafafe7cb9fff4242c2eade1cceb69fd3da14102d9d5d54a883bc"
+      "sha256": "b729dea2c3d07c3eef3d097445b087467f06ceb87c63be4d4f172717edf7bb05"
     },
     {
       "path": "csharp/Program.generated.cs",

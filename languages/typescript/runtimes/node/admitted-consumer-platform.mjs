@@ -285,6 +285,11 @@ bind.conformance = (baseUrl, bindingRef) => {
   return (observedExecution) => evaluatePlanConformance(application, observedExecution);
 };
 
+export function projectedCliExitCode(result) {
+  if (result.disposition !== "terminated") return 1;
+  return result.outcome?.interfaceExitDisposition === "NONZERO" ? 1 : 0;
+}
+
 bind.cli = async (baseUrl, bindingRef) => {
   const application = loadPlanApplication(baseUrl, bindingRef);
   const encodedInput = process.argv[2] ?? (!process.stdin.isTTY ? fs.readFileSync(0, "utf8").trim() : "");
@@ -296,7 +301,9 @@ bind.cli = async (baseUrl, bindingRef) => {
     if (encodedInput.startsWith("{") || encodedInput.startsWith("[") || encodedInput.startsWith('"')) throw error;
     input = encodedInput;
   }
-  process.stdout.write(`${JSON.stringify(await executePlan(application, input))}\n`);
+  const result = await executePlan(application, input);
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+  process.exitCode = projectedCliExitCode(result);
 };
 
 bind.tests = (baseUrl, bindingRef) => {
