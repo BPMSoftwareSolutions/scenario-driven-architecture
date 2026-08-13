@@ -194,8 +194,21 @@ test("native binding requirements are capability-owned observations rather than 
 
   assert.deepEqual(evidence.semanticProjection.languages, ["node", "python", "csharp"]);
   assert.equal(evidence.semanticProjection.disposition, "EQUIVALENT");
-  assert.deepEqual(evidence.projectedNativeExecutables, []);
-  assert.equal(evidence.nativeRealizationDisposition, "INCOMPLETE");
+  assert.deepEqual(evidence.projectedNativeExecutables.map((item) => item.targetProfile), ["wpf"]);
+  const wpfProjection = evidence.projectedNativeExecutables[0];
+  const manifestBytes = fs.readFileSync(path.join(capabilityRoot, wpfProjection.projectionManifestRef));
+  const manifest = JSON.parse(manifestBytes.toString("utf8"));
+  assert.equal(`sha256:${crypto.createHash("sha256").update(manifestBytes).digest("hex")}`, wpfProjection.projectionManifestHash);
+  assert.equal(wpfProjection.origin, "PROJECTED_ONLY");
+  assert.equal(wpfProjection.oracleEquivalence, "EQUIVALENT");
+  assert.equal(manifest.targetProfile, "wpf");
+  assert.ok(manifest.files.every((file) => file.executableOrigin === "PROJECTED"));
+  for (const file of manifest.files) {
+    const bytes = fs.readFileSync(path.join(capabilityRoot, "projected", "wpf", file.path));
+    assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"), file.sha256, file.path);
+    if (/\.(?:cs|csproj)$/u.test(file.path)) assert.match(bytes.toString("utf8"), /GENERATED|<Project/u, file.path);
+  }
+  assert.equal(evidence.nativeRealizationDisposition, "WPF_ELEMENT_REALIZATION_EQUIVALENT_OTHER_TARGETS_OPEN");
   assert.equal(evidence.legacyOracleDisposition, "RETAIN_FROZEN");
   assert.equal(evidence.promotionDisposition, "NOT_PROMOTED");
 });
