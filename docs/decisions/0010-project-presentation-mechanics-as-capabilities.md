@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-13
 - Supersedes: ADR-0008 presentation-provider ownership
+- Refined by: ADR-0011 WPF-first semantic closure and migration sequencing
 
 ## Context
 
@@ -45,6 +46,13 @@ are frozen migration oracles. No new successor presentation mechanic may be
 hand-authored there. A provider leaves the language root only after its
 capability-owned projection proves equivalent behavior and native testimony.
 
+ADR-0011 fixes the migration sequence: WPF must prove complete semantic
+replacement before presentation mechanics are projected horizontally to more
+targets. Per-mechanic or structural parity is intermediate evidence, not
+provider replacement. The closing projection must have no active dependency on
+the handwritten WPF provider, and the legacy provider must leave the active
+language tree and build graph after binding cutover.
+
 ## Consequences
 
 - One presentation mechanic can project to multiple languages and frameworks.
@@ -53,7 +61,9 @@ capability-owned projection proves equivalent behavior and native testimony.
   semantic or executable owner.
 - Presentation changes occur in capability authority and reprojection, not by
   editing every language provider.
-- Legacy code remains temporarily for exact comparison and rollback.
+- Legacy code remains temporarily for exact comparison. After WPF cutover,
+  immutable evidence and repository history provide rollback without retaining
+  a second active provider.
 
 ## Conformance implications
 
@@ -66,3 +76,5 @@ capability-owned projection proves equivalent behavior and native testimony.
   before a mechanic can be promoted.
 - Native provider admission remains separate from candidate, source, and
   projection admission.
+- Cross-target presentation expansion is blocked until the ADR-0011 WPF
+  closure gate passes.

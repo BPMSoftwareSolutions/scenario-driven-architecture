@@ -786,6 +786,21 @@ Repairs should be driven only by deterministic findings. Preserve the raw model 
 
 ## Incremental delivery plan
 
+### Ratified sequencing correction — WPF semantic closure before breadth
+
+ADR-0011 refines the research sequence. Phases H and I are not a target-by-target
+implementation queue. WPF is the sole vertical closure pilot: every active
+presentation responsibility must become canonical semantic authority or a
+generic language/native binding, the complete provider must regenerate from
+that data, the real application must cut over, and the handwritten provider
+must leave the active language tree and build graph. React, browser DOM,
+Avalonia, and the other targets remain protocol and oracle evidence until that
+closure receipt exists.
+
+This correction distinguishes generated consumer code from semantic provider
+closure. A generated XAML shell that depends on a handwritten WPF runtime is
+consumer-zero-code, but it is not a fully declarable presentation system.
+
 ### Phase A — Freeze v1/v2 and baseline
 
 Deliverables:
@@ -894,33 +909,45 @@ Deliverables:
 
 Exit criterion: existing demonstrations remain available as compatibility inputs, but all new authoring uses declared-ui-authority.v1 and the new semantic center.
 
-### Phase H — Move the reference embodiments
+### Phase H — Close the WPF reference embodiment semantically
 
-Use TypeScript React and browser DOM first because the repository already has admitted providers and a v2 reference path.
+Use WPF as the single complete replacement pilot. Existing React and browser
+DOM successor embodiments remain useful protocol evidence, but no further
+horizontal mechanic migration precedes WPF closure.
 
 Deliverables:
 
-- generic plan applier shared beneath React and DOM where practical;
-- removal of consumer recipes, invented chrome, target-owned copy, and status algorithms from the provider path;
-- semantic DOM and accessibility testimony;
-- container/adaptation proof; and
-- authority-only mutation and deletion proof across both targets.
+- a complete inventory of active `ScenarioKernel.Wpf` responsibilities and dependencies;
+- closed semantic authority for every presentation responsibility and target-binding choice;
+- canonical filesystem/database round-trip and digest identity;
+- a generic projector that regenerates the complete WPF provider without handwritten presentation source;
+- full fixture, state, command, cancellation, query, adaptation, accessibility, focus, lifecycle, and native UI Automation equivalence;
+- real provider-binding cutover; and
+- removal of `ScenarioKernel.Wpf` from the active language tree and build graph.
 
-Exit criterion: both targets apply the same successor plan without reading rich consumer authority and earn successor-protocol conformance.
+Exit criterion: deleting all projected WPF output and rerunning the admitted
+projector restores a provider that passes the complete native corpus, has no
+dependency on handwritten WPF presentation code, and is selected by the real
+application binding. An admitted closure receipt confirms that the legacy
+provider is no longer active.
 
-### Phase I — Cross-apply to existing native targets
+### Phase I — Cross-apply the closed semantic presentation to other targets
 
-Suggested sequence:
+Precondition: Phase H's WPF closure receipt is admitted. Suggested sequence:
 
-1. C# shared infrastructure, then WPF and Avalonia;
-2. JavaFX;
-3. SwiftUI;
-4. Android Compose;
+1. Avalonia through a new target-binding profile over the closed WPF-proven semantics;
+2. React and browser DOM reprojection through the same authority;
+3. JavaFX;
+4. SwiftUI and Android Compose;
 5. C++ AppKit and WinUI 3.
 
 The order balances reuse with increasingly different native mechanics. Existing v1/v2 admission remains intact while each provider earns successor-protocol admission.
 
-Exit criterion per target: native testimony closes information, event wiring, focus, accessibility, adaptation, and experience parity for the shared corpus.
+Exit criterion per target: an admitted target-binding profile plus the unchanged
+semantic capability authority produces the native presentation, and native
+testimony closes information, event wiring, focus, accessibility, adaptation,
+and experience parity. Missing semantics extend the shared contract; they may
+not be implemented as target-specific handwritten behavior.
 
 After the retained native targets close, extend Phase I to the missing presentation ecosystems.
 

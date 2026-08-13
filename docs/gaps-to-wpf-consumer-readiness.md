@@ -1,10 +1,12 @@
-# WPF consumer readiness: strict zero-code status
+# WPF consumer readiness: consumer zero-code and provider semantic-closure status
 
 ## Outcome
 
-SDA now supports a generated, file/fixture-backed WPF consumer without
+SDA supports a generated, file/fixture-backed WPF consumer without
 consumer-authored C#, XAML, ViewModels, commands, converters, or event handlers.
 Job Market Intelligence is the first downstream workspace using this path.
+This proves consumer-authoring sterility. It does not yet prove complete
+semantic replacement of the handwritten WPF presentation provider.
 
 The supported chain is:
 
@@ -12,7 +14,7 @@ The supported chain is:
 consumer UI authority + interface binding + query catalog
   -> consumer compiler
   -> sterile generated WPF project/XAML/ViewModel seam
-  -> admitted ScenarioKernel.Wpf runtime
+  -> handwritten ScenarioKernel.Wpf runtime (frozen migration oracle)
   -> admitted C# execution and query platform
 ```
 
@@ -30,6 +32,9 @@ in [ui-authority-and-parity.md](ui-authority-and-parity.md).
 | Target-scoped C# `ui` interface bindings | Ready |
 | Admitted generic WPF platform capability | Ready |
 | Projected application, XAML, ViewModel, commands, and bindings | Ready |
+| Complete semantic replacement of `ScenarioKernel.Wpf` | Not ready; ADR-0011 closure gate is active |
+| Projected provider independent of handwritten WPF assemblies | Not ready |
+| Database-round-trippable authority regenerates the full provider | Not yet proven |
 | Fixture loading, execution, cancellation, status, errors, and JSON output | Ready |
 | Inspectable-query command dispatch | Ready |
 | Authority-projected tabular collections | Ready |
@@ -58,9 +63,11 @@ artifacts when the UI binding targets C#:
 - `ProjectedConsumerWpf.generated.csproj`;
 - the copied, digested UI authority used at runtime.
 
-The generated ViewModel is only an authority-path seam. Observable state,
+The generated ViewModel is currently only an authority-path seam. Observable state,
 command dispatch, cancellation, fixture loading, capability execution, query
-execution, and collection adaptation live in `ScenarioKernel.Wpf`.
+execution, and collection adaptation live in `ScenarioKernel.Wpf`. ADR-0011
+requires these mechanics to move into semantic capability authority and generic
+projection before WPF provider replacement can be claimed.
 
 ## Admission and sterility
 
@@ -114,6 +121,12 @@ The WPF ↔ React cross-apply run additionally produced:
 - `CROSS_APPLY_UI_CONFORMANT` and `EXPERIENCE_PARITY: PASS`.
 
 ## Remaining boundary
+
+The primary remaining boundary is provider semantic closure. The active WPF
+application still compiles against handwritten presentation mechanics. The WPF
+pilot must project those mechanics, switch the real binding, pass the complete
+native corpus, and remove `ScenarioKernel.Wpf` from the active language tree and
+build graph before work broadens to other presentation frameworks.
 
 This increment intentionally starts from admitted JSON or canonical fixtures.
 JMI live observation still depends on HTTP observation ports and nested

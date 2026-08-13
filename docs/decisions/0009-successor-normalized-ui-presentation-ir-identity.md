@@ -137,3 +137,10 @@ new providers are `PROVIDER_ADMITTED` with `STRUCTURAL` observation. Existing
 legacy native collectors remain unchanged; successor-specific native
 automation testimony is required before either provider can advance to
 `NATIVE_PROOF_ADMITTED`.
+
+ADR-0011 subsequently refines the delivery sequence. This C# increment remains
+valid protocol and oracle evidence, but it is not complete WPF replacement.
+Further horizontal target work pauses while WPF closes every active
+presentation responsibility, removes dependency on handwritten
+`ScenarioKernel.Wpf`, switches the real binding, and exits the active language
+tree and build graph.

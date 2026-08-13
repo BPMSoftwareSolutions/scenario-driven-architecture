@@ -2,7 +2,7 @@
 
 ## On-demand, database-driven, portable environment projection onto OS substrates, at zero-code
 
-**Status:** Proposed delivery roadmap, version 0.1
+**Status:** Proposed delivery roadmap, version 0.2; Phase 4 sequencing ratified by ADR-0011
 **Date:** 2026-08-12
 **Repository baseline:** `e0ab06f41541f622dcc7c059202f4cd32ec4b01b` (`main`)
 **Audience:** SDA architecture, platform engineering, capability owners, the agentic-harness self-authoring program
@@ -137,42 +137,47 @@ Exit evidence:
 
 Phases 1 through 3 may proceed concurrently; none depends on the other two. Phase 4 depends on Phase 0's ratification and benefits from, without strictly requiring, progress on Phase 3.
 
-### Phase 4 — Reproject one presentation-layer provider (pilot)
+### Phase 4 — Completely replace one presentation-layer provider (WPF pilot)
 
-**Status:** Net new. No existing document scopes this phase.
+**Status:** WPF selected; semantic-closure sequence accepted by ADR-0011.
 
 Deliverables:
 
-- Select one presentation provider. `ScenarioKernel.Wpf` is recommended: it is the most mature implementation and already has a full conformance corpus (`gaps-to-wpf-consumer-readiness.md`) available as the equivalence oracle.
+- Use `ScenarioKernel.Wpf` as the sole closure target before expanding presentation-mechanic projection to another framework. It is the most mature implementation and already has a full conformance corpus (`gaps-to-wpf-consumer-readiness.md`) available as the equivalence oracle.
 - Express its currently hand-authored mechanics — observable state, command dispatch, cancellation, fixture loading, capability execution, query execution, collection adaptation — as capability authority, following the pattern `capabilities/sda-platform/ui-embodiment/` already uses to express consumer UI meaning.
-- Project the replacement through the same conveyor used in Phase 3, retaining the existing hand-authored `ScenarioKernel.Wpf` as the frozen oracle for exact-equivalence comparison.
+- Project the complete replacement through the same conveyor used in Phase 3, retaining the hand-authored `ScenarioKernel.Wpf` temporarily and only as the frozen oracle for exact-equivalence comparison.
+- Prove that all semantic authority and target configuration survive canonical database round trip and can regenerate the native provider from an empty projected-output directory.
+- Switch the real provider binding and remove `ScenarioKernel.Wpf` from the active language tree and build graph after equivalence closes.
 
 ```text
-BEFORE (current, ADR-0008)              AFTER (Phase 4 pilot)
+BEFORE                              AFTER WPF CLOSURE
 
-C# language ecosystem                   C# language ecosystem
-  │                                        │
-  ├── ScenarioKernel                       ├── ScenarioKernel        (kernel: unchanged)
-  │     (kernel — unchanged)               │
-  │                                        ├── capability authority
-  └── ScenarioKernel.Wpf                   │     observable state
-        hand-authored                      │     command dispatch
-        observable state                   │     cancellation
-        command dispatch                   │     fixture loading
-        cancellation                       │     collection adaptation
-        fixture loading                    │
-        collection adaptation              └── PROJECTED_ONLY runtime
-                                                  (frozen ScenarioKernel.Wpf
-                                                   retained as equivalence oracle)
+C# language ecosystem              semantic capability authority
+  ├── ScenarioKernel                         +
+  │     language/kernel only        WPF target-binding profile
+  └── ScenarioKernel.Wpf                      |
+        handwritten mechanics                v
+                                      generic projector
+                                              |
+                                              v
+                                   capability-owned projected/WPF
+                                      disposable native runtime
+
+ScenarioKernel.Wpf is not in the active language tree or build after closure.
+The frozen oracle exists only during comparison; immutable evidence and Git
+history retain the migration record after cutover.
 ```
 
 Exit evidence:
 
 - The reprojected provider passes the full existing Job Market Intelligence conformance corpus — C# fixture proof, WPF build, cross-runtime lineage, inspectable queries, native UI Automation — with zero regression against the frozen oracle.
 - `projection-conformance.json` for the new provider reports `PURE_PROJECTION_CONFORMS`.
-- A recorded decision states whether the pattern generalizes to JavaFX, C++ AppKit, and the still-declared SwiftUI and Android Compose providers, or whether the WPF result surfaces a boundary that keeps some presentation mechanics permanently hand-authored.
+- The projected provider has no runtime, compile, project, or provider-binding dependency on `ScenarioKernel.Wpf`.
+- Canonical semantic authority round-trips through the planned database representation without digest change and regenerates the complete provider after projected output is deleted.
+- The real application resolves the projected provider, `ScenarioKernel.Wpf` is absent from the active build and language tree, and governance rejects its reintroduction.
+- An admitted WPF closure receipt authorizes horizontal projection to JavaFX, C++ AppKit, SwiftUI, Android Compose, and other targets through target-binding profiles over the same semantic authority.
 
-This phase is scoped as a single-target pilot, testing the Phase 0 decision against evidence before any commitment to apply the same treatment across every language ecosystem's presentation layer.
+This phase is a vertical semantic-closure pilot. No additional presentation framework migration may claim progress toward replacement until this phase proves that WPF can be regenerated completely from semantic authority and target-binding data.
 
 ### Phase 5 — Author Intentional Environment authority
 
@@ -299,7 +304,7 @@ realization      extension       migration
 
 | Risk | Control |
 | --- | --- |
-| Phase 4's pilot succeeds on WPF but does not generalize | Treated as a named decision point, not an assumption. Phase 0's ratification is scoped to proposal, not commitment for every ecosystem. |
+| Phase 4's pilot cannot remove handwritten WPF mechanics | Stop horizontal projection, record the missing semantic or projector boundary, and extend shared authority rather than hiding behavior in another target. |
 | Intentional Environment authority grows ad hoc before Phase 5 | ADR-0005 already forbids inventing its behavior inside HTTP adapters, target agents, or realization policy. This roadmap adds no exception. |
 | Database migration (Phase 6) silently changes trust semantics | Exit evidence requires content-addressing and immutability guarantees to remain unchanged; conformance gates must pass identically against old and new adapters. |
 | The three "environment" senses collide once real schemas exist | Phase 5 exit evidence requires a conformance test proving field-level non-collision. |
@@ -319,7 +324,7 @@ This roadmap does not seek to:
 
 ## Decisions to ratify
 
-1. **Presentation-layer providers are a resting point, not a ceiling.** ADR-0008 remains correct for the current increment. This roadmap proposes that a future ADR-0009 record the intent to reproject presentation providers as capability authority once Phase 4's pilot produces evidence, superseding ADR-0008's scope rather than contradicting it silently.
+1. **Presentation-layer providers are projected capability artifacts.** ADR-0010 supersedes ADR-0008 for presentation mechanics. ADR-0011 selects WPF as the complete semantic-closure pilot and blocks horizontal target expansion until its closure receipt exists.
 2. **Phase 5 does not start early.** Intentional Environment authoring waits on the realization delivery plan's own two-target cross-apply exit condition, per ADR-0005. No exception is requested here.
 3. **Phase 6's database is scoped, not general.** The durable store is adopted for environment, registration, plan, realization, and evidence records specifically. Extending it to other subsystems is a separate decision.
 4. **Phase 7 is the acceptance bar for the north-star statement.** No document should claim the portable-environment north star is reached before Phase 7's exit evidence exists.
