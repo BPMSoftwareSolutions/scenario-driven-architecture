@@ -224,6 +224,13 @@
       "description": "Every UI-relevant change declares a governed change class. Paths outside that class's permitted source impact yield CHANGE_AMPLIFICATION_VIOLATION; consumer data-only changes cannot modify the kernel, central UI tooling, or target providers.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K028",
+      "name": "UI presentation IR v2 freeze",
+      "description": "sda-ui-presentation-ir.v2 must match its governed canonical schema digest. Successor semantic-presentation or normalized-mechanic concepts require separately identified contracts; an unapproved v2 mutation yields UI_PRESENTATION_IR_V2_MUTATION.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

@@ -1,0 +1,24 @@
+{
+  "authorityType": "declared-ui-authority.v1",
+  "authorityId": "fixture.unjustified-surface",
+  "authorityDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "promisedExperiences": [],
+  "elements": [
+    {
+      "elementId": "region.invented-shell",
+      "semanticKind": "REGION",
+      "semanticRole": "PERSISTENT",
+      "content": { "literal": "Helpful application shell" },
+      "informationRefs": [],
+      "interactionRefs": [],
+      "feedbackRefs": [],
+      "stateRefs": [],
+      "eventRefs": [],
+      "accessibilityObligations": [],
+      "lineage": []
+    }
+  ],
+  "relationships": [],
+  "adaptationIntents": [],
+  "presentationProfileRefs": []
+}

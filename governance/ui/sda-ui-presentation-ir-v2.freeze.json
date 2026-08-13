@@ -1,0 +1,12 @@
+{
+  "freezeType": "sda-ui-presentation-contract-freeze.v1",
+  "status": "FROZEN",
+  "contractType": "sda-ui-presentation-ir.v2",
+  "schemaRef": "capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v2.schema.json",
+  "schemaId": "https://schemas.scenario-driven.dev/platform/ui-presentation/sda-ui-presentation-ir.v2.schema.json",
+  "canonicalization": "recursive-key-order.v1",
+  "schemaDigest": "sha256:9d4dbc6a5b355754bc96cf27ed9112b31cc93f61d41646f8aeba30ef984618b0",
+  "protocolIdentityRef": "capabilities/sda-platform/ui-presentation-protocol/protocol.identity.json",
+  "decisionRef": "docs/decisions/0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md",
+  "violationCode": "UI_PRESENTATION_IR_V2_MUTATION"
+}

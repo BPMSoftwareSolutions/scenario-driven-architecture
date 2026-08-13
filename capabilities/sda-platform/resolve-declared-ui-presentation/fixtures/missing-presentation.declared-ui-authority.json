@@ -1,0 +1,15 @@
+{
+  "authorityType": "declared-ui-authority.v1",
+  "authorityId": "fixture.missing-presentation",
+  "authorityDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "promisedExperiences": [
+    {
+      "experienceRef": "experience.requires-observable-ui",
+      "presentationRequirement": "OBSERVABLE_OR_OPERABLE"
+    }
+  ],
+  "elements": [],
+  "relationships": [],
+  "adaptationIntents": [],
+  "presentationProfileRefs": []
+}

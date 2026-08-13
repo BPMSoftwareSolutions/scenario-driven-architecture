@@ -1,0 +1,15 @@
+{
+  "authorityType": "declared-ui-authority.v1",
+  "authorityId": "fixture.empty-ui",
+  "authorityDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "promisedExperiences": [
+    {
+      "experienceRef": "experience.no-observable-presentation",
+      "presentationRequirement": "NO_OBSERVABLE_PRESENTATION"
+    }
+  ],
+  "elements": [],
+  "relationships": [],
+  "adaptationIntents": [],
+  "presentationProfileRefs": []
+}
