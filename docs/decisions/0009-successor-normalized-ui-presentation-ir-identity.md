@@ -88,3 +88,12 @@ The v3 contract must:
 Mutation tests must reject target hints, consumer recipes, implicit defaults,
 and unrecognized mechanics. The protocol identity record must digest-bind the
 schema and point to this decision.
+
+## Phase E implementation record
+
+On 2026-08-13, `compile-semantic-presentation.v1` satisfied the production
+compiler condition in decision rule 8. Its digest-bound authority, canonical
+empty and minimal outputs, compilation evidence, and deterministic rejection
+mutations are owned by `compile-semantic-presentation`. This changes the
+successor identity disposition from design-approved to compiler-implemented;
+provider, embodiment, and native-proof admission remain future phases.

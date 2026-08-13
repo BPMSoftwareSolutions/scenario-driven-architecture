@@ -43,11 +43,17 @@ closed-schema rejection, deterministic compilation, common-digest language
 models, registry discovery, and authority-only pressure mutations with a
 byte-identical React provider seam.
 
-## Successor design
+## Successor compiler
 
 ADR-0009 continues the normalized-mechanics responsibility as
 `sda-ui-presentation-ir.v3`. `successor.identity.json` digest-binds the
-design-approved contract and records that its production compiler is not yet
-implemented. The vectors under `fixtures/v3-design/` are non-production Phase D
-design fixtures. They do not claim compiler, provider, native-proof, or protocol
-admission.
+contract and the `compile-semantic-presentation.v1` compiler authority. The
+compiler deterministically preserves semantic relationship, accessibility,
+adaptation, event, and presentation-profile references while lowering only
+authority-approved mechanics. Unsupported or ambiguous intent produces stable
+rejection evidence.
+
+The vectors under `fixtures/v3-compiled/` are canonical compiler outputs with
+verified semantic, compiler-authority, and IR digests. This closes Phase E
+compiler admission; it does not claim provider planning, target embodiment, or
+native proof.

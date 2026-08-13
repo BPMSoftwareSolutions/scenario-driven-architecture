@@ -8,35 +8,39 @@ const test = require("node:test");
 const REPOSITORY_ROOT = path.resolve(__dirname, "../../..");
 const PACKAGE_ROOT = path.join(REPOSITORY_ROOT, "capabilities", "sda-platform", "ui-presentation-protocol");
 const CONTRACTS_ROOT = path.join(PACKAGE_ROOT, "contracts");
-const FIXTURES_ROOT = path.join(PACKAGE_ROOT, "fixtures", "v3-design");
+const FIXTURES_ROOT = path.join(PACKAGE_ROOT, "fixtures", "v3-compiled");
 
 function read(relativePath) {
   return JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, relativePath), "utf8"));
 }
 
-test("ADR-0009 digest-binds the design-approved v3 successor identity", async () => {
+test("ADR-0009 digest-binds the compiler-implemented v3 successor identity", async () => {
   const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
   const identity = read("capabilities/sda-platform/ui-presentation-protocol/successor.identity.json");
   const schema = read("capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v3.schema.json");
   assert.equal(identity.protocolType, "sda-ui-presentation-ir.v3");
-  assert.equal(identity.status, "DESIGN_APPROVED");
+  assert.equal(identity.status, "COMPILER_IMPLEMENTED");
   assert.equal(identity.sourceContractType, "sda-ui-semantic-presentation.v1");
   assert.equal(identity.predecessorProtocolType, "sda-ui-presentation-ir.v2");
   assert.equal(identity.compatibilityDisposition, "DIRECTIONAL_COMPILER_ONLY");
-  assert.equal(identity.productionCompilerDisposition, "NOT_IMPLEMENTED");
+  assert.equal(identity.productionCompilerDisposition, "DETERMINISTIC_REFERENCE_IMPLEMENTED");
+  const compilerAuthority = read(identity.compilerAuthorityRef);
+  assert.equal(identity.compilerAuthorityDigest, compilerAuthority.authorityDigest);
   assert.equal(canonicalDigest(schema), identity.schemaDigest);
   const decision = fs.readFileSync(path.join(REPOSITORY_ROOT, identity.decisionRef), "utf8");
   assert.match(decision, /\*\*Status:\*\* Accepted/u);
   assert.match(decision, /successor is `sda-ui-presentation-ir\.v3`/u);
 });
 
-test("v3 admits empty and minimal normalized-mechanic design vectors", async () => {
+test("v3 admits canonical compiler-produced normalized-mechanic fixtures", async () => {
   const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
   const admission = new AjvSchemaAdmission(CONTRACTS_ROOT);
   assert.deepEqual(admission.unresolvedSchemaFiles(), []);
   for (const file of fs.readdirSync(FIXTURES_ROOT).filter((name) => name.endsWith(".json")).sort()) {
     const fixture = JSON.parse(fs.readFileSync(path.join(FIXTURES_ROOT, file), "utf8"));
     assert.equal(admission.validate(fixture, "sda-ui-presentation-ir.v3.schema.json").valid, true, file);
+    const { presentationIrV3Digest } = await import("../../../artifacts/tools/dist/ui-presentation/application/semantic-presentation-compiler.js");
+    assert.equal(presentationIrV3Digest(fixture), fixture.canonicalDigest, file);
   }
   const empty = JSON.parse(fs.readFileSync(path.join(FIXTURES_ROOT, "empty.sda-ui-presentation-ir.v3.json"), "utf8"));
   assert.deepEqual(empty.rootNodeIds, []);
@@ -71,7 +75,7 @@ test("v3 rejects target hints, consumer recipes, implicit defaults, and unknown 
   }
 });
 
-test("frozen v2 and design-approved v3 are not implicitly substitutable", async () => {
+test("frozen v2 and compiler-implemented v3 are not implicitly substitutable", async () => {
   const { AjvSchemaAdmission } = require("../../../artifacts/tools/dist/adapters/contracts/ajv-schema-admission.cjs");
   const admission = new AjvSchemaAdmission(CONTRACTS_ROOT);
   const v3 = JSON.parse(fs.readFileSync(path.join(FIXTURES_ROOT, "minimal.sda-ui-presentation-ir.v3.json"), "utf8"));

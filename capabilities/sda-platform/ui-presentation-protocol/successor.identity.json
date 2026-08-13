@@ -1,13 +1,15 @@
 {
   "identityType": "sda-ui-presentation-successor-identity.v1",
   "protocolType": "sda-ui-presentation-ir.v3",
-  "status": "DESIGN_APPROVED",
+  "status": "COMPILER_IMPLEMENTED",
   "schemaRef": "capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v3.schema.json",
-  "schemaDigest": "sha256:6f380eeb4ee87f1844e5c151f49bf47e8228d08ad035ed56e0ac31dae192214a",
+  "schemaDigest": "sha256:2f7cf27b7b693c5f8c614c201004c78609486d306591b6d73a4e0c942546653d",
   "sourceContractType": "sda-ui-semantic-presentation.v1",
   "predecessorProtocolType": "sda-ui-presentation-ir.v2",
   "compatibilityDisposition": "DIRECTIONAL_COMPILER_ONLY",
-  "productionCompilerDisposition": "NOT_IMPLEMENTED",
+  "productionCompilerDisposition": "DETERMINISTIC_REFERENCE_IMPLEMENTED",
+  "compilerAuthorityRef": "capabilities/sda-platform/compile-semantic-presentation/compile-semantic-presentation.authority.json",
+  "compilerAuthorityDigest": "sha256:f3b82ee8d5136d70006f68c4b619828995b9fcb915a02995fd0d869d66a22333",
   "canonicalization": "recursive-key-order.v1",
   "decisionRef": "docs/decisions/0009-successor-normalized-ui-presentation-ir-identity.md",
   "owner": "sda-platform/ui-presentation-protocol"

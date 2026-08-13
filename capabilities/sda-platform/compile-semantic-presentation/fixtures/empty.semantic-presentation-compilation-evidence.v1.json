@@ -1,0 +1,9 @@
+{
+  "evidenceType": "semantic-presentation-compilation-evidence.v1",
+  "semanticPresentationDigest": "sha256:72cb72eb44e571b4382f9b7224159f914696000160918d43607c12cf458103e1",
+  "compilerAuthorityId": "compile-semantic-presentation.v1",
+  "compilerAuthorityDigest": "sha256:f3b82ee8d5136d70006f68c4b619828995b9fcb915a02995fd0d869d66a22333",
+  "presentationIrDigest": "sha256:4ce521a37c30aa4d09ac52c3adbd9df8b737b66f25c93ae922044c6939a5d980",
+  "findings": [],
+  "disposition": "COMPILED"
+}
