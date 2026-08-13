@@ -66,6 +66,47 @@ export function semanticPresentationDigest(value: object): Digest {
   return `sha256:${createHash("sha256").update(JSON.stringify(canonicalize(digestable))).digest("hex")}`;
 }
 
+export function declaredUiAuthorityDigest(value: DeclaredUiAuthority): Digest {
+  const digestable = { ...(value as unknown as Record<string, unknown>) };
+  delete digestable["authorityDigest"];
+  return `sha256:${createHash("sha256").update(JSON.stringify(canonicalize(digestable))).digest("hex")}`;
+}
+
+type AdmissionFindingCode = "DECLARED_UI_AUTHORITY_DIGEST_MISMATCH" | "DUPLICATE_SEMANTIC_ELEMENT" |
+  "DUPLICATE_SEMANTIC_RELATIONSHIP" | "DUPLICATE_ADAPTATION_INTENT" | "DUPLICATE_PROMISED_EXPERIENCE";
+
+function duplicateFindings(values: readonly string[], code: AdmissionFindingCode) {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) duplicates.add(value);
+    seen.add(value);
+  }
+  return [...duplicates].sort().map((subjectRef) => ({ code, subjectRef }));
+}
+
+export function admitDeclaredUiAuthority(authority: DeclaredUiAuthority) {
+  const observedAuthorityDigest = declaredUiAuthorityDigest(authority);
+  const findings = [
+    ...(authority.authorityDigest === observedAuthorityDigest ? [] : [{
+      code: "DECLARED_UI_AUTHORITY_DIGEST_MISMATCH" as const,
+      subjectRef: authority.authorityId
+    }]),
+    ...duplicateFindings(authority.elements.map((item) => item.elementId), "DUPLICATE_SEMANTIC_ELEMENT"),
+    ...duplicateFindings(authority.relationships.map((item) => item.relationshipId), "DUPLICATE_SEMANTIC_RELATIONSHIP"),
+    ...duplicateFindings(authority.adaptationIntents.map((item) => item.adaptationId), "DUPLICATE_ADAPTATION_INTENT"),
+    ...duplicateFindings(authority.promisedExperiences.map((item) => item.experienceRef), "DUPLICATE_PROMISED_EXPERIENCE")
+  ].sort((left, right) => `${left.code}:${left.subjectRef}`.localeCompare(`${right.code}:${right.subjectRef}`));
+  return Object.freeze({
+    evidenceType: "declared-ui-source-admission-evidence.v1" as const,
+    authorityId: authority.authorityId,
+    declaredAuthorityDigest: authority.authorityDigest,
+    observedAuthorityDigest,
+    findings,
+    disposition: findings.length === 0 ? "ADMITTED" as const : "REJECTED" as const
+  });
+}
+
 function sortStrings(values: readonly string[]): string[] {
   return [...values].sort((left, right) => left.localeCompare(right));
 }
@@ -181,4 +222,83 @@ export function resolveDeclaredUiPresentation(authority: DeclaredUiAuthority) {
   });
 
   return Object.freeze({ presentation, lineageEvidence, closureEvidence });
+}
+
+type ResolutionFinding = Readonly<{ code: string; subjectRef: string }>;
+type StageDisposition = "PASS" | "FAIL" | "NOT_REACHED";
+
+const STAGE_IDS = [
+  "admit-declared-ui",
+  "resolve-ui-presentation-lineage",
+  "reject-unjustified-presentation",
+  "resolve-semantic-presentation-composition",
+  "resolve-semantic-interaction-presentation",
+  "resolve-adaptive-presentation",
+  "resolve-declared-presentation-profile",
+  "produce-canonical-semantic-presentation"
+] as const;
+
+function stages(dispositions: readonly StageDisposition[]) {
+  return STAGE_IDS.map((stageId, index) => ({ stageId, disposition: dispositions[index] ?? "NOT_REACHED" }));
+}
+
+export function executeDeclaredUiPresentationResolution(authority: DeclaredUiAuthority) {
+  const admissionEvidence = admitDeclaredUiAuthority(authority);
+  if (admissionEvidence.disposition === "REJECTED") {
+    const resolutionEvidence = Object.freeze({
+      evidenceType: "semantic-presentation-resolution-evidence.v1" as const,
+      sourceAuthorityDigest: authority.authorityDigest,
+      presentationDigest: null,
+      stages: stages(["FAIL", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED", "NOT_REACHED"]),
+      findings: admissionEvidence.findings,
+      disposition: "REJECTED" as const
+    });
+    return Object.freeze({ admissionEvidence, resolutionEvidence });
+  }
+
+  const resolved = resolveDeclaredUiPresentation(authority);
+  const lineageFindings = resolved.lineageEvidence.findings;
+  const compositionFindings = lineageFindings.filter((finding) => finding.code === "UNKNOWN_RELATIONSHIP_ENDPOINT");
+  const justificationFindings = lineageFindings.filter((finding) => finding.code !== "UNKNOWN_RELATIONSHIP_ENDPOINT");
+  const interactionFindings: ResolutionFinding[] = resolved.presentation.elements
+    .filter((element) => {
+      if (!(["ACTION", "INPUT", "NAVIGATION"] as const).includes(element.semanticKind as "ACTION" | "INPUT" | "NAVIGATION")) return false;
+      if (element.interactionRefs.length === 0) return true;
+      return element.semanticKind === "INPUT"
+        ? element.eventRefs.length === 0 && element.stateRefs.length === 0
+        : element.eventRefs.length === 0;
+    })
+    .map((element) => ({ code: "MISSING_INTERACTION_PRESENTATION", subjectRef: element.elementId }));
+  const promiseRefs = new Set(authority.promisedExperiences.map((item) => item.experienceRef));
+  const adaptationFindings: ResolutionFinding[] = authority.adaptationIntents
+    .filter((intent) => intent.invariantRefs.some((invariantRef) => !promiseRefs.has(invariantRef)))
+    .map((intent) => ({ code: "UNKNOWN_ADAPTATION_INVARIANT", subjectRef: intent.adaptationId }));
+  const closureFindings = resolved.closureEvidence.findings;
+  const findings = [...justificationFindings, ...compositionFindings, ...interactionFindings, ...adaptationFindings, ...closureFindings]
+    .sort((left, right) => `${left.code}:${left.subjectRef}`.localeCompare(`${right.code}:${right.subjectRef}`));
+  const lineagePass = justificationFindings.length === 0;
+  const compositionPass = compositionFindings.length === 0;
+  const interactionPass = interactionFindings.length === 0;
+  const adaptationPass = adaptationFindings.length === 0;
+  const canonicalPass = findings.length === 0;
+  const resolutionEvidence = Object.freeze({
+    evidenceType: "semantic-presentation-resolution-evidence.v1" as const,
+    sourceAuthorityDigest: authority.authorityDigest,
+    presentationDigest: canonicalPass ? resolved.presentation.canonicalDigest : null,
+    stages: stages([
+      "PASS",
+      lineagePass ? "PASS" : "FAIL",
+      lineagePass ? "PASS" : "FAIL",
+      compositionPass ? "PASS" : "FAIL",
+      interactionPass ? "PASS" : "FAIL",
+      adaptationPass ? "PASS" : "FAIL",
+      "PASS",
+      canonicalPass ? "PASS" : "FAIL"
+    ]),
+    findings,
+    disposition: canonicalPass ? "RESOLVED" as const : "REJECTED" as const
+  });
+  return canonicalPass
+    ? Object.freeze({ admissionEvidence, presentation: resolved.presentation, lineageEvidence: resolved.lineageEvidence, closureEvidence: resolved.closureEvidence, resolutionEvidence })
+    : Object.freeze({ admissionEvidence, lineageEvidence: resolved.lineageEvidence, closureEvidence: resolved.closureEvidence, resolutionEvidence });
 }

@@ -21,11 +21,29 @@
     "promisedExperienceRefs": { "$ref": "declared-ui-authority.v1.schema.json#/$defs/refList" },
     "elements": {
       "type": "array",
-      "items": { "$ref": "declared-ui-authority.v1.schema.json#/$defs/element" }
+      "items": {
+        "allOf": [
+          { "$ref": "declared-ui-authority.v1.schema.json#/$defs/element" },
+          {
+            "properties": {
+              "lineage": { "minItems": 1 }
+            }
+          }
+        ]
+      }
     },
     "relationships": {
       "type": "array",
-      "items": { "$ref": "declared-ui-authority.v1.schema.json#/$defs/relationship" }
+      "items": {
+        "allOf": [
+          { "$ref": "declared-ui-authority.v1.schema.json#/$defs/relationship" },
+          {
+            "properties": {
+              "lineage": { "minItems": 1 }
+            }
+          }
+        ]
+      }
     },
     "adaptationIntents": {
       "type": "array",

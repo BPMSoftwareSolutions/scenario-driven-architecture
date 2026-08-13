@@ -15,9 +15,11 @@ An explicit no-presentation promise can close as `VALID_EMPTY_PRESENTATION`.
 - `capability.feature`: canonical root scenario;
 - `resolve-declared-ui-presentation.authority.json`: deterministic event authority;
 - `contracts/declared-ui-authority.v1.schema.json`: admitted source manifest;
+- `contracts/declared-ui-source-admission-evidence.v1.schema.json`: identity, digest, and uniqueness admission;
 - `contracts/sda-ui-semantic-presentation.v1.schema.json`: canonical semantic outcome;
 - `contracts/semantic-presentation-lineage-evidence.v1.schema.json`: no-unjustified-surface evidence;
 - `contracts/presentation-closure-evidence.v1.schema.json`: promised-experience and zero-opinion evidence; and
+- `contracts/semantic-presentation-resolution-evidence.v1.schema.json`: ordered child-stage closure evidence; and
 - `fixtures/`: empty, minimal, deletion, missing-presentation, and unjustified-surface acceptance vectors.
 
 The reference pure resolver lives at

@@ -709,6 +709,14 @@ canonical .feature
 
 The model may propose complete declarative scaffolds. It may not claim source admission, semantic closure, provider support, native proof, parity, acceptance, or promotion. Those remain deterministic outcomes.
 
+The operational entry point must be a package-owned CLI rather than an undocumented direct invocation of a generated file. From the SDA repository, the command is:
+
+~~~sh
+npm --prefix ../agentic-harness run --silent capability:author -- ../scenario-driven-architecture/capabilities/sda-platform/resolve-declared-ui-presentation/capability.feature
+~~~
+
+The harness package owns argument parsing and root-identity extraction, then delegates to the projected author-tooling-capability-candidate capability. The CLI must not duplicate authoring, admission, projection, or promotion policy.
+
 ### Consumer-presentation authoring profile
 
 Add a bounded profile derived from the harness's existing fixed artifact-slot approach. Its required outputs should be fixed by profile authority, not chosen by the model:

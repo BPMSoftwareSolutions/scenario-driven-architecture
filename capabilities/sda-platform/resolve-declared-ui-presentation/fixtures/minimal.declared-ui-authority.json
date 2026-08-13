@@ -1,7 +1,7 @@
 {
   "authorityType": "declared-ui-authority.v1",
   "authorityId": "fixture.minimal-ui",
-  "authorityDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "authorityDigest": "sha256:c680b39c2ca2197b053b1a0c20adf6228c739ae50e0883decdffe1c73298341a",
   "promisedExperiences": [
     {
       "experienceRef": "experience.observable-result",

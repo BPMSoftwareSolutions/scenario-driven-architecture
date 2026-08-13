@@ -1,7 +1,7 @@
 {
   "authorityType": "declared-ui-authority.v1",
   "authorityId": "fixture.deletion-ui",
-  "authorityDigest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+  "authorityDigest": "sha256:f423fcbb9799c172ae808b2f32a298b92be04e3181652e8b57a9f5b1a742d78e",
   "promisedExperiences": [
     {
       "experienceRef": "experience.observable-result",

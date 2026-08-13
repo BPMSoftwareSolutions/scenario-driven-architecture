@@ -1,7 +1,7 @@
 {
   "authorityType": "declared-ui-authority.v1",
   "authorityId": "fixture.missing-presentation",
-  "authorityDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "authorityDigest": "sha256:a96aa43629fa80b1b57822fa9e7d59c8f00dd38634a8eff1097cbe12f63e518b",
   "promisedExperiences": [
     {
       "experienceRef": "experience.requires-observable-ui",
