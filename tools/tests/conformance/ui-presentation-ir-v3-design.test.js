@@ -14,18 +14,22 @@ function read(relativePath) {
   return JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, relativePath), "utf8"));
 }
 
-test("ADR-0009 digest-binds the compiler-implemented v3 successor identity", async () => {
+test("ADR-0009 digest-binds the compiler and embodiment-planning v3 successor identity", async () => {
   const { canonicalDigest } = await import("../../../artifacts/tools/dist/ui-parity/proof/canonical-ui-authority.js");
   const identity = read("capabilities/sda-platform/ui-presentation-protocol/successor.identity.json");
   const schema = read("capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v3.schema.json");
   assert.equal(identity.protocolType, "sda-ui-presentation-ir.v3");
-  assert.equal(identity.status, "COMPILER_IMPLEMENTED");
+  assert.equal(identity.status, "EMBODIMENT_PLANNING_IMPLEMENTED");
   assert.equal(identity.sourceContractType, "sda-ui-semantic-presentation.v1");
   assert.equal(identity.predecessorProtocolType, "sda-ui-presentation-ir.v2");
   assert.equal(identity.compatibilityDisposition, "DIRECTIONAL_COMPILER_ONLY");
   assert.equal(identity.productionCompilerDisposition, "DETERMINISTIC_REFERENCE_IMPLEMENTED");
   const compilerAuthority = read(identity.compilerAuthorityRef);
   assert.equal(identity.compilerAuthorityDigest, compilerAuthority.authorityDigest);
+  const providerRegistry = read(identity.providerRegistryRef);
+  assert.equal(providerRegistry.protocolSchemaDigest, identity.schemaDigest);
+  const bindingModel = read(identity.protocolBindingModelRef);
+  assert.equal(bindingModel.protocolSchemaDigest, identity.schemaDigest);
   assert.equal(canonicalDigest(schema), identity.schemaDigest);
   const decision = fs.readFileSync(path.join(REPOSITORY_ROOT, identity.decisionRef), "utf8");
   assert.match(decision, /\*\*Status:\*\* Accepted/u);

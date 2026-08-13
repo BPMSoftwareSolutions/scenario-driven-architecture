@@ -217,6 +217,11 @@ export function compileSemanticPresentation(
       })),
       invariantRefs: [...adaptation.invariantRefs].sort()
     }));
+  const accessibilityObligations = orderedElementIds.flatMap((semanticElementRef) =>
+    [...(byElementId.get(semanticElementRef)?.accessibilityObligations ?? [])]
+      .sort((left, right) => `${left.kind}:${left.obligationRef}`.localeCompare(`${right.kind}:${right.obligationRef}`))
+      .map((obligation) => ({ ...obligation, semanticElementRef })))
+    .sort((left, right) => left.obligationRef.localeCompare(right.obligationRef));
   const withoutDigest = {
     presentationIrType: "sda-ui-presentation-ir.v3" as const,
     protocolIdentity: {
@@ -230,6 +235,7 @@ export function compileSemanticPresentation(
     nodes,
     eventBindings,
     adaptationRules,
+    accessibilityObligations,
     tokenReferences: []
   };
   const ir = Object.freeze({ ...withoutDigest, canonicalDigest: presentationIrV3Digest(withoutDigest) });

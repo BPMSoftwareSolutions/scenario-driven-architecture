@@ -4,7 +4,7 @@
   "title": "Normalized UI presentation IR v3",
   "type": "object",
   "additionalProperties": false,
-  "required": ["presentationIrType", "protocolIdentity", "presentationProfileRefs", "rootNodeIds", "nodes", "eventBindings", "adaptationRules", "tokenReferences", "canonicalDigest"],
+  "required": ["presentationIrType", "protocolIdentity", "presentationProfileRefs", "rootNodeIds", "nodes", "eventBindings", "adaptationRules", "accessibilityObligations", "tokenReferences", "canonicalDigest"],
   "properties": {
     "presentationIrType": { "const": "sda-ui-presentation-ir.v3" },
     "protocolIdentity": {
@@ -31,6 +31,10 @@
     "adaptationRules": {
       "type": "array",
       "items": { "$ref": "#/$defs/adaptationRule" }
+    },
+    "accessibilityObligations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/accessibilityObligation" }
     },
     "tokenReferences": {
       "type": "array",
@@ -197,6 +201,16 @@
         "contextRef": { "$ref": "#/$defs/id" },
         "operations": { "type": "array", "items": { "$ref": "#/$defs/adaptationOperation" } },
         "invariantRefs": { "$ref": "#/$defs/idList" }
+      }
+    },
+    "accessibilityObligation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["obligationRef", "semanticElementRef", "kind"],
+      "properties": {
+        "obligationRef": { "$ref": "#/$defs/id" },
+        "semanticElementRef": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["NAME", "DESCRIPTION", "FOCUS_ORDER", "LIVE_FEEDBACK", "OPERABLE_ACTION", "RELATIONSHIP"] }
       }
     },
     "tokenReference": {

@@ -1,0 +1,26 @@
+{
+  "planType": "ui-embodiment-plan.v1",
+  "sourcePresentationIrDigest": "sha256:252aeaae2d7879dd54bed41266340c026f266c73ca59b45a4453594e4e587205",
+  "semanticPresentationDigest": "sha256:dbc0c271502daf1d8284ea42b7fd9e9259f65024bbac2ef638a1976c3b19adc0",
+  "compilerAuthorityDigest": "sha256:f3b82ee8d5136d70006f68c4b619828995b9fcb915a02995fd0d869d66a22333",
+  "capabilityVectorDigest": "sha256:96ccfedae2000305091b1c37130816cb917c1a1d4b03d9b5b3d50cb5b2113489",
+  "targetProfileDigest": "sha256:689933510518e49c02a517250a1e2751afbcabad2bfddf3662491ddbcea34d6f",
+  "providerCatalogDigest": "sha256:a888f3a1c65a9d9c23c8ae50f04eb907bcde94bfa7fbfaa7b36366b648520de9",
+  "providerId": "sda-headless-v3-proof-provider.v1",
+  "providerVersion": "1.0.0",
+  "providerDigest": "sha256:50a8920c65c79493cf696bfd7589bd85dba4313e59b183d815f3afd405d5eefa",
+  "bindings": [
+    { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "proof.accessibility.live-feedback.v1", "sourceRefs": ["accessibility.status-live"] },
+    { "capabilityId": "accessibility.name.v1", "mechanicId": "proof.accessibility.name.v1", "sourceRefs": ["accessibility.result-name"] },
+    { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "proof.accessibility.operable-action.v1", "sourceRefs": ["accessibility.resolve-operable"] },
+    { "capabilityId": "adaptation.grouping.v1", "mechanicId": "proof.adaptation.grouping.v1", "sourceRefs": ["rule.adaptation.compact-wide"] },
+    { "capabilityId": "adaptation.order.v1", "mechanicId": "proof.adaptation.order.v1", "sourceRefs": ["rule.adaptation.compact-wide"] },
+    { "capabilityId": "composition.flow.v1", "mechanicId": "proof.composition.flow.v1", "sourceRefs": ["node.root"] },
+    { "capabilityId": "content.semantic-element.v1", "mechanicId": "proof.content.semantic-element.v1", "sourceRefs": ["action.resolve", "feedback.resolution-status", "information.result"] },
+    { "capabilityId": "interaction.activate.v1", "mechanicId": "proof.interaction.activate.v1", "sourceRefs": ["binding.action.resolve.0"] }
+  ],
+  "adaptationObligationRefs": ["rule.adaptation.compact-wide"],
+  "accessibilityObligationRefs": ["accessibility.resolve-operable", "accessibility.result-name", "accessibility.status-live"],
+  "observationRequirements": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+  "canonicalDigest": "sha256:adebac7a6ba2c5abe1ca677785042f6764d32a55b3979f3154b58d65555c49f1"
+}

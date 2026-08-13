@@ -55,5 +55,9 @@ rejection evidence.
 
 The vectors under `fixtures/v3-compiled/` are canonical compiler outputs with
 verified semantic, compiler-authority, and IR digests. This closes Phase E
-compiler admission; it does not claim provider planning, target embodiment, or
-native proof.
+compiler admission.
+
+Phase F adds exact `ui-capability-vector.v1` derivation, digest-bound provider
+registry v2 resolution, immutable `ui-embodiment-plan.v1`, and generated
+protocol sources for all eight language roots. Its checked-in provider is
+explicitly `PLANNING_ONLY`; target embodiment and native proof remain unclaimed.

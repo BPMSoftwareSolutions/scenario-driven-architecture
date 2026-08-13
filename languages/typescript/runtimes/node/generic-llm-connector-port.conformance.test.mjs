@@ -71,6 +71,32 @@ test("generic LLM port returns a closed attributed evidence carrier", async () =
   });
 });
 
+test("generic LLM port can retain its attributed evidence inside the parent carrier", async () => {
+  const parent = { ...carrier, canonicalFeature: { sourceRef: "features/proof.feature" } };
+  const result = await invokeGenericLlmConnector({ ...configuration, resultPath: "modelEvidence" }, parent, {
+    rootExecutionId: "proof.execution"
+  }, bindingUrl, async () => ({
+    requestId: "proof-request",
+    disposition: "MODEL_RESPONSE_OBTAINED",
+    resolvedAuthority: { providerKind: "gemini", resolvedModel: "gemini-test" },
+    proof: {
+      attemptCount: 1,
+      startedAt: "2026-08-13T00:00:00.000Z",
+      completedAt: "2026-08-13T00:00:01.000Z",
+      durationMilliseconds: 1000,
+      requestHash: `sha256:${"a".repeat(64)}`,
+      responseHash: `sha256:${"b".repeat(64)}`
+    },
+    result: { candidateType: "declarative-capability-ontology-candidate.v1" },
+    invocationId: "invocation-proof"
+  }));
+  assert.deepEqual(result.canonicalFeature, parent.canonicalFeature);
+  assert.equal(result.modelEvidence.resolvedProvider, "gemini");
+  assert.equal(result.modelEvidence.resolvedModel, "gemini-test");
+  assert.equal(result.modelEvidence.attemptCount, 1);
+  assert.deepEqual(parent.modelEvidence, undefined);
+});
+
 test("generic LLM port preserves an exact pre-invocation failure without inventing evidence", async () => {
   const result = await invokeGenericLlmConnector(configuration, carrier, {
     rootExecutionId: "root-execution"

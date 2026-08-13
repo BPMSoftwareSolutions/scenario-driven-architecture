@@ -271,7 +271,7 @@ export async function invokeGenericLlmConnector(configuration, input, context, b
   const providerAuthorityUrl = new URL(configuration.connectorAuthorityRef, bindingUrl);
   if (providerAuthorityUrl.protocol !== "file:") throw new Error("GENERIC_LLM_CONNECTOR_AUTHORITY_MUST_BE_LOCAL");
   const response = await obtainResponse(request, providerAuthorityUrl, context);
-  return {
+  const evidence = {
     carrierType: "governed-model-response-evidence.v1",
     requestId: response.requestId,
     disposition: response.disposition,
@@ -293,6 +293,13 @@ export async function invokeGenericLlmConnector(configuration, input, context, b
       ...(typeof response.invocationId === "string" ? [response.invocationId] : [])
     ]
   };
+  if (configuration.resultPath !== undefined) {
+    if (typeof configuration.resultPath !== "string" || configuration.resultPath.length === 0) {
+      throw new Error("GENERIC_LLM_CONNECTOR_RESULT_PATH_INVALID");
+    }
+    return bindValueAt(input, configuration.resultPath, evidence);
+  }
+  return evidence;
 }
 
 function bindValueAt(source, dottedPath, value) {

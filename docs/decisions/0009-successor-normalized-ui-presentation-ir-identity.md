@@ -97,3 +97,11 @@ empty and minimal outputs, compilation evidence, and deterministic rejection
 mutations are owned by `compile-semantic-presentation`. This changes the
 successor identity disposition from design-approved to compiler-implemented;
 provider, embodiment, and native-proof admission remain future phases.
+
+## Phase F implementation record
+
+On 2026-08-13, the successor gained exact capability derivation, digest-bound
+provider-registry v2 resolution, immutable embodiment planning, and one-model
+source generation for all eight language roots. The reference catalog contains
+only a `PLANNING_ONLY` headless provider, so this record closes pure planning
+without claiming materialization, structural observation, or native proof.

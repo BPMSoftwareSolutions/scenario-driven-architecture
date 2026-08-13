@@ -11,6 +11,7 @@
   "nodes": [],
   "eventBindings": [],
   "adaptationRules": [],
+  "accessibilityObligations": [],
   "tokenReferences": [],
-  "canonicalDigest": "sha256:4ce521a37c30aa4d09ac52c3adbd9df8b737b66f25c93ae922044c6939a5d980"
+  "canonicalDigest": "sha256:d7730b82074183c4029786a77f767f81300b2d5b6cca84ce31d90d3006bb0ff8"
 }

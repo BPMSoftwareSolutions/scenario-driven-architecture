@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/platform/ui-embodiment/ui-embodiment-plan.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planType", "sourcePresentationIrDigest", "semanticPresentationDigest", "compilerAuthorityDigest", "capabilityVectorDigest", "targetProfileDigest", "providerCatalogDigest", "providerId", "providerVersion", "providerDigest", "bindings", "adaptationObligationRefs", "accessibilityObligationRefs", "observationRequirements", "canonicalDigest"],
+  "properties": {
+    "planType": { "const": "ui-embodiment-plan.v1" },
+    "sourcePresentationIrDigest": { "$ref": "#/$defs/digest" },
+    "semanticPresentationDigest": { "$ref": "#/$defs/digest" },
+    "compilerAuthorityDigest": { "$ref": "#/$defs/digest" },
+    "capabilityVectorDigest": { "$ref": "#/$defs/digest" },
+    "targetProfileDigest": { "$ref": "#/$defs/digest" },
+    "providerCatalogDigest": { "$ref": "#/$defs/digest" },
+    "providerId": { "$ref": "#/$defs/id" },
+    "providerVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "providerDigest": { "$ref": "#/$defs/digest" },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId", "mechanicId", "sourceRefs"],
+        "properties": {
+          "capabilityId": { "$ref": "#/$defs/id" },
+          "mechanicId": { "$ref": "#/$defs/id" },
+          "sourceRefs": { "$ref": "#/$defs/idList" }
+        }
+      }
+    },
+    "adaptationObligationRefs": { "$ref": "#/$defs/idList" },
+    "accessibilityObligationRefs": { "$ref": "#/$defs/idList" },
+    "observationRequirements": { "type": "array", "uniqueItems": true, "items": { "enum": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"] } },
+    "canonicalDigest": { "$ref": "#/$defs/digest" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]*$" },
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "idList": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+  }
+}

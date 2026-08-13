@@ -1,0 +1,32 @@
+{
+  "$schema": "contracts/ui-embodiment-provider-registry.v2.schema.json",
+  "registryType": "ui-embodiment-provider-registry.v2",
+  "protocolType": "sda-ui-presentation-ir.v3",
+  "protocolSchemaDigest": "sha256:a075cd28d63f51500018549feacca600f2dacb769c06f386c559d9e39b2f8f53",
+  "providers": [
+    {
+      "providerId": "sda-headless-v3-proof-provider.v1",
+      "providerVersion": "1.0.0",
+      "providerDigest": "sha256:50a8920c65c79493cf696bfd7589bd85dba4313e59b183d815f3afd405d5eefa",
+      "admissionStatus": "PLANNING_ONLY",
+      "targetKinds": ["headless-proof"],
+      "priority": 100,
+      "features": [
+        { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "proof.accessibility.live-feedback.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.name.v1", "mechanicId": "proof.accessibility.name.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "proof.accessibility.operable-action.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.grouping.v1", "mechanicId": "proof.adaptation.grouping.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.order.v1", "mechanicId": "proof.adaptation.order.v1", "versionRange": "1.x" },
+        { "capabilityId": "composition.flow.v1", "mechanicId": "proof.composition.flow.v1", "versionRange": "1.x" },
+        { "capabilityId": "content.semantic-element.v1", "mechanicId": "proof.content.semantic-element.v1", "versionRange": "1.x" },
+        { "capabilityId": "interaction.activate.v1", "mechanicId": "proof.interaction.activate.v1", "versionRange": "1.x" },
+        { "capabilityId": "profile.reference.v1", "mechanicId": "proof.profile.reference.v1", "versionRange": "1.x" }
+      ],
+      "evidenceCapabilities": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+      "observationCapability": "PLAN_ONLY",
+      "knownConstraints": ["Planning fixture only; it does not materialize or observe a native UI."],
+      "implementationRef": "capabilities/sda-platform/resolve-ui-embodiment-provider/provider-registry.v2.json"
+    }
+  ],
+  "catalogDigest": "sha256:a888f3a1c65a9d9c23c8ae50f04eb907bcde94bfa7fbfaa7b36366b648520de9"
+}

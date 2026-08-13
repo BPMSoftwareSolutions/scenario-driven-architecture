@@ -46,6 +46,23 @@
       "invariantRefs": ["experience.observable-result"]
     }
   ],
+  "accessibilityObligations": [
+    {
+      "obligationRef": "accessibility.resolve-operable",
+      "kind": "OPERABLE_ACTION",
+      "semanticElementRef": "action.resolve"
+    },
+    {
+      "obligationRef": "accessibility.result-name",
+      "kind": "NAME",
+      "semanticElementRef": "information.result"
+    },
+    {
+      "obligationRef": "accessibility.status-live",
+      "kind": "LIVE_FEEDBACK",
+      "semanticElementRef": "feedback.resolution-status"
+    }
+  ],
   "tokenReferences": [],
-  "canonicalDigest": "sha256:7c83d29bdaee74ad1d1c5910f5edd2ca8973dc7ababe2bd68a853da46844da14"
+  "canonicalDigest": "sha256:252aeaae2d7879dd54bed41266340c026f266c73ca59b45a4453594e4e587205"
 }

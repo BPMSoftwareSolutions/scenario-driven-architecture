@@ -91,6 +91,11 @@ test("minimal semantic authority lowers only declared order, events, adaptation,
     semanticEventRef: "event.resolve",
     trigger: "ACTIVATE"
   }]);
+  assert.deepEqual(result.ir.accessibilityObligations.map((item) => item.kind), [
+    "OPERABLE_ACTION",
+    "NAME",
+    "LIVE_FEEDBACK"
+  ]);
   assert.deepEqual(result.ir.adaptationRules[0].operations, [
     { kind: "GROUPING", nodeRefs: ["node.root"] },
     { kind: "ORDER", nodeRefs: ["node.root"] }
