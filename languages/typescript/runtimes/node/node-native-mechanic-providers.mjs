@@ -388,6 +388,8 @@ export function evaluateExpression(expression, scope) {
       .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
     case "sha256": return crypto.createHash("sha256").update(String(evaluate(expression.value))).digest("hex");
+    case "base64-decode-utf8": return Buffer.from(String(evaluate(expression.value)), "base64").toString("utf8");
+    case "json-stringify": return JSON.stringify(evaluate(expression.value));
     case "parse-json": return JSON.parse(evaluate(expression.value));
     case "let": {
       let nextScope = { ...scope };

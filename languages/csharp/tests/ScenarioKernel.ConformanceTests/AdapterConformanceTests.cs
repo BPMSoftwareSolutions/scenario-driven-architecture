@@ -244,6 +244,21 @@ public sealed class AdapterConformanceTests
     }
 
     [Fact]
+    public void Semantic_transformation_decodes_observed_bytes_and_serializes_compact_json()
+    {
+        var engine = new SemanticTransformationEngine();
+        var decoded = engine.Transform(JsonNode.Parse("""
+            {"op":"base64-decode-utf8","value":{"op":"path","from":"input","path":"raw"}}
+            """)!.AsObject(), JsonNode.Parse("""{"raw":"eyJjYW5kaWRhdGUiOiJhbHBoYSJ9"}"""));
+        var serialized = engine.Transform(JsonNode.Parse("""
+            {"op":"json-stringify","value":{"op":"path","from":"input","path":"value"}}
+            """)!.AsObject(), JsonNode.Parse("""{"value":{"candidate":"alpha"}}"""));
+
+        Assert.Equal("""{"candidate":"alpha"}""", decoded!.GetValue<string>());
+        Assert.Equal("""{"candidate":"alpha"}""", serialized!.GetValue<string>());
+    }
+
+    [Fact]
     public void Filesystem_artifact_store_materializes_content_atomically()
     {
         var root = Path.Combine(Path.GetTempPath(), $"sda-artifact-{Guid.NewGuid():N}");

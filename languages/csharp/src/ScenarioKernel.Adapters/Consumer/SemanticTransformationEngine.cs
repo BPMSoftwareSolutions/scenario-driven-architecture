@@ -48,6 +48,8 @@ public sealed class SemanticTransformationEngine
             "format" => JsonValue.Create(EvaluateFormat(authority, scope)),
             "escape-html" => JsonValue.Create(WebUtility.HtmlEncode(AsString(Eval("value")))),
             "sha256" => JsonValue.Create(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(AsString(Eval("value"))))).ToLowerInvariant()),
+            "base64-decode-utf8" => JsonValue.Create(Encoding.UTF8.GetString(Convert.FromBase64String(AsString(Eval("value"))))),
+            "json-stringify" => JsonValue.Create(Eval("value")?.ToJsonString() ?? "null"),
             "parse-json" => JsonNode.Parse(AsString(Eval("value"))),
             "let" => EvaluateLet(authority, scope),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")

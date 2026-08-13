@@ -116,6 +116,16 @@ def test_python_authority_transformation_parse_json_decodes_an_embedded_document
     assert engine.transform(expression, {"raw": '{"jobs": [{"id": 1}]}'}) == {"jobs": [{"id": 1}]}
 
 
+def test_python_authority_transformation_decodes_observed_bytes_and_serializes_compact_json() -> None:
+    engine = SemanticTransformationEngine()
+    decoded = engine.transform(
+        {"op": "base64-decode-utf8", "value": {"op": "path", "from": "input", "path": "raw"}},
+        {"raw": "eyJjYW5kaWRhdGUiOiJhbHBoYSJ9"},
+    )
+    assert decoded == '{"candidate":"alpha"}'
+    assert engine.transform({"op": "json-stringify", "value": {"op": "path", "from": "input", "path": "value"}}, {"value": {"candidate": "alpha"}}) == '{"candidate":"alpha"}'
+
+
 def test_python_filesystem_artifact_store_materializes_content_atomically(tmp_path: Path) -> None:
     reference = AtomicFilesystemArtifactStore().store("artifact-content", tmp_path, "artifacts", "result.txt")
     destination = Path(str(reference["path"]))

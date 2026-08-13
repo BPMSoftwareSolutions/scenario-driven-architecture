@@ -7,6 +7,7 @@ adapters or add local routing, validation, execution, or telemetry mechanics.
 from __future__ import annotations
 
 import inspect
+import base64
 import json
 import hashlib
 import html
@@ -291,6 +292,8 @@ class SemanticTransformationEngine:
             return result
         if operation == "escape-html": return html.escape(str(evaluate(expression.get("value"))), quote=True)
         if operation == "sha256": return hashlib.sha256(str(evaluate(expression.get("value"))).encode()).hexdigest()
+        if operation == "base64-decode-utf8": return base64.b64decode(str(evaluate(expression.get("value"))), validate=True).decode("utf-8")
+        if operation == "json-stringify": return json.dumps(evaluate(expression.get("value")), ensure_ascii=False, separators=(",", ":"))
         if operation == "parse-json": return json.loads(str(evaluate(expression.get("value"))))
         if operation == "let":
             bindings = expression.get("bindings")

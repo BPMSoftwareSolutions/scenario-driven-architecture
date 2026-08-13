@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createNodeMechanicRegistry } from "./node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry, evaluateExpression } from "./node-native-mechanic-providers.mjs";
 
 function digest(bytes) {
   return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
@@ -98,4 +98,28 @@ test("governed repository observation returns attributable boundary and digest f
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("declarative transformations decode observed JSON bytes and reproduce compact JSON hashing", () => {
+  const structuredValue = { candidate: "alpha", nested: { accepted: false } };
+  const response = JSON.stringify({ result: { structuredValue } });
+  const expression = {
+    op: "sha256",
+    value: {
+      op: "json-stringify",
+      value: {
+        op: "path",
+        from: "parsed",
+        path: "result.structuredValue"
+      }
+    }
+  };
+  const parsed = evaluateExpression({
+    op: "parse-json",
+    value: { op: "base64-decode-utf8", value: { op: "path", from: "input", path: "exactBytes" } }
+  }, { input: { exactBytes: Buffer.from(response).toString("base64") } });
+  assert.equal(
+    evaluateExpression(expression, { parsed }),
+    crypto.createHash("sha256").update(JSON.stringify(structuredValue)).digest("hex")
+  );
 });
