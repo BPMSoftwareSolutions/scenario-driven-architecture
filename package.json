@@ -14,6 +14,7 @@
     "test:ui-embodiment-planning": "npm run build:tools && node --test tools/tests/conformance/ui-embodiment-planning.test.js",
     "test:ui-reference-embodiment-v3": "npm run build:tools && node --test tools/tests/conformance/ui-reference-embodiment-v3.test.js",
     "test:ui-csharp-embodiment-v3": "npm run build:tools && node --test tools/tests/conformance/ui-csharp-embodiment-v3.test.js && dotnet test languages/csharp/tests/ScenarioKernel.Wpf.ConformanceTests/ScenarioKernel.Wpf.ConformanceTests.csproj --no-restore && dotnet test languages/csharp/tests/ScenarioKernel.Avalonia.ConformanceTests/ScenarioKernel.Avalonia.ConformanceTests.csproj --no-restore",
+    "test:presentation-capability-ownership": "npm run build:tools && node --test tools/tests/conformance/presentation-capability-ownership.test.js",
     "test:ui-protocol-bindings-v3": "npm run build:tools && npm --prefix languages/typescript run build && node --test tools/tests/conformance/ui-protocol-bindings-v3.test.js",
     "test:legacy-ui-compatibility": "npm run build:tools && node --test tools/tests/conformance/legacy-ui-compatibility.test.js",
     "test:ui-presentation-ir-v3": "npm run build:tools && node --test tools/tests/conformance/ui-presentation-ir-v3-design.test.js",

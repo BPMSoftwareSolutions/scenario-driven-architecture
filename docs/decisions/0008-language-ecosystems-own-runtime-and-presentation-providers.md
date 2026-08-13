@@ -1,6 +1,6 @@
 # ADR-0008: Language ecosystems own runtime and presentation providers
 
-- Status: Accepted
+- Status: Superseded by ADR-0010 for presentation mechanics
 - Date: 2026-08-11
 
 ## Context

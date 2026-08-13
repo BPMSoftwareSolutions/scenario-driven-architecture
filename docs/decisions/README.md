@@ -12,5 +12,6 @@ These records capture accepted SDA architecture boundaries for intent realizatio
 | [ADR-0006](0006-project-the-api-and-implement-one-reference-host.md) | Project the API and implement one Node reference host |
 | [ADR-0007](0007-ui-semantic-presentation-protocol-and-deterministic-embodiment-planning.md) | Compile UI meaning through a separate presentation protocol and deterministic embodiment plan |
 | [ADR-0008](0008-language-ecosystems-own-runtime-and-presentation-providers.md) | Keep runtimes and presentation providers beneath their owning language ecosystem |
+| [ADR-0010](0010-project-presentation-mechanics-as-capabilities.md) | Project presentation mechanics as capability-owned multi-language artifacts |
 
 New records use the next number and contain status, context, decision, consequences, and conformance implications. Reversing an accepted record requires a superseding record; editing history must not silently reverse an architectural decision.
