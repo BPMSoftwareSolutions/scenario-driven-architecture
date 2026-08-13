@@ -61,3 +61,9 @@ Phase F adds exact `ui-capability-vector.v1` derivation, digest-bound provider
 registry v2 resolution, immutable `ui-embodiment-plan.v1`, and generated
 protocol sources for all eight language roots. Its checked-in provider is
 explicitly `PLANNING_ONLY`; target embodiment and native proof remain unclaimed.
+
+Phase G adds directional, repair-gated import for frozen
+`consumer-ui-authority.v1` and `sda-ui-presentation-ir.v2`. Conversion requires
+per-fact semantic-origin mappings to an admitted declared authority. Physical
+and visual legacy facts remain separately digest-bound and cannot be promoted
+to successor semantics by the importer.

@@ -105,3 +105,12 @@ provider-registry v2 resolution, immutable embodiment planning, and one-model
 source generation for all eight language roots. The reference catalog contains
 only a `PLANNING_ONLY` headless provider, so this record closes pure planning
 without claiming materialization, structural observation, or native proof.
+
+## Phase G implementation record
+
+On 2026-08-13, frozen v1 authority and v2 IR gained a directional compatibility
+route into the successor center. The route requires a digest-bound per-fact
+origin manifest and separately admitted declared authority. Unmapped semantics
+produce a repair workbench; physical and visual facts remain explicitly legacy
+and are never promoted through structural inference. Existing v1/v2 contracts
+and provider paths remain frozen.
