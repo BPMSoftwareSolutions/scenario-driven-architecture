@@ -58,3 +58,32 @@ test("the first harness candidate is held without admission when testimony reten
   assert.ok(evidence.findings.some((finding) => finding.code === "SEMANTIC_KIND_VOCABULARY_INVENTED"));
   assert.deepEqual(new Set(Object.values(evidence.candidateClaims)), new Set(["NOT_CLAIMED", false]));
 });
+
+test("retained replacement testimony is rejected when SDA authority roots are invented", () => {
+  const evidence = JSON.parse(fs.readFileSync(path.join(PACKAGE, "candidate-calibration", "project-semantic-element-realization-004.rejected.json"), "utf8"));
+  assert.equal(evidence.resolvedModel, "gemini-flash-latest");
+  assert.equal(evidence.attemptCount, 1);
+  assert.equal(evidence.rawResponseRetention, "RETAINED");
+  assert.equal(evidence.completeFixedSlotEnvelope, true);
+  assert.deepEqual(evidence.semanticCoverage.projectionTargets, ["node", "python", "csharp"]);
+  assert.equal(evidence.curationDisposition, "REGENERATION_REQUIRED");
+  assert.equal(evidence.workbenchDisposition, "NOT_DERIVED");
+  assert.equal(evidence.projectionDisposition, "NOT_ATTEMPTED");
+  assert.equal(evidence.promotionDisposition, "NOT_ATTEMPTED");
+  assert.equal(evidence.disposition, "REJECTED");
+  assert.match(evidence.requestFileHash, /^sha256:[0-9a-f]{64}$/u);
+  assert.match(evidence.responseFileHash, /^sha256:[0-9a-f]{64}$/u);
+  assert.match(evidence.structuredCandidateHash, /^sha256:[0-9a-f]{64}$/u);
+  assert.ok(evidence.findings.some((finding) => finding.code === "CAPABILITY_AUTHORITY_ROOT_INVENTED"));
+});
+
+test("provider unavailability remains execution testimony without a candidate claim", () => {
+  const evidence = JSON.parse(fs.readFileSync(path.join(PACKAGE, "candidate-calibration", "project-semantic-element-realization-005.unavailable.json"), "utf8"));
+  assert.equal(evidence.attemptCount, 1);
+  assert.equal(evidence.providerDisposition, "PROVIDER_UNAVAILABLE");
+  assert.equal(evidence.candidateProduced, false);
+  assert.equal(evidence.admissionAttempted, false);
+  assert.equal(evidence.projectionAttempted, false);
+  assert.equal(evidence.promotionAttempted, false);
+  assert.equal(evidence.disposition, "RETAINED_EXECUTION_TESTIMONY");
+});
