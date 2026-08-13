@@ -42,3 +42,12 @@ Executable acceptance lives in
 closed-schema rejection, deterministic compilation, common-digest language
 models, registry discovery, and authority-only pressure mutations with a
 byte-identical React provider seam.
+
+## Successor design
+
+ADR-0009 continues the normalized-mechanics responsibility as
+`sda-ui-presentation-ir.v3`. `successor.identity.json` digest-binds the
+design-approved contract and records that its production compiler is not yet
+implemented. The vectors under `fixtures/v3-design/` are non-production Phase D
+design fixtures. They do not claim compiler, provider, native-proof, or protocol
+admission.

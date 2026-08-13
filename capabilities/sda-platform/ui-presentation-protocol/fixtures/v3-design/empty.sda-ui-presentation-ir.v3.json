@@ -1,0 +1,15 @@
+{
+  "presentationIrType": "sda-ui-presentation-ir.v3",
+  "protocolIdentity": {
+    "semanticPresentationType": "sda-ui-semantic-presentation.v1",
+    "semanticPresentationDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "compilerAuthorityId": "compile-semantic-presentation.v1",
+    "compilerAuthorityDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "rootNodeIds": [],
+  "nodes": [],
+  "eventBindings": [],
+  "adaptationRules": [],
+  "tokenReferences": [],
+  "canonicalDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+}

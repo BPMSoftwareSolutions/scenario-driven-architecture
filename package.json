@@ -10,6 +10,7 @@
     "test:schemas": "npm run build:tools && node --test tools/tests/conformance/schema-admission.test.js",
     "test:ui-protocol-freeze": "node --test tools/tests/conformance/ui-authority-version-freeze.test.js",
     "test:semantic-presentation": "npm run build:tools && node --test tools/tests/conformance/resolve-declared-ui-presentation.test.js",
+    "test:ui-presentation-ir-v3": "npm run build:tools && node --test tools/tests/conformance/ui-presentation-ir-v3-design.test.js",
     "check:ui-change-amplification": "npm run build:tools && node artifacts/tools/dist/interfaces/governance/check-ui-change-amplification.js",
     "test:specification": "npm run test:admission",
     "test:bindings": "npm run build:tools && node --test tools/tests/language-binding-discovery-capability.test.js tools/tests/language-obligation-determination-capability.test.js tools/tests/language-declaration-admission-capability.test.js",

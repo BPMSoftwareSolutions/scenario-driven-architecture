@@ -1,5 +1,6 @@
 @capability:resolve-declared-ui-presentation
 @root-scenario:produce-canonical-semantic-presentation
+@authoring-profile:consumer-presentation-authority.v1
 Feature: Resolve declared UI presentation
 
   User-interface presentation is derived only from admitted declarative UI
