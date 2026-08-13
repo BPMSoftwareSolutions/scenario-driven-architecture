@@ -114,3 +114,14 @@ origin manifest and separately admitted declared authority. Unmapped semantics
 produce a repair workbench; physical and visual facts remain explicitly legacy
 and are never promoted through structural inference. Existing v1/v2 contracts
 and provider paths remain frozen.
+
+## Phase H implementation record
+
+On 2026-08-13, TypeScript React and browser DOM became the first admitted
+successor embodiments. Both consume the same closed plan instruction model
+through one shared interpreter and do not reopen declared authority, semantic
+presentation, successor IR, consumer recipes, or frozen v2 objects. Their
+structural testimony covers semantic native roles, event and accessibility
+attachment, composition, and adaptation preservation. The admission is
+deliberately `PROVIDER_ADMITTED` with `STRUCTURAL` observation; it is not
+browser-native proof.

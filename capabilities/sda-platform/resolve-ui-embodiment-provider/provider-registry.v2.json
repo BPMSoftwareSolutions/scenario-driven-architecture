@@ -5,6 +5,29 @@
   "protocolSchemaDigest": "sha256:a075cd28d63f51500018549feacca600f2dacb769c06f386c559d9e39b2f8f53",
   "providers": [
     {
+      "providerId": "sda-browser-dom-v3-embodiment-provider.v1",
+      "providerVersion": "1.0.0",
+      "providerDigest": "sha256:1315af332833596f980bbb4f0433d965b5cedc9f50cae9b99328a1a16be90d58",
+      "admissionStatus": "PROVIDER_ADMITTED",
+      "targetKinds": ["browser-dom-web"],
+      "priority": 100,
+      "features": [
+        { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "web.accessibility.live-feedback.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.name.v1", "mechanicId": "web.accessibility.name.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "web.accessibility.operable-action.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.grouping.v1", "mechanicId": "web.adaptation.grouping.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.order.v1", "mechanicId": "web.adaptation.order.v1", "versionRange": "1.x" },
+        { "capabilityId": "composition.flow.v1", "mechanicId": "web.composition.flow.v1", "versionRange": "1.x" },
+        { "capabilityId": "content.semantic-element.v1", "mechanicId": "web.content.semantic-element.v1", "versionRange": "1.x" },
+        { "capabilityId": "interaction.activate.v1", "mechanicId": "web.interaction.activate.v1", "versionRange": "1.x" },
+        { "capabilityId": "profile.reference.v1", "mechanicId": "web.profile.reference.v1", "versionRange": "1.x" }
+      ],
+      "evidenceCapabilities": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+      "observationCapability": "STRUCTURAL",
+      "knownConstraints": ["Structural browser testimony is admitted; browser-native automation remains required for native-proof admission."],
+      "implementationRef": "languages/typescript/presentation/browser-dom/runtime/v3-plan-embodiment.mjs"
+    },
+    {
       "providerId": "sda-headless-v3-proof-provider.v1",
       "providerVersion": "1.0.0",
       "providerDigest": "sha256:50a8920c65c79493cf696bfd7589bd85dba4313e59b183d815f3afd405d5eefa",
@@ -26,7 +49,30 @@
       "observationCapability": "PLAN_ONLY",
       "knownConstraints": ["Planning fixture only; it does not materialize or observe a native UI."],
       "implementationRef": "capabilities/sda-platform/resolve-ui-embodiment-provider/provider-registry.v2.json"
+    },
+    {
+      "providerId": "sda-react-v3-embodiment-provider.v1",
+      "providerVersion": "1.0.0",
+      "providerDigest": "sha256:57a3ae228af7fdbc020b635745607f80443ebf2230a6684e43da1f5e8c5bcf2a",
+      "admissionStatus": "PROVIDER_ADMITTED",
+      "targetKinds": ["react-web"],
+      "priority": 100,
+      "features": [
+        { "capabilityId": "accessibility.live-feedback.v1", "mechanicId": "web.accessibility.live-feedback.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.name.v1", "mechanicId": "web.accessibility.name.v1", "versionRange": "1.x" },
+        { "capabilityId": "accessibility.operable-action.v1", "mechanicId": "web.accessibility.operable-action.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.grouping.v1", "mechanicId": "web.adaptation.grouping.v1", "versionRange": "1.x" },
+        { "capabilityId": "adaptation.order.v1", "mechanicId": "web.adaptation.order.v1", "versionRange": "1.x" },
+        { "capabilityId": "composition.flow.v1", "mechanicId": "web.composition.flow.v1", "versionRange": "1.x" },
+        { "capabilityId": "content.semantic-element.v1", "mechanicId": "web.content.semantic-element.v1", "versionRange": "1.x" },
+        { "capabilityId": "interaction.activate.v1", "mechanicId": "web.interaction.activate.v1", "versionRange": "1.x" },
+        { "capabilityId": "profile.reference.v1", "mechanicId": "web.profile.reference.v1", "versionRange": "1.x" }
+      ],
+      "evidenceCapabilities": ["ACCESSIBILITY", "ADAPTATION", "OBSERVATION"],
+      "observationCapability": "STRUCTURAL",
+      "knownConstraints": ["Structural React testimony is admitted; browser-native automation remains required for native-proof admission."],
+      "implementationRef": "languages/typescript/presentation/react/runtime/v3-plan-embodiment.mjs"
     }
   ],
-  "catalogDigest": "sha256:a888f3a1c65a9d9c23c8ae50f04eb907bcde94bfa7fbfaa7b36366b648520de9"
+  "catalogDigest": "sha256:a1200ec480be02a7725dd054833f66c6b15b05fb6be5882b4e05ccd8713e2449"
 }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { presentationIrV3Digest } from "./semantic-presentation-compiler.js";
+import { semanticPresentationDigest, type DeclaredSemanticElement } from "./declared-ui-presentation-resolver.js";
 
 type Digest = `sha256:${string}`;
 type EvidenceCapability = "ACCESSIBILITY" | "ADAPTATION" | "OBSERVATION";
@@ -11,22 +12,36 @@ interface PresentationIrV3 {
     semanticPresentationDigest: Digest;
     compilerAuthorityDigest: Digest;
   }>;
+  readonly rootNodeIds: readonly string[];
   readonly presentationProfileRefs: readonly string[];
   readonly nodes: readonly Readonly<{
     nodeId: string;
-    configuration: Readonly<{ kind: string }>;
+    configuration: Readonly<{ kind: string; [key: string]: unknown }>;
+    childNodeIds: readonly string[];
     semanticElementRefs: readonly string[];
   }>[];
-  readonly eventBindings: readonly Readonly<{ bindingId: string; trigger: string }>[];
+  readonly eventBindings: readonly Readonly<{ bindingId: string; semanticElementRef: string; semanticEventRef: string; trigger: string }>[];
   readonly adaptationRules: readonly Readonly<{
     ruleId: string;
-    operations: readonly Readonly<{ kind: string }>[];
+    semanticAdaptationRef: string;
+    contextRef: string;
+    operations: readonly Readonly<{ kind: string; nodeRefs: readonly string[] }>[];
+    invariantRefs: readonly string[];
   }>[];
   readonly accessibilityObligations: readonly Readonly<{
     obligationRef: string;
+    semanticElementRef: string;
     kind: string;
   }>[];
-  readonly tokenReferences: readonly Readonly<{ tokenRef: string; semanticPurpose: string }>[];
+  readonly tokenReferences: readonly Readonly<{ tokenRef: string; semanticPurpose: string; profileRef: string }>[];
+  readonly canonicalDigest: Digest;
+}
+
+interface SemanticPresentationForPlan {
+  readonly presentationType: "sda-ui-semantic-presentation.v1";
+  readonly presentationId: string;
+  readonly elements: readonly DeclaredSemanticElement[];
+  readonly presentationProfileRefs: readonly string[];
   readonly canonicalDigest: Digest;
 }
 
@@ -249,11 +264,19 @@ export function resolveUiEmbodimentProvider(
 }
 
 export function planUiEmbodiment(
+  presentation: SemanticPresentationForPlan,
   ir: PresentationIrV3,
   vector: UiCapabilityVector,
   profile: UiTargetProfile,
   registry: UiEmbodimentProviderRegistryV2
 ) {
+  if (semanticPresentationDigest(presentation) !== presentation.canonicalDigest || presentation.canonicalDigest !== ir.protocolIdentity.semanticPresentationDigest) {
+    throw new Error("SEMANTIC_PRESENTATION_PLAN_INPUT_DIVERGENCE");
+  }
+  const derivedVector = resolveUiEmbodimentRequirements(ir);
+  if (vector.sourcePresentationIrDigest !== ir.canonicalDigest || vector.canonicalDigest !== derivedVector.canonicalDigest) {
+    throw new Error("CAPABILITY_VECTOR_PLAN_INPUT_DIVERGENCE");
+  }
   const resolution = resolveUiEmbodimentProvider(vector, profile, registry);
   if (resolution.disposition !== "SELECTED" || resolution.selectedProviderId === null) return Object.freeze({ resolution });
   const provider = registry.providers.find((candidate) => candidate.providerId === resolution.selectedProviderId);
@@ -264,6 +287,81 @@ export function planUiEmbodiment(
     mechanicId: features.get(requirement.capabilityId)!.mechanicId,
     sourceRefs: [...requirement.sourceRefs]
   }));
+  const mechanicFor = (capabilityId: string): string => features.get(capabilityId)!.mechanicId;
+  const instructions = [
+    ...presentation.elements.map((element) => ({
+      instructionId: `instruction.element.${element.elementId}`,
+      instructionKind: "REALIZE_SEMANTIC_ELEMENT" as const,
+      sourceRef: element.elementId,
+      capabilityId: "content.semantic-element.v1",
+      mechanicId: mechanicFor("content.semantic-element.v1"),
+      semanticKind: element.semanticKind,
+      semanticRole: element.semanticRole,
+      content: element.content === undefined ? null : "literal" in element.content
+        ? { kind: "LITERAL" as const, value: element.content.literal }
+        : { kind: "READ_MODEL_REF" as const, value: element.content.readModelRef },
+      stateRefs: [...element.stateRefs],
+      eventRefs: [...element.eventRefs]
+    })),
+    ...ir.nodes.map((node) => ({
+      instructionId: `instruction.composition.${node.nodeId}`,
+      instructionKind: "COMPOSE_NODE" as const,
+      sourceRef: node.nodeId,
+      capabilityId: `composition.${slug(node.configuration.kind)}.v1`,
+      mechanicId: mechanicFor(`composition.${slug(node.configuration.kind)}.v1`),
+      configuration: { ...node.configuration },
+      childNodeRefs: [...node.childNodeIds],
+      semanticElementRefs: [...node.semanticElementRefs]
+    })),
+    ...ir.eventBindings.map((binding) => ({
+      instructionId: `instruction.event.${binding.bindingId}`,
+      instructionKind: "BIND_EVENT" as const,
+      sourceRef: binding.bindingId,
+      capabilityId: `interaction.${slug(binding.trigger)}.v1`,
+      mechanicId: mechanicFor(`interaction.${slug(binding.trigger)}.v1`),
+      semanticElementRef: binding.semanticElementRef,
+      semanticEventRef: binding.semanticEventRef,
+      trigger: binding.trigger
+    })),
+    ...ir.adaptationRules.flatMap((rule) => rule.operations.map((operation, index) => ({
+      instructionId: `instruction.adaptation.${rule.ruleId}.${index}`,
+      instructionKind: "APPLY_ADAPTATION" as const,
+      sourceRef: rule.ruleId,
+      capabilityId: `adaptation.${slug(operation.kind)}.v1`,
+      mechanicId: mechanicFor(`adaptation.${slug(operation.kind)}.v1`),
+      semanticAdaptationRef: rule.semanticAdaptationRef,
+      contextRef: rule.contextRef,
+      operationKind: operation.kind,
+      nodeRefs: [...operation.nodeRefs],
+      invariantRefs: [...rule.invariantRefs]
+    }))),
+    ...ir.accessibilityObligations.map((obligation) => ({
+      instructionId: `instruction.accessibility.${obligation.obligationRef}`,
+      instructionKind: "APPLY_ACCESSIBILITY" as const,
+      sourceRef: obligation.obligationRef,
+      capabilityId: `accessibility.${slug(obligation.kind)}.v1`,
+      mechanicId: mechanicFor(`accessibility.${slug(obligation.kind)}.v1`),
+      semanticElementRef: obligation.semanticElementRef,
+      obligationKind: obligation.kind
+    })),
+    ...ir.presentationProfileRefs.map((profileRef) => ({
+      instructionId: `instruction.profile.${profileRef}`,
+      instructionKind: "APPLY_PROFILE_REFERENCE" as const,
+      sourceRef: profileRef,
+      capabilityId: "profile.reference.v1",
+      mechanicId: mechanicFor("profile.reference.v1"),
+      profileRef
+    })),
+    ...ir.tokenReferences.map((token) => ({
+      instructionId: `instruction.token.${token.tokenRef}`,
+      instructionKind: "APPLY_TOKEN_REFERENCE" as const,
+      sourceRef: token.tokenRef,
+      capabilityId: `token.${slug(token.semanticPurpose)}.v1`,
+      mechanicId: mechanicFor(`token.${slug(token.semanticPurpose)}.v1`),
+      semanticPurpose: token.semanticPurpose,
+      profileRef: token.profileRef
+    }))
+  ].sort((left, right) => left.instructionId.localeCompare(right.instructionId));
   const withoutDigest = {
     planType: "ui-embodiment-plan.v1" as const,
     sourcePresentationIrDigest: ir.canonicalDigest,
@@ -275,7 +373,9 @@ export function planUiEmbodiment(
     providerId: provider.providerId,
     providerVersion: provider.providerVersion,
     providerDigest: provider.providerDigest,
+    rootNodeRefs: [...ir.rootNodeIds],
     bindings,
+    instructions,
     adaptationObligationRefs: ir.adaptationRules.map((rule) => rule.ruleId).sort(),
     accessibilityObligationRefs: ir.accessibilityObligations.map((obligation) => obligation.obligationRef).sort(),
     observationRequirements: [...new Set([

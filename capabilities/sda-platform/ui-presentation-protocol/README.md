@@ -67,3 +67,10 @@ Phase G adds directional, repair-gated import for frozen
 per-fact semantic-origin mappings to an admitted declared authority. Physical
 and visual legacy facts remain separately digest-bound and cannot be promoted
 to successor semantics by the importer.
+
+Phase H admits TypeScript React and browser DOM reference providers against
+the successor protocol. A shared interpreter applies only the closed,
+digest-bound `ui-embodiment-plan.v1`; target adapters select native semantic
+roles and emit structural testimony for composition, events, accessibility,
+and adaptation. Both providers are `PROVIDER_ADMITTED` with `STRUCTURAL`
+observation. Browser-native execution remains an explicit future proof gate.

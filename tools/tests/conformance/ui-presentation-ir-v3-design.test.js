@@ -19,7 +19,7 @@ test("ADR-0009 digest-binds the compiler and embodiment-planning v3 successor id
   const identity = read("capabilities/sda-platform/ui-presentation-protocol/successor.identity.json");
   const schema = read("capabilities/sda-platform/ui-presentation-protocol/contracts/sda-ui-presentation-ir.v3.schema.json");
   assert.equal(identity.protocolType, "sda-ui-presentation-ir.v3");
-  assert.equal(identity.status, "LEGACY_COMPATIBILITY_IMPLEMENTED");
+  assert.equal(identity.status, "REFERENCE_WEB_PROVIDERS_IMPLEMENTED");
   assert.equal(identity.sourceContractType, "sda-ui-semantic-presentation.v1");
   assert.equal(identity.predecessorProtocolType, "sda-ui-presentation-ir.v2");
   assert.equal(identity.compatibilityDisposition, "DIRECTIONAL_COMPILER_ONLY");
@@ -32,6 +32,8 @@ test("ADR-0009 digest-binds the compiler and embodiment-planning v3 successor id
   assert.equal(bindingModel.protocolSchemaDigest, identity.schemaDigest);
   assert.equal(identity.legacyCompatibilityDisposition, "DIRECTIONAL_REPAIR_GATED");
   assert.equal(fs.existsSync(path.join(REPOSITORY_ROOT, identity.legacyCompatibilityRef)), true);
+  assert.equal(identity.referenceProviderDisposition, "REACT_AND_DOM_STRUCTURAL_ADMITTED");
+  assert.equal(fs.existsSync(path.join(REPOSITORY_ROOT, identity.referenceProviderCapabilityRef)), true);
   assert.equal(canonicalDigest(schema), identity.schemaDigest);
   const decision = fs.readFileSync(path.join(REPOSITORY_ROOT, identity.decisionRef), "utf8");
   assert.match(decision, /\*\*Status:\*\* Accepted/u);

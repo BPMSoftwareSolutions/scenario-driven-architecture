@@ -2,7 +2,7 @@
   "resolutionType": "provider-resolution.v1",
   "capabilityVectorDigest": "sha256:96ccfedae2000305091b1c37130816cb917c1a1d4b03d9b5b3d50cb5b2113489",
   "targetProfileDigest": "sha256:689933510518e49c02a517250a1e2751afbcabad2bfddf3662491ddbcea34d6f",
-  "providerCatalogDigest": "sha256:a888f3a1c65a9d9c23c8ae50f04eb907bcde94bfa7fbfaa7b36366b648520de9",
+  "providerCatalogDigest": "sha256:a1200ec480be02a7725dd054833f66c6b15b05fb6be5882b4e05ccd8713e2449",
   "selectedProviderId": "sda-headless-v3-proof-provider.v1",
   "selectedProviderDigest": "sha256:50a8920c65c79493cf696bfd7589bd85dba4313e59b183d815f3afd405d5eefa",
   "findings": [],
