@@ -132,3 +132,70 @@ test("semantic element realization is projected-only and equivalent across Node,
   assert.equal(evidence.legacyOracleDisposition, "PENDING_NATIVE_REALIZATION_EQUIVALENCE");
   assert.equal(evidence.promotionDisposition, "NOT_PROMOTED");
 });
+
+test("native binding requirements are capability-owned observations rather than inferred semantics", async () => {
+  const capabilityRoot = path.join(PACKAGE, "project-semantic-element-realization");
+  const authority = JSON.parse(fs.readFileSync(path.join(capabilityRoot, "native-binding-requirements.authority.json"), "utf8"));
+  const evidence = JSON.parse(fs.readFileSync(path.join(capabilityRoot, "native-equivalence-evidence.v1.json"), "utf8"));
+  const expectedKinds = ["INFORMATION", "ACTION", "INPUT", "NAVIGATION", "FEEDBACK", "REGION"];
+  assert.equal(authority.derivation.kind, "FROZEN_ORACLE_OBSERVATION");
+  assert.equal(authority.derivation.semanticInferenceFromPhysicalStructure, false);
+  assert.deepEqual(authority.semanticKinds, expectedKinds);
+  assert.deepEqual(Object.keys(authority.targetProfiles).sort(), ["avalonia", "browser-dom-web", "react-web", "wpf"]);
+
+  const plan = {
+    planType: "ui-embodiment-plan.v1",
+    canonicalDigest: "sha256:native-binding-observation",
+    providerId: "frozen-oracle",
+    providerDigest: "sha256:frozen-oracle",
+    rootNodeRefs: ["root"],
+    instructions: [
+      ...expectedKinds.map((semanticKind, index) => ({
+        instructionId: `element-${index}`,
+        instructionKind: "REALIZE_SEMANTIC_ELEMENT",
+        sourceRef: `element-${index}`,
+        semanticKind,
+        semanticRole: semanticKind.toLowerCase(),
+        content: { kind: "LITERAL", value: semanticKind },
+        stateRefs: []
+      })),
+      {
+        instructionId: "root",
+        instructionKind: "COMPOSE_NODE",
+        sourceRef: "root",
+        mechanicId: "layout.flow.v1",
+        configuration: {},
+        childNodeRefs: [],
+        semanticElementRefs: expectedKinds.map((_, index) => `element-${index}`)
+      }
+    ]
+  };
+  const dom = await import("../../../languages/typescript/presentation/browser-dom/runtime/v3-plan-embodiment.mjs");
+  const react = await import("../../../languages/typescript/presentation/react/runtime/v3-plan-embodiment.mjs");
+  for (const [target, projection] of [
+    ["browser-dom-web", dom.applyBrowserDomUiEmbodimentPlan(plan)],
+    ["react-web", react.applyReactUiEmbodimentPlan(plan)]
+  ]) {
+    assert.deepEqual(
+      Object.fromEntries(projection.elements.map((element) => [element.semanticKind, element.nativeRole])),
+      authority.targetProfiles[target].nativeRoleBySemanticKind
+    );
+  }
+
+  for (const target of ["wpf", "avalonia"]) {
+    const source = read(`languages/csharp/src/ScenarioKernel.${target === "wpf" ? "Wpf" : "Avalonia"}/V3PlanEmbodiment.cs`);
+    for (const [semanticKind, nativeRole] of Object.entries(authority.targetProfiles[target].nativeRoleBySemanticKind)) {
+      if (["INFORMATION", "FEEDBACK"].includes(semanticKind)) continue;
+      const expectedConstruction = nativeRole === "Border<TextBlock>" ? "new Border" : `new ${nativeRole}`;
+      assert.match(source, new RegExp(`"${semanticKind}"\\s*=>\\s*${expectedConstruction}`, "u"), `${target}:${semanticKind}`);
+    }
+    assert.match(source, /_ => new TextBlock/u, `${target}:INFORMATION+FEEDBACK`);
+  }
+
+  assert.deepEqual(evidence.semanticProjection.languages, ["node", "python", "csharp"]);
+  assert.equal(evidence.semanticProjection.disposition, "EQUIVALENT");
+  assert.deepEqual(evidence.projectedNativeExecutables, []);
+  assert.equal(evidence.nativeRealizationDisposition, "INCOMPLETE");
+  assert.equal(evidence.legacyOracleDisposition, "RETAIN_FROZEN");
+  assert.equal(evidence.promotionDisposition, "NOT_PROMOTED");
+});

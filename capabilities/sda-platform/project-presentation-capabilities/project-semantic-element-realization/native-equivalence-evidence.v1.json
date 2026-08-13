@@ -1,0 +1,35 @@
+{
+  "evidenceType": "presentation-capability-native-equivalence-evidence.v1",
+  "capabilityId": "project-semantic-element-realization",
+  "bindingRequirementsRef": "native-binding-requirements.authority.json",
+  "oracleManifestRef": "../legacy-oracles.v1.json",
+  "semanticProjection": {
+    "languages": ["node", "python", "csharp"],
+    "disposition": "EQUIVALENT"
+  },
+  "observedNativeOracles": [
+    "browser-dom-web",
+    "react-web",
+    "wpf",
+    "avalonia"
+  ],
+  "verifiedOracleBehavior": [
+    "semantic-kind-to-native-role",
+    "literal-and-read-model-content-binding",
+    "declared-event-dispatch",
+    "live-feedback-accessibility",
+    "authority-deletion"
+  ],
+  "projectedNativeExecutables": [],
+  "nativeRealizationDisposition": "INCOMPLETE",
+  "missingProjectedMechanics": [
+    "target-profile-selection",
+    "native-element-construction",
+    "content-materialization",
+    "event-handler-materialization",
+    "accessibility-materialization"
+  ],
+  "legacyOracleDisposition": "RETAIN_FROZEN",
+  "promotionDisposition": "NOT_PROMOTED",
+  "disposition": "SEMANTIC_EQUIVALENCE_PROVEN_NATIVE_REPLACEMENT_OPEN"
+}
