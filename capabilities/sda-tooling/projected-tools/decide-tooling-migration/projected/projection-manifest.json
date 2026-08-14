@@ -30,10 +30,12 @@
     "sda-csharp-semantic-transformation.v1",
     "sda-declarative-state-projection.v1",
     "sda-declarative-value-port.v1",
+    "sda-external-credential-reference-binding-port.v1",
     "sda-external-observation-port.v1",
     "sda-filesystem-artifact-store.v1",
     "sda-fixture-contract-validator.v1",
     "sda-generic-llm-connector-port.v1",
+    "sda-governed-http-exchange-port.v1",
     "sda-governed-repository-observation-port.v1",
     "sda-governed-serial-execution-port.v1",
     "sda-governed-target-execution-observation-port.v1",
@@ -67,12 +69,12 @@
     {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "55d500e9b5e1d7660918b1ecfdf7b8c50ec18b2d65ca48f09a75b58bfad0ad02"
+      "sha256": "2b22c1e7102254728e76ee65dbeb596e8c7cf358862fc6613885bd5ad6b271cd"
     },
     {
       "path": "application-binding.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "55d500e9b5e1d7660918b1ecfdf7b8c50ec18b2d65ca48f09a75b58bfad0ad02"
+      "sha256": "2b22c1e7102254728e76ee65dbeb596e8c7cf358862fc6613885bd5ad6b271cd"
     },
     {
       "path": "application-binding.python.json",
@@ -112,7 +114,7 @@
     {
       "path": "execution-plans/consumer-execution-plan.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "edb0e8d213bd7343e89d33a4c3dcf1e85fd10f6e515eee810ca00754acc60320"
+      "sha256": "f88e02a00493eaef43b42e343a39117bb60ba7eed52111f4f30a4de773c3244b"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -152,22 +154,22 @@
     {
       "path": "query/conformance-query.csharp.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "694385d1ef156496918563b4a01e693e7119892e221975c13307276c90652848"
+      "sha256": "56007488fe5cb784cf9f1077c80b971acd0c75d2a996c1493c1c697b6c2b6b18"
     },
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "691b6a87db86619493004ebb20f4bea1163b5dfc11c5e7c424b5c28bb17098b5"
+      "sha256": "df5972ac52d4a20baae0752797a4f82ce52068952e0e92ce369fe1efa44eb2fe"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "691b6a87db86619493004ebb20f4bea1163b5dfc11c5e7c424b5c28bb17098b5"
+      "sha256": "df5972ac52d4a20baae0752797a4f82ce52068952e0e92ce369fe1efa44eb2fe"
     },
     {
       "path": "query/conformance-query.python.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "71f1810ba6c9344fc3751a02e1276ea53cf59aca76001db7d9116c54a1dacd83"
+      "sha256": "1502988dedd93e1e0d9be2cec0f3c38c9c5ef1a1ad98c97f40a2d5cc6d76f2e9"
     },
     {
       "path": "query/platform-mechanic-resolution.csharp.json",
