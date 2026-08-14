@@ -92,7 +92,7 @@ function httpConfiguration(baseUrl) {
       allowedRequestHeaders: ["content-type"],
       allowedResponseHeaders: ["content-type", "x-request-id"]
     }],
-    credentialInjectionRules: [{ id: "test-header-key.v1", headerName: "x-test-api-key" }]
+    credentialInjectionRules: [{ id: "test-header-key.v1", headerName: "x-test-api-key", valuePrefix: "Bearer " }]
   };
 }
 
@@ -107,7 +107,7 @@ function exchangeRequest(baseUrl, binding, path = "/ok", overrides = {}) {
       requestUrl: `${baseUrl}${path}`,
       method: "POST",
       safeHeaders: { "content-type": "application/json" },
-      requestBodyBytes: Buffer.from('{"prompt":"proof"}', "utf8").toString("base64"),
+      requestBodyText: '{"prompt":"proof"}',
       opaqueCredentialBinding: {
         bindingId: binding.opaqueBindingId,
         credentialInjectionRuleId: binding.credentialInjectionRuleId
@@ -162,7 +162,7 @@ test("governed HTTP port performs one bounded exchange and redacts injected cred
   assert.equal(evidence.httpStatus, 200);
   assert.equal(evidence.exchangeCount, 1);
   assert.equal(scripted.observations.length, 1);
-  assert.equal(scripted.observations[0].credential, SECRET);
+  assert.equal(scripted.observations[0].credential, `Bearer ${SECRET}`);
   assert.equal(scripted.observations[0].body, '{"prompt":"proof"}');
   assert.deepEqual(Object.keys(evidence.allowedResponseHeaders).sort(), ["content-type", "x-request-id"]);
   assert.equal(JSON.stringify(evidence).includes(SECRET), false);

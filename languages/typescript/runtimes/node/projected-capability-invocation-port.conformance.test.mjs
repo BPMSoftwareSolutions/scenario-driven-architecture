@@ -86,7 +86,7 @@ function writePlanApplication(directory, name, options) {
   return { binding, plan };
 }
 
-function createComposedApplications(directory, digestOverrides = {}, resultMode) {
+function createComposedApplications(directory, digestOverrides = {}, resultMode, invocationCondition) {
   const child = writePlanApplication(directory, "child", {
     capabilityId: "market-intelligence-child",
     scenarioId: "return-request",
@@ -108,6 +108,7 @@ function createComposedApplications(directory, digestOverrides = {}, resultMode)
       bindingDigest: digestOverrides.bindingDigest ?? digest(child.binding),
       capabilityAuthorityDigest: digestOverrides.capabilityAuthorityDigest ?? child.plan.source.capabilityAuthorityDigest,
       requestPath: "marketRequest",
+      ...(invocationCondition ? { invocationCondition } : {}),
       ...(resultMode === "replace-carrier" ? { resultMode } : { resultPath: "marketIntelligence" }),
       lineageMode: "retain-nested-execution"
     }
@@ -178,6 +179,21 @@ test("v2 binds only the child outcome into a preserved parent carrier and retain
     assert.match(testimony.bindingDigest, /^sha256:[a-f0-9]{64}$/);
     assert.match(testimony.capabilityAuthorityDigest, /^sha256:[a-f0-9]{64}$/);
     assert.match(testimony.nestedExecutionDigest, /^sha256:[a-f0-9]{64}$/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("v2 conditionally skips a child invocation and preserves the parent carrier", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-capability-conditional-skip-"));
+  try {
+    const condition = { path: "switchRequired", equals: true, whenFalse: "preserve-carrier" };
+    const execute = createComposedApplications(directory, {}, undefined, condition);
+    const input = { switchRequired: false, parentMetadata: { correlationId: "stable" } };
+    const result = await execute(input);
+    assert.equal(result.disposition, "terminated");
+    assert.deepEqual(result.outcome, input);
+    assert.equal(result.nestedExecutions, undefined);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

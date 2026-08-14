@@ -116,6 +116,16 @@
         "requestPath": { "type": "string", "minLength": 1 },
         "resultPath": { "type": "string", "minLength": 1 },
         "resultMode": { "enum": ["bind-outcome", "replace-carrier"] },
+        "invocationCondition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "equals", "whenFalse"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "equals": {},
+            "whenFalse": { "const": "preserve-carrier" }
+          }
+        },
         "lineageMode": { "const": "retain-nested-execution" }
       },
       "oneOf": [

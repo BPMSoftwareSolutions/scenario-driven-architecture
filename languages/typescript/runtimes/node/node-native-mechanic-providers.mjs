@@ -868,11 +868,6 @@ function sha256Bytes(bytes) {
   return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
 }
 
-function isCanonicalBase64(value) {
-  if (typeof value !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)) return false;
-  return Buffer.from(value, "base64").toString("base64") === value;
-}
-
 function transportDispositionFor(error, reachedStage, timedOut, cancelled) {
   if (timedOut) return "timed-out";
   if (cancelled) return "cancelled";
@@ -942,7 +937,7 @@ export async function observeGovernedHttpExchange(configuration, input, context,
     (entry.urlPrefixes ?? []).some((prefix) => payload.requestUrl.startsWith(prefix)) &&
     (entry.methods ?? []).includes(payload.method));
   if (!endpoint) return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-endpoint", reachedStage: "endpoint-admission", startedAt });
-  if (!isCanonicalBase64(payload.requestBodyBytes) || !Number.isInteger(payload.timeoutMilliseconds) || payload.timeoutMilliseconds < 1 ||
+  if (typeof payload.requestBodyText !== "string" || !Number.isInteger(payload.timeoutMilliseconds) || payload.timeoutMilliseconds < 1 ||
       !Number.isInteger(payload.maxResponseBytes) || payload.maxResponseBytes < 1) {
     return httpExchangeEvidence(payload, context, effectContext, { disposition: "transport-failed", reachedStage: "request-admission", startedAt });
   }
@@ -960,9 +955,12 @@ export async function observeGovernedHttpExchange(configuration, input, context,
     return httpExchangeEvidence(payload, context, effectContext, { disposition: "transport-failed", reachedStage: "response-header-admission", startedAt });
   }
   const rule = (configuration?.credentialInjectionRules ?? []).find((entry) => entry.id === payload.credentialInjectionRuleId);
+  if (rule && (typeof (rule.valuePrefix ?? "") !== "string" || /[\r\n]/u.test(rule.valuePrefix ?? ""))) {
+    return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-credential", reachedStage: "credential-rule-admission", startedAt });
+  }
   const binding = rule ? consumeCredentialBinding(effectContext, payload, rule) : null;
   if (!binding) return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-credential", reachedStage: "credential-binding", startedAt });
-  const requestBody = Buffer.from(payload.requestBodyBytes, "base64");
+  const requestBody = Buffer.from(payload.requestBodyText, "utf8");
   const requestBodyHash = sha256Bytes(requestBody);
   if (context.signal?.aborted) {
     return httpExchangeEvidence(payload, context, effectContext, { disposition: "cancelled", transportDisposition: "cancelled", reachedStage: "pre-exchange-cancellation", requestBodyHash, startedAt });
@@ -977,7 +975,7 @@ export async function observeGovernedHttpExchange(configuration, input, context,
   try {
     const response = await effectContext.fetch(payload.requestUrl, {
       method: payload.method,
-      headers: { ...safeHeaders, [rule.headerName.toLowerCase()]: binding.credential },
+      headers: { ...safeHeaders, [rule.headerName.toLowerCase()]: `${rule.valuePrefix ?? ""}${binding.credential}` },
       body: requestBody.length > 0 ? requestBody : undefined,
       redirect: "manual",
       signal: controller.signal
@@ -1145,6 +1143,15 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
         throw new Error(`PROJECTED_CAPABILITY_LINEAGE_MODE_UNSUPPORTED: '${configuration.lineageMode}'`);
       }
       if (carrier === null || typeof carrier !== "object" || Array.isArray(carrier)) throw new Error("PROJECTED_CAPABILITY_PARENT_CARRIER_REQUIRED");
+      if (configuration.invocationCondition !== undefined) {
+        const condition = configuration.invocationCondition;
+        if (condition === null || typeof condition !== "object" || Array.isArray(condition) ||
+            typeof condition.path !== "string" || condition.path.length === 0 ||
+            !Object.hasOwn(condition, "equals") || condition.whenFalse !== "preserve-carrier") {
+          throw new Error("PROJECTED_CAPABILITY_INVOCATION_CONDITION_INVALID");
+        }
+        if (valueAt(carrier, condition.path) !== condition.equals) return structuredClone(carrier);
+      }
       const request = valueAt(carrier, configuration.requestPath);
       if (request === undefined) throw new Error(`PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '${configuration.requestPath}'`);
       const invocation = await invokeBinding(
