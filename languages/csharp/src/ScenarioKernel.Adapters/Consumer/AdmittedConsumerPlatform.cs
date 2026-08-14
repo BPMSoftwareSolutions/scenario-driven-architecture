@@ -311,6 +311,7 @@ public static class AdmittedConsumerPlatform
                 ["disposition"] = findings.Count == 0 ? "PASS" : "FAIL",
                 ["actualDisposition"] = result.Disposition,
                 ["actualScenarioSequence"] = new JsonArray(result.Executions.Select(node => JsonValue.Create(node?["scenarioId"]?.GetValue<string>())).ToArray()),
+                ["actualOutcome"] = result.Outcome?.DeepClone(),
                 ["findings"] = findings
             });
         }

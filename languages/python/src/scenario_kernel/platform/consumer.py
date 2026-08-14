@@ -453,6 +453,9 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
         results.append({
             "fixtureId": fixture["fixtureId"],
             "disposition": "PASS" if not findings else "FAIL",
+            "actualDisposition": result.get("disposition"),
+            "actualScenarioSequence": [e.get("scenarioId") for e in result.get("executions", [])],
+            "actualOutcome": result.get("outcome"),
             "findings": findings,
         })
     query = application["query"]
