@@ -19,7 +19,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         "minLength", "maxLength", "pattern",
         "minimum", "maximum",
         "minItems", "maxItems", "items",
-        "required", "properties", "additionalProperties", "allOf"
+        "required", "properties", "additionalProperties", "allOf", "anyOf"
     };
 
     private readonly IKernelSchemaRegistry _schemas;
@@ -90,6 +90,23 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         if (schema.TryGetProperty("type", out var type)) ValidateType(type, instance, instancePath);
         if (schema.TryGetProperty("allOf", out var conjuncts))
             foreach (var conjunct in conjuncts.EnumerateArray()) Validate(conjunct, instance, instancePath, cancellationToken);
+        if (schema.TryGetProperty("anyOf", out var disjuncts))
+        {
+            var matched = false;
+            foreach (var disjunct in disjuncts.EnumerateArray())
+            {
+                try
+                {
+                    Validate(disjunct, instance, instancePath, cancellationToken);
+                    matched = true;
+                    break;
+                }
+                catch (ContractAdmissionException)
+                {
+                }
+            }
+            if (!matched) Reject(instancePath, "the value does not match any admitted anyOf branch");
+        }
         ValidateString(schema, instance, instancePath);
         ValidateNumber(schema, instance, instancePath);
         ValidateArray(schema, instance, instancePath, cancellationToken);

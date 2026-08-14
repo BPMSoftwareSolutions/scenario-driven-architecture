@@ -112,7 +112,37 @@ def _parse_scenario(value: object) -> Scenario:
     )
 
 
-def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, ConsumerHandler]:
+def _port_outcome_override(port_outcomes: object, port_id: str, input_value: object) -> object:
+    if not isinstance(port_outcomes, dict):
+        return None
+    declared = port_outcomes.get(port_id)
+    if not isinstance(declared, dict):
+        return None
+    carrier: object = declared
+    by_carrier = declared.get("byCarrierType")
+    if isinstance(by_carrier, dict):
+        carrier_type = None
+        if isinstance(input_value, dict):
+            carrier_type = input_value.get("carrierType")
+        matched = by_carrier.get(str(carrier_type))
+        if isinstance(matched, dict):
+            carrier = matched
+    if not isinstance(carrier, dict):
+        return None
+    if carrier.get("status") == "FAILURE":
+        error = carrier.get("error")
+        code = error.get("code") if isinstance(error, dict) else None
+        raise RuntimeError(f"FIXTURE_PORT_FAILURE: '{port_id}'" + (f":{code}" if code else ""))
+    if "output" not in carrier:
+        raise RuntimeError(f"FIXTURE_PORT_OUTPUT_MISSING: '{port_id}'")
+    return copy.deepcopy(carrier["output"])
+
+
+def _port_handlers(
+    graph: dict[str, object],
+    root_input: object,
+    port_outcomes: object | None = None,
+) -> dict[str, ConsumerHandler]:
     interface = graph["interfaceAuthority"]
     if not isinstance(interface, dict) or not isinstance(interface.get("portBindings"), list):
         raise TypeError("Interface port authority is invalid")
@@ -131,7 +161,7 @@ def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, Co
             def return_declared_outcome(_input: object, outcome: object = declared_outcome) -> object:
                 return copy.deepcopy(outcome)
 
-            handlers[str(binding["portId"])] = return_declared_outcome
+            handler = return_declared_outcome
         elif capability == "sda-authority-transformation-port.v1":
             expression = configuration.get("expression")
             if not isinstance(expression, dict):
@@ -144,15 +174,75 @@ def _port_handlers(graph: dict[str, object], root_input: object) -> dict[str, Co
             ) -> object:
                 return SemanticTransformationEngine().transform(authority, input_value, root_input)
 
-            handlers[str(binding["portId"])] = transform
+            handler = transform
         else:
             raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
+        port_id = str(binding["portId"])
+        override = port_outcomes.get(port_id) if isinstance(port_outcomes, dict) else None
+
+        async def guarded(
+            input_value: object,
+            inner: ConsumerHandler = handler,
+            override_value: object = override,
+            outcome_authority: object = port_outcomes,
+            bound_port_id: str = port_id,
+        ) -> object:
+            if override_value is not None:
+                outcome = _port_outcome_override(outcome_authority, bound_port_id, input_value)
+                if outcome is not None:
+                    return copy.deepcopy(outcome)
+            result = inner(input_value)
+            return await result if asyncio.iscoroutine(result) else result
+
+        handlers[port_id] = guarded
     return handlers
+
+
+def _nested_scenario_invoker(
+    scenario_id: str,
+    scenarios_by_id: Mapping[str, Scenario],
+    kernel_holder: dict[str, object],
+    root_execution_id: str,
+    context: dict[str, object],
+) -> ConsumerHandler:
+    def invoke(input_value: object) -> object:
+        kernel = kernel_holder["kernel"]
+        if kernel is None:
+            raise RuntimeError("Scenario composition kernel is not attached")
+        scenario = scenarios_by_id.get(scenario_id)
+        if scenario is None:
+            raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: composed scenario '{scenario_id}' is not declared")
+        parent_execution_id = context["execution_id"]
+        nested_execution_id = f"{root_execution_id}.{scenario_id}"
+        previous = context["execution_id"]
+        context["execution_id"] = nested_execution_id
+
+        async def invoke_async() -> object:
+            try:
+                nested = await kernel.execute(scenario, ExecuteOptions(
+                    execution_id=nested_execution_id,
+                    root_execution_id=root_execution_id,
+                    parent_execution_id=parent_execution_id,
+                    input=copy.deepcopy(input_value),
+                ))
+                if nested.disposition in {"failed", "rejected"}:
+                    raise RuntimeError(f"CONSUMER_EXECUTION_PLAN_NESTED_{nested.disposition.upper()}")
+                return copy.deepcopy(nested.outcome)
+            finally:
+                context["execution_id"] = previous
+
+        return invoke_async()
+
+    return invoke
 
 
 def _execution_handlers(
     graph: dict[str, object],
     ports: Mapping[str, ConsumerHandler],
+    scenarios_by_id: Mapping[str, Scenario],
+    kernel_holder: dict[str, object],
+    root_execution_id: str,
+    context: dict[str, object],
 ) -> dict[str, ConsumerHandler]:
     authorities = graph.get("executionAuthorities")
     if not isinstance(authorities, list):
@@ -161,7 +251,20 @@ def _execution_handlers(
     for authority in authorities:
         if not isinstance(authority, dict) or not isinstance(authority.get("operations"), list):
             raise TypeError("Execution authority is invalid")
-        operation_handlers = [ports[str(operation["portId"])] for operation in authority["operations"] if isinstance(operation, dict)]
+        operation_handlers: list[ConsumerHandler] = []
+        for operation in authority["operations"]:
+            if not isinstance(operation, dict):
+                continue
+            if operation.get("kind") == "invoke-scenario":
+                operation_handlers.append(_nested_scenario_invoker(
+                    str(operation["scenarioId"]),
+                    scenarios_by_id,
+                    kernel_holder,
+                    root_execution_id,
+                    context,
+                ))
+            else:
+                operation_handlers.append(ports[str(operation["portId"])])
         async def execute(
             input_value: object,
             admitted_handlers: Sequence[ConsumerHandler] = operation_handlers,
@@ -201,7 +304,11 @@ def _project_transition(graph: dict[str, object], transition: dict[str, object],
     raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'")
 
 
-async def _execute(application: dict[str, dict[str, object]], input_value: object) -> dict[str, object]:
+async def _execute(
+    application: dict[str, dict[str, object]],
+    input_value: object,
+    port_outcomes: object | None = None,
+) -> dict[str, object]:
     capability = application["capability"]
     query = application["query"]
     graph = query["authorityGraph"]
@@ -219,14 +326,19 @@ async def _execute(application: dict[str, dict[str, object]], input_value: objec
     }
     root_input = copy.deepcopy(input_value)
     observer = InMemoryExecutionObserver()
+    root_execution_id = f"{capability['capabilityId']}.execution"
+    context: dict[str, object] = {"execution_id": None}
+    kernel_holder: dict[str, object] = {"kernel": None}
+    ports = _port_handlers(graph, root_input, port_outcomes)
+    handlers = _execution_handlers(graph, ports, scenarios_by_id, kernel_holder, root_execution_id, context)
     kernel = ScenarioKernel(
         _contract_validator(graph, scenarios),
-        InMemoryExecutionAuthorityResolver(_execution_handlers(graph, _port_handlers(graph, root_input))),
+        InMemoryExecutionAuthorityResolver(handlers),
         InMemorySemanticExecutor(),
         DispositionResolver(),
         observer,
     )
-    root_execution_id = f"{capability['capabilityId']}.execution"
+    kernel_holder["kernel"] = kernel
     scenario_id: str | None = str(capability["rootScenarioId"])
     parent_execution_id: str | None = None
     admitted_input = copy.deepcopy(input_value)
@@ -238,6 +350,7 @@ async def _execute(application: dict[str, dict[str, object]], input_value: objec
         visited.add(scenario_id)
         scenario = scenarios_by_id[scenario_id]
         execution_id = root_execution_id if parent_execution_id is None else f"{root_execution_id}.{scenario_id}"
+        context["execution_id"] = execution_id
         execution = await kernel.execute(scenario, ExecuteOptions(
             execution_id=execution_id,
             root_execution_id=root_execution_id,
@@ -334,7 +447,7 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
     for fixture in fixtures:
         if not isinstance(fixture, dict) or not isinstance(fixture.get("expected"), dict):
             raise TypeError("Fixture is invalid")
-        result = await _execute(application, copy.deepcopy(fixture["input"]))
+        result = await _execute(application, copy.deepcopy(fixture["input"]), fixture.get("portOutcomes"))
         findings = _fixture_findings(result, fixture["expected"])
         admitted = admitted and not findings
         results.append({

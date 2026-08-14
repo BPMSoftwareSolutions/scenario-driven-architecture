@@ -46,7 +46,7 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
         "$schema", "$id", "title", "description", "default", "examples",
         "type", "const", "enum", "minLength", "maxLength", "pattern",
         "minimum", "maximum", "minItems", "maxItems", "items",
-        "required", "properties", "additionalProperties",
+        "required", "properties", "additionalProperties", "anyOf",
     }
     unsupported = set(schema) - supported
     if unsupported:
@@ -57,6 +57,12 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
         return False
     if "enum" in schema and isinstance(schema["enum"], list) and value not in schema["enum"]:
         return False
+    if "anyOf" in schema:
+        branches = schema["anyOf"]
+        if not isinstance(branches, list) or not any(
+            isinstance(branch, dict) and _matches_schema(branch, value) for branch in branches
+        ):
+            return False
     expected_type = schema.get("type")
     type_matches = {
         "object": isinstance(value, dict),

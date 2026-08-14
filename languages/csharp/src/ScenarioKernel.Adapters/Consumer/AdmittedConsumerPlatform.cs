@@ -99,7 +99,8 @@ public static class AdmittedConsumerPlatform
     private static async Task<ConsumerExecutionResult> ExecuteApplicationAsync(
         ConsumerApplication application,
         JsonNode input,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        JsonObject? portOutcomeOverrides = null)
     {
         var graph = application.Query["authorityGraph"]!.AsObject();
         using var schemas = graph["contractAuthorities"] is null ? null : CreateSchemaRegistry(graph);
@@ -109,17 +110,20 @@ public static class AdmittedConsumerPlatform
         var observer = new InMemoryExecutionObserver();
         var rootInput = input.DeepClone();
         var rootExecutionId = $"{application.Capability["capabilityId"]!.GetValue<string>()}.execution";
-        var ports = CreatePortHandlers(graph, rootInput, rootExecutionId, application.RootDirectory);
-        var authorities = CreateExecutionAuthorities(graph, ports);
+        var scenarios = graph["scenarios"]!.AsArray()
+            .Select(node => ParseScenario(node!.AsObject()))
+            .ToDictionary(scenario => scenario.ScenarioId, StringComparer.Ordinal);
+        var context = new ExecutionContext { RootExecutionId = rootExecutionId };
+        var runner = new ScenarioCompositionRunner(scenarios, rootExecutionId, context);
+        var ports = CreatePortHandlers(graph, rootInput, rootExecutionId, application.RootDirectory, portOutcomeOverrides);
+        var authorities = CreateExecutionAuthorities(graph, ports, runner);
         var kernel = new global::ScenarioKernel.ScenarioKernel(
             validator,
             new InMemoryExecutionAuthorityResolver(authorities),
             new InMemorySemanticExecutor(),
             new global::ScenarioKernel.DispositionResolver(),
             observer);
-        var scenarios = graph["scenarios"]!.AsArray()
-            .Select(node => ParseScenario(node!.AsObject()))
-            .ToDictionary(scenario => scenario.ScenarioId, StringComparer.Ordinal);
+        runner.AttachKernel(kernel);
         var transitions = graph["transitions"]!.AsArray()
             .Select(node => node!.AsObject())
             .ToDictionary(node => node["from"]!["scenarioId"]!.GetValue<string>(), StringComparer.Ordinal);
@@ -135,6 +139,7 @@ public static class AdmittedConsumerPlatform
                 throw new InvalidOperationException($"Consumer execution cycle reached '{scenarioId}'.");
             var scenario = scenarios[scenarioId];
             var executionId = parentExecutionId is null ? rootExecutionId : $"{rootExecutionId}.{scenarioId}";
+            context.ExecutionId = executionId;
             var execution = await kernel.ExecuteAsync(
                 scenario, executionId, rootExecutionId, admittedInput, parentExecutionId, cancellationToken);
             var outcome = ToNode(execution.Outcome);
@@ -199,23 +204,27 @@ public static class AdmittedConsumerPlatform
         JsonObject graph,
         JsonNode rootInput,
         string rootExecutionId,
-        string rootDirectory)
+        string rootDirectory,
+        JsonObject? portOutcomeOverrides)
     {
         var bindings = graph["interfaceAuthority"]!["portBindings"]!.AsArray();
         return bindings.ToDictionary(
             node => node!["portId"]!.GetValue<string>(),
-            node => (IExecutionHandler)new AuthorityPortHandler(node!.AsObject(), rootInput, rootExecutionId, rootDirectory),
+            node => (IExecutionHandler)new AuthorityPortHandler(node!.AsObject(), rootInput, rootExecutionId, rootDirectory, portOutcomeOverrides),
             StringComparer.Ordinal);
     }
 
     private static IEnumerable<ExecutionAuthority> CreateExecutionAuthorities(
         JsonObject graph,
-        IReadOnlyDictionary<string, IExecutionHandler> ports) =>
+        IReadOnlyDictionary<string, IExecutionHandler> ports,
+        ScenarioCompositionRunner runner) =>
         graph["executionAuthorities"]!.AsArray().Select(node =>
         {
             var authority = node!.AsObject();
             var handlers = authority["operations"]!.AsArray().Select(operation =>
             {
+                if (string.Equals(operation!["kind"]?.GetValue<string>(), "invoke-scenario", StringComparison.Ordinal))
+                    return (IExecutionHandler)new ScenarioInvocationHandler(operation["scenarioId"]!.GetValue<string>(), runner);
                 var portId = operation!["portId"]?.GetValue<string>()
                     ?? throw new InvalidOperationException("MISSING_SDA_PLATFORM_CAPABILITY: C# consumer host requires invoke-port authority.");
                 return ports[portId];
@@ -290,7 +299,9 @@ public static class AdmittedConsumerPlatform
         foreach (var fixtureNode in application.Fixtures["fixtures"]!.AsArray())
         {
             var fixture = fixtureNode!.AsObject();
-            var result = await ExecuteApplicationAsync(application, fixture["input"]!.DeepClone(), cancellationToken);
+            var result = await ExecuteApplicationAsync(
+                application, fixture["input"]!.DeepClone(), cancellationToken,
+                fixture["portOutcomes"] as JsonObject);
             var expected = fixture["expected"]!.AsObject();
             var findings = EvaluateFixture(result.ToJsonObject(), expected);
             if (findings.Count > 0) admitted = false;
@@ -391,11 +402,29 @@ public static class AdmittedConsumerPlatform
         JsonObject binding,
         JsonNode rootInput,
         string rootExecutionId,
-        string rootDirectory) : IExecutionHandler
+        string rootDirectory,
+        JsonObject? portOutcomeOverrides) : IExecutionHandler
     {
         public ValueTask<object?> InvokeAsync(object? admittedInput, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var portId = binding["portId"]!.GetValue<string>();
+            if (portOutcomeOverrides is not null &&
+                portOutcomeOverrides.TryGetPropertyValue(portId, out var overrideNode) &&
+                overrideNode is JsonObject declared)
+            {
+                JsonNode carrier = declared;
+                if (declared["byCarrierType"] is JsonObject byCarrierType)
+                {
+                    var carrierType = (ToNode(admittedInput) as JsonObject)?["carrierType"]?.GetValue<string>() ?? "";
+                    if (byCarrierType[carrierType] is JsonNode byType) carrier = byType;
+                }
+                if (carrier["status"]?.GetValue<string>() == "FAILURE")
+                    throw new InvalidOperationException(carrier["error"]?["code"]?.GetValue<string>() ?? $"FIXTURE_PORT_FAILURE: '{portId}'.");
+                if (carrier["output"] is JsonNode output)
+                    return ValueTask.FromResult<object?>(output.DeepClone());
+                throw new InvalidOperationException($"FIXTURE_PORT_OUTPUT_MISSING: '{portId}'.");
+            }
             var capability = binding["platformCapabilityId"]!.GetValue<string>();
             var input = ToNode(admittedInput);
             if (capability == "sda-declarative-value-port.v1")
@@ -423,6 +452,59 @@ public static class AdmittedConsumerPlatform
                 return ValueTask.FromResult<object?>(result);
             }
             throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{capability}'");
+        }
+    }
+
+    private sealed class ExecutionContext
+    {
+        public string RootExecutionId { get; init; } = "";
+        public string ExecutionId { get; set; } = "";
+    }
+
+    private sealed class ScenarioCompositionRunner(
+        IReadOnlyDictionary<string, Scenario> scenarios,
+        string rootExecutionId,
+        ExecutionContext context)
+    {
+        private global::ScenarioKernel.ScenarioKernel? _kernel;
+
+        public void AttachKernel(global::ScenarioKernel.ScenarioKernel kernel) => _kernel = kernel;
+
+        public async ValueTask<JsonNode?> InvokeScenarioAsync(
+            string scenarioId,
+            JsonNode input,
+            CancellationToken cancellationToken)
+        {
+            if (_kernel is null) throw new InvalidOperationException("Scenario composition kernel is not attached.");
+            if (!scenarios.TryGetValue(scenarioId, out var scenario))
+                throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: composed scenario '{scenarioId}' is not declared.");
+            var parentExecutionId = context.ExecutionId;
+            var nestedExecutionId = $"{rootExecutionId}.{scenarioId}";
+            var previous = context.ExecutionId;
+            context.ExecutionId = nestedExecutionId;
+            try
+            {
+                var nested = await _kernel.ExecuteAsync(
+                    scenario, nestedExecutionId, rootExecutionId, input, parentExecutionId, cancellationToken);
+                if (nested.Disposition is "failed" or "rejected")
+                    throw new InvalidOperationException($"CONSUMER_EXECUTION_PLAN_NESTED_{nested.Disposition.ToUpperInvariant()}");
+                return ToNode(nested.Outcome);
+            }
+            finally
+            {
+                context.ExecutionId = previous;
+            }
+        }
+    }
+
+    private sealed class ScenarioInvocationHandler(string scenarioId, ScenarioCompositionRunner runner) : IExecutionHandler
+    {
+        public async ValueTask<object?> InvokeAsync(object? admittedInput, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var input = ToNode(admittedInput)
+                ?? throw new InvalidOperationException("Composed scenario input is absent.");
+            return await runner.InvokeScenarioAsync(scenarioId, input, cancellationToken);
         }
     }
 
