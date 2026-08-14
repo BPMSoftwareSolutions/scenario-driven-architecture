@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Mapping, Sequence, TypedDict
 
 from ..adapters import (
     InMemoryExecutionAuthorityResolver,
@@ -24,6 +24,14 @@ from ..execution import ContractValidator
 from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
 
 ConsumerHandler = Callable[[object], object]
+
+
+class _KernelHolder(TypedDict):
+    kernel: ScenarioKernel | None
+
+
+class _ExecutionContext(TypedDict):
+    execution_id: str | None
 
 
 def _read_object(path: Path) -> dict[str, object]:
@@ -133,9 +141,11 @@ def _port_outcome_override(port_outcomes: object, port_id: str, input_value: obj
         error = carrier.get("error")
         code = error.get("code") if isinstance(error, dict) else None
         raise RuntimeError(f"FIXTURE_PORT_FAILURE: '{port_id}'" + (f":{code}" if code else ""))
-    if "output" not in carrier:
-        raise RuntimeError(f"FIXTURE_PORT_OUTPUT_MISSING: '{port_id}'")
-    return copy.deepcopy(carrier["output"])
+    if "output" in carrier:
+        return copy.deepcopy(carrier["output"])
+    if "status" not in carrier:
+        return copy.deepcopy(carrier)
+    raise RuntimeError(f"FIXTURE_PORT_OUTPUT_MISSING: '{port_id}'")
 
 
 def _port_handlers(
@@ -155,6 +165,7 @@ def _port_handlers(
         configuration = binding["configuration"]
         if not isinstance(configuration, dict):
             raise TypeError("Port configuration is invalid")
+        handler: ConsumerHandler
         if capability == "sda-declarative-value-port.v1":
             declared_outcome = copy.deepcopy(configuration.get("outcome"))
 
@@ -201,9 +212,9 @@ def _port_handlers(
 def _nested_scenario_invoker(
     scenario_id: str,
     scenarios_by_id: Mapping[str, Scenario],
-    kernel_holder: dict[str, object],
+    kernel_holder: _KernelHolder,
     root_execution_id: str,
-    context: dict[str, object],
+    context: _ExecutionContext,
 ) -> ConsumerHandler:
     def invoke(input_value: object) -> object:
         kernel = kernel_holder["kernel"]
@@ -240,9 +251,9 @@ def _execution_handlers(
     graph: dict[str, object],
     ports: Mapping[str, ConsumerHandler],
     scenarios_by_id: Mapping[str, Scenario],
-    kernel_holder: dict[str, object],
+    kernel_holder: _KernelHolder,
     root_execution_id: str,
-    context: dict[str, object],
+    context: _ExecutionContext,
 ) -> dict[str, ConsumerHandler]:
     authorities = graph.get("executionAuthorities")
     if not isinstance(authorities, list):
@@ -327,8 +338,8 @@ async def _execute(
     root_input = copy.deepcopy(input_value)
     observer = InMemoryExecutionObserver()
     root_execution_id = f"{capability['capabilityId']}.execution"
-    context: dict[str, object] = {"execution_id": None}
-    kernel_holder: dict[str, object] = {"kernel": None}
+    context: _ExecutionContext = {"execution_id": None}
+    kernel_holder: _KernelHolder = {"kernel": None}
     ports = _port_handlers(graph, root_input, port_outcomes)
     handlers = _execution_handlers(graph, ports, scenarios_by_id, kernel_holder, root_execution_id, context)
     kernel = ScenarioKernel(
@@ -450,11 +461,14 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
         result = await _execute(application, copy.deepcopy(fixture["input"]), fixture.get("portOutcomes"))
         findings = _fixture_findings(result, fixture["expected"])
         admitted = admitted and not findings
+        executions = result.get("executions")
+        if not isinstance(executions, list):
+            raise TypeError("Consumer result execution lineage is invalid")
         results.append({
             "fixtureId": fixture["fixtureId"],
             "disposition": "PASS" if not findings else "FAIL",
             "actualDisposition": result.get("disposition"),
-            "actualScenarioSequence": [e.get("scenarioId") for e in result.get("executions", [])],
+            "actualScenarioSequence": [e.get("scenarioId") for e in executions if isinstance(e, dict)],
             "actualOutcome": result.get("outcome"),
             "findings": findings,
         })

@@ -424,6 +424,8 @@ public static class AdmittedConsumerPlatform
                     throw new InvalidOperationException(carrier["error"]?["code"]?.GetValue<string>() ?? $"FIXTURE_PORT_FAILURE: '{portId}'.");
                 if (carrier["output"] is JsonNode output)
                     return ValueTask.FromResult<object?>(output.DeepClone());
+                if (carrier["status"] is null)
+                    return ValueTask.FromResult<object?>(carrier.DeepClone());
                 throw new InvalidOperationException($"FIXTURE_PORT_OUTPUT_MISSING: '{portId}'.");
             }
             var capability = binding["platformCapabilityId"]!.GetValue<string>();
