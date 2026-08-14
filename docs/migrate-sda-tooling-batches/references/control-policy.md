@@ -14,6 +14,7 @@
 | Observable equivalence | Frozen legacy provider oracle |
 | Obligation disposition | Frozen legacy obligation oracle |
 | Cross-target portability | Node, Python, and C# fixture execution |
+| Durable projection receipt | Version-controlled physical `capabilities/<capability-id>` workspace and hash-complete projection manifest |
 | Active implementation | Responsibility provider binding |
 | Retain or roll back | Deterministic conveyor plus full-gate exit code |
 
@@ -90,17 +91,27 @@ Never use `tooling:run` to promote an unreviewed backlog. Use serial `tooling:pr
 
 For each capability require:
 
-- raw request and response file hashes;
-- structured candidate hash;
+- one version-controlled physical `capabilities/<capability-id>` workspace;
+- semantic source authorities and every required target projection in that
+  workspace;
+- a tracked `projected/projection-manifest.json` whose listed hashes exactly
+  match every physical projected file;
+- raw request and response file hashes as authoring lineage testimony, never as
+  a substitute projection receipt;
+- structured candidate hash as authoring lineage testimony;
 - every changed artifact's source hash, derived hash, exact finding, and edit operation;
 - final workbench hash set and unchanged-artifact count;
 - Gemini provider/model identity and one-attempt proof;
 - exact canonical-feature wording binding;
 - target fixture results;
 - legacy outcome equality and obligation dispositions;
-- projection manifest/runtime digest evidence;
+- physical projection-manifest/runtime digest equality;
 - full-gate executable, arguments, exit code, duration, and output hashes;
 - final active provider ID, implementation reference, and protocol;
 - updated inventory state `PROMOTED`.
 
 Retain the legacy oracle after promotion for repeat projection and upgrade equivalence testing.
+
+Ignored `artifacts/live` files, mutable workbenches, reports, and standalone
+attestations are diagnostic testimony only. They cannot satisfy projection,
+verification, promotion, or completion gates.

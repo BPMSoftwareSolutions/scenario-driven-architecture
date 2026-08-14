@@ -79,6 +79,12 @@ The principal architectural conclusion is:
 
 > Fully declarable means no consumer or presentation decision is hidden in executable code. It does not mean eliminating native mechanics code. Operating-system event loops, widget construction, accessibility APIs, focus plumbing, and rendering ABIs remain provider mechanics, projected from an immutable plan and admitted once through evidence.
 
+The durable proof object is not an ignored receipt file. It is the physical,
+version-controlled capability workspace containing the semantic source, every
+required generated native target, and a hash-complete projection manifest.
+Run reports, model responses, workbenches, and standalone attestations remain
+diagnostic testimony; none can substitute for those projected bytes.
+
 ## Recommended decision
 
 Adopt the following as the implementation starting point:
@@ -798,7 +804,8 @@ regenerates the provider from semantic data plus a data-only target-binding
 profile. The real application must cut over, and the handwritten provider must
 leave the active language tree and build graph. React, browser DOM,
 Avalonia, and the other targets remain protocol and oracle evidence until that
-closure receipt exists.
+physical WPF capability projection is version controlled, manifest-complete,
+and admitted.
 
 This correction distinguishes generated consumer code from semantic provider
 closure. A generated XAML shell that depends on a handwritten WPF runtime is
@@ -945,13 +952,14 @@ Deliverables:
 Exit criterion: deleting all projected WPF output and rerunning the admitted
 generic capability conveyor restores a provider that passes the complete native corpus, has no
 dependency on handwritten WPF presentation code, and is selected by the real
-application binding. An admitted closure receipt confirms that the legacy
+application binding. An admitted physical capability projection confirms that the legacy
 provider is no longer active and no WPF-specific migration executable is on the
 projection path.
 
 ### Phase I — Cross-apply the closed semantic presentation to other targets
 
-Precondition: Phase H's WPF closure receipt is admitted. Suggested sequence:
+Precondition: Phase H's physical WPF capability projection is version
+controlled, manifest-complete, and admitted. Suggested sequence:
 
 1. Avalonia through a new target-binding profile over the closed WPF-proven semantics;
 2. React and browser DOM reprojection through the same authority;

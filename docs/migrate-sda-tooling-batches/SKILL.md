@@ -73,7 +73,7 @@ Invoke the generic connector from its repository:
 npm run obtain -- --request <absolute-request-path> --provider-authority .\config\provider-authority.json
 ```
 
-Persist the normalized response beneath `agentic-harness/artifacts/live/<run-id>/model-response.json`. Reject responses that are not `MODEL_RESPONSE_OBTAINED`, do not use Gemini, or report an attempt count other than one.
+Persist the normalized response beneath `agentic-harness/artifacts/live/<run-id>/model-response.json` as immutable diagnostic testimony. That ignored run artifact can support curation lineage, but it is not a migration, projection, verification, or promotion receipt and cannot satisfy a completion gate. Reject responses that are not `MODEL_RESPONSE_OBTAINED`, do not use Gemini, or report an attempt count other than one.
 
 Generate the testimony binding fields without reserializing the response:
 
@@ -151,6 +151,13 @@ Use the ordinary SDA projector to produce the Node, Python, and C# executable
 workspace. Executable source must originate only from projection. The operator
 must not write or patch generated executable files.
 
+The durable receipt is the physical, version-controlled capability workspace
+under `capabilities/<capability-id>`. Its semantic source, target applications,
+and hash-complete `projected/projection-manifest.json` must be added to version
+control together. A run report, ignored artifact, workbench, model response, or
+standalone attestation may diagnose the run but cannot substitute for the
+physical projection or establish completion.
+
 Use a shorter physical workspace alias when Windows path budgets require it. Preserve the semantic capability ID.
 
 ### 5. Prove before promotion
@@ -165,11 +172,16 @@ Require all of the following:
 
 - closed-contract admission;
 - projected-only executable origin;
+- every required physical target projection is present beneath the capability,
+  is listed with its byte hash in `projected/projection-manifest.json`, matches
+  that hash, and is tracked by version control;
 - every fixture passes on every required target;
 - projected Node outcomes deeply equal the legacy provider outcomes;
 - obligation dispositions exactly match;
-- request, response, structured candidate, curation receipts, final workbench,
-  provider, model, attempt, identities, and canonical wording are hash-bound.
+- request, response, structured candidate, curation findings, final workbench,
+  provider, model, attempt, identities, and canonical wording remain
+  hash-bound lineage testimony without being mistaken for the durable physical
+  projection receipt.
 
 Treat every mismatch as information about the candidate or shared platform. Fix reusable platform causes and add regression coverage before re-verifying. Never weaken a fixture or oracle merely to obtain a pass.
 
@@ -197,6 +209,9 @@ After the batch, run:
 node <skill-root>\scripts\audit-batch.mjs --harness <agentic-harness-root> <capability-id> [<capability-id> ...]
 ```
 
-Require exit code zero. Run `git diff --check` in both repositories and report tests, promotion receipts, inventory movement, reusable fixes, deferred candidates, and uncommitted changes.
+Require exit code zero. Run `git diff --check` in both repositories and report
+tests, physical capability projections, inventory movement, reusable fixes,
+deferred candidates, and uncommitted changes. Never report an ignored run
+artifact as the durable proof of migration.
 
 Apply the scale/hold/shrink rule from the control policy. A successful batch authorizes only the next bounded increment; it never authorizes unattended migration of the remaining inventory.

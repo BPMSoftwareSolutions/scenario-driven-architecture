@@ -68,6 +68,13 @@ capability meaning. Generated native artifacts are content-addressed,
 lineage-bound, reproducible, disposable build products; they are never the
 semantic source of truth.
 
+For closure, however, those generated artifacts must exist as one physical,
+version-controlled capability projection beside their semantic source. That
+capability workspace and its hash-complete projection manifest are the durable
+projection receipt. An ignored run artifact, mutable workbench, model response,
+report, or standalone attestation may provide diagnostic testimony but cannot
+substitute for the physical projection or authorize cutover.
+
 The WPF pilot must cover the complete active presentation responsibility, not
 only element construction. Its closure inventory includes:
 
@@ -139,13 +146,15 @@ Passing element-level or structural tests alone does not satisfy this gate.
 
 ## Conformance implications
 
-- Track closure through admitted feature scenarios, fixtures, projection
-  evidence, and provider-binding receipts rather than a WPF-specific inventory
-  executable.
+- Track closure through admitted feature scenarios, fixtures, the
+  version-controlled physical capability projection and its hash-complete
+  manifest, and provider binding rather than a WPF-specific inventory
+  executable or an ignored evidence receipt.
 - Fail closure when generated WPF artifacts reference `ScenarioKernel.Wpf` or
   another handwritten presentation assembly.
 - Prove canonical database round-trip identity for all presentation authority.
 - Run the native oracle and projected provider side by side before cutover.
 - After cutover, fail repository governance if active handwritten WPF
   presentation source or project references reappear.
-- Keep other target profiles frozen until the WPF closure receipt is admitted.
+- Keep other target profiles frozen until the WPF physical capability
+  projection is version controlled, manifest-complete, and admitted.
