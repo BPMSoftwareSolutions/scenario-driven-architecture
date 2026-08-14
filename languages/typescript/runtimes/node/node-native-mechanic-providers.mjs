@@ -778,6 +778,258 @@ export async function observeExternalRepresentation(referenceUrl, { method = "GE
   };
 }
 
+export function createGovernedEffectContext(overrides = {}) {
+  return {
+    credentialBindings: new Map(),
+    credentialReader: overrides.credentialReader ?? ((referenceName) => process.env[referenceName]),
+    randomId: overrides.randomId ?? (() => crypto.randomUUID()),
+    now: overrides.now ?? (() => new Date()),
+    fetch: overrides.fetch ?? globalThis.fetch,
+    allowLoopbackHttpForConformance: overrides.allowLoopbackHttpForConformance === true
+  };
+}
+
+function effectNow(effectContext) {
+  const value = effectContext.now();
+  return value instanceof Date ? value : new Date(value);
+}
+
+function credentialBindingEvidence(payload, context, disposition, details = {}) {
+  return {
+    contractId: "external-credential-binding-evidence.v1",
+    disposition,
+    opaqueBindingId: details.opaqueBindingId ?? "none",
+    referenceName: payload.credentialReference ?? "unavailable",
+    invocationIdentity: payload.invocationIdentity ?? "unavailable",
+    requestingCapabilityId: payload.requestingCapabilityId ?? "unavailable",
+    endpointAuthorityDigest: payload.endpointAuthorityDigest ?? null,
+    credentialInjectionRuleId: details.credentialInjectionRuleId ?? "none",
+    nonDisclosureVerified: true,
+    detail: details.detail ?? disposition,
+    effectLineage: [...(Array.isArray(payload.effectLineage) ? payload.effectLineage : []), context.rootExecutionId]
+  };
+}
+
+function unwrapEffectPayload(input, contractId) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(`${contractId.toUpperCase().replaceAll("-", "_")}_REQUEST_REQUIRED`);
+  if (input.contractId === contractId) {
+    if (!input.payload || typeof input.payload !== "object" || Array.isArray(input.payload)) throw new Error(`${contractId.toUpperCase().replaceAll("-", "_")}_PAYLOAD_REQUIRED`);
+    return input.payload;
+  }
+  return input;
+}
+
+export async function bindExternalCredentialReference(configuration, input, context, suppliedEffectContext) {
+  const effectContext = suppliedEffectContext ?? createGovernedEffectContext();
+  const payload = unwrapEffectPayload(input, "bind-external-credential-reference-input.v1");
+  const required = ["credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope"];
+  if (required.some((field) => typeof payload[field] !== "string" || payload[field].length === 0)) {
+    return credentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE", { detail: "required binding authority is absent" });
+  }
+  const authorities = Array.isArray(configuration?.credentialAuthorities) ? configuration.credentialAuthorities : [];
+  const authority = authorities.find((entry) => entry.referenceName === payload.credentialReference);
+  if (!authority) return credentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+  const admittedCapabilities = authority.requestingCapabilityIds ?? [];
+  const admittedDigests = authority.endpointAuthorityDigests ?? [];
+  const admittedScopes = authority.effectScopes ?? [];
+  if (!admittedCapabilities.includes(payload.requestingCapabilityId) || !admittedDigests.includes(payload.endpointAuthorityDigest) || !admittedScopes.includes(payload.effectScope)) {
+    return credentialBindingEvidence(payload, context, "IDENTITY_MISMATCH");
+  }
+  if (authority.source !== "environment" || typeof authority.injectionRule?.id !== "string" || typeof authority.injectionRule?.headerName !== "string") {
+    return credentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+  }
+  const credential = effectContext.credentialReader(authority.referenceName);
+  if (typeof credential !== "string" || credential.length === 0) {
+    return credentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE");
+  }
+  const opaqueBindingId = `opaque-credential-binding:${effectContext.randomId()}`;
+  const lifetimeMilliseconds = Number.isInteger(authority.lifetimeMilliseconds) && authority.lifetimeMilliseconds > 0
+    ? authority.lifetimeMilliseconds
+    : 120000;
+  const createdAt = effectNow(effectContext).getTime();
+  effectContext.credentialBindings.set(opaqueBindingId, {
+    credential,
+    invocationIdentity: payload.invocationIdentity,
+    requestingCapabilityId: payload.requestingCapabilityId,
+    endpointAuthorityDigest: payload.endpointAuthorityDigest,
+    effectScope: payload.effectScope,
+    credentialInjectionRuleId: authority.injectionRule.id,
+    headerName: authority.injectionRule.headerName.toLowerCase(),
+    expiresAt: createdAt + lifetimeMilliseconds
+  });
+  return credentialBindingEvidence(payload, context, "BOUND", {
+    opaqueBindingId,
+    credentialInjectionRuleId: authority.injectionRule.id,
+    detail: "one-use external credential reference bound"
+  });
+}
+
+function sha256Bytes(bytes) {
+  return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function isCanonicalBase64(value) {
+  if (typeof value !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)) return false;
+  return Buffer.from(value, "base64").toString("base64") === value;
+}
+
+function transportDispositionFor(error, reachedStage, timedOut, cancelled) {
+  if (timedOut) return "timed-out";
+  if (cancelled) return "cancelled";
+  const code = error?.cause?.code ?? error?.code;
+  if (["ENOTFOUND", "EAI_AGAIN"].includes(code)) return "dns-failed";
+  if (typeof code === "string" && (code.includes("CERT") || code.includes("TLS") || code.includes("SSL"))) return "tls-failed";
+  if (["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENETUNREACH"].includes(code)) return "connect-failed";
+  return reachedStage === "reading-response" ? "read-failed" : "transmission-failed";
+}
+
+function httpExchangeEvidence(payload, context, effectContext, values = {}) {
+  const startedAt = values.startedAt ?? effectNow(effectContext);
+  const completedAt = values.completedAt ?? effectNow(effectContext);
+  return {
+    contractId: "governed-http-exchange-evidence.v1",
+    disposition: values.disposition ?? "transport-failed",
+    exchangeKind: payload.exchangeKind ?? "transport-failure",
+    transportDisposition: values.transportDisposition ?? "denied",
+    httpStatus: values.httpStatus ?? 0,
+    allowedResponseHeaders: values.allowedResponseHeaders ?? {},
+    boundedBytes: values.boundedBytes ?? 0,
+    requestBodyHash: values.requestBodyHash ?? null,
+    responseBodyHash: values.responseBodyHash ?? null,
+    responseBodyBytes: values.responseBodyBytes ?? null,
+    reachedStage: values.reachedStage ?? "admission",
+    exchangeCount: values.exchangeCount ?? 0,
+    timing: {
+      startedAt: startedAt.toISOString(),
+      completedAt: completedAt.toISOString(),
+      durationMilliseconds: Math.max(0, completedAt.getTime() - startedAt.getTime())
+    },
+    redactionVerified: true,
+    lineageId: payload.lineageId ?? "unavailable",
+    effectLineage: [...(Array.isArray(payload.effectLineage) ? payload.effectLineage : []), context.rootExecutionId]
+  };
+}
+
+function consumeCredentialBinding(effectContext, payload, rule) {
+  const bindingId = payload.opaqueCredentialBinding?.bindingId;
+  if (typeof bindingId !== "string" || bindingId.length === 0) return null;
+  const binding = effectContext.credentialBindings.get(bindingId);
+  if (!binding) return null;
+  effectContext.credentialBindings.delete(bindingId);
+  if (binding.expiresAt < effectNow(effectContext).getTime() ||
+      binding.invocationIdentity !== payload.invocationIdentity ||
+      binding.endpointAuthorityDigest !== payload.endpointAuthorityDigest ||
+      binding.credentialInjectionRuleId !== payload.credentialInjectionRuleId ||
+      payload.opaqueCredentialBinding.credentialInjectionRuleId !== payload.credentialInjectionRuleId ||
+      binding.headerName !== rule.headerName.toLowerCase()) return null;
+  return binding;
+}
+
+export async function observeGovernedHttpExchange(configuration, input, context, suppliedEffectContext) {
+  const effectContext = suppliedEffectContext ?? createGovernedEffectContext();
+  const payload = unwrapEffectPayload(input, "observe-governed-http-exchange-input.v1");
+  const startedAt = effectNow(effectContext);
+  let requestUrl;
+  try { requestUrl = new URL(payload.requestUrl); }
+  catch { return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-endpoint", reachedStage: "endpoint-admission", startedAt }); }
+  const loopbackConformance = effectContext.allowLoopbackHttpForConformance === true &&
+    requestUrl.protocol === "http:" && ["127.0.0.1", "localhost", "::1"].includes(requestUrl.hostname);
+  if (requestUrl.protocol !== "https:" && !loopbackConformance) {
+    return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-endpoint", reachedStage: "endpoint-admission", startedAt });
+  }
+  const endpoint = (configuration?.endpointAuthorities ?? []).find((entry) =>
+    entry.endpointAuthorityDigest === payload.endpointAuthorityDigest &&
+    (entry.urlPrefixes ?? []).some((prefix) => payload.requestUrl.startsWith(prefix)) &&
+    (entry.methods ?? []).includes(payload.method));
+  if (!endpoint) return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-endpoint", reachedStage: "endpoint-admission", startedAt });
+  if (!isCanonicalBase64(payload.requestBodyBytes) || !Number.isInteger(payload.timeoutMilliseconds) || payload.timeoutMilliseconds < 1 ||
+      !Number.isInteger(payload.maxResponseBytes) || payload.maxResponseBytes < 1) {
+    return httpExchangeEvidence(payload, context, effectContext, { disposition: "transport-failed", reachedStage: "request-admission", startedAt });
+  }
+  const safeHeaders = payload.safeHeaders && typeof payload.safeHeaders === "object" && !Array.isArray(payload.safeHeaders) ? payload.safeHeaders : {};
+  const allowedRequestHeaders = new Set((endpoint.allowedRequestHeaders ?? []).map((name) => name.toLowerCase()));
+  const credentialHeaderNames = new Set(["authorization", "proxy-authorization", "x-api-key", "x-goog-api-key"]);
+  for (const [name, value] of Object.entries(safeHeaders)) {
+    const normalized = name.toLowerCase();
+    if (!allowedRequestHeaders.has(normalized) || credentialHeaderNames.has(normalized) || typeof value !== "string" || /[\r\n]/u.test(value)) {
+      return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-credential", reachedStage: "request-header-admission", startedAt });
+    }
+  }
+  const allowedResponseHeaders = new Set((endpoint.allowedResponseHeaders ?? []).map((name) => name.toLowerCase()));
+  if (!Array.isArray(payload.allowedResponseHeaders) || payload.allowedResponseHeaders.some((name) => !allowedResponseHeaders.has(String(name).toLowerCase()))) {
+    return httpExchangeEvidence(payload, context, effectContext, { disposition: "transport-failed", reachedStage: "response-header-admission", startedAt });
+  }
+  const rule = (configuration?.credentialInjectionRules ?? []).find((entry) => entry.id === payload.credentialInjectionRuleId);
+  const binding = rule ? consumeCredentialBinding(effectContext, payload, rule) : null;
+  if (!binding) return httpExchangeEvidence(payload, context, effectContext, { disposition: "rejected-credential", reachedStage: "credential-binding", startedAt });
+  const requestBody = Buffer.from(payload.requestBodyBytes, "base64");
+  const requestBodyHash = sha256Bytes(requestBody);
+  if (context.signal?.aborted) {
+    return httpExchangeEvidence(payload, context, effectContext, { disposition: "cancelled", transportDisposition: "cancelled", reachedStage: "pre-exchange-cancellation", requestBodyHash, startedAt });
+  }
+  const controller = new AbortController();
+  let timedOut = false;
+  let cancelled = false;
+  const onCancellation = () => { cancelled = true; controller.abort(context.signal?.reason); };
+  context.signal?.addEventListener("abort", onCancellation, { once: true });
+  const timeout = setTimeout(() => { timedOut = true; controller.abort(new DOMException("Timed out", "TimeoutError")); }, payload.timeoutMilliseconds);
+  let reachedStage = "request-transmission";
+  try {
+    const response = await effectContext.fetch(payload.requestUrl, {
+      method: payload.method,
+      headers: { ...safeHeaders, [rule.headerName.toLowerCase()]: binding.credential },
+      body: requestBody.length > 0 ? requestBody : undefined,
+      redirect: "manual",
+      signal: controller.signal
+    });
+    reachedStage = "reading-response";
+    const chunks = [];
+    let boundedBytes = 0;
+    if (response.body) {
+      for await (const chunk of response.body) {
+        const bytes = Buffer.from(chunk);
+        boundedBytes += bytes.length;
+        if (boundedBytes > payload.maxResponseBytes) {
+          return httpExchangeEvidence(payload, context, effectContext, {
+            disposition: "oversized-response-rejected", transportDisposition: "oversized", httpStatus: response.status,
+            boundedBytes: payload.maxResponseBytes, requestBodyHash, reachedStage: "response-bound", exchangeCount: 1, startedAt
+          });
+        }
+        chunks.push(bytes);
+      }
+    }
+    const responseBody = Buffer.concat(chunks);
+    const retainedHeaders = {};
+    for (const name of payload.allowedResponseHeaders) {
+      const value = response.headers.get(name);
+      if (value !== null) retainedHeaders[name.toLowerCase()] = value;
+    }
+    const redirected = response.status >= 300 && response.status < 400;
+    return httpExchangeEvidence(payload, context, effectContext, {
+      disposition: redirected ? "transport-failed" : response.status >= 200 && response.status < 300 ? "completed" : "retained-non-success",
+      transportDisposition: redirected ? "redirection-limited" : "completed",
+      httpStatus: response.status,
+      allowedResponseHeaders: retainedHeaders,
+      boundedBytes,
+      requestBodyHash,
+      responseBodyHash: sha256Bytes(responseBody),
+      responseBodyBytes: responseBody.toString("base64"),
+      reachedStage: redirected ? "redirect-policy" : "response-complete",
+      exchangeCount: 1,
+      startedAt
+    });
+  } catch (error) {
+    const transportDisposition = transportDispositionFor(error, reachedStage, timedOut, cancelled);
+    return httpExchangeEvidence(payload, context, effectContext, {
+      disposition: transportDisposition === "timed-out" ? "timed-out" : transportDisposition === "cancelled" ? "cancelled" : "transport-failed",
+      transportDisposition, requestBodyHash, reachedStage, exchangeCount: 1, startedAt
+    });
+  } finally {
+    clearTimeout(timeout);
+    context.signal?.removeEventListener("abort", onCancellation);
+  }
+}
+
 function nestedExecutionTestimony(binding, application, result) {
   const testimony = {
     testimonyType: "nested-capability-execution-testimony.v1",
@@ -830,7 +1082,8 @@ async function invokeGovernedSerialExecution(configuration, carrier, context, bi
 
 function runtimeFinding(code, context = {}) { return { code, context }; }
 
-export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericModelConnector, testArtifactContext }) {
+export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericModelConnector, testArtifactContext, nativeEffectContext }) {
+  const effectContext = nativeEffectContext ?? createGovernedEffectContext();
   const contractAdmissions = new Map([
     ["sda-fixture-contract-validator.v1", () => ({ admit: async (_contract, value) => value })],
     ["sda-schema-contract-admission.v1", (binding) => createSchemaAdmission(binding.configuration.contractAuthorities)]
@@ -855,6 +1108,10 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
       Object.assign(target, observed, { rootExecutionId: context.rootExecutionId });
       return result;
     }],
+    ["sda-external-credential-reference-binding-port.v1", async (binding, input, context) =>
+      bindExternalCredentialReference(binding.configuration, input, context, effectContext)],
+    ["sda-governed-http-exchange-port.v1", async (binding, input, context) =>
+      observeGovernedHttpExchange(binding.configuration, input, context, effectContext)],
     ["sda-governed-repository-observation-port.v1", async (binding, input, context) =>
       observeGovernedRepository(binding.configuration, input, context, bindingUrl)],
     ["sda-generic-llm-connector-port.v1", async (binding, input, context) =>

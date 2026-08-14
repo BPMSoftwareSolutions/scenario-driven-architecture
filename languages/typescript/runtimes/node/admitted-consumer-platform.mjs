@@ -8,6 +8,7 @@ import { ScenarioKernel } from "../../dist/src/kernel/scenario-kernel.js";
 import { DispositionResolver } from "../../dist/src/kernel/disposition-resolver.js";
 import {
   canonicalizeValue,
+  createGovernedEffectContext,
   createNodeMechanicRegistry,
   createSchemaAdmission,
   evaluateExpression,
@@ -75,12 +76,16 @@ function rejectConsumerTestArtifactOverride(options = {}) {
 }
 
 async function executePlan(application, input, options = {}) {
+  const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
+  options = { ...options, nativeEffectContext };
   const plan = application.plan;
   const bindings = new Map(plan.mechanicBindings.map((binding) => [binding.bindingId, binding]));
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
     const nestedApplication = loadPlanApplication(application.bindingUrl, bindingRef);
     const invoke = () => executePlan(nestedApplication, nestedInput, {
       ...nestedOptions,
+      signal: nestedOptions.signal ?? options.signal,
+      nativeEffectContext,
       ...(options.testExecution === true ? {
         testExecution: true,
         testArtifactRoot: options.testArtifactRoot,
@@ -92,6 +97,7 @@ async function executePlan(application, input, options = {}) {
   const mechanics = createNodeMechanicRegistry({
     bindingUrl: application.bindingUrl,
     invokeBinding,
+    nativeEffectContext,
     testArtifactContext: options.testExecution === true ? {
       testExecution: true,
       testArtifactRoot: options.testArtifactRoot,
@@ -168,7 +174,7 @@ async function executePlan(application, input, options = {}) {
             if (!binding) throw new Error(`CONSUMER_EXECUTION_PLAN_BINDING_MISSING: '${operation.mechanicBindingId}'.`);
             if (operation.kind === "project-state") {
               const provider = resolveMechanic(mechanics.stateProjections, binding, "state-projection");
-              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
+              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions, signal: options.signal });
               continue;
             }
             const portId = binding.bindingId.replace(/^port:/, "");
@@ -185,7 +191,7 @@ async function executePlan(application, input, options = {}) {
               produced = structuredClone(carrierOutcome.output);
             } else {
               const provider = resolveMechanic(mechanics.eventPorts, binding, "event-port");
-              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions });
+              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions, signal: options.signal });
             }
           }
           return produced;
