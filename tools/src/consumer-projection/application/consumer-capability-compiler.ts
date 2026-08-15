@@ -134,9 +134,10 @@ export class ConsumerCapabilityCompiler {
       provider: new ResolvePlatformResponsibilitiesProvider(new NodePlatformCapabilityRepository(this.repositoryRoot)),
       obligation: new ResolvePlatformResponsibilitiesObligation(), executionId: `${rootExecutionId}-responsibilities`, rootExecutionId
     });
-    if (responsibilityClosure.evidence?.disposition === "MISSING") {
-      const missing = Object.values(responsibilityClosure.evidence.resolutions)
-        .flatMap((resolution) => resolution.resolutions).filter((resolution) => resolution.status === "MISSING");
+    if ((responsibilityClosure.evidence as any)?.disposition === "MISSING") {
+      const resolutions = (responsibilityClosure.evidence as any)?.resolutions || {};
+      const missing = Object.values(resolutions)
+        .flatMap((resolution: any) => resolution.resolutions).filter((resolution: any) => resolution.status === "MISSING");
       throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: ${JSON.stringify(missing)}`);
     }
     const responsibilityEvidence = evidence(responsibilityClosure, "Platform responsibility resolution") as PlatformResponsibilityResolutionEvidence;

@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-cpp",
   "language": "cpp",
-  "generatedAt": "2026-08-15T23:16:21.645Z",
-  "proofInputDigest": "sha256:f7c3a684eb64de1ff7dae9ba280823138c53c38a37bde67e9f44fe33ac46097f",
+  "generatedAt": "2026-08-15T23:42:40.677Z",
+  "proofInputDigest": "sha256:2aa4731ef8cf7d4c5c39d2372bcaee65491124bfa5ae889ca0c707fa8d564efd",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "BLOCKED",
   "implementationOrigin": {
