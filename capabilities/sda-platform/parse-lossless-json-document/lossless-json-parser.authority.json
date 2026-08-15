@@ -1,0 +1,38 @@
+{
+  "$schema": "contracts/lossless-json-parser.authority.schema.json",
+  "authorityType": "lossless-json-parser-authority.v1",
+  "authorityId": "lossless-json-parser.v1",
+  "authorityRef": "capabilities/sda-platform/parse-lossless-json-document/lossless-json-parser.authority.json",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "ADMITTED",
+  "platformCapabilityId": "sda-lossless-json-document-parser.v1",
+  "authorityDigest": "sha256:7e644cd5f65448a0b1808fbd7452d3c6d1e4dfa6816eca2cf7c6f95cd6fe555c",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "grammar": {
+    "specificationId": "rfc8259-json-text.v1",
+    "topLevelValues": "ANY_JSON_VALUE",
+    "duplicateMemberEquality": "DECODED_UNICODE_SCALAR_SEQUENCE",
+    "ambientRecoveryAllowed": false
+  },
+  "encoding": {
+    "textEncoding": "UTF-8",
+    "invalidUtf8": "REJECT",
+    "defaultByteOrderMarkPolicy": "REJECT",
+    "unicodeNormalization": "NONE"
+  },
+  "lexicalGuarantees": [
+    "exact-source-bytes-retained",
+    "source-digest-recomputed-before-parse",
+    "decoded-member-names-retained",
+    "duplicate-member-locations-retained",
+    "number-lexemes-retained-without-host-coercion",
+    "string-lexemes-and-decoded-values-retained",
+    "byte-line-column-locations-retained"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+    "providerSourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991",
+    "implementationVersion": "1.0.0"
+  }
+}

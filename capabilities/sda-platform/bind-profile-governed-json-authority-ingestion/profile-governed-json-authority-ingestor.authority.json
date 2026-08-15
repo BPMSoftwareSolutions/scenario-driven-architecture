@@ -1,0 +1,74 @@
+{
+  "$schema": "contracts/profile-governed-json-authority-ingestor.authority.schema.json",
+  "authorityType": "profile-governed-json-authority-ingestor-authority.v1",
+  "authorityId": "profile-governed-json-authority-ingestor.v1",
+  "authorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "ADMITTED",
+  "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
+  "authorityDigest": "sha256:e70b9604538925f2f30c84c2bdb461e973f27dddb17ac8c52499311c526c464c",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "inputContracts": [
+    "lossless-json-parse-request.v1",
+    "declared-json-schema-authority-resolution-request.v1",
+    "admitted-json-reference-closure-request.v1",
+    "profile-governed-json-authority-ingestion-request.v1"
+  ],
+  "outputContracts": [
+    "lossless-json-parse-evidence.v1",
+    "declared-json-schema-authority-resolution-evidence.v1",
+    "admitted-json-reference-closure-evidence.v1",
+    "profile-governed-json-authority-ingestion-receipt.v1",
+    "json-authority-ingestion-provider-conformance.v1"
+  ],
+  "subordinateAuthorities": [
+    {
+      "authorityId": "lossless-json-parser.v1",
+      "authorityRef": "capabilities/sda-platform/parse-lossless-json-document/lossless-json-parser.authority.json",
+      "authorityDigest": "sha256:7e644cd5f65448a0b1808fbd7452d3c6d1e4dfa6816eca2cf7c6f95cd6fe555c"
+    },
+    {
+      "authorityId": "declared-json-schema-authority-resolver.v1",
+      "authorityRef": "capabilities/sda-platform/resolve-declared-json-schema-authority/declared-json-schema-authority-resolver.authority.json",
+      "authorityDigest": "sha256:6b006046623df943b1df8e54347c27b48b43dfbfabf2674bd22fae12ca2492a1"
+    },
+    {
+      "authorityId": "admitted-json-reference-closure-resolver.v1",
+      "authorityRef": "capabilities/sda-platform/resolve-admitted-json-reference-closure/admitted-json-reference-closure-resolver.authority.json",
+      "authorityDigest": "sha256:36086d83aea7f07a39e437afd32a525209d625cf0c72fcc6562719c07baaa387"
+    }
+  ],
+  "compositionRules": [
+    "all-authority-digests-recomputed-before-evaluation",
+    "exact-source-bytes-remain-operational-source-of-record",
+    "canonical-json-used-only-for-derived-identity-and-receipt-material",
+    "resource-class-retained-from-membership-authority",
+    "content-cannot-escalate-source-class",
+    "open-subordinate-evidence-holds-ingestion",
+    "resource-order-is-bytewise-resource-id",
+    "operational-receipt-does-not-claim-provider-conformance"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+        "sourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+    "registryBindingDigest": "sha256:39563646de8196725742e5dc47fea1108ccbcd49fe8946936350da146fc7f9d5"
+  },
+  "runtimeDependencies": {
+    "packageLockRef": "package-lock.json",
+    "packageLockDigest": "sha256:e7be4063cbb4386a7e676feb53ec22f2b70463f435d34e9a9fb928ac5a49edbf",
+    "packages": [
+      {
+        "packageName": "ajv",
+        "packageVersion": "8.20.0",
+        "integrity": "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="
+      }
+    ]
+  }
+}

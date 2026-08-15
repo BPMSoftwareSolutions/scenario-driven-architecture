@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { ContractAdmissionException } from "../../dist/src/execution/contract-validator.js";
+import { invokeJsonAuthorityIngestion } from "./json-authority-ingestion-provider.mjs";
 
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
@@ -1087,6 +1088,8 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
     ["sda-schema-contract-admission.v1", (binding) => createSchemaAdmission(binding.configuration.contractAuthorities)]
   ]);
   const eventPorts = new Map([
+    ["sda-json-authority-ingestion-port.v1", async (binding, input) =>
+      invokeJsonAuthorityIngestion(binding.configuration, input, bindingUrl)],
     ["sda-declarative-value-port.v1", async (binding) => structuredClone(binding.configuration.outcome)],
     ["sda-authority-transformation-port.v1", async (binding, input, context) => evaluateExpression(binding.configuration.expression, {
       input, root: context.rootInput

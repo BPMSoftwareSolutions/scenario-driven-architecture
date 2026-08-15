@@ -1,0 +1,47 @@
+{
+  "contractId": "json-authority-ingestion-provider-conformance.v1",
+  "lifecycle": "ADMITTED",
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+        "sourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991"
+      },
+      {
+        "sourceRef": "tools/src/primitives/strict-json.ts",
+        "sourceDigest": "sha256:c787ee6f029c9f693a98d61b3b9a62977137837233e04d0d71e4019a790b2cfc"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+    "registryBindingDigest": "sha256:39563646de8196725742e5dc47fea1108ccbcd49fe8946936350da146fc7f9d5"
+  },
+  "authorityDigests": {
+    "provider": "sha256:e70b9604538925f2f30c84c2bdb461e973f27dddb17ac8c52499311c526c464c",
+    "parser": "sha256:7e644cd5f65448a0b1808fbd7452d3c6d1e4dfa6816eca2cf7c6f95cd6fe555c",
+    "schemaResolver": "sha256:6b006046623df943b1df8e54347c27b48b43dfbfabf2674bd22fae12ca2492a1",
+    "referenceResolver": "sha256:36086d83aea7f07a39e437afd32a525209d625cf0c72fcc6562719c07baaa387"
+  },
+  "fixtureManifestRef": "capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/fixture-manifest.authority.json",
+  "fixtureManifestDigest": "sha256:29601534f9a87508c504789b9f24e15613cbf6c7bae5186994ef1723b4397d67",
+  "fixtureSetDigest": "sha256:269c82a4e741fe8c1faad7dc2a14b56822c9017c2bf6dd0a747d5916952b01b2",
+  "partitions": [
+    {"partitionId": "EXACT_SOURCE_BYTES_AND_POINTERS", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:9f8db7bca61f14c62871dfc137ac821b3eb65a76db48718888a3d466e718fcf9"], "reason": null},
+    {"partitionId": "STRICT_UTF8_AND_LOSSLESS_JSON", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:f7c56601645de3cda9b829fe932f2c266a422132338bdd4bbc6d11f1f672bfce"], "reason": null},
+    {"partitionId": "DUPLICATE_OBJECT_KEYS", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:cb7b05fe11880ff7581ce99cacf77c3129345b40a2d2204bbbfbc3c3ff4b8c08"], "reason": null},
+    {"partitionId": "CANONICAL_JSON_IDENTITY", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991"], "reason": null},
+    {"partitionId": "DECLARED_SCHEMA_AUTHORITY", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:6b006046623df943b1df8e54347c27b48b43dfbfabf2674bd22fae12ca2492a1"], "reason": null},
+    {"partitionId": "SCHEMA_VALIDATION", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:d7c4e7614e05e35533459155030f0605fbdc3160746c2d49b447d6ff5ba0134c"], "reason": null},
+    {"partitionId": "DECLARED_VERSION_POLICY", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:c72eb59d3b961677869887016cb8c1a6e93114a05671572d700d16d30bb5e108"], "reason": null},
+    {"partitionId": "ADMITTED_REFERENCE_CLOSURE", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:36086d83aea7f07a39e437afd32a525209d625cf0c72fcc6562719c07baaa387"], "reason": null},
+    {"partitionId": "SOURCE_CLASS_NON_ESCALATION", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:e3edd848739459c645cb2d02434b50773d8e8f32871d65b74c89f6037aa92a29"], "reason": null},
+    {"partitionId": "TYPED_DIAGNOSTICS_AND_DISPOSITIONS", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:dd21d59792601cb61a13b5e3309d361828a4074041a64df044636442073ae614"], "reason": null},
+    {"partitionId": "PROVIDER_AND_AUTHORITY_IDENTITIES", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:e70b9604538925f2f30c84c2bdb461e973f27dddb17ac8c52499311c526c464c"], "reason": null},
+    {"partitionId": "ORDERED_REPRODUCTION_AND_RECEIPT_DIGEST", "disposition": "SATISFIED", "evidenceDigests": ["sha256:8717e3f61d6f245410a124df6c4e34f520211c92ce6ba48caa770cf194645955", "sha256:269c82a4e741fe8c1faad7dc2a14b56822c9017c2bf6dd0a747d5916952b01b2"], "reason": null}
+  ],
+  "findings": [],
+  "disposition": "SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT",
+  "receiptDigest": "sha256:68dd5c2bbb380c4a353f824305bc2d51117ba7b8cd49a209116df62466cd8e9e",
+  "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
+}

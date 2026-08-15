@@ -27,7 +27,15 @@
             "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
           },
           "implementationRef": { "type": "string", "minLength": 1 },
-          "conformanceRef": { "type": "string", "minLength": 1 }
+          "conformanceRef": { "type": "string", "minLength": 1 },
+          "providerAuthorityRef": { "type": "string", "minLength": 1 },
+          "providerAuthorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+          "conformanceDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+        },
+        "dependentRequired": {
+          "providerAuthorityRef": ["providerAuthorityDigest", "conformanceDigest"],
+          "providerAuthorityDigest": ["providerAuthorityRef", "conformanceDigest"],
+          "conformanceDigest": ["providerAuthorityRef", "providerAuthorityDigest"]
         }
       }
     }

@@ -87,6 +87,26 @@
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
     {
+      "capabilityId": "sda-json-authority-ingestion-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Ingestion.ProfileGovernedJsonAuthority",
+      "providesMechanics": [
+        "event-port-invocation",
+        "exact-byte-json-observation",
+        "duplicate-key-detecting-lossless-json-parsing",
+        "declared-json-schema-authority-resolution",
+        "admitted-json-reference-closure",
+        "content-addressed-json-ingestion-receipt"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+      "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
+      "providerAuthorityDigest": "sha256:e70b9604538925f2f30c84c2bdb461e973f27dddb17ac8c52499311c526c464c",
+      "conformanceDigest": "sha256:68dd5c2bbb380c4a353f824305bc2d51117ba7b8cd49a209116df62466cd8e9e"
+    },
+    {
       "capabilityId": "sda-authority-state-projection.v1",
       "kind": "state-projection",
       "status": "ADMITTED",

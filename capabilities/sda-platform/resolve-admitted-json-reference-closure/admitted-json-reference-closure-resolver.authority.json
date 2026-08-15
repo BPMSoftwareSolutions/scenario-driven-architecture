@@ -1,0 +1,31 @@
+{
+  "$schema": "contracts/admitted-json-reference-closure-resolver.authority.schema.json",
+  "authorityType": "admitted-json-reference-closure-resolver-authority.v1",
+  "authorityId": "admitted-json-reference-closure-resolver.v1",
+  "authorityRef": "capabilities/sda-platform/resolve-admitted-json-reference-closure/admitted-json-reference-closure-resolver.authority.json",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "ADMITTED",
+  "platformCapabilityId": "sda-admitted-json-reference-closure-resolver.v1",
+  "authorityDigest": "sha256:36086d83aea7f07a39e437afd32a525209d625cf0c72fcc6562719c07baaa387",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "namespaceRules": {
+    "contentReferencesSeparateFromSchemaReferences": true,
+    "ambientNetworkResolution": false,
+    "ambientFilesystemResolution": false,
+    "aliasInference": false
+  },
+  "closureRules": [
+    "reference-scope-digest-must-be-current",
+    "each-reference-resolves-to-exactly-one-subject",
+    "resolved-subject-digest-must-match-scope",
+    "dangling-references-hold-closure",
+    "cycles-follow-declared-policy-and-remain-bounded",
+    "resolved-reference-order-is-bytewise-reference-id"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+    "providerSourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991",
+    "implementationVersion": "1.0.0"
+  }
+}
