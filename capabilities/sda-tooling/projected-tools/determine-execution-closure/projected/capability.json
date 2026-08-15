@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "determine-execution-closure",
+  "userStory": {
+    "actor": "SDA maintainer",
+    "intent": "trust that observed execution testimony is complete: correctly ordered, gap-free, and lineage-consistent, with an unambiguous terminal disposition",
+    "outcome": "every observed execution is gap-free or carries a precise closure finding naming what is missing or inconsistent"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "determine-execution-closure",
+      "input": {
+        "inputId": "execution-closure-input",
+        "contract": {
+          "contractId": "execution-closure-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "execution-closure-evaluation-requested",
+        "executionAuthorityId": "execution-closure-evaluation.v1"
+      },
+      "outcome": {
+        "outcomeId": "execution-closure-known",
+        "contract": {
+          "contractId": "execution-closure-evidence.v1"
+        },
+        "experience": {
+          "statement": "every observed execution is gap-free or carries a precise closure finding, and execution testimony is ordered and lineage-consistent"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "determine-execution-closure.given",
+          "text": "one set of observed execution testimony"
+        },
+        "when": {
+          "semanticRef": "determine-execution-closure.when",
+          "text": "execution order, lineage, failure boundary, and terminal disposition are evaluated"
+        },
+        "then": {
+          "semanticRef": "determine-execution-closure.then",
+          "text": "every observed execution is gap-free or carries a precise closure finding, and execution testimony is ordered and lineage-consistent"
+        }
+      },
+      "name": "Evaluate execution order, lineage, failure boundary, and terminal disposition"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "determine-execution-closure",
+  "name": "determine-execution-closure",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "promised-experience.v1",
+    "actor": "SDA maintainer",
+    "promise": "every observed execution is gap-free or carries a precise closure finding, and execution testimony is ordered and lineage-consistent",
+    "observableConditions": [
+      {
+        "conditionId": "execution-closure-evaluated"
+      }
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "admit-schema-family",
+  "userStory": {
+    "actor": "SDA maintainer",
+    "intent": "compile every canonical schema and resolve every reference between them",
+    "outcome": "establish that the schema family itself is internally coherent"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "admit-schema-family",
+      "input": {
+        "inputId": "schema-family-admission-input",
+        "contract": {
+          "contractId": "schema-family-admission-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "schema-family-admission-requested",
+        "executionAuthorityId": "schema-family-admission.v1"
+      },
+      "outcome": {
+        "outcomeId": "schema-family-admission-known",
+        "contract": {
+          "contractId": "schema-family-admission-evidence.v1"
+        },
+        "experience": {
+          "statement": "every canonical schema and reference resolves under the declared dialect or carries a precise unresolved finding, without admitting any implementation"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "admit-schema-family.given",
+          "text": "one canonical schema family and its declared dialect"
+        },
+        "when": {
+          "semanticRef": "admit-schema-family.when",
+          "text": "every canonical schema is compiled and every reference between them is resolved"
+        },
+        "then": {
+          "semanticRef": "admit-schema-family.then",
+          "text": "every canonical schema and reference resolves under the declared dialect or carries a precise unresolved finding, without admitting any implementation"
+        }
+      },
+      "name": "Compile the canonical schema family and resolve every reference"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "admit-schema-family",
+  "name": "admit-schema-family",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "admit-schema-family-experience.v1",
+    "actor": "SDA maintainer",
+    "promise": "every canonical schema and reference resolves under the declared dialect or carries a precise unresolved finding",
+    "observableConditions": [
+      {
+        "conditionId": "schemas-compiled-and-references-resolved"
+      }
+    ]
+  }
+}

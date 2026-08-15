@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "reproduce-target-execution-vector",
+  "userStory": {
+    "actor": "language maintainer",
+    "intent": "regenerate the target execution circuit deterministically",
+    "outcome": "an in-memory execution projection plan rendered from the target execution graph"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "reproduce-target-execution-vector",
+      "input": {
+        "inputId": "target-execution-graph",
+        "contract": {
+          "contractId": "reproduce-target-execution-vector-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "target-execution-vector-reproduction-requested",
+        "executionAuthorityId": "target-execution-vector-reproduction.v1"
+      },
+      "outcome": {
+        "outcomeId": "target-execution-vector-plan-known",
+        "contract": {
+          "contractId": "execution-projection-plan-evidence.v1"
+        },
+        "experience": {
+          "statement": "every target execution node has a deterministic embodiment with a unique path, stable bytes, digest, and source lineage, and identical input yields identical bytes"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "reproduce-target-execution-vector.given",
+          "text": "one target execution graph"
+        },
+        "when": {
+          "semanticRef": "reproduce-target-execution-vector.when",
+          "text": "an in-memory execution projection plan is rendered without invoking a toolchain"
+        },
+        "then": {
+          "semanticRef": "reproduce-target-execution-vector.then",
+          "text": "every target execution node has a deterministic embodiment with a unique path, stable bytes, digest, and source lineage, and identical input yields identical bytes"
+        }
+      },
+      "name": "Render a deterministic in-memory execution projection plan"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "reproduce-target-execution-vector",
+  "name": "reproduce-target-execution-vector",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "reproduce-target-execution-vector.v1",
+    "actor": "language maintainer",
+    "promise": "identical input always yields identical bytes and deterministic embodiments",
+    "observableConditions": [
+      {
+        "conditionId": "deterministic-plan-rendered"
+      }
+    ]
+  }
+}

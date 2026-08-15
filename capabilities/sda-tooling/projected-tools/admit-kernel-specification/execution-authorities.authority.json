@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"kernel-specification-admission.v1","owningScenarioId":"admit-kernel-specification","operations":[{"kind":"invoke-port","portId":"admit-kernel-specification-port"}]}]}

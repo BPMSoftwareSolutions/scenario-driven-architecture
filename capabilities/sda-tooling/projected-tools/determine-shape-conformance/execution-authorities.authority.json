@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"shape-conformance-evaluation.v1","owningScenarioId":"determine-shape-conformance","operations":[{"kind":"invoke-port","portId":"determine-shape-conformance-port"}]}]}

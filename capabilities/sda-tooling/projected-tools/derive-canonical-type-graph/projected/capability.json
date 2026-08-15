@@ -1,0 +1,66 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "derive-canonical-type-graph",
+  "userStory": {
+    "actor": "projector author",
+    "intent": "resolve every reachable canonical schema reference into target-neutral structural meaning",
+    "outcome": "one target-neutral structural meaning resolved from every reachable canonical schema reference before any target-specific naming or type policy is applied"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "derive-canonical-type-graph",
+      "input": {
+        "inputId": "canonical-schema-facts",
+        "contract": {
+          "contractId": "derive-canonical-type-graph-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "canonical-type-graph-derivation-requested",
+        "executionAuthorityId": "canonical-type-graph-derivation.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-type-graph-known",
+        "contract": {
+          "contractId": "canonical-type-graph-evidence.v1"
+        },
+        "experience": {
+          "statement": "every reachable type and reference is represented or explicitly rejected, and the resulting graph contains no target mechanics"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "derive-canonical-type-graph.given",
+          "text": "one set of canonical schema facts"
+        },
+        "when": {
+          "semanticRef": "derive-canonical-type-graph.when",
+          "text": "every reachable schema reference is resolved into target-neutral structural meaning"
+        },
+        "then": {
+          "semanticRef": "derive-canonical-type-graph.then",
+          "text": "every reachable type and reference is represented or explicitly rejected, and the resulting graph contains no target mechanics"
+        }
+      },
+      "name": "Resolve every reachable schema reference into a target-neutral type graph"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "derive-canonical-type-graph",
+  "name": "derive-canonical-type-graph",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "canonical-type-graph-derivation-experience.v1",
+    "actor": "projector author",
+    "promise": "every reachable type and reference is represented or explicitly rejected before target policy is considered",
+    "observableConditions": [
+      {
+        "conditionId": "target-neutral-type-graph-derived"
+      },
+      {
+        "conditionId": "reachable-references-resolved"
+      }
+    ]
+  }
+}

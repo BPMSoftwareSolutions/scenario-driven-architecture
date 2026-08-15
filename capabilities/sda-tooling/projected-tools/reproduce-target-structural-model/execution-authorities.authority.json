@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"structural-model-reproduction.v1","owningScenarioId":"reproduce-target-structural-model","operations":[{"kind":"invoke-port","portId":"reproduce-structural-model-port"}]}]}

@@ -1,0 +1,38 @@
+{
+  "scenarioId": "admit-execution-vector",
+  "input": {
+    "inputId": "execution-vector-admission-input",
+    "contract": {
+      "contractId": "execution-vector-admission-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "execution-vector-admission-requested",
+    "executionAuthorityId": "execution-vector-admission.v1"
+  },
+  "outcome": {
+    "outcomeId": "execution-vector-admission-known",
+    "contract": {
+      "contractId": "execution-vector-admission-evidence.v1"
+    },
+    "experience": {
+      "statement": "every declared step and ordering constraint is admitted or identified as a precise gap, without evaluating any language implementation"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "admit-execution-vector.given",
+      "text": "one canonical execution vector and its declared step ordering"
+    },
+    "when": {
+      "semanticRef": "admit-execution-vector.when",
+      "text": "the canonical execution vector and its declared ordering are validated against its admitted schema"
+    },
+    "then": {
+      "semanticRef": "admit-execution-vector.then",
+      "text": "every declared step and ordering constraint is admitted or identified as a precise gap, without evaluating any language implementation"
+    }
+  },
+  "name": "Validate the canonical execution vector and its declared ordering"
+}

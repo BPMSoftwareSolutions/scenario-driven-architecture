@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"projected-execution-proof.v1","owningScenarioId":"prove-projected-execution-behavior","operations":[{"kind":"invoke-port","portId":"prove-projected-execution-behavior-port"}]}]}

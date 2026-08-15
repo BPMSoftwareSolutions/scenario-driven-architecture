@@ -1,0 +1,38 @@
+{
+  "scenarioId": "derive-target-execution-graph",
+  "input": {
+    "inputId": "canonical-execution-and-profile-facts",
+    "contract": {
+      "contractId": "derive-target-execution-graph-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "target-execution-graph-derivation-requested",
+    "executionAuthorityId": "target-execution-graph-derivation.v1"
+  },
+  "outcome": {
+    "outcomeId": "target-execution-graph-known",
+    "contract": {
+      "contractId": "target-execution-graph-evidence.v1"
+    },
+    "experience": {
+      "statement": "every canonical execution node has one attributable target-policy disposition that retains its canonical step lineage"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "derive-target-execution-graph.given",
+      "text": "one canonical execution graph and one target execution profile"
+    },
+    "when": {
+      "semanticRef": "derive-target-execution-graph.when",
+      "text": "target async, cancellation, exception, and delegation mechanics are applied without changing canonical meaning"
+    },
+    "then": {
+      "semanticRef": "derive-target-execution-graph.then",
+      "text": "every canonical execution node has one attributable target-policy disposition that retains its canonical step lineage"
+    }
+  },
+  "name": "Apply target execution mechanics to the canonical graph without changing canonical meaning"
+}

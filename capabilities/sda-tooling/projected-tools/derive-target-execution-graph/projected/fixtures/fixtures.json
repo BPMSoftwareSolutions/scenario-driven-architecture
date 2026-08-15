@@ -1,0 +1,395 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "typescript-async-await-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "typescript",
+            "asyncMechanics": "async-await",
+            "cancellationMechanics": "abort-controller",
+            "exceptionMechanics": "try-catch",
+            "delegationMechanics": "direct"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-1",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "typescript",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "async-await",
+              "cancellation": "abort-controller",
+              "exception": "try-catch",
+              "delegation": "direct"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-1",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "typescript"
+          },
+          {
+            "conditionId": "meaning-preserved",
+            "path": "canonicalMeaningPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "rust-futures-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "rust",
+            "asyncMechanics": "futures-poll",
+            "cancellationMechanics": "cancellation-token",
+            "exceptionMechanics": "result-type",
+            "delegationMechanics": "adapter"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-1",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "rust",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "futures-poll",
+              "cancellation": "cancellation-token",
+              "exception": "result-type",
+              "delegation": "adapter"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-1",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "rust"
+          },
+          {
+            "conditionId": "derivation-status-matched",
+            "path": "derivationStatus",
+            "operator": "equals",
+            "value": "derived"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "python-asyncio-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "python",
+            "asyncMechanics": "asyncio-coroutine",
+            "cancellationMechanics": "task-cancel",
+            "exceptionMechanics": "try-except",
+            "delegationMechanics": "direct"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-2",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "python",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "asyncio-coroutine",
+              "cancellation": "task-cancel",
+              "exception": "try-except",
+              "delegation": "direct"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-2",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "python"
+          },
+          {
+            "conditionId": "meaning-preserved",
+            "path": "canonicalMeaningPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "golang-goroutines-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "go",
+            "asyncMechanics": "goroutine-channel",
+            "cancellationMechanics": "context-done",
+            "exceptionMechanics": "panic-recover",
+            "delegationMechanics": "interface-dispatch"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-3",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "go",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "goroutine-channel",
+              "cancellation": "context-done",
+              "exception": "panic-recover",
+              "delegation": "interface-dispatch"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-3",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "go"
+          },
+          {
+            "conditionId": "meaning-preserved",
+            "path": "canonicalMeaningPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "csharp-tasks-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "csharp",
+            "asyncMechanics": "task-async-await",
+            "cancellationMechanics": "cancellation-token-source",
+            "exceptionMechanics": "try-catch",
+            "delegationMechanics": "delegate-invocation"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-4",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "csharp",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "task-async-await",
+              "cancellation": "cancellation-token-source",
+              "exception": "try-catch",
+              "delegation": "delegate-invocation"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-4",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "csharp"
+          },
+          {
+            "conditionId": "meaning-preserved",
+            "path": "canonicalMeaningPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "kotlin-coroutines-derivation",
+      "input": {
+        "contractId": "derive-target-execution-graph-input.v1",
+        "payload": {
+          "targetExecutionProfile": {
+            "targetLanguage": "kotlin",
+            "asyncMechanics": "suspend-coroutine",
+            "cancellationMechanics": "job-cancellation",
+            "exceptionMechanics": "try-catch",
+            "delegationMechanics": "direct"
+          },
+          "canonicalExecutionGraph": {
+            "nodes": [
+              {
+                "canonicalStepId": "step-5",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "derive-target-execution-graph-port": {
+          "output": {
+            "targetProfile": "kotlin",
+            "canonicalMeaningPreserved": true,
+            "derivationStatus": "derived",
+            "dispositionSummary": {
+              "async": "suspend-coroutine",
+              "cancellation": "job-cancellation",
+              "exception": "try-catch",
+              "delegation": "direct"
+            },
+            "nodes": [
+              {
+                "canonicalStepId": "step-5",
+                "disposition": "target-applied"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "derive-target-execution-graph",
+        "scenarioSequence": [
+          "derive-target-execution-graph"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "target-profile-matched",
+            "path": "targetProfile",
+            "operator": "equals",
+            "value": "kotlin"
+          },
+          {
+            "conditionId": "meaning-preserved",
+            "path": "canonicalMeaningPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    }
+  ]
+}

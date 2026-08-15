@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"projected-shape-equivalence-evaluation.v1","owningScenarioId":"determine-projected-shape-equivalence","operations":[{"kind":"invoke-port","portId":"determine-shape-equivalence-port"}]}]}

@@ -1,0 +1,345 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "all-obligations-satisfied-admitted",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-rust-v1",
+          "targetLanguage": "rust",
+          "verdict": "admitted",
+          "admitted": true,
+          "failedObligations": [],
+          "unobservableObligations": [],
+          "explanation": "All required implementation obligations fully demonstrated and admitted."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-rust-v1",
+              "targetLanguage": "rust",
+              "verdict": "admitted",
+              "admitted": true,
+              "failedObligations": [],
+              "unobservableObligations": [],
+              "explanation": "All required implementation obligations fully demonstrated and admitted."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-admitted",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "admitted"
+          },
+          {
+            "conditionId": "admitted-flag-true",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "behavioral-conformance-failure-rejected",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-go-v1",
+          "targetLanguage": "go",
+          "verdict": "rejected",
+          "admitted": false,
+          "failedObligations": [
+            "behavioral-conformance"
+          ],
+          "unobservableObligations": [],
+          "explanation": "Implementation rejected due to failing behavioral conformance suites."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-go-v1",
+              "targetLanguage": "go",
+              "verdict": "rejected",
+              "admitted": false,
+              "failedObligations": [
+                "behavioral-conformance"
+              ],
+              "unobservableObligations": [],
+              "explanation": "Implementation rejected due to failing behavioral conformance suites."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-rejected",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "rejected"
+          },
+          {
+            "conditionId": "admitted-flag-false",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "unobservable-shape-obligation-indeterminate",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-python-v1",
+          "targetLanguage": "python",
+          "verdict": "indeterminate",
+          "admitted": false,
+          "failedObligations": [],
+          "unobservableObligations": [
+            "shape-conformance"
+          ],
+          "explanation": "Shape conformance could not be observed for this environment."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-python-v1",
+              "targetLanguage": "python",
+              "verdict": "indeterminate",
+              "admitted": false,
+              "failedObligations": [],
+              "unobservableObligations": [
+                "shape-conformance"
+              ],
+              "explanation": "Shape conformance could not be observed for this environment."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-indeterminate",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "indeterminate"
+          },
+          {
+            "conditionId": "admitted-flag-false",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multiple-failed-obligations-rejected",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-csharp-v1",
+          "targetLanguage": "csharp",
+          "verdict": "rejected",
+          "admitted": false,
+          "failedObligations": [
+            "authority-admission",
+            "execution-vector-conformance"
+          ],
+          "unobservableObligations": [],
+          "explanation": "Multiple authority and execution obligations failed."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-csharp-v1",
+              "targetLanguage": "csharp",
+              "verdict": "rejected",
+              "admitted": false,
+              "failedObligations": [
+                "authority-admission",
+                "execution-vector-conformance"
+              ],
+              "unobservableObligations": [],
+              "explanation": "Multiple authority and execution obligations failed."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-rejected",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "rejected"
+          },
+          {
+            "conditionId": "admitted-flag-false",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "mixed-failed-and-unobservable-rejected",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-zig-v1",
+          "targetLanguage": "zig",
+          "verdict": "rejected",
+          "admitted": false,
+          "failedObligations": [
+            "behavioral-conformance"
+          ],
+          "unobservableObligations": [
+            "execution-vector-conformance"
+          ],
+          "explanation": "Implementation has explicit failure in behavioral conformance and unobservable execution conformance."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-zig-v1",
+              "targetLanguage": "zig",
+              "verdict": "rejected",
+              "admitted": false,
+              "failedObligations": [
+                "behavioral-conformance"
+              ],
+              "unobservableObligations": [
+                "execution-vector-conformance"
+              ],
+              "explanation": "Implementation has explicit failure in behavioral conformance and unobservable execution conformance."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-rejected",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "rejected"
+          },
+          {
+            "conditionId": "admitted-flag-false",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multiple-unobservable-obligations-indeterminate",
+      "input": {
+        "contractId": "implementation-admission-input.v1",
+        "payload": {
+          "implementationId": "kernel-swift-v1",
+          "targetLanguage": "swift",
+          "verdict": "indeterminate",
+          "admitted": false,
+          "failedObligations": [],
+          "unobservableObligations": [
+            "shape-conformance",
+            "telemetry-conformance"
+          ],
+          "explanation": "Multiple obligations lacked sufficient telemetry observations."
+        }
+      },
+      "portOutcomes": {
+        "decide-implementation-admission-port": {
+          "output": {
+            "contractId": "implementation-admission-evidence.v1",
+            "payload": {
+              "implementationId": "kernel-swift-v1",
+              "targetLanguage": "swift",
+              "verdict": "indeterminate",
+              "admitted": false,
+              "failedObligations": [],
+              "unobservableObligations": [
+                "shape-conformance",
+                "telemetry-conformance"
+              ],
+              "explanation": "Multiple obligations lacked sufficient telemetry observations."
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "decide-implementation-admission",
+        "scenarioSequence": [
+          "decide-implementation-admission"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-is-indeterminate",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "indeterminate"
+          },
+          {
+            "conditionId": "admitted-flag-false",
+            "path": "payload.admitted",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    }
+  ]
+}

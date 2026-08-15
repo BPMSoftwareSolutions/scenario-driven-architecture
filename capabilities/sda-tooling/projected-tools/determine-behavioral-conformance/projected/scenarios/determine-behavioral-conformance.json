@@ -1,0 +1,38 @@
+{
+  "scenarioId": "determine-behavioral-conformance",
+  "input": {
+    "inputId": "behavioral-conformance-input",
+    "contract": {
+      "contractId": "behavioral-conformance-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "behavioral-conformance-evaluation-requested",
+    "executionAuthorityId": "behavioral-conformance-evaluation.v1"
+  },
+  "outcome": {
+    "outcomeId": "behavioral-conformance-known",
+    "contract": {
+      "contractId": "behavioral-conformance-evidence.v1"
+    },
+    "experience": {
+      "statement": "every required fixture has attributable behavior evidence or an explicit observation gap, and the language corpus run is satisfied, unsatisfied, or not observable"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "determine-behavioral-conformance.given",
+      "text": "one admitted real-toolchain observation collected for one language"
+    },
+    "when": {
+      "semanticRef": "determine-behavioral-conformance.when",
+      "text": "the admitted observation is evaluated against the required fixture corpus"
+    },
+    "then": {
+      "semanticRef": "determine-behavioral-conformance.then",
+      "text": "every required fixture has attributable behavior evidence or an explicit observation gap, and the language corpus run is satisfied, unsatisfied, or not observable"
+    }
+  },
+  "name": "Evaluate the admitted real-toolchain observation for one language"
+}

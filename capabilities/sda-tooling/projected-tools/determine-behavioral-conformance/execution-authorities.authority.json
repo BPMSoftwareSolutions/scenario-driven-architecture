@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"behavioral-conformance-evaluation.v1","owningScenarioId":"determine-behavioral-conformance","operations":[{"kind":"invoke-port","portId":"evaluate-behavioral-conformance-port"}]}]}

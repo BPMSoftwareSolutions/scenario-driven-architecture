@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "admit-kernel-specification",
+  "userStory": {
+    "actor": "SDA maintainer",
+    "intent": "validate the canonical kernel specification against its admitted schema",
+    "outcome": "the specification carries one explicit schema-admission disposition naming admitted requirements or identified gaps without evaluating language implementation"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "admit-kernel-specification",
+      "input": {
+        "inputId": "kernel-specification-admission-input",
+        "contract": {
+          "contractId": "kernel-specification-admission-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "kernel-specification-admission-requested",
+        "executionAuthorityId": "kernel-specification-admission.v1"
+      },
+      "outcome": {
+        "outcomeId": "kernel-specification-admission-known",
+        "contract": {
+          "contractId": "kernel-specification-admission-evidence.v1"
+        },
+        "experience": {
+          "statement": "the specification carries one explicit schema-admission disposition naming every admitted or identified requirement, without evaluating any language implementation"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "admit-kernel-specification.given",
+          "text": "one canonical kernel specification and its admitted schema"
+        },
+        "when": {
+          "semanticRef": "admit-kernel-specification.when",
+          "text": "the canonical kernel specification is validated against its admitted schema"
+        },
+        "then": {
+          "semanticRef": "admit-kernel-specification.then",
+          "text": "the specification carries one explicit schema-admission disposition naming every admitted or identified requirement, without evaluating any language implementation"
+        }
+      },
+      "name": "Validate the canonical kernel specification against its admitted schema"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "admit-kernel-specification",
+  "name": "admit-kernel-specification",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "kernel-specification-admission.v1",
+    "actor": "SDA maintainer",
+    "promise": "establish whether the specification being implemented is structurally sound against its schema",
+    "observableConditions": [
+      {
+        "conditionId": "schema-admission-disposition-known"
+      }
+    ]
+  }
+}

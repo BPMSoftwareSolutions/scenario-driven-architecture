@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"execution-vector-admission.v1","owningScenarioId":"admit-execution-vector","operations":[{"kind":"invoke-port","portId":"admit-execution-vector-port"}]}]}

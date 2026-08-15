@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"schema-family-admission.v1","owningScenarioId":"admit-schema-family","operations":[{"kind":"invoke-port","portId":"admit-schema-family-port"}]}]}

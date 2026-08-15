@@ -1,0 +1,345 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "fixture-all-match",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-001",
+          "admittedSourceId": "src-001",
+          "typeEvaluations": [
+            {
+              "typeName": "UserRecord",
+              "disposition": "MATCH"
+            },
+            {
+              "typeName": "AccountRecord",
+              "disposition": "MATCH"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-001",
+              "admittedSourceId": "src-001",
+              "typeEvaluations": [
+                {
+                  "typeName": "UserRecord",
+                  "disposition": "MATCH"
+                },
+                {
+                  "typeName": "AccountRecord",
+                  "disposition": "MATCH"
+                }
+              ],
+              "overallStatus": "EQUIVALENT"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-equivalent",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "EQUIVALENT"
+          },
+          {
+            "conditionId": "target-plan-preserved",
+            "path": "payload.targetPlanId",
+            "operator": "equals",
+            "value": "plan-001"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-mismatch-drift",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-002",
+          "admittedSourceId": "src-002",
+          "typeEvaluations": [
+            {
+              "typeName": "UserRecord",
+              "disposition": "MISMATCH"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-002",
+              "admittedSourceId": "src-002",
+              "typeEvaluations": [
+                {
+                  "typeName": "UserRecord",
+                  "disposition": "MISMATCH"
+                }
+              ],
+              "overallStatus": "DRIFT_DETECTED"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-drift",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "DRIFT_DETECTED"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-handwritten-only",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-003",
+          "admittedSourceId": "src-003",
+          "typeEvaluations": [
+            {
+              "typeName": "LegacyHelper",
+              "disposition": "HAND_WRITTEN_ONLY"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-003",
+              "admittedSourceId": "src-003",
+              "typeEvaluations": [
+                {
+                  "typeName": "LegacyHelper",
+                  "disposition": "HAND_WRITTEN_ONLY"
+                }
+              ],
+              "overallStatus": "DRIFT_DETECTED"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-drift",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "DRIFT_DETECTED"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-generated-only",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-004",
+          "admittedSourceId": "src-004",
+          "typeEvaluations": [
+            {
+              "typeName": "NewGeneratedType",
+              "disposition": "GENERATED_ONLY"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-004",
+              "admittedSourceId": "src-004",
+              "typeEvaluations": [
+                {
+                  "typeName": "NewGeneratedType",
+                  "disposition": "GENERATED_ONLY"
+                }
+              ],
+              "overallStatus": "DRIFT_DETECTED"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-drift",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "DRIFT_DETECTED"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-mixed-dispositions",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-005",
+          "admittedSourceId": "src-005",
+          "typeEvaluations": [
+            {
+              "typeName": "TypeOne",
+              "disposition": "MATCH"
+            },
+            {
+              "typeName": "TypeTwo",
+              "disposition": "MISMATCH"
+            },
+            {
+              "typeName": "TypeThree",
+              "disposition": "GENERATED_ONLY"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-005",
+              "admittedSourceId": "src-005",
+              "typeEvaluations": [
+                {
+                  "typeName": "TypeOne",
+                  "disposition": "MATCH"
+                },
+                {
+                  "typeName": "TypeTwo",
+                  "disposition": "MISMATCH"
+                },
+                {
+                  "typeName": "TypeThree",
+                  "disposition": "GENERATED_ONLY"
+                }
+              ],
+              "overallStatus": "DRIFT_DETECTED"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-drift",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "DRIFT_DETECTED"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-multiple-matches",
+      "input": {
+        "contractId": "determine-shape-equivalence-input.v1",
+        "payload": {
+          "targetPlanId": "plan-006",
+          "admittedSourceId": "src-006",
+          "typeEvaluations": [
+            {
+              "typeName": "SchemaA",
+              "disposition": "MATCH"
+            },
+            {
+              "typeName": "SchemaB",
+              "disposition": "MATCH"
+            },
+            {
+              "typeName": "SchemaC",
+              "disposition": "MATCH"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "determine-shape-equivalence-port": {
+          "output": {
+            "contractId": "projected-shape-evidence.v1",
+            "payload": {
+              "targetPlanId": "plan-006",
+              "admittedSourceId": "src-006",
+              "typeEvaluations": [
+                {
+                  "typeName": "SchemaA",
+                  "disposition": "MATCH"
+                },
+                {
+                  "typeName": "SchemaB",
+                  "disposition": "MATCH"
+                },
+                {
+                  "typeName": "SchemaC",
+                  "disposition": "MATCH"
+                }
+              ],
+              "overallStatus": "EQUIVALENT"
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-projected-shape-equivalence",
+        "scenarioSequence": [
+          "determine-projected-shape-equivalence"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "overall-status-equivalent",
+            "path": "payload.overallStatus",
+            "operator": "equals",
+            "value": "EQUIVALENT"
+          }
+        ]
+      }
+    }
+  ]
+}

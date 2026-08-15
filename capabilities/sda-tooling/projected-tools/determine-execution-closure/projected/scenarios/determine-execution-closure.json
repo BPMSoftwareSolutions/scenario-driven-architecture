@@ -1,0 +1,38 @@
+{
+  "scenarioId": "determine-execution-closure",
+  "input": {
+    "inputId": "execution-closure-input",
+    "contract": {
+      "contractId": "execution-closure-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "execution-closure-evaluation-requested",
+    "executionAuthorityId": "execution-closure-evaluation.v1"
+  },
+  "outcome": {
+    "outcomeId": "execution-closure-known",
+    "contract": {
+      "contractId": "execution-closure-evidence.v1"
+    },
+    "experience": {
+      "statement": "every observed execution is gap-free or carries a precise closure finding, and execution testimony is ordered and lineage-consistent"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "determine-execution-closure.given",
+      "text": "one set of observed execution testimony"
+    },
+    "when": {
+      "semanticRef": "determine-execution-closure.when",
+      "text": "execution order, lineage, failure boundary, and terminal disposition are evaluated"
+    },
+    "then": {
+      "semanticRef": "determine-execution-closure.then",
+      "text": "every observed execution is gap-free or carries a precise closure finding, and execution testimony is ordered and lineage-consistent"
+    }
+  },
+  "name": "Evaluate execution order, lineage, failure boundary, and terminal disposition"
+}

@@ -1,0 +1,69 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "derive-canonical-execution-graph",
+  "userStory": {
+    "actor": "projector author",
+    "intent": "resolve canonical execution vector facts into target-neutral execution meaning",
+    "outcome": "canonical steps, dependencies, and failure paths are represented in one target-neutral graph"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "derive-canonical-execution-graph",
+      "input": {
+        "inputId": "execution-vector-facts",
+        "contract": {
+          "contractId": "derive-canonical-execution-graph-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "canonical-execution-graph-derivation-requested",
+        "executionAuthorityId": "canonical-execution-graph-derivation.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-execution-graph-known",
+        "contract": {
+          "contractId": "canonical-execution-graph-evidence.v1"
+        },
+        "experience": {
+          "statement": "the graph represents every ordered step, dependency, and failure boundary before any target policy is applied"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "derive-canonical-execution-graph.given",
+          "text": "one set of canonical execution vector facts"
+        },
+        "when": {
+          "semanticRef": "derive-canonical-execution-graph.when",
+          "text": "canonical steps, dependencies, and failure paths are resolved into target-neutral execution meaning"
+        },
+        "then": {
+          "semanticRef": "derive-canonical-execution-graph.then",
+          "text": "the graph represents every ordered step, dependency, and failure boundary before any target policy is applied"
+        }
+      },
+      "name": "Resolve canonical execution facts into one target-neutral execution graph"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "derive-canonical-execution-graph",
+  "name": "derive-canonical-execution-graph",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "canonical-execution-graph-experience.v1",
+    "actor": "projector author",
+    "promise": "one target-neutral execution graph is established before language-specific projection",
+    "observableConditions": [
+      {
+        "conditionId": "ordered-steps-represented"
+      },
+      {
+        "conditionId": "dependencies-represented"
+      },
+      {
+        "conditionId": "failure-boundaries-represented"
+      }
+    ]
+  }
+}

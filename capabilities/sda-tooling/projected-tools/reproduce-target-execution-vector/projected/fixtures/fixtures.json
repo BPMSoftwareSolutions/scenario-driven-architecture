@@ -1,0 +1,459 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "fixture-single-node",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-alpha",
+            "targetCapability": "order-processing",
+            "nodes": [
+              {
+                "nodeId": "node-1",
+                "path": "/src/node1.ts",
+                "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "sourceLineage": "scenario:order-entry"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-alpha",
+            "targetCapability": "order-processing",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [
+              {
+                "nodeId": "node-1",
+                "path": "/src/node1.ts",
+                "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "sourceLineage": "scenario:order-entry"
+              }
+            ],
+            "totalNodes": 1
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-alpha"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-multi-node",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-beta",
+            "targetCapability": "payment-settlement",
+            "nodes": [
+              {
+                "nodeId": "node-1",
+                "path": "/src/node1.ts",
+                "digest": "sha256:1111",
+                "sourceLineage": "scenario:init"
+              },
+              {
+                "nodeId": "node-2",
+                "path": "/src/node2.ts",
+                "digest": "sha256:2222",
+                "sourceLineage": "scenario:settle"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-beta",
+            "targetCapability": "payment-settlement",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [
+              {
+                "nodeId": "node-1",
+                "path": "/src/node1.ts",
+                "digest": "sha256:1111",
+                "sourceLineage": "scenario:init"
+              },
+              {
+                "nodeId": "node-2",
+                "path": "/src/node2.ts",
+                "digest": "sha256:2222",
+                "sourceLineage": "scenario:settle"
+              }
+            ],
+            "totalNodes": 2
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-beta"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-empty-graph",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-empty",
+            "targetCapability": "noop-service",
+            "nodes": []
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-empty",
+            "targetCapability": "noop-service",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [],
+            "totalNodes": 0
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-empty"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-telemetry-target",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-telemetry",
+            "targetCapability": "telemetry-aggregator",
+            "nodes": [
+              {
+                "nodeId": "telemetry-sink",
+                "path": "/src/sink.ts",
+                "digest": "sha256:3333",
+                "sourceLineage": "scenario:ingest"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-telemetry",
+            "targetCapability": "telemetry-aggregator",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [
+              {
+                "nodeId": "telemetry-sink",
+                "path": "/src/sink.ts",
+                "digest": "sha256:3333",
+                "sourceLineage": "scenario:ingest"
+              }
+            ],
+            "totalNodes": 1
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-telemetry"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-identity-target",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-identity",
+            "targetCapability": "auth-provider",
+            "nodes": [
+              {
+                "nodeId": "auth-node",
+                "path": "/src/auth.ts",
+                "digest": "sha256:4444",
+                "sourceLineage": "scenario:authenticate"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-identity",
+            "targetCapability": "auth-provider",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [
+              {
+                "nodeId": "auth-node",
+                "path": "/src/auth.ts",
+                "digest": "sha256:4444",
+                "sourceLineage": "scenario:authenticate"
+              }
+            ],
+            "totalNodes": 1
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-identity"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-complex-pipeline",
+      "input": {
+        "contractId": "reproduce-target-execution-vector-input.v1",
+        "payload": {
+          "targetExecutionGraph": {
+            "graphId": "graph-complex",
+            "targetCapability": "pipeline-runner",
+            "nodes": [
+              {
+                "nodeId": "n1",
+                "path": "/src/step1.ts",
+                "digest": "sha256:5555",
+                "sourceLineage": "scenario:step1"
+              },
+              {
+                "nodeId": "n2",
+                "path": "/src/step2.ts",
+                "digest": "sha256:6666",
+                "sourceLineage": "scenario:step2"
+              },
+              {
+                "nodeId": "n3",
+                "path": "/src/step3.ts",
+                "digest": "sha256:7777",
+                "sourceLineage": "scenario:step3"
+              }
+            ]
+          }
+        }
+      },
+      "portOutcomes": {
+        "reproduce-target-execution-vector-port": {
+          "output": {
+            "planId": "graph-complex",
+            "targetCapability": "pipeline-runner",
+            "status": "rendered",
+            "isDeterministic": true,
+            "nodes": [
+              {
+                "nodeId": "n1",
+                "path": "/src/step1.ts",
+                "digest": "sha256:5555",
+                "sourceLineage": "scenario:step1"
+              },
+              {
+                "nodeId": "n2",
+                "path": "/src/step2.ts",
+                "digest": "sha256:6666",
+                "sourceLineage": "scenario:step2"
+              },
+              {
+                "nodeId": "n3",
+                "path": "/src/step3.ts",
+                "digest": "sha256:7777",
+                "sourceLineage": "scenario:step3"
+              }
+            ],
+            "totalNodes": 3
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "reproduce-target-execution-vector",
+        "scenarioSequence": [
+          "reproduce-target-execution-vector"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "plan-id-preserved",
+            "path": "planId",
+            "operator": "equals",
+            "value": "graph-complex"
+          },
+          {
+            "conditionId": "status-rendered",
+            "path": "status",
+            "operator": "equals",
+            "value": "rendered"
+          },
+          {
+            "conditionId": "is-deterministic",
+            "path": "isDeterministic",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "node-count-match",
+            "path": "totalNodes",
+            "operator": "equals",
+            "value": 3
+          }
+        ]
+      }
+    }
+  ]
+}

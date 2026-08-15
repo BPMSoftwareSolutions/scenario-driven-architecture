@@ -1,0 +1,427 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "fixture-fully-embodied-kernel",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-rust-v1",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+          "conformanceStatus": "fully-embodied",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-3-record-telemetry",
+              "disposition": "embodied"
+            }
+          ],
+          "notes": "All canonical execution steps verified as embodied."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-rust-v1",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+            "conformanceStatus": "fully-embodied",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-3-record-telemetry",
+                "disposition": "embodied"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "All canonical execution steps verified as embodied."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "fully-embodied"
+          },
+          {
+            "conditionId": "admission-decision-omitted",
+            "path": "admissionDecisionMade",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-missing-telemetry-step",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-go-v1",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+          "conformanceStatus": "partially-embodied",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-3-record-telemetry",
+              "disposition": "missing"
+            }
+          ],
+          "notes": "Telemetry step is missing in Go kernel implementation."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-go-v1",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+            "conformanceStatus": "partially-embodied",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-3-record-telemetry",
+                "disposition": "missing"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "Telemetry step is missing in Go kernel implementation."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "partially-embodied"
+          },
+          {
+            "conditionId": "implementation-id-match",
+            "path": "implementationId",
+            "operator": "equals",
+            "value": "kernel-go-v1"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-all-steps-missing",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-stub-v0",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+          "conformanceStatus": "non-embodied",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "missing"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "missing"
+            },
+            {
+              "stepId": "step-3-record-telemetry",
+              "disposition": "missing"
+            }
+          ],
+          "notes": "No canonical steps embodied in stub."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-stub-v0",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+            "conformanceStatus": "non-embodied",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "missing"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "missing"
+              },
+              {
+                "stepId": "step-3-record-telemetry",
+                "disposition": "missing"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "No canonical steps embodied in stub."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "non-embodied"
+          },
+          {
+            "conditionId": "admission-decision-omitted",
+            "path": "admissionDecisionMade",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-missing-parse-contract-step",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-python-v1",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+          "conformanceStatus": "partially-embodied",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "missing"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-3-record-telemetry",
+              "disposition": "embodied"
+            }
+          ],
+          "notes": "Contract parsing step is not explicitly embodied."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-python-v1",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+            "conformanceStatus": "partially-embodied",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "missing"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-3-record-telemetry",
+                "disposition": "embodied"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "Contract parsing step is not explicitly embodied."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "partially-embodied"
+          },
+          {
+            "conditionId": "canonical-vector-match",
+            "path": "canonicalExecutionVectorId",
+            "operator": "equals",
+            "value": "scenario-kernel-execution-vector.v1"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-alternate-vector-embodied",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-cpp-v2",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v2",
+          "conformanceStatus": "fully-embodied",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "embodied"
+            }
+          ],
+          "notes": "All steps of vector v2 fully embodied."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-cpp-v2",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v2",
+            "conformanceStatus": "fully-embodied",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "embodied"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "All steps of vector v2 fully embodied."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "fully-embodied"
+          },
+          {
+            "conditionId": "implementation-id-match",
+            "path": "implementationId",
+            "operator": "equals",
+            "value": "kernel-cpp-v2"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-indeterminate-embodiment",
+      "input": {
+        "contractId": "execution-conformance-input.v1",
+        "payload": {
+          "implementationId": "kernel-experimental-v1",
+          "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+          "conformanceStatus": "indeterminate",
+          "stepDispositions": [
+            {
+              "stepId": "step-1-parse-contract",
+              "disposition": "embodied"
+            },
+            {
+              "stepId": "step-2-execute-scenario",
+              "disposition": "missing"
+            }
+          ],
+          "notes": "Evaluation incomplete for remaining steps."
+        }
+      },
+      "portOutcomes": {
+        "evaluate-execution-conformance-port": {
+          "output": {
+            "contractId": "execution-conformance-evidence.v1",
+            "implementationId": "kernel-experimental-v1",
+            "canonicalExecutionVectorId": "scenario-kernel-execution-vector.v1",
+            "conformanceStatus": "indeterminate",
+            "stepDispositions": [
+              {
+                "stepId": "step-1-parse-contract",
+                "disposition": "embodied"
+              },
+              {
+                "stepId": "step-2-execute-scenario",
+                "disposition": "missing"
+              }
+            ],
+            "admissionDecisionMade": false,
+            "notes": "Evaluation incomplete for remaining steps."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "determine-execution-conformance",
+        "scenarioSequence": [
+          "determine-execution-conformance"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "conformance-status-match",
+            "path": "conformanceStatus",
+            "operator": "equals",
+            "value": "indeterminate"
+          },
+          {
+            "conditionId": "admission-decision-omitted",
+            "path": "admissionDecisionMade",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    }
+  ]
+}
