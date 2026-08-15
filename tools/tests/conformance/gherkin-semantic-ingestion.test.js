@@ -73,7 +73,7 @@ async function subject() {
 function fixtureSources(manifest) {
   return manifest.fixtures.map((fixture) => ({
     ...fixture,
-    sourceRef: path.relative(REPOSITORY_ROOT, path.join(FIXTURE_ROOT, fixture.path)),
+    sourceRef: path.relative(REPOSITORY_ROOT, path.join(FIXTURE_ROOT, fixture.path)).split(path.sep).join("/"),
     sourceBytesBase64: fs.readFileSync(path.join(FIXTURE_ROOT, fixture.path)).toString("base64")
   }));
 }

@@ -38,3 +38,11 @@ kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.
 tools/src/gherkin/application/canonical-gherkin-compiler.ts text eol=lf
 capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature text eol=lf
 capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature.md text eol=lf
+tools/tests/conformance/gherkin-semantic-ingestion.test.js text eol=lf
+
+# Wave-0 semantic-corpus candidate authorities and fixtures are byte-addressed
+# across repositories. Executable runtimes are admitted only through projection.
+capabilities/sda-platform/semantic-corpus-derivation/** text eol=lf
+capabilities/sda-platform/verify-semantic-corpus-derivation-conformance/** text eol=lf
+capabilities/sda-platform/semantic-corpus-artifact-repository/** text eol=lf
+capabilities/sda-platform/verify-semantic-corpus-artifact-repository-conformance/** text eol=lf
