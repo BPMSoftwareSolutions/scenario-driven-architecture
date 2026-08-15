@@ -62,7 +62,9 @@ for (const capabilityId of [
           crypto.createHash("sha256").update(fs.readFileSync(implementationPath)).digest("hex"));
         const fixtures = readJson(path.join(projectedRoot, "fixtures", "fixtures.json")).fixtures;
         for (const fixture of fixtures) {
-          const result = await providerModule.executeCapability(structuredClone(fixture.input));
+          const result = await providerModule.executeCapability(structuredClone(fixture.input), {
+            portOutcomes: fixture.portOutcomes
+          });
           assert.equal(result.disposition, fixture.expected.disposition, fixture.fixtureId);
           assert.deepEqual(result.executions.map((execution) => execution.scenarioId),
             fixture.expected.scenarioSequence, fixture.fixtureId);
