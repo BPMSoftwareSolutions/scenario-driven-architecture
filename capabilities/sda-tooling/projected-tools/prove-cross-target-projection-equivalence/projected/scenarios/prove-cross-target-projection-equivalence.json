@@ -1,0 +1,38 @@
+{
+  "scenarioId": "prove-cross-target-projection-equivalence",
+  "input": {
+    "inputId": "consumer-target-execution-facts",
+    "contract": {
+      "contractId": "prove-cross-target-projection-equivalence-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "cross-target-equivalence-proof-requested",
+    "executionAuthorityId": "consumer-cross-target-equivalence-proof.v1"
+  },
+  "outcome": {
+    "outcomeId": "cross-target-projection-equivalence-known",
+    "contract": {
+      "contractId": "cross-target-projection-equivalence-evidence.v1"
+    },
+    "experience": {
+      "statement": "every fixture has an explicit equivalence disposition for every target, and every projected target preserves outcome and lineage"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "prove-cross-target-projection-equivalence.given",
+      "text": "consumer target execution facts observed across projected runtimes"
+    },
+    "when": {
+      "semanticRef": "prove-cross-target-projection-equivalence.when",
+      "text": "outcomes and scenario lineage are compared across projected runtimes"
+    },
+    "then": {
+      "semanticRef": "prove-cross-target-projection-equivalence.then",
+      "text": "every fixture has an explicit equivalence disposition for every target, and every projected target preserves outcome and lineage"
+    }
+  },
+  "name": "Compare consumer outcomes and scenario lineage across projected runtimes"
+}

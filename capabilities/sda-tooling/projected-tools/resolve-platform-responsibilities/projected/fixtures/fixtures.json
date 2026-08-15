@@ -1,0 +1,391 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "all-mechanics-bound-single-target",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-alpha",
+          "targetResolutions": [
+            {
+              "target": "node",
+              "status": "bound",
+              "resolvedMechanics": [
+                "state-projection",
+                "authority-transformation"
+              ],
+              "missingMechanics": []
+            }
+          ],
+          "hostable": true
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-alpha",
+            "targetResolutions": [
+              {
+                "target": "node",
+                "status": "bound",
+                "resolvedMechanics": [
+                  "state-projection",
+                  "authority-transformation"
+                ],
+                "missingMechanics": []
+              }
+            ],
+            "hostable": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-alpha"
+          },
+          {
+            "conditionId": "hostable-flag-true",
+            "path": "hostable",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "single-target-missing-mechanic",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-beta",
+          "targetResolutions": [
+            {
+              "target": "browser",
+              "status": "missing-capability",
+              "resolvedMechanics": [],
+              "missingMechanics": [
+                "filesystem-persistence"
+              ]
+            }
+          ],
+          "hostable": false
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-beta",
+            "targetResolutions": [
+              {
+                "target": "browser",
+                "status": "missing-capability",
+                "resolvedMechanics": [],
+                "missingMechanics": [
+                  "filesystem-persistence"
+                ]
+              }
+            ],
+            "hostable": false
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-beta"
+          },
+          {
+            "conditionId": "hostable-flag-false",
+            "path": "hostable",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multi-target-all-bound",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-gamma",
+          "targetResolutions": [
+            {
+              "target": "node",
+              "status": "bound",
+              "resolvedMechanics": [
+                "cli-invocation"
+              ],
+              "missingMechanics": []
+            },
+            {
+              "target": "deno",
+              "status": "bound",
+              "resolvedMechanics": [
+                "cli-invocation"
+              ],
+              "missingMechanics": []
+            }
+          ],
+          "hostable": true
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-gamma",
+            "targetResolutions": [
+              {
+                "target": "node",
+                "status": "bound",
+                "resolvedMechanics": [
+                  "cli-invocation"
+                ],
+                "missingMechanics": []
+              },
+              {
+                "target": "deno",
+                "status": "bound",
+                "resolvedMechanics": [
+                  "cli-invocation"
+                ],
+                "missingMechanics": []
+              }
+            ],
+            "hostable": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-gamma"
+          },
+          {
+            "conditionId": "hostable-flag-true",
+            "path": "hostable",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multi-target-partial-gap",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-delta",
+          "targetResolutions": [
+            {
+              "target": "node",
+              "status": "bound",
+              "resolvedMechanics": [
+                "grpc-transport"
+              ],
+              "missingMechanics": []
+            },
+            {
+              "target": "browser",
+              "status": "missing-capability",
+              "resolvedMechanics": [],
+              "missingMechanics": [
+                "grpc-transport"
+              ]
+            }
+          ],
+          "hostable": false
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-delta",
+            "targetResolutions": [
+              {
+                "target": "node",
+                "status": "bound",
+                "resolvedMechanics": [
+                  "grpc-transport"
+                ],
+                "missingMechanics": []
+              },
+              {
+                "target": "browser",
+                "status": "missing-capability",
+                "resolvedMechanics": [],
+                "missingMechanics": [
+                  "grpc-transport"
+                ]
+              }
+            ],
+            "hostable": false
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-delta"
+          },
+          {
+            "conditionId": "hostable-flag-false",
+            "path": "hostable",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "empty-mechanics-trivially-bound",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-epsilon",
+          "targetResolutions": [
+            {
+              "target": "node",
+              "status": "bound",
+              "resolvedMechanics": [],
+              "missingMechanics": []
+            }
+          ],
+          "hostable": true
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-epsilon",
+            "targetResolutions": [
+              {
+                "target": "node",
+                "status": "bound",
+                "resolvedMechanics": [],
+                "missingMechanics": []
+              }
+            ],
+            "hostable": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-epsilon"
+          },
+          {
+            "conditionId": "hostable-flag-true",
+            "path": "hostable",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multiple-missing-mechanics-reported",
+      "input": {
+        "contractId": "resolve-platform-responsibilities-input.v1",
+        "payload": {
+          "consumerId": "consumer-zeta",
+          "targetResolutions": [
+            {
+              "target": "embedded",
+              "status": "missing-capability",
+              "resolvedMechanics": [],
+              "missingMechanics": [
+                "dynamic-semantic-execution",
+                "domain-contract-admission"
+              ]
+            }
+          ],
+          "hostable": false
+        }
+      },
+      "portOutcomes": {
+        "resolve-platform-responsibilities-port": {
+          "output": {
+            "consumerId": "consumer-zeta",
+            "targetResolutions": [
+              {
+                "target": "embedded",
+                "status": "missing-capability",
+                "resolvedMechanics": [],
+                "missingMechanics": [
+                  "dynamic-semantic-execution",
+                  "domain-contract-admission"
+                ]
+              }
+            ],
+            "hostable": false
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "resolve-platform-responsibilities",
+        "scenarioSequence": [
+          "resolve-platform-responsibilities"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "consumer-id-preserved",
+            "path": "consumerId",
+            "operator": "equals",
+            "value": "consumer-zeta"
+          },
+          {
+            "conditionId": "hostable-flag-false",
+            "path": "hostable",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    }
+  ]
+}

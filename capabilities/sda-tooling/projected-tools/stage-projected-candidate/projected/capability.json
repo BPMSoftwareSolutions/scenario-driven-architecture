@@ -1,0 +1,66 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "stage-projected-candidate",
+  "userStory": {
+    "actor": "language maintainer",
+    "intent": "inspect a freshly generated candidate implementation safely",
+    "outcome": "evaluate that a complete plan was staged without modifying admitted bytes"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "stage-projected-candidate",
+      "input": {
+        "inputId": "projection-plan-and-staging-facts",
+        "contract": {
+          "contractId": "stage-projected-candidate-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "projected-candidate-staging-requested",
+        "executionAuthorityId": "projected-candidate-staging.v1"
+      },
+      "outcome": {
+        "outcomeId": "projected-candidate-staged",
+        "contract": {
+          "contractId": "projected-candidate-staging-evidence.v1"
+        },
+        "experience": {
+          "statement": "the admitted implementation remains unmodified and the candidate is isolated outside the admitted destination until activation"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "stage-projected-candidate.given",
+          "text": "one projection plan and its staging facts"
+        },
+        "when": {
+          "semanticRef": "stage-projected-candidate.when",
+          "text": "staging is evaluated to confirm the complete plan was staged without modifying admitted bytes"
+        },
+        "then": {
+          "semanticRef": "stage-projected-candidate.then",
+          "text": "the admitted implementation remains unmodified and the candidate is isolated outside the admitted destination until activation"
+        }
+      },
+      "name": "Evaluate that a complete plan was staged without modifying admitted bytes"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "stage-projected-candidate",
+  "name": "stage-projected-candidate",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "stage-projected-candidate-experience.v1",
+    "actor": "language maintainer",
+    "promise": "staging never modifies the admitted implementation and keeps candidate isolated",
+    "observableConditions": [
+      {
+        "conditionId": "admitted-implementation-unmodified"
+      },
+      {
+        "conditionId": "candidate-isolated-outside-destination"
+      }
+    ]
+  }
+}

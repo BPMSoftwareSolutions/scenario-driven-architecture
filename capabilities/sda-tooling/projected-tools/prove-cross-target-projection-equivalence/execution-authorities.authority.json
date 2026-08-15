@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-cross-target-equivalence-proof.v1","owningScenarioId":"prove-cross-target-projection-equivalence","operations":[{"kind":"invoke-port","portId":"prove-cross-target-equivalence-port"}]}]}

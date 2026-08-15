@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"admitted-projection-preservation.v1","owningScenarioId":"preserve-admitted-projection-on-incomplete-regeneration","operations":[{"kind":"invoke-port","portId":"verify-projection-preservation-port"}]}]}

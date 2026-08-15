@@ -1,0 +1,38 @@
+{
+  "scenarioId": "determine-platform-mechanic-conformance",
+  "input": {
+    "inputId": "language-platform-mechanic-facts",
+    "contract": {
+      "contractId": "determine-platform-mechanic-conformance-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "platform-mechanic-conformance-evaluation-requested",
+    "executionAuthorityId": "platform-mechanic-conformance.v1"
+  },
+  "outcome": {
+    "outcomeId": "platform-mechanic-conformance-known",
+    "contract": {
+      "contractId": "platform-mechanic-conformance-evidence.v1"
+    },
+    "experience": {
+      "statement": "every mandatory mechanic has current implementation and conformance evidence, and each active language carries complete current mechanic proof"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "determine-platform-mechanic-conformance.given",
+      "text": "one set of language platform mechanic facts"
+    },
+    "when": {
+      "semanticRef": "determine-platform-mechanic-conformance.when",
+      "text": "admitted platform providers are evaluated against current toolchain proof"
+    },
+    "then": {
+      "semanticRef": "determine-platform-mechanic-conformance.then",
+      "text": "every mandatory mechanic has current implementation and conformance evidence, and each active language carries complete current mechanic proof"
+    }
+  },
+  "name": "Evaluate admitted platform providers against current toolchain proof"
+}

@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-source-admission.v1","owningScenarioId":"admit-consumer-source-facts","operations":[{"kind":"invoke-port","portId":"admit-consumer-source-facts-port"}]}]}

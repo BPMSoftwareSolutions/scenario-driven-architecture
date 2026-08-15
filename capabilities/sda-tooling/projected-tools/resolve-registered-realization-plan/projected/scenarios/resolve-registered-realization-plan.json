@@ -1,0 +1,38 @@
+{
+  "scenarioId": "resolve-registered-realization-plan",
+  "input": {
+    "inputId": "registry-backed-realization-plan-request",
+    "contract": {
+      "contractId": "registry-backed-realization-plan-request.v1"
+    }
+  },
+  "event": {
+    "eventId": "registered-realization-plan-requested",
+    "executionAuthorityId": "registered-realization-plan-resolution.v1"
+  },
+  "outcome": {
+    "outcomeId": "registered-realization-plan-known",
+    "contract": {
+      "contractId": "registry-backed-realization-plan-evidence.v1"
+    },
+    "experience": {
+      "statement": "every requested authority selector resolves exactly once and is digest-pinned before planning, with resolution evidence naming the alias and its selected digest"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "resolve-registered-realization-plan.given",
+      "text": "one registry-backed realization plan request naming admitted selectors"
+    },
+    "when": {
+      "semanticRef": "resolve-registered-realization-plan.when",
+      "text": "admitted aliases are resolved to immutable digests and deterministic plan construction is invoked"
+    },
+    "then": {
+      "semanticRef": "resolve-registered-realization-plan.then",
+      "text": "every requested authority selector resolves exactly once and is digest-pinned before planning, with resolution evidence naming the alias and its selected digest"
+    }
+  },
+  "name": "Resolve registry-backed selectors to pinned authority before constructing a plan"
+}

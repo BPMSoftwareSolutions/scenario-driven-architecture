@@ -1,5 +1,6 @@
 @capability:construct-consumer-projection-plan
 @root-scenario:construct-consumer-projection-plan
+# Legacy source: scenario-driven-architecture/tools/src/capabilities/consumer-capability-compilation/construct-consumer-projection-plan/provider.ts
 Feature: Construct one complete consumer projection plan
 
   A consumer author needs one deterministic, target-neutral file plan before

@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"deterministic-realization-plan-construction.v1","owningScenarioId":"construct-deterministic-realization-plan","operations":[{"kind":"invoke-port","portId":"construct-plan-port"}]}]}

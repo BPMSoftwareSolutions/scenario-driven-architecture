@@ -1,0 +1,38 @@
+{
+  "scenarioId": "compose-canonical-scenario-graph",
+  "input": {
+    "inputId": "admitted-consumer-authority",
+    "contract": {
+      "contractId": "compose-canonical-scenario-graph-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "canonical-scenario-composition-requested",
+    "executionAuthorityId": "canonical-consumer-scenario-composition.v1"
+  },
+  "outcome": {
+    "outcomeId": "canonical-scenario-graph-known",
+    "contract": {
+      "contractId": "canonical-consumer-scenario-graph-evidence.v1"
+    },
+    "experience": {
+      "statement": "every scenario and transition is explicit, valid, and traceable to its admitted source with complete lineage, and no platform responsibility is resolved or artifact is planned"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "compose-canonical-scenario-graph.given",
+      "text": "one set of admitted consumer authority documents"
+    },
+    "when": {
+      "semanticRef": "compose-canonical-scenario-graph.when",
+      "text": "admitted Gherkin bindings and declared transitions are composed into one canonical consumer capability graph"
+    },
+    "then": {
+      "semanticRef": "compose-canonical-scenario-graph.then",
+      "text": "every scenario and transition is explicit, valid, and traceable to its admitted source with complete lineage, and no platform responsibility is resolved or artifact is planned"
+    }
+  },
+  "name": "Compose one traceable canonical scenario graph from admitted authority"
+}

@@ -1,0 +1,341 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "valid-complete-lifecycle-retention",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "valid-complete-lifecycle-retention",
+          "valid": true,
+          "lineageCoherent": true,
+          "lifetimesDistinct": true,
+          "proofHistoryRetained": true,
+          "digestsMatch": true,
+          "lifecycleArtifacts": [
+            {
+              "type": "registration",
+              "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "type": "realization",
+              "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            {
+              "type": "proof",
+              "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            {
+              "type": "availability",
+              "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "verified",
+            "causalLineagePreserved": true,
+            "distinctLifetimesPreserved": true,
+            "proofHistoryPreserved": true,
+            "digestVerificationPassed": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "causal-lineage-verified",
+            "path": "causalLineagePreserved",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "verified"
+          },
+          {
+            "conditionId": "immutable-proof-verified",
+            "path": "proofHistoryPreserved",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "availability-derived-verified",
+            "path": "distinctLifetimesPreserved",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "valid-post-eviction-proof-retained",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "valid-post-eviction-proof-retained",
+          "valid": true,
+          "lineageCoherent": true,
+          "lifetimesDistinct": true,
+          "proofHistoryRetained": true,
+          "digestsMatch": true,
+          "lifecycleArtifacts": [
+            {
+              "type": "registration",
+              "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+            },
+            {
+              "type": "eviction",
+              "digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+            },
+            {
+              "type": "proof",
+              "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777"
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "verified",
+            "causalLineagePreserved": true,
+            "distinctLifetimesPreserved": true,
+            "proofHistoryPreserved": true,
+            "digestVerificationPassed": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "causal-lineage-verified",
+            "path": "causalLineagePreserved",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "verified"
+          },
+          {
+            "conditionId": "immutable-proof-verified",
+            "path": "proofHistoryPreserved",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "availability-derived-verified",
+            "path": "digestVerificationPassed",
+            "operator": "equals",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "invalid-broken-causal-lineage",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "invalid-broken-causal-lineage",
+          "valid": false,
+          "lineageCoherent": false,
+          "lifetimesDistinct": true,
+          "proofHistoryRetained": true,
+          "digestsMatch": true,
+          "lifecycleArtifacts": []
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "invalid",
+            "causalLineagePreserved": false,
+            "distinctLifetimesPreserved": true,
+            "proofHistoryPreserved": true,
+            "digestVerificationPassed": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "causal-lineage-verified",
+            "path": "causalLineagePreserved",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "invalid-merged-lifetimes",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "invalid-merged-lifetimes",
+          "valid": false,
+          "lineageCoherent": true,
+          "lifetimesDistinct": false,
+          "proofHistoryRetained": true,
+          "digestsMatch": true,
+          "lifecycleArtifacts": []
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "invalid",
+            "causalLineagePreserved": true,
+            "distinctLifetimesPreserved": false,
+            "proofHistoryPreserved": true,
+            "digestVerificationPassed": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "availability-derived-verified",
+            "path": "distinctLifetimesPreserved",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "invalid-eviction-erased-proof",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "invalid-eviction-erased-proof",
+          "valid": false,
+          "lineageCoherent": true,
+          "lifetimesDistinct": true,
+          "proofHistoryRetained": false,
+          "digestsMatch": true,
+          "lifecycleArtifacts": []
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "invalid",
+            "causalLineagePreserved": true,
+            "distinctLifetimesPreserved": true,
+            "proofHistoryPreserved": false,
+            "digestVerificationPassed": true
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "immutable-proof-verified",
+            "path": "proofHistoryPreserved",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "invalid-digest-mismatch",
+      "input": {
+        "contractId": "realization-lifecycle-fixture.v1",
+        "payload": {
+          "fixtureId": "invalid-digest-mismatch",
+          "valid": false,
+          "lineageCoherent": true,
+          "lifetimesDistinct": true,
+          "proofHistoryRetained": true,
+          "digestsMatch": false,
+          "lifecycleArtifacts": []
+        }
+      },
+      "portOutcomes": {
+        "verify-lifecycle-contracts-port": {
+          "output": {
+            "verificationStatus": "invalid",
+            "causalLineagePreserved": true,
+            "distinctLifetimesPreserved": true,
+            "proofHistoryPreserved": true,
+            "digestVerificationPassed": false
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "verify-realization-lifecycle-contracts",
+        "scenarioSequence": [
+          "verify-realization-lifecycle-contracts"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "ordered-stage-evidence-verified",
+            "path": "digestVerificationPassed",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "causal-lineage-verified",
+            "path": "verificationStatus",
+            "operator": "equals",
+            "value": "invalid"
+          }
+        ]
+      }
+    }
+  ]
+}

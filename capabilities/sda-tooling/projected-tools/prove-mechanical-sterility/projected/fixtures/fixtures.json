@@ -1,0 +1,350 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "fixture-all-artifacts-sterile",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": true,
+          "projectedArtifacts": [
+            {
+              "artifactId": "art-1",
+              "path": "projected/runtime.js"
+            },
+            {
+              "artifactId": "art-2",
+              "path": "projected/binding.js"
+            }
+          ],
+          "sterilityRules": [
+            "no-domain-logic",
+            "no-hand-authored-code"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": true,
+              "verdict": "sterile",
+              "evaluatedArtifactCount": 2,
+              "violations": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-sterile",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "sterile"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-single-artifact-sterile",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": true,
+          "projectedArtifacts": [
+            {
+              "artifactId": "art-1",
+              "path": "projected/single.js"
+            }
+          ],
+          "sterilityRules": [
+            "no-domain-logic"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": true,
+              "verdict": "sterile",
+              "evaluatedArtifactCount": 1,
+              "violations": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-sterile",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "sterile"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-hidden-domain-mechanics-detected",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": false,
+          "projectedArtifacts": [
+            {
+              "artifactId": "art-tainted",
+              "path": "projected/corrupt.js"
+            }
+          ],
+          "sterilityRules": [
+            "no-domain-logic"
+          ],
+          "violations": [
+            "unauthorized-domain-logic-in-seam"
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": false,
+              "verdict": "violations-detected",
+              "evaluatedArtifactCount": 1,
+              "violations": [
+                "unauthorized-domain-logic-in-seam"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-violations",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "violations-detected"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-multiple-violations-detected",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": false,
+          "projectedArtifacts": [
+            {
+              "artifactId": "art-1",
+              "path": "projected/one.js"
+            },
+            {
+              "artifactId": "art-2",
+              "path": "projected/two.js"
+            }
+          ],
+          "sterilityRules": [
+            "no-domain-logic",
+            "no-side-effects"
+          ],
+          "violations": [
+            "unauthorized-domain-logic-in-seam",
+            "unauthorized-side-effect-detected"
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": false,
+              "verdict": "violations-detected",
+              "evaluatedArtifactCount": 2,
+              "violations": [
+                "unauthorized-domain-logic-in-seam",
+                "unauthorized-side-effect-detected"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-violations",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "violations-detected"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-empty-artifact-set",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": true,
+          "projectedArtifacts": [],
+          "sterilityRules": [
+            "no-domain-logic"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": true,
+              "verdict": "sterile",
+              "evaluatedArtifactCount": 0,
+              "violations": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-sterile",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "sterile"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "fixture-non-mechanical-branching-detected",
+      "input": {
+        "contractId": "prove-mechanical-sterility-input.v1",
+        "payload": {
+          "isSterile": false,
+          "projectedArtifacts": [
+            {
+              "artifactId": "art-1",
+              "path": "projected/one.js"
+            },
+            {
+              "artifactId": "art-2",
+              "path": "projected/two.js"
+            },
+            {
+              "artifactId": "art-3",
+              "path": "projected/three.js"
+            }
+          ],
+          "sterilityRules": [
+            "no-branching-mechanics"
+          ],
+          "violations": [
+            "non-mechanical-branching-found"
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-mechanical-sterility-port": {
+          "output": {
+            "contractId": "mechanical-sterility-evidence.v1",
+            "payload": {
+              "isSterile": false,
+              "verdict": "violations-detected",
+              "evaluatedArtifactCount": 3,
+              "violations": [
+                "non-mechanical-branching-found"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-mechanical-sterility",
+        "scenarioSequence": [
+          "prove-mechanical-sterility"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "verdict-violations",
+            "path": "payload.verdict",
+            "operator": "equals",
+            "value": "violations-detected"
+          },
+          {
+            "conditionId": "artifact-count-matches",
+            "path": "payload.evaluatedArtifactCount",
+            "operator": "equals",
+            "value": 3
+          }
+        ]
+      }
+    }
+  ]
+}

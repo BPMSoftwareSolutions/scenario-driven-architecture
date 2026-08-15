@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "prove-domain-isolation",
+  "userStory": {
+    "actor": "consumer",
+    "intent": "detect external consumer vocabulary embedded in reusable platform tooling",
+    "outcome": "trust that SDA platform tooling remains domain-neutral without quiet domain leakage"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "prove-domain-isolation",
+      "input": {
+        "inputId": "consumer-tooling-source-facts",
+        "contract": {
+          "contractId": "prove-domain-isolation-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "domain-isolation-proof-requested",
+        "executionAuthorityId": "consumer-domain-isolation-proof.v1"
+      },
+      "outcome": {
+        "outcomeId": "domain-isolation-known",
+        "contract": {
+          "contractId": "domain-isolation-evidence.v1"
+        },
+        "experience": {
+          "statement": "no external domain term or rule is found embedded in SDA mechanics, or every violation found is named precisely"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "prove-domain-isolation.given",
+          "text": "the source facts for consumer tooling and generic platform fixtures"
+        },
+        "when": {
+          "semanticRef": "prove-domain-isolation.when",
+          "text": "external consumer vocabulary is detected in reusable platform tooling"
+        },
+        "then": {
+          "semanticRef": "prove-domain-isolation.then",
+          "text": "no external domain term or rule is found embedded in SDA mechanics, or every violation found is named precisely"
+        }
+      },
+      "name": "Detect external consumer vocabulary embedded in reusable platform tooling"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "prove-domain-isolation",
+  "name": "prove-domain-isolation",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "domain-isolation-assurance.v1",
+    "actor": "consumer",
+    "promise": "no external domain term or rule is embedded in SDA mechanics; generic tooling and fixtures remain domain-neutral",
+    "observableConditions": [
+      {
+        "conditionId": "domain-leakage-made-visible"
+      }
+    ]
+  }
+}

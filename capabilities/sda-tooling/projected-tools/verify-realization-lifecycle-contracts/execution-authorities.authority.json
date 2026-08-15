@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"realization-lifecycle-contract-verification.v1","owningScenarioId":"verify-realization-lifecycle-contracts","operations":[{"kind":"invoke-port","portId":"verify-lifecycle-contracts-port"}]}]}

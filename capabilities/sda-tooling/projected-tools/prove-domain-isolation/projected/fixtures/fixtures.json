@@ -1,0 +1,341 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "clean-tooling-baseline",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/src/kernel/dispatcher.ts",
+            "scenario-driven-architecture/tools/src/kernel/admission.ts"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": true,
+            "violationCount": 0,
+            "violations": [],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/src/kernel/dispatcher.ts",
+              "scenario-driven-architecture/tools/src/kernel/admission.ts"
+            ],
+            "summary": "Platform tooling is strictly domain-neutral; no external vocabulary detected."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-confirmed",
+            "path": "isolated",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "zero-violations",
+            "path": "violationCount",
+            "operator": "equals",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "single-term-leakage",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/src/capabilities/validator.ts"
+          ],
+          "violations": [
+            {
+              "path": "scenario-driven-architecture/tools/src/capabilities/validator.ts",
+              "term": "insurancePolicyNumber",
+              "line": 42
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": false,
+            "violationCount": 1,
+            "violations": [
+              {
+                "path": "scenario-driven-architecture/tools/src/capabilities/validator.ts",
+                "term": "insurancePolicyNumber",
+                "line": 42
+              }
+            ],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/src/capabilities/validator.ts"
+            ],
+            "summary": "External domain vocabulary or business rules detected in reusable platform tooling."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-violated",
+            "path": "isolated",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "single-violation-detected",
+            "path": "violationCount",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "multiple-terms-leakage",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts"
+          ],
+          "violations": [
+            {
+              "path": "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts",
+              "term": "mortgageLoanId",
+              "line": 18
+            },
+            {
+              "path": "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts",
+              "term": "underwritingStatus",
+              "line": 77
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": false,
+            "violationCount": 2,
+            "violations": [
+              {
+                "path": "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts",
+                "term": "mortgageLoanId",
+                "line": 18
+              },
+              {
+                "path": "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts",
+                "term": "underwritingStatus",
+                "line": 77
+              }
+            ],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/src/fixtures/generic-runner.ts"
+            ],
+            "summary": "External domain vocabulary or business rules detected in reusable platform tooling."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-violated",
+            "path": "isolated",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "multiple-violations-detected",
+            "path": "violationCount",
+            "operator": "equals",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "clean-fixture-suite",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/fixtures/generic-suite.json"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": true,
+            "violationCount": 0,
+            "violations": [],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/fixtures/generic-suite.json"
+            ],
+            "summary": "Platform tooling is strictly domain-neutral; no external vocabulary detected."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-confirmed",
+            "path": "isolated",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "summary-matched",
+            "path": "summary",
+            "operator": "equals",
+            "value": "Platform tooling is strictly domain-neutral; no external vocabulary detected."
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "business-rule-leakage",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/src/kernel/evaluator.ts"
+          ],
+          "violations": [
+            {
+              "path": "scenario-driven-architecture/tools/src/kernel/evaluator.ts",
+              "term": "claimAdjudicationRule",
+              "line": 105
+            }
+          ]
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": false,
+            "violationCount": 1,
+            "violations": [
+              {
+                "path": "scenario-driven-architecture/tools/src/kernel/evaluator.ts",
+                "term": "claimAdjudicationRule",
+                "line": 105
+              }
+            ],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/src/kernel/evaluator.ts"
+            ],
+            "summary": "External domain vocabulary or business rules detected in reusable platform tooling."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-violated",
+            "path": "isolated",
+            "operator": "equals",
+            "value": false
+          },
+          {
+            "conditionId": "single-violation-detected",
+            "path": "violationCount",
+            "operator": "equals",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "comprehensive-clean-audit",
+      "input": {
+        "contractId": "prove-domain-isolation-input.v1",
+        "payload": {
+          "scannedPaths": [
+            "scenario-driven-architecture/tools/src/kernel/dispatcher.ts",
+            "scenario-driven-architecture/tools/src/kernel/admission.ts",
+            "scenario-driven-architecture/tools/src/capabilities/validator.ts",
+            "scenario-driven-architecture/tools/fixtures/generic-suite.json"
+          ],
+          "violations": []
+        }
+      },
+      "portOutcomes": {
+        "prove-domain-isolation-port": {
+          "output": {
+            "contractId": "domain-isolation-evidence.v1",
+            "isolated": true,
+            "violationCount": 0,
+            "violations": [],
+            "scannedPaths": [
+              "scenario-driven-architecture/tools/src/kernel/dispatcher.ts",
+              "scenario-driven-architecture/tools/src/kernel/admission.ts",
+              "scenario-driven-architecture/tools/src/capabilities/validator.ts",
+              "scenario-driven-architecture/tools/fixtures/generic-suite.json"
+            ],
+            "summary": "Platform tooling is strictly domain-neutral; no external vocabulary detected."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-domain-isolation",
+        "scenarioSequence": [
+          "prove-domain-isolation"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "isolation-confirmed",
+            "path": "isolated",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "conditionId": "zero-violations",
+            "path": "violationCount",
+            "operator": "equals",
+            "value": 0
+          }
+        ]
+      }
+    }
+  ]
+}

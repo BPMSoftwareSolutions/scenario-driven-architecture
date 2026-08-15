@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "resolve-platform-responsibilities",
+  "userStory": {
+    "actor": "consumer author",
+    "intent": "know whether every mechanic required by the canonical scenario graph can be bound to an admitted provider on each target",
+    "outcome": "a complete mechanic resolution or precise missing-capability finding for every requested target"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "resolve-platform-responsibilities",
+      "input": {
+        "inputId": "consumer-graph-profile-and-target-facts",
+        "contract": {
+          "contractId": "resolve-platform-responsibilities-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "platform-responsibility-resolution-requested",
+        "executionAuthorityId": "consumer-platform-responsibility-resolution.v1"
+      },
+      "outcome": {
+        "outcomeId": "platform-responsibility-resolutions-known",
+        "contract": {
+          "contractId": "platform-responsibility-resolution-evidence.v1"
+        },
+        "experience": {
+          "statement": "every requested target has a complete mechanic resolution naming its admitted provider or a precise missing-capability finding, without constructing a file plan or publishing anything"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "resolve-platform-responsibilities.given",
+          "text": "one canonical scenario graph, its consumer profile, and the requested projection targets"
+        },
+        "when": {
+          "semanticRef": "resolve-platform-responsibilities.when",
+          "text": "every required mechanic is bound to admitted providers for each requested target"
+        },
+        "then": {
+          "semanticRef": "resolve-platform-responsibilities.then",
+          "text": "every requested target has a complete mechanic resolution naming its admitted provider or a precise missing-capability finding, without constructing a file plan or publishing anything"
+        }
+      },
+      "name": "Resolve every required mechanic to an admitted provider or a precise gap"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "resolve-platform-responsibilities",
+  "name": "resolve-platform-responsibilities",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "platform-responsibility-resolution.v1",
+    "actor": "consumer author",
+    "promise": "determines hostability for each requested target without constructing file plans or publishing",
+    "observableConditions": [
+      {
+        "conditionId": "mechanics-bound-or-gaps-reported"
+      }
+    ]
+  }
+}

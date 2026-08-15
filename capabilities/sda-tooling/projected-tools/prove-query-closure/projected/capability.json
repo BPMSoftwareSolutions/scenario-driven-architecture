@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "prove-query-closure",
+  "userStory": {
+    "actor": "consumer",
+    "intent": "know that every promised inspectable question a capability claims to answer is actually answerable from observed behavior",
+    "outcome": "every implemented query is observed with a satisfying fixture result, or is explicitly unproven"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "prove-query-closure",
+      "input": {
+        "inputId": "consumer-query-observation-facts",
+        "contract": {
+          "contractId": "prove-query-closure-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "query-closure-proof-requested",
+        "executionAuthorityId": "consumer-query-closure-proof.v1"
+      },
+      "outcome": {
+        "outcomeId": "query-closure-known",
+        "contract": {
+          "contractId": "query-closure-evidence.v1"
+        },
+        "experience": {
+          "statement": "every implemented query is observed with a satisfying fixture result, or is explicitly unproven"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "prove-query-closure.given",
+          "text": "consumer query observation facts collected from fixtures"
+        },
+        "when": {
+          "semanticRef": "prove-query-closure.when",
+          "text": "implemented queries are evaluated against fixture observations"
+        },
+        "then": {
+          "semanticRef": "prove-query-closure.then",
+          "text": "every implemented query is observed with a satisfying fixture result, or is explicitly unproven"
+        }
+      },
+      "name": "Evaluate implemented consumer queries against fixture observations"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "prove-query-closure",
+  "name": "prove-query-closure",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "prove-query-closure-experience.v1",
+    "actor": "consumer",
+    "promise": "evaluated query closure evidence backed by fixture observations",
+    "observableConditions": [
+      {
+        "conditionId": "query-closure-known"
+      }
+    ]
+  }
+}

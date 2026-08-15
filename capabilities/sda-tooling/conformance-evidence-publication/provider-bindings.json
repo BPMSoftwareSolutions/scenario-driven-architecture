@@ -1,8 +1,31 @@
 {
   "bindingType": "responsibility-provider-bindings.v1",
   "bindings": [
-    { "responsibilityId": "invoke-real-language-suite-and-capture-attributable-results", "providerId": "typescript-language-behavior-observer.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/observe-language-behavior/provider.js", "requires": ["language-toolchain"] },
-    { "responsibilityId": "construct-versioned-implementation-evidence-artifact", "providerId": "typescript-implementation-evidence-publisher.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/publish-implementation-evidence/provider.js", "requires": ["clock", "conformance-evidence-store"] },
-    { "responsibilityId": "compare-fixture-dispositions-across-languages", "providerId": "typescript-cross-language-equivalence-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/derive-cross-language-equivalence/provider.js", "requires": [] }
+    {
+      "responsibilityId": "invoke-real-language-suite-and-capture-attributable-results",
+      "providerId": "projected-node-observe-language-behavior-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/observe-language-behavior/projected/node/capability-runtime.generated.mjs",
+      "requires": [
+        "language-toolchain"
+      ],
+      "protocol": "projected-consumer-runtime-v2"
+    },
+    {
+      "responsibilityId": "construct-versioned-implementation-evidence-artifact",
+      "providerId": "projected-node-publish-implementation-evidence-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/publish-implementation-evidence/projected/node/capability-runtime.generated.mjs",
+      "requires": [
+        "clock",
+        "conformance-evidence-store"
+      ],
+      "protocol": "projected-consumer-runtime-v2"
+    },
+    {
+      "responsibilityId": "compare-fixture-dispositions-across-languages",
+      "providerId": "projected-node-derive-cross-language-equivalence-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/derive-cross-language-equivalence/projected/node/capability-runtime.generated.mjs",
+      "requires": [],
+      "protocol": "projected-consumer-runtime-v2"
+    }
   ]
 }

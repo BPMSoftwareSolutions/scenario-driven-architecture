@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"api-operation-graph-derivation.v1","owningScenarioId":"derive-api-operation-graph","operations":[{"kind":"invoke-port","portId":"derive-api-operation-graph-port"}]}]}

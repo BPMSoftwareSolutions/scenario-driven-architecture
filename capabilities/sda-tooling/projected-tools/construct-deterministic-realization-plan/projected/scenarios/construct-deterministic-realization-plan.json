@@ -1,0 +1,38 @@
+{
+  "scenarioId": "construct-deterministic-realization-plan",
+  "input": {
+    "inputId": "admitted-realization-planning-authority",
+    "contract": {
+      "contractId": "construct-deterministic-realization-plan-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "deterministic-realization-plan-requested",
+    "executionAuthorityId": "deterministic-realization-plan-construction.v1"
+  },
+  "outcome": {
+    "outcomeId": "realization-plan-compilation-known",
+    "contract": {
+      "contractId": "realization-plan-compilation-evidence.v1"
+    },
+    "experience": {
+      "statement": "planning produces one content-addressed plan from pinned authority, or blocks with explicit governed findings, and no target is mutated"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "construct-deterministic-realization-plan.given",
+      "text": "admitted immutable realization planning authority"
+    },
+    "when": {
+      "semanticRef": "construct-deterministic-realization-plan.when",
+      "text": "that authority is validated and exactly one admitted provider is resolved for every target responsibility"
+    },
+    "then": {
+      "semanticRef": "construct-deterministic-realization-plan.then",
+      "text": "planning produces one content-addressed plan from pinned authority, or blocks with explicit governed findings, and no target is mutated"
+    }
+  },
+  "name": "Resolve admitted authority into one content-addressed realization plan without changing a target"
+}

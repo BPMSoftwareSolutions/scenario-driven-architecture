@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"registered-realization-plan-resolution.v1","owningScenarioId":"resolve-registered-realization-plan","operations":[{"kind":"invoke-port","portId":"resolve-registered-plan-port"}]}]}

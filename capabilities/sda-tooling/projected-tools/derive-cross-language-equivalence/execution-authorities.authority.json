@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"cross-language-equivalence-derivation.v1","owningScenarioId":"derive-cross-language-equivalence","operations":[{"kind":"invoke-port","portId":"derive-cross-language-equivalence-port"}]}]}

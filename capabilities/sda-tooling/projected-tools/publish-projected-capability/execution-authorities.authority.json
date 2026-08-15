@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-capability-publication.v1","owningScenarioId":"publish-projected-capability","operations":[{"kind":"invoke-port","portId":"publish-projected-capability-port"}]}]}

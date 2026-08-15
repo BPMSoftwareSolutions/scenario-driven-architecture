@@ -3,15 +3,17 @@
   "bindings": [
     {
       "responsibilityId": "resolve-interface-authority-into-target-neutral-operation-graph",
-      "providerId": "typescript-api-operation-graph-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/api-interface-projection/derive-api-operation-graph/provider.js",
-      "requires": []
+      "providerId": "projected-node-derive-api-operation-graph-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/derive-api-operation-graph/projected/node/capability-runtime.generated.mjs",
+      "requires": [],
+      "protocol": "projected-consumer-runtime-v2"
     },
     {
       "responsibilityId": "project-operation-graph-into-bounded-openapi-description",
-      "providerId": "typescript-openapi-description-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/api-interface-projection/project-openapi-description/provider.js",
-      "requires": []
+      "providerId": "projected-node-project-openapi-description-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/project-openapi-description/projected/node/capability-runtime.generated.mjs",
+      "requires": [],
+      "protocol": "projected-consumer-runtime-v2"
     }
   ]
 }

@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "observe-language-behavior",
+  "userStory": {
+    "actor": "SDA maintainer",
+    "intent": "invoke every language's real test suite and capture results attributably",
+    "outcome": "distinguish implementation failure from environment absence"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "observe-language-behavior",
+      "input": {
+        "inputId": "language-behavior-observation-input",
+        "contract": {
+          "contractId": "language-behavior-observation-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "language-behavior-observation-requested",
+        "executionAuthorityId": "language-behavior-observation.v1"
+      },
+      "outcome": {
+        "outcomeId": "language-behavior-observation-known",
+        "contract": {
+          "contractId": "language-behavior-observation-evidence.v1"
+        },
+        "experience": {
+          "statement": "every targeted language produces evidence or an explicit NOT_OBSERVABLE reason that distinguishes implementation failure from environment absence"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "observe-language-behavior.given",
+          "text": "one targeted language and its real test suite"
+        },
+        "when": {
+          "semanticRef": "observe-language-behavior.when",
+          "text": "the real language suite is invoked and its results are captured attributably"
+        },
+        "then": {
+          "semanticRef": "observe-language-behavior.then",
+          "text": "every targeted language produces evidence or an explicit NOT_OBSERVABLE reason that distinguishes implementation failure from environment absence"
+        }
+      },
+      "name": "Invoke the real language suite and capture attributable results"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "observe-language-behavior",
+  "name": "observe-language-behavior",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "observe-language-behavior-experience.v1",
+    "actor": "SDA maintainer",
+    "promise": "capture attributable test suite results for targeted languages",
+    "observableConditions": [
+      {
+        "conditionId": "evidence-or-unobservable-reason-produced"
+      }
+    ]
+  }
+}

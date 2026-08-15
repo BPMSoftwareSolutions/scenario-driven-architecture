@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-platform-responsibility-resolution.v1","owningScenarioId":"resolve-platform-responsibilities","operations":[{"kind":"invoke-port","portId":"resolve-platform-responsibilities-port"}]}]}

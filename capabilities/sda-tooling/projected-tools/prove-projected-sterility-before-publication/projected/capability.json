@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "prove-projected-sterility-before-publication",
+  "userStory": {
+    "actor": "consumer author",
+    "intent": "prove projected sterility before publication",
+    "outcome": "every planned executable file is mechanical or carries a precise violation"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "prove-projected-sterility-before-publication",
+      "input": {
+        "inputId": "consumer-plan-and-sterility-policy",
+        "contract": {
+          "contractId": "prove-projected-sterility-before-publication-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "prepublication-sterility-proof-requested",
+        "executionAuthorityId": "consumer-prepublication-sterility-proof.v1"
+      },
+      "outcome": {
+        "outcomeId": "planned-projection-sterility-known",
+        "contract": {
+          "contractId": "prepublication-sterility-evidence.v1"
+        },
+        "experience": {
+          "statement": "every planned executable file is mechanical or carries a precise violation, and no file is published or admitted as a side effect of the inspection"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "prove-projected-sterility-before-publication.given",
+          "text": "one consumer projection plan and the admitted sterility policy"
+        },
+        "when": {
+          "semanticRef": "prove-projected-sterility-before-publication.when",
+          "text": "every planned executable file is inspected for hidden mechanics before publication"
+        },
+        "then": {
+          "semanticRef": "prove-projected-sterility-before-publication.then",
+          "text": "every planned executable file is mechanical or carries a precise violation, and no file is published or admitted as a side effect of the inspection"
+        }
+      },
+      "name": "Prove every planned executable file is mechanically sterile before publication"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "prove-projected-sterility-before-publication",
+  "name": "prove-projected-sterility-before-publication",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "prove-projected-sterility-experience.v1",
+    "actor": "consumer author",
+    "promise": "planned projection sterility is proved before publication",
+    "observableConditions": [
+      {
+        "conditionId": "planned-projection-sterility-known"
+      }
+    ]
+  }
+}

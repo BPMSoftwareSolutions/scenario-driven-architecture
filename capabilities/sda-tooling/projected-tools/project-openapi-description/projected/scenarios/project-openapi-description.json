@@ -1,0 +1,38 @@
+{
+  "scenarioId": "project-openapi-description",
+  "input": {
+    "inputId": "admitted-operation-graph-contracts-and-openapi-profile",
+    "contract": {
+      "contractId": "project-openapi-description-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "openapi-description-projection-requested",
+    "executionAuthorityId": "openapi-description-projection.v1"
+  },
+  "outcome": {
+    "outcomeId": "openapi-description-known",
+    "contract": {
+      "contractId": "openapi-projection-evidence.v1"
+    },
+    "experience": {
+      "statement": "every admitted operation, contract, response, scope, and lineage field has one attributable OpenAPI embodiment, and the document contains no deployment server authority"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "project-openapi-description.given",
+      "text": "one admitted operation graph, its contracts, and a content-addressed OpenAPI profile"
+    },
+    "when": {
+      "semanticRef": "project-openapi-description.when",
+      "text": "the graph, contracts, and profile are verified, unsupported schema shapes are rejected, and one deterministic in-memory OpenAPI description is derived"
+    },
+    "then": {
+      "semanticRef": "project-openapi-description.then",
+      "text": "every admitted operation, contract, response, scope, and lineage field has one attributable OpenAPI embodiment, and the document contains no deployment server authority"
+    }
+  },
+  "name": "Project one deterministic bounded OpenAPI description from the admitted operation graph"
+}

@@ -1,0 +1,66 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "preserve-admitted-projection-on-incomplete-regeneration",
+  "userStory": {
+    "actor": "language maintainer",
+    "intent": "run projection fearlessly without losing already-admitted work on incomplete regeneration",
+    "outcome": "previously admitted and untargeted artifacts remain byte-identical after rollback"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "preserve-admitted-projection-on-incomplete-regeneration",
+      "input": {
+        "inputId": "before-and-after-digest-facts",
+        "contract": {
+          "contractId": "preserve-admitted-projection-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "incomplete-regeneration-abandonment-requested",
+        "executionAuthorityId": "admitted-projection-preservation.v1"
+      },
+      "outcome": {
+        "outcomeId": "admitted-projection-preserved",
+        "contract": {
+          "contractId": "projection-preservation-evidence.v1"
+        },
+        "experience": {
+          "statement": "previously admitted and untargeted artifacts remain byte-identical and every admitted byte is restored exactly"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "preserve-admitted-projection-on-incomplete-regeneration.given",
+          "text": "digest facts for admitted bytes before and after a rollback from incomplete regeneration"
+        },
+        "when": {
+          "semanticRef": "preserve-admitted-projection-on-incomplete-regeneration.when",
+          "text": "admitted bytes before and after rollback are compared"
+        },
+        "then": {
+          "semanticRef": "preserve-admitted-projection-on-incomplete-regeneration.then",
+          "text": "previously admitted and untargeted artifacts remain byte-identical and every admitted byte is restored exactly"
+        }
+      },
+      "name": "Verify admitted bytes survive an incomplete regeneration"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "preserve-admitted-projection-on-incomplete-regeneration",
+  "name": "preserve-admitted-projection-on-incomplete-regeneration",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "preserve-admitted-projection-experience.v1",
+    "actor": "language maintainer",
+    "promise": "incomplete regeneration abandonment preserves every admitted byte exactly",
+    "observableConditions": [
+      {
+        "conditionId": "admitted-bytes-restored-exactly"
+      },
+      {
+        "conditionId": "untargeted-artifacts-byte-identical"
+      }
+    ]
+  }
+}

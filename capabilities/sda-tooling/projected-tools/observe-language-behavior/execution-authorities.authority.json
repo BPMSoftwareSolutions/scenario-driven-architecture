@@ -1,0 +1,1 @@
+{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"language-behavior-observation.v1","owningScenarioId":"observe-language-behavior","operations":[{"kind":"invoke-port","portId":"observe-language-behavior-port"}]}]}

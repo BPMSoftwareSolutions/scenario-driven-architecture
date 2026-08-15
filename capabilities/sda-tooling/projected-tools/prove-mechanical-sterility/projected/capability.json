@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "prove-mechanical-sterility",
+  "userStory": {
+    "actor": "consumer",
+    "intent": "inspect projected executable seams for unauthorized mechanics",
+    "outcome": "every projected artifact is mechanical or carries a precise violation"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "prove-mechanical-sterility",
+      "input": {
+        "inputId": "projected-artifacts-and-sterility-rules",
+        "contract": {
+          "contractId": "prove-mechanical-sterility-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "mechanical-sterility-proof-requested",
+        "executionAuthorityId": "consumer-mechanical-sterility-proof.v1"
+      },
+      "outcome": {
+        "outcomeId": "mechanical-sterility-known",
+        "contract": {
+          "contractId": "mechanical-sterility-evidence.v1"
+        },
+        "experience": {
+          "statement": "every projected artifact is mechanical or carries a precise violation, and no hidden domain mechanic remains undetected"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "prove-mechanical-sterility.given",
+          "text": "a set of projected artifacts and the admitted sterility rules"
+        },
+        "when": {
+          "semanticRef": "prove-mechanical-sterility.when",
+          "text": "projected executable seams are inspected for unauthorized mechanics"
+        },
+        "then": {
+          "semanticRef": "prove-mechanical-sterility.then",
+          "text": "every projected artifact is mechanical or carries a precise violation, and no hidden domain mechanic remains undetected"
+        }
+      },
+      "name": "Inspect projected executable seams for unauthorized mechanics"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "prove-mechanical-sterility",
+  "name": "prove-mechanical-sterility",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "mechanical-sterility-proof.v1",
+    "actor": "consumer",
+    "promise": "projected executable seams contain no hidden domain mechanics",
+    "observableConditions": [
+      {
+        "conditionId": "every-projected-artifact-is-mechanical-or-violating"
+      }
+    ]
+  }
+}

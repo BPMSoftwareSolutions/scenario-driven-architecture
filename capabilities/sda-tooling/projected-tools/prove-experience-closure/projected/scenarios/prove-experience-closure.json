@@ -1,0 +1,38 @@
+{
+  "scenarioId": "prove-experience-closure",
+  "input": {
+    "inputId": "consumer-experience-observation-facts",
+    "contract": {
+      "contractId": "prove-experience-closure-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "experience-closure-proof-requested",
+    "executionAuthorityId": "consumer-experience-closure-proof.v1"
+  },
+  "outcome": {
+    "outcomeId": "experience-closure-known",
+    "contract": {
+      "contractId": "experience-closure-evidence.v1"
+    },
+    "experience": {
+      "statement": "every promised experience condition is satisfied, unsatisfied, or explicitly not observable"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "prove-experience-closure.given",
+      "text": "consumer experience observation facts collected from runtime execution"
+    },
+    "when": {
+      "semanticRef": "prove-experience-closure.when",
+      "text": "promised experience conditions are evaluated from those runtime observations"
+    },
+    "then": {
+      "semanticRef": "prove-experience-closure.then",
+      "text": "every promised experience condition is satisfied, unsatisfied, or explicitly not observable"
+    }
+  },
+  "name": "Evaluate promised experience conditions from runtime observations"
+}

@@ -1,0 +1,329 @@
+{
+  "fixtureType": "consumer-capability-fixtures.v1",
+  "fixtures": [
+    {
+      "fixtureId": "all-queries-satisfied",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "order-processing",
+          "totalQueries": 3,
+          "unprovenQueryCount": 0,
+          "provenQueries": [
+            "query-order-status",
+            "query-order-items",
+            "query-payment-status"
+          ],
+          "unprovenQueries": [],
+          "summary": "All implemented queries verified against fixture observations."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "order-processing",
+            "closureStatus": "fully-proven",
+            "totalQueries": 3,
+            "provenQueries": [
+              "query-order-status",
+              "query-order-items",
+              "query-payment-status"
+            ],
+            "unprovenQueries": [],
+            "evidenceSummary": "All implemented queries verified against fixture observations."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-fully-proven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "fully-proven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "order-processing"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "single-unproven-query",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "inventory-management",
+          "totalQueries": 2,
+          "unprovenQueryCount": 1,
+          "provenQueries": [
+            "query-stock-level"
+          ],
+          "unprovenQueries": [
+            "query-warehouse-locations"
+          ],
+          "summary": "Warehouse query lacks observed fixture satisfaction."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "inventory-management",
+            "closureStatus": "partially-unproven",
+            "totalQueries": 2,
+            "provenQueries": [
+              "query-stock-level"
+            ],
+            "unprovenQueries": [
+              "query-warehouse-locations"
+            ],
+            "evidenceSummary": "Warehouse query lacks observed fixture satisfaction."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-unproven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "partially-unproven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "inventory-management"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "empty-query-set",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "pure-transformation-utility",
+          "totalQueries": 0,
+          "unprovenQueryCount": 0,
+          "provenQueries": [],
+          "unprovenQueries": [],
+          "summary": "No queries declared or required for capability."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "pure-transformation-utility",
+            "closureStatus": "fully-proven",
+            "totalQueries": 0,
+            "provenQueries": [],
+            "unprovenQueries": [],
+            "evidenceSummary": "No queries declared or required for capability."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-fully-proven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "fully-proven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "pure-transformation-utility"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "all-queries-unproven",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "user-auth",
+          "totalQueries": 2,
+          "unprovenQueryCount": 2,
+          "provenQueries": [],
+          "unprovenQueries": [
+            "query-session-validity",
+            "query-role-permissions"
+          ],
+          "summary": "No observations available for user authentication queries."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "user-auth",
+            "closureStatus": "partially-unproven",
+            "totalQueries": 2,
+            "provenQueries": [],
+            "unprovenQueries": [
+              "query-session-validity",
+              "query-role-permissions"
+            ],
+            "evidenceSummary": "No observations available for user authentication queries."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-unproven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "partially-unproven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "user-auth"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "complex-proven-queries",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "billing-engine",
+          "totalQueries": 4,
+          "unprovenQueryCount": 0,
+          "provenQueries": [
+            "query-invoice-history",
+            "query-subscription-tier",
+            "query-payment-methods",
+            "query-tax-exemption"
+          ],
+          "unprovenQueries": [],
+          "summary": "Comprehensive fixture run satisfies all four billing queries."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "billing-engine",
+            "closureStatus": "fully-proven",
+            "totalQueries": 4,
+            "provenQueries": [
+              "query-invoice-history",
+              "query-subscription-tier",
+              "query-payment-methods",
+              "query-tax-exemption"
+            ],
+            "unprovenQueries": [],
+            "evidenceSummary": "Comprehensive fixture run satisfies all four billing queries."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-fully-proven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "fully-proven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "billing-engine"
+          }
+        ]
+      }
+    },
+    {
+      "fixtureId": "mixed-evaluation-closure",
+      "input": {
+        "contractId": "prove-query-closure-input.v1",
+        "payload": {
+          "capabilityId": "notification-router",
+          "totalQueries": 3,
+          "unprovenQueryCount": 1,
+          "provenQueries": [
+            "query-channel-state",
+            "query-template-registry"
+          ],
+          "unprovenQueries": [
+            "query-dispatch-rate"
+          ],
+          "summary": "Dispatch rate query remains unobserved."
+        }
+      },
+      "portOutcomes": {
+        "prove-query-closure-port": {
+          "output": {
+            "capabilityId": "notification-router",
+            "closureStatus": "partially-unproven",
+            "totalQueries": 3,
+            "provenQueries": [
+              "query-channel-state",
+              "query-template-registry"
+            ],
+            "unprovenQueries": [
+              "query-dispatch-rate"
+            ],
+            "evidenceSummary": "Dispatch rate query remains unobserved."
+          }
+        }
+      },
+      "expected": {
+        "disposition": "terminated",
+        "terminalScenarioId": "prove-query-closure",
+        "scenarioSequence": [
+          "prove-query-closure"
+        ],
+        "outcomeAssertions": [
+          {
+            "conditionId": "status-unproven",
+            "path": "closureStatus",
+            "operator": "equals",
+            "value": "partially-unproven"
+          },
+          {
+            "conditionId": "capability-matches",
+            "path": "capabilityId",
+            "operator": "equals",
+            "value": "notification-router"
+          }
+        ]
+      }
+    }
+  ]
+}

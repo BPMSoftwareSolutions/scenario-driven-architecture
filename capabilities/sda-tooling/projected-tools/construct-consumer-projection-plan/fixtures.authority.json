@@ -52,7 +52,7 @@
         "outcomeAssertions": [
           {
             "conditionId": "plan-is-known",
-            "path": "$.evidenceType",
+            "path": "evidenceType",
             "operator": "equals",
             "value": "consumer-projection-plan-evidence.v1"
           }

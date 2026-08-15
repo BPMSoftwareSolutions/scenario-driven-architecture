@@ -1,0 +1,66 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "compose-canonical-scenario-graph",
+  "userStory": {
+    "actor": "consumer author",
+    "intent": "compose admitted Gherkin bindings and declared transitions into one canonical capability graph",
+    "outcome": "a single coherent, traceable behavioral scenario graph without resolving platform mechanics"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "compose-canonical-scenario-graph",
+      "input": {
+        "inputId": "admitted-consumer-authority",
+        "contract": {
+          "contractId": "compose-canonical-scenario-graph-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "canonical-scenario-composition-requested",
+        "executionAuthorityId": "canonical-consumer-scenario-composition.v1"
+      },
+      "outcome": {
+        "outcomeId": "canonical-scenario-graph-known",
+        "contract": {
+          "contractId": "canonical-consumer-scenario-graph-evidence.v1"
+        },
+        "experience": {
+          "statement": "every scenario and transition is explicit, valid, and traceable to its admitted source with complete lineage, and no platform responsibility is resolved or artifact is planned"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "compose-canonical-scenario-graph.given",
+          "text": "one set of admitted consumer authority documents"
+        },
+        "when": {
+          "semanticRef": "compose-canonical-scenario-graph.when",
+          "text": "admitted Gherkin bindings and declared transitions are composed into one canonical consumer capability graph"
+        },
+        "then": {
+          "semanticRef": "compose-canonical-scenario-graph.then",
+          "text": "every scenario and transition is explicit, valid, and traceable to its admitted source with complete lineage, and no platform responsibility is resolved or artifact is planned"
+        }
+      },
+      "name": "Compose one traceable canonical scenario graph from admitted authority"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "compose-canonical-scenario-graph",
+  "name": "compose-canonical-scenario-graph",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "promised-experience.v1",
+    "actor": "consumer author",
+    "promise": "every scenario and transition in the resulting graph is explicit, valid, and traceable with full lineage",
+    "observableConditions": [
+      {
+        "conditionId": "canonical-scenario-graph-composed"
+      },
+      {
+        "conditionId": "traceability-lineage-preserved"
+      }
+    ]
+  }
+}

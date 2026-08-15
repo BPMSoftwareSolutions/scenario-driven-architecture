@@ -1,0 +1,66 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "prove-cross-target-projection-equivalence",
+  "userStory": {
+    "actor": "consumer",
+    "intent": "prove that choosing one projected runtime target over another never changes capability semantics",
+    "outcome": "cross-target projection equivalence and lineage parity are determined across all evaluated targets"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "prove-cross-target-projection-equivalence",
+      "input": {
+        "inputId": "consumer-target-execution-facts",
+        "contract": {
+          "contractId": "prove-cross-target-projection-equivalence-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "cross-target-equivalence-proof-requested",
+        "executionAuthorityId": "consumer-cross-target-equivalence-proof.v1"
+      },
+      "outcome": {
+        "outcomeId": "cross-target-projection-equivalence-known",
+        "contract": {
+          "contractId": "cross-target-projection-equivalence-evidence.v1"
+        },
+        "experience": {
+          "statement": "every fixture has an explicit equivalence disposition for every target, and every projected target preserves outcome and lineage"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "prove-cross-target-projection-equivalence.given",
+          "text": "consumer target execution facts observed across projected runtimes"
+        },
+        "when": {
+          "semanticRef": "prove-cross-target-projection-equivalence.when",
+          "text": "outcomes and scenario lineage are compared across projected runtimes"
+        },
+        "then": {
+          "semanticRef": "prove-cross-target-projection-equivalence.then",
+          "text": "every fixture has an explicit equivalence disposition for every target, and every projected target preserves outcome and lineage"
+        }
+      },
+      "name": "Compare consumer outcomes and scenario lineage across projected runtimes"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "prove-cross-target-projection-equivalence",
+  "name": "prove-cross-target-projection-equivalence",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "prove-cross-target-projection-equivalence.experience.v1",
+    "actor": "consumer",
+    "promise": "verified proof of equivalent outcome and scenario lineage across projected runtimes",
+    "observableConditions": [
+      {
+        "conditionId": "every-target-preserves-outcome-and-lineage"
+      },
+      {
+        "conditionId": "explicit-equivalence-disposition-known"
+      }
+    ]
+  }
+}
