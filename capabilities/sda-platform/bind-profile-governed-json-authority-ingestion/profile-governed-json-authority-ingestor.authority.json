@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
-  "authorityDigest": "sha256:395600b811d042fbd3de2d8b82c7cd6041c37157c1440055da1258e0eb434306",
+  "authorityDigest": "sha256:f39fb91732ee448ac56db23b8728add4b1477df2cf27a81740b6058e4c231546",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "lossless-json-parse-request.v1",
@@ -58,7 +58,7 @@
     ],
     "implementationVersion": "1.0.0",
     "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
-    "registryBindingDigest": "sha256:39563646de8196725742e5dc47fea1108ccbcd49fe8946936350da146fc7f9d5"
+    "registryBindingDigest": "sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56"
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",

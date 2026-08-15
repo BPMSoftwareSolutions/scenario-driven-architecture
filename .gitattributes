@@ -1,3 +1,6 @@
+# Keep the policy file itself stable before applying exact-byte rules below.
+.gitattributes text eol=lf
+
 # Deterministic projected sources are byte-addressed and must survive platform checkouts unchanged.
 languages/cpp/generated/include/sda/ui_protocol_v3.generated.hpp text eol=lf
 languages/csharp/src/ScenarioKernel.Contracts/Generated/UiProtocolV3.Generated.cs text eol=lf
@@ -8,3 +11,30 @@ languages/python/src/scenario_kernel/generated/ui_protocol_v3.py text eol=lf
 languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/Generated/UiProtocolV3.generated.swift text eol=lf
 languages/typescript/src/generated/ui-protocol-v3.generated.ts text eol=lf
 capabilities/sda-platform/project-presentation-capabilities/project-semantic-element-realization/projected/wpf/** text eol=lf
+
+# Provider admission binds these files by exact bytes; keep their line endings
+# stable across Windows and POSIX checkouts.
+package-lock.json text eol=lf
+tools/src/primitives/strict-json.ts text eol=lf
+kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
+languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
+languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eol=lf
+languages/typescript/runtimes/node/node-native-mechanic-providers.mjs text eol=lf
+capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json text eol=lf
+capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/json-authority-ingestion-provider-conformance.v1.json text eol=lf
+capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/fixture-manifest.authority.json text eol=lf
+capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/carriers/** text eol=lf
+capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/generic-json-*.json text eol=lf
+capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/schemas/generic-json-*.schema.json text eol=lf
+capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json text eol=lf
+capabilities/sda-platform/verify-proof-binding-evaluation-conformance/conformance/proof-binding-evaluation-provider-conformance.v1.json text eol=lf
+capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/fixture-manifest.authority.json text eol=lf
+capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/carriers/** text eol=lf
+capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/generic-proof-binding-profile.v1.json text eol=lf
+kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json text eol=lf
+
+# The admitted Gherkin compiler and exact-byte fixture corpus use their existing
+# LF blob digests on every host.
+tools/src/gherkin/application/canonical-gherkin-compiler.ts text eol=lf
+capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature text eol=lf
+capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature.md text eol=lf

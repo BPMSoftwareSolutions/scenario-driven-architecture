@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { createNodeMechanicRegistry } from "../../../languages/typescript/runtimes/node/node-native-mechanic-providers.mjs";
 import {
   canonicalJsonDigest,
   evaluateProofBinding,
   invokeProofBindingEvaluation,
   sha256
 } from "../../../languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs";
+
+const require = createRequire(import.meta.url);
+const Ajv2020 = require("ajv/dist/2020").default;
 
 const repositoryRoot = new URL("../../../", import.meta.url);
 const providerAuthorityRef = "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json";
@@ -54,7 +59,8 @@ function profile() {
 function pinInput(input) {
   const payload = { ...input.payload };
   delete payload.reproduction;
-  return { ...input, payload: { ...payload, reproduction: { orderedInputDigest: canonicalJsonDigest(payload), evaluationRuleIds: input.payload.reproduction.evaluationRuleIds } } };
+  const reproduction = { evaluationRuleIds: input.payload.reproduction.evaluationRuleIds };
+  return { ...input, payload: { ...payload, reproduction: { orderedInputDigest: canonicalJsonDigest({ ...payload, reproduction }), ...reproduction } } };
 }
 
 function carrierInput(fixtureReference) {
@@ -83,6 +89,36 @@ test("PROFILE_BOUNDARY_AND_EVALUATION_ORDER", () => {
   assert.equal(exclusionRecord.obligationDisposition, "NOT_APPLICABLE");
 });
 
+test("PROFILE_RULES_AND_DECLARED_EVALUATION_IDENTITIES", () => {
+  const { input } = manifestCases().find(({ entry }) => entry.evaluationCaseId === "explicit-current-passing-binding");
+  const admittedProfile = profile();
+  assert.throws(() => evaluateProofBinding(input, { ...admittedProfile, bindingRules: [] }), /PROOF_BINDING_PROFILE_BINDING_RULES_INVALID/);
+  assert.throws(() => evaluateProofBinding(input, { ...admittedProfile, evaluationOrder: [...admittedProfile.evaluationOrder].reverse() }), /PROOF_BINDING_PROFILE_EVALUATION_ORDER_INVALID/);
+  assert.throws(() => evaluateProofBinding(input, { ...admittedProfile, obligationDispositions: [] }), /PROOF_BINDING_PROFILE_OBLIGATION_DISPOSITIONS_INVALID/);
+  assert.throws(() => evaluateProofBinding(input, { ...admittedProfile, lifecycle: "PROPOSED" }), /PROOF_BINDING_PROFILE_NOT_ADMITTED/);
+
+  const arbitraryRuleInput = structuredClone(input);
+  arbitraryRuleInput.payload.reproduction.evaluationRuleIds = ["evaluation-order.v1", "arbitrary-unadmitted-rule.v999"];
+  assert.throws(() => evaluateProofBinding(arbitraryRuleInput, admittedProfile), /PROOF_BINDING_DECLARED_EVALUATION_RULE_IDS_INVALID/);
+
+  const omittedKnownRuleInput = structuredClone(input);
+  omittedKnownRuleInput.payload.reproduction.evaluationRuleIds = ["evaluation-order.v1", "bind-fixture-scenario.v1"];
+  const omittedKnownRuleRecord = evaluateProofBinding(omittedKnownRuleInput, admittedProfile);
+  assert.equal(omittedKnownRuleRecord.reproduction.reproductionDisposition, "NOT_REPRODUCIBLE");
+  assert.deepEqual(omittedKnownRuleRecord.findingCodes, ["REPRODUCTION_PIN_MISMATCH"]);
+});
+
+test("REAL_REGISTRY_INVOCATION_SEAM", async () => {
+  const registry = createNodeMechanicRegistry({
+    bindingUrl: repositoryRoot,
+    invokeBinding: async () => { throw new Error("unexpected nested invocation"); }
+  });
+  const port = registry.eventPorts.get("sda-proof-binding-evaluation-port.v1");
+  assert.equal(typeof port, "function");
+  const { input } = manifestCases().find(({ entry }) => entry.evaluationCaseId === "explicit-current-passing-binding");
+  assert.deepEqual(await port({ configuration: configuration() }, input), invokeProofBindingEvaluation(configuration(), input, repositoryRoot));
+});
+
 test("EXCLUDED_OBLIGATION_NOT_APPLICABLE", () => {
   const { entry, input } = manifestCases().find(({ entry }) => entry.evaluationCaseId === "admitted-exclusion-is-not-applicable");
   const record = invokeProofBindingEvaluation(configuration(), input, repositoryRoot);
@@ -106,7 +142,11 @@ test("ABSENCE_DOES_NOT_MEAN_FAILURE", () => {
       ...input.payload,
       evaluationCaseId: "bound-absent-boundary",
       bindingCandidates: [{ fromSemanticObjectId: "fixture:bound-absent", relationshipKind: "FIXTURE_EXERCISES_SCENARIO", toSemanticObjectId: "scenario:bound-absent", basis: "EXPLICIT_AUTHORITY", lineageState: "CURRENT" }],
-      evidenceState: "ABSENT"
+      evidenceState: "ABSENT",
+      reproduction: {
+        ...input.payload.reproduction,
+        evaluationRuleIds: ["evaluation-order.v1", "bind-fixture-scenario.v1", "bind-evidence-subject.v1"]
+      }
     }
   });
   const boundAbsentRecord = evaluateProofBinding(boundAbsent, profile());
@@ -209,7 +249,11 @@ test("DETERMINISTIC_REPRODUCTION", () => {
   const mismatchRecord = invokeProofBindingEvaluation(configuration(), mismatch.input, repositoryRoot);
   assert.equal(mismatchRecord.reproduction.reproductionDisposition, "NOT_REPRODUCIBLE");
   assert.deepEqual(mismatchRecord.findingCodes, ["REPRODUCTION_PIN_MISMATCH"]);
-  assert.equal(mismatchRecord.reproduction.orderedInputDigest, canonicalJsonDigest(Object.fromEntries(Object.entries(mismatch.input.payload).filter(([key]) => key !== "reproduction"))));
+  const mismatchMaterial = Object.fromEntries(Object.entries(mismatch.input.payload).filter(([key]) => key !== "reproduction"));
+  assert.equal(mismatchRecord.reproduction.orderedInputDigest, canonicalJsonDigest({
+    ...mismatchMaterial,
+    reproduction: { evaluationRuleIds: mismatch.input.payload.reproduction.evaluationRuleIds }
+  }));
 });
 
 test("CONTRACT_ADMISSION_AND_RECEIPT_DIGEST", () => {
@@ -234,6 +278,19 @@ test("CONTRACT_ADMISSION_AND_RECEIPT_DIGEST", () => {
   const requestSchema = readRepositoryJson("capabilities/sda-platform/verify-proof-binding-evaluation-conformance/contracts/proof-binding-evaluation-provider-conformance-request.v1.schema.json");
   assert.equal(requestSchema.properties.providerAuthorityBinding.properties.authorityId.const, "profile-governed-proof-binding-evaluator.v1");
   assert.equal(requestSchema.$defs.partitionId.enum.length, 12);
+
+  const authoritySchema = readRepositoryJson("capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/contracts/profile-governed-proof-binding-evaluator.authority.schema.json");
+  const authorityValidator = new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(authoritySchema);
+  assert.equal(authorityValidator(readRepositoryJson(providerAuthorityRef)), true, JSON.stringify(authorityValidator.errors));
+
+  const conformanceSchema = readRepositoryJson("capabilities/sda-platform/verify-proof-binding-evaluation-conformance/contracts/proof-binding-evaluation-provider-conformance.v1.schema.json");
+  const conformanceValidator = new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(conformanceSchema);
+  assert.equal(conformanceValidator(conformance), true, JSON.stringify(conformanceValidator.errors));
+  const rejected = structuredClone(conformance);
+  rejected.disposition = "SDA_PROOF_BINDING_EVALUATION_PROVIDER_REJECTED";
+  rejected.partitions[0] = { ...rejected.partitions[0], disposition: "NOT_SATISFIED", reason: "deterministic partition failure" };
+  rejected.findings = [{ code: "PARTITION_FAILED", subjectRef: "PROFILE_BOUNDARY_AND_EVALUATION_ORDER", message: "deterministic partition failure" }];
+  assert.equal(conformanceValidator(rejected), true, JSON.stringify(conformanceValidator.errors));
 });
 
 test("PROVIDER_AND_AUTHORITY_IDENTITIES", () => {
@@ -248,6 +305,14 @@ test("PROVIDER_AND_AUTHORITY_IDENTITIES", () => {
     assert.equal(source.sourceDigest, repositoryFileDigest(source.sourceRef));
   }
   assert.match(fs.readFileSync(new URL(provider.providerObservation.registryBindingRef, repositoryRoot), "utf8"), /sda-proof-binding-evaluation-port\.v1/);
+
+  const catalog = readRepositoryJson("kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json");
+  const catalogEntry = catalog.capabilities.find(({ capabilityId, projectionTarget }) => capabilityId === "sda-proof-binding-evaluation-port.v1" && projectionTarget === "node");
+  const conformance = readRepositoryJson(conformanceReceiptRef);
+  assert.ok(catalogEntry);
+  assert.equal(catalogEntry.providerAuthorityRef, providerAuthorityRef);
+  assert.equal(catalogEntry.providerAuthorityDigest, provider.authorityDigest);
+  assert.equal(catalogEntry.conformanceDigest, conformance.receiptDigest);
 });
 
 test("ORDERED_EVIDENCE_FINDINGS", () => {

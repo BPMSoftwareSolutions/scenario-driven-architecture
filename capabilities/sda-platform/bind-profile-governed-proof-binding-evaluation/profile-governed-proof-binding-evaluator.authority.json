@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
-  "authorityDigest": "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286",
+  "authorityDigest": "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "profile-governed-proof-binding-evaluation-input.v1"
@@ -19,6 +19,7 @@
   "compositionRules": [
     "all-authority-digests-recomputed-before-evaluation",
     "profile-obligation-dispositions-read-from-admitted-profile",
+    "profile-binding-rules-evaluation-order-and-declared-rule-identities-validated",
     "canonical-json-used-only-for-derived-identity-and-reproduction-material",
     "prohibited-basis-rejects-without-deriving-relationship",
     "stale-or-mixed-lineage-rejects-without-combining-evidence",
@@ -31,16 +32,16 @@
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
-        "sourceDigest": "sha256:7bb2b001ea81e2b7be0a93772cce1fa56bc578c6ec88285ab96f44075575e5a2"
+        "sourceDigest": "sha256:7e4bb359fa4ecac4b76837a0ccb672b7d589f0e4720940dfca50e0b18d286eab"
       }
     ],
     "implementationVersion": "1.0.0",
     "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
-    "registryBindingDigest": "sha256:178e137c9127c2d71d70ba7102a02853b87fa2d5baae754fcb7231e9e8f8a1ca"
+    "registryBindingDigest": "sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56"
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",
-    "packageLockDigest": "sha256:6641446f4f88c671dbe41fc7ee8d78f4651446e27768fc5264c7009042df71e9",
+    "packageLockDigest": "sha256:e7be4063cbb4386a7e676feb53ec22f2b70463f435d34e9a9fb928ac5a49edbf",
     "packages": [
       {
         "packageName": "ajv",

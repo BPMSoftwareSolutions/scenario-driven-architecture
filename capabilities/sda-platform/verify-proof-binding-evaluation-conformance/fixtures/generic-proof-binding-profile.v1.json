@@ -1,6 +1,6 @@
 {
   "profileType": "generic-proof-binding-evaluation-conformance-profile.v1",
-  "lifecycle": "PROPOSED",
+  "lifecycle": "ADMITTED",
   "bindingRules": [
     {
       "ruleId": "bind-fixture-scenario.v1",
@@ -10,6 +10,10 @@
       "permittedBasis": [
         "explicit fixture authority scenario reference",
         "canonical fixture ownership and declared scenario ID under this rule"
+      ],
+      "permittedBasisKinds": [
+        "EXPLICIT_AUTHORITY",
+        "DETERMINISTIC_RULE"
       ]
     },
     {
@@ -19,6 +23,10 @@
       "toKind": "PROJECTED_TEST",
       "permittedBasis": [
         "declared projected fixture connector and direct projected test seam"
+      ],
+      "permittedBasisKinds": [
+        "EXPLICIT_AUTHORITY",
+        "DETERMINISTIC_RULE"
       ]
     },
     {
@@ -34,6 +42,10 @@
       "permittedBasis": [
         "explicit evidence subject lineage",
         "projected execution receipt with pinned fixture and test identities"
+      ],
+      "permittedBasisKinds": [
+        "EXPLICIT_AUTHORITY",
+        "DETERMINISTIC_RULE"
       ]
     }
   ],
@@ -55,6 +67,12 @@
     "NOT_OBSERVABLE when required subject binding or evidence is absent or stale",
     "NOT_SATISFIED when current admitted evidence explicitly fails the obligation",
     "SATISFIED when current admitted evidence explicitly closes the obligation"
+  ],
+  "evaluationRuleIds": [
+    "evaluation-order.v1",
+    "bind-fixture-scenario.v1",
+    "bind-fixture-projected-test.v1",
+    "bind-evidence-subject.v1"
   ],
   "absenceMeansFailureByDefault": false,
   "exactlyOneDispositionPerObligation": true,

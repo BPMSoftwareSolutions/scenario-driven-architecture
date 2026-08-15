@@ -18,8 +18,9 @@
     ],
     "evidenceState": "CURRENT_PASSING",
     "reproduction": {
-      "orderedInputDigest": "sha256:d8e9aa1e75ff1238b4a126bec5c1c62e360d33ed11f2c94a78db20fcee08f2ba",
+      "orderedInputDigest": "sha256:fcf71e91f4397fc16f8e6c8f2b07678c99cdc75b13a7905e2040189c216a9854",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
         "bind-fixture-scenario.v1"
       ]
     }

@@ -8,6 +8,15 @@ const Ajv2020 = require("ajv/dist/2020").default;
 
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
 
+const EVALUATION_ORDER_RULE_ID = "evaluation-order.v1";
+const EXPECTED_EVALUATION_ORDER = [
+  "NOT_APPLICABLE when admitted authority excludes the obligation",
+  "NOT_OBSERVABLE when required subject binding or evidence is absent or stale",
+  "NOT_SATISFIED when current admitted evidence explicitly fails the obligation",
+  "SATISFIED when current admitted evidence explicitly closes the obligation"
+];
+const EXPECTED_OBLIGATION_DISPOSITIONS = ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE", "NOT_APPLICABLE"];
+
 const BASIS_PROSE = {
   EXPLICIT_AUTHORITY: "explicit authority",
   DETERMINISTIC_RULE: "deterministic rule",
@@ -89,12 +98,96 @@ function canonicalOrderedInput(payload) {
   if (Array.isArray(ordered.bindingCandidates)) {
     ordered.bindingCandidates = [...ordered.bindingCandidates].sort(compareCandidates);
   }
-  delete ordered.reproduction;
+  ordered.reproduction = {
+    evaluationRuleIds: [...(ordered.reproduction?.evaluationRuleIds ?? [])]
+  };
   return ordered;
+}
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.length > 0;
+}
+
+function hasExactMembers(actual, expected) {
+  return Array.isArray(actual) && actual.length === expected.length &&
+    new Set(actual).size === actual.length && expected.every((value) => actual.includes(value));
+}
+
+function validateProfile(profile) {
+  if (!profile || typeof profile !== "object" || Array.isArray(profile) || profile.lifecycle !== "ADMITTED") {
+    throw new Error("PROOF_BINDING_PROFILE_NOT_ADMITTED");
+  }
+  if (!Array.isArray(profile.bindingRules) || profile.bindingRules.length === 0) {
+    throw new Error("PROOF_BINDING_PROFILE_BINDING_RULES_INVALID");
+  }
+
+  const bindingRulesByRelationship = new Map();
+  const bindingRuleIds = new Set();
+  for (const rule of profile.bindingRules) {
+    const toKinds = isNonEmptyString(rule?.toKind)
+      ? [rule.toKind]
+      : Array.isArray(rule?.toKinds) && rule.toKinds.length > 0 && rule.toKinds.every(isNonEmptyString)
+        ? rule.toKinds
+        : null;
+    if (!isNonEmptyString(rule?.ruleId) || !isNonEmptyString(rule?.fromKind) ||
+        !isNonEmptyString(rule?.relationshipKind) || toKinds === null ||
+        !Array.isArray(rule?.permittedBasis) || rule.permittedBasis.length === 0 || !rule.permittedBasis.every(isNonEmptyString) ||
+        !Array.isArray(rule?.permittedBasisKinds) || rule.permittedBasisKinds.length === 0 || !rule.permittedBasisKinds.every(isNonEmptyString) ||
+        bindingRuleIds.has(rule.ruleId) || bindingRulesByRelationship.has(rule.relationshipKind)) {
+      throw new Error("PROOF_BINDING_PROFILE_BINDING_RULES_INVALID");
+    }
+    bindingRuleIds.add(rule.ruleId);
+    bindingRulesByRelationship.set(rule.relationshipKind, rule);
+  }
+
+  if (!Array.isArray(profile.evaluationOrder) || profile.evaluationOrder.length !== EXPECTED_EVALUATION_ORDER.length ||
+      profile.evaluationOrder.some((value, index) => value !== EXPECTED_EVALUATION_ORDER[index])) {
+    throw new Error("PROOF_BINDING_PROFILE_EVALUATION_ORDER_INVALID");
+  }
+  if (!Array.isArray(profile.prohibitedBasis) || new Set(profile.prohibitedBasis).size !== profile.prohibitedBasis.length ||
+      !profile.prohibitedBasis.every(isNonEmptyString)) {
+    throw new Error("PROOF_BINDING_PROFILE_BINDING_RULES_INVALID");
+  }
+  if (!hasExactMembers(profile.obligationDispositions, EXPECTED_OBLIGATION_DISPOSITIONS) ||
+      profile.absenceMeansFailureByDefault !== false || profile.exactlyOneDispositionPerObligation !== true) {
+    throw new Error("PROOF_BINDING_PROFILE_OBLIGATION_DISPOSITIONS_INVALID");
+  }
+
+  const expectedEvaluationRuleIds = [EVALUATION_ORDER_RULE_ID, ...bindingRuleIds];
+  if (!hasExactMembers(profile.evaluationRuleIds, expectedEvaluationRuleIds)) {
+    throw new Error("PROOF_BINDING_PROFILE_EVALUATION_RULE_IDS_INVALID");
+  }
+  return {
+    bindingRulesByRelationship,
+    evaluationRuleIds: new Set(profile.evaluationRuleIds),
+    obligationDispositions: new Set(profile.obligationDispositions),
+    prohibitedBasis: new Set(profile.prohibitedBasis)
+  };
+}
+
+function validateDeclaredEvaluationRules(payload, profileAuthority) {
+  const declaredRuleIds = payload.reproduction?.evaluationRuleIds;
+  if (!Array.isArray(declaredRuleIds) || declaredRuleIds.length === 0 || new Set(declaredRuleIds).size !== declaredRuleIds.length ||
+      !declaredRuleIds.includes(EVALUATION_ORDER_RULE_ID) ||
+      declaredRuleIds.some((ruleId) => !profileAuthority.evaluationRuleIds.has(ruleId))) {
+    throw new Error("PROOF_BINDING_DECLARED_EVALUATION_RULE_IDS_INVALID");
+  }
+  for (const candidate of payload.bindingCandidates ?? []) {
+    const bindingRule = profileAuthority.bindingRulesByRelationship.get(candidate.relationshipKind);
+    if (!bindingRule || !declaredRuleIds.includes(bindingRule.ruleId)) {
+      throw new Error(`PROOF_BINDING_DECLARED_BINDING_RULE_MISSING:${candidate.relationshipKind}`);
+    }
+    if (!new Set(bindingRule.permittedBasisKinds).has(candidate.basis) &&
+        !profileAuthority.prohibitedBasis.has(BASIS_PROSE[candidate.basis])) {
+      throw new Error(`PROOF_BINDING_BASIS_NOT_PERMITTED:${candidate.basis}`);
+    }
+  }
 }
 
 export function evaluateProofBinding(input, profile) {
   const payload = input.payload;
+  const profileAuthority = validateProfile(profile);
+  validateDeclaredEvaluationRules(payload, profileAuthority);
   const candidates = Array.isArray(payload.bindingCandidates) ? payload.bindingCandidates : [];
   const prohibitedBasis = new Set(Array.isArray(profile.prohibitedBasis) ? profile.prohibitedBasis : []);
   const evidenceState = payload.evidenceState;
@@ -144,8 +237,8 @@ export function evaluateProofBinding(input, profile) {
   if (profile.absenceMeansFailureByDefault !== false && obligationDisposition === "NOT_OBSERVABLE" && findings.includes("REQUIRED_EVIDENCE_ABSENT")) {
     obligationDisposition = "NOT_SATISFIED";
   }
-  if (profile.exactlyOneDispositionPerObligation === false) {
-    throw new Error("PROOF_BINDING_EXACTLY_ONE_DISPOSITION_REQUIRED");
+  if (!profileAuthority.obligationDispositions.has(obligationDisposition)) {
+    throw new Error(`PROOF_BINDING_OBLIGATION_DISPOSITION_NOT_ADMITTED:${obligationDisposition}`);
   }
 
   const computedOrderedInputDigest = canonicalJsonDigest(canonicalOrderedInput(payload));

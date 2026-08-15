@@ -247,6 +247,9 @@ test("ORDERED_REPRODUCTION_AND_RECEIPT_DIGEST", () => {
   assert.equal(conformance.lifecycle, "ADMITTED");
   assert.equal(conformance.fixtureManifestDigest, repositoryFileDigest(fixtureManifestRef));
   assert.equal(conformance.fixtureSetDigest, fixtureManifest.fixtureSetDigest);
+  for (const source of conformance.providerObservation.providerSourceSet) {
+    assert.equal(source.sourceDigest, repositoryFileDigest(source.sourceRef));
+  }
   assert.equal(conformance.receiptDigest, canonicalJsonDigest(withoutProperty(conformance, "receiptDigest")));
   assert.equal(conformance.disposition, "SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT");
   assert.equal(conformance.partitions.length, 12);

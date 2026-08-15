@@ -52,7 +52,7 @@
     },
     {
       "if": {"type": "object", "properties": {"lifecycle": {"const": "ADMITTED"}}, "required": ["lifecycle"]},
-      "then": {"type": "object", "properties": {"providerObservation": {"type": "object", "properties": {"disposition": {"const": "SATISFIED"}}}, "disposition": {"const": "SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT"}}}
+      "then": {"type": "object", "properties": {"providerObservation": {"type": "object", "properties": {"disposition": {"const": "SATISFIED"}}}, "disposition": {"enum": ["SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT", "SDA_PROOF_BINDING_EVALUATION_PROVIDER_REJECTED"]}}}
     },
     {
       "if": {"type": "object", "properties": {"disposition": {"const": "SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT"}}, "required": ["disposition"]},

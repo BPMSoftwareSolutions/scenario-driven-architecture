@@ -103,8 +103,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:395600b811d042fbd3de2d8b82c7cd6041c37157c1440055da1258e0eb434306",
-      "conformanceDigest": "sha256:8aa00f5a8f66d095ab5460a56e55a6036142b7146ac191c67356875b5277b0fd"
+      "providerAuthorityDigest": "sha256:f39fb91732ee448ac56db23b8728add4b1477df2cf27a81740b6058e4c231546",
+      "conformanceDigest": "sha256:95fe7e8ddc70cad84a307a6670b455a65e35a2f3d5b3d365d685e6de77bb5502"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -124,8 +124,8 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286",
-      "conformanceDigest": "sha256:307787dceb007ae512103ff9108c28ff20dc02ac6f151bd5362c8e9f67257e9a"
+      "providerAuthorityDigest": "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b",
+      "conformanceDigest": "sha256:c5febeb91935f015fc996ee7bc600ecfaf6c6ff1c681d1505907d0146c4c75da"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",

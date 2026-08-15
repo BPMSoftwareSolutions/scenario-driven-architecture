@@ -18,8 +18,10 @@
     ],
     "evidenceState": "STALE",
     "reproduction": {
-      "orderedInputDigest": "sha256:61aea54dbb8d522a59f8e53b10b3be0d2c2a51ad4b05557f5ad56cf9f743ce67",
+      "orderedInputDigest": "sha256:84323dea9891b203e651e91bacd60a87e828f35d6b1f184348ebe48d9a173137",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
+        "bind-fixture-scenario.v1",
         "bind-evidence-subject.v1"
       ]
     }

@@ -6,27 +6,27 @@
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
-        "sourceDigest": "sha256:7bb2b001ea81e2b7be0a93772cce1fa56bc578c6ec88285ab96f44075575e5a2"
+        "sourceDigest": "sha256:7e4bb359fa4ecac4b76837a0ccb672b7d589f0e4720940dfca50e0b18d286eab"
       }
     ],
     "implementationVersion": "1.0.0",
     "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
-    "registryBindingDigest": "sha256:178e137c9127c2d71d70ba7102a02853b87fa2d5baae754fcb7231e9e8f8a1ca"
+    "registryBindingDigest": "sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56"
   },
   "authorityDigests": {
-    "provider": "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286",
-    "profile": "sha256:fe3ea0622c12516f308c9b66e22c730dfc343314429cb63ade12eeea8e296efc"
+    "provider": "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b",
+    "profile": "sha256:57342f94d143f26b734981bd53aff1f27a0e6637cd62ece9e1c3e9fa7296ea3a"
   },
   "fixtureManifestRef": "capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/fixture-manifest.authority.json",
-  "fixtureManifestDigest": "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-  "fixtureSetDigest": "sha256:e8ed3f707758bb1fced9b0153dfd814be22b5b968850fe71a8daefd0167862c8",
+  "fixtureManifestDigest": "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+  "fixtureSetDigest": "sha256:23948392cd0d8926f0238e65a0eaa4e0c40debcfea033b3e6a70c1bc334cc264",
   "partitions": [
     {
       "partitionId": "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:fe3ea0622c12516f308c9b66e22c730dfc343314429cb63ade12eeea8e296efc"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:57342f94d143f26b734981bd53aff1f27a0e6637cd62ece9e1c3e9fa7296ea3a"
       ],
       "reason": null
     },
@@ -34,8 +34,8 @@
       "partitionId": "EXCLUDED_OBLIGATION_NOT_APPLICABLE",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:d9daae8003bee577418570074827fb596f804f689fb1b10f9c8ec76236d51ede"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:db4519b638e1c79861bf158fe25f8d6d2b6a1f4ee1a39ca10714bb86cc6ca022"
       ],
       "reason": null
     },
@@ -43,8 +43,8 @@
       "partitionId": "ABSENCE_DOES_NOT_MEAN_FAILURE",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:d149d2cad520b8250cd931909e04520755a220ea84abfa06c5f7048fdfa16554"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:63a744844e51b764abed6bf1cfeb831cd8a4a8751b3cd1f7f0054d126595e08b"
       ],
       "reason": null
     },
@@ -52,8 +52,8 @@
       "partitionId": "PROHIBITED_BASIS_REJECTION",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:83795f1211cbb0cd85042ef6352409628b43307d5c4e43f62bf5e4ae25b9c953"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:a2cdcc1d12a0f04615c92ee98853b50b6e09205aae477ac916a117a966ebc5ad"
       ],
       "reason": null
     },
@@ -61,8 +61,8 @@
       "partitionId": "STALE_OR_MIXED_LINEAGE_REJECTION",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:15b90965534248a10f5074c0f4c8d26d1a7995128f6813c68e3eaece5d04f375"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:f5de4a4b6d6481093aef7ac9c1df92d30f31748630235459f12ee5815a391480"
       ],
       "reason": null
     },
@@ -70,8 +70,8 @@
       "partitionId": "CURRENT_PASSING_SATISFIED",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:b6878f010a1582196d16683d448c088f7a6393fd04a12df6c1b5d5789653fa49"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:c007bc0216e59c5e7c2bfe7107c346b771bd8d83c2c82577446eed7ef40c20ae"
       ],
       "reason": null
     },
@@ -79,8 +79,8 @@
       "partitionId": "CURRENT_FAILING_NOT_SATISFIED",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:0dcb588a95525574740de4f3b54f3a143d81f2c469aa02997978d5c5e94cb0b7"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:1aee32a28c614ee2d1f9b78fe5a8d458288494ca1dc9739de16ce9b62cd4d66d"
       ],
       "reason": null
     },
@@ -88,8 +88,8 @@
       "partitionId": "EXACTLY_ONE_DISPOSITION_PER_OBLIGATION",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:0dcb588a95525574740de4f3b54f3a143d81f2c469aa02997978d5c5e94cb0b7"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:1aee32a28c614ee2d1f9b78fe5a8d458288494ca1dc9739de16ce9b62cd4d66d"
       ],
       "reason": null
     },
@@ -97,9 +97,9 @@
       "partitionId": "DETERMINISTIC_REPRODUCTION",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:19cf4c9fba70575373479d17620ecadd67792048852b771385d3eb12d27af9a8",
-        "sha256:a6cfc0c59b9e6ec9f9ac13369ad1346066e9b288a2c911e85a33ee3e6b566634"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:745fd001a8a86be98c62c51ce30d3c760b0df4c062d135f7f81212378d042352",
+        "sha256:9fef282f221d027b3fee5593e9a7295b024f1e737b205718f0b8da29c7227edc"
       ],
       "reason": null
     },
@@ -107,8 +107,8 @@
       "partitionId": "CONTRACT_ADMISSION_AND_RECEIPT_DIGEST",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b"
       ],
       "reason": null
     },
@@ -116,8 +116,8 @@
       "partitionId": "PROVIDER_AND_AUTHORITY_IDENTITIES",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b"
       ],
       "reason": null
     },
@@ -125,14 +125,14 @@
       "partitionId": "ORDERED_EVIDENCE_FINDINGS",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:7bd6950d3ceb05ea88ca0cd9bec6f28c9044425984d7ed44b1759eb5f8be2bf3",
-        "sha256:d149d2cad520b8250cd931909e04520755a220ea84abfa06c5f7048fdfa16554"
+        "sha256:14915542d1a0888e1679666ca280eb10ca5897b1beb515b0694913cc59ec6e92",
+        "sha256:63a744844e51b764abed6bf1cfeb831cd8a4a8751b3cd1f7f0054d126595e08b"
       ],
       "reason": null
     }
   ],
   "findings": [],
   "disposition": "SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:307787dceb007ae512103ff9108c28ff20dc02ac6f151bd5362c8e9f67257e9a",
+  "receiptDigest": "sha256:c5febeb91935f015fc996ee7bc600ecfaf6c6ff1c681d1505907d0146c4c75da",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }

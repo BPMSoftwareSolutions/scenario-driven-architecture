@@ -10,8 +10,9 @@
     "bindingCandidates": [],
     "evidenceState": "ABSENT",
     "reproduction": {
-      "orderedInputDigest": "sha256:0233084383dda9fc014e568475547c10f17d823620ad7ab378e4d3f130c17df4",
+      "orderedInputDigest": "sha256:0e2f8e61b6ad829192ad00ca97548df61248f18d7fc489fb3c60af0333c58c0c",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
         "bind-evidence-subject.v1"
       ]
     }

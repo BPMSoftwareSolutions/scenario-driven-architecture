@@ -18,8 +18,9 @@
     ],
     "evidenceState": "ABSENT",
     "reproduction": {
-      "orderedInputDigest": "sha256:6f6127c21716b1cfda0058292d580bcf4e2a44041cfb68555bd6f3e4c1e7dd34",
+      "orderedInputDigest": "sha256:4023a11761e5968120073edc755a9b64fb56a117203ed2d171bcec9cba8c8260",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
         "bind-fixture-scenario.v1"
       ]
     }

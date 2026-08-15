@@ -15,10 +15,10 @@
     ],
     "implementationVersion": "1.0.0",
     "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
-    "registryBindingDigest": "sha256:39563646de8196725742e5dc47fea1108ccbcd49fe8946936350da146fc7f9d5"
+    "registryBindingDigest": "sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56"
   },
   "authorityDigests": {
-    "provider": "sha256:395600b811d042fbd3de2d8b82c7cd6041c37157c1440055da1258e0eb434306",
+    "provider": "sha256:f39fb91732ee448ac56db23b8728add4b1477df2cf27a81740b6058e4c231546",
     "parser": "sha256:1b864edeb8676b8ab842d15b648c469ba8c69c7ce34c41a28d7dc0cd020a2046",
     "schemaResolver": "sha256:bb7dd1f4793b1c792faf218260466f27afb323ec7a5ebeba5e6f5b8c14d7ad0b",
     "referenceResolver": "sha256:0a48118bc56213f21ae802c8c1336ab3d0cb3f756b58ee7d8335d87e95bdf2b8"
@@ -37,11 +37,11 @@
     {"partitionId": "ADMITTED_REFERENCE_CLOSURE", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:0a48118bc56213f21ae802c8c1336ab3d0cb3f756b58ee7d8335d87e95bdf2b8"], "reason": null},
     {"partitionId": "SOURCE_CLASS_NON_ESCALATION", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:e3edd848739459c645cb2d02434b50773d8e8f32871d65b74c89f6037aa92a29"], "reason": null},
     {"partitionId": "TYPED_DIAGNOSTICS_AND_DISPOSITIONS", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:dd21d59792601cb61a13b5e3309d361828a4074041a64df044636442073ae614"], "reason": null},
-    {"partitionId": "PROVIDER_AND_AUTHORITY_IDENTITIES", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:395600b811d042fbd3de2d8b82c7cd6041c37157c1440055da1258e0eb434306"], "reason": null},
+    {"partitionId": "PROVIDER_AND_AUTHORITY_IDENTITIES", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:f39fb91732ee448ac56db23b8728add4b1477df2cf27a81740b6058e4c231546"], "reason": null},
     {"partitionId": "ORDERED_REPRODUCTION_AND_RECEIPT_DIGEST", "disposition": "SATISFIED", "evidenceDigests": ["sha256:e7168209f0275ae24d465b40b6872197d9e7eab5effb0a72392b58a57c81ec55", "sha256:269c82a4e741fe8c1faad7dc2a14b56822c9017c2bf6dd0a747d5916952b01b2"], "reason": null}
   ],
   "findings": [],
   "disposition": "SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:8aa00f5a8f66d095ab5460a56e55a6036142b7146ac191c67356875b5277b0fd",
+  "receiptDigest": "sha256:95fe7e8ddc70cad84a307a6670b455a65e35a2f3d5b3d365d685e6de77bb5502",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }

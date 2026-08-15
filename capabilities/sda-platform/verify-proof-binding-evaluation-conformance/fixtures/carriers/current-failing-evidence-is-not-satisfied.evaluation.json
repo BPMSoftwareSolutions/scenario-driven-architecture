@@ -18,8 +18,9 @@
     ],
     "evidenceState": "CURRENT_FAILING",
     "reproduction": {
-      "orderedInputDigest": "sha256:3fe243f32af030c63ce808b60e74979d1bd1438f1c1af5567c5f58f3fc8fd9a8",
+      "orderedInputDigest": "sha256:4edc397ec8e0c810f4e904cd7a88ce24c83e29428a3f4497d507ccec1937025c",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
         "bind-evidence-subject.v1"
       ]
     }

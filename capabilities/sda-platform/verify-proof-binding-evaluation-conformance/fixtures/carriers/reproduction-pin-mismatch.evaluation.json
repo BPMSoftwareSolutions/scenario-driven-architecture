@@ -20,6 +20,7 @@
     "reproduction": {
       "orderedInputDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "evaluationRuleIds": [
+        "evaluation-order.v1",
         "bind-fixture-scenario.v1",
         "bind-evidence-subject.v1"
       ]
