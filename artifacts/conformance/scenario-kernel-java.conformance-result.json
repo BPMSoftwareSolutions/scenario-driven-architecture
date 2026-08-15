@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-14T23:40:16.849Z",
-  "proofInputDigest": "sha256:d73a7ae90a140ff5a2d88225221d0dcb612bffa4a94ebd88a059e3394d12e914",
+  "generatedAt": "2026-08-15T20:55:22.331Z",
+  "proofInputDigest": "sha256:13b98ceb4fedbbde9d73e33c5053eb7e991cae15de7ba81cab28e39591458f55",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -170,6 +170,7 @@
         "physical-execution-policy.schema.json",
         "policy-decision.schema.json",
         "projected-artifact-mechanical-sterility.schema.json",
+        "projection-authoring-context.schema.json",
         "promised-experience.schema.json",
         "promised-experience.v2.schema.json",
         "provider-profile.schema.json",

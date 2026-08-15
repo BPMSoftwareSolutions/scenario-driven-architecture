@@ -1,0 +1,38 @@
+{
+  "scenarioId": "discover-language-bindings",
+  "input": {
+    "inputId": "language-binding-discovery-input",
+    "contract": {
+      "contractId": "language-binding-discovery-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "language-binding-discovery-requested",
+    "executionAuthorityId": "language-binding-discovery.v1"
+  },
+  "outcome": {
+    "outcomeId": "language-binding-inventory-known",
+    "contract": {
+      "contractId": "language-binding-discovery-evidence.v1"
+    },
+    "experience": {
+      "statement": "every discoverable manifest is represented exactly once with its language and source lineage, without evaluating its obligation or conformance"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "discover-language-bindings.given",
+      "text": "one workspace containing declared language binding manifests"
+    },
+    "when": {
+      "semanticRef": "discover-language-bindings.when",
+      "text": "every declared language binding manifest in the workspace is enumerated"
+    },
+    "then": {
+      "semanticRef": "discover-language-bindings.then",
+      "text": "every discoverable manifest is represented exactly once with its language and source lineage, without evaluating its obligation or conformance"
+    }
+  },
+  "name": "Enumerate every declared language binding manifest in the workspace"
+}

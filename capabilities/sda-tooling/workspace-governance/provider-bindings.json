@@ -3,11 +3,12 @@
   "bindings": [
     {
       "responsibilityId": "enumerate-declared-binding-manifests",
-      "providerId": "typescript-language-binding-discovery-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/discover-language-bindings/provider.js",
+      "providerId": "projected-node-discover-language-bindings-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/discover-language-bindings/projected/node/capability-runtime.generated.mjs",
       "requires": [
         "language-binding-repository"
-      ]
+      ],
+      "protocol": "projected-consumer-runtime-v2"
     },
     {
       "responsibilityId": "classify-binding-as-active-or-informational",
@@ -20,21 +21,23 @@
     },
     {
       "responsibilityId": "evaluate-placement-and-reference-integrity",
-      "providerId": "typescript-governed-placement-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/verify-governed-placement/provider.js",
+      "providerId": "projected-node-verify-governed-placement-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/verify-governed-placement/projected/node/capability-runtime.generated.mjs",
       "requires": [
         "workspace-governance-repository",
         "schema-admission"
-      ]
+      ],
+      "protocol": "projected-consumer-runtime-v2"
     },
     {
       "responsibilityId": "validate-declared-implementation-identity-and-claim",
-      "providerId": "typescript-language-declaration-provider.v1",
-      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/admit-language-declaration/provider.js",
+      "providerId": "projected-node-admit-language-declaration-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/admit-language-declaration/projected/node/capability-runtime.generated.mjs",
       "requires": [
         "workspace-governance-repository",
         "schema-admission"
-      ]
+      ],
+      "protocol": "projected-consumer-runtime-v2"
     }
   ]
 }

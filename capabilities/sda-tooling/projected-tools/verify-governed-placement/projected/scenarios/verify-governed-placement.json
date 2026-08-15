@@ -1,0 +1,38 @@
+{
+  "scenarioId": "verify-governed-placement",
+  "input": {
+    "inputId": "governed-placement-input",
+    "contract": {
+      "contractId": "governed-placement-input.v1"
+    }
+  },
+  "event": {
+    "eventId": "governed-placement-verification-requested",
+    "executionAuthorityId": "governed-placement-verification.v1"
+  },
+  "outcome": {
+    "outcomeId": "governed-placement-conformance-known",
+    "contract": {
+      "contractId": "governed-placement-evidence.v1"
+    },
+    "experience": {
+      "statement": "every governed document is correctly placed and paired or carries an explicit finding, and every reference either resolves or is named as broken"
+    },
+    "terminal": true
+  },
+  "gherkin": {
+    "given": {
+      "semanticRef": "verify-governed-placement.given",
+      "text": "one workspace containing governed fixtures, expectations, and language claims"
+    },
+    "when": {
+      "semanticRef": "verify-governed-placement.when",
+      "text": "governed document placement and fixture-to-expectation reference integrity are evaluated"
+    },
+    "then": {
+      "semanticRef": "verify-governed-placement.then",
+      "text": "every governed document is correctly placed and paired or carries an explicit finding, and every reference either resolves or is named as broken"
+    }
+  },
+  "name": "Evaluate governed document placement and fixture-to-expectation reference integrity"
+}

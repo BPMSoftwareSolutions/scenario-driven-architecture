@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "admit-language-declaration",
+  "userStory": {
+    "actor": "SDA maintainer",
+    "intent": "validate declared language implementation identity and conformance claim",
+    "outcome": "every required declaration element receives an explicit validity or observability disposition without running conformance evaluation"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "admit-language-declaration",
+      "input": {
+        "inputId": "language-declaration-admission-input",
+        "contract": {
+          "contractId": "language-declaration-admission-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "language-declaration-admission-requested",
+        "executionAuthorityId": "language-declaration-admission.v1"
+      },
+      "outcome": {
+        "outcomeId": "language-declaration-admission-known",
+        "contract": {
+          "contractId": "language-declaration-evidence.v1"
+        },
+        "experience": {
+          "statement": "every required declaration element is admitted, rejected, or explicitly unavailable, without running any conformance evaluation"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "admit-language-declaration.given",
+          "text": "one declared language implementation identity and its conformance claim"
+        },
+        "when": {
+          "semanticRef": "admit-language-declaration.when",
+          "text": "the declared implementation identity and its conformance claim are validated"
+        },
+        "then": {
+          "semanticRef": "admit-language-declaration.then",
+          "text": "every required declaration element is admitted, rejected, or explicitly unavailable, without running any conformance evaluation"
+        }
+      },
+      "name": "Validate a declared implementation identity and its conformance claim"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "admit-language-declaration",
+  "name": "admit-language-declaration",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "language-declaration-admission-experience.v1",
+    "actor": "SDA maintainer",
+    "promise": "truthful identity and conformance claim evaluation readiness disposition",
+    "observableConditions": [
+      {
+        "conditionId": "admission-disposition-known"
+      }
+    ]
+  }
+}
