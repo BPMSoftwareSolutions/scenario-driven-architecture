@@ -16,5 +16,6 @@ These records capture accepted SDA architecture boundaries for intent realizatio
 | [ADR-0010](0010-project-presentation-mechanics-as-capabilities.md) | Project presentation mechanics as capability-owned multi-language artifacts |
 | [ADR-0011](0011-close-wpf-semantically-before-horizontal-presentation-projection.md) | Close WPF semantically before horizontal presentation projection |
 | [ADR-0012](0012-author-presentation-replacement-through-semantic-capabilities-only.md) | Author presentation replacement through semantic capabilities and the generic conveyor only |
+| [ADR-0013](0013-hand-authored-surface-is-language-resolvers-only.md) | Allow hand-authored executable surface only in declared language-resolver bodies |
 
 New records use the next number and contain status, context, decision, consequences, and conformance implications. Reversing an accepted record requires a superseding record; editing history must not silently reverse an architectural decision.

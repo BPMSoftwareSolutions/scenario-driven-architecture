@@ -225,10 +225,17 @@
       "enabled": true,
       "enforcement": "hard"
     },
-    {
+{
       "id": "K028",
       "name": "UI presentation IR v2 freeze",
       "description": "sda-ui-presentation-ir.v2 must match its governed canonical schema digest. Successor semantic-presentation or normalized-mechanic concepts require separately identified contracts; an unapproved v2 mutation yields UI_PRESENTATION_IR_V2_MUTATION.",
+      "enabled": true,
+      "enforcement": "hard"
+    },
+    {
+      "id": "K029",
+      "name": "Hand-authored surface is language resolver bodies only",
+      "description": "Per ADR-0013, every executable file in the repository must either (a) reside inside a declared language-resolver boundary (the projectReferences.kernel path of an admitted language-binding manifest plus its admitted native mechanic-provider bodies) and is therefore permitted to embody the twelve forbidden executable mechanics, or (b) score zero on all twelve forbidden executable mechanics and carry projection provenance. A repository-wide sterility scan runs the twelve-counter evaluator over every executable file; any nonzero forbidden-mechanic count outside a declared resolver boundary yields NON_RESOLVER_HAND_AUTHORED_MECHANIC and rejects admission. Binding manifests may not declare projection, CLI, compatibility, document-generation, or capability-scenario tooling as resolver boundaries.",
       "enabled": true,
       "enforcement": "hard"
     }
