@@ -5,6 +5,7 @@
   "variants": [
     {
       "variantId": "lineage-mutations",
+      "declaredResourceOrder": [],
       "sourceRecords": [],
       "mutations": [
         {"target": "ingestionReceipts[0].snapshotDigest", "value": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "expectedDisposition": "REJECTED", "expectedFindingCode": "SEMANTIC_CORPUS_MIXED_GENERATION"},

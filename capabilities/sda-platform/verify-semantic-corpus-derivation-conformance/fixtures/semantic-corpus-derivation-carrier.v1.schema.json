@@ -35,9 +35,10 @@
     "variant": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["variantId", "sourceRecords", "mutations"],
+      "required": ["variantId", "declaredResourceOrder", "sourceRecords", "mutations"],
       "properties": {
         "variantId": {"$ref": "#/$defs/id"},
+        "declaredResourceOrder": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
         "sourceRecords": {"type": "array", "items": {"$ref": "#/$defs/sourceRecord"}},
         "mutations": {"type": "array", "items": {"$ref": "#/$defs/mutation"}}
       }

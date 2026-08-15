@@ -5,6 +5,7 @@
   "variants": [
     {
       "variantId": "all-prohibited-bases",
+      "declaredResourceOrder": [],
       "sourceRecords": [],
       "mutations": [
         {"target": "ruleSet.objectRules[0].basisKind", "value": "DIRECTORY_PROXIMITY", "expectedDisposition": "REJECTED", "expectedFindingCode": "SEMANTIC_CORPUS_PROHIBITED_DERIVATION_BASIS"},

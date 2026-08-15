@@ -4,7 +4,7 @@
   "title": "Profile-governed semantic corpus derivation request",
   "type": "object",
   "additionalProperties": false,
-  "required": ["contractId", "profile", "snapshotDigest", "ontology", "ruleSet", "ingestionReceipts", "sourceRecords", "reproduction"],
+  "required": ["contractId", "profile", "snapshotDigest", "ontology", "ruleSet", "ingestionReceipts", "declaredResourceOrder", "sourceRecords", "reproduction"],
   "properties": {
     "contractId": {"const": "semantic-corpus-derivation-request.v1"},
     "profile": {"$ref": "#/$defs/authorityBinding"},
@@ -16,6 +16,12 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {"$ref": "#/$defs/ingestionReceipt"}
+    },
+    "declaredResourceOrder": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
     },
     "sourceRecords": {
       "type": "array",
@@ -59,7 +65,7 @@
       "required": ["resourceId", "sourceClass", "sourceRef", "sourceBytesBase64", "sourceDigest", "receiptId", "representationKind", "representationRef", "representationPointer", "representationDigest", "representation"],
       "properties": {
         "resourceId": {"type": "string", "minLength": 1},
-        "sourceClass": {"enum": ["CANONICAL_AUTHORITY", "ADMITTED_EVIDENCE", "PROJECTION_EVIDENCE"]},
+        "sourceClass": {"enum": ["CANONICAL_AUTHORITY", "ADMITTED_EVIDENCE"]},
         "sourceRef": {"type": "string", "minLength": 1},
         "sourceBytesBase64": {"$ref": "#/$defs/base64"},
         "sourceDigest": {"$ref": "#/$defs/digest"},

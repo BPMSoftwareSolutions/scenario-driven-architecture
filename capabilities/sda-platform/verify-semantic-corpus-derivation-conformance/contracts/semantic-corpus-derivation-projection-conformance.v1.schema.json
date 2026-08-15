@@ -32,7 +32,7 @@
   "allOf": [
     {
       "if": {"type": "object", "properties": {"lifecycle": {"const": "PROPOSED"}}, "required": ["lifecycle"]},
-      "then": {"type": "object", "properties": {"projectedCircuit": {"type": "null"}, "disposition": {"const": "SDA_SEMANTIC_CORPUS_DERIVATION_PROJECTION_OPEN"}}}
+      "then": {"type": "object", "properties": {"disposition": {"const": "SDA_SEMANTIC_CORPUS_DERIVATION_PROJECTION_OPEN"}}}
     },
     {
       "if": {"type": "object", "properties": {"lifecycle": {"const": "ADMITTED"}}, "required": ["lifecycle"]},

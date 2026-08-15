@@ -5,6 +5,7 @@
   "variants": [
     {
       "variantId": "absent-target",
+      "declaredResourceOrder": ["gherkin-open", "json-empty"],
       "sourceRecords": [
         {
           "resourceId": "gherkin-open",

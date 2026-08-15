@@ -5,6 +5,7 @@
   "variants": [
     {
       "variantId": "canonical",
+      "declaredResourceOrder": ["gherkin-alpha", "json-contracts"],
       "sourceRecords": [
         {
           "resourceId": "gherkin-alpha",
@@ -23,7 +24,7 @@
           "sourceClass": "ADMITTED_EVIDENCE",
           "sourceText": "{\"schemas\":[\"request\",\"evidence\"]}",
           "representation": {
-            "schemas": [{"schemaId": "request", "title": "Request"}, {"schemaId": "evidence", "title": "Evidence"}],
+            "schemas": [{"schemaId": "evidence", "title": "Evidence"}, {"schemaId": "request", "title": "Request"}],
             "relationships": [{"fromSemanticObjectId": "schema:request", "toSemanticObjectId": "schema:evidence"}]
           }
         }
