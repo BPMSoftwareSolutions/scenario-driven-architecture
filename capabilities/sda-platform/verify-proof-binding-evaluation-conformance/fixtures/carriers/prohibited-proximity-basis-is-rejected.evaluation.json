@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "prohibited-proximity-basis-is-rejected",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:prohibited-basis",
+    "subjectSemanticObjectId": "scenario:prohibited-basis",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "fixture:nearby",
+        "relationshipKind": "FIXTURE_EXERCISES_SCENARIO",
+        "toSemanticObjectId": "scenario:prohibited-basis",
+        "basis": "DIRECTORY_PROXIMITY",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "ABSENT",
+    "reproduction": {
+      "orderedInputDigest": "sha256:6f6127c21716b1cfda0058292d580bcf4e2a44041cfb68555bd6f3e4c1e7dd34",
+      "evaluationRuleIds": [
+        "bind-fixture-scenario.v1"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "admitted-exclusion-is-not-applicable",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:excluded",
+    "subjectSemanticObjectId": "scenario:excluded",
+    "authorityApplicability": "EXCLUDED_BY_ADMITTED_AUTHORITY",
+    "bindingCandidates": [],
+    "evidenceState": "ABSENT",
+    "reproduction": {
+      "orderedInputDigest": "sha256:0a5a53197809d9f80695bf4a63b3db2e8dde69e1edfb01135a85a73f61485a8d",
+      "evaluationRuleIds": [
+        "evaluation-order.v1"
+      ]
+    }
+  }
+}

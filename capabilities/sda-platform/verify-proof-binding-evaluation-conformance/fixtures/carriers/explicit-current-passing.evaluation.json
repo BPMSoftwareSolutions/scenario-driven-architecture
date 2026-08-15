@@ -1,0 +1,28 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "explicit-current-passing-binding",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:fixture-a",
+    "subjectSemanticObjectId": "scenario:fixture-a",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "fixture:fixture-a",
+        "relationshipKind": "FIXTURE_EXERCISES_SCENARIO",
+        "toSemanticObjectId": "scenario:fixture-a",
+        "basis": "EXPLICIT_AUTHORITY",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "CURRENT_PASSING",
+    "reproduction": {
+      "orderedInputDigest": "sha256:2c240f10a0009e5fec88d78c7dab878407e3fb8d49681865e7528fbe1215515a",
+      "evaluationRuleIds": [
+        "bind-fixture-scenario.v1",
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

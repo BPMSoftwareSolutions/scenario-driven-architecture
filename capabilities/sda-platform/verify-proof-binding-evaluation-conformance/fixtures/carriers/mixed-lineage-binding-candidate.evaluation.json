@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "mixed-lineage-binding-candidate",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:mixed-lineage",
+    "subjectSemanticObjectId": "scenario:mixed-lineage",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "evidence:mixed",
+        "relationshipKind": "EVIDENCE_PROVES_SUBJECT",
+        "toSemanticObjectId": "obligation:mixed-lineage",
+        "basis": "DETERMINISTIC_RULE",
+        "lineageState": "MIXED"
+      }
+    ],
+    "evidenceState": "CURRENT_PASSING",
+    "reproduction": {
+      "orderedInputDigest": "sha256:e0dc2f77aabfa5698c4bfa2a37d85a6138ed2310f25b5a09e06c0ff535ff5aae",
+      "evaluationRuleIds": [
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

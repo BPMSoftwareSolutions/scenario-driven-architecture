@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "current-failing-evidence-is-not-satisfied",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:current-failure",
+    "subjectSemanticObjectId": "scenario:current-failure",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "evidence:current-failure",
+        "relationshipKind": "EVIDENCE_PROVES_SUBJECT",
+        "toSemanticObjectId": "obligation:current-failure",
+        "basis": "EXPLICIT_AUTHORITY",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "CURRENT_FAILING",
+    "reproduction": {
+      "orderedInputDigest": "sha256:3fe243f32af030c63ce808b60e74979d1bd1438f1c1af5567c5f58f3fc8fd9a8",
+      "evaluationRuleIds": [
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

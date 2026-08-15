@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "stale-or-mixed-lineage-is-rejected",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:stale-lineage",
+    "subjectSemanticObjectId": "scenario:stale-lineage",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "evidence:stale",
+        "relationshipKind": "EVIDENCE_PROVES_SUBJECT",
+        "toSemanticObjectId": "obligation:stale-lineage",
+        "basis": "EXPLICIT_AUTHORITY",
+        "lineageState": "STALE"
+      }
+    ],
+    "evidenceState": "STALE",
+    "reproduction": {
+      "orderedInputDigest": "sha256:22606ec0ca285910945f25772b4c5c27ed1487e390aa9f310d57045febdcb953",
+      "evaluationRuleIds": [
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

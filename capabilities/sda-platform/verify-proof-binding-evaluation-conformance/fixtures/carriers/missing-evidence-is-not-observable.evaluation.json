@@ -1,0 +1,19 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "missing-evidence-is-not-observable",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:missing-evidence",
+    "subjectSemanticObjectId": "scenario:missing-evidence",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [],
+    "evidenceState": "ABSENT",
+    "reproduction": {
+      "orderedInputDigest": "sha256:0233084383dda9fc014e568475547c10f17d823620ad7ab378e4d3f130c17df4",
+      "evaluationRuleIds": [
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "stale-evidence-current-binding",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:stale-evidence",
+    "subjectSemanticObjectId": "scenario:stale-evidence",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "fixture:stale-evidence",
+        "relationshipKind": "FIXTURE_EXERCISES_SCENARIO",
+        "toSemanticObjectId": "scenario:stale-evidence",
+        "basis": "EXPLICIT_AUTHORITY",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "STALE",
+    "reproduction": {
+      "orderedInputDigest": "sha256:61aea54dbb8d522a59f8e53b10b3be0d2c2a51ad4b05557f5ad56cf9f743ce67",
+      "evaluationRuleIds": [
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

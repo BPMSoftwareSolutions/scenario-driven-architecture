@@ -1,0 +1,36 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "reordered-candidate-discovery",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:reordered",
+    "subjectSemanticObjectId": "scenario:reordered",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "fixture:alpha",
+        "relationshipKind": "FIXTURE_EXERCISES_SCENARIO",
+        "toSemanticObjectId": "scenario:alpha",
+        "basis": "DETERMINISTIC_RULE",
+        "lineageState": "CURRENT"
+      },
+      {
+        "fromSemanticObjectId": "fixture:beta",
+        "relationshipKind": "FIXTURE_EXECUTED_AS_PROJECTED_TEST",
+        "toSemanticObjectId": "projected-test:beta",
+        "basis": "EXPLICIT_AUTHORITY",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "CURRENT_PASSING",
+    "reproduction": {
+      "orderedInputDigest": "sha256:f81b560e0eb54348659e5fa1dd0d94346a140e3f503b9041a1f79dd80cc87532",
+      "evaluationRuleIds": [
+        "bind-fixture-scenario.v1",
+        "bind-fixture-projected-test.v1",
+        "bind-evidence-subject.v1"
+      ]
+    }
+  }
+}

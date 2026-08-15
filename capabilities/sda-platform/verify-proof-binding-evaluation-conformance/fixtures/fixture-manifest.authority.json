@@ -1,0 +1,379 @@
+{
+  "$schema": "fixture-manifest.authority.schema.json",
+  "fixtureType": "proof-binding-evaluation-provider-fixture-manifest.v1",
+  "lifecycle": "ADMITTED",
+  "fixtureSetDigest": "sha256:e8ed3f707758bb1fced9b0153dfd814be22b5b968850fe71a8daefd0167862c8",
+  "fixtureSetDigestAlgorithm": "sha256 over UTF-8 path, NUL, sha256 exact artifact-file bytes digest, LF records sorted by bytewise path",
+  "artifacts": [
+    {
+      "artifactId": "explicit-current-passing-source",
+      "path": "carriers/explicit-current-passing.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:b6878f010a1582196d16683d448c088f7a6393fd04a12df6c1b5d5789653fa49"
+    },
+    {
+      "artifactId": "missing-evidence-source",
+      "path": "carriers/missing-evidence-is-not-observable.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:d149d2cad520b8250cd931909e04520755a220ea84abfa06c5f7048fdfa16554"
+    },
+    {
+      "artifactId": "current-failing-source",
+      "path": "carriers/current-failing-evidence-is-not-satisfied.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:0dcb588a95525574740de4f3b54f3a143d81f2c469aa02997978d5c5e94cb0b7"
+    },
+    {
+      "artifactId": "admitted-exclusion-source",
+      "path": "carriers/admitted-exclusion-is-not-applicable.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:d9daae8003bee577418570074827fb596f804f689fb1b10f9c8ec76236d51ede"
+    },
+    {
+      "artifactId": "prohibited-proximity-source",
+      "path": "carriers/prohibited-proximity-basis-is-rejected.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:83795f1211cbb0cd85042ef6352409628b43307d5c4e43f62bf5e4ae25b9c953"
+    },
+    {
+      "artifactId": "stale-lineage-source",
+      "path": "carriers/stale-or-mixed-lineage-is-rejected.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:15b90965534248a10f5074c0f4c8d26d1a7995128f6813c68e3eaece5d04f375"
+    },
+    {
+      "artifactId": "pinned-reproduction-source",
+      "path": "carriers/pinned-inputs-reproduce-deterministically.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:81579b01248172a89decf66436c75a3cc6b5b576996b78cf0b55a287070f48e3"
+    },
+    {
+      "artifactId": "stale-evidence-source",
+      "path": "carriers/stale-evidence-current-binding.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:36de5f1a446ee147875deaa054d9b27e426ed6ad44c8d084467fba5a6ee7b469"
+    },
+    {
+      "artifactId": "mixed-lineage-source",
+      "path": "carriers/mixed-lineage-binding-candidate.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:33b3f6db06005f52787fc29fb3075ca0f62307a2510919014c873fae0e5d07b9"
+    },
+    {
+      "artifactId": "matching-prose-source",
+      "path": "carriers/prohibited-matching-prose-basis.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:1ec50bcc0798cd54f6958acb7da4bd65a6ad0f1e3fa857dbad53317f71e19131"
+    },
+    {
+      "artifactId": "pin-mismatch-source",
+      "path": "carriers/reproduction-pin-mismatch.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:29969bbde208f0b5249a42654e639b1b75798f1df1fb225f93bfe5fd10178742"
+    },
+    {
+      "artifactId": "reordered-a-source",
+      "path": "carriers/reordered-discovery-a.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:19cf4c9fba70575373479d17620ecadd67792048852b771385d3eb12d27af9a8"
+    },
+    {
+      "artifactId": "reordered-b-source",
+      "path": "carriers/reordered-discovery-b.evaluation.json",
+      "role": "JSON_DOCUMENT",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:a6cfc0c59b9e6ec9f9ac13369ad1346066e9b288a2c911e85a33ee3e6b566634"
+    },
+    {
+      "artifactId": "proof-binding-profile",
+      "path": "generic-proof-binding-profile.v1.json",
+      "role": "PROFILE",
+      "digestSubject": "EXACT_CARRIER_FILE_BYTES",
+      "sourceDigest": "sha256:fe3ea0622c12516f308c9b66e22c730dfc343314429cb63ade12eeea8e296efc"
+    }
+  ],
+  "cases": [
+    {
+      "fixtureId": "explicit-current-passing-binding",
+      "carrierArtifactId": "explicit-current-passing-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "explicit-current-passing-binding",
+      "expected": {
+        "obligationDisposition": "SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "CURRENT_PASSING_SATISFIED",
+        "CONTRACT_ADMISSION_AND_RECEIPT_DIGEST",
+        "PROVIDER_AND_AUTHORITY_IDENTITIES"
+      ]
+    },
+    {
+      "fixtureId": "missing-evidence-is-not-observable",
+      "carrierArtifactId": "missing-evidence-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "missing-evidence-is-not-observable",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "NOT_OBSERVABLE",
+        "findingCodes": [
+          "REQUIRED_EVIDENCE_ABSENT"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "ABSENCE_DOES_NOT_MEAN_FAILURE",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "current-failing-evidence-is-not-satisfied",
+      "carrierArtifactId": "current-failing-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "current-failing-evidence-is-not-satisfied",
+      "expected": {
+        "obligationDisposition": "NOT_SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [
+          "CURRENT_EVIDENCE_EXPLICIT_FAILURE"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "CURRENT_FAILING_NOT_SATISFIED",
+        "EXACTLY_ONE_DISPOSITION_PER_OBLIGATION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "admitted-exclusion-is-not-applicable",
+      "carrierArtifactId": "admitted-exclusion-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "admitted-exclusion-is-not-applicable",
+      "expected": {
+        "obligationDisposition": "NOT_APPLICABLE",
+        "bindingDisposition": "NOT_EVALUATED",
+        "findingCodes": [
+          "OBLIGATION_EXCLUDED_BY_ADMITTED_AUTHORITY"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "EXCLUDED_OBLIGATION_NOT_APPLICABLE",
+        "EXACTLY_ONE_DISPOSITION_PER_OBLIGATION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "prohibited-proximity-basis-is-rejected",
+      "carrierArtifactId": "prohibited-proximity-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "prohibited-proximity-basis-is-rejected",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "REJECTED",
+        "findingCodes": [
+          "PROHIBITED_PROOF_BINDING_BASIS"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "PROHIBITED_BASIS_REJECTION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "stale-or-mixed-lineage-is-rejected",
+      "carrierArtifactId": "stale-lineage-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "stale-or-mixed-lineage-is-rejected",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "REJECTED",
+        "findingCodes": [
+          "STALE_OR_MIXED_PROOF_LINEAGE"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "STALE_OR_MIXED_LINEAGE_REJECTION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "pinned-inputs-reproduce-deterministically",
+      "carrierArtifactId": "pinned-reproduction-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "pinned-inputs-reproduce-deterministically",
+      "expected": {
+        "obligationDisposition": "SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROFILE_BOUNDARY_AND_EVALUATION_ORDER",
+        "DETERMINISTIC_REPRODUCTION",
+        "CURRENT_PASSING_SATISFIED"
+      ]
+    },
+    {
+      "fixtureId": "stale-evidence-current-binding",
+      "carrierArtifactId": "stale-evidence-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "stale-evidence-current-binding",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [
+          "STALE_OR_MIXED_PROOF_LINEAGE"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "STALE_OR_MIXED_LINEAGE_REJECTION",
+        "EXACTLY_ONE_DISPOSITION_PER_OBLIGATION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "mixed-lineage-binding-candidate",
+      "carrierArtifactId": "mixed-lineage-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "mixed-lineage-binding-candidate",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "REJECTED",
+        "findingCodes": [
+          "STALE_OR_MIXED_PROOF_LINEAGE"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "STALE_OR_MIXED_LINEAGE_REJECTION"
+      ]
+    },
+    {
+      "fixtureId": "prohibited-matching-prose-basis",
+      "carrierArtifactId": "matching-prose-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "prohibited-matching-prose-basis",
+      "expected": {
+        "obligationDisposition": "NOT_OBSERVABLE",
+        "bindingDisposition": "REJECTED",
+        "findingCodes": [
+          "PROHIBITED_PROOF_BINDING_BASIS"
+        ],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "PROHIBITED_BASIS_REJECTION"
+      ]
+    },
+    {
+      "fixtureId": "reproduction-pin-mismatch",
+      "carrierArtifactId": "pin-mismatch-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "reproduction-pin-mismatch",
+      "expected": {
+        "obligationDisposition": "SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [
+          "REPRODUCTION_PIN_MISMATCH"
+        ],
+        "reproductionDisposition": "NOT_REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "DETERMINISTIC_REPRODUCTION",
+        "ORDERED_EVIDENCE_FINDINGS"
+      ]
+    },
+    {
+      "fixtureId": "reordered-discovery-a",
+      "carrierArtifactId": "reordered-a-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "reordered-candidate-discovery",
+      "expected": {
+        "obligationDisposition": "SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "DETERMINISTIC_REPRODUCTION",
+        "CURRENT_PASSING_SATISFIED"
+      ]
+    },
+    {
+      "fixtureId": "reordered-discovery-b",
+      "carrierArtifactId": "reordered-b-source",
+      "carrierEncoding": "JSON_DOCUMENT",
+      "evaluationCaseId": "reordered-candidate-discovery",
+      "expected": {
+        "obligationDisposition": "SATISFIED",
+        "bindingDisposition": "BOUND",
+        "findingCodes": [],
+        "reproductionDisposition": "REPRODUCIBLE"
+      },
+      "provesPartitions": [
+        "DETERMINISTIC_REPRODUCTION",
+        "CURRENT_PASSING_SATISFIED"
+      ]
+    }
+  ],
+  "reproductionSets": [
+    {
+      "reproductionSetId": "reordered-candidate-discovery",
+      "fixtureIds": [
+        "reordered-discovery-a",
+        "reordered-discovery-b"
+      ],
+      "canonicalCandidateOrder": [
+        "fixture:alpha",
+        "fixture:beta"
+      ],
+      "discoveryOrders": [
+        [
+          "reordered-discovery-a",
+          "reordered-discovery-b"
+        ],
+        [
+          "reordered-discovery-b",
+          "reordered-discovery-a"
+        ]
+      ],
+      "requiredEqualityFields": [
+        "ORDERED_INPUT_DIGEST",
+        "OBLIGATION_DISPOSITION",
+        "BINDING_DISPOSITION",
+        "FINDING_CODES",
+        "REPRODUCTION_DISPOSITION"
+      ]
+    }
+  ],
+  "admissionClaims": {
+    "providerConformance": "SATISFIED",
+    "runtimeProjection": "SATISFIED",
+    "receiptIssuance": "SATISFIED"
+  }
+}

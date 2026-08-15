@@ -107,6 +107,27 @@
       "conformanceDigest": "sha256:8aa00f5a8f66d095ab5460a56e55a6036142b7146ac191c67356875b5277b0fd"
     },
     {
+      "capabilityId": "sda-proof-binding-evaluation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Evaluation.ProfileGovernedProofBinding",
+      "providesMechanics": [
+        "event-port-invocation",
+        "profile-governed-proof-binding-evaluation",
+        "ordered-proof-lineage-admission",
+        "prohibited-basis-rejection",
+        "stale-or-mixed-lineage-rejection",
+        "deterministic-reproduction-pinning",
+        "exactly-one-obligation-disposition"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
+      "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
+      "providerAuthorityDigest": "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286",
+      "conformanceDigest": "sha256:307787dceb007ae512103ff9108c28ff20dc02ac6f151bd5362c8e9f67257e9a"
+    },
+    {
       "capabilityId": "sda-authority-state-projection.v1",
       "kind": "state-projection",
       "status": "ADMITTED",

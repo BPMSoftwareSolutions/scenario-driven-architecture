@@ -1,0 +1,27 @@
+{
+  "contractId": "profile-governed-proof-binding-evaluation-input.v1",
+  "payload": {
+    "evaluationCaseId": "prohibited-matching-prose-basis",
+    "profileId": "generic-proof-binding-evaluation-conformance-profile.v1",
+    "snapshotDigest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "proofObligationId": "obligation:matching-prose",
+    "subjectSemanticObjectId": "scenario:matching-prose",
+    "authorityApplicability": "REQUIRED",
+    "bindingCandidates": [
+      {
+        "fromSemanticObjectId": "fixture:prose",
+        "relationshipKind": "FIXTURE_EXERCISES_SCENARIO",
+        "toSemanticObjectId": "scenario:matching-prose",
+        "basis": "MATCHING_PROSE",
+        "lineageState": "CURRENT"
+      }
+    ],
+    "evidenceState": "CURRENT_PASSING",
+    "reproduction": {
+      "orderedInputDigest": "sha256:d8e9aa1e75ff1238b4a126bec5c1c62e360d33ed11f2c94a78db20fcee08f2ba",
+      "evaluationRuleIds": [
+        "bind-fixture-scenario.v1"
+      ]
+    }
+  }
+}

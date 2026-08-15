@@ -1,0 +1,52 @@
+{
+  "$schema": "contracts/profile-governed-proof-binding-evaluator.authority.schema.json",
+  "authorityType": "profile-governed-proof-binding-evaluator-authority.v1",
+  "authorityId": "profile-governed-proof-binding-evaluator.v1",
+  "authorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "ADMITTED",
+  "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
+  "authorityDigest": "sha256:bba3a898d89f93ba4e1b7338f233f84153ff044f2782b1e3a0a68ee1baa00286",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "inputContracts": [
+    "profile-governed-proof-binding-evaluation-input.v1"
+  ],
+  "outputContracts": [
+    "profile-governed-proof-binding-evaluation-record.v1",
+    "proof-binding-evaluation-provider-conformance.v1"
+  ],
+  "subordinateAuthorities": [],
+  "compositionRules": [
+    "all-authority-digests-recomputed-before-evaluation",
+    "profile-obligation-dispositions-read-from-admitted-profile",
+    "canonical-json-used-only-for-derived-identity-and-reproduction-material",
+    "prohibited-basis-rejects-without-deriving-relationship",
+    "stale-or-mixed-lineage-rejects-without-combining-evidence",
+    "absence-means-not-observable-never-failure",
+    "exactly-one-disposition-per-obligation",
+    "operational-record-does-not-claim-provider-conformance"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
+        "sourceDigest": "sha256:7bb2b001ea81e2b7be0a93772cce1fa56bc578c6ec88285ab96f44075575e5a2"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+    "registryBindingDigest": "sha256:178e137c9127c2d71d70ba7102a02853b87fa2d5baae754fcb7231e9e8f8a1ca"
+  },
+  "runtimeDependencies": {
+    "packageLockRef": "package-lock.json",
+    "packageLockDigest": "sha256:6641446f4f88c671dbe41fc7ee8d78f4651446e27768fc5264c7009042df71e9",
+    "packages": [
+      {
+        "packageName": "ajv",
+        "packageVersion": "8.20.0",
+        "integrity": "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="
+      }
+    ]
+  }
+}
