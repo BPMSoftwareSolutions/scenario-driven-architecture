@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/gherkin/gherkin-semantic-ingestion-conformance.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "compilerDigest", "grammarDigest", "profileDigest", "fixtureSetDigest", "partitions", "findings", "disposition", "receiptDigest"],
+  "properties": {
+    "contractId": {"const": "gherkin-semantic-ingestion-conformance.v1"},
+    "compilerDigest": {"$ref": "#/$defs/digest"},
+    "grammarDigest": {"$ref": "#/$defs/digest"},
+    "profileDigest": {"$ref": "#/$defs/digest"},
+    "fixtureSetDigest": {"$ref": "#/$defs/digest"},
+    "partitions": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["partitionId", "disposition", "evidenceDigests"],
+        "properties": {
+          "partitionId": {"enum": ["EXACT_BYTES", "FEATURE_IDENTITY", "SCENARIO_IDENTITY", "ORDERED_STEPS", "STEP_ARGUMENTS", "COMMENTS_AND_NARRATIVE", "DIALECT_AND_ADVANCED_CONSTRUCTS", "CONNECTOR_REFERENCES", "COMPILER_IDENTITIES", "AST_CASE_COMPILATION_DIGESTS", "TYPED_DIAGNOSTICS", "REORDERED_REPRODUCTION"]},
+          "disposition": {"enum": ["SATISFIED", "NOT_SATISFIED", "NOT_OBSERVABLE"]},
+          "evidenceDigests": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/digest"}}
+        }
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "disposition": {"enum": ["GHERKIN_SEMANTIC_INGESTION_CONFORMANT", "GHERKIN_SEMANTIC_INGESTION_OPEN", "GHERKIN_SEMANTIC_INGESTION_REJECTED"]},
+    "receiptDigest": {"$ref": "#/$defs/digest"}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "subjectRef", "message"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "subjectRef": {"type": "string", "minLength": 1},
+        "message": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

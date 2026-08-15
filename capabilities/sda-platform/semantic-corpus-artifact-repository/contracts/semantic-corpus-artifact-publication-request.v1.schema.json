@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-artifact-publication-request.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "repositoryAuthorityRef", "repositoryAuthorityDigest", "artifactKind", "artifactBytesBase64", "expectedDigest", "canonicalizationAuthorityDigest"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-artifact-publication-request.v1"},
+    "repositoryAuthorityRef": {"type": "string", "minLength": 1},
+    "repositoryAuthorityDigest": {"$ref": "#/$defs/digest"},
+    "artifactKind": {"$ref": "#/$defs/artifactKind"},
+    "artifactBytesBase64": {"type": "string", "contentEncoding": "base64"},
+    "expectedDigest": {"$ref": "#/$defs/digest"},
+    "canonicalizationAuthorityDigest": {"$ref": "#/$defs/digest"}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "artifactKind": {"enum": ["SOURCE_MANIFEST", "CORPUS_SNAPSHOT", "OBJECT_CATALOG", "RELATIONSHIP_GRAPH", "IDENTITY_INDEX", "LEXICAL_INDEX", "QUERY_RECEIPT", "AUTHORING_RECEIPT", "CLOSURE_RECEIPT", "PUBLICATION_RECEIPT"]}
+  }
+}

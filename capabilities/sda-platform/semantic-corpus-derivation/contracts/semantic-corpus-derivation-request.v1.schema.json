@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-derivation-request.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "snapshotDigest", "ontology", "ruleSet", "ingestionReceipts", "sourceRecords"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-derivation-request.v1"},
+    "snapshotDigest": {"$ref": "#/$defs/digest"},
+    "ontology": {"$ref": "#/$defs/authority"},
+    "ruleSet": {"$ref": "#/$defs/authority"},
+    "ingestionReceipts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["receiptKind", "receiptRef", "receiptDigest", "snapshotDigest"],
+        "properties": {
+          "receiptKind": {"enum": ["GHERKIN_COMPILATION", "JSON_AUTHORITY_INGESTION", "PROOF_BINDING"]},
+          "receiptRef": {"type": "string", "minLength": 1},
+          "receiptDigest": {"$ref": "#/$defs/digest"},
+          "snapshotDigest": {"$ref": "#/$defs/digest"}
+        }
+      }
+    },
+    "sourceRecords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceClass", "sourceRef", "sourceDigest", "representationRef", "representationDigest"],
+        "properties": {
+          "sourceClass": {"enum": ["CANONICAL_AUTHORITY", "ADMITTED_EVIDENCE", "PROJECTION_EVIDENCE"]},
+          "sourceRef": {"type": "string", "minLength": 1},
+          "sourceDigest": {"$ref": "#/$defs/digest"},
+          "representationRef": {"type": "string", "minLength": 1},
+          "representationDigest": {"$ref": "#/$defs/digest"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authorityId", "authorityRef", "authorityDigest"],
+      "properties": {
+        "authorityId": {"type": "string", "minLength": 1},
+        "authorityRef": {"type": "string", "minLength": 1},
+        "authorityDigest": {"$ref": "#/$defs/digest"}
+      }
+    }
+  }
+}

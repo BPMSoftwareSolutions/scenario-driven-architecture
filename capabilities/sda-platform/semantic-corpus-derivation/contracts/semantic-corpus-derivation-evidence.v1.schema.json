@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-derivation-evidence.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "snapshotDigest", "ontologyDigest", "ruleSetDigest", "objects", "relationships", "findings", "objectCatalogDigest", "relationshipGraphDigest", "findingSetDigest", "derivationDigest", "disposition"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-derivation-evidence.v1"},
+    "snapshotDigest": {"$ref": "#/$defs/digest"},
+    "ontologyDigest": {"$ref": "#/$defs/digest"},
+    "ruleSetDigest": {"$ref": "#/$defs/digest"},
+    "objects": {"type": "array", "items": {"$ref": "#/$defs/objectRecord"}},
+    "relationships": {"type": "array", "items": {"$ref": "#/$defs/relationshipRecord"}},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "objectCatalogDigest": {"$ref": "#/$defs/digest"},
+    "relationshipGraphDigest": {"$ref": "#/$defs/digest"},
+    "findingSetDigest": {"$ref": "#/$defs/digest"},
+    "derivationDigest": {"$ref": "#/$defs/digest"},
+    "disposition": {"enum": ["DERIVED", "OPEN", "REJECTED"]}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "sourcePointer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceRef", "sourceDigest", "pointer"],
+      "properties": {
+        "sourceRef": {"type": "string", "minLength": 1},
+        "sourceDigest": {"$ref": "#/$defs/digest"},
+        "pointer": {"type": "string", "minLength": 1}
+      }
+    },
+    "objectRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objectId", "kind", "ownerId", "sourcePointers", "derivationRuleId"],
+      "properties": {
+        "objectId": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "ownerId": {"type": ["string", "null"]},
+        "sourcePointers": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/sourcePointer"}},
+        "derivationRuleId": {"type": "string", "minLength": 1}
+      }
+    },
+    "relationshipRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relationshipId", "kind", "fromObjectId", "toObjectId", "disposition", "sourcePointers", "derivationRuleId"],
+      "properties": {
+        "relationshipId": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "fromObjectId": {"type": "string", "minLength": 1},
+        "toObjectId": {"type": "string", "minLength": 1},
+        "disposition": {"enum": ["DECLARED_RELATIONSHIP", "DETERMINISTIC_DERIVATION"]},
+        "sourcePointers": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/sourcePointer"}},
+        "derivationRuleId": {"type": "string", "minLength": 1}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "subjectRef", "disposition", "sourcePointers", "derivationRuleId"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1},
+        "subjectRef": {"type": "string", "minLength": 1},
+        "disposition": {"enum": ["OPEN", "REJECTED"]},
+        "sourcePointers": {"type": "array", "items": {"$ref": "#/$defs/sourcePointer"}},
+        "derivationRuleId": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

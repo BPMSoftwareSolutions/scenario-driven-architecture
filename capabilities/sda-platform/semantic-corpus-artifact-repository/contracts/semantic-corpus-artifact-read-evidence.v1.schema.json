@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-artifact-read-evidence.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "repositoryAuthorityDigest", "artifactKind", "requestedDigest", "observedDigest", "artifactBytesBase64", "findings", "disposition"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-artifact-read-evidence.v1"},
+    "repositoryAuthorityDigest": {"$ref": "#/$defs/digest"},
+    "artifactKind": {"type": "string", "minLength": 1},
+    "requestedDigest": {"$ref": "#/$defs/digest"},
+    "observedDigest": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "artifactBytesBase64": {"type": ["string", "null"], "contentEncoding": "base64"},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "disposition": {"enum": ["READ", "MISSING", "CORRUPTED", "UNAUTHORIZED"]}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "finding": {"type": "object", "additionalProperties": false, "required": ["code", "subjectRef"], "properties": {"code": {"type": "string", "minLength": 1}, "subjectRef": {"type": "string", "minLength": 1}}}
+  }
+}

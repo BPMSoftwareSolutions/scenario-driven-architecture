@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-current-pointer-update-request.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "repositoryAuthorityRef", "repositoryAuthorityDigest", "pointerId", "expectedGeneration", "expectedCurrentSnapshotDigest", "candidateSnapshotDigest", "closureReceiptRef", "closureReceiptDigest"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-current-pointer-update-request.v1"},
+    "repositoryAuthorityRef": {"type": "string", "minLength": 1},
+    "repositoryAuthorityDigest": {"$ref": "#/$defs/digest"},
+    "pointerId": {"type": "string", "minLength": 1},
+    "expectedGeneration": {"type": "integer", "minimum": 0},
+    "expectedCurrentSnapshotDigest": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "candidateSnapshotDigest": {"$ref": "#/$defs/digest"},
+    "closureReceiptRef": {"type": "string", "minLength": 1},
+    "closureReceiptDigest": {"$ref": "#/$defs/digest"}
+  },
+  "$defs": {"digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}}
+}

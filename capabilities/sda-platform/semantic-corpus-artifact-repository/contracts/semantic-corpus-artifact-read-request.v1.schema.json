@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-artifact-read-request.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "repositoryAuthorityRef", "repositoryAuthorityDigest", "artifactKind", "artifactDigest"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-artifact-read-request.v1"},
+    "repositoryAuthorityRef": {"type": "string", "minLength": 1},
+    "repositoryAuthorityDigest": {"$ref": "#/$defs/digest"},
+    "artifactKind": {"type": "string", "minLength": 1},
+    "artifactDigest": {"$ref": "#/$defs/digest"},
+    "retentionEvidenceRefs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {"digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}}
+}

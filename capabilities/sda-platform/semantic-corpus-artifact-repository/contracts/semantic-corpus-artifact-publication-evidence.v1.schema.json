@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/semantic-corpus/semantic-corpus-artifact-publication-evidence.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "repositoryAuthorityDigest", "artifactKind", "expectedDigest", "observedDigest", "contentAddress", "findings", "disposition"],
+  "properties": {
+    "contractId": {"const": "semantic-corpus-artifact-publication-evidence.v1"},
+    "repositoryAuthorityDigest": {"$ref": "#/$defs/digest"},
+    "artifactKind": {"type": "string", "minLength": 1},
+    "expectedDigest": {"$ref": "#/$defs/digest"},
+    "observedDigest": {"$ref": "#/$defs/nullableDigest"},
+    "contentAddress": {"type": ["string", "null"]},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "disposition": {"enum": ["PUBLISHED", "ALREADY_PRESENT", "REJECTED"]}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "nullableDigest": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "finding": {"type": "object", "additionalProperties": false, "required": ["code", "subjectRef"], "properties": {"code": {"type": "string", "minLength": 1}, "subjectRef": {"type": "string", "minLength": 1}}}
+  }
+}
