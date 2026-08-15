@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-declared-json-schema-authority-resolver.v1",
-  "authorityDigest": "sha256:6b006046623df943b1df8e54347c27b48b43dfbfabf2674bd22fae12ca2492a1",
+  "authorityDigest": "sha256:bb7dd1f4793b1c792faf218260466f27afb323ec7a5ebeba5e6f5b8c14d7ad0b",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "dialect": {
     "schemaDialect": "https://json-schema.org/draft/2020-12/schema",
@@ -26,7 +26,7 @@
   "providerObservation": {
     "disposition": "SATISFIED",
     "providerSourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
-    "providerSourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991",
+    "providerSourceDigest": "sha256:dce62cdc3cfc1b5acefbccf5bd28196639e43763a18e188598b935bab6ff7b89",
     "implementationVersion": "1.0.0"
   }
 }

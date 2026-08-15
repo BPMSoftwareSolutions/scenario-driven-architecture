@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-lossless-json-document-parser.v1",
-  "authorityDigest": "sha256:7e644cd5f65448a0b1808fbd7452d3c6d1e4dfa6816eca2cf7c6f95cd6fe555c",
+  "authorityDigest": "sha256:1b864edeb8676b8ab842d15b648c469ba8c69c7ce34c41a28d7dc0cd020a2046",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "grammar": {
     "specificationId": "rfc8259-json-text.v1",
@@ -32,7 +32,7 @@
   "providerObservation": {
     "disposition": "SATISFIED",
     "providerSourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
-    "providerSourceDigest": "sha256:4d049d12c0672b270fdf44b41f94b7317db92ad66521c3c08134fea0f1732991",
+    "providerSourceDigest": "sha256:dce62cdc3cfc1b5acefbccf5bd28196639e43763a18e188598b935bab6ff7b89",
     "implementationVersion": "1.0.0"
   }
 }

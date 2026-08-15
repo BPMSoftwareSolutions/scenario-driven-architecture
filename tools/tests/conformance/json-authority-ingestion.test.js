@@ -137,6 +137,9 @@ test("STRICT_UTF8_AND_LOSSLESS_JSON", () => {
   const bytes = Buffer.from([0xc3, 0x28]);
   const invalid = carrier(undefined, { sourceBytesBase64: bytes.toString("base64"), sourceDigest: sha256(bytes) });
   assert.equal(ingestJsonAuthority(request([invalid]), bundle([invalid])).findings[0].code, "JSON_UTF8_INVALID");
+  const bomBytes = Buffer.from([0xef, 0xbb, 0xbf, 0x7b, 0x7d]);
+  const bom = carrier(undefined, { sourceBytesBase64: bomBytes.toString("base64"), sourceDigest: sha256(bomBytes) });
+  assert.equal(ingestJsonAuthority(request([bom]), bundle([bom])).findings[0].code, "JSON_BOM_REJECTED");
 });
 
 test("DUPLICATE_OBJECT_KEYS", () => {

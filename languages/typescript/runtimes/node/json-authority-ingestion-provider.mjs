@@ -290,7 +290,7 @@ function decodeCanonicalBase64(value) {
 
 function decodeUtf8(bytes) {
   let value;
-  try { value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes); }
+  try { value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
   catch { throw new Error("JSON_UTF8_INVALID"); }
   if (value.startsWith("\uFEFF")) throw new Error("JSON_BOM_REJECTED");
   return value;

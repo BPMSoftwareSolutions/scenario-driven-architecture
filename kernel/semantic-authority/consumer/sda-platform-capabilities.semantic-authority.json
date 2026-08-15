@@ -103,8 +103,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:e70b9604538925f2f30c84c2bdb461e973f27dddb17ac8c52499311c526c464c",
-      "conformanceDigest": "sha256:68dd5c2bbb380c4a353f824305bc2d51117ba7b8cd49a209116df62466cd8e9e"
+      "providerAuthorityDigest": "sha256:395600b811d042fbd3de2d8b82c7cd6041c37157c1440055da1258e0eb434306",
+      "conformanceDigest": "sha256:8aa00f5a8f66d095ab5460a56e55a6036142b7146ac191c67356875b5277b0fd"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
