@@ -61,6 +61,8 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/messages": "34.2.1",
     "mammoth": "1.12.1",
     "pdf-parse": "1.1.1"
   }

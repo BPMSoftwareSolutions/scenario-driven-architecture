@@ -1,7 +1,7 @@
 {
   "$schema": "contracts/sda-annotated-gherkin-profile.v1.schema.json",
   "profileType": "sda-annotated-gherkin-profile.v1",
-  "lifecycle": "PROPOSED",
+  "lifecycle": "ADMITTED",
   "grammarProviderRequirement": {
     "providerFamily": "OFFICIAL_CUCUMBER_GHERKIN",
     "exactSourceBytesRetained": true,
