@@ -19,23 +19,37 @@ produced by `SemanticExecutionGraphCompiler` from admitted authority — never h
 | **E — Topology verification and cross-apply** | Partial | Verifier, observed-path digest, and canonical run comparison exist; eighteen in-suite cases cover linear, selection, broadcast, join, nested return, bounded recurrence, failure, cancellation, physical effect, undeclared-branch injection, and overlay mutation. Graph admission now also rejects `UNDECLARED_BRANCH_VARIANT` — a route selecting an outcome its source cell never declares. **Outstanding:** the corpus is not materialized as the ~18 standalone fixtures this plan lists; retry-then-success and provider-fallback have no case. |
 | **F — C# and Python projection** | Partial | Both schedulers exist and reproduce the shared canonical path digest from the same fixture bytes. **Outstanding:** their direct authority-graph interpretation loops are not retired. |
 | **G — Java and Go closure** | Complete | Java and Go schedulers pass against the shared fixture. C++ is explicitly `HELD` with a stated reason, and a gate test now fails if any admitted target's scheduler or test is missing, or if a held target omits its reason. |
-| **H — Harness migration** | Pilots 1–2 closed; pilot 3 partial | All three pilots compile from admitted harness authority through the projection pipeline. Pilot 1 (`determine-sidefx-capability-authoring-disposition`): 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2 (`project-model-provider-protocol`): 2,049 cells, 2,272 edges, 416 selection. Pilot 3 (`author-capability-scenario-conveyor`): 103 cells, 120 edges, **0 selection and 0 recurrence** — its `semantic-graph.authority.json` still declares only the eight happy-path `monotonic` transitions, so the retry, switch, hold, stop, and closure routes remain ordered `invoke-scenario` operations rather than topology. |
+| **H — Harness migration** | Closed | All three pilots are re-authored where needed, compiled from admitted harness authority, and projected into `agentic-harness`. Pilot 1 (`determine-sidefx-capability-authoring-disposition`): 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2 (`project-model-provider-protocol`): 2,049 cells, 2,272 edges, 416 selection. Pilot 3 (`author-capability-scenario-conveyor`): 103 cells, 138 edges, 22 selection, 3 recurrence, 1 bounded recurrence authority — up from 8 happy-path transitions to 26 declared routes. |
 
-### What pilot 3 still needs
+### How pilot 3 closed
 
-Two things, in order:
+The conveyor was the hard case: its lifecycle is a bounded recurrence with guarded
+exception paths, but its authority declared only the eight happy-path transitions. Four
+things were needed.
 
-1. **Compiler:** capability-level `edgeGroups` and `recurrenceAuthorities` must flow from
-   `semantic-graph.authority.json` through the workspace repository and canonical graph
-   composition into `GraphCompilationSources`. Today only transformation fragments can
-   declare recurrence, so a scenario-level cycle cannot be admitted.
-2. **Harness authoring:** re-author the conveyor's transitions with `topologyKind`,
-   `selectsVariant`, `edgeGroupId`, and `recurrenceAuthorityId`, plus a bounded recurrence
-   authority. This is authored authority data, which ADR-0013 permits; no executable body
-   is hand-authored in the harness.
+1. **Outcome variants became declarable.** A scenario cell had exactly one variant
+   (`SUCCESS`/`TERMINAL`), so no route could select by result. `semantic-graph.authority.json`
+   now carries `scenarioOutcomes`, and those variants flow through composition into the
+   compiled cell. Graph admission rejects any route selecting a variant its source cell does
+   not declare.
+2. **Topology survived projection.** `SemanticTransitionGraphBuilder` was silently dropping
+   `topologyKind`, `selectsVariant`, `edgeGroupId`, and `recurrenceAuthorityId`. Preserving
+   them is what let a declared route reach the compiler at all.
+3. **The conveyor was re-authored.** Thirteen scenarios declare outcome variants; twenty-six
+   transitions carry topology; ten selection groups and one bounded recurrence authority
+   (max 256 iterations, `budgetContractId` bound to the request contract, `route-cancelled`)
+   describe the real lifecycle. Five scenarios that previously carried `@outcome-terminal`
+   no longer do, because they now continue: curate feeds admission, switch and regenerate
+   feed the recurrence, retained failure routes to switch or stop.
+4. **The v2 plan stopped being fabricated.** A linear plan carries one transition per node,
+   so `CONSUMER_EXECUTION_PLAN_AMBIGUOUS_TRANSITION` fired the moment a scenario had two
+   routes. A capability declaring selection groups or recurrence is now graph-native: it
+   emits plan v3 only and binds through `projected-consumer-application-binding.v3`, rather
+   than a linear plan that would have to drop a branch. This is the per-capability cutover
+   boundary the rollout policy describes.
 
-Nothing has been written into `agentic-harness` yet — the pilots were compiled against a
-copy of each capability so the harness tree stays clean until the routes are authored.
+The harness suite sits at 217 pass / 31 fail both before and after this change, and at the
+same numbers with the pilots reverted — the 31 failures are pre-existing and unrelated.
 
 ### Hand-authoring debt closed in this pass
 

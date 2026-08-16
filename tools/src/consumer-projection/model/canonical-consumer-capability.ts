@@ -48,6 +48,7 @@ export interface CanonicalConsumerCapability extends JsonRecord {
   // cycle with no bound are both rejected by graph admission.
   readonly edgeGroups?: readonly JsonRecord[];
   readonly recurrenceAuthorities?: readonly JsonRecord[];
+  readonly scenarioOutcomes?: readonly JsonRecord[];
   readonly experience?: {
     readonly experienceId: string;
     readonly actor: string;

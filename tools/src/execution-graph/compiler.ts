@@ -13,6 +13,7 @@ export interface GraphCompilationSources {
   readonly semanticTransformations?: readonly JsonObject[];
   readonly edgeGroups?: readonly JsonObject[];
   readonly recurrenceAuthorities?: readonly JsonObject[];
+  readonly scenarioOutcomes?: readonly JsonObject[];
   readonly sourceRefs?: readonly string[];
   readonly authorityDigest?: string;
 }
@@ -59,6 +60,13 @@ export class SemanticExecutionGraphCompiler {
     // `invoke-scenario` operations are resolved after every scenario cell exists,
     // because a parent may invoke a scenario declared later in the source order.
     const pendingInvocations: { readonly operationCellId: string; readonly targetScenarioId: string; readonly pointer: string }[] = [];
+    // Declared outcome variants per scenario. Without these a scenario cell has
+    // one variant and no route can select by result, which is what kept
+    // alternatives parked as ordered operations instead of topology.
+    const declaredVariants = new Map((sources.scenarioOutcomes ?? []).map((declared) => [
+      text(declared.scenarioId, "SCENARIO_OUTCOME_SCENARIO_ID"),
+      array(declared.variants, "SCENARIO_OUTCOME_VARIANTS").map((value) => text(value, "SCENARIO_OUTCOME_VARIANT"))
+    ]));
     const scenarioById = new Map(sources.scenarios.map((scenario) => [text(scenario.scenarioId, "SCENARIO_ID"), scenario]));
     const authorityByScenario = new Map(sources.executionAuthorities.map((authority) => [text(authority.owningScenarioId, "OWNING_SCENARIO_ID"), authority]));
     const bindings = array(sources.interfaceAuthority.portBindings, "PORT_BINDINGS").map((value) => object(value, "PORT_BINDING"));
@@ -91,7 +99,7 @@ export class SemanticExecutionGraphCompiler {
         outcome: Object.freeze({
           portId: `${scenarioCellId}:outcome`,
           contractId: text(outcomeContract.contractId, "OUTCOME_CONTRACT_ID"),
-          variants: Object.freeze([outcome.terminal === true ? "TERMINAL" : "SUCCESS"])
+          variants: Object.freeze(declaredVariants.get(scenarioId) ?? [outcome.terminal === true ? "TERMINAL" : "SUCCESS"])
         }),
         sourcePointers: Object.freeze([scenarioPointer]),
         sourceAuthorityDigests: Object.freeze([authorityDigest]),

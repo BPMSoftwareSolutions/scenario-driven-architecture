@@ -8,7 +8,9 @@
   ],
   "admittedOnce": true,
   "isResolverBoundary": false,
-  "projectionObligation": "OPEN",
+  "projectionObligation": "DUE",
+  "projectionObligationBecameDue": "2026-08-16",
+  "projectionObligationTrigger": "workstream-h-closed: all three harness pilots compiled from admitted authority and projected",
   "selfHostingEvidence": "REQUIRED_BEFORE_CLOSE",
   "replacement": {
     "trigger": "workstream-h-closed",
@@ -23,8 +25,8 @@
     "recordedAt": "2026-08-16",
     "recordedAtRevision": "workstream-h-compilation",
     "files": 13,
-    "lines": 1554,
-    "note": "Recorded at the completed state, not mid-flight. 1,495 lines were inherited from 0f8c85e; 59 further lines close the Workstream H gap by compiling inlined transformation expressions and declaring invoke-scenario decomposition. The cap governs all growth from here.",
+    "lines": 1580,
+    "note": "Recorded at Workstream H closure. 1,495 lines inherited from 0f8c85e; the remainder closes the H gap: compiling inlined transformation expressions, invoke-scenario decomposition, declared scenario outcome variants, and the undeclared-branch-variant invariant. The cap governs all growth from here; the surface may now only shrink toward deletion.",
     "growthDisposition": "BOOTSTRAP_SURFACE_EXPANSION"
   },
   "surface": [
@@ -35,7 +37,7 @@
     },
     {
       "path": "tools/src/execution-graph/compiler.ts",
-      "lines": 290,
+      "lines": 310,
       "role": "capability authority to canonical graph compilation"
     },
     {
@@ -90,7 +92,7 @@
     },
     {
       "path": "tools/src/execution-graph/validator.ts",
-      "lines": 136,
+      "lines": 142,
       "role": "graph admission invariants"
     }
   ],

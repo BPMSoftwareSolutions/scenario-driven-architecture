@@ -79,8 +79,16 @@ export class ConsumerProjectionPlanBuilder {
     const query = queries[primaryTarget];
     const primaryResolution = responsibilityEvidence.resolutions[primaryTarget];
     if (!query || !primaryResolution) throw new Error(`Primary consumer projection target '${primaryTarget}' is incomplete.`);
+    // A capability that declares selection groups or bounded recurrence has
+    // topology the linear v1/v2 plan cannot represent: that plan carries one
+    // transition per node, so a branch would have to be silently dropped. Such a
+    // capability is graph-native and emits plan v3 only rather than a fabricated
+    // linear plan. This is the per-capability cutover boundary.
+    const graphNativeTopology =
+      (graph.capability.edgeGroups?.length ?? 0) > 0 ||
+      (graph.capability.recurrenceAuthorities?.length ?? 0) > 0;
     const executionPlans: Partial<Record<ConsumerProjectionTarget, ConsumerExecutionEmbodimentPlan>> = {};
-    if (targets.includes("node")) {
+    if (targets.includes("node") && !graphNativeTopology) {
       executionPlans.node = new ConsumerExecutionEmbodimentCompiler().compile(queries.node!, "node", graph.capability);
     }
     // Shadow evidence: the canonical graph and plan v3 are emitted as sidecars so
@@ -120,6 +128,14 @@ export class ConsumerProjectionPlanBuilder {
           bindingType: "projected-consumer-application-binding.v2",
           executionPlan: `execution-plans/consumer-execution-plan.${primaryTarget}.json`,
           executionPlanDigest: sha256(primaryExecutionPlanContent),
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        }), [facts.interfaceAuthority.sourceRef], primaryTarget)
+      ] : graphNativeTopology && graphPlans[primaryTarget] ? [
+        file("application-binding.json", json({
+          bindingType: "projected-consumer-application-binding.v3",
+          executionPlan: `execution-plans/consumer-execution-plan.${primaryTarget}.v3.json`,
+          executionPlanDigest: sha256(json(graphPlans[primaryTarget])),
           fixtures: "fixtures/fixtures.json",
           mechanicalSterility: "projection-conformance.json"
         }), [facts.interfaceAuthority.sourceRef], primaryTarget)
@@ -163,6 +179,12 @@ export class ConsumerProjectionPlanBuilder {
           bindingType: "projected-consumer-application-binding.v2",
           executionPlan: `execution-plans/consumer-execution-plan.${target}.json`,
           executionPlanDigest: sha256(targetExecutionPlanContent),
+          fixtures: "fixtures/fixtures.json",
+          mechanicalSterility: "projection-conformance.json"
+        } : graphNativeTopology && graphPlan ? {
+          bindingType: "projected-consumer-application-binding.v3",
+          executionPlan: `execution-plans/consumer-execution-plan.${target}.v3.json`,
+          executionPlanDigest: sha256(json(graphPlan)),
           fixtures: "fixtures/fixtures.json",
           mechanicalSterility: "projection-conformance.json"
         } : {

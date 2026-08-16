@@ -253,6 +253,8 @@ export class ConsumerExecutionEmbodimentCompiler {
         ? { edgeGroups: authorityGraph.edgeGroups as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
       ...(Array.isArray(authorityGraph.recurrenceAuthorities)
         ? { recurrenceAuthorities: authorityGraph.recurrenceAuthorities as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
+      ...(Array.isArray(authorityGraph.scenarioOutcomes)
+        ? { scenarioOutcomes: authorityGraph.scenarioOutcomes as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
       authorityDigest: digest(capabilityAuthority),
       sourceRefs: Object.freeze(["capability.authority.json", "semantic-graph.authority.json", "execution-authorities.authority.json", "interfaces.authority.json"])
     });

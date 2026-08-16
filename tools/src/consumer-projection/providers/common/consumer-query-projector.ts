@@ -43,6 +43,7 @@ export function projectConsumerQuery(input: ConsumerQueryProjectionInput): JsonR
       transitions: input.capability.transitions,
       ...(input.capability.edgeGroups ? { edgeGroups: input.capability.edgeGroups } : {}),
       ...(input.capability.recurrenceAuthorities ? { recurrenceAuthorities: input.capability.recurrenceAuthorities } : {}),
+      ...(input.capability.scenarioOutcomes ? { scenarioOutcomes: input.capability.scenarioOutcomes } : {}),
       executionAuthorities: input.executionAuthorities.executionAuthorities,
       projectionAuthorities: input.projectionAuthorities.projectionAuthorities,
       interfaceAuthority: { ...input.interfaceAuthority, interfaces },

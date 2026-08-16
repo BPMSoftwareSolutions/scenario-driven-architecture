@@ -19,6 +19,8 @@ export class ConsumerCapabilityComposer {
       ? semanticGraphAuthority.edgeGroups as readonly JsonRecord[] : undefined;
     const recurrenceAuthorities = Array.isArray(semanticGraphAuthority?.recurrenceAuthorities)
       ? semanticGraphAuthority.recurrenceAuthorities as readonly JsonRecord[] : undefined;
+    const scenarioOutcomes = Array.isArray(semanticGraphAuthority?.scenarioOutcomes)
+      ? semanticGraphAuthority.scenarioOutcomes as readonly JsonRecord[] : undefined;
     return {
       capabilityType: CONSUMER_CAPABILITY_TYPE,
       capabilityId: authority.capabilityId,
@@ -27,6 +29,7 @@ export class ConsumerCapabilityComposer {
       transitions,
       ...(edgeGroups ? { edgeGroups } : {}),
       ...(recurrenceAuthorities ? { recurrenceAuthorities } : {}),
+      ...(scenarioOutcomes ? { scenarioOutcomes } : {}),
       ...(typeof authority.rootScenarioId === "string" ? { rootScenarioId: authority.rootScenarioId } : {}),
       ...(typeof authority.name === "string" ? { name: authority.name } : {}),
       ...(typeof authority.mode === "string" ? { mode: authority.mode } : {}),
