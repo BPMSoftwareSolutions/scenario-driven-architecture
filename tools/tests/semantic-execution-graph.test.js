@@ -375,6 +375,15 @@ test("graph admission rejects undeclared cycles, join gaps, and overlay mutation
   const overlay = await overlayFor(graph("overlay", a, [a], []));
   overlay.canonicalGraphDigest = D;
   assert.ok(new SemanticExecutionGraphValidator().validate(graph("overlay", a, [a], []), overlay).findings.some((item) => item.code === "CANONICAL_TOPOLOGY_DIVERGENCE"));
+
+  // A route may not select an outcome its source cell never declares.
+  const router = cell("cell:router", { variants: ["LEFT", "RIGHT"] });
+  const target = cell("cell:target", { terminal: true });
+  const ghost = edge("edge:ghost", "selection", router, target, { selectsVariant: "MIDDLE", groupId: "group:ghost" });
+  const undeclaredVariant = graph("undeclared-variant", router, [router, target], [ghost], {
+    edgeGroups: [{ groupId: "group:ghost", kind: "selection", edgeIds: [ghost.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true }]
+  });
+  assert.ok(new SemanticExecutionGraphValidator().validate(undeclaredVariant).findings.some((item) => item.code === "UNDECLARED_BRANCH_VARIANT"));
 });
 
 test("transformation compiler exposes conditional and collection control as topology", async () => {
@@ -403,4 +412,33 @@ test("plan v3 and the compatibility lifter preserve graph identity without alter
   assert.equal(plan.executionEmbodimentPlanType, "consumer-execution-embodiment-plan.v3");
   assert.equal(plan.executionPolicy.undeclaredControlFlow, "reject");
   assert.equal("nodes" in plan, false);
+});
+
+test("every admitted language target is observable and no target is silently waived", async () => {
+  const { canonicalGraphDigest } = await api();
+  const record = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/language-graph-v1-conformance.json"), "utf8"));
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, record.fixtureRef), "utf8"));
+
+  // The conformance record must describe the fixture it claims to govern.
+  assert.equal(record.canonicalGraphDigest, canonicalGraphDigest(fixture.plan.canonicalGraph));
+  assert.equal(record.expectedObservedPathDigest, fixture.expected.observedPathDigest);
+
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  assert.equal(admission.validate(record, "language-execution-graph-conformance.schema.json").valid, true);
+
+  for (const target of record.targets) {
+    assert.ok(["ADMITTED", "HELD"].includes(target.status), `${target.targetId} carries an unknown status`);
+    if (target.status === "HELD") {
+      // A held target must say why; silence is how a waiver hides.
+      assert.ok(typeof target.reason === "string" && target.reason.length > 0, `${target.targetId} is HELD without a stated reason`);
+      continue;
+    }
+    // An admitted target must be observable: its scheduler and its test must exist.
+    for (const reference of [target.schedulerRef, target.testRef]) {
+      assert.ok(
+        fs.existsSync(path.join(REPO_ROOT, reference)),
+        `admitted target '${target.targetId}' references '${reference}', which does not exist`
+      );
+    }
+  }
 });

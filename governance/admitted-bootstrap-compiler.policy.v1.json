@@ -1,0 +1,111 @@
+{
+  "policyType": "admitted-bootstrap-compiler.v1",
+  "policyId": "sda-execution-graph-bootstrap.v1",
+  "decisionRecord": "docs/decisions/0014-admit-one-versioned-execution-graph-bootstrap-compiler.md",
+  "refines": [
+    "ADR-0013 §4",
+    "ADR-0013 §5"
+  ],
+  "admittedOnce": true,
+  "isResolverBoundary": false,
+  "projectionObligation": "OPEN",
+  "selfHostingEvidence": "REQUIRED_BEFORE_CLOSE",
+  "replacement": {
+    "trigger": "workstream-h-closed",
+    "successorKind": "projected-tool-capability",
+    "successorRoot": "capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph",
+    "equivalenceRequirement": "canonical-graph-digest-parity-across-admitted-corpus",
+    "onTrigger": "projectionObligation transitions OPEN -> DUE",
+    "overdueDisposition": "BOOTSTRAP_REPLACEMENT_OVERDUE",
+    "removesSurfaceOnClose": true
+  },
+  "baseline": {
+    "recordedAt": "2026-08-16",
+    "recordedAtRevision": "workstream-h-compilation",
+    "files": 13,
+    "lines": 1554,
+    "note": "Recorded at the completed state, not mid-flight. 1,495 lines were inherited from 0f8c85e; 59 further lines close the Workstream H gap by compiling inlined transformation expressions and declaring invoke-scenario decomposition. The cap governs all growth from here.",
+    "growthDisposition": "BOOTSTRAP_SURFACE_EXPANSION"
+  },
+  "surface": [
+    {
+      "path": "tools/src/execution-graph/canonical-json.ts",
+      "lines": 24,
+      "role": "canonical JSON ordering and digest primitive"
+    },
+    {
+      "path": "tools/src/execution-graph/compiler.ts",
+      "lines": 290,
+      "role": "capability authority to canonical graph compilation"
+    },
+    {
+      "path": "tools/src/execution-graph/index.ts",
+      "lines": 12,
+      "role": "package export seam"
+    },
+    {
+      "path": "tools/src/execution-graph/legacy-plan-lifter.ts",
+      "lines": 102,
+      "role": "temporary v1/v2 plan lifter; rejects unrepresentable topology"
+    },
+    {
+      "path": "tools/src/execution-graph/model.ts",
+      "lines": 184,
+      "role": "graph type model"
+    },
+    {
+      "path": "tools/src/execution-graph/normalizer.ts",
+      "lines": 56,
+      "role": "deterministic graph normalization"
+    },
+    {
+      "path": "tools/src/execution-graph/overlay-resolver.ts",
+      "lines": 44,
+      "role": "provider slot to realization overlay resolution"
+    },
+    {
+      "path": "tools/src/execution-graph/plan-v3.ts",
+      "lines": 56,
+      "role": "plan v3 envelope rendering"
+    },
+    {
+      "path": "tools/src/execution-graph/projections.ts",
+      "lines": 69,
+      "role": "diagram and data projections from graph authority"
+    },
+    {
+      "path": "tools/src/execution-graph/scheduler.ts",
+      "lines": 278,
+      "role": "generic graph token scheduler and cell protocol embodiment"
+    },
+    {
+      "path": "tools/src/execution-graph/topology-verifier.ts",
+      "lines": 69,
+      "role": "planned versus observed topology closure"
+    },
+    {
+      "path": "tools/src/execution-graph/transformation-compiler.ts",
+      "lines": 234,
+      "role": "semantic transformation AST to cells and junctions"
+    },
+    {
+      "path": "tools/src/execution-graph/validator.ts",
+      "lines": 136,
+      "role": "graph admission invariants"
+    }
+  ],
+  "surfaceListIsClosed": true,
+  "notBootstrapSurface": [
+    {
+      "path": "tools/scripts/project-execution-graph-harness-pilots.mjs",
+      "disposition": "DELETED",
+      "reason": "Hand-authored capability topology in JavaScript. Fabricated sourcePointers naming authority files the script itself wrote. Pilot graphs compile from admitted harness authority instead."
+    },
+    {
+      "path": "tools/scripts/generate-execution-graph-conformance-fixture.mjs",
+      "disposition": "DELETED",
+      "reason": "Hand-authored conformance topology. Corpus fixtures are authored conformance vectors compiled through the bootstrap compiler."
+    }
+  ],
+  "failureDisposition": "BOOTSTRAP_COMPILER_ADMISSION_REJECTED"
+}

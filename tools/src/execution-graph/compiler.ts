@@ -11,6 +11,8 @@ export interface GraphCompilationSources {
   readonly executionAuthorities: readonly JsonObject[];
   readonly interfaceAuthority: JsonObject;
   readonly semanticTransformations?: readonly JsonObject[];
+  readonly edgeGroups?: readonly JsonObject[];
+  readonly recurrenceAuthorities?: readonly JsonObject[];
   readonly sourceRefs?: readonly string[];
   readonly authorityDigest?: string;
 }
@@ -54,6 +56,9 @@ export class SemanticExecutionGraphCompiler {
     const recurrenceAuthorities: SemanticExecutionGraph["recurrenceAuthorities"][number][] = [];
     const requiredProviderSlots: SemanticExecutionGraph["requiredProviderSlots"][number][] = [];
     const sourceMap: Record<string, readonly string[]> = {};
+    // `invoke-scenario` operations are resolved after every scenario cell exists,
+    // because a parent may invoke a scenario declared later in the source order.
+    const pendingInvocations: { readonly operationCellId: string; readonly targetScenarioId: string; readonly pointer: string }[] = [];
     const scenarioById = new Map(sources.scenarios.map((scenario) => [text(scenario.scenarioId, "SCENARIO_ID"), scenario]));
     const authorityByScenario = new Map(sources.executionAuthorities.map((authority) => [text(authority.owningScenarioId, "OWNING_SCENARIO_ID"), authority]));
     const bindings = array(sources.interfaceAuthority.portBindings, "PORT_BINDINGS").map((value) => object(value, "PORT_BINDING"));
@@ -132,12 +137,32 @@ export class SemanticExecutionGraphCompiler {
         sourceMap[operationCellId] = Object.freeze([operationPointer]);
         requiredProviderSlots.push(Object.freeze({ slotId: providerSlotId, cellId: operationCellId, mechanicId, profileConstraints: Object.freeze(["profile-bound"]) }));
 
+        if (kind === "invoke-scenario") {
+          pendingInvocations.push(Object.freeze({
+            operationCellId,
+            targetScenarioId: text(operation.scenarioId, "INVOKED_SCENARIO_ID"),
+            pointer: operationPointer
+          }));
+        }
+
         const config = binding ? object(binding.configuration, "PORT_CONFIGURATION") : undefined;
-        const transformationId = config ? optionalText(config.transformationId) : undefined;
-        const transformation = transformationId ? transformationById.get(transformationId) : undefined;
+        const declaredTransformationId = config ? optionalText(config.transformationId) : undefined;
+        const declared = declaredTransformationId ? transformationById.get(declaredTransformationId) : undefined;
+        // The workspace repository materializes a port binding by inlining the
+        // resolved transformation expression, which drops `transformationId`.
+        // Both shapes must compile, or a capability whose whole policy lives in
+        // its transformation AST would project as one opaque operation cell.
+        const inlineExpression = config && !declared && config.expression !== undefined
+          ? object(config.expression, "TRANSFORMATION_EXPRESSION") : undefined;
+        const transformationId = declaredTransformationId ?? (inlineExpression && portId ? portId : undefined);
+        const transformation = declared ?? (inlineExpression ? Object.freeze({ id: transformationId!, expression: inlineExpression }) : undefined);
         if (transformation) {
           const root = object(transformation.expression, "TRANSFORMATION_EXPRESSION");
-          const fragment = this.#transformationCompiler.compile(transformationId!, root, operationCellId, sha256(transformation));
+          // Scope cell identity to this operation: the same transformation
+          // authority is invoked from many operations, and each invocation is a
+          // distinct execution site rather than the same cell appearing twice.
+          const fragment = this.#transformationCompiler.compile(
+            transformationId!, root, operationCellId, sha256(transformation), 10_000, operationId);
           cells.push(...fragment.cells); edges.push(...fragment.edges); edgeGroups.push(...fragment.edgeGroups);
           recurrenceAuthorities.push(...fragment.recurrenceAuthorities); requiredProviderSlots.push(...fragment.requiredProviderSlots);
           const returnEdges = fragment.exitCellIds.map((exitCellId, index) => Object.freeze({
@@ -183,6 +208,37 @@ export class SemanticExecutionGraphCompiler {
       }));
     }
 
+    // Declared decomposition for nested scenario invocation. The parent operation
+    // cell opens into the invoked scenario's cell and binds its outcome back, so
+    // nested execution is addressable topology rather than an untyped call.
+    for (const invocation of pendingInvocations) {
+      const parentCell = cells.find((cell) => cell.cellId === invocation.operationCellId);
+      const targetCell = cells.find((cell) => cell.cellId === `cell:scenario:${invocation.targetScenarioId}`);
+      if (!parentCell || !targetCell) {
+        throw new Error(`GRAPH_COMPILER_MISSING_INVOKED_SCENARIO: '${invocation.targetScenarioId}'.`);
+      }
+      edges.push(this.edge(
+        `edge:invoke:${invocation.operationCellId}:${invocation.targetScenarioId}`,
+        "sequence", parentCell, targetCell, authorityDigest, invocation.pointer));
+      edges.push(Object.freeze({
+        edgeId: `edge:invoke-return:${invocation.operationCellId}:${invocation.targetScenarioId}`,
+        kind: "return" as const,
+        from: Object.freeze({ cellId: targetCell.cellId, portId: targetCell.outcome.portId }),
+        to: Object.freeze({ cellId: parentCell.cellId, portId: parentCell.outcome.portId }),
+        edgeContractId: parentCell.outcome.contractId,
+        authorityDigest: sha256({ parent: parentCell.cellId, target: targetCell.cellId }),
+        sourcePointers: Object.freeze([invocation.pointer]),
+        ...(targetCell.outcome.contractId !== parentCell.outcome.contractId
+          ? { bindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}` } : {})
+      }));
+      decompositions.push(Object.freeze({
+        parentCellId: parentCell.cellId,
+        entryCellIds: Object.freeze([targetCell.cellId]),
+        exitCellIds: Object.freeze([targetCell.cellId]),
+        returnBindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}`
+      }));
+    }
+
     for (const [index, transition] of sources.transitions.entries()) {
       const from = object(transition.from, "TRANSITION_FROM");
       const to = object(transition.to, "TRANSITION_TO");
@@ -204,6 +260,16 @@ export class SemanticExecutionGraphCompiler {
         ...(groupId ? { groupId } : {}),
         ...(optionalText(transition.recurrenceAuthorityId) ? { recurrenceAuthorityId: optionalText(transition.recurrenceAuthorityId)! } : {})
       }));
+    }
+
+    // Scenario-altitude selection groups and bounded recurrence come from the
+    // semantic graph authority. Transformation fragments contribute their own,
+    // so both sources merge before admission.
+    for (const declared of sources.edgeGroups ?? []) {
+      edgeGroups.push(Object.freeze({ ...declared } as unknown as EdgeGroup));
+    }
+    for (const declared of sources.recurrenceAuthorities ?? []) {
+      recurrenceAuthorities.push(Object.freeze({ ...declared } as unknown as SemanticExecutionGraph["recurrenceAuthorities"][number]));
     }
 
     const graph = normalizeGraph(Object.freeze({

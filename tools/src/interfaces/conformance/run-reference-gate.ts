@@ -4,6 +4,9 @@ import { pathToFileURL } from "node:url";
 
 const suites = [
   "test:tools",
+  // Named explicitly so a dropped or renamed graph suite fails the gate loudly
+  // rather than disappearing into the top-level tooling discovery glob.
+  "test:execution-graph",
   "test:projection",
   "test:execution-projection",
   "test:execution-closure",

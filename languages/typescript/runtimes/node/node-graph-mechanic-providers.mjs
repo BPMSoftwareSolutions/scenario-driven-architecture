@@ -31,11 +31,13 @@ export const deterministicSemanticValueProvider = async (input, context) => {
   if (op === "array") return { outcomeValue: Array.isArray(input) ? input : Object.values(input ?? {}), outcomeVariant: "VALUE" };
   if (op === "object") return { outcomeValue: input ?? {}, outcomeVariant: "VALUE" };
   if (op === "merge") return { outcomeValue: Object.assign({}, ...(Array.isArray(input) ? input : Object.values(input ?? {}))), outcomeVariant: "VALUE" };
-  if (["map", "flat-map", "filter", "find", "some", "every"].includes(op)) {
-    const state = input && typeof input === "object" && !Array.isArray(input) ? input : { items: Array.isArray(input) ? input : [], index: 0, values: [] };
-    const done = Number(state.index ?? 0) >= (state.items?.length ?? 0);
-    return { outcomeValue: state, outcomeVariant: done ? "STOP" : "CONTINUE" };
-  }
+  // Collection control is topology, not a provider case. The transformation
+  // compiler expands map/flat-map/filter/find/some/every into a bounded
+  // recurrence fragment (per-item cell plus ordered join), so reaching this
+  // provider with one of those operators means the graph was not compiled.
+  // Rejecting is the honest answer: the previous stub returned the untouched
+  // input with a CONTINUE/STOP variant, applying no body and accumulating
+  // nothing, so a capability using it produced a silently wrong result.
   throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${op}'.`);
 };
 

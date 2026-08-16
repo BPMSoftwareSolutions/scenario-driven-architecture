@@ -10,6 +10,10 @@ interface DeclaredTransition {
   readonly to: { readonly scenarioId: string; readonly inputId: string };
   readonly semanticProgress: string;
   readonly bindingAuthorityId?: string;
+  readonly topologyKind?: string;
+  readonly selectsVariant?: string;
+  readonly edgeGroupId?: string;
+  readonly recurrenceAuthorityId?: string;
 }
 
 function declarations(authority: JsonRecord): readonly DeclaredTransition[] {
@@ -45,7 +49,14 @@ export class SemanticTransitionGraphBuilder {
           contractId: toScenario.input.contract.contractId
         },
         semanticProgress: declared.semanticProgress,
-        ...(declared.bindingAuthorityId ? { bindingAuthorityId: declared.bindingAuthorityId } : {})
+        ...(declared.bindingAuthorityId ? { bindingAuthorityId: declared.bindingAuthorityId } : {}),
+        // Preserve declared v2 topology. Dropping these here is what forced
+        // scenario-level selection and recurrence to stay ordered operation
+        // lists: the compiler never saw a route it could admit as an edge.
+        ...(declared.topologyKind ? { topologyKind: declared.topologyKind } : {}),
+        ...(declared.selectsVariant ? { selectsVariant: declared.selectsVariant } : {}),
+        ...(declared.edgeGroupId ? { edgeGroupId: declared.edgeGroupId } : {}),
+        ...(declared.recurrenceAuthorityId ? { recurrenceAuthorityId: declared.recurrenceAuthorityId } : {})
       };
     }));
   }

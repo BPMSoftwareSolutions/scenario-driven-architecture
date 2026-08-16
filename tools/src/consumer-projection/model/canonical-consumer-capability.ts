@@ -29,6 +29,12 @@ export interface ProjectedConsumerTransition extends JsonRecord {
   readonly to: { readonly scenarioId: string; readonly inputId: string; readonly contractId: string };
   readonly semanticProgress: string;
   readonly bindingAuthorityId?: string;
+  // scenario-transition.v2: executable topology kind, kept separate from the
+  // semantic-progress claim. Absent on v1 transitions, which compile as `sequence`.
+  readonly topologyKind?: string;
+  readonly selectsVariant?: string;
+  readonly edgeGroupId?: string;
+  readonly recurrenceAuthorityId?: string;
 }
 
 export interface CanonicalConsumerCapability extends JsonRecord {
@@ -37,6 +43,11 @@ export interface CanonicalConsumerCapability extends JsonRecord {
   readonly scenarios: readonly ProjectedConsumerScenario[];
   readonly transitions: readonly ProjectedConsumerTransition[];
   readonly rootScenarioId?: string;
+  // Scenario-altitude topology authority. Selection groups and bounded
+  // recurrence must be declared to be admitted; a route with no group and a
+  // cycle with no bound are both rejected by graph admission.
+  readonly edgeGroups?: readonly JsonRecord[];
+  readonly recurrenceAuthorities?: readonly JsonRecord[];
   readonly experience?: {
     readonly experienceId: string;
     readonly actor: string;

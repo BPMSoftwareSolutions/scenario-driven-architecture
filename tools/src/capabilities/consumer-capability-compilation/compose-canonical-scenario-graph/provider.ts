@@ -15,7 +15,8 @@ export class ComposeCanonicalScenarioGraphProvider implements ResponsibilityProv
     const scenarios = new GherkinScenarioGraphBuilder(this.parser).build(facts.feature.value);
     const scenariosById = Object.fromEntries(scenarios.map((scenario) => [scenario.scenarioId, scenario])) as Readonly<Record<string, ProjectedConsumerScenario>>;
     const transitions = new SemanticTransitionGraphBuilder().build(facts.semanticGraph.value, scenariosById);
-    const capability = new ConsumerCapabilityComposer().compose(facts.capabilityAuthority.value, scenarios, transitions);
+    const capability = new ConsumerCapabilityComposer().compose(
+      facts.capabilityAuthority.value, scenarios, transitions, facts.semanticGraph.value);
     return Object.freeze({
       evidenceType: "canonical-consumer-scenario-graph-evidence.v1",
       capability,

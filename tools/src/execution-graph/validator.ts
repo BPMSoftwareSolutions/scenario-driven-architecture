@@ -69,6 +69,12 @@ export class SemanticExecutionGraphValidator {
       if (edge.kind === "return" && to.outcome.portId !== edge.to.portId) findings.push(finding("RETURN_PORT_MISMATCH", edge.edgeId, "Return edge must target the parent outcome port."));
       if (from.outcome.contractId !== to.input.contractId && edge.kind !== "return" && !edge.bindingAuthorityId) findings.push(finding("EDGE_CONTRACT_MISMATCH", edge.edgeId, "Different endpoint contracts require binding authority."));
       if (edge.groupId && !groupById.has(edge.groupId)) findings.push(finding("MISSING_EDGE_GROUP", edge.edgeId, `Group '${edge.groupId}' does not exist.`));
+      // A route may only select an outcome the source cell actually declares,
+      // otherwise a branch names a result that can never be produced.
+      if (edge.selectsVariant && !(from.outcome.variants ?? []).includes(edge.selectsVariant)) {
+        findings.push(finding("UNDECLARED_BRANCH_VARIANT", edge.edgeId,
+          `Edge selects '${edge.selectsVariant}', which '${from.cellId}' does not declare.`));
+      }
       if (edge.kind === "recurrence" && (!edge.recurrenceAuthorityId || !recurrenceById.has(edge.recurrenceAuthorityId))) findings.push(finding("UNDECLARED_RECURRENCE", edge.edgeId, "Recurrence edge has no admitted bounded authority."));
     }
 

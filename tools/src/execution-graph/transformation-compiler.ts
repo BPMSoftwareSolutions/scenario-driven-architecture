@@ -81,8 +81,13 @@ function merge(target: MutableFragment, source: MutableFragment): void {
 }
 
 export class SemanticTransformationGraphCompiler {
-  compile(transformationId: string, root: JsonObject, parentCellId: string, authorityDigest = sha256(root), maximumCollectionIterations = 10_000): TransformationGraphFragment {
-    const compiled = this.compileNode(transformationId, root, parentCellId, "expression", authorityDigest, maximumCollectionIterations);
+  // `scopeId` separates cell identity from transformation identity. One
+  // transformation authority may be invoked from many operations; each
+  // invocation is its own execution site and needs distinct, content-stable cell
+  // identity, while provenance still resolves to the shared authority.
+  compile(transformationId: string, root: JsonObject, parentCellId: string, authorityDigest = sha256(root), maximumCollectionIterations = 10_000,
+      scopeId: string = transformationId): TransformationGraphFragment {
+    const compiled = this.compileNode(transformationId, root, parentCellId, "expression", authorityDigest, maximumCollectionIterations, scopeId);
     return Object.freeze({
       entryCellIds: Object.freeze(compiled.entryCellIds),
       exitCellIds: Object.freeze(compiled.exitCellIds),
@@ -95,18 +100,18 @@ export class SemanticTransformationGraphCompiler {
   }
 
   private compileNode(transformationId: string, node: JsonObject, parentCellId: string, pointer: string,
-      authorityDigest: string, maximumCollectionIterations: number): MutableFragment {
+      authorityDigest: string, maximumCollectionIterations: number, scopeId: string): MutableFragment {
     const op = String(node.op);
     const safePointer = pointer.replace(/[^a-zA-Z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "");
-    const cellId = `cell:mechanic:${transformationId}:${safePointer}`;
-    if (op === "if") return this.compileIf(transformationId, node, parentCellId, pointer, cellId, authorityDigest, maximumCollectionIterations);
+    const cellId = `cell:mechanic:${scopeId}:${safePointer}`;
+    if (op === "if") return this.compileIf(transformationId, node, parentCellId, pointer, cellId, authorityDigest, maximumCollectionIterations, scopeId);
 
     const result: MutableFragment = { entryCellIds: [], exitCellIds: [cellId], cells: [], edges: [], edgeGroups: [], recurrenceAuthorities: [], requiredProviderSlots: [] };
     const children = childExpressions(node).map(([key, child]) => this.compileNode(
-      transformationId, child, parentCellId, `${pointer}/${key}`, authorityDigest, maximumCollectionIterations));
+      transformationId, child, parentCellId, `${pointer}/${key}`, authorityDigest, maximumCollectionIterations, scopeId));
     for (const child of children) merge(result, child);
 
-    const providerSlotId = `slot:mechanic:${transformationId}:${safePointer}`;
+    const providerSlotId = `slot:mechanic:${scopeId}:${safePointer}`;
     const variants = COLLECTION_OPERATORS.has(op) ? ["CONTINUE", "STOP"] : ["VALUE"];
     result.cells.push(Object.freeze({
       cellId,
@@ -145,7 +150,7 @@ export class SemanticTransformationGraphCompiler {
     }
 
     if (COLLECTION_OPERATORS.has(op)) {
-      const recurrenceAuthorityId = `recurrence:${transformationId}:${safePointer}`;
+      const recurrenceAuthorityId = `recurrence:${scopeId}:${safePointer}`;
       const groupId = `group:${recurrenceAuthorityId}`;
       const recur = this.edge(`${cellId}:recur`, "recurrence", cellId, cellId, authorityDigest, pointer, {
         selectsVariant: "CONTINUE", groupId, recurrenceAuthorityId
@@ -158,21 +163,21 @@ export class SemanticTransformationGraphCompiler {
         stopVariant: "STOP",
         maximumIterations: maximumCollectionIterations,
         cancellationPolicy: "route-cancelled",
-        authorityDigest: sha256({ transformationId, pointer, maximumCollectionIterations })
+        authorityDigest: sha256({ transformationId, scopeId, pointer, maximumCollectionIterations })
       }));
     }
     return result;
   }
 
   private compileIf(transformationId: string, node: JsonObject, parentCellId: string, pointer: string, cellId: string,
-      authorityDigest: string, maximumCollectionIterations: number): MutableFragment {
+      authorityDigest: string, maximumCollectionIterations: number, scopeId: string): MutableFragment {
     const when = expression(node.when);
     const thenValue = expression(node.then);
     const elseValue = expression(node.else);
     if (!when || !thenValue || !elseValue) throw new Error(`TRANSFORMATION_IF_INCOMPLETE: '${pointer}'.`);
-    const predicate = this.compileNode(transformationId, when, parentCellId, `${pointer}/when`, authorityDigest, maximumCollectionIterations);
-    const selected = this.compileNode(transformationId, thenValue, parentCellId, `${pointer}/then`, authorityDigest, maximumCollectionIterations);
-    const alternate = this.compileNode(transformationId, elseValue, parentCellId, `${pointer}/else`, authorityDigest, maximumCollectionIterations);
+    const predicate = this.compileNode(transformationId, when, parentCellId, `${pointer}/when`, authorityDigest, maximumCollectionIterations, scopeId);
+    const selected = this.compileNode(transformationId, thenValue, parentCellId, `${pointer}/then`, authorityDigest, maximumCollectionIterations, scopeId);
+    const alternate = this.compileNode(transformationId, elseValue, parentCellId, `${pointer}/else`, authorityDigest, maximumCollectionIterations, scopeId);
     const result: MutableFragment = { entryCellIds: [...predicate.entryCellIds], exitCellIds: [cellId], cells: [], edges: [], edgeGroups: [], recurrenceAuthorities: [], requiredProviderSlots: [] };
     merge(result, predicate); merge(result, selected); merge(result, alternate);
     const routerId = `${cellId}:selection`;
@@ -187,7 +192,7 @@ export class SemanticTransformationGraphCompiler {
       sourcePointers: Object.freeze([`semantic-transformation.authority.json#/${pointer}/when`]),
       sourceAuthorityDigests: Object.freeze([authorityDigest])
     }));
-    const resultSlotId = `slot:mechanic:${transformationId}:${pointer.replace(/[^a-zA-Z0-9._-]+/g, ".")}:result`;
+    const resultSlotId = `slot:mechanic:${scopeId}:${pointer.replace(/[^a-zA-Z0-9._-]+/g, ".")}:result`;
     result.cells.push(Object.freeze({
       cellId,
       semanticAddress: `${transformationId}#/${pointer}`,

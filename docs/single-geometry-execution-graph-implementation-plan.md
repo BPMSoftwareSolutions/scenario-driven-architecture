@@ -5,6 +5,48 @@
 - **Scope:** `scenario-driven-architecture` and the adjacent `agentic-harness` repository
 - **Decision requested:** Ratify one canonical execution topology in which every semantically meaningful transition is an addressable `Input -> Execution -> Outcome` cell, from authored scenario through mechanic and provider realization.
 
+## Implementation status (2026-08-16)
+
+Verified by `npm run test:all` plus the five focused commands below. "Compiled" means
+produced by `SemanticExecutionGraphCompiler` from admitted authority — never hand-written.
+
+| Workstream | State | Evidence and remaining work |
+| --- | --- | --- |
+| **A — Contract and kernel law** | Complete | Eight graph schemas, `cell-execution-protocol.v1`, and the v2 contracts (`scenario-transition`, `consumer-execution-authorities`, `provider-profile`, `responsibility-provider-binding`, `orchestration-event`, `scenario-execution-observation`) are closed and admitted. `npm run test:execution-graph-schema`. |
+| **B — Canonical graph compiler** | Complete, as admitted bootstrap | Thirteen modules under `tools/src/execution-graph/`. Now reaching production: plan v3 is emitted as a sidecar for every projected capability and target. Compiles inlined transformation expressions and declares `invoke-scenario` decomposition. Admitted under ADR-0014 with a mandatory projected replacement. |
+| **C — Node reference scheduler** | Complete | Token scheduler, cell protocol, selection/broadcast/join/recurrence/return/failure/cancellation handlers, provider firewall, cell and edge testimony. `npm run test:execution-graph-node`. |
+| **D — Mechanic and provider decomposition** | Partial | Catalogs expanded; `node-native-mechanic-providers.mjs` deleted. Collection operators no longer have a provider case — they must compile to recurrence fragments, and reaching the provider now raises `UNDECLARED_EXECUTION_MECHANIC`. **Outstanding:** the resolver-boundary status of the two `node-graph-*` modules is an open item (resolver inventory §11.2), and provider profiles are not yet split per module. |
+| **E — Topology verification and cross-apply** | Partial | Verifier, observed-path digest, and canonical run comparison exist; eighteen in-suite cases cover linear, selection, broadcast, join, nested return, bounded recurrence, failure, cancellation, physical effect, undeclared-branch injection, and overlay mutation. Graph admission now also rejects `UNDECLARED_BRANCH_VARIANT` — a route selecting an outcome its source cell never declares. **Outstanding:** the corpus is not materialized as the ~18 standalone fixtures this plan lists; retry-then-success and provider-fallback have no case. |
+| **F — C# and Python projection** | Partial | Both schedulers exist and reproduce the shared canonical path digest from the same fixture bytes. **Outstanding:** their direct authority-graph interpretation loops are not retired. |
+| **G — Java and Go closure** | Complete | Java and Go schedulers pass against the shared fixture. C++ is explicitly `HELD` with a stated reason, and a gate test now fails if any admitted target's scheduler or test is missing, or if a held target omits its reason. |
+| **H — Harness migration** | Pilots 1–2 closed; pilot 3 partial | All three pilots compile from admitted harness authority through the projection pipeline. Pilot 1 (`determine-sidefx-capability-authoring-disposition`): 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2 (`project-model-provider-protocol`): 2,049 cells, 2,272 edges, 416 selection. Pilot 3 (`author-capability-scenario-conveyor`): 103 cells, 120 edges, **0 selection and 0 recurrence** — its `semantic-graph.authority.json` still declares only the eight happy-path `monotonic` transitions, so the retry, switch, hold, stop, and closure routes remain ordered `invoke-scenario` operations rather than topology. |
+
+### What pilot 3 still needs
+
+Two things, in order:
+
+1. **Compiler:** capability-level `edgeGroups` and `recurrenceAuthorities` must flow from
+   `semantic-graph.authority.json` through the workspace repository and canonical graph
+   composition into `GraphCompilationSources`. Today only transformation fragments can
+   declare recurrence, so a scenario-level cycle cannot be admitted.
+2. **Harness authoring:** re-author the conveyor's transitions with `topologyKind`,
+   `selectsVariant`, `edgeGroupId`, and `recurrenceAuthorityId`, plus a bounded recurrence
+   authority. This is authored authority data, which ADR-0013 permits; no executable body
+   is hand-authored in the harness.
+
+Nothing has been written into `agentic-harness` yet — the pilots were compiled against a
+copy of each capability so the harness tree stays clean until the routes are authored.
+
+### Hand-authoring debt closed in this pass
+
+`tools/scripts/project-execution-graph-harness-pilots.mjs` and
+`tools/scripts/generate-execution-graph-conformance-fixture.mjs` are deleted. The first
+hand-wrote all three pilot graphs in JavaScript and stamped each cell with
+`sourcePointers` naming a `semantic-execution-graph.authority.json` that the script itself
+then wrote — circular provenance for topology that no authority declared. Pilot graphs now
+come from the compiler. The cross-target fixture remains as an authored conformance vector,
+which is an allowed artifact kind, and its digests are asserted by the Node suite.
+
 ## Executive decision
 
 SDA should introduce `sda-semantic-execution-graph.v1` as the only authority that may determine executable topology. It will replace the current split between:

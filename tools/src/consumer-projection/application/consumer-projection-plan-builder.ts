@@ -83,6 +83,13 @@ export class ConsumerProjectionPlanBuilder {
     if (targets.includes("node")) {
       executionPlans.node = new ConsumerExecutionEmbodimentCompiler().compile(queries.node!, "node", graph.capability);
     }
+    // Shadow evidence: the canonical graph and plan v3 are emitted as sidecars so
+    // existing v1/v2 receipts stay byte-identical until per-capability cutover.
+    const graphPlans: Partial<Record<ConsumerProjectionTarget, JsonRecord>> = {};
+    for (const target of targets) {
+      graphPlans[target] = new ConsumerExecutionEmbodimentCompiler()
+        .compileV3(queries[target]!, target, graph.capability) as unknown as JsonRecord;
+    }
     const sourcePointers = [
       facts.feature.sourceRef,
       facts.capabilityAuthority.sourceRef,
@@ -136,6 +143,15 @@ export class ConsumerProjectionPlanBuilder {
         files.push(file(
           `execution-plans/consumer-execution-plan.${target}.json`,
           targetExecutionPlanContent,
+          sourcePointers,
+          target
+        ));
+      }
+      const graphPlan = graphPlans[target];
+      if (graphPlan) {
+        files.push(file(
+          `execution-plans/consumer-execution-plan.${target}.v3.json`,
+          json(graphPlan),
           sourcePointers,
           target
         ));
