@@ -334,6 +334,7 @@ bind.tests = (baseUrl, bindingRef) => {
         testArtifactRoot,
         testArtifactRootMarker
       });
+      console.log(JSON.stringify(result, null, 2));
       assert.equal(result.disposition, fixture.expected.disposition);
       assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
       for (const expectation of fixture.expected.outcomeAssertions ?? []) {
