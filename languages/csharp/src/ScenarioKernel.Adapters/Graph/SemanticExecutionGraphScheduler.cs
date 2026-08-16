@@ -1,0 +1,265 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ScenarioKernel.Adapters.Graph;
+
+public sealed record GraphProviderOutcome(
+    JsonNode? OutcomeValue,
+    string? OutcomeVariant = null,
+    string Disposition = "completed");
+
+public delegate ValueTask<GraphProviderOutcome> GraphProvider(
+    JsonNode? input,
+    GraphExecutionContext context,
+    CancellationToken cancellationToken);
+
+public sealed record GraphExecutionContext(
+    string GraphId,
+    string CellId,
+    string CellExecutionId,
+    string RootExecutionId,
+    string? ProviderProfileId,
+    JsonObject? Configuration,
+    string? PrimitiveProfileId)
+{
+    public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
+        string requestedPrimitiveProfileId,
+        Func<CancellationToken, ValueTask<JsonNode?>> effect,
+        CancellationToken cancellationToken = default)
+    {
+        if (ProviderProfileId is null || !string.Equals(PrimitiveProfileId, requestedPrimitiveProfileId, StringComparison.Ordinal))
+            throw new InvalidOperationException($"UNDECLARED_PHYSICAL_EFFECT: '{requestedPrimitiveProfileId}'");
+        return await effect(cancellationToken);
+    }
+}
+
+/// <summary>Target-native scheduler over immutable plan-v3 graph data.</summary>
+public sealed class SemanticExecutionGraphScheduler
+{
+    private sealed record Token(string CellId, JsonNode? Input, string? ParentExecutionId, string? ReturnExecutionId = null);
+
+    private readonly JsonObject graph;
+    private readonly IReadOnlyDictionary<string, GraphProvider> providers;
+    private readonly Dictionary<string, JsonObject> cells = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<JsonObject>> outgoing = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonObject> bindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonObject> groups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonObject> recurrences = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonObject> decompositions = new(StringComparer.Ordinal);
+
+    public SemanticExecutionGraphScheduler(JsonObject plan, IReadOnlyDictionary<string, GraphProvider> providers)
+    {
+        if (plan["executionEmbodimentPlanType"]?.GetValue<string>() != "consumer-execution-embodiment-plan.v3")
+            throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
+        graph = plan["canonicalGraph"]?.AsObject() ?? throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
+        var overlay = plan["realizationOverlay"]?.AsObject() ?? throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_OVERLAY_V1");
+        if (graph["graphType"]?.GetValue<string>() != "sda-semantic-execution-graph.v1")
+            throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
+        var digest = Digest(graph);
+        if (plan["canonicalGraphDigest"]?.GetValue<string>() != digest || overlay["canonicalGraphDigest"]?.GetValue<string>() != digest)
+            throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
+        this.providers = providers;
+        foreach (var cell in graph["cells"]!.AsArray().Select(item => item!.AsObject())) cells.Add(Text(cell, "cellId"), cell);
+        foreach (var edge in graph["edges"]!.AsArray().Select(item => item!.AsObject()))
+        {
+            var from = Text(edge["from"]!.AsObject(), "cellId");
+            if (!outgoing.TryGetValue(from, out var values)) outgoing[from] = values = [];
+            values.Add(edge);
+        }
+        foreach (var values in outgoing.Values) values.Sort((left, right) => string.CompareOrdinal(Text(left, "edgeId"), Text(right, "edgeId")));
+        foreach (var binding in overlay["providerBindings"]!.AsArray().Select(item => item!.AsObject())) bindings.Add(Text(binding, "slotId"), binding);
+        foreach (var group in graph["edgeGroups"]!.AsArray().Select(item => item!.AsObject())) groups.Add(Text(group, "groupId"), group);
+        foreach (var recurrence in graph["recurrenceAuthorities"]!.AsArray().Select(item => item!.AsObject())) recurrences.Add(Text(recurrence, "recurrenceAuthorityId"), recurrence);
+        foreach (var decomposition in graph["decompositions"]!.AsArray().Select(item => item!.AsObject())) decompositions.Add(Text(decomposition, "parentCellId"), decomposition);
+    }
+
+    public async ValueTask<JsonObject> ExecuteAsync(
+        JsonNode? input,
+        string? suppliedRootExecutionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var rootExecutionId = string.IsNullOrWhiteSpace(suppliedRootExecutionId)
+            ? $"execution:{graph["graphId"]!.GetValue<string>()}" : suppliedRootExecutionId;
+        var queue = new Queue<Token>();
+        queue.Enqueue(new Token(graph["rootCellId"]!.GetValue<string>(), input?.DeepClone(), null));
+        var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
+        var recurrenceCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var joins = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        var cellTestimony = new JsonArray();
+        var edgeTestimony = new JsonArray();
+        var logicalOrder = 0;
+        GraphProviderOutcome? terminal = null;
+        while (queue.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var token = queue.Dequeue();
+            if (!cells.TryGetValue(token.CellId, out var cell)) throw new InvalidOperationException($"UNEXPECTED_CELL_EXECUTED: '{token.CellId}'");
+            var occurrence = occurrences[token.CellId] = occurrences.GetValueOrDefault(token.CellId) + 1;
+            var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
+            if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
+            {
+                foreach (var entry in decomposition["entryCellIds"]!.AsArray().Select(item => item!.GetValue<string>()).Order())
+                    queue.Enqueue(new Token(entry, token.Input?.DeepClone(), executionId));
+                continue;
+            }
+            GraphProviderOutcome outcome;
+            string? profile = null;
+            if (token.ReturnExecutionId is not null)
+                outcome = new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
+            else
+            {
+                (outcome, profile) = await ExecuteCellAsync(cell, token.Input, executionId, rootExecutionId!, cancellationToken);
+            }
+            var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts);
+            cellTestimony.Add(new JsonObject
+            {
+                ["cellId"] = token.CellId,
+                ["cellExecutionId"] = executionId,
+                ["occurrenceId"] = executionId,
+                ["outcomeVariant"] = outcome.OutcomeVariant,
+                ["disposition"] = outcome.Disposition,
+                ["providerProfileId"] = profile,
+                ["logicalOrder"] = logicalOrder++
+            });
+            if (selected.Count == 0)
+            {
+                terminal = outcome;
+                continue;
+            }
+            foreach (var edge in selected)
+            {
+                JsonNode? edgeInput = outcome.OutcomeValue?.DeepClone();
+                var admission = "admitted";
+                if (Text(edge, "kind") == "join")
+                {
+                    var target = Text(edge["to"]!.AsObject(), "cellId");
+                    var key = $"{Text(edge, "groupId")}:{target}:{token.ParentExecutionId ?? "root"}";
+                    if (!joins.TryGetValue(key, out var buffer)) joins[key] = buffer = new JsonObject();
+                    buffer[Text(edge, "joinSlotId")] = edgeInput;
+                    var group = groups[Text(edge, "groupId")];
+                    var ready = Text(group, "policy") == "first-admitted" ||
+                        (group["requiredSlotIds"]?.AsArray().All(item => buffer.ContainsKey(item!.GetValue<string>())) ?? true);
+                    if (ready)
+                    {
+                        edgeInput = buffer.DeepClone();
+                        joins.Remove(key);
+                    }
+                    else admission = "buffered";
+                }
+                edgeTestimony.Add(new JsonObject
+                {
+                    ["edgeId"] = Text(edge, "edgeId"),
+                    ["admissionDisposition"] = admission,
+                    ["logicalOrder"] = logicalOrder++
+                });
+                if (admission == "buffered") continue;
+                var destination = Text(edge["to"]!.AsObject(), "cellId");
+                var returnExecutionId = Text(edge, "kind") == "return"
+                    ? token.ParentExecutionId ?? $"{rootExecutionId}:{destination}:1" : null;
+                queue.Enqueue(new Token(destination, edgeInput, token.ParentExecutionId, returnExecutionId));
+            }
+        }
+        if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
+        var pathCells = new JsonArray(cellTestimony.Select(item =>
+        {
+            var source = item!.AsObject();
+            return (JsonNode)new JsonObject
+            {
+                ["cellId"] = source["cellId"]!.DeepClone(), ["occurrenceId"] = source["occurrenceId"]!.DeepClone(), ["iterationId"] = null,
+                ["outcomeVariant"] = source["outcomeVariant"]!.DeepClone(), ["disposition"] = source["disposition"]!.DeepClone()
+            };
+        }).ToArray());
+        var pathEdges = new JsonArray(edgeTestimony.Select(item =>
+        {
+            var source = item!.AsObject();
+            return (JsonNode)new JsonObject
+            {
+                ["edgeId"] = source["edgeId"]!.DeepClone(), ["iterationId"] = null,
+                ["admissionDisposition"] = source["admissionDisposition"]!.DeepClone()
+            };
+        }).ToArray());
+        return new JsonObject
+        {
+            ["disposition"] = terminal.Disposition,
+            ["outcome"] = terminal.OutcomeValue?.DeepClone(),
+            ["outcomeVariant"] = terminal.OutcomeVariant,
+            ["cellTestimony"] = cellTestimony,
+            ["edgeTestimony"] = edgeTestimony,
+            ["observedPathDigest"] = Digest(new JsonObject { ["cells"] = pathCells, ["edges"] = pathEdges })
+        };
+    }
+
+    private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteCellAsync(
+        JsonObject cell,
+        JsonNode? input,
+        string executionId,
+        string rootExecutionId,
+        CancellationToken cancellationToken)
+    {
+        var execution = cell["execution"]!.AsObject();
+        var slot = execution["providerSlotId"]?.GetValue<string>();
+        if (slot is null && Text(execution, "kind") == "junction")
+            return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
+        if (slot is null || !bindings.TryGetValue(slot, out var binding)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
+        var profile = Text(binding, "providerProfileId");
+        if (!providers.TryGetValue(profile, out var provider)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{profile}'");
+        var raw = await provider(input?.DeepClone(), new GraphExecutionContext(
+            Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
+            execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>()), cancellationToken);
+        return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
+    }
+
+    private List<JsonObject> SelectEdges(string cellId, string variant, string disposition, Dictionary<string, int> recurrenceCounts)
+    {
+        var routes = outgoing.GetValueOrDefault(cellId, []).Where(edge =>
+        {
+            var kind = Text(edge, "kind");
+            if (disposition is "failed" or "rejected") return kind == "failure" || kind == "selection" && Text(edge, "selectsVariant") == variant;
+            if (disposition == "cancelled") return kind == "cancellation";
+            return kind is not "failure" and not "cancellation";
+        }).ToList();
+        var selections = routes.Where(edge => Text(edge, "kind") == "selection").ToList();
+        if (selections.Count > 0)
+        {
+            var matched = selections.Where(edge => Text(edge, "selectsVariant") == variant).ToList();
+            routes = matched.Count > 0 ? matched : routes.Where(edge => Text(edge, "kind") != "selection").ToList();
+        }
+        routes = routes.Where(edge => Text(edge, "kind") != "recurrence" || Text(edge, "selectsVariant") == variant).ToList();
+        foreach (var edge in routes.Where(edge => Text(edge, "kind") == "recurrence"))
+        {
+            var authorityId = Text(edge, "recurrenceAuthorityId");
+            var count = recurrenceCounts[authorityId] = recurrenceCounts.GetValueOrDefault(authorityId) + 1;
+            if (count > recurrences[authorityId]["maximumIterations"]!.GetValue<int>()) throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{authorityId}'");
+        }
+        return routes.OrderBy(edge => Text(edge, "edgeId"), StringComparer.Ordinal).ToList();
+    }
+
+    private static string Variant(JsonNode? value, JsonObject cell)
+    {
+        if (value is JsonValue primitive && primitive.TryGetValue<bool>(out var flag)) return flag ? "TRUE" : "FALSE";
+        if (value is JsonObject source)
+            foreach (var key in new[] { "outcomeVariant", "variant", "route", "disposition", "status", "kind" })
+                if (source[key] is JsonValue routedValue && routedValue.TryGetValue<string>(out var text)) return text;
+        var variants = cell["outcome"]?["variants"]?.AsArray();
+        return variants?.Count == 1 ? variants[0]!.GetValue<string>() : "SUCCESS";
+    }
+
+    private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
+
+    private static string Digest(JsonNode value)
+    {
+        var canonical = Canonical(value);
+        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToJsonString(new JsonSerializerOptions { WriteIndented = false })))).ToLowerInvariant()}";
+    }
+
+    private static JsonNode Canonical(JsonNode? value)
+    {
+        if (value is JsonArray array) return new JsonArray(array.Select(item => item is null ? null : Canonical(item)).ToArray());
+        if (value is not JsonObject source) return value?.DeepClone() ?? JsonValue.Create((string?)null)!;
+        var result = new JsonObject();
+        foreach (var item in source.OrderBy(item => item.Key, StringComparer.Ordinal)) result[item.Key] = item.Value is null ? null : Canonical(item.Value);
+        return result;
+    }
+}

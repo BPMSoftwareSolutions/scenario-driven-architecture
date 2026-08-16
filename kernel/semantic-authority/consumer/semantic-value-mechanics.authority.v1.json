@@ -2,178 +2,486 @@
   "authorityType": "semantic-value-mechanics-authority.v1",
   "authorityId": "semantic-value-mechanics.v1",
   "authorityVersion": "1.0.0",
-  "lifecycle": "PROPOSED",
+  "lifecycle": "ADMITTED",
   "family": "Pure semantic mechanics: operations over admitted values with no external effects. Every operation is deterministic and target-neutral; each language projector lowers it to the native equivalent.",
   "mechanics": [
     {
       "mechanicId": "path",
       "meaning": "Read a value at a dotted path within a supplied carrier.",
       "input": "carrier and dotted path",
-      "output": "value or absent"
+      "output": "value or absent",
+      "inputContractId": "mechanic:path:input.v1",
+      "outcomeContractId": "mechanic:path:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/path.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "bind-path",
       "meaning": "Write a value at a dotted path within a cloned carrier, rejecting prototype-pollution segments.",
       "input": "carrier, dotted path, value",
-      "output": "cloned carrier with bound value"
+      "output": "cloned carrier with bound value",
+      "inputContractId": "mechanic:bind-path:input.v1",
+      "outcomeContractId": "mechanic:bind-path:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/bind-path.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "literal",
       "meaning": "Return the declared literal value.",
       "input": "declared literal",
-      "output": "value"
+      "output": "value",
+      "inputContractId": "mechanic:literal:input.v1",
+      "outcomeContractId": "mechanic:literal:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/literal.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "object",
       "meaning": "Construct an object from evaluated fields.",
       "input": "field expressions",
-      "output": "object"
+      "output": "object",
+      "inputContractId": "mechanic:object:input.v1",
+      "outcomeContractId": "mechanic:object:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/object.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "array",
       "meaning": "Construct an array from evaluated items.",
       "input": "item expressions",
-      "output": "array"
+      "output": "array",
+      "inputContractId": "mechanic:array:input.v1",
+      "outcomeContractId": "mechanic:array:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/array.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "merge",
       "meaning": "Merge evaluated objects left-to-right.",
       "input": "object expressions",
-      "output": "merged object"
+      "output": "merged object",
+      "inputContractId": "mechanic:merge:input.v1",
+      "outcomeContractId": "mechanic:merge:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/merge.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "map",
       "meaning": "Transform each item of an evaluated array with item-scoped evaluation.",
       "input": "array and per-item expression",
-      "output": "transformed array"
+      "output": "transformed array",
+      "inputContractId": "mechanic:map:input.v1",
+      "outcomeContractId": "mechanic:map:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/map.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "flat-map",
       "meaning": "Map each item and flatten one level.",
       "input": "array and per-item expression",
-      "output": "flattened array"
+      "output": "flattened array",
+      "inputContractId": "mechanic:flat-map:input.v1",
+      "outcomeContractId": "mechanic:flat-map:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/flat-map.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "filter",
       "meaning": "Keep items whose predicate evaluates truthy.",
       "input": "array and predicate",
-      "output": "filtered array"
+      "output": "filtered array",
+      "inputContractId": "mechanic:filter:input.v1",
+      "outcomeContractId": "mechanic:filter:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/filter.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "find",
       "meaning": "Return the first item whose predicate evaluates truthy.",
       "input": "array and predicate",
-      "output": "item or absent"
+      "output": "item or absent",
+      "inputContractId": "mechanic:find:input.v1",
+      "outcomeContractId": "mechanic:find:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/find.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "some",
       "meaning": "True when any item satisfies the predicate.",
       "input": "array and predicate",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:some:input.v1",
+      "outcomeContractId": "mechanic:some:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/some.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "every",
       "meaning": "True when every item satisfies the predicate.",
       "input": "array and predicate",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:every:input.v1",
+      "outcomeContractId": "mechanic:every:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/every.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "includes",
       "meaning": "True when the evaluated array contains the evaluated value.",
       "input": "array and value",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:includes:input.v1",
+      "outcomeContractId": "mechanic:includes:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/includes.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "intersects",
       "meaning": "True when two evaluated arrays share at least one element.",
       "input": "two arrays",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:intersects:input.v1",
+      "outcomeContractId": "mechanic:intersects:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/intersects.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "equals",
       "meaning": "Strict equality of evaluated operands.",
       "input": "two values",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:equals:input.v1",
+      "outcomeContractId": "mechanic:equals:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/equals.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "length",
       "meaning": "Length of the evaluated array or string.",
       "input": "array or string",
-      "output": "integer"
+      "output": "integer",
+      "inputContractId": "mechanic:length:input.v1",
+      "outcomeContractId": "mechanic:length:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/length.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "greater-than",
       "meaning": "Numeric ordering of evaluated operands.",
       "input": "two values",
-      "output": "boolean"
+      "output": "boolean",
+      "inputContractId": "mechanic:greater-than:input.v1",
+      "outcomeContractId": "mechanic:greater-than:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/greater-than.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "if",
       "meaning": "Evaluate the predicate and return the then or else branch.",
       "input": "predicate and two branch expressions",
-      "output": "branch value"
+      "output": "branch value",
+      "inputContractId": "mechanic:if:input.v1",
+      "outcomeContractId": "mechanic:if:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/if.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "let",
       "meaning": "Sequential named bindings followed by a body evaluated in the extended scope.",
       "input": "binding expressions and body",
-      "output": "body value"
+      "output": "body value",
+      "inputContractId": "mechanic:let:input.v1",
+      "outcomeContractId": "mechanic:let:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/let.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "unique",
       "meaning": "Deduplicate an evaluated array preserving first occurrence.",
       "input": "array",
-      "output": "deduplicated array"
+      "output": "deduplicated array",
+      "inputContractId": "mechanic:unique:input.v1",
+      "outcomeContractId": "mechanic:unique:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/unique.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "join",
       "meaning": "Concatenate evaluated items with a separator.",
       "input": "array and separator",
-      "output": "string"
+      "output": "string",
+      "inputContractId": "mechanic:join:input.v1",
+      "outcomeContractId": "mechanic:join:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/join.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "format",
       "meaning": "Substitute evaluated values into a declared template.",
       "input": "template and value expressions",
-      "output": "string"
+      "output": "string",
+      "inputContractId": "mechanic:format:input.v1",
+      "outcomeContractId": "mechanic:format:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/format.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "escape-html",
       "meaning": "HTML-escape a string for safe embedding.",
       "input": "string",
-      "output": "escaped string"
+      "output": "escaped string",
+      "inputContractId": "mechanic:escape-html:input.v1",
+      "outcomeContractId": "mechanic:escape-html:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/escape-html.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "base64-decode-utf8",
       "meaning": "Decode base64 text as UTF-8.",
       "input": "base64 text",
-      "output": "utf8 string"
+      "output": "utf8 string",
+      "inputContractId": "mechanic:base64-decode-utf8:input.v1",
+      "outcomeContractId": "mechanic:base64-decode-utf8:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/base64-decode-utf8.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "json-stringify",
       "meaning": "Serialize the evaluated value as JSON text.",
       "input": "value",
-      "output": "JSON text"
+      "output": "JSON text",
+      "inputContractId": "mechanic:json-stringify:input.v1",
+      "outcomeContractId": "mechanic:json-stringify:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/json-stringify.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "parse-json",
       "meaning": "Parse JSON text into a value.",
       "input": "JSON text",
-      "output": "value"
+      "output": "value",
+      "inputContractId": "mechanic:parse-json:input.v1",
+      "outcomeContractId": "mechanic:parse-json:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/parse-json.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "canonicalize",
       "meaning": "Recursive sorted-key canonical form of the evaluated value.",
       "input": "value",
-      "output": "canonical value"
+      "output": "canonical value",
+      "inputContractId": "mechanic:canonicalize:input.v1",
+      "outcomeContractId": "mechanic:canonicalize:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/canonicalize.v1"
+      ],
+      "nativeFloor": false
     },
     {
       "mechanicId": "sha256",
       "meaning": "SHA-256 hex digest over the string form of the evaluated value.",
       "input": "value",
-      "output": "hex digest"
+      "output": "hex digest",
+      "inputContractId": "mechanic:sha256:input.v1",
+      "outcomeContractId": "mechanic:sha256:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/sha256.v1"
+      ],
+      "nativeFloor": false
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:f3a19a53438d0adf2434b304f3ee5919661ff1e1363863011b2660b5091d0f20"
+  "authorityDigest": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4"
 }

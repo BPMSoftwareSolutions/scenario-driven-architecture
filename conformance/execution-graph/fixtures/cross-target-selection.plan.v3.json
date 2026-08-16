@@ -1,0 +1,302 @@
+{
+  "fixtureType": "sda-execution-graph-cross-target-fixture.v1",
+  "fixtureId": "cross-target-selection.v1",
+  "canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+  "plan": {
+    "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+    "target": "portable",
+    "capabilityId": "cross-target-selection",
+    "canonicalGraph": {
+      "graphType": "sda-semantic-execution-graph.v1",
+      "graphId": "graph:cross-target-selection",
+      "graphVersion": "1.0.0",
+      "rootCellId": "cell:choose",
+      "authority": {
+        "capabilityId": "cross-target-selection",
+        "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+        "sourceRefs": [
+          "cross-target-selection.plan.v3.json"
+        ]
+      },
+      "cells": [
+        {
+          "cellId": "cell:choose",
+          "semanticAddress": "cross-target-selection/cell:choose",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:choose:input",
+            "contractId": "cross-target-value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:choose",
+            "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:choose"
+          },
+          "outcome": {
+            "portId": "cell:choose:outcome",
+            "contractId": "cross-target-value.v1",
+            "variants": [
+              "LEFT",
+              "RIGHT"
+            ]
+          },
+          "sourcePointers": [
+            "cross-target-selection.plan.v3.json#/cell:choose"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b"
+          ]
+        },
+        {
+          "cellId": "cell:left",
+          "semanticAddress": "cross-target-selection/cell:left",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:left:input",
+            "contractId": "cross-target-value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:left",
+            "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:left"
+          },
+          "outcome": {
+            "portId": "cell:left:outcome",
+            "contractId": "cross-target-value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "cross-target-selection.plan.v3.json#/cell:left"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b"
+          ],
+          "terminal": true
+        },
+        {
+          "cellId": "cell:right",
+          "semanticAddress": "cross-target-selection/cell:right",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:right:input",
+            "contractId": "cross-target-value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:right",
+            "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:right"
+          },
+          "outcome": {
+            "portId": "cell:right:outcome",
+            "contractId": "cross-target-value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "cross-target-selection.plan.v3.json#/cell:right"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b"
+          ],
+          "terminal": true
+        }
+      ],
+      "edges": [
+        {
+          "edgeId": "edge:left",
+          "kind": "selection",
+          "from": {
+            "cellId": "cell:choose",
+            "portId": "cell:choose:outcome"
+          },
+          "to": {
+            "cellId": "cell:left",
+            "portId": "cell:left:input"
+          },
+          "selectsVariant": "LEFT",
+          "edgeContractId": "cross-target-value.v1",
+          "groupId": "group:choice",
+          "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+          "sourcePointers": [
+            "cross-target-selection.plan.v3.json#/edges/edge:left"
+          ]
+        },
+        {
+          "edgeId": "edge:right",
+          "kind": "selection",
+          "from": {
+            "cellId": "cell:choose",
+            "portId": "cell:choose:outcome"
+          },
+          "to": {
+            "cellId": "cell:right",
+            "portId": "cell:right:input"
+          },
+          "selectsVariant": "RIGHT",
+          "edgeContractId": "cross-target-value.v1",
+          "groupId": "group:choice",
+          "authorityDigest": "sha256:b3c4e42e6b62782edae009d31b509fcdb5f6d62215b2f56d3b6358953652588b",
+          "sourcePointers": [
+            "cross-target-selection.plan.v3.json#/edges/edge:right"
+          ]
+        }
+      ],
+      "decompositions": [],
+      "edgeGroups": [
+        {
+          "groupId": "group:choice",
+          "kind": "selection",
+          "edgeIds": [
+            "edge:left",
+            "edge:right"
+          ],
+          "policy": "exactly-one",
+          "exhaustive": true,
+          "exclusive": true
+        }
+      ],
+      "recurrenceAuthorities": [],
+      "requiredProviderSlots": [
+        {
+          "slotId": "slot:cell:choose",
+          "cellId": "cell:choose",
+          "mechanicId": "cell:choose",
+          "profileConstraints": [
+            "deterministic",
+            "target-neutral"
+          ]
+        },
+        {
+          "slotId": "slot:cell:left",
+          "cellId": "cell:left",
+          "mechanicId": "cell:left",
+          "profileConstraints": [
+            "deterministic",
+            "target-neutral"
+          ]
+        },
+        {
+          "slotId": "slot:cell:right",
+          "cellId": "cell:right",
+          "mechanicId": "cell:right",
+          "profileConstraints": [
+            "deterministic",
+            "target-neutral"
+          ]
+        }
+      ]
+    },
+    "canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+    "realizationOverlay": {
+      "overlayType": "execution-graph-realization-overlay.v1",
+      "overlayId": "overlay:graph:cross-target-selection:portable",
+      "graphId": "graph:cross-target-selection",
+      "canonicalGraphDigest": "sha256:c0851cb6324f493e2cb6241e07afd12a590dd738200228cfcfddfaefe2ec8c8a",
+      "targetId": "portable",
+      "providerBindings": [
+        {
+          "slotId": "slot:cell:choose",
+          "cellId": "cell:choose",
+          "mechanicId": "cell:choose",
+          "providerProfileId": "portable:cell:choose",
+          "providerProfileDigest": "sha256:f70e8cd2b47064ab08672c2db5517236ab126d6601cfb6114981a4b97d0d7465",
+          "implementationRef": "target-native-cross-target-fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:left",
+          "cellId": "cell:left",
+          "mechanicId": "cell:left",
+          "providerProfileId": "portable:cell:left",
+          "providerProfileDigest": "sha256:fac08a40ec9c96c40cad02fa904c8a4563f6c6ac1e5fce23356d9d9f803afb78",
+          "implementationRef": "target-native-cross-target-fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:right",
+          "cellId": "cell:right",
+          "mechanicId": "cell:right",
+          "providerProfileId": "portable:cell:right",
+          "providerProfileDigest": "sha256:eccd23cd884ac767593edc2860a21206e896a64f805dd5fabad3c3e9739e762b",
+          "implementationRef": "target-native-cross-target-fixture-provider"
+        }
+      ],
+      "physicalCells": [],
+      "physicalEdges": [],
+      "overlayDigest": "sha256:94a785b08e8964bfb98250f10a887703b5a5fdb014275768ac090aa5a40089e0"
+    },
+    "realizedGraphDigest": "sha256:07348ee3c87bc26e3870b8c226955e3cb4ae37d7d6adf3cfb7a1b4646aae045b",
+    "sourceMap": {
+      "cell:choose": [
+        "cross-target-selection.plan.v3.json#/cell:choose"
+      ],
+      "cell:left": [
+        "cross-target-selection.plan.v3.json#/cell:left"
+      ],
+      "cell:right": [
+        "cross-target-selection.plan.v3.json#/cell:right"
+      ]
+    },
+    "contractCatalog": {},
+    "bindingAuthorities": [],
+    "cellProtocolVersion": "cell-execution-protocol.v1",
+    "conformanceClosures": [
+      "graph-admission",
+      "provider-slot-coverage",
+      "planned-observed-topology",
+      "canonical-path-parity",
+      "effect-lineage"
+    ],
+    "expectedCanonicalTopology": {
+      "rootCellId": "cell:choose",
+      "cellIds": [
+        "cell:choose",
+        "cell:left",
+        "cell:right"
+      ],
+      "edgeIds": [
+        "edge:left",
+        "edge:right"
+      ]
+    },
+    "executionPolicy": {
+      "scheduler": "graph-token-scheduler.v1",
+      "logicalOrdering": "deterministic",
+      "undeclaredControlFlow": "reject"
+    },
+    "effectPolicy": {
+      "graphIssuedContextRequired": true,
+      "providerTestimonyRequired": true
+    }
+  },
+  "input": {
+    "requestId": "cross-target-1",
+    "route": "LEFT"
+  },
+  "rootExecutionId": "cross-target-selection.execution",
+  "expected": {
+    "disposition": "completed",
+    "outcome": {
+      "selected": "LEFT",
+      "requestId": "cross-target-1"
+    },
+    "selectedCellIds": [
+      "cell:choose",
+      "cell:left"
+    ],
+    "selectedEdgeIds": [
+      "edge:left"
+    ],
+    "observedPathDigest": "sha256:995252b6516eee40c00854f87218ff0b7c15959535e62394779a7c0b8bafb0f2"
+  }
+}

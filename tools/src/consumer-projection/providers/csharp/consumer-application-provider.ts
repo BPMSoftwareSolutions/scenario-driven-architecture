@@ -305,6 +305,20 @@ export function resolveAvaloniaProjectRef(repositoryRoot: string, projectedAvalo
   return path.relative(projectedAvaloniaDir, runtime).replaceAll("/", "\\");
 }
 
+export function resolveUiAuthorityProjectRef(repositoryRoot: string, projectedAvaloniaDir: string): string {
+  const runtime = path.resolve(repositoryRoot, "languages", "csharp", "src", "ScenarioKernel.UiAuthority", "ScenarioKernel.UiAuthority.csproj");
+  return path.relative(projectedAvaloniaDir, runtime).replaceAll("/", "\\");
+}
+
+function requiresAvaloniaCustomSurfaces(authority: RecordValue): boolean {
+  const interaction = authority.interactionAuthority as RecordValue;
+  return records(interaction.inputs).some((input) => input.inputIntent === "file-selection") ||
+    records(interaction.collections).length > 0 ||
+    records(interaction.feedback).some((feedback) =>
+      feedback.feedbackIntent === "document" ||
+      (typeof feedback.presentationIntent === "string" && feedback.presentationIntent !== "plain"));
+}
+
 export function renderAvaloniaApp(): string {
   return `<!-- GENERATED PURE UI PROJECTION. Do not hand-edit. -->\n<Application x:Class="Sda.ProjectedConsumer.App"\n             xmlns="https://github.com/avaloniaui"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">\n  <Application.Styles>\n    <FluentTheme />\n  </Application.Styles>\n</Application>\n`;
 }
@@ -514,6 +528,9 @@ export class CsharpConsumerApplicationProvider implements ConsumerApplicationPro
     }
     if (ui) {
       const avaloniaDirectory = path.join(directory, "avalonia");
+      const avaloniaRuntimeProjectRef = requiresAvaloniaCustomSurfaces(ui.authority)
+        ? resolveAvaloniaProjectRef(input.repositoryRoot, avaloniaDirectory)
+        : resolveUiAuthorityProjectRef(input.repositoryRoot, avaloniaDirectory);
       files.push(
         entry("csharp/App.generated.xaml", renderWpfApp(), [ui.authorityRef]),
         entry("csharp/MainWindow.generated.xaml", realizeScalarPresentationResources(renderWpfWindow(ui.authority), ui.authority), [ui.authorityRef]),
@@ -526,7 +543,7 @@ export class CsharpConsumerApplicationProvider implements ConsumerApplicationPro
         entry("csharp/avalonia/MainWindow.generated.axaml", renderAvaloniaWindow(ui.authority), [ui.authorityRef]),
         entry("csharp/avalonia/MainWindow.generated.axaml.cs", renderAvaloniaWindowCodeBehind(), [ui.authorityRef]),
         entry("csharp/avalonia/ProjectedUiViewModel.generated.cs", renderProjectedUiViewModel(), [ui.authorityRef]),
-        entry("csharp/avalonia/ProjectedConsumerAvalonia.generated.csproj", renderAvaloniaProject(resolveAvaloniaProjectRef(input.repositoryRoot, avaloniaDirectory)), [ui.authorityRef]),
+        entry("csharp/avalonia/ProjectedConsumerAvalonia.generated.csproj", renderAvaloniaProject(avaloniaRuntimeProjectRef), [ui.authorityRef]),
         entry("csharp/avalonia/ui/ui-authority.csharp.json", `${JSON.stringify(ui.authority, null, 2)}\n`, [ui.authorityRef])
       );
     }

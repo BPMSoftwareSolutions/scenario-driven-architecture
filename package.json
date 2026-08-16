@@ -17,6 +17,8 @@
     "test:presentation-capability-ownership": "npm run build:tools && node --test tools/tests/conformance/presentation-capability-ownership.test.js",
     "project:wpf-semantic-element-realization": "node tools/scripts/project-native-semantic-element-realization.mjs",
     "test:projected-wpf-semantic-element-realization": "npm run project:wpf-semantic-element-realization && dotnet run --project capabilities/sda-platform/project-presentation-capabilities/project-semantic-element-realization/projected/wpf/proof/NativeEquivalenceProof.generated.csproj --no-restore",
+    "project:avalonia-semantic-element-realization": "node tools/scripts/project-native-avalonia-semantic-element-realization.mjs",
+    "test:projected-avalonia-semantic-element-realization": "npm run project:avalonia-semantic-element-realization && dotnet run --project capabilities/sda-platform/project-presentation-capabilities/project-semantic-element-realization/projected/avalonia/proof/NativeEquivalenceProof.generated.csproj",
     "test:ui-protocol-bindings-v3": "npm run build:tools && npm --prefix languages/typescript run build && node --test tools/tests/conformance/ui-protocol-bindings-v3.test.js",
     "test:legacy-ui-compatibility": "npm run build:tools && node --test tools/tests/conformance/legacy-ui-compatibility.test.js",
     "test:ui-presentation-ir-v3": "npm run build:tools && node --test tools/tests/conformance/ui-presentation-ir-v3-design.test.js",

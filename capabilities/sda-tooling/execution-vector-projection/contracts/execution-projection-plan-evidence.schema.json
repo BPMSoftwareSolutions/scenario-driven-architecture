@@ -2,6 +2,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/execution-projection-plan-evidence.v1.schema.json",
   "title": "Execution Projection Plan Evidence",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planType", "target", "outputDirectory", "files"],
+  "properties": {
+    "planType": { "const": "projection-plan.v1" },
+    "target": { "type": "string", "minLength": 1 },
+    "outputDirectory": { "type": "string", "minLength": 1 },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["relativePath", "content", "digest", "sourcePointers"],
+        "properties": {
+          "relativePath": { "type": "string", "minLength": 1 },
+          "content": { "type": "string" },
+          "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "sourcePointers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    }
+  }
 }
-

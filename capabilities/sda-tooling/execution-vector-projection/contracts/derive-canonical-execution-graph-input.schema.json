@@ -2,6 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/derive-canonical-execution-graph-input.v1.schema.json",
   "title": "Derive Canonical Execution Graph Input",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vector"],
+  "properties": { "vector": { "$ref": "#/$defs/sourceFact" } },
+  "$defs": {
+    "sourceFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceRef", "digest", "observedAt", "value"],
+      "properties": {
+        "sourceRef": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "observedAt": { "type": "string", "minLength": 1 },
+        "value": { "type": "object" }
+      }
+    }
+  }
 }
-

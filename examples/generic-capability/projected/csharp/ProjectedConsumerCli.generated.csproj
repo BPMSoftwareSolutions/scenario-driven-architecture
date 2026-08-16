@@ -10,6 +10,6 @@
     <ProjectReference Include="..\..\..\..\languages\csharp\src\ScenarioKernel.Platform\ScenarioKernel.Platform.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="ProjectedConsumerClient.generated.cs;ProjectedUiViewModel.generated.cs" />
+    <Compile Remove="ProjectedConsumerClient.generated.cs;ProjectedUiViewModel.generated.cs;avalonia\**\*.cs" />
   </ItemGroup>
 </Project>

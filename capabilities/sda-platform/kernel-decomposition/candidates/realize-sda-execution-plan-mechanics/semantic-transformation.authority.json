@@ -217,7 +217,7 @@
                       },
                       "authorityDigest": {
                         "op": "literal",
-                        "value": "sha256:f3a19a53438d0adf2434b304f3ee5919661ff1e1363863011b2660b5091d0f20"
+                        "value": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4"
                       }
                     }
                   },
@@ -234,7 +234,7 @@
                       },
                       "authorityDigest": {
                         "op": "literal",
-                        "value": "sha256:bcff942a96de7cec810f6ea6514de141606f73469597c32e7fc7008b3465bae6"
+                        "value": "sha256:78749721c49d9b813617e5e3a8e25062739b61ff20f328f1a0eeda3975672e18"
                       }
                     }
                   }

@@ -2,6 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.scenario-driven.dev/tooling/target-execution-graph-evidence.v1.schema.json",
   "title": "Target Execution Graph Evidence",
-  "type": "object"
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["graphType", "target", "renderingMode", "asyncMechanics", "cancellationMechanics", "steps", "sourcePointers"],
+  "properties": {
+    "graphType": { "const": "target-execution-graph.v1" },
+    "target": { "type": "string", "minLength": 1 },
+    "renderingMode": { "type": "string", "enum": ["generated-orchestrator", "admitted-kernel-delegation"] },
+    "asyncMechanics": { "type": "string", "minLength": 1 },
+    "cancellationMechanics": { "type": "string", "minLength": 1 },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "canonical-execution-graph-evidence.schema.json#/$defs/step" } },
+    "sourcePointers": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+  }
 }
-

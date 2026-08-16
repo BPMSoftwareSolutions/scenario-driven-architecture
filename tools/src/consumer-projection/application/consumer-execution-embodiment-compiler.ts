@@ -6,6 +6,10 @@ import type {
   ConsumerExecutionPlanMechanicBinding
 } from "../model/consumer-execution-embodiment-plan.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
+import { SemanticExecutionGraphCompiler } from "../../execution-graph/compiler.js";
+import type { ConsumerExecutionEmbodimentPlanV3 } from "../../execution-graph/plan-v3.js";
+import { createPlanV3 } from "../../execution-graph/plan-v3.js";
+import { resolveRealizationOverlay, type ProviderProfileProjection } from "../../execution-graph/overlay-resolver.js";
 
 function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalize);
@@ -233,6 +237,43 @@ function staticFindings(closureId: string, query: JsonRecord): readonly Consumer
 }
 
 export class ConsumerExecutionEmbodimentCompiler {
+  compileV3(query: JsonRecord, target: ConsumerProjectionTarget, capabilityAuthority: JsonRecord,
+      providerProfiles?: readonly ProviderProfileProjection[]): ConsumerExecutionEmbodimentPlanV3 {
+    const authorityGraph = record(query.authorityGraph, "AUTHORITY_GRAPH");
+    const compiled = new SemanticExecutionGraphCompiler().compile({
+      capability: Object.freeze({
+        capabilityId: text(query.capabilityId, "CAPABILITY_ID"),
+        rootScenarioId: text(authorityGraph.rootScenarioId, "ROOT_SCENARIO_ID")
+      }),
+      scenarios: records(authorityGraph.scenarios, "SCENARIOS") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
+      transitions: records(authorityGraph.transitions, "TRANSITIONS") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
+      executionAuthorities: records(authorityGraph.executionAuthorities, "EXECUTION_AUTHORITIES") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
+      interfaceAuthority: record(authorityGraph.interfaceAuthority, "INTERFACE_AUTHORITY") as unknown as import("../../execution-graph/model.js").JsonObject,
+      authorityDigest: digest(capabilityAuthority),
+      sourceRefs: Object.freeze(["capability.authority.json", "semantic-graph.authority.json", "execution-authorities.authority.json", "interfaces.authority.json"])
+    });
+    const mechanics = record(query.mechanicResolution, "MECHANIC_RESOLUTION");
+    const resolutions = records(mechanics.resolutions, "MECHANIC_RESOLUTIONS");
+    const defaults = [...new Set(compiled.graph.requiredProviderSlots.map((slot) => slot.mechanicId))].map((mechanicId) => {
+      const selected = resolutions.find((candidate) => candidate.requestedCapabilityId === mechanicId || candidate.capabilityId === mechanicId);
+      const profileId = typeof selected?.capabilityId === "string" ? `${target}:${selected.capabilityId}` : `${target}:provider:${mechanicId}`;
+      return Object.freeze({
+        profileId,
+        targetId: target,
+        mechanicIds: Object.freeze([mechanicId]),
+        implementationRef: typeof selected?.implementationRef === "string" ? selected.implementationRef : "graph-v1-compatibility-provider"
+      });
+    });
+    const overlay = resolveRealizationOverlay(compiled.graph, target, providerProfiles ?? defaults);
+    return createPlanV3(
+      compiled.graph,
+      overlay,
+      compiled.sourceMap,
+      (authorityGraph.contractAuthorities ?? {}) as unknown as import("../../execution-graph/model.js").JsonObject,
+      records(authorityGraph.projectionAuthorities ?? [], "PROJECTION_AUTHORITIES") as unknown as readonly import("../../execution-graph/model.js").JsonObject[]
+    );
+  }
+
   compile(query: JsonRecord, target: ConsumerProjectionTarget, capabilityAuthority: JsonRecord): ConsumerExecutionEmbodimentPlan {
     const graph = record(query.authorityGraph, "AUTHORITY_GRAPH");
     const scenarios = records(graph.scenarios, "SCENARIOS");

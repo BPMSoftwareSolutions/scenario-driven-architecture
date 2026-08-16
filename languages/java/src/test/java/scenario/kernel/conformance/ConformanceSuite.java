@@ -35,6 +35,7 @@ import scenario.kernel.generatedexecution.ScenarioKernelExecution;
 import scenario.kernel.kernel.DispositionResolver;
 import scenario.kernel.kernel.ScenarioKernel;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
+import scenario.kernel.platform.SemanticExecutionGraphScheduler;
 
 /** Dependency-free runner used by the repository-wide behavioral harness. */
 public final class ConformanceSuite {
@@ -72,6 +73,7 @@ public final class ConformanceSuite {
                 run("authority transformation", ConformanceSuite::authorityTransformation);
                 run("durable artifact materialization", ConformanceSuite::durableArtifactMaterialization);
                 run("zero-code consumer delivery", ConformanceSuite::zeroCodeConsumerDelivery);
+                run("semantic execution graph v1", ConformanceSuite::semanticExecutionGraphV1);
                 summary = "JAVA CONSUMER CONFORMANCE";
             }
             case "kernel-mechanics" -> {
@@ -84,6 +86,30 @@ public final class ConformanceSuite {
         }
         System.out.printf("%s: tests %d, pass %d, fail %d%n", summary, tests, passed, tests - passed);
         if (passed != tests) System.exit(1);
+    }
+
+    private static void semanticExecutionGraphV1() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "cross-target-selection.plan.v3.json")));
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = Map.of(
+            "portable:cell:choose", (input, context) -> {
+                Map<String, Object> value = object(input);
+                return new SemanticExecutionGraphScheduler.ProviderOutcome(value, string(value.get("route")), "completed");
+            },
+            "portable:cell:left", (input, context) -> {
+                Map<String, Object> value = object(input);
+                return new SemanticExecutionGraphScheduler.ProviderOutcome(Map.of("selected", "LEFT", "requestId", value.get("requestId")));
+            },
+            "portable:cell:right", (input, context) -> {
+                Map<String, Object> value = object(input);
+                return new SemanticExecutionGraphScheduler.ProviderOutcome(Map.of("selected", "RIGHT", "requestId", value.get("requestId")));
+            }
+        );
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(object(fixture.get("plan")), providers)
+            .execute(fixture.get("input"), string(fixture.get("rootExecutionId")));
+        Map<String, Object> expected = object(fixture.get("expected"));
+        equal(expected.get("outcome"), result.get("outcome"), "graph-v1 outcome");
+        equal(expected.get("observedPathDigest"), result.get("observedPathDigest"), "graph-v1 observed path digest");
     }
 
     private static void run(String name, CheckedRunnable test) throws Exception {

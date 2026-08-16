@@ -7,6 +7,26 @@
   "projectorVersion": "1.0.0",
   "generatedArtifact": "languages/typescript/runtimes/node/node-mechanic-registry.generated.mjs",
   "providerModuleRoot": "languages/typescript/runtimes/node",
+  "graphProviderProfiles": [
+    {
+      "profileId": "node-deterministic-semantic-value-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4",
+      "providerModule": "node-graph-mechanic-providers.mjs",
+      "providerExport": "deterministicSemanticValueProvider",
+      "effectClassification": "pure",
+      "testimonyRequired": true
+    },
+    {
+      "profileId": "node-profile-bound-physical-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:78749721c49d9b813617e5e3a8e25062739b61ff20f328f1a0eeda3975672e18",
+      "providerModule": "node-graph-physical-providers.mjs",
+      "providerExport": "createProfileBoundPhysicalProviders",
+      "effectClassification": "effect",
+      "testimonyRequired": true
+    }
+  ],
   "runtimeSupportImports": [
     {"name": "valueAt", "providerModule": "native-mechanic-primitives.mjs"},
     {"name": "bindValueAt", "providerModule": "native-mechanic-primitives.mjs"},

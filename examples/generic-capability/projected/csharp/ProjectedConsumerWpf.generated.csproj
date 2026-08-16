@@ -13,7 +13,7 @@
     <ProjectReference Include="..\..\..\..\languages\csharp\src\ScenarioKernel.Wpf\ScenarioKernel.Wpf.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="Program.generated.cs;ProjectedConsumerClient.generated.cs" />
+    <Compile Remove="Program.generated.cs;ProjectedConsumerClient.generated.cs;avalonia\**\*.cs" />
     <ApplicationDefinition Include="App.generated.xaml" />
     <Page Include="MainWindow.generated.xaml" />
   </ItemGroup>

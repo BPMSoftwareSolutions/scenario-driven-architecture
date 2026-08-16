@@ -1,0 +1,221 @@
+"""Target-native scheduler for sda-semantic-execution-graph.v1.
+
+The module deliberately receives only immutable plan-v3 data and provider callables.
+It never reinterprets capability, scenario, transition, or transformation authority.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+from typing import Any, Literal, cast
+
+JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
+Disposition = Literal["completed", "rejected", "failed", "cancelled", "held"]
+Provider = Callable[[JsonValue, "GraphExecutionContext"], JsonValue | Mapping[str, Any]]
+
+
+def canonical_json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def digest(value: object) -> str:
+    return f"sha256:{sha256(canonical_json(value).encode('utf-8')).hexdigest()}"
+
+
+@dataclass(frozen=True)
+class GraphExecutionContext:
+    graph_id: str
+    cell_id: str
+    cell_execution_id: str
+    root_execution_id: str
+    provider_profile_id: str | None
+    configuration: Mapping[str, JsonValue] | None
+
+    def invoke_physical_effect(
+        self,
+        primitive_profile_id: str,
+        admitted_primitive_profile_id: str | None,
+        effect: Callable[[], JsonValue],
+    ) -> JsonValue:
+        if admitted_primitive_profile_id != primitive_profile_id or self.provider_profile_id is None:
+            raise RuntimeError(f"UNDECLARED_PHYSICAL_EFFECT: '{primitive_profile_id}'")
+        return effect()
+
+
+class SemanticExecutionGraphScheduler:
+    """Deterministic token scheduler with the graph-v1 route/join/recurrence laws."""
+
+    def __init__(self, plan: Mapping[str, Any], providers: Mapping[str, Provider]) -> None:
+        if plan.get("executionEmbodimentPlanType") != "consumer-execution-embodiment-plan.v3":
+            raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
+        self._graph = cast(Mapping[str, Any], plan["canonicalGraph"])
+        self._overlay = cast(Mapping[str, Any], plan["realizationOverlay"])
+        if self._graph.get("graphType") != "sda-semantic-execution-graph.v1":
+            raise ValueError("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1")
+        if digest(self._graph) != plan.get("canonicalGraphDigest"):
+            raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
+        if self._overlay.get("canonicalGraphDigest") != plan.get("canonicalGraphDigest"):
+            raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
+        self._providers = providers
+        self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
+        self._edges: dict[str, list[dict[str, Any]]] = {}
+        for item in cast(list[dict[str, Any]], self._graph["edges"]):
+            self._edges.setdefault(str(item["from"]["cellId"]), []).append(item)
+        for values in self._edges.values():
+            values.sort(key=lambda item: str(item["edgeId"]))
+        self._groups = {str(item["groupId"]): item for item in cast(list[dict[str, Any]], self._graph["edgeGroups"])}
+        self._recurrences = {str(item["recurrenceAuthorityId"]): item for item in cast(list[dict[str, Any]], self._graph["recurrenceAuthorities"])}
+        self._decompositions = {str(item["parentCellId"]): item for item in cast(list[dict[str, Any]], self._graph["decompositions"])}
+        self._bindings = {str(item["slotId"]): item for item in cast(list[dict[str, Any]], self._overlay["providerBindings"])}
+
+    def execute(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
+        root_id = root_execution_id or f"execution:{self._graph['graphId']}"
+        queue: list[dict[str, Any]] = [{"cellId": self._graph["rootCellId"], "input": input_value, "parent": None}]
+        occurrences: dict[str, int] = {}
+        recurrence_counts: dict[str, int] = {}
+        joins: dict[str, dict[str, JsonValue]] = {}
+        cell_testimony: list[dict[str, Any]] = []
+        edge_testimony: list[dict[str, Any]] = []
+        logical_order = 0
+        final: tuple[Disposition, JsonValue, str] | None = None
+        while queue:
+            token = queue.pop(0)
+            cell_id = str(token["cellId"])
+            cell = self._cells[cell_id]
+            occurrences[cell_id] = occurrences.get(cell_id, 0) + 1
+            execution_id = str(token.get("resume") or f"{root_id}:{cell_id}:{occurrences[cell_id]}")
+            decomposition = self._decompositions.get(cell_id)
+            if decomposition is not None and "resume" not in token:
+                for entry in sorted(cast(list[str], decomposition["entryCellIds"])):
+                    queue.append({"cellId": entry, "input": token["input"], "parent": execution_id})
+                continue
+
+            outcome: JsonValue
+            variant: str
+            disposition: Disposition
+            profile: str | None
+            if "resume" in token:
+                outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
+                profile = None
+            else:
+                outcome, variant, disposition, profile = self._execute_cell(cell, token["input"], execution_id, root_id)
+            selected = self._select_edges(cell_id, variant, disposition, recurrence_counts)
+            cell_testimony.append({
+                "cellId": cell_id,
+                "cellExecutionId": execution_id,
+                "occurrenceId": execution_id,
+                "outcomeVariant": variant,
+                "disposition": disposition,
+                "providerProfileId": profile,
+                "logicalOrder": logical_order,
+            })
+            logical_order += 1
+            if not selected:
+                final = (disposition, outcome, variant)
+                continue
+            for edge in selected:
+                edge_input = outcome
+                admission = "admitted"
+                if edge["kind"] == "join":
+                    key = f"{edge['groupId']}:{edge['to']['cellId']}:{token.get('parent') or 'root'}"
+                    buffer = joins.setdefault(key, {})
+                    buffer[str(edge["joinSlotId"])] = outcome
+                    group = self._groups[str(edge["groupId"])]
+                    ready = group.get("policy") == "first-admitted" or all(str(slot) in buffer for slot in group.get("requiredSlotIds", []))
+                    if not ready:
+                        admission = "buffered"
+                    else:
+                        edge_input = dict(sorted(buffer.items()))
+                        del joins[key]
+                edge_testimony.append({
+                    "edgeId": edge["edgeId"],
+                    "admissionDisposition": admission,
+                    "logicalOrder": logical_order,
+                })
+                logical_order += 1
+                if admission == "buffered":
+                    continue
+                next_token: dict[str, Any] = {"cellId": edge["to"]["cellId"], "input": edge_input, "parent": token.get("parent")}
+                if edge["kind"] == "return":
+                    next_token["resume"] = token.get("parent") or f"{root_id}:{edge['to']['cellId']}:1"
+                queue.append(next_token)
+        if final is None:
+            raise RuntimeError("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME")
+        disposition, outcome, variant = final
+        path_subject = {
+            "cells": [{key: item[key] for key in ("cellId", "occurrenceId", "outcomeVariant", "disposition")} | {"iterationId": None} for item in cell_testimony],
+            "edges": [{key: item[key] for key in ("edgeId", "admissionDisposition")} | {"iterationId": None} for item in edge_testimony],
+        }
+        return {
+            "disposition": disposition,
+            "outcome": outcome,
+            "outcomeVariant": variant,
+            "cellTestimony": cell_testimony,
+            "edgeTestimony": edge_testimony,
+            "observedPathDigest": digest(path_subject),
+        }
+
+    def _execute_cell(self, cell: Mapping[str, Any], input_value: JsonValue, execution_id: str,
+                      root_id: str) -> tuple[JsonValue, str, Disposition, str | None]:
+        execution = cast(Mapping[str, Any], cell["execution"])
+        slot = execution.get("providerSlotId")
+        if slot is None and execution.get("kind") == "junction":
+            return input_value, self._variant(input_value, cell), "completed", None
+        binding = self._bindings.get(str(slot))
+        if binding is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+        profile = str(binding["providerProfileId"])
+        provider = self._providers.get(profile)
+        if provider is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
+        context = GraphExecutionContext(
+            graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
+            root_execution_id=root_id, provider_profile_id=profile,
+            configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+        )
+        raw = provider(input_value, context)
+        if isinstance(raw, Mapping) and "outcomeValue" in raw:
+            outcome = cast(JsonValue, raw["outcomeValue"])
+            variant = str(raw.get("outcomeVariant") or self._variant(outcome, cell))
+            disposition = cast(Disposition, raw.get("disposition") or "completed")
+            return outcome, variant, disposition, profile
+        outcome = cast(JsonValue, raw)
+        return outcome, self._variant(outcome, cell), "completed", profile
+
+    def _variant(self, value: JsonValue, cell: Mapping[str, Any]) -> str:
+        if isinstance(value, bool):
+            return "TRUE" if value else "FALSE"
+        if isinstance(value, dict):
+            for key in ("outcomeVariant", "variant", "route", "disposition", "status", "kind"):
+                if isinstance(value.get(key), str):
+                    return cast(str, value[key])
+        variants = cast(Mapping[str, Any], cell["outcome"]).get("variants", [])
+        return str(variants[0]) if len(variants) == 1 else "SUCCESS"
+
+    def _select_edges(self, cell_id: str, variant: str, disposition: Disposition,
+                      recurrence_counts: dict[str, int]) -> list[dict[str, Any]]:
+        edges = list(self._edges.get(cell_id, []))
+        if disposition in ("failed", "rejected"):
+            edges = [edge for edge in edges if edge["kind"] == "failure" or (edge["kind"] == "selection" and edge.get("selectsVariant") == variant)]
+        elif disposition == "cancelled":
+            edges = [edge for edge in edges if edge["kind"] == "cancellation"]
+        else:
+            edges = [edge for edge in edges if edge["kind"] not in ("failure", "cancellation")]
+        selections = [edge for edge in edges if edge["kind"] == "selection"]
+        if selections:
+            matched = [edge for edge in selections if edge.get("selectsVariant") == variant]
+            group = self._groups.get(str(selections[0].get("groupId")))
+            fallback = next((edge for edge in selections if group and edge["edgeId"] == group.get("defaultEdgeId")), None)
+            edges = matched or ([fallback] if fallback else [edge for edge in edges if edge["kind"] != "selection"])
+        result = [edge for edge in edges if edge["kind"] != "recurrence" or edge.get("selectsVariant") == variant]
+        for edge in result:
+            if edge["kind"] != "recurrence":
+                continue
+            authority_id = str(edge["recurrenceAuthorityId"])
+            recurrence_counts[authority_id] = recurrence_counts.get(authority_id, 0) + 1
+            if recurrence_counts[authority_id] > int(self._recurrences[authority_id]["maximumIterations"]):
+                raise RuntimeError(f"RECURRENCE_BOUND_EXCEEDED: '{authority_id}'")
+        return sorted(result, key=lambda item: str(item["edgeId"]))
