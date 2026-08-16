@@ -18,6 +18,10 @@ export interface ProjectionStageOptions {
   readonly managedFileExtensions?: readonly string[];
 }
 
+export interface ProjectionDirectoryOptions {
+  readonly allowLockedDestinationFallback?: boolean;
+}
+
 interface ProjectionManifest {
   readonly manifestType: "sda-projection-manifest.v1";
   readonly files: readonly { readonly relativePath: string }[];
@@ -45,6 +49,19 @@ function renameWithRetry(source: string, destination: string): void {
 
 function removeDirectoryWithRetry(directory: string): void {
   fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+function clearDirectoryContents(directory: string): void {
+  for (const entry of fs.readdirSync(directory)) {
+    fs.rmSync(path.join(directory, entry), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
+function copyDirectoryContents(source: string, destination: string): void {
+  fs.mkdirSync(destination, { recursive: true });
+  for (const entry of fs.readdirSync(source)) {
+    fs.cpSync(path.join(source, entry), path.join(destination, entry), { recursive: true, force: true });
+  }
 }
 
 export class TransactionalProjectionMaterializer {
@@ -106,7 +123,8 @@ export class TransactionalProjectionMaterializer {
   stageDirectory(
     destination: string,
     populate: (stagingDirectory: string) => void,
-    allowedRoot: string = this.repositoryRoot
+    allowedRoot: string = this.repositoryRoot,
+    options: ProjectionDirectoryOptions = {}
   ): ProjectionTransaction {
     const resolvedDestination = path.resolve(destination);
     const resolvedAllowedRoot = path.resolve(allowedRoot);
@@ -127,12 +145,31 @@ export class TransactionalProjectionMaterializer {
     }
     let activated = false;
     let completed = false;
+    let usedLockedDestinationFallback = false;
     return {
       destination: resolvedDestination,
       stagingDirectory,
       activate(): void {
         if (completed || activated) throw new Error("Projection transaction cannot be activated twice.");
-        if (fs.existsSync(resolvedDestination)) renameWithRetry(resolvedDestination, backupDirectory);
+        if (fs.existsSync(resolvedDestination)) {
+          try {
+            renameWithRetry(resolvedDestination, backupDirectory);
+          } catch (error) {
+            if (!options.allowLockedDestinationFallback) throw error;
+            fs.cpSync(resolvedDestination, backupDirectory, { recursive: true, force: true });
+            try {
+              clearDirectoryContents(resolvedDestination);
+              copyDirectoryContents(stagingDirectory, resolvedDestination);
+              usedLockedDestinationFallback = true;
+              activated = true;
+              return;
+            } catch (replacementError) {
+              clearDirectoryContents(resolvedDestination);
+              copyDirectoryContents(backupDirectory, resolvedDestination);
+              throw replacementError;
+            }
+          }
+        }
         try {
           renameWithRetry(stagingDirectory, resolvedDestination);
           activated = true;
@@ -144,12 +181,19 @@ export class TransactionalProjectionMaterializer {
       commit(): void {
         if (!activated || completed) throw new Error("Only an active projection transaction can commit.");
         if (fs.existsSync(backupDirectory)) removeDirectoryWithRetry(backupDirectory);
+        if (usedLockedDestinationFallback && fs.existsSync(stagingDirectory)) removeDirectoryWithRetry(stagingDirectory);
         completed = true;
       },
       rollback(): void {
         if (completed) return;
-        if (activated && fs.existsSync(resolvedDestination)) removeDirectoryWithRetry(resolvedDestination);
-        if (fs.existsSync(backupDirectory)) renameWithRetry(backupDirectory, resolvedDestination);
+        if (activated && usedLockedDestinationFallback) {
+          clearDirectoryContents(resolvedDestination);
+          if (fs.existsSync(backupDirectory)) copyDirectoryContents(backupDirectory, resolvedDestination);
+          if (fs.existsSync(backupDirectory)) removeDirectoryWithRetry(backupDirectory);
+        } else {
+          if (activated && fs.existsSync(resolvedDestination)) removeDirectoryWithRetry(resolvedDestination);
+          if (fs.existsSync(backupDirectory)) renameWithRetry(backupDirectory, resolvedDestination);
+        }
         if (fs.existsSync(stagingDirectory)) removeDirectoryWithRetry(stagingDirectory);
         completed = true;
       }

@@ -1,25 +1,33 @@
 # Single-Geometry Execution Graph Implementation Plan
 
-- **Status:** Proposed for team review
+- **Status:** Workstream H closed with green cross-target and harness gates; ADR-0014 bootstrap replacement is now due
 - **Date:** 2026-08-16
 - **Scope:** `scenario-driven-architecture` and the adjacent `agentic-harness` repository
 - **Decision requested:** Ratify one canonical execution topology in which every semantically meaningful transition is an addressable `Input -> Execution -> Outcome` cell, from authored scenario through mechanic and provider realization.
 
 ## Implementation status (2026-08-16)
 
-Verified by `npm run test:all` plus the five focused commands below. "Compiled" means
-produced by `SemanticExecutionGraphCompiler` from admitted authority — never hand-written.
+The focused graph and projected-pilot gates are verified. The harness aggregate is now
+green: the conveyor pretest passes 6/6 and the main suite passes 248/248. The stale SideFX
+bindings were re-pinned from the deleted monolith to the split providers and registry loader,
+their two consumers were reprojected, and the canonical-feature provider's registry calling
+convention was corrected from `configuration` to `url-context`. Workstream H is closed.
+That closure flips ADR-0014's bootstrap projection obligation to `DUE`; the final architecture
+admission gate now correctly reports `BOOTSTRAP_REPLACEMENT_OVERDUE` until the projected
+compiler successor proves corpus-wide digest parity and the bootstrap surface is deleted.
+"Compiled" means produced by `SemanticExecutionGraphCompiler` from admitted authority —
+never hand-written.
 
 | Workstream | State | Evidence and remaining work |
 | --- | --- | --- |
 | **A — Contract and kernel law** | Complete | Eight graph schemas, `cell-execution-protocol.v1`, and the v2 contracts (`scenario-transition`, `consumer-execution-authorities`, `provider-profile`, `responsibility-provider-binding`, `orchestration-event`, `scenario-execution-observation`) are closed and admitted. `npm run test:execution-graph-schema`. |
-| **B — Canonical graph compiler** | Complete, as admitted bootstrap | Thirteen modules under `tools/src/execution-graph/`. Now reaching production: plan v3 is emitted as a sidecar for every projected capability and target. Compiles inlined transformation expressions and declares `invoke-scenario` decomposition. Admitted under ADR-0014 with a mandatory projected replacement. |
+| **B — Canonical graph compiler** | Bootstrap complete; replacement due | Twelve remaining modules under `tools/src/execution-graph/`; the v1/v2 compatibility lifter is deleted. The surface is back under ADR-0014's immutable 1,495-line ceiling and has an executable non-ratchet gate. Plan v3 is the sole plan for graph-native capabilities. Workstream H closure makes the projected successor and corpus digest-equivalence receipt mandatory now. |
 | **C — Node reference scheduler** | Complete | Token scheduler, cell protocol, selection/broadcast/join/recurrence/return/failure/cancellation handlers, provider firewall, cell and edge testimony. `npm run test:execution-graph-node`. |
-| **D — Mechanic and provider decomposition** | Partial | Catalogs expanded; `node-native-mechanic-providers.mjs` deleted. Collection operators no longer have a provider case — they must compile to recurrence fragments, and reaching the provider now raises `UNDECLARED_EXECUTION_MECHANIC`. **Outstanding:** the resolver-boundary status of the two `node-graph-*` modules is an open item (resolver inventory §11.2), and provider profiles are not yet split per module. |
-| **E — Topology verification and cross-apply** | Partial | Verifier, observed-path digest, and canonical run comparison exist; eighteen in-suite cases cover linear, selection, broadcast, join, nested return, bounded recurrence, failure, cancellation, physical effect, undeclared-branch injection, and overlay mutation. Graph admission now also rejects `UNDECLARED_BRANCH_VARIANT` — a route selecting an outcome its source cell never declares. **Outstanding:** the corpus is not materialized as the ~18 standalone fixtures this plan lists; retry-then-success and provider-fallback have no case. |
-| **F — C# and Python projection** | Partial | Both schedulers exist and reproduce the shared canonical path digest from the same fixture bytes. **Outstanding:** their direct authority-graph interpretation loops are not retired. |
+| **D — Mechanic and provider decomposition** | Partial | Catalogs expanded; `node-native-mechanic-providers.mjs` deleted. Collection operators no longer have a provider case — they must compile to recurrence fragments, and reaching the provider now raises `UNDECLARED_EXECUTION_MECHANIC`. The inventory now classifies generic graph dispatch/evaluation as resolver behavior and domain-specific provider behavior as projected capability behavior. **Outstanding:** project the two interim `node-graph-*` profile modules and split provider profiles per module after legacy-provider equivalence closes. |
+| **E — Topology verification and cross-apply** | Complete for v1 graph law | Nineteen graph-suite cases cover selection, broadcast, both join policies, nested return, input-bounded recurrence, plural continuation variants, route-cancelled recurrence, failure, cancellation, physical effects, undeclared variants/cycles, overlay mutation, and cross-target observability. |
+| **F — C# and Python projection** | Complete for graph-native applications | Both generated hosts load `projected-consumer-application-binding.v3`, execute the immutable v3 plan with their native graph scheduler, consume graph fixtures, and pass all three pilots. Their older scenario/transition loops remain only as explicit v1/v2 compatibility paths. |
 | **G — Java and Go closure** | Complete | Java and Go schedulers pass against the shared fixture. C++ is explicitly `HELD` with a stated reason, and a gate test now fails if any admitted target's scheduler or test is missing, or if a held target omits its reason. |
-| **H — Harness migration** | Closed | All three pilots are re-authored where needed, compiled from admitted harness authority, and projected into `agentic-harness`. Pilot 1 (`determine-sidefx-capability-authoring-disposition`): 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2 (`project-model-provider-protocol`): 2,049 cells, 2,272 edges, 416 selection. Pilot 3 (`author-capability-scenario-conveyor`): 103 cells, 138 edges, 22 selection, 3 recurrence, 1 bounded recurrence authority — up from 8 happy-path transitions to 26 declared routes. |
+| **H — Harness migration** | Closed | All three pilots are graph-native and projected for Node, C#, and Python. Focused fixtures pass on every target, and the harness aggregate passes 248/248 after a 6/6 conveyor pretest. Pilot 1: 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2: 2,035 cells, 2,242 edges, 432 selection. Pilot 3: 85 cells, 91 edges, 27 selection, 3 recurrence, 2 cancellation edges, 1 input-bounded recurrence authority. |
 
 ### How pilot 3 closed
 
@@ -35,10 +43,12 @@ things were needed.
 2. **Topology survived projection.** `SemanticTransitionGraphBuilder` was silently dropping
    `topologyKind`, `selectsVariant`, `edgeGroupId`, and `recurrenceAuthorityId`. Preserving
    them is what let a declared route reach the compiler at all.
-3. **The conveyor was re-authored.** Thirteen scenarios declare outcome variants; twenty-six
-   transitions carry topology; ten selection groups and one bounded recurrence authority
-   (max 256 iterations, `budgetContractId` bound to the request contract, `route-cancelled`)
-   describe the real lifecycle. Five scenarios that previously carried `@outcome-terminal`
+3. **The conveyor was re-authored.** Scenario outcomes now declare their route variants;
+   thirty-three transitions carry topology, including three recurrence and two cancellation
+   edges. Thirteen edge groups and one bounded recurrence authority (max 256 iterations,
+   request `attemptBudget` through `budgetValuePath`, plural continuation variants, and a
+   declared `route-cancelled` boundary) describe the real lifecycle. Five scenarios that
+   previously carried `@outcome-terminal`
    no longer do, because they now continue: curate feeds admission, switch and regenerate
    feed the recurrence, retained failure routes to switch or stop.
 4. **The v2 plan stopped being fabricated.** A linear plan carries one transition per node,
@@ -48,8 +58,34 @@ things were needed.
    than a linear plan that would have to drop a branch. This is the per-capability cutover
    boundary the rollout policy describes.
 
-The harness suite sits at 217 pass / 31 fail both before and after this change, and at the
-same numbers with the pilots reverted — the 31 failures are pre-existing and unrelated.
+The ordinary harness test command now invokes Pilot 3 as a pretest, so the graph-native
+conveyor cannot disappear from the aggregate run. The post-change run records the conveyor
+pretest at 6/6 and the main harness suite at 248/248. The former 31 failures were one stale
+boundary family plus one registry-dispatch defect: two SideFX bindings still pinned the
+deleted monolith and old authority/conformance digests, and canonical feature resolution
+was invoked without its application binding URL. Re-pinning, reprojection, receipt renewal,
+and the `url-context` registry correction close that inherited baseline instead of accepting it.
+
+### ADR-0014 status
+
+The earlier policy update incorrectly moved the bootstrap ceiling from 1,495 to 1,580 lines
+and marked the replacement obligation `DUE` while the same report said it was still waiting
+on the final gate. The ceiling is now immutable at the `0f8c85e` value, the obsolete 102-line
+legacy-plan lifter is deleted, and the remaining surface is 1,495 lines across 12 files.
+`architecture-boundaries.test.js` rejects an undeclared bootstrap file, a line/file expansion,
+a closure claim while the obligation is open, and a due obligation without an admitted
+self-hosting-equivalence receipt and complete bootstrap deletion. With Workstream H now
+closed, the obligation is honestly `DUE`; the repository cannot receive final architecture
+admission until the projected `compile-semantic-execution-graph` successor closes it.
+
+The controlled tooling-migration inventory was refreshed at this boundary. It contains
+46 `CANDIDATE_READY` entries and one `PROMOTED` entry, but no
+`compile-semantic-execution-graph` identity and no `FEATURE_REQUIRED` entry. The next
+governed action is therefore to ratify that compiler responsibility and canonical feature
+in the migration authority, then run the one-attempt Gemini testimony, deterministic
+curation, three-target projection, corpus digest-equivalence, and serial promotion circuit.
+Creating a hand-written or falsely "generated" successor would violate the very gate this
+work added.
 
 ### Hand-authoring debt closed in this pass
 

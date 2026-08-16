@@ -161,7 +161,7 @@
       "kind": "direct",
       "providerModule": "canonical-capability-feature-resolution-provider.mjs",
       "providerExport": "resolveCanonicalCapabilityFeature",
-      "invocation": "configuration"
+      "invocation": "url-context"
     },
     {
       "platformCapabilityId": "sda-projected-capability-invocation-port.v1",

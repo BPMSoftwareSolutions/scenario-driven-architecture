@@ -49,6 +49,7 @@ export interface CanonicalConsumerCapability extends JsonRecord {
   readonly edgeGroups?: readonly JsonRecord[];
   readonly recurrenceAuthorities?: readonly JsonRecord[];
   readonly scenarioOutcomes?: readonly JsonRecord[];
+  readonly executionTopologyAuthority?: "graph-v3";
   readonly experience?: {
     readonly experienceId: string;
     readonly actor: string;

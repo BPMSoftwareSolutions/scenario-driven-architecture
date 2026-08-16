@@ -1,6 +1,6 @@
 # Languages Resolver Boundary & Projection Inventory
 
-**Status:** Completed Inventory & Boundary Classification  
+**Status:** Reviewed against the graph-v3 cutover; inventory retained with the execution-graph clarifications below
 **Date:** 2026-08-16  
 **Subject:** Complete file-level inventory of true language-resolver code (the only hand-authored executable surface permitted in `scenario-driven-architecture/languages`) versus every other executable body in `languages/`, which must be a projected artifact. The classification is grounded in the external resolution evidence from the adjacent `agentic-harness` workspace, which digests and resolves SDA executable bodies directly.
 
@@ -20,6 +20,34 @@ The adjacent `agentic-harness` workspace resolves SDA executable bodies through 
 The resolved set includes non-resolver bodies — the Node mechanic-provider modules, the sidefx JSON-ingestion and proof-binding providers, the query CLI, and the C#/Python/Java transformation engines and adapter stores. Because these bodies are resolved as *implementations* by downstream consumers, they cannot remain hand-authored: they are projection obligations. The only SDA executable bodies the harness may keep resolving to hand-authored code are the language resolvers themselves: the kernel state machines, disposition resolvers, platform entrypoints, native mechanic primitives, and conformance harnesses.
 
 This document inventories both sides — **Section 5: the complete resolver inventory (retained)** and **Section 6: the complete projection inventory (everything else)** — plus the mechanic-to-capability mapping, the current migration status, and the re-pinning obligations the discovery imposes on `agentic-harness`.
+
+### 1.1 Graph-v3 review result
+
+The single-geometry work changes one boundary without changing the governing rule. The
+target-native graph schedulers and their admitted consumer hosts are language resolver
+bodies: they embody queueing, branch selection, joins, bounded recurrence, cancellation,
+provider dispatch, and execution testimony from immutable graph authority. They may not
+compile capability meaning or invent topology. The canonical compiler remains tooling, not
+a resolver, and is governed separately by ADR-0014's shrinking bootstrap admission.
+
+Graph-native generated consumers now bind only to
+`projected-consumer-application-binding.v3` and
+`consumer-execution-embodiment-plan.v3`. Node, C#, and Python load that same plan shape and
+apply their target-native scheduler; the older authority/scenario loop is reached only for
+explicit v1/v2 bindings. All three harness pilots have exactly one v3 plan per target and no
+v2 plan artifact. The generated C# `Directory.Build.targets` that copies the referenced plan
+is projection output, not a new resolver body.
+
+The post-review harness aggregate passes its 6/6 conveyor pretest and all 248 main-suite
+tests. As part of that closure, the SideFX JSON-ingestion and proof-binding bindings were
+re-pinned to SDA revision `9bfc23d`, the split provider source sets and current conformance
+receipts; their projected consumers and integration receipts were regenerated. The final
+ADR-0014 bootstrap-replacement gate is separate from this languages boundary and is now due.
+
+This review also closes the former ambiguity around the Node graph provider modules for
+these pilots: provider binding is realization-overlay data, while the generic provider
+dispatch/evaluation seam is part of the admitted language host. Domain-specific provider
+behavior still belongs to projected capabilities and remains a projection obligation.
 
 ---
 
@@ -45,12 +73,12 @@ This document inventories both sides — **Section 5: the complete resolver inve
 
 ### 3.1 Surface A — digest-pinned provider bindings
 
-`agentic-harness/authority/sidefx-semantic-brain/platform/` contains two `ADMITTED` bindings that pin SDA revision `fb4c98f235db13f911dd87da6809514d8745a01c` and digest-bind SDA executable bodies as providers:
+`agentic-harness/authority/sidefx-semantic-brain/platform/` contains two `ADMITTED` bindings that now pin SDA revision `9bfc23d841226599a338bc530c0d5a0fe327531e` and digest-bind the split SDA provider surface:
 
 | Harness binding | platformCapabilityId | `providerSourceSet` sourceRefs (digest-pinned) | providerAuthority authorityRef |
 |---|---|---|---|
-| `json-authority-ingestion-provider.binding.json` | `sda-json-authority-ingestion-port.v1` | `languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs` (sha256:dce62c…), `tools/src/primitives/strict-json.ts` (sha256:c787ee…), `languages/typescript/runtimes/node/node-native-mechanic-providers.mjs` (sha256:aa67f5…) | `capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json` |
-| `proof-binding-evaluation-provider.binding.json` | `sda-proof-binding-evaluation-port.v1` | `languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs` (sha256:7e4bb3…), `languages/typescript/runtimes/node/node-native-mechanic-providers.mjs` (sha256:aa67f5…), `kernel/contracts/execution/scenario-kernel-execution-vector.json` (sha256:efefc6…) | `capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json` |
+| `json-authority-ingestion-provider.binding.json` | `sda-json-authority-ingestion-port.v1` | `languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs` (sha256:dce62c…), `tools/src/primitives/strict-json.ts` (sha256:c787ee…), `languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs` (sha256:b0b5eb…) | `capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json` |
+| `proof-binding-evaluation-provider.binding.json` | `sda-proof-binding-evaluation-port.v1` | `languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs` (sha256:7e4bb3…), `languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs` (sha256:b0b5eb…), `kernel/contracts/execution/scenario-kernel-execution-vector.json` (sha256:efefc6…) | `capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json` |
 
 Both bindings also digest SDA conformance receipts (`capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/…v1.json`, `verify-proof-binding-evaluation-conformance/conformance/…v1.json`) and declare dispositions `SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT` / `SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT`.
 
@@ -61,7 +89,7 @@ Every harness capability's `projected/query/platform-mechanic-resolution.{node,c
 | Referenced SDA file | Role in harness resolutions | Classification |
 |---|---|---|
 | `languages/typescript/runtimes/node/admitted-consumer-platform.mjs` | `implementationRef` for the core mechanics (document read, canonicalization, bind, query, deliver, conformance-query, runtime) in every projected consumer | **Resolver — retain** |
-| `languages/typescript/runtimes/node/node-native-mechanic-providers.mjs` | `implementationRef` for the effect ports: `governed-http-effect-ports`, `governed-repository-observation-port`, `generic-llm-connector-port`, `governed-tooling-binding-transaction-port`, `governed-tooling-migration-operation-port`, `batch-filesystem-shaper-port`, `governed-target-execution-observation-port`, `canonical-capability-feature-resolution-port`, `projected-capability-invocation-port`, `governed-serial-execution-port`, `external-observation-port` | **Non-resolver — project** (file deleted at SDA HEAD `b40153a`; still pinned by harness at `fb4c98f`) |
+| `languages/typescript/runtimes/node/node-native-mechanic-providers.mjs` | Historical `implementationRef` for the effect ports before the split registry | **Retired.** The file is deleted; live SideFX bindings and the authoring consumer are re-pinned/reprojected. Older checked-in corpus queries that are not exercised by the aggregate still require the separate corpus re-projection wave. |
 | `languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs` | `implementationRef` + binding sourceRef | **Non-resolver — project** |
 | `languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs` | `implementationRef` + binding sourceRef | **Non-resolver — project** |
 | `languages/typescript/runtimes/node/query-cli.mjs` | `implementationRef` for the query CLI seam | **Non-resolver — project** |
@@ -81,9 +109,14 @@ Every harness capability's `projected/query/platform-mechanic-resolution.{node,c
 
 Harness `consumer-workspace.authority.json` files reference `kernel/contracts/execution/scenario-kernel-execution-vector.json`, `kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json`, `scenario-execution.telemetry-authority.json`, and `sda-platform-capabilities.semantic-authority.json` (data authority — retained). Harness fixtures also digest SDA conformance receipts such as `capabilities/sda-platform/verify-gherkin-compiler-conformance/conformance/gherkin-semantic-ingestion-conformance.v1.json`.
 
-### 3.5 Revision drift observed
+### 3.5 Revision drift disposition
 
-The harness bindings pin SDA `fb4c98f`, where `node-native-mechanic-providers.mjs` existed. SDA HEAD (`b40153a`, 2026-08-16) has deleted that file and repinned the catalog to per-port provider modules. The `b40153a` commit message records that checked-in `conformance-query` files **in both repositories** still embed pre-repin refs and regenerate from the repinned catalog — exactly the stale `node-native-mechanic-providers.mjs` refs this discovery found in the harness. The harness bindings must be re-pinned through the self-hosted tooling conveyor to projected capability runtimes (Section 9).
+The drift that broke the aggregate is closed. Both SideFX bindings now pin SDA `9bfc23d`,
+the split provider source sets, current provider authorities, and current generic conformance
+receipts. `ingest-sidefx-json-authority`, `evaluate-sidefx-proof-binding`, and
+`author-capability-candidate-from-feature-reference` were reprojected from the repinned
+catalog. The broader corpus still contains historical checked-in query artifacts that name
+the retired monolith; Section 9 keeps that corpus-wide regeneration as a separate obligation.
 
 ---
 
@@ -112,6 +145,7 @@ The harness bindings pin SDA `fb4c98f`, where `node-native-mechanic-providers.mj
 | `src/execution/execution-authority-resolver.ts` | Abstract kernel port (execution authority resolution) |
 | `src/execution/execution-observer.ts` | Abstract kernel port (telemetry observation) |
 | `runtimes/node/admitted-consumer-platform.mjs` | Node consumer platform entrypoint; the single import every projected Node consumer makes |
+| `runtimes/node/admitted-graph-platform.mjs` | Graph-v3 token scheduler and topology verifier applied by the admitted consumer host |
 | `runtimes/node/native-mechanic-primitives.mjs` | Resolver-admitted native primitives (`valueAt`, `bindValueAt`, `canonicalizeValue`, `canonicalDigest`, `createGovernedEffectContext`) |
 | `runtimes/node/node-mechanic-registry-loader.mjs` | Reads declared registry authority (`kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json`); the dispatch map is a pure function of declared authority |
 | `runtimes/node/*-port.conformance.test.mjs` (11 files) | Platform conformance harness; referenced as `conformanceRef` by harness execution plans |
@@ -129,6 +163,7 @@ The harness bindings pin SDA `fb4c98f`, where `node-native-mechanic-providers.mj
 | `src/scenario_kernel/kernel/disposition_resolver.py` | Disposition resolution |
 | `src/scenario_kernel/execution/execution_authority_resolver.py`, `execution_observer.py` | Abstract kernel ports |
 | `src/scenario_kernel/platform/consumer.py` | Consumer entrypoint harness |
+| `src/scenario_kernel/platform/execution_graph.py` | Graph-v3 token scheduler; target-native resolver for immutable canonical graph authority |
 | `tests/conformance/*` | Kernel conformance suite (execution-vector, platform-adapters, fixture drivers) |
 | `binding/scenario-kernel-python.binding.json`, `projection/*`, `conformance/scenario-kernel-python.conformance.json` | Binding, target registration, conformance record |
 | `src/scenario_kernel/generated/*`, `generated_execution/*` | **GENERATED** |
@@ -141,6 +176,7 @@ The harness bindings pin SDA `fb4c98f`, where `node-native-mechanic-providers.mj
 | `src/ScenarioKernel.Execution/*` | Abstract kernel ports (`IContractValidator`, `IDispositionResolver`, `IExecutionAuthorityResolver`, `IExecutionObserver`, `ISemanticExecutor`) |
 | `src/ScenarioKernel.Platform/ScenarioKernel.Platform.csproj` | Consumer platform entrypoint; referenced by every projected C# consumer |
 | `src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs` | Consumer platform embodiment |
+| `src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs` | Graph-v3 token scheduler; target-native resolver for immutable canonical graph authority |
 | `tests/ScenarioKernel.ConformanceTests/*` (kernel suite: ExecutionVectorFixtureTests, AdapterConformanceTests, expectation catalog, fixture drivers, in-memory observer, passthrough resolver) | Kernel conformance harness |
 | `binding/scenario-kernel-csharp.binding.json`, `projection/*`, `conformance/scenario-kernel-csharp.conformance.json` | Binding, target registration, conformance record |
 | `src/ScenarioKernel/Generated/*`, `src/ScenarioKernel.Contracts/Generated/*` | **GENERATED** |
@@ -317,7 +353,7 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 
 ---
 
-## 8. Current projection status (SDA HEAD `b40153a`, 2026-08-16)
+## 8. Projection baseline (`b40153a`) and graph-v3 review (`9bfc23d`, 2026-08-16)
 
 | Item | State |
 |---|---|
@@ -328,14 +364,15 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 | `bind-profile-governed-json-authority-ingestion` / `bind-profile-governed-proof-binding-evaluation` + conformance verifiers | Admitted SDA capabilities with authority + conformance receipts (referenced by harness bindings) |
 | `deterministic-semantic-vector-indexer` | Authority admitted at `b40153a` |
 | Tooling capabilities | All 47 tooling capabilities promoted to projected runtimes (`e569830`); `LanguageDeclarationProvider` delegated to a projected capability runtime (`72eaffd`); hand-authored provider logic eliminated and bound to projected runtimes (`43daaf6`) |
-| Remaining recorded step | Corpus re-projection wave: checked-in `conformance-query` files in both repositories still embed pre-repin refs (`node-native-mechanic-providers.mjs`) and must regenerate from the repinned catalog; cross-language toolchain gate |
+| Live harness re-pin | **Complete:** both SideFX bindings and receipts pin `9bfc23d`; the two SideFX consumers and canonical-feature authoring consumer are reprojected; harness aggregate 248/248 |
+| Remaining recorded step | Corpus-wide re-projection: historical checked-in queries outside the aggregate still embed retired-monolith refs and must regenerate from the repinned catalog; cross-language toolchain gate |
 
 ---
 
-## 9. Re-pinning obligations imposed on `agentic-harness`
+## 9. Re-pinning status and remaining obligations in `agentic-harness`
 
-1. **Sidefx platform bindings.** `json-authority-ingestion-provider.binding.json` and `proof-binding-evaluation-provider.binding.json` digest-pin `node-native-mechanic-providers.mjs` at SDA revision `fb4c98f` — a file that no longer exists at SDA HEAD. Re-pin `providerRepositoryRevision` and `providerSourceSet` digests to the projected capability runtimes (or to the loader + declared registry authority) through the self-hosted tooling conveyor; keep the `providerAuthority` refs (`bind-profile-governed-*` authorities), which are already the canonical homes.
-2. **Checked-in conformance queries.** Harness `projected/query/*` files still embed the pre-repin `implementationRef` values; regenerate them from the repinned SDA catalog (the re-projection wave already recorded in SDA's `b40153a` commit message).
+1. **Sidefx platform bindings — complete.** `json-authority-ingestion-provider.binding.json` and `proof-binding-evaluation-provider.binding.json` pin revision `9bfc23d`, the split provider/registry source sets, current authorities, and renewed conformance receipts. Their binding, candidate-set, projected-circuit, and integration-receipt digests reproduce.
+2. **Checked-in conformance queries — partial.** The three aggregate-relevant consumers are regenerated. Historical `projected/query/*` files elsewhere in the corpus still embed pre-repin `implementationRef` values; regenerate those through a bounded corpus projection wave rather than hand-editing generated artifacts.
 3. **Legitimate resolver references remain.** Node's import of `admitted-consumer-platform.mjs`, C#'s `ProjectReference` to `ScenarioKernel.Platform.csproj`, Python's `PYTHONPATH=languages/python/src`, and the `language-target-registration.json` fixture references stay — these resolve resolver bodies.
 4. **Non-languages pinned surfaces.** `tools/src/primitives/strict-json.ts` is in the JSON binding's source set; under ADR-0013 the `tools/src/` surface shrinks monotonically, so this reference should also migrate to a projected primitive capability. `artifacts/tools/dist/interfaces/consumer-projection/project.js` and `artifacts/cb/8436cf4c2c45f1c1` are projection pipeline artifacts, not resolver bodies.
 
@@ -352,16 +389,16 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 
 ---
 
-## 11. Open items for review
+## 11. Remaining actions
 
 1. **Declare resolver boundaries.** Ratify this inventory as the governing classification and add the boundary declaration to each `languages/*/binding/scenario-kernel-*.binding.json` (schema choice needed).
-2. **Interim provider modules.** The 20 provider modules in `runtimes/node/` (16 loader-admitted port providers, the JSON-ingestion and proof-binding providers, the semantic vector indexer, and the two `node-graph-*` profile providers) remain hand-authored. Decide explicitly: they are interim resolver-admitted bodies with projection obligations, retired only after projected runtimes pass legacy-provider-equivalence (this document assumes that reading of ADR-0013 §3).
+2. **Interim provider modules.** The 20 provider modules in `runtimes/node/` (16 loader-admitted port providers, the JSON-ingestion and proof-binding providers, the semantic vector indexer, and the two `node-graph-*` profile providers) remain hand-authored. Their boundary is now explicit: generic target-native graph dispatch/evaluation belongs to the resolver; domain-specific provider behavior is an interim projection obligation. Retire the latter only after projected runtimes pass legacy-provider-equivalence.
 3. **Duplicate contract trees.** `src/contracts/` vs `src/generated/` in TypeScript and Python, and `ScenarioKernel.Contracts/` vs `Generated/` in C# — confirm deletion of the hand-authored duplicates (workspace-shape-intent line 552).
 4. **Kernel parity gaps.** Swift and Kotlin lack kernel embodiments; C++ has projection config but no kernel. ADR-0013/ADR-0008 imply each active language ecosystem owns its resolver.
 5. **C++ hygiene.** Remove tracked WinRT generated headers under `presentation/winui3/Generated Files/`.
 6. **Go `generatedui`.** Relocate `ui_protocol_v3.generated.go` to a generated capability package.
 7. **Java duplicate `DispositionResolver`.** One in `execution/`, one in `kernel/` — retain only the kernel one.
-8. **Harness re-pin sequencing.** Re-pin the two sidefx bindings only after the SDA corpus re-projection wave lands, so digests reference projected runtimes rather than an intermediate state.
+8. **Harness re-pin sequencing — complete for the live bindings.** The two SideFX bindings now reference the admitted split-provider state at `9bfc23d`. Keep the remaining corpus re-projection serial and digest-driven so historical query artifacts cannot become active again.
 9. **Non-languages evidence.** `tools/src/primitives/strict-json.ts` and the projector CLI references belong to the tools-surface shrinkage track (ADR-0013), not the languages track; track them in the same monotonic-shrinkage baseline.
 10. **Canonical gap features.** The six inventory items with no harness capability counterpart now have canonical Gherkin write-ups in the harness (`agentic-harness/features/`). Each declares the gap behavior as capability authority, ready for the ordinary authoring circuit (contracts, semantic graph, fixtures, projection). Map and admit them before retiring the corresponding SDA bodies:
 
@@ -376,7 +413,7 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 
 ---
 
-## Appendix A — Harness binding digest evidence (verbatim)
+## Appendix A — Current harness binding digest evidence
 
 **`agentic-harness/authority/sidefx-semantic-brain/platform/json-authority-ingestion-provider.binding.json`**
 
@@ -384,7 +421,7 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 bindingType:               sidefx-json-authority-ingestion-provider-binding.v1
 lifecycle:                 ADMITTED
 providerRepository:        scenario-driven-architecture
-providerRepositoryRevision: fb4c98f235db13f911dd87da6809514d8745a01c
+providerRepositoryRevision: 9bfc23d841226599a338bc530c0d5a0fe327531e
 platformCapabilityId:      sda-json-authority-ingestion-port.v1
 providerAuthority.authorityRef:
   ../../../../scenario-driven-architecture/capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/
@@ -394,8 +431,8 @@ providerSourceSet:
       sha256:dce62cdc3cfc1b5acefbccf5bd28196639e43763a18e188598b935bab6ff7b89
   - tools/src/primitives/strict-json.ts
       sha256:c787ee6f029c9f693a98d61b3b9a62977137837233e04d0d71e4019a790b2cfc
-  - languages/typescript/runtimes/node/node-native-mechanic-providers.mjs
-      sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56
+  - languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs
+      sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83
 genericConformance.disposition: SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT
 ```
 
@@ -405,7 +442,7 @@ genericConformance.disposition: SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT
 bindingType:               sidefx-proof-binding-evaluation-provider-binding.v1
 lifecycle:                 ADMITTED
 providerRepository:        scenario-driven-architecture
-providerRepositoryRevision: fb4c98f235db13f911dd87da6809514d8745a01c
+providerRepositoryRevision: 9bfc23d841226599a338bc530c0d5a0fe327531e
 platformCapabilityId:      sda-proof-binding-evaluation-port.v1
 providerAuthority.authorityRef:
   ../../../../scenario-driven-architecture/capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/
@@ -413,8 +450,8 @@ providerAuthority.authorityRef:
 providerSourceSet:
   - languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs
       sha256:7e4bb359fa4ecac4b76837a0ccb672b7d589f0e4720940dfca50e0b18d286eab
-  - languages/typescript/runtimes/node/node-native-mechanic-providers.mjs
-      sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56
+  - languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs
+      sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83
   - kernel/contracts/execution/scenario-kernel-execution-vector.json
       sha256:efefc64f6c413ec99cca6735d372c4840ea5960859d29517d758ebea771e9142
 genericConformance.disposition: SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT

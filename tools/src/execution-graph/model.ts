@@ -1,7 +1,6 @@
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
-
 export type CellAltitude = "scenario" | "mechanic" | "provider" | "physical";
 export type CellExecutionKind = CellAltitude | "junction";
 export type EdgeKind = "sequence" | "selection" | "broadcast" | "join" | "recurrence" | "return" |
@@ -85,9 +84,11 @@ export interface SemanticExecutionGraph {
   readonly recurrenceAuthorities: readonly {
     readonly recurrenceAuthorityId: string;
     readonly continuationVariant: string;
+    readonly continuationVariants?: readonly string[];
     readonly stopVariant: string;
     readonly maximumIterations: number;
     readonly budgetContractId?: string;
+    readonly budgetValuePath?: string;
     readonly cancellationPolicy: "route-cancelled" | "complete-current" | "immediate";
     readonly authorityDigest: string;
   }[];

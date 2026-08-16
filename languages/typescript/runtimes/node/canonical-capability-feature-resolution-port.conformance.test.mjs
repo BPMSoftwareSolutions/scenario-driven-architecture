@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { resolveCanonicalCapabilityFeature } from "./node-mechanic-registry-loader.mjs";
+import { createNodeMechanicRegistry, resolveCanonicalCapabilityFeature } from "./node-mechanic-registry-loader.mjs";
 
 const feature = `@capability:proof-capability
 @root-scenario:prove-resolution
@@ -52,6 +52,30 @@ test("resolves a capability identity beneath an explicitly governed root and pre
       outcomeId: "proof",
       outcomeContractId: "proof.v1"
     });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("registry dispatch supplies the application binding URL to the canonical feature provider", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-canonical-feature-registry-"));
+  try {
+    fs.mkdirSync(path.join(root, "features"));
+    fs.mkdirSync(path.join(root, "projected"));
+    fs.writeFileSync(path.join(root, "features", "proof-capability.feature"), feature, "utf8");
+    const registry = createNodeMechanicRegistry({
+      bindingUrl: bindingUrl(root),
+      invokeBinding: async () => { throw new Error("Nested invocation is not used."); }
+    });
+    const provider = registry.eventPorts.get("sda-canonical-capability-feature-resolution-port.v1");
+    assert.ok(provider);
+    const result = await provider(
+      { configuration: { governedRootRefs: [".."] } },
+      { carrierType: "capability-feature-authoring-request.v1", featureReference: "proof-capability" },
+      {}
+    );
+    assert.equal(result.sourceRef, "features/proof-capability.feature");
+    assert.equal(result.identities.capabilityId, "proof-capability");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

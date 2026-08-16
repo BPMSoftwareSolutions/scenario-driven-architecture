@@ -9,8 +9,7 @@
   "admittedOnce": true,
   "isResolverBoundary": false,
   "projectionObligation": "DUE",
-  "projectionObligationBecameDue": "2026-08-16",
-  "projectionObligationTrigger": "workstream-h-closed: all three harness pilots compiled from admitted authority and projected",
+  "projectionObligationTrigger": "workstream-h-admitted: all three harness pilots pass graph-native cross-target execution and the aggregate reference gate",
   "selfHostingEvidence": "REQUIRED_BEFORE_CLOSE",
   "replacement": {
     "trigger": "workstream-h-closed",
@@ -23,76 +22,64 @@
   },
   "baseline": {
     "recordedAt": "2026-08-16",
-    "recordedAtRevision": "workstream-h-compilation",
+    "recordedAtRevision": "0f8c85e",
     "files": 13,
-    "lines": 1580,
-    "note": "Recorded at Workstream H closure. 1,495 lines inherited from 0f8c85e; the remainder closes the H gap: compiling inlined transformation expressions, invoke-scenario decomposition, declared scenario outcome variants, and the undeclared-branch-variant invariant. The cap governs all growth from here; the surface may now only shrink toward deletion.",
+    "lines": 1495,
+    "note": "Immutable admission ceiling from ADR-0014 and revision 0f8c85e. Later behavior does not move this ceiling; the surface may only shrink toward deletion.",
     "growthDisposition": "BOOTSTRAP_SURFACE_EXPANSION"
   },
   "surface": [
     {
       "path": "tools/src/execution-graph/canonical-json.ts",
-      "lines": 24,
       "role": "canonical JSON ordering and digest primitive"
     },
     {
       "path": "tools/src/execution-graph/compiler.ts",
-      "lines": 310,
       "role": "capability authority to canonical graph compilation"
     },
     {
       "path": "tools/src/execution-graph/index.ts",
-      "lines": 12,
       "role": "package export seam"
     },
     {
       "path": "tools/src/execution-graph/legacy-plan-lifter.ts",
-      "lines": 102,
+      "disposition": "DELETED",
       "role": "temporary v1/v2 plan lifter; rejects unrepresentable topology"
     },
     {
       "path": "tools/src/execution-graph/model.ts",
-      "lines": 184,
       "role": "graph type model"
     },
     {
       "path": "tools/src/execution-graph/normalizer.ts",
-      "lines": 56,
       "role": "deterministic graph normalization"
     },
     {
       "path": "tools/src/execution-graph/overlay-resolver.ts",
-      "lines": 44,
       "role": "provider slot to realization overlay resolution"
     },
     {
       "path": "tools/src/execution-graph/plan-v3.ts",
-      "lines": 56,
       "role": "plan v3 envelope rendering"
     },
     {
       "path": "tools/src/execution-graph/projections.ts",
-      "lines": 69,
       "role": "diagram and data projections from graph authority"
     },
     {
       "path": "tools/src/execution-graph/scheduler.ts",
-      "lines": 278,
       "role": "generic graph token scheduler and cell protocol embodiment"
     },
     {
       "path": "tools/src/execution-graph/topology-verifier.ts",
-      "lines": 69,
       "role": "planned versus observed topology closure"
     },
     {
       "path": "tools/src/execution-graph/transformation-compiler.ts",
-      "lines": 234,
       "role": "semantic transformation AST to cells and junctions"
     },
     {
       "path": "tools/src/execution-graph/validator.ts",
-      "lines": 142,
       "role": "graph admission invariants"
     }
   ],

@@ -85,6 +85,7 @@ export class ConsumerProjectionPlanBuilder {
     // capability is graph-native and emits plan v3 only rather than a fabricated
     // linear plan. This is the per-capability cutover boundary.
     const graphNativeTopology =
+      graph.capability.executionTopologyAuthority === "graph-v3" ||
       (graph.capability.edgeGroups?.length ?? 0) > 0 ||
       (graph.capability.recurrenceAuthorities?.length ?? 0) > 0;
     const executionPlans: Partial<Record<ConsumerProjectionTarget, ConsumerExecutionEmbodimentPlan>> = {};

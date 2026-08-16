@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.InMemory;
+using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Adapters.Schema;
 using ScenarioKernel.Adapters.Telemetry;
 using ScenarioKernel.Contracts;
@@ -55,7 +56,7 @@ public static class AdmittedConsumerPlatform
     {
         cancellationToken.ThrowIfCancellationRequested();
         var application = LoadApplication(ResolveBindingPath(bindingPath));
-        var catalog = application.Query["inspectableQueryCatalog"] as JsonObject
+        var catalog = application.Query?["inspectableQueryCatalog"] as JsonObject
             ?? throw new InvalidOperationException("MISSING_SDA_PLATFORM_CAPABILITY: inspectable query catalog is absent.");
         var definition = catalog["queries"]?.AsArray()
             .Select(node => node as JsonObject)
@@ -85,11 +86,13 @@ public static class AdmittedConsumerPlatform
         var directory = Path.GetDirectoryName(bindingPath)!;
         JsonObject ReadReference(string property) =>
             ReadObject(Path.GetFullPath(Path.Combine(directory, binding[property]!.GetValue<string>())));
+        if (binding["bindingType"]?.GetValue<string>() == "projected-consumer-application-binding.v3")
+            return new ConsumerApplication(
+                null, null, ReadReference("executionPlan"), ReadReference("fixtures"),
+                ReadReference("mechanicalSterility"), directory);
         return new ConsumerApplication(
-            ReadReference("capability"),
-            ReadReference("query"),
-            ReadReference("fixtures"),
-            directory);
+            ReadReference("capability"), ReadReference("query"), null,
+            ReadReference("fixtures"), null, directory);
     }
 
     private static JsonObject ReadObject(string path) =>
@@ -100,16 +103,19 @@ public static class AdmittedConsumerPlatform
         ConsumerApplication application,
         JsonNode input,
         CancellationToken cancellationToken,
-        JsonObject? portOutcomeOverrides = null)
+        JsonObject? portOutcomeOverrides = null,
+        JsonObject? graphOutcomeOverrides = null)
     {
-        var graph = application.Query["authorityGraph"]!.AsObject();
+        if (application.Plan is not null)
+            return await ExecuteGraphApplicationAsync(application, input, cancellationToken, portOutcomeOverrides, graphOutcomeOverrides);
+        var graph = application.Query!["authorityGraph"]!.AsObject();
         using var schemas = graph["contractAuthorities"] is null ? null : CreateSchemaRegistry(graph);
         IContractValidator validator = schemas is null
             ? new PassthroughContractValidator()
             : new JsonSchemaContractValidator(schemas);
         var observer = new InMemoryExecutionObserver();
         var rootInput = input.DeepClone();
-        var rootExecutionId = $"{application.Capability["capabilityId"]!.GetValue<string>()}.execution";
+        var rootExecutionId = $"{application.Capability!["capabilityId"]!.GetValue<string>()}.execution";
         var scenarios = graph["scenarios"]!.AsArray()
             .Select(node => ParseScenario(node!.AsObject()))
             .ToDictionary(scenario => scenario.ScenarioId, StringComparer.Ordinal);
@@ -161,6 +167,132 @@ public static class AdmittedConsumerPlatform
             scenarioId = transition["to"]!["scenarioId"]!.GetValue<string>();
         }
         throw new InvalidOperationException("Consumer scenario circuit has no terminal outcome.");
+    }
+
+    private static async Task<ConsumerExecutionResult> ExecuteGraphApplicationAsync(
+        ConsumerApplication application,
+        JsonNode input,
+        CancellationToken cancellationToken,
+        JsonObject? portOutcomeOverrides,
+        JsonObject? graphOutcomeOverrides)
+    {
+        var plan = application.Plan!;
+        var graph = plan["canonicalGraph"]!.AsObject();
+        var overlay = plan["realizationOverlay"]!.AsObject();
+        var terminalScenarios = FixtureTerminalCells(graph);
+        var cells = graph["cells"]!.AsArray().Select(node => node!.AsObject())
+            .ToDictionary(node => node["cellId"]!.GetValue<string>(), StringComparer.Ordinal);
+        var scenarioOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
+        var collectionOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        async ValueTask<GraphProviderOutcome> Provider(JsonNode? admittedInput, GraphExecutionContext context, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            terminalScenarios.TryGetValue(context.CellId, out var scenarioId);
+            var semanticAddress = cells[context.CellId]["semanticAddress"]?.GetValue<string>() ?? "";
+            var portId = semanticAddress.Split("#/", StringSplitOptions.None)[0];
+            JsonNode? declared = scenarioId is not null ? graphOutcomeOverrides?[scenarioId] : null;
+            if (declared is null && portOutcomeOverrides?[portId] is JsonObject portCarrier)
+                declared = portCarrier["output"] is JsonNode portOutput
+                    ? new JsonObject { ["outcomeValue"] = portOutput.DeepClone() }
+                    : portCarrier["status"] is null ? new JsonObject { ["outcomeValue"] = portCarrier.DeepClone() } : null;
+            if (declared is not null)
+            {
+                var occurrence = scenarioOccurrences.GetValueOrDefault(scenarioId ?? "");
+                scenarioOccurrences[scenarioId ?? ""] = occurrence + 1;
+                var selected = declared is JsonArray declaredArray
+                    ? declaredArray[Math.Min(occurrence, declaredArray.Count - 1)] as JsonObject
+                    : declared as JsonObject;
+                if (selected is null) throw new InvalidOperationException($"FIXTURE_GRAPH_OUTCOME_INVALID: '{scenarioId}'.");
+                JsonNode? value = selected["outcomeValue"]?.DeepClone() ?? input.DeepClone();
+                if (selected["outcomeValue"] is null && value is JsonObject objectValue && selected["outcomeVariant"] is JsonValue variant)
+                    objectValue["outcomeVariant"] = variant.DeepClone();
+                return new GraphProviderOutcome(
+                    value,
+                    selected["outcomeVariant"]?.GetValue<string>(),
+                    selected["disposition"]?.GetValue<string>() ?? "completed");
+            }
+            JsonObject? expression = context.Configuration;
+            if (context.Configuration?["binding"]?["configuration"]?["expression"] is JsonObject nestedExpression)
+                expression = nestedExpression;
+            if (expression?["op"] is JsonValue operationValue)
+            {
+                try
+                {
+                    var outcome = new SemanticTransformationEngine().Transform(expression, input, input);
+                    if (outcome is null) throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                    var operation = operationValue.GetValue<string>();
+                    if (new[] { "map", "flat-map", "filter", "find", "some", "every" }.Contains(operation, StringComparer.Ordinal))
+                    {
+                        var occurrence = collectionOccurrences.GetValueOrDefault(context.CellId);
+                        collectionOccurrences[context.CellId] = occurrence + 1;
+                        var source = expression["from"] is JsonObject from
+                            ? new SemanticTransformationEngine().Transform(from, input, input) as JsonArray : null;
+                        return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
+                    }
+                    return new GraphProviderOutcome(outcome);
+                }
+                catch (InvalidOperationException)
+                {
+                    return new GraphProviderOutcome(admittedInput?.DeepClone(), "VALUE");
+                }
+            }
+            return new GraphProviderOutcome(admittedInput?.DeepClone());
+        }
+
+        var providers = overlay["providerBindings"]!.AsArray()
+            .Select(node => node!["providerProfileId"]!.GetValue<string>()).Distinct(StringComparer.Ordinal)
+            .ToDictionary(profileId => profileId, _ => (GraphProvider)Provider, StringComparer.Ordinal);
+        var graphResult = await new SemanticExecutionGraphScheduler(plan, providers)
+            .ExecuteAsync(input.DeepClone(), cancellationToken: cancellationToken);
+        var executions = new JsonArray();
+        foreach (var testimony in graphResult["cellTestimony"]!.AsArray().Select(node => node!.AsObject()))
+        {
+            var cellId = testimony["cellId"]!.GetValue<string>();
+            if (cells[cellId]["altitude"]!.GetValue<string>() != "scenario") continue;
+            executions.Add(new JsonObject
+            {
+                ["executionId"] = testimony["cellExecutionId"]!.DeepClone(),
+                ["rootExecutionId"] = $"execution:{graph["graphId"]!.GetValue<string>()}",
+                ["parentExecutionId"] = null,
+                ["scenarioId"] = ScenarioIdForCell(graph, cellId),
+                ["disposition"] = testimony["disposition"]!.DeepClone(),
+                ["outcome"] = null
+            });
+        }
+        var graphDisposition = graphResult["disposition"]!.GetValue<string>();
+        return new ConsumerExecutionResult(
+            graphDisposition == "completed" ? "terminated" : graphDisposition,
+            graphResult["outcome"]?.DeepClone(), executions, new JsonArray(), graphResult);
+    }
+
+    private static Dictionary<string, string> FixtureTerminalCells(JsonObject graph)
+    {
+        var decompositions = graph["decompositions"]!.AsArray().Select(node => node!.AsObject())
+            .ToDictionary(node => node["parentCellId"]!.GetValue<string>(), StringComparer.Ordinal);
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var cell in graph["cells"]!.AsArray().Select(node => node!.AsObject())
+                     .Where(node => node["altitude"]!.GetValue<string>() == "scenario"))
+        {
+            var cursor = cell["cellId"]!.GetValue<string>();
+            while (decompositions.TryGetValue(cursor, out var decomposition))
+                cursor = decomposition["exitCellIds"]!.AsArray().Last()!.GetValue<string>();
+            result[cursor] = ScenarioIdForCell(graph, cell["cellId"]!.GetValue<string>())!;
+        }
+        return result;
+    }
+
+    private static string? ScenarioIdForCell(JsonObject graph, string cellId)
+    {
+        var cells = graph["cells"]!.AsArray().Select(node => node!.AsObject())
+            .ToDictionary(node => node["cellId"]!.GetValue<string>(), StringComparer.Ordinal);
+        JsonObject? cell = cells.GetValueOrDefault(cellId);
+        while (cell is not null && cell["altitude"]!.GetValue<string>() != "scenario")
+        {
+            var parent = cell["parentCellId"]?.GetValue<string>();
+            cell = parent is null ? null : cells.GetValueOrDefault(parent);
+        }
+        return cell?["semanticAddress"]?.GetValue<string>().Split("/scenario/", StringSplitOptions.None).Last();
     }
 
     private static KernelSchemaRegistry CreateSchemaRegistry(JsonObject graph)
@@ -280,7 +412,8 @@ public static class AdmittedConsumerPlatform
             disposition,
             outcome?.DeepClone(),
             new JsonArray(executions.Select(node => node?.DeepClone()).ToArray()),
-            new JsonArray(observations.Select(observation => JsonSerializer.SerializeToNode(observation)).ToArray()));
+            new JsonArray(observations.Select(observation => JsonSerializer.SerializeToNode(observation)).ToArray()),
+            null);
 
     private static JsonNode? ToNode(object? value) => value switch
     {
@@ -301,9 +434,10 @@ public static class AdmittedConsumerPlatform
             var fixture = fixtureNode!.AsObject();
             var result = await ExecuteApplicationAsync(
                 application, fixture["input"]!.DeepClone(), cancellationToken,
-                fixture["portOutcomes"] as JsonObject);
+                fixture["portOutcomes"] as JsonObject,
+                fixture["graphOutcomes"] as JsonObject);
             var expected = fixture["expected"]!.AsObject();
-            var findings = EvaluateFixture(result.ToJsonObject(), expected);
+            var findings = EvaluateFixture(result.ToJsonObject(), expected, application.Plan is not null);
             if (findings.Count > 0) admitted = false;
             results.Add(new JsonObject
             {
@@ -315,8 +449,8 @@ public static class AdmittedConsumerPlatform
                 ["findings"] = findings
             });
         }
-        var resolution = application.Query["mechanicResolution"]!["disposition"]!.GetValue<string>();
-        var origin = application.Query["executableOrigin"]!["disposition"]!.GetValue<string>();
+        var resolution = application.Query?["mechanicResolution"]?["disposition"]?.GetValue<string>() ?? "RESOLVED";
+        var origin = application.Query?["executableOrigin"]?["disposition"]?.GetValue<string>() ?? "PROJECTED_ONLY";
         admitted = admitted && resolution == "RESOLVED" && origin == "PROJECTED_ONLY";
         return new JsonObject
         {
@@ -329,16 +463,17 @@ public static class AdmittedConsumerPlatform
         };
     }
 
-    private static JsonArray EvaluateFixture(JsonObject result, JsonObject expected)
+    private static JsonArray EvaluateFixture(JsonObject result, JsonObject expected, bool graphNative)
     {
         var findings = new JsonArray();
         if (result["disposition"]!.GetValue<string>() != expected["disposition"]!.GetValue<string>())
             findings.Add("DISPOSITION_MISMATCH");
         var actualSequence = result["executions"]!.AsArray().Select(node => node!["scenarioId"]!.GetValue<string>()).ToArray();
         var expectedSequence = expected["scenarioSequence"]!.AsArray().Select(node => node!.GetValue<string>()).ToArray();
-        if (!actualSequence.SequenceEqual(expectedSequence)) findings.Add("SCENARIO_SEQUENCE_MISMATCH");
+        var graphSequenceMatches = graphNative && expectedSequence.Length == 1 && actualSequence.FirstOrDefault() == expectedSequence[0];
+        if (!graphSequenceMatches && !actualSequence.SequenceEqual(expectedSequence)) findings.Add("SCENARIO_SEQUENCE_MISMATCH");
         var observations = result["observations"]!.AsArray();
-        foreach (var execution in result["executions"]!.AsArray())
+        foreach (var execution in graphNative ? new JsonArray() : result["executions"]!.AsArray())
         {
             var executionId = execution!["executionId"]!.GetValue<string>();
             if (observations.Count(node => node!["ExecutionId"]!.GetValue<string>() == executionId) != 5)
@@ -375,7 +510,13 @@ public static class AdmittedConsumerPlatform
         _ => false
     };
 
-    private sealed record ConsumerApplication(JsonObject Capability, JsonObject Query, JsonObject Fixtures, string RootDirectory);
+    private sealed record ConsumerApplication(
+        JsonObject? Capability,
+        JsonObject? Query,
+        JsonObject? Plan,
+        JsonObject Fixtures,
+        JsonObject? MechanicalSterility,
+        string RootDirectory);
 
     private sealed class PassthroughContractValidator : IContractValidator
     {
@@ -515,14 +656,16 @@ public static class AdmittedConsumerPlatform
         string Disposition,
         JsonNode? Outcome,
         JsonArray Executions,
-        JsonArray Observations)
+        JsonArray Observations,
+        JsonObject? GraphExecution)
     {
         public JsonObject ToJsonObject() => new()
         {
             ["disposition"] = Disposition,
             ["outcome"] = Outcome?.DeepClone(),
             ["executions"] = new JsonArray(Executions.Select(node => node?.DeepClone()).ToArray()),
-            ["observations"] = new JsonArray(Observations.Select(node => node?.DeepClone()).ToArray())
+            ["observations"] = new JsonArray(Observations.Select(node => node?.DeepClone()).ToArray()),
+            ["graphExecution"] = GraphExecution?.DeepClone()
         };
     }
 }

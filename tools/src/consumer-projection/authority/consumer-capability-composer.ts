@@ -30,6 +30,9 @@ export class ConsumerCapabilityComposer {
       ...(edgeGroups ? { edgeGroups } : {}),
       ...(recurrenceAuthorities ? { recurrenceAuthorities } : {}),
       ...(scenarioOutcomes ? { scenarioOutcomes } : {}),
+      ...(semanticGraphAuthority?.executionTopologyAuthority === "graph-v3"
+        ? { executionTopologyAuthority: "graph-v3" as const }
+        : {}),
       ...(typeof authority.rootScenarioId === "string" ? { rootScenarioId: authority.rootScenarioId } : {}),
       ...(typeof authority.name === "string" ? { name: authority.name } : {}),
       ...(typeof authority.mode === "string" ? { mode: authority.mode } : {}),

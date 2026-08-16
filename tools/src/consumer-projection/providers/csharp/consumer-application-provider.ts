@@ -498,6 +498,10 @@ export function renderDirectoryBuildProps(buildOutputRoot: string): string {
   return `<Project>\n  <PropertyGroup>\n    <SdaConsumerProjectionBuildRoot Condition="'$(SdaConsumerProjectionBuildRoot)' == ''">$(MSBuildThisFileDirectory)${buildOutputRoot}</SdaConsumerProjectionBuildRoot>\n  </PropertyGroup>\n  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerSdk.generated'))">\n    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\\bin\\sdk\\</BaseOutputPath>\n    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\\obj\\sdk\\</BaseIntermediateOutputPath>\n    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\\obj\\sdk\\</MSBuildProjectExtensionsPath>\n  </PropertyGroup>\n  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerCli.generated'))">\n    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\\bin\\cli\\</BaseOutputPath>\n    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\\obj\\cli\\</BaseIntermediateOutputPath>\n    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\\obj\\cli\\</MSBuildProjectExtensionsPath>\n  </PropertyGroup>\n  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerWpf.generated'))">\n    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\\bin\\wpf\\</BaseOutputPath>\n    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\\obj\\wpf\\</BaseIntermediateOutputPath>\n    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\\obj\\wpf\\</MSBuildProjectExtensionsPath>\n  </PropertyGroup>\n  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('ProjectedConsumerAvalonia.generated'))">\n    <BaseOutputPath>$(SdaConsumerProjectionBuildRoot)\\bin\\avalonia\\</BaseOutputPath>\n    <BaseIntermediateOutputPath>$(SdaConsumerProjectionBuildRoot)\\obj\\avalonia\\</BaseIntermediateOutputPath>\n    <MSBuildProjectExtensionsPath>$(SdaConsumerProjectionBuildRoot)\\obj\\avalonia\\</MSBuildProjectExtensionsPath>\n  </PropertyGroup>\n</Project>\n`;
 }
 
+export function renderDirectoryBuildTargets(): string {
+  return `<Project>\n  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\\execution-plans')">\n    <Content Include="$(MSBuildThisFileDirectory)..\\execution-plans\\*.json" Link="authority\\execution-plans\\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />\n  </ItemGroup>\n</Project>\n`;
+}
+
 export class CsharpConsumerApplicationProvider implements ConsumerApplicationProvider {
   readonly target = "csharp" as const;
 
@@ -513,7 +517,10 @@ export class CsharpConsumerApplicationProvider implements ConsumerApplicationPro
     const hasCli = activeInterfaces.some((binding) => binding.kind === "cli");
     const hasSdk = activeInterfaces.some((binding) => binding.kind === "sdk");
     const ui = uiAuthority(input);
-    const files = [entry("csharp/Directory.Build.props", renderDirectoryBuildProps(buildRoot))];
+    const files = [
+      entry("csharp/Directory.Build.props", renderDirectoryBuildProps(buildRoot)),
+      entry("csharp/Directory.Build.targets", renderDirectoryBuildTargets())
+    ];
     if (hasCli || hasSdk) {
       files.push(
         entry("csharp/ProjectedConsumerClient.generated.cs", renderSdkClient()),

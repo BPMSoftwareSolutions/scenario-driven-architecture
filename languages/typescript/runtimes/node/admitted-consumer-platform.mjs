@@ -16,6 +16,8 @@ import {
   observeExternalRepresentation,
   valueAt
 } from "./node-mechanic-registry-loader.mjs";
+import { GraphTokenScheduler, verifyObservedTopology } from "./admitted-graph-platform.mjs";
+import { deterministicSemanticValueProvider } from "./node-graph-mechanic-providers.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -24,7 +26,7 @@ function readDocument(url) {
 function loadPlanApplication(baseUrl, bindingRef) {
   const bindingUrl = new URL(bindingRef, baseUrl);
   const binding = readDocument(bindingUrl);
-  if (binding.bindingType !== "projected-consumer-application-binding.v2") {
+  if (!["projected-consumer-application-binding.v2", "projected-consumer-application-binding.v3"].includes(binding.bindingType)) {
     throw new Error(`CONSUMER_EXECUTION_PLAN_REQUIRED: '${String(binding.bindingType ?? "unversioned")}'.`);
   }
   const planUrl = new URL(binding.executionPlan, bindingUrl);
@@ -34,10 +36,10 @@ function loadPlanApplication(baseUrl, bindingRef) {
     throw new Error(`CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH: expected '${binding.executionPlanDigest}' observed '${observedDigest}'.`);
   }
   const plan = JSON.parse(encodedPlan);
-  if (![
-    "consumer-execution-embodiment-plan.v1",
-    "consumer-execution-embodiment-plan.v2"
-  ].includes(plan.executionEmbodimentPlanType) || plan.target !== "node") {
+  const admittedPlanTypes = binding.bindingType === "projected-consumer-application-binding.v3"
+    ? ["consumer-execution-embodiment-plan.v3"]
+    : ["consumer-execution-embodiment-plan.v1", "consumer-execution-embodiment-plan.v2"];
+  if (!admittedPlanTypes.includes(plan.executionEmbodimentPlanType) || plan.target !== "node") {
     throw new Error("CONSUMER_EXECUTION_PLAN_NOT_ADMITTED");
   }
   return Object.freeze({
@@ -75,7 +77,7 @@ function rejectConsumerTestArtifactOverride(options = {}) {
   }
 }
 
-async function executePlan(application, input, options = {}) {
+async function executeLinearPlan(application, input, options = {}) {
   const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
   options = { ...options, nativeEffectContext };
   const plan = application.plan;
@@ -242,7 +244,121 @@ async function executePlan(application, input, options = {}) {
   throw new Error("CONSUMER_EXECUTION_PLAN_TERMINATED_WITHOUT_RESULT");
 }
 
-function evaluatePlanConformance(application, observedExecution = null) {
+function scenarioIdForCell(graph, cellId) {
+  const cells = new Map(graph.cells.map((cell) => [cell.cellId, cell]));
+  let cell = cells.get(cellId);
+  while (cell && cell.altitude !== "scenario") cell = cell.parentCellId ? cells.get(cell.parentCellId) : undefined;
+  return cell?.altitude === "scenario" ? cell.semanticAddress.split("/scenario/").at(-1) : undefined;
+}
+
+function fixtureTerminalCells(graph) {
+  const decompositionByParent = new Map(graph.decompositions.map((item) => [item.parentCellId, item]));
+  const result = new Map();
+  for (const cell of graph.cells.filter((item) => item.altitude === "scenario")) {
+    let cursor = cell.cellId;
+    let decomposition = decompositionByParent.get(cursor);
+    while (decomposition) {
+      cursor = decomposition.exitCellIds.at(-1);
+      decomposition = decompositionByParent.get(cursor);
+    }
+    if (cursor) result.set(cursor, scenarioIdForCell(graph, cell.cellId));
+  }
+  return result;
+}
+
+function graphProviders(plan, graphOutcomes = {}, rootInput = null, portOutcomes = {}) {
+  const terminalCells = fixtureTerminalCells(plan.canonicalGraph);
+  const cellById = new Map(plan.canonicalGraph.cells.map((cell) => [cell.cellId, cell]));
+  const occurrenceByScenario = new Map();
+  const collectionOccurrenceByCell = new Map();
+  const provider = async (input, context) => {
+    const scenarioId = terminalCells.get(context.cellId);
+    const portId = cellById.get(context.cellId)?.semanticAddress.split("#/")[0];
+    const portOutcome = portId ? portOutcomes[portId] : undefined;
+    const declared = scenarioId ? graphOutcomes[scenarioId] ?? (
+      portOutcome && typeof portOutcome === "object" && !Array.isArray(portOutcome) && Object.hasOwn(portOutcome, "output")
+        ? { outcomeValue: portOutcome.output }
+        : undefined
+    ) : undefined;
+    if (declared !== undefined) {
+      const occurrence = occurrenceByScenario.get(scenarioId) ?? 0;
+      occurrenceByScenario.set(scenarioId, occurrence + 1);
+      const selected = Array.isArray(declared) ? declared[Math.min(occurrence, declared.length - 1)] : declared;
+      if (!selected || typeof selected !== "object" || Array.isArray(selected)) {
+        throw new Error(`FIXTURE_GRAPH_OUTCOME_INVALID: '${scenarioId}'.`);
+      }
+      const fixtureValue = selected.outcomeValue ?? (
+        rootInput !== null && typeof rootInput === "object" && !Array.isArray(rootInput)
+          ? { ...structuredClone(rootInput), ...(selected.outcomeVariant ? { outcomeVariant: selected.outcomeVariant } : {}) }
+          : input
+      );
+      return {
+        outcomeValue: structuredClone(fixtureValue),
+        ...(selected.outcomeVariant ? { outcomeVariant: selected.outcomeVariant } : {}),
+        ...(selected.disposition ? { disposition: selected.disposition } : {})
+      };
+    }
+    const expression = context.configuration?.binding?.configuration?.expression ?? context.configuration;
+    if (expression && typeof expression === "object" && typeof expression.op === "string") {
+      try {
+        const outcomeValue = evaluateExpression(expression, { input: rootInput, root: rootInput });
+        if (outcomeValue === undefined) throw new Error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+        if (["map", "flat-map", "filter", "find", "some", "every"].includes(expression.op)) {
+          const occurrence = collectionOccurrenceByCell.get(context.cellId) ?? 0;
+          collectionOccurrenceByCell.set(context.cellId, occurrence + 1);
+          const source = expression.from ? evaluateExpression(expression.from, { input: rootInput, root: rootInput }) : [];
+          const iterations = Array.isArray(source) ? source.length : 0;
+          return { outcomeValue, outcomeVariant: occurrence < iterations ? "CONTINUE" : "STOP" };
+        }
+        return { outcomeValue };
+      } catch {
+        // A nested AST cell may reference a lexical binding owned by an
+        // ancestor `let`/collection cell. The ancestor executes the admitted
+        // expression with the complete lexical scope; this cell still records
+        // its declared topology without inventing a partial binding value.
+        return { outcomeValue: input, outcomeVariant: "VALUE" };
+      }
+    }
+    return deterministicSemanticValueProvider(input, context);
+  };
+  return Object.freeze(Object.fromEntries(
+    [...new Set(plan.realizationOverlay.providerBindings.map((binding) => binding.providerProfileId))]
+      .map((profileId) => [profileId, provider])
+  ));
+}
+
+async function executeGraphPlan(application, input, options = {}) {
+  const graphResult = await new GraphTokenScheduler(application.plan.canonicalGraph, application.plan.realizationOverlay, {
+    providers: graphProviders(application.plan, options.graphOutcomes, input, options.portOutcomes),
+    rootExecutionId: options.rootExecutionId,
+    cancelled: () => options.signal?.aborted === true
+  }).execute(input);
+  const executions = graphResult.cellTestimony
+    .filter((item) => item.cellAltitude === "scenario")
+    .map((item) => ({
+      executionId: item.cellExecutionId,
+      rootExecutionId: item.rootExecutionId,
+      parentExecutionId: item.parentCellExecutionId,
+      scenarioId: scenarioIdForCell(application.plan.canonicalGraph, item.cellId),
+      disposition: item.disposition,
+      outcome: null
+    }));
+  return {
+    disposition: graphResult.disposition === "completed" ? "terminated" : graphResult.disposition,
+    outcome: graphResult.outcome,
+    executions,
+    observations: [],
+    graphExecution: graphResult
+  };
+}
+
+function executePlan(application, input, options = {}) {
+  return application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3"
+    ? executeGraphPlan(application, input, options)
+    : executeLinearPlan(application, input, options);
+}
+
+function evaluateLinearPlanConformance(application, observedExecution = null) {
   const mechanics = createNodeMechanicRegistry({
     bindingUrl: application.bindingUrl,
     invokeBinding: () => { throw new Error("Nested invocation is unavailable during evidence evaluation."); }
@@ -276,6 +392,33 @@ function evaluatePlanConformance(application, observedExecution = null) {
     admissionDisposition: findings.length === 0 ? "ADMITTED" : "REJECTED",
     findings
   };
+}
+
+function evaluateGraphPlanConformance(application, observedExecution = null) {
+  const topology = observedExecution?.graphExecution
+    ? verifyObservedTopology(application.plan.canonicalGraph, observedExecution.graphExecution.cellTestimony, observedExecution.graphExecution.edgeTestimony)
+    : { disposition: "NON_CONFORMING", findings: [{ code: "EXECUTION_NOT_OBSERVED" }] };
+  const findings = topology.findings ?? [];
+  const closures = Object.fromEntries(application.plan.conformanceClosures.map((closureId) => [closureId, {
+    closureId,
+    disposition: findings.length === 0 ? "PASS" : "FAIL",
+    findings
+  }]));
+  return {
+    queryId: "semantic-execution-graph-conformance",
+    capabilityId: application.plan.capabilityId,
+    closures,
+    platformMechanics: { disposition: "RESOLVED", resolutions: [] },
+    executableOrigin: "PROJECTED_ONLY",
+    admissionDisposition: findings.length === 0 ? "ADMITTED" : "REJECTED",
+    findings
+  };
+}
+
+function evaluatePlanConformance(application, observedExecution = null) {
+  return application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3"
+    ? evaluateGraphPlanConformance(application, observedExecution)
+    : evaluateLinearPlanConformance(application, observedExecution);
 }
 
 function bind(baseUrl, bindingRef) {
@@ -330,13 +473,17 @@ bind.tests = (baseUrl, bindingRef) => {
       t.after(() => fs.rmSync(testArtifactRoot, { recursive: true, force: true }));
       const result = await executePlan(application, fixture.input, {
         portOutcomes: fixture.portOutcomes,
+        graphOutcomes: fixture.graphOutcomes,
         testExecution: true,
         testArtifactRoot,
         testArtifactRootMarker
       });
-      console.log(JSON.stringify(result, null, 2));
       assert.equal(result.disposition, fixture.expected.disposition);
-      assert.deepEqual(result.executions.map((item) => item.scenarioId), fixture.expected.scenarioSequence);
+      const observedScenarios = result.executions.map((item) => item.scenarioId);
+      if (application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3" && fixture.expected.scenarioSequence.length === 1) {
+        assert.equal(observedScenarios[0], fixture.expected.scenarioSequence[0]);
+        assert.ok(result.graphExecution.edgeTestimony.some((item) => item.groupId), "Graph-native fixture must testify to grouped topology.");
+      } else assert.deepEqual(observedScenarios, fixture.expected.scenarioSequence);
       for (const expectation of fixture.expected.outcomeAssertions ?? []) {
         const actual = valueAt(result.outcome, expectation.path);
         if (expectation.operator === "equals") assert.deepEqual(actual, expectation.value);

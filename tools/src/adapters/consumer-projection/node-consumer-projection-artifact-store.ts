@@ -79,7 +79,14 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
         if (plan.preserveUntargeted && fs.existsSync(destination)) copyProjection(destination, stage);
 
         for (const shared of ["scenarios", "transitions", "telemetry", "fixtures"]) clean(path.join(stage, shared));
-        for (const target of plan.targets) clean(path.join(stage, target));
+        for (const target of plan.targets) {
+          clean(path.join(stage, target));
+          for (const suffix of ["json", "v3.json"]) {
+            fs.rmSync(path.join(stage, "execution-plans", `consumer-execution-plan.${target}.${suffix}`), { force: true });
+          }
+          fs.rmSync(path.join(stage, `application-binding.${target}.json`), { force: true });
+        }
+        fs.rmSync(path.join(stage, "application-binding.json"), { force: true });
         const query = path.join(stage, "query");
         for (const file of [
           "conformance-query.json", "platform-mechanic-resolution.json",
@@ -107,7 +114,8 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
           files: manifestFiles(stage)
         }, null, 2)}\n`, "utf8");
       },
-      plan.workspaceRoot
+      plan.workspaceRoot,
+      { allowLockedDestinationFallback: true }
     );
 
     try {

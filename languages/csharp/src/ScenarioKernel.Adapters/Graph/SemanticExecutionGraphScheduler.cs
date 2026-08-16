@@ -86,6 +86,19 @@ public sealed class SemanticExecutionGraphScheduler
         queue.Enqueue(new Token(graph["rootCellId"]!.GetValue<string>(), input?.DeepClone(), null));
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
         var recurrenceCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var recurrenceLimits = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (authorityId, authority) in recurrences)
+        {
+            var limit = authority["maximumIterations"]!.GetValue<int>();
+            if (authority["budgetContractId"] is not null && authority["budgetValuePath"] is JsonValue pathValue)
+            {
+                var declared = AtDeclaredPath(input, pathValue.GetValue<string>());
+                if (declared is not JsonValue budgetValue || !budgetValue.TryGetValue<int>(out var budget) || budget < 1)
+                    throw new InvalidOperationException($"RECURRENCE_BUDGET_VALUE_REJECTED: '{authorityId}'.");
+                limit = Math.Min(limit, budget);
+            }
+            recurrenceLimits[authorityId] = limit;
+        }
         var joins = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         var cellTestimony = new JsonArray();
         var edgeTestimony = new JsonArray();
@@ -112,7 +125,7 @@ public sealed class SemanticExecutionGraphScheduler
             {
                 (outcome, profile) = await ExecuteCellAsync(cell, token.Input, executionId, rootExecutionId!, cancellationToken);
             }
-            var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts);
+            var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
             cellTestimony.Add(new JsonObject
             {
                 ["cellId"] = token.CellId,
@@ -151,6 +164,7 @@ public sealed class SemanticExecutionGraphScheduler
                 edgeTestimony.Add(new JsonObject
                 {
                     ["edgeId"] = Text(edge, "edgeId"),
+                    ["groupId"] = edge["groupId"]?.DeepClone(),
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
                 });
@@ -211,7 +225,9 @@ public sealed class SemanticExecutionGraphScheduler
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
-    private List<JsonObject> SelectEdges(string cellId, string variant, string disposition, Dictionary<string, int> recurrenceCounts)
+    private List<JsonObject> SelectEdges(
+        string cellId, string variant, string disposition,
+        Dictionary<string, int> recurrenceCounts, IReadOnlyDictionary<string, int> recurrenceLimits)
     {
         var routes = outgoing.GetValueOrDefault(cellId, []).Where(edge =>
         {
@@ -224,14 +240,18 @@ public sealed class SemanticExecutionGraphScheduler
         if (selections.Count > 0)
         {
             var matched = selections.Where(edge => Text(edge, "selectsVariant") == variant).ToList();
-            routes = matched.Count > 0 ? matched : routes.Where(edge => Text(edge, "kind") != "selection").ToList();
+            var group = selections.Select(edge => groups.GetValueOrDefault(Text(edge, "groupId"))).FirstOrDefault(item => item is not null);
+            var fallbackId = group?["defaultEdgeId"]?.GetValue<string>();
+            var fallback = fallbackId is null ? null : selections.FirstOrDefault(edge => Text(edge, "edgeId") == fallbackId);
+            routes = matched.Count > 0 ? matched : fallback is not null ? [fallback] : routes.Where(edge => Text(edge, "kind") != "selection").ToList();
         }
-        routes = routes.Where(edge => Text(edge, "kind") != "recurrence" || Text(edge, "selectsVariant") == variant).ToList();
+        var recurrence = routes.Where(edge => Text(edge, "kind") == "recurrence" && Text(edge, "selectsVariant") == variant).ToList();
+        routes = recurrence.Count > 0 ? recurrence : routes.Where(edge => Text(edge, "kind") != "recurrence").ToList();
         foreach (var edge in routes.Where(edge => Text(edge, "kind") == "recurrence"))
         {
             var authorityId = Text(edge, "recurrenceAuthorityId");
             var count = recurrenceCounts[authorityId] = recurrenceCounts.GetValueOrDefault(authorityId) + 1;
-            if (count > recurrences[authorityId]["maximumIterations"]!.GetValue<int>()) throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{authorityId}'");
+            if (count > recurrenceLimits[authorityId]) throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{authorityId}'");
         }
         return routes.OrderBy(edge => Text(edge, "edgeId"), StringComparer.Ordinal).ToList();
     }
@@ -239,11 +259,29 @@ public sealed class SemanticExecutionGraphScheduler
     private static string Variant(JsonNode? value, JsonObject cell)
     {
         if (value is JsonValue primitive && primitive.TryGetValue<bool>(out var flag)) return flag ? "TRUE" : "FALSE";
+        var variants = cell["outcome"]?["variants"]?.AsArray();
+        if (value is JsonValue textValue && textValue.TryGetValue<string>(out var routed) && variants?.Any(item => item?.GetValue<string>() == routed) == true)
+            return routed;
         if (value is JsonObject source)
             foreach (var key in new[] { "outcomeVariant", "variant", "route", "disposition", "status", "kind" })
                 if (source[key] is JsonValue routedValue && routedValue.TryGetValue<string>(out var text)) return text;
-        var variants = cell["outcome"]?["variants"]?.AsArray();
         return variants?.Count == 1 ? variants[0]!.GetValue<string>() : "SUCCESS";
+    }
+
+    private static JsonNode? AtDeclaredPath(JsonNode? value, string declaredPath)
+    {
+        var segments = declaredPath.StartsWith('/')
+            ? declaredPath[1..].Split('/', StringSplitOptions.RemoveEmptyEntries)
+            : declaredPath.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        JsonNode? current = value;
+        foreach (var raw in segments)
+        {
+            var segment = raw.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+            current = current is JsonArray array && int.TryParse(segment, out var index)
+                ? index >= 0 && index < array.Count ? array[index] : null
+                : current?[segment];
+        }
+        return current;
     }
 
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;

@@ -6,13 +6,11 @@ import type {
 import { canonicalGraphDigest, realizedGraphDigest } from "./normalizer.js";
 import { observedPathDigest } from "./topology-verifier.js";
 import { SemanticExecutionGraphValidator } from "./validator.js";
-
 export interface GraphProviderOutcome {
   readonly outcomeValue: JsonValue;
   readonly outcomeVariant?: string;
   readonly disposition?: "completed" | "rejected" | "failed" | "cancelled" | "held";
 }
-
 export interface GraphEffectTestimony {
   readonly effectId: string;
   readonly primitiveProfileId: string;
@@ -21,7 +19,6 @@ export interface GraphEffectTestimony {
   readonly inputDigest: string;
   readonly outcomeDigest: string;
 }
-
 export interface GraphExecutionContext {
   readonly graphId: string;
   readonly cellId: string;
@@ -32,10 +29,8 @@ export interface GraphExecutionContext {
   readonly configuration?: Readonly<Record<string, JsonValue>>;
   invokePhysicalEffect<T extends JsonValue>(primitiveProfileId: string, input: JsonValue, effect: () => Promise<T> | T): Promise<T>;
 }
-
 export type GraphProvider = (input: JsonValue, context: GraphExecutionContext) => Promise<GraphProviderOutcome | JsonValue> | GraphProviderOutcome | JsonValue;
 export type ContractAdmission = (contractId: string, value: JsonValue, direction: "input" | "outcome", cellId: string) => boolean;
-
 export interface GraphSchedulerOptions {
   readonly providers: Readonly<Record<string, GraphProvider>>;
   readonly admitContract?: ContractAdmission;
@@ -43,7 +38,6 @@ export interface GraphSchedulerOptions {
   readonly effectSink?: (testimony: GraphEffectTestimony) => void;
   readonly cancelled?: () => boolean;
 }
-
 interface Token {
   readonly cellId: string;
   readonly input: JsonValue;
@@ -51,14 +45,13 @@ interface Token {
   readonly incomingEdge?: ExecutionEdge;
   readonly resumeCellExecutionId?: string;
   readonly iterationId?: string;
+  readonly cancellationRouted?: boolean;
 }
-
 interface CompletedCell {
   readonly value: JsonValue;
   readonly variant: string;
   readonly disposition: GraphExecutionResult["disposition"];
 }
-
 function providerOutcome(value: GraphProviderOutcome | JsonValue, cell: ExecutionCell): CompletedCell {
   if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "outcomeValue")) {
     const source = value as unknown as GraphProviderOutcome;
@@ -71,9 +64,9 @@ function providerOutcome(value: GraphProviderOutcome | JsonValue, cell: Executio
   }
   return Object.freeze({ value: value as JsonValue, variant: inferVariant(value as JsonValue, cell), disposition: "completed" });
 }
-
 function inferVariant(value: JsonValue, cell: ExecutionCell): string {
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  if (typeof value === "string" && (cell.outcome.variants ?? []).includes(value)) return value;
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     for (const key of ["outcomeVariant", "variant", "route", "disposition", "status", "kind"]) {
       const candidate = value[key];
@@ -82,7 +75,17 @@ function inferVariant(value: JsonValue, cell: ExecutionCell): string {
   }
   return cell.outcome.variants?.length === 1 ? cell.outcome.variants[0]! : "SUCCESS";
 }
-
+function valueAtPath(value: JsonValue, declaredPath: string): JsonValue | undefined {
+  const segments = declaredPath.startsWith("/")
+    ? declaredPath.slice(1).split("/").map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
+    : declaredPath.split(".");
+  let current: JsonValue | undefined = value;
+  for (const segment of segments.filter((item) => item.length > 0)) {
+    if (current === null || typeof current !== "object") return undefined;
+    current = Array.isArray(current) ? current[Number(segment)] : current[segment];
+  }
+  return current;
+}
 export class GraphTokenScheduler {
   readonly #graph: SemanticExecutionGraph;
   readonly #overlay: RealizationOverlay;
@@ -90,7 +93,6 @@ export class GraphTokenScheduler {
   readonly #cellById: ReadonlyMap<string, ExecutionCell>;
   readonly #outgoing: ReadonlyMap<string, readonly ExecutionEdge[]>;
   readonly #bindingBySlot: ReadonlyMap<string, RealizationOverlay["providerBindings"][number]>;
-
   constructor(graph: SemanticExecutionGraph, overlay: RealizationOverlay, options: GraphSchedulerOptions) {
     const admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
     if (admission.disposition !== "ADMITTED") throw new Error(`GRAPH_SCHEDULER_ADMISSION_REJECTED: ${JSON.stringify(admission.findings)}`);
@@ -108,7 +110,6 @@ export class GraphTokenScheduler {
     this.#outgoing = outgoing;
     this.#bindingBySlot = new Map(overlay.providerBindings.map((binding) => [binding.slotId, binding]));
   }
-
   async execute(input: JsonValue): Promise<GraphExecutionResult> {
     const canonicalDigest = canonicalGraphDigest(this.#graph);
     const realizedDigest = realizedGraphDigest(this.#graph, this.#overlay);
@@ -118,22 +119,43 @@ export class GraphTokenScheduler {
     const edgeTestimony: EdgeExecutionTestimony[] = [];
     const occurrenceByCell = new Map<string, number>();
     const recurrenceCount = new Map<string, number>();
+    const recurrenceLimit = new Map<string, number>();
+    for (const authority of this.#graph.recurrenceAuthorities) {
+      let limit = authority.maximumIterations;
+      if (authority.budgetContractId && authority.budgetValuePath) {
+        if (!this.admit(authority.budgetContractId, input, "input", this.#graph.rootCellId)) {
+          throw new Error(`RECURRENCE_BUDGET_CONTRACT_REJECTED: '${authority.recurrenceAuthorityId}'.`);
+        }
+        const declared = valueAtPath(input, authority.budgetValuePath);
+        if (!Number.isInteger(declared) || Number(declared) < 1) {
+          throw new Error(`RECURRENCE_BUDGET_VALUE_REJECTED: '${authority.recurrenceAuthorityId}' at '${authority.budgetValuePath}'.`);
+        }
+        limit = Math.min(limit, Number(declared));
+      }
+      recurrenceLimit.set(authority.recurrenceAuthorityId, limit);
+    }
     const joinBuffers = new Map<string, Map<string, JsonValue>>();
     const completedFirstJoins = new Set<string>();
     let logicalOrder = 0;
     let final: CompletedCell | null = null;
-
     while (queue.length > 0) {
-      if (this.#options.cancelled?.()) return this.result("cancelled", final?.value ?? null, "CANCELLED", cellTestimony, edgeTestimony);
       const token = queue.shift()!;
       const cell = this.#cellById.get(token.cellId);
       if (!cell) throw new Error(`UNEXPECTED_CELL_EXECUTED: '${token.cellId}'.`);
+      const recurrenceAuthority = token.incomingEdge?.kind === "recurrence"
+        ? this.#graph.recurrenceAuthorities.find((item) => item.recurrenceAuthorityId === token.incomingEdge?.recurrenceAuthorityId)
+        : undefined;
+      const cancellationRequested = !token.cancellationRouted && this.#options.cancelled?.() === true;
+      if (cancellationRequested && (!recurrenceAuthority || recurrenceAuthority.cancellationPolicy === "immediate")) {
+        return this.result("cancelled", final?.value ?? token.input, "CANCELLED", cellTestimony, edgeTestimony);
+      }
+      const routeCancellation = cancellationRequested && recurrenceAuthority?.cancellationPolicy === "route-cancelled";
+      const completeThenCancel = cancellationRequested && recurrenceAuthority?.cancellationPolicy === "complete-current";
       const occurrence = (occurrenceByCell.get(cell.cellId) ?? 0) + 1;
       occurrenceByCell.set(cell.cellId, occurrence);
       const cellExecutionId = token.resumeCellExecutionId ?? `${rootExecutionId}:${cell.cellId}:${occurrence}`;
       const decomposition = this.#graph.decompositions.find((item) => item.parentCellId === cell.cellId);
-
-      if (decomposition && !token.resumeCellExecutionId) {
+      if (decomposition && !token.resumeCellExecutionId && !routeCancellation) {
         if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId)) {
           final = { value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" };
           await this.complete(cell, cellExecutionId, token, final, [], canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
@@ -146,20 +168,22 @@ export class GraphTokenScheduler {
         });
         continue;
       }
-
       let completed: CompletedCell;
-      if (token.resumeCellExecutionId) completed = Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
+      if (routeCancellation) completed = Object.freeze({ value: token.input, variant: "CANCELLED", disposition: "cancelled" });
+      else if (token.resumeCellExecutionId) completed = Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
       else if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId)) completed = Object.freeze({ value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" });
       else completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, token);
       if (!this.admit(cell.outcome.contractId, completed.value, "outcome", cell.cellId) && completed.disposition === "completed") completed = Object.freeze({ value: completed.value, variant: "OUTCOME_REJECTED", disposition: "rejected" });
-
-      const selected = this.selectEdges(cell, completed, recurrenceCount);
+      const selected = this.selectEdges(cell, completed, recurrenceCount, recurrenceLimit);
       await this.complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
+      if (routeCancellation && selected.length === 0) {
+        throw new Error(`RECURRENCE_CANCELLATION_ROUTE_MISSING: '${recurrenceAuthority!.recurrenceAuthorityId}' from '${cell.cellId}'.`);
+      }
+      if (completeThenCancel) return this.result("cancelled", completed.value, "CANCELLED", cellTestimony, edgeTestimony);
       if (selected.length === 0) {
         final = completed;
         continue;
       }
-
       for (const edge of selected) {
         const target = this.#cellById.get(edge.to.cellId)!;
         let edgeInput = completed.value;
@@ -195,18 +219,16 @@ export class GraphTokenScheduler {
         queue.push({
           cellId: target.cellId, input: edgeInput, parentCellExecutionId: token.parentCellExecutionId,
           incomingEdge: edge, ...(edge.kind === "return" ? { resumeCellExecutionId: token.parentCellExecutionId ?? `${rootExecutionId}:${target.cellId}:1` } : {}),
-          ...(iterationId ? { iterationId } : {})
+          ...(iterationId ? { iterationId } : {}), ...(edge.kind === "cancellation" ? { cancellationRouted: true } : {})
         });
       }
     }
     if (!final) throw new Error("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
     return this.result(final.disposition, final.value, final.variant, cellTestimony, edgeTestimony);
   }
-
   private admit(contractId: string, value: JsonValue, direction: "input" | "outcome", cellId: string): boolean {
     return this.#options.admitContract?.(contractId, value, direction, cellId) ?? true;
   }
-
   private async executeCell(cell: ExecutionCell, cellExecutionId: string, rootExecutionId: string, token: Token): Promise<CompletedCell> {
     const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
     const provider = binding ? this.#options.providers[binding.providerProfileId] : undefined;
@@ -231,8 +253,8 @@ export class GraphTokenScheduler {
       return Object.freeze({ value: { code: "CELL_EXECUTION_FAILED", message }, variant: "FAILURE", disposition: "failed" });
     }
   }
-
-  private selectEdges(cell: ExecutionCell, completed: CompletedCell, recurrenceCount: Map<string, number>): readonly ExecutionEdge[] {
+  private selectEdges(cell: ExecutionCell, completed: CompletedCell, recurrenceCount: Map<string, number>,
+      recurrenceLimit: ReadonlyMap<string, number>): readonly ExecutionEdge[] {
     const all = this.#outgoing.get(cell.cellId) ?? [];
     let candidates = all.filter((edge) => {
       if (completed.disposition === "failed" || completed.disposition === "rejected") return edge.kind === "failure" || (edge.kind === "selection" && edge.selectsVariant === completed.variant);
@@ -250,12 +272,14 @@ export class GraphTokenScheduler {
     for (const edge of recurrence) {
       const authority = this.#graph.recurrenceAuthorities.find((item) => item.recurrenceAuthorityId === edge.recurrenceAuthorityId)!;
       const count = (recurrenceCount.get(authority.recurrenceAuthorityId) ?? 0) + 1;
-      if (count > authority.maximumIterations) throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${authority.recurrenceAuthorityId}'.`);
+      if (count > (recurrenceLimit.get(authority.recurrenceAuthorityId) ?? authority.maximumIterations)) {
+        throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${authority.recurrenceAuthorityId}'.`);
+      }
       recurrenceCount.set(authority.recurrenceAuthorityId, count);
     }
+    if (recurrence.length > 0) return Object.freeze([...recurrence].sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
     return Object.freeze(candidates.filter((edge) => edge.kind !== "recurrence" || edge.selectsVariant === completed.variant).sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
   }
-
   private async complete(cell: ExecutionCell, cellExecutionId: string, token: Token, completed: CompletedCell,
       selected: readonly ExecutionEdge[], canonicalDigest: string, realizedDigest: string,
       sink: CellExecutionTestimony[], logicalOrder: number): Promise<void> {
@@ -270,7 +294,6 @@ export class GraphTokenScheduler {
       disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder
     }));
   }
-
   private result(disposition: GraphExecutionResult["disposition"], outcome: JsonValue, outcomeVariant: string,
       cellTestimony: readonly CellExecutionTestimony[], edgeTestimony: readonly EdgeExecutionTestimony[]): GraphExecutionResult {
     return Object.freeze({ disposition, outcome, outcomeVariant, cellTestimony: Object.freeze([...cellTestimony]), edgeTestimony: Object.freeze([...edgeTestimony]), observedPathDigest: observedPathDigest(cellTestimony, edgeTestimony) });

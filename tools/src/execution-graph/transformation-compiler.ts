@@ -1,6 +1,5 @@
 import { sha256 } from "./canonical-json.js";
 import type { EdgeGroup, ExecutionCell, ExecutionEdge, JsonObject, JsonValue } from "./model.js";
-
 export interface TransformationGraphFragment {
   readonly entryCellIds: readonly string[];
   readonly exitCellIds: readonly string[];
@@ -12,7 +11,7 @@ export interface TransformationGraphFragment {
     readonly continuationVariant: string;
     readonly stopVariant: string;
     readonly maximumIterations: number;
-    readonly cancellationPolicy: "route-cancelled";
+    readonly cancellationPolicy: "immediate";
     readonly authorityDigest: string;
   }[];
   readonly requiredProviderSlots: readonly {
@@ -22,7 +21,6 @@ export interface TransformationGraphFragment {
     readonly profileConstraints: readonly string[];
   }[];
 }
-
 interface MutableFragment {
   entryCellIds: string[];
   exitCellIds: string[];
@@ -34,7 +32,7 @@ interface MutableFragment {
     continuationVariant: string;
     stopVariant: string;
     maximumIterations: number;
-    cancellationPolicy: "route-cancelled";
+    cancellationPolicy: "immediate";
     authorityDigest: string;
   }>;
   requiredProviderSlots: Array<{
@@ -44,15 +42,12 @@ interface MutableFragment {
     profileConstraints: readonly string[];
   }>;
 }
-
 const CONTROL_KEYS = new Set(["op", "as", "path", "separator", "template"]);
 const COLLECTION_OPERATORS = new Set(["map", "flat-map", "filter", "find", "some", "every"]);
-
 function expression(value: unknown): JsonObject | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) && typeof (value as Record<string, unknown>).op === "string"
     ? value as JsonObject : null;
 }
-
 function childExpressions(node: JsonObject): readonly [string, JsonObject][] {
   const children: [string, JsonObject][] = [];
   for (const key of Object.keys(node).sort()) {
@@ -71,7 +66,6 @@ function childExpressions(node: JsonObject): readonly [string, JsonObject][] {
   }
   return children;
 }
-
 function merge(target: MutableFragment, source: MutableFragment): void {
   target.cells.push(...source.cells);
   target.edges.push(...source.edges);
@@ -79,7 +73,6 @@ function merge(target: MutableFragment, source: MutableFragment): void {
   target.recurrenceAuthorities.push(...source.recurrenceAuthorities);
   target.requiredProviderSlots.push(...source.requiredProviderSlots);
 }
-
 export class SemanticTransformationGraphCompiler {
   // `scopeId` separates cell identity from transformation identity. One
   // transformation authority may be invoked from many operations; each
@@ -98,19 +91,16 @@ export class SemanticTransformationGraphCompiler {
       requiredProviderSlots: Object.freeze(compiled.requiredProviderSlots)
     });
   }
-
   private compileNode(transformationId: string, node: JsonObject, parentCellId: string, pointer: string,
       authorityDigest: string, maximumCollectionIterations: number, scopeId: string): MutableFragment {
     const op = String(node.op);
     const safePointer = pointer.replace(/[^a-zA-Z0-9._-]+/g, ".").replace(/^\.+|\.+$/g, "");
     const cellId = `cell:mechanic:${scopeId}:${safePointer}`;
     if (op === "if") return this.compileIf(transformationId, node, parentCellId, pointer, cellId, authorityDigest, maximumCollectionIterations, scopeId);
-
     const result: MutableFragment = { entryCellIds: [], exitCellIds: [cellId], cells: [], edges: [], edgeGroups: [], recurrenceAuthorities: [], requiredProviderSlots: [] };
     const children = childExpressions(node).map(([key, child]) => this.compileNode(
       transformationId, child, parentCellId, `${pointer}/${key}`, authorityDigest, maximumCollectionIterations, scopeId));
     for (const child of children) merge(result, child);
-
     const providerSlotId = `slot:mechanic:${scopeId}:${safePointer}`;
     const variants = COLLECTION_OPERATORS.has(op) ? ["CONTINUE", "STOP"] : ["VALUE"];
     result.cells.push(Object.freeze({
@@ -137,7 +127,6 @@ export class SemanticTransformationGraphCompiler {
       mechanicId: op,
       profileConstraints: Object.freeze(["target-neutral", ...(COLLECTION_OPERATORS.has(op) ? [] : ["deterministic"])])
     }));
-
     if (children.length === 0) result.entryCellIds = [cellId];
     else {
       result.entryCellIds = [...children[0]!.entryCellIds];
@@ -148,7 +137,6 @@ export class SemanticTransformationGraphCompiler {
       }
       result.edges.push(this.edge(`${cellId}:dependency:result`, "sequence", children.at(-1)!.exitCellIds[0]!, cellId, authorityDigest, pointer));
     }
-
     if (COLLECTION_OPERATORS.has(op)) {
       const recurrenceAuthorityId = `recurrence:${scopeId}:${safePointer}`;
       const groupId = `group:${recurrenceAuthorityId}`;
@@ -162,13 +150,12 @@ export class SemanticTransformationGraphCompiler {
         continuationVariant: "CONTINUE",
         stopVariant: "STOP",
         maximumIterations: maximumCollectionIterations,
-        cancellationPolicy: "route-cancelled",
+        cancellationPolicy: "immediate",
         authorityDigest: sha256({ transformationId, scopeId, pointer, maximumCollectionIterations })
       }));
     }
     return result;
   }
-
   private compileIf(transformationId: string, node: JsonObject, parentCellId: string, pointer: string, cellId: string,
       authorityDigest: string, maximumCollectionIterations: number, scopeId: string): MutableFragment {
     const when = expression(node.when);
@@ -210,12 +197,14 @@ export class SemanticTransformationGraphCompiler {
     const trueEdge = this.edge(`${routerId}:true`, "selection", routerId, selected.entryCellIds[0]!, authorityDigest, pointer, { selectsVariant: "TRUE", groupId });
     const falseEdge = this.edge(`${routerId}:false`, "selection", routerId, alternate.entryCellIds[0]!, authorityDigest, pointer, { selectsVariant: "FALSE", groupId });
     result.edges.push(trueEdge, falseEdge);
-    result.edgeGroups.push(Object.freeze({ groupId, kind: "selection", edgeIds: Object.freeze([trueEdge.edgeId, falseEdge.edgeId]), policy: "exactly-one", exhaustive: true, exclusive: true }));
+    result.edgeGroups.push(Object.freeze({
+      groupId, kind: "selection", edgeIds: Object.freeze([trueEdge.edgeId, falseEdge.edgeId]), policy: "exactly-one",
+      exhaustive: true, exclusive: true, defaultEdgeId: falseEdge.edgeId
+    }));
     result.edges.push(this.edge(`${cellId}:then-result`, "sequence", selected.exitCellIds[0]!, cellId, authorityDigest, pointer));
     result.edges.push(this.edge(`${cellId}:else-result`, "sequence", alternate.exitCellIds[0]!, cellId, authorityDigest, pointer));
     return result;
   }
-
   private edge(edgeId: string, kind: ExecutionEdge["kind"], fromCellId: string, toCellId: string, authorityDigest: string,
       pointer: string, options: { selectsVariant?: string; groupId?: string; recurrenceAuthorityId?: string } = {}): ExecutionEdge {
     return Object.freeze({

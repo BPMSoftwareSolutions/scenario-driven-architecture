@@ -303,7 +303,7 @@ test("bounded recurrence repeats only through its admitted recurrence edge", asy
       { groupId: "group:recur", kind: "recurrence", edgeIds: [recur.edgeId], policy: "bounded" },
       { groupId: "group:stop", kind: "selection", edgeIds: [stop.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true }
     ],
-    recurrenceAuthorities: [{ recurrenceAuthorityId: "recurrence:loop", continuationVariant: "CONTINUE", stopVariant: "STOP", maximumIterations: 3, cancellationPolicy: "route-cancelled", authorityDigest: D }]
+    recurrenceAuthorities: [{ recurrenceAuthorityId: "recurrence:loop", continuationVariant: "CONTINUE", stopVariant: "STOP", maximumIterations: 3, cancellationPolicy: "immediate", authorityDigest: D }]
   });
   const overlay = await overlayFor(source);
   assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
@@ -317,6 +317,77 @@ test("bounded recurrence repeats only through its admitted recurrence edge", asy
   await assert.rejects(() => new GraphTokenScheduler(source, overlay, {
     providers: { ...providers, "provider:cell:loop": (input) => ({ outcomeValue: { count: input.count + 1 }, outcomeVariant: "CONTINUE" }) }
   }).execute({ count: 0 }), /RECURRENCE_BOUND_EXCEEDED/);
+});
+
+test("recurrence consumes a declared input budget and admits every declared continuation variant", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const loop = cell("cell:budgeted-loop", { variants: ["RETRY", "REGENERATE", "STOP"] });
+  const done = cell("cell:budgeted-done", { terminal: true });
+  const retry = edge("edge:budgeted-retry", "recurrence", loop, loop, {
+    selectsVariant: "RETRY", groupId: "group:budgeted", recurrenceAuthorityId: "recurrence:budgeted"
+  });
+  const regenerate = edge("edge:budgeted-regenerate", "recurrence", loop, loop, {
+    selectsVariant: "REGENERATE", groupId: "group:budgeted", recurrenceAuthorityId: "recurrence:budgeted"
+  });
+  const stop = edge("edge:budgeted-stop", "selection", loop, done, { selectsVariant: "STOP", groupId: "group:budgeted-stop" });
+  const source = graph("budgeted-recurrence", loop, [loop, done], [retry, regenerate, stop], {
+    edgeGroups: [
+      { groupId: "group:budgeted", kind: "recurrence", edgeIds: [retry.edgeId, regenerate.edgeId], policy: "bounded" },
+      { groupId: "group:budgeted-stop", kind: "selection", edgeIds: [stop.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true }
+    ],
+    recurrenceAuthorities: [{
+      recurrenceAuthorityId: "recurrence:budgeted", continuationVariant: "RETRY", continuationVariants: ["RETRY", "REGENERATE"],
+      stopVariant: "STOP", maximumIterations: 10, budgetContractId: "request.v1", budgetValuePath: "/attemptBudget",
+      cancellationPolicy: "immediate", authorityDigest: D
+    }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  await assert.rejects(() => new GraphTokenScheduler(source, overlay, {
+    providers: {
+      "provider:cell:budgeted-loop": (input) => ({ outcomeValue: input, outcomeVariant: input.count++ % 2 ? "REGENERATE" : "RETRY" }),
+      "provider:cell:budgeted-done": (input) => input
+    }
+  }).execute({ attemptBudget: 2, count: 0 }), /RECURRENCE_BOUND_EXCEEDED/);
+
+  const mismatched = structuredClone(source);
+  mismatched.edges.find((item) => item.edgeId === regenerate.edgeId).selectsVariant = "UNDECLARED";
+  const findingCodes = new SemanticExecutionGraphValidator().validate(mismatched).findings.map((item) => item.code);
+  assert.ok(findingCodes.includes("RECURRENCE_CONTINUATION_VARIANT_MISMATCH"));
+});
+
+test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });
+  const done = cell("cell:cancel-done", { terminal: true });
+  const cancelled = cell("cell:cancelled", { terminal: true });
+  const recur = edge("edge:cancel-recur", "recurrence", loop, loop, {
+    selectsVariant: "CONTINUE", groupId: "group:cancel-recur", recurrenceAuthorityId: "recurrence:cancel"
+  });
+  const stop = edge("edge:cancel-stop", "selection", loop, done, { selectsVariant: "STOP", groupId: "group:cancel-stop" });
+  const cancel = edge("edge:cancel-route", "cancellation", loop, cancelled, { groupId: "group:cancel-route" });
+  const source = graph("route-cancelled", loop, [loop, done, cancelled], [recur, stop, cancel], {
+    edgeGroups: [
+      { groupId: "group:cancel-recur", kind: "recurrence", edgeIds: [recur.edgeId], policy: "bounded" },
+      { groupId: "group:cancel-stop", kind: "selection", edgeIds: [stop.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true },
+      { groupId: "group:cancel-route", kind: "cancellation", edgeIds: [cancel.edgeId], policy: "first-match" }
+    ],
+    recurrenceAuthorities: [{ recurrenceAuthorityId: "recurrence:cancel", continuationVariant: "CONTINUE", stopVariant: "STOP", maximumIterations: 3, cancellationPolicy: "route-cancelled", authorityDigest: D }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  let checks = 0;
+  const result = await new GraphTokenScheduler(source, overlay, {
+    providers: {
+      "provider:cell:cancel-loop": (input) => ({ outcomeValue: input, outcomeVariant: "CONTINUE" }),
+      "provider:cell:cancel-done": (input) => input,
+      "provider:cell:cancelled": (input) => ({ outcomeValue: { ...input, routedCancellation: true } })
+    },
+    cancelled: () => ++checks > 1
+  }).execute({});
+  assert.equal(result.disposition, "completed");
+  assert.deepEqual(result.outcome, { routedCancellation: true });
+  assert.ok(result.edgeTestimony.some((item) => item.edgeId === cancel.edgeId));
 });
 
 test("failure and cancellation use declared exceptional routes", async () => {
@@ -399,19 +470,6 @@ test("transformation compiler exposes conditional and collection control as topo
   assert.ok(fragment.edges.some((item) => item.kind === "recurrence"));
   assert.ok(fragment.cells.length >= 7);
   assert.ok(fragment.cells.every((item) => item.sourcePointers.length > 0));
-});
-
-test("plan v3 and the compatibility lifter preserve graph identity without alternate runtime topology", async () => {
-  const { createPlanV3, liftLegacyLinearPlan } = await api();
-  const legacy = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "examples/generic-capability/projected/execution-plans/consumer-execution-plan.node.json"), "utf8"));
-  const lifted = liftLegacyLinearPlan(legacy);
-  const mechanics = [...new Set(lifted.graph.requiredProviderSlots.map((slot) => slot.mechanicId))];
-  const { resolveRealizationOverlay } = await api();
-  const overlay = resolveRealizationOverlay(lifted.graph, "node", [{ profileId: "legacy-node", targetId: "node", mechanicIds: mechanics, implementationRef: "compatibility" }]);
-  const plan = createPlanV3(lifted.graph, overlay, lifted.sourceMap);
-  assert.equal(plan.executionEmbodimentPlanType, "consumer-execution-embodiment-plan.v3");
-  assert.equal(plan.executionPolicy.undeclaredControlFlow, "reject");
-  assert.equal("nodes" in plan, false);
 });
 
 test("every admitted language target is observable and no target is silently waived", async () => {

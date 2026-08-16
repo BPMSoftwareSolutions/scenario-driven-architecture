@@ -3,7 +3,6 @@ import type { EdgeGroup, ExecutionCell, ExecutionEdge, JsonObject, JsonValue, Se
 import { normalizeGraph } from "./normalizer.js";
 import { SemanticTransformationGraphCompiler } from "./transformation-compiler.js";
 import { SemanticExecutionGraphValidator } from "./validator.js";
-
 export interface GraphCompilationSources {
   readonly capability: JsonObject;
   readonly scenarios: readonly JsonObject[];
@@ -17,35 +16,28 @@ export interface GraphCompilationSources {
   readonly sourceRefs?: readonly string[];
   readonly authorityDigest?: string;
 }
-
 export interface GraphCompilationResult {
   readonly graph: SemanticExecutionGraph;
   readonly sourceMap: Readonly<Record<string, readonly string[]>>;
 }
-
 function object(value: JsonValue | undefined, label: string): JsonObject {
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error(`GRAPH_COMPILER_INVALID_${label}`);
   return value;
 }
-
 function array(value: JsonValue | undefined, label: string): readonly JsonValue[] {
   if (!Array.isArray(value)) throw new Error(`GRAPH_COMPILER_INVALID_${label}`);
   return value;
 }
-
 function text(value: JsonValue | undefined, label: string): string {
   if (typeof value !== "string" || value.length === 0) throw new Error(`GRAPH_COMPILER_INVALID_${label}`);
   return value;
 }
-
 function optionalText(value: JsonValue | undefined): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
-
 export class SemanticExecutionGraphCompiler {
   readonly #transformationCompiler = new SemanticTransformationGraphCompiler();
   readonly #validator = new SemanticExecutionGraphValidator();
-
   compile(sources: GraphCompilationSources): GraphCompilationResult {
     const capabilityId = text(sources.capability.capabilityId, "CAPABILITY_ID");
     const rootScenarioId = text(sources.capability.rootScenarioId, "ROOT_SCENARIO_ID");
@@ -72,7 +64,6 @@ export class SemanticExecutionGraphCompiler {
     const bindings = array(sources.interfaceAuthority.portBindings, "PORT_BINDINGS").map((value) => object(value, "PORT_BINDING"));
     const bindingByPort = new Map(bindings.map((binding) => [text(binding.portId, "PORT_ID"), binding]));
     const transformationById = new Map((sources.semanticTransformations ?? []).map((item) => [text(item.id, "TRANSFORMATION_ID"), item]));
-
     for (const [scenarioIndex, scenario] of sources.scenarios.entries()) {
       const scenarioId = text(scenario.scenarioId, "SCENARIO_ID");
       const input = object(scenario.input, "SCENARIO_INPUT");
@@ -106,7 +97,6 @@ export class SemanticExecutionGraphCompiler {
         ...(outcome.terminal === true ? { terminal: true } : {})
       }));
       sourceMap[scenarioCellId] = Object.freeze([scenarioPointer]);
-
       const operations = array(authority.operations, "EXECUTION_OPERATIONS").map((value) => object(value, "EXECUTION_OPERATION"));
       const operationCellIds: string[] = [];
       for (const [operationIndex, operation] of operations.entries()) {
@@ -144,7 +134,6 @@ export class SemanticExecutionGraphCompiler {
         }));
         sourceMap[operationCellId] = Object.freeze([operationPointer]);
         requiredProviderSlots.push(Object.freeze({ slotId: providerSlotId, cellId: operationCellId, mechanicId, profileConstraints: Object.freeze(["profile-bound"]) }));
-
         if (kind === "invoke-scenario") {
           pendingInvocations.push(Object.freeze({
             operationCellId,
@@ -152,7 +141,6 @@ export class SemanticExecutionGraphCompiler {
             pointer: operationPointer
           }));
         }
-
         const config = binding ? object(binding.configuration, "PORT_CONFIGURATION") : undefined;
         const declaredTransformationId = config ? optionalText(config.transformationId) : undefined;
         const declared = declaredTransformationId ? transformationById.get(declaredTransformationId) : undefined;
@@ -215,7 +203,6 @@ export class SemanticExecutionGraphCompiler {
         returnBindingAuthorityId: `binding:return:${scenarioId}`
       }));
     }
-
     // Declared decomposition for nested scenario invocation. The parent operation
     // cell opens into the invoked scenario's cell and binds its outcome back, so
     // nested execution is addressable topology rather than an untyped call.
@@ -246,7 +233,6 @@ export class SemanticExecutionGraphCompiler {
         returnBindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}`
       }));
     }
-
     for (const [index, transition] of sources.transitions.entries()) {
       const from = object(transition.from, "TRANSITION_FROM");
       const to = object(transition.to, "TRANSITION_TO");
@@ -269,7 +255,6 @@ export class SemanticExecutionGraphCompiler {
         ...(optionalText(transition.recurrenceAuthorityId) ? { recurrenceAuthorityId: optionalText(transition.recurrenceAuthorityId)! } : {})
       }));
     }
-
     // Scenario-altitude selection groups and bounded recurrence come from the
     // semantic graph authority. Transformation fragments contribute their own,
     // so both sources merge before admission.
@@ -279,7 +264,6 @@ export class SemanticExecutionGraphCompiler {
     for (const declared of sources.recurrenceAuthorities ?? []) {
       recurrenceAuthorities.push(Object.freeze({ ...declared } as unknown as SemanticExecutionGraph["recurrenceAuthorities"][number]));
     }
-
     const graph = normalizeGraph(Object.freeze({
       graphType: "sda-semantic-execution-graph.v1",
       graphId: `graph:${capabilityId}`,
@@ -294,7 +278,6 @@ export class SemanticExecutionGraphCompiler {
     if (admission.disposition !== "ADMITTED") throw new Error(`SEMANTIC_EXECUTION_GRAPH_REJECTED: ${JSON.stringify(admission.findings)}`);
     return Object.freeze({ graph, sourceMap: Object.freeze(sourceMap) });
   }
-
   private edge(edgeId: string, kind: ExecutionEdge["kind"], from: ExecutionCell, to: ExecutionCell,
       authorityDigest: string, sourcePointer: string): ExecutionEdge {
     return Object.freeze({

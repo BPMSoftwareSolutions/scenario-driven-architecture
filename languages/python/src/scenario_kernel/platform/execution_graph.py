@@ -76,6 +76,16 @@ class SemanticExecutionGraphScheduler:
         queue: list[dict[str, Any]] = [{"cellId": self._graph["rootCellId"], "input": input_value, "parent": None}]
         occurrences: dict[str, int] = {}
         recurrence_counts: dict[str, int] = {}
+        recurrence_limits: dict[str, int] = {}
+        for authority_id, authority in self._recurrences.items():
+            limit = int(authority["maximumIterations"])
+            budget_path = authority.get("budgetValuePath")
+            if authority.get("budgetContractId") and isinstance(budget_path, str):
+                declared = self._at_path(input_value, budget_path)
+                if not isinstance(declared, int) or isinstance(declared, bool) or declared < 1:
+                    raise RuntimeError(f"RECURRENCE_BUDGET_VALUE_REJECTED: '{authority_id}' at '{budget_path}'")
+                limit = min(limit, declared)
+            recurrence_limits[authority_id] = limit
         joins: dict[str, dict[str, JsonValue]] = {}
         cell_testimony: list[dict[str, Any]] = []
         edge_testimony: list[dict[str, Any]] = []
@@ -102,7 +112,7 @@ class SemanticExecutionGraphScheduler:
                 profile = None
             else:
                 outcome, variant, disposition, profile = self._execute_cell(cell, token["input"], execution_id, root_id)
-            selected = self._select_edges(cell_id, variant, disposition, recurrence_counts)
+            selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
             cell_testimony.append({
                 "cellId": cell_id,
                 "cellExecutionId": execution_id,
@@ -132,6 +142,7 @@ class SemanticExecutionGraphScheduler:
                         del joins[key]
                 edge_testimony.append({
                     "edgeId": edge["edgeId"],
+                    **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
                     "admissionDisposition": admission,
                     "logicalOrder": logical_order,
                 })
@@ -188,15 +199,17 @@ class SemanticExecutionGraphScheduler:
     def _variant(self, value: JsonValue, cell: Mapping[str, Any]) -> str:
         if isinstance(value, bool):
             return "TRUE" if value else "FALSE"
+        variants = cast(Mapping[str, Any], cell["outcome"]).get("variants", [])
+        if isinstance(value, str) and value in variants:
+            return value
         if isinstance(value, dict):
             for key in ("outcomeVariant", "variant", "route", "disposition", "status", "kind"):
                 if isinstance(value.get(key), str):
                     return cast(str, value[key])
-        variants = cast(Mapping[str, Any], cell["outcome"]).get("variants", [])
         return str(variants[0]) if len(variants) == 1 else "SUCCESS"
 
     def _select_edges(self, cell_id: str, variant: str, disposition: Disposition,
-                      recurrence_counts: dict[str, int]) -> list[dict[str, Any]]:
+                      recurrence_counts: dict[str, int], recurrence_limits: Mapping[str, int]) -> list[dict[str, Any]]:
         edges = list(self._edges.get(cell_id, []))
         if disposition in ("failed", "rejected"):
             edges = [edge for edge in edges if edge["kind"] == "failure" or (edge["kind"] == "selection" and edge.get("selectsVariant") == variant)]
@@ -210,12 +223,27 @@ class SemanticExecutionGraphScheduler:
             group = self._groups.get(str(selections[0].get("groupId")))
             fallback = next((edge for edge in selections if group and edge["edgeId"] == group.get("defaultEdgeId")), None)
             edges = matched or ([fallback] if fallback else [edge for edge in edges if edge["kind"] != "selection"])
-        result = [edge for edge in edges if edge["kind"] != "recurrence" or edge.get("selectsVariant") == variant]
+        recurrence = [edge for edge in edges if edge["kind"] == "recurrence" and edge.get("selectsVariant") == variant]
+        result = recurrence or [edge for edge in edges if edge["kind"] != "recurrence"]
         for edge in result:
             if edge["kind"] != "recurrence":
                 continue
             authority_id = str(edge["recurrenceAuthorityId"])
             recurrence_counts[authority_id] = recurrence_counts.get(authority_id, 0) + 1
-            if recurrence_counts[authority_id] > int(self._recurrences[authority_id]["maximumIterations"]):
+            if recurrence_counts[authority_id] > recurrence_limits[authority_id]:
                 raise RuntimeError(f"RECURRENCE_BOUND_EXCEEDED: '{authority_id}'")
         return sorted(result, key=lambda item: str(item["edgeId"]))
+
+    @staticmethod
+    def _at_path(value: JsonValue, declared_path: str) -> JsonValue | None:
+        segments = declared_path[1:].split("/") if declared_path.startswith("/") else declared_path.split(".")
+        current: JsonValue | None = value
+        for raw in filter(None, segments):
+            segment = raw.replace("~1", "/").replace("~0", "~")
+            if isinstance(current, list) and segment.isdigit():
+                current = current[int(segment)]
+            elif isinstance(current, dict):
+                current = current.get(segment)
+            else:
+                return None
+        return current

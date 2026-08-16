@@ -1,6 +1,5 @@
 export * from "./canonical-json.js";
 export * from "./compiler.js";
-export * from "./legacy-plan-lifter.js";
 export * from "./model.js";
 export * from "./normalizer.js";
 export * from "./overlay-resolver.js";
