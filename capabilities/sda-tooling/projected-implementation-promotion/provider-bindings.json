@@ -3,35 +3,27 @@
   "bindings": [
     {
       "responsibilityId": "derive-candidate-source-origin",
-      "providerId": "projected-node-determine-candidate-origin-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-candidate-origin/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-determine-candidate-origin-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/determine-candidate-origin/provider.js",
+      "requires": []
     },
     {
       "responsibilityId": "evaluate-isolated-candidate-staging",
-      "providerId": "projected-node-stage-projected-candidate-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/stage-projected-candidate/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "transactional-projection-materializer"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-stage-projected-candidate-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/stage-projected-candidate/provider.js",
+      "requires": ["transactional-projection-materializer"]
     },
     {
       "responsibilityId": "verify-admitted-bytes-survive-incomplete-regeneration",
-      "providerId": "projected-node-preserve-admitted-projection-on-incomplete-regeneration-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/preserve-admitted-projection-on-incomplete-regeneration/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-preserve-admitted-projection-on-incomplete-regeneration-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/preserve-admitted-projection-on-incomplete-regeneration/provider.js",
+      "requires": []
     },
     {
       "responsibilityId": "evaluate-transactional-projection-publication",
-      "providerId": "projected-node-promote-proven-implementation-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/promote-proven-implementation/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "transactional-projection-materializer"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-promote-proven-implementation-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/projected-implementation-promotion/promote-proven-implementation/provider.js",
+      "requires": ["transactional-projection-materializer"]
     }
   ]
 }

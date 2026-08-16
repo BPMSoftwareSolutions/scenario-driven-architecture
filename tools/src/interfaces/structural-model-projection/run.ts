@@ -23,6 +23,7 @@ import {
   type DetermineShapeEquivalenceEvidence
 } from "../../capabilities/structural-model-projection/determine-projected-shape-equivalence/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
 import { DeriveCanonicalTypeGraphProvider } from "../../capabilities/structural-model-projection/derive-canonical-type-graph/provider.js";
@@ -93,7 +94,7 @@ export async function runStructuralModelProjection(options: {
   const canonical = await capabilityHost.executeScenario({
     scenario: findScenario(scenarios, "derive-canonical-type-graph"),
     input: { schemas: repository.loadSchemas(), roots: profile.value.objects.map(({ schemaRef }) => schemaRef) },
-    provider: new DeriveCanonicalTypeGraphProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "structural-model-projection", new DeriveCanonicalTypeGraphProvider()),
     obligation: new DeriveCanonicalTypeGraphObligation(),
     executionId: `${rootExecutionId}-canonical`,
     rootExecutionId
@@ -102,7 +103,7 @@ export async function runStructuralModelProjection(options: {
   const targetGraph = await capabilityHost.executeScenario({
     scenario: findScenario(scenarios, "derive-target-projection-graph"),
     input: { canonical: canonical.evidence ?? { roots: [], definitions: [] }, profile },
-    provider: new DeriveTargetProjectionGraphProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "structural-model-projection", new DeriveTargetProjectionGraphProvider()),
     obligation: new DeriveTargetProjectionGraphObligation(),
     executionId: `${rootExecutionId}-target`,
     rootExecutionId
@@ -115,7 +116,7 @@ export async function runStructuralModelProjection(options: {
       targetGraph: targetGraph.evidence ?? { graphType: "target-projection-graph.v1", target, definitions: [] },
       profile
     },
-    provider: new ReproduceTargetStructuralModelProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "structural-model-projection", new ReproduceTargetStructuralModelProvider()),
     obligation: new ReproduceTargetStructuralModelObligation(),
     executionId: reproductionExecutionId
   });
@@ -127,7 +128,7 @@ export async function runStructuralModelProjection(options: {
       plan: reproduction.evidence ?? { outputDirectory: "", files: [] },
       admittedSource: repository.loadAdmittedSource(target)
     },
-    provider: new DetermineProjectedShapeEquivalenceProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "structural-model-projection", new DetermineProjectedShapeEquivalenceProvider()),
     obligation: new DetermineProjectedShapeEquivalenceObligation(),
     executionId: equivalenceExecutionId,
     rootExecutionId: reproductionExecutionId

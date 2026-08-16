@@ -11,6 +11,7 @@ import { generateExecutionVector } from "../execution-vector-projection/generate
 import { evaluateExecutionProjection, evaluateStructuralProjection } from "../projection/evaluate-observation.js";
 import { generateStructuralModel } from "../structural-model-projection/generate-structural-model.js";
 import { NodeLanguageTargetRegistry } from "../../adapters/projection/node-language-target-registry.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 
 export interface ProvenProjectionPromotionResult {
   readonly evidence: PromotionEvidence;
@@ -56,7 +57,13 @@ export async function promoteProvenProjection(options: {
   }
   const manifestPath = path.join(transaction.destination, ".sda-projection-manifest.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { readonly files: readonly { readonly digest: string }[] };
-  const evidence = await new PromoteProvenImplementationProvider().execute({
+  const legacyProvider = new PromoteProvenImplementationProvider();
+  const provider = await loadBoundProvider(
+    options.repositoryRoot,
+    "projected-implementation-promotion",
+    legacyProvider
+  );
+  const evidence = await provider.execute({
     proofConforming: true,
     committed: true,
     planDigests: plan.files.map((file) => file.digest),

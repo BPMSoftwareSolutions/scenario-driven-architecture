@@ -14,6 +14,7 @@ import {
   type RealizationPlanCompilationEvidence
 } from "../../capabilities/realization-planning/construct-deterministic-realization-plan/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 import { createReferenceRealizationPlanProvider } from "./reference-providers.js";
 
@@ -56,7 +57,7 @@ export async function runRealizationPlanning(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: options.input,
-    provider: createReferenceRealizationPlanProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "realization-planning", createReferenceRealizationPlanProvider()),
     obligation: new ConstructDeterministicRealizationPlanObligation(),
     executionId: options.executionId ?? `realization-plan-${options.input.request.planId}`
   });

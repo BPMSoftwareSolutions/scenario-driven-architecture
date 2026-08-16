@@ -35,6 +35,7 @@ import { CsharpConsumerApplicationProvider } from "../providers/csharp/consumer-
 import { NodeConsumerApplicationProvider } from "../providers/node/consumer-application-provider.js";
 import { PythonConsumerApplicationProvider } from "../providers/python/consumer-application-provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface ConsumerCompilationOptions {
@@ -116,14 +117,14 @@ export class ConsumerCapabilityCompiler {
 
     const sourceClosure = await host.executeScenario({
       scenario: scenario(scenarios, "admit-consumer-source-facts"),
-      input: { facts }, provider: new AdmitConsumerSourceFactsProvider(), obligation: new AdmitConsumerSourceFactsObligation(),
+      input: { facts }, provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new AdmitConsumerSourceFactsProvider()), obligation: new AdmitConsumerSourceFactsObligation(),
       executionId: `${rootExecutionId}-sources`, rootExecutionId
     });
     const sourceAdmission = evidence(sourceClosure, "Consumer source admission");
 
     const graphClosure = await host.executeScenario({
       scenario: scenario(scenarios, "compose-canonical-scenario-graph"),
-      input: { sourceAdmission }, provider: new ComposeCanonicalScenarioGraphProvider(new AnnotatedGherkinParser()),
+      input: { sourceAdmission }, provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ComposeCanonicalScenarioGraphProvider(new AnnotatedGherkinParser())),
       obligation: new ComposeCanonicalScenarioGraphObligation(), executionId: `${rootExecutionId}-graph`, rootExecutionId
     });
     const graph = evidence(graphClosure, "Canonical consumer graph composition");
@@ -131,7 +132,7 @@ export class ConsumerCapabilityCompiler {
     const responsibilityClosure = await host.executeScenario({
       scenario: scenario(scenarios, "resolve-platform-responsibilities"),
       input: { sourceAdmission, graph, targets },
-      provider: new ResolvePlatformResponsibilitiesProvider(new NodePlatformCapabilityRepository(this.repositoryRoot)),
+      provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ResolvePlatformResponsibilitiesProvider(new NodePlatformCapabilityRepository(this.repositoryRoot))),
       obligation: new ResolvePlatformResponsibilitiesObligation(), executionId: `${rootExecutionId}-responsibilities`, rootExecutionId
     });
     if ((responsibilityClosure.evidence as any)?.disposition === "MISSING") {
@@ -145,16 +146,16 @@ export class ConsumerCapabilityCompiler {
     const planClosure = await host.executeScenario({
       scenario: scenario(scenarios, "construct-consumer-projection-plan"),
       input: { sourceAdmission, graph, responsibilityEvidence, targets, preserveUntargeted: options.projectionTargets !== undefined },
-      provider: new ConstructConsumerProjectionPlanProvider(this.repositoryRoot, [
+      provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ConstructConsumerProjectionPlanProvider(this.repositoryRoot, [
         new NodeConsumerApplicationProvider(), new CsharpConsumerApplicationProvider(), new PythonConsumerApplicationProvider()
-      ]),
+      ])),
       obligation: new ConstructConsumerProjectionPlanObligation(), executionId: `${rootExecutionId}-plan`, rootExecutionId
     });
     const planEvidence = evidence(planClosure, "Consumer projection planning") as ConsumerProjectionPlanEvidence;
 
     const sterilityClosure = await host.executeScenario({
       scenario: scenario(scenarios, "prove-projected-sterility-before-publication"),
-      input: { plan: planEvidence.plan }, provider: new ProveProjectedSterilityBeforePublicationProvider(),
+      input: { plan: planEvidence.plan }, provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ProveProjectedSterilityBeforePublicationProvider()),
       obligation: new ProveProjectedSterilityBeforePublicationObligation(), executionId: `${rootExecutionId}-sterility`, rootExecutionId
     });
     const sterility = evidence(sterilityClosure, "Prepublication sterility proof");
@@ -162,7 +163,7 @@ export class ConsumerCapabilityCompiler {
     const publicationClosure = await host.executeScenario({
       scenario: scenario(scenarios, "publish-projected-capability"),
       input: { plan: planEvidence.plan, sterility, ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}) },
-      provider: new PublishProjectedCapabilityProvider(new NodeConsumerProjectionArtifactStore(this.repositoryRoot)),
+      provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new PublishProjectedCapabilityProvider(new NodeConsumerProjectionArtifactStore(this.repositoryRoot))),
       obligation: new PublishProjectedCapabilityObligation(), executionId: `${rootExecutionId}-publication`, rootExecutionId
     });
     if (options.failureInjection && publicationClosure.kernelDisposition === "failed") {

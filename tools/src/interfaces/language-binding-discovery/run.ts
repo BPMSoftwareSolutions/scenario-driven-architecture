@@ -16,6 +16,7 @@ import {
   type LanguageBindingDiscoveryEvidence
 } from "../../capabilities/workspace-governance/discover-language-bindings/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface LanguageBindingDiscoveryRun {
@@ -58,10 +59,15 @@ export async function runLanguageBindingDiscovery(options: {
     observer
   );
   const executionId = options.executionId ?? "language-binding-discovery";
+  const provider = await loadBoundProvider(
+    options.repositoryRoot,
+    "workspace-governance",
+    new LanguageBindingDiscoveryProvider()
+  );
   const closure = await host.executeScenario({
     scenario,
     input,
-    provider: new LanguageBindingDiscoveryProvider(),
+    provider,
     obligation: new LanguageBindingDiscoveryObligation(),
     executionId
   });

@@ -20,6 +20,7 @@ import { ProveProjectedExecutionBehaviorObligation } from "../../capabilities/ex
 import { ProveProjectedExecutionBehaviorProvider } from "../../capabilities/execution-vector-projection/prove-projected-execution-behavior/provider.js";
 import { isProjectedExecutionProofEvidence, isProjectedExecutionProofInput, type ProveProjectedExecutionBehaviorEvidence } from "../../capabilities/execution-vector-projection/prove-projected-execution-behavior/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 import type { ProjectionTarget } from "../../projection/model/projection-profile.js";
 import { validateOutputIsolation } from "../../projection/proof/output-isolation.js";
@@ -71,7 +72,7 @@ export async function runExecutionVectorProjection(options: {
   const canonical = await host.executeScenario({
     scenario: scenario(scenarios, "derive-canonical-execution-graph"),
     input: { vector: repository.loadExecutionVector() },
-    provider: new DeriveCanonicalExecutionGraphProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "execution-vector-projection", new DeriveCanonicalExecutionGraphProvider()),
     obligation: new DeriveCanonicalExecutionGraphObligation(),
     executionId: `${rootExecutionId}-canonical`, rootExecutionId
   });
@@ -79,7 +80,7 @@ export async function runExecutionVectorProjection(options: {
   const targetGraph = await host.executeScenario({
     scenario: scenario(scenarios, "derive-target-execution-graph"),
     input: { canonical: canonical.evidence, profile },
-    provider: new DeriveTargetExecutionGraphProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "execution-vector-projection", new DeriveTargetExecutionGraphProvider()),
     obligation: new DeriveTargetExecutionGraphObligation(),
     executionId: `${rootExecutionId}-target`, rootExecutionId
   });
@@ -87,7 +88,7 @@ export async function runExecutionVectorProjection(options: {
   const reproduction = await host.executeScenario({
     scenario: scenario(scenarios, "reproduce-target-execution-vector"),
     input: { targetGraph: targetGraph.evidence, profile },
-    provider: new ReproduceTargetExecutionVectorProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "execution-vector-projection", new ReproduceTargetExecutionVectorProvider()),
     obligation: new ReproduceTargetExecutionVectorObligation(),
     executionId: `${rootExecutionId}-render`, rootExecutionId
   });
@@ -113,7 +114,7 @@ export async function runExecutionVectorProjection(options: {
   const proof = await host.executeScenario({
     scenario: scenario(scenarios, "prove-projected-execution-behavior"),
     input: { toolchain: compile, behavior, fixtureCount: repository.fixtureCount() },
-    provider: new ProveProjectedExecutionBehaviorProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "execution-vector-projection", new ProveProjectedExecutionBehaviorProvider()),
     obligation: new ProveProjectedExecutionBehaviorObligation(),
     executionId: `${rootExecutionId}-proof`, rootExecutionId
   });

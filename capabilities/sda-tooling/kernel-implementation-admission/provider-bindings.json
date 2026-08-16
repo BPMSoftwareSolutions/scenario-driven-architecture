@@ -3,87 +3,17 @@
   "bindings": [
     {
       "responsibilityId": "compare-observed-and-canonical-authority",
-      "providerId": "projected-node-determine-authority-conformance-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-authority-conformance/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "authority-repository",
-        "schema-validator",
-        "source-inspector"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-authority-conformance-evaluator.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-authority-conformance/provider.js",
+      "requires": ["authority-repository", "schema-validator", "source-inspector"]
     },
-    {
-      "responsibilityId": "validate-canonical-kernel-specification",
-      "providerId": "projected-node-admit-kernel-specification-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/admit-kernel-specification/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository",
-        "schema-admission"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "compile-and-resolve-canonical-schema-family",
-      "providerId": "projected-node-admit-schema-family-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/admit-schema-family/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository",
-        "schema-admission"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "validate-canonical-execution-circuit",
-      "providerId": "projected-node-admit-execution-vector-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/admit-execution-vector/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository",
-        "schema-admission"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "compare-declared-embodiments-with-required-semantic-objects",
-      "providerId": "projected-node-determine-shape-conformance-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-shape-conformance/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "compare-declared-step-embodiments-with-canonical-vector",
-      "providerId": "projected-node-determine-execution-conformance-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-execution-conformance/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "evaluate-attributable-language-behavior-observation",
-      "providerId": "projected-node-determine-behavioral-conformance-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-behavioral-conformance/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "evaluate-order-lineage-failure-boundary-and-terminal-disposition",
-      "providerId": "projected-node-determine-execution-closure-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-execution-closure/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "conformance-authority-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "derive-admission-without-hiding-failed-or-unobservable-obligations",
-      "providerId": "projected-node-decide-implementation-admission-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/decide-implementation-admission/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
-    }
+    { "responsibilityId": "validate-canonical-kernel-specification", "providerId": "typescript-kernel-specification-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-kernel-specification/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "compile-and-resolve-canonical-schema-family", "providerId": "typescript-schema-family-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-schema-family/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "validate-canonical-execution-circuit", "providerId": "typescript-execution-vector-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/admit-execution-vector/provider.js", "requires": ["conformance-authority-repository", "schema-admission"] },
+    { "responsibilityId": "compare-declared-embodiments-with-required-semantic-objects", "providerId": "typescript-shape-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-shape-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "compare-declared-step-embodiments-with-canonical-vector", "providerId": "typescript-execution-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-execution-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "evaluate-attributable-language-behavior-observation", "providerId": "typescript-behavioral-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-behavioral-conformance/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "evaluate-order-lineage-failure-boundary-and-terminal-disposition", "providerId": "typescript-execution-closure-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/determine-execution-closure/provider.js", "requires": ["conformance-authority-repository"] },
+    { "responsibilityId": "derive-admission-without-hiding-failed-or-unobservable-obligations", "providerId": "typescript-implementation-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/kernel-implementation-admission/decide-implementation-admission/provider.js", "requires": [] }
   ]
 }

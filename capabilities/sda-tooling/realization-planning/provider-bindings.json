@@ -3,37 +3,21 @@
   "bindings": [
     {
       "responsibilityId": "resolve-admitted-authority-into-target-plans",
-      "providerId": "projected-node-construct-deterministic-realization-plan-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/construct-deterministic-realization-plan/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "realization-policy-decision-port",
-        "realization-projector-port"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-deterministic-realization-plan-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/realization-planning/construct-deterministic-realization-plan/provider.js",
+      "requires": ["realization-policy-decision-port", "realization-projector-port"]
     },
     {
       "responsibilityId": "resolve-registry-selectors-and-construct-plan",
-      "providerId": "projected-node-resolve-registered-realization-plan-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/resolve-registered-realization-plan/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "intent-authority-registry",
-        "capability-registration-registry",
-        "realization-policy-registry",
-        "environment-profile-registry",
-        "capability-graph-registry",
-        "provider-catalog-registry",
-        "planning-snapshot-registry",
-        "realization-policy-decision-port",
-        "realization-projector-port"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-registered-realization-plan-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/realization-planning/resolve-registered-realization-plan/provider.js",
+      "requires": ["intent-authority-registry", "capability-registration-registry", "realization-policy-registry", "environment-profile-registry", "capability-graph-registry", "provider-catalog-registry", "planning-snapshot-registry", "realization-policy-decision-port", "realization-projector-port"]
     },
     {
       "responsibilityId": "verify-content-addressed-realization-lifecycle-contracts",
-      "providerId": "projected-node-verify-realization-lifecycle-contracts-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/verify-realization-lifecycle-contracts/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-realization-lifecycle-contract-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/realization-planning/verify-realization-lifecycle-contracts/provider.js",
+      "requires": []
     }
   ]
 }

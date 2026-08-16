@@ -1,64 +1,12 @@
 {
   "bindingType": "responsibility-provider-bindings.v1",
   "bindings": [
-    {
-      "responsibilityId": "evaluate-current-platform-mechanic-proofs",
-      "providerId": "projected-node-determine-platform-mechanic-conformance-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/determine-platform-mechanic-conformance/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-platform-toolchains"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "inspect-projected-consumer-executable-mechanics",
-      "providerId": "projected-node-prove-mechanical-sterility-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-mechanical-sterility/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "detect-consumer-domain-vocabulary-in-platform-tooling",
-      "providerId": "projected-node-prove-domain-isolation-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-domain-isolation/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "domain-isolation-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "compare-consumer-outcomes-across-projected-runtimes",
-      "providerId": "projected-node-prove-cross-target-projection-equivalence-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-cross-target-projection-equivalence/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-runtime-toolchain"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "evaluate-declared-consumer-queries-against-observations",
-      "providerId": "projected-node-prove-query-closure-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-query-closure/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "inspectable-query-executor"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "evaluate-promised-consumer-experience-conditions",
-      "providerId": "projected-node-prove-experience-closure-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-experience-closure/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-runtime-toolchain"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "compare-semantic-presentation-and-native-ui-testimony-across-embodiments",
-      "providerId": "projected-node-prove-cross-apply-ui-parity-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-cross-apply-ui-parity/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
-    }
+    { "responsibilityId": "evaluate-current-platform-mechanic-proofs", "providerId": "typescript-platform-mechanic-conformance-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/determine-platform-mechanic-conformance/provider.js", "requires": ["consumer-platform-toolchains"] },
+    { "responsibilityId": "inspect-projected-consumer-executable-mechanics", "providerId": "typescript-mechanical-sterility-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-mechanical-sterility/provider.js", "requires": [] },
+    { "responsibilityId": "detect-consumer-domain-vocabulary-in-platform-tooling", "providerId": "typescript-domain-isolation-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-domain-isolation/provider.js", "requires": ["domain-isolation-repository"] },
+    { "responsibilityId": "compare-consumer-outcomes-across-projected-runtimes", "providerId": "typescript-cross-target-equivalence-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-cross-target-projection-equivalence/provider.js", "requires": ["consumer-runtime-toolchain"] },
+    { "responsibilityId": "evaluate-declared-consumer-queries-against-observations", "providerId": "typescript-query-closure-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-query-closure/provider.js", "requires": ["inspectable-query-executor"] },
+    { "responsibilityId": "evaluate-promised-consumer-experience-conditions", "providerId": "typescript-experience-closure-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-experience-closure/provider.js", "requires": ["consumer-runtime-toolchain"] },
+    { "responsibilityId": "compare-semantic-presentation-and-native-ui-testimony-across-embodiments", "providerId": "typescript-cross-apply-ui-parity-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-assurance/prove-cross-apply-ui-parity/provider.js", "requires": [] }
   ]
 }

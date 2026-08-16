@@ -16,6 +16,7 @@ import {
 import { ResolveRegisteredRealizationPlanObligation } from "../../capabilities/realization-planning/resolve-registered-realization-plan/obligation.js";
 import type { ResolveRegisteredRealizationPlanProvider } from "../../capabilities/realization-planning/resolve-registered-realization-plan/provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 import { createReferenceRegisteredRealizationPlanProvider } from "./reference-providers.js";
 
@@ -58,7 +59,7 @@ export async function runRegisteredRealizationPlanning(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: options.request,
-    provider: options.provider ?? createReferenceRegisteredRealizationPlanProvider(options.registries),
+    provider: await loadBoundProvider(options.repositoryRoot, "realization-planning", options.provider ?? createReferenceRegisteredRealizationPlanProvider(options.registries)),
     obligation: new ResolveRegisteredRealizationPlanObligation(),
     executionId: options.executionId ?? `registered-realization-plan-${options.request.planId}`
   });

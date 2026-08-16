@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-node",
   "language": "node",
-  "generatedAt": "2026-08-15T23:42:41.757Z",
-  "proofInputDigest": "sha256:5ff6a71c9976be71545f2254815678f8866ab41418802cd0b9e70203a772a2da",
+  "generatedAt": "2026-08-16T01:50:05.724Z",
+  "proofInputDigest": "sha256:6cd7531ddaa85fa628ad655ca80cfe5ca6671d130063eb6f06cff7af64071f91",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {

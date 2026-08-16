@@ -3,10 +3,10 @@
   "bindings": [
     {
       "responsibilityId": "derive-tooling-migration-decision",
-      "providerId": "projected-node-tooling-migration-conveyor-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/decide-tooling-migration/projected/node/capability-runtime.generated.mjs",
+      "providerId": "legacy-node-tooling-migration-conveyor-provider.v1",
+      "implementationRef": "tools/legacy/tooling-migration-conveyor-provider.mjs",
       "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "protocol": "responsibility-provider-v1"
     }
   ]
 }

@@ -14,6 +14,7 @@ import {
 import { VerifyRealizationLifecycleContractsObligation } from "../../capabilities/realization-planning/verify-realization-lifecycle-contracts/obligation.js";
 import { VerifyRealizationLifecycleContractsProvider } from "../../capabilities/realization-planning/verify-realization-lifecycle-contracts/provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { RealizationLifecycleFixture } from "../../model/realization-lifecycle.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
@@ -54,7 +55,7 @@ export async function verifyRealizationLifecycle(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: options.fixture,
-    provider: new VerifyRealizationLifecycleContractsProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "realization-planning", new VerifyRealizationLifecycleContractsProvider()),
     obligation: new VerifyRealizationLifecycleContractsObligation(),
     executionId: options.executionId ?? `realization-lifecycle-${options.fixture.lineage.realizationId}`
   });

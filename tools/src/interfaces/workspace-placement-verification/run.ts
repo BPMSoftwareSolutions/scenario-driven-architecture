@@ -13,6 +13,7 @@ import {
 import { GovernedPlacementObligation } from "../../capabilities/workspace-governance/verify-governed-placement/obligation.js";
 import { GovernedPlacementProvider } from "../../capabilities/workspace-governance/verify-governed-placement/provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface WorkspacePlacementVerificationRun {
@@ -40,10 +41,15 @@ export async function runWorkspacePlacementVerification(options: {
   ]));
   const observer = new InMemoryExecutionObserver();
   const host = new ToolCapabilityHost(new NodeScenarioKernelRunner(options.repositoryRoot), contracts, observer);
+  const provider = await loadBoundProvider(
+    options.repositoryRoot,
+    "workspace-governance",
+    new GovernedPlacementProvider()
+  );
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: repository.loadGovernedPlacement(),
-    provider: new GovernedPlacementProvider(),
+    provider,
     obligation: new GovernedPlacementObligation(),
     executionId: options.executionId ?? "verify-governed-placement"
   });

@@ -28,6 +28,7 @@ import {
 import { ProjectOpenApiDescriptionObligation } from "../../capabilities/api-interface-projection/project-openapi-description/obligation.js";
 import { ProjectOpenApiDescriptionProvider } from "../../capabilities/api-interface-projection/project-openapi-description/provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface ApiOperationGraphRun {
@@ -100,7 +101,7 @@ export async function runApiOperationGraph(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot, "derive-api-operation-graph"),
     input: options.input,
-    provider: new DeriveApiOperationGraphProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "api-interface-projection", new DeriveApiOperationGraphProvider()),
     obligation: new DeriveApiOperationGraphObligation(),
     executionId: options.executionId ?? "derive-sda-api-operation-graph"
   });
@@ -139,7 +140,7 @@ export async function runOpenApiProjection(options: {
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot, "project-openapi-description"),
     input: options.input,
-    provider: new ProjectOpenApiDescriptionProvider(),
+    provider: await loadBoundProvider(options.repositoryRoot, "api-interface-projection", new ProjectOpenApiDescriptionProvider()),
     obligation: new ProjectOpenApiDescriptionObligation(),
     executionId: options.executionId ?? "project-sda-openapi-description"
   });

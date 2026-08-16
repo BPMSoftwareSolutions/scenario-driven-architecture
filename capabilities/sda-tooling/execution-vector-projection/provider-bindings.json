@@ -3,35 +3,27 @@
   "bindings": [
     {
       "responsibilityId": "resolve-canonical-execution-vector-meaning",
-      "providerId": "projected-node-derive-canonical-execution-graph-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/derive-canonical-execution-graph/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "projection-source-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-canonical-execution-graph-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-canonical-execution-graph/provider.js",
+      "requires": ["projection-source-repository"]
     },
     {
       "responsibilityId": "apply-target-execution-mechanics",
-      "providerId": "projected-node-derive-target-execution-graph-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/derive-target-execution-graph/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-target-execution-graph-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-target-execution-graph/provider.js",
+      "requires": []
     },
     {
       "responsibilityId": "render-target-execution-projection-plan",
-      "providerId": "projected-node-reproduce-target-execution-vector-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/reproduce-target-execution-vector/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-execution-projection-provider-registry.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/reproduce-target-execution-vector/provider.js",
+      "requires": []
     },
     {
       "responsibilityId": "evaluate-target-toolchain-and-behavior-facts",
-      "providerId": "projected-node-prove-projected-execution-behavior-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-projected-execution-behavior/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "target-toolchain"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
+      "providerId": "typescript-projected-execution-proof-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/prove-projected-execution-behavior/provider.js",
+      "requires": ["target-toolchain"]
     }
   ]
 }

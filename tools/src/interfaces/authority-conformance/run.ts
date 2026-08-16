@@ -16,6 +16,7 @@ import {
   type AuthorityConformanceEvidence
 } from "../../capabilities/kernel-implementation-admission/determine-authority-conformance/model.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface AuthorityConformanceRun {
@@ -59,10 +60,15 @@ export async function runAuthorityConformance(options: {
     observer
   );
   const executionId = options.executionId ?? `authority-conformance-${options.language}`;
+  const provider = await loadBoundProvider(
+    options.repositoryRoot,
+    "kernel-implementation-admission",
+    new AuthorityConformanceProvider()
+  );
   const closure = await host.executeScenario({
     scenario,
     input,
-    provider: new AuthorityConformanceProvider(),
+    provider,
     obligation: new AuthorityConformanceObligation(),
     executionId
   });

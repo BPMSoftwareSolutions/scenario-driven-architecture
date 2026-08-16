@@ -13,6 +13,7 @@ import {
 import { LanguageDeclarationObligation } from "../../capabilities/workspace-governance/admit-language-declaration/obligation.js";
 import { LanguageDeclarationProvider } from "../../capabilities/workspace-governance/admit-language-declaration/provider.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 
 export interface LanguageDeclarationAdmissionRun {
@@ -41,10 +42,15 @@ export async function runLanguageDeclarationAdmission(options: {
   ]));
   const observer = new InMemoryExecutionObserver();
   const host = new ToolCapabilityHost(new NodeScenarioKernelRunner(options.repositoryRoot), contracts, observer);
+  const provider = await loadBoundProvider(
+    options.repositoryRoot,
+    "workspace-governance",
+    new LanguageDeclarationProvider()
+  );
   const closure = await host.executeScenario({
     scenario: loadScenario(options.repositoryRoot),
     input: repository.loadLanguageDeclaration(options.language),
-    provider: new LanguageDeclarationProvider(),
+    provider,
     obligation: new LanguageDeclarationObligation(),
     executionId: options.executionId ?? `admit-language-declaration-${options.language}`
   });

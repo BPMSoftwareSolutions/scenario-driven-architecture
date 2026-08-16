@@ -40,6 +40,7 @@ import type { ConsumerTargetExecutionFact } from "../proof/projection-equivalenc
 import type { ConsumerAssertion } from "../proof/assertion-evaluator.js";
 import type { ConsumerProjectionTarget, JsonRecord, PlatformCapabilityCatalog } from "../model/consumer-workspace-facts.js";
 import { ToolCapabilityHost } from "../../host/tool-capability-host.js";
+import { loadBoundProvider } from "../../host/load-provider.js";
 import type { ScenarioClosure, ScenarioV2 } from "../../model/semantic-model.js";
 import type { ObligationEvaluator, ResponsibilityProvider } from "../../ports/capability-ports.js";
 
@@ -246,11 +247,14 @@ export class ConsumerAssuranceService {
     providerId: string
   ): Promise<AttributedAssurance<TEvidence>> {
     const scenario = this.scenario(scenarioId);
+    const boundProvider = await loadBoundProvider(
+      this.repositoryRoot, "consumer-assurance", provider
+    );
     const closure = await new ToolCapabilityHost(
       new NodeScenarioKernelRunner(this.repositoryRoot),
       new FunctionContractAdmission(new Map(predicates)),
       new InMemoryExecutionObserver()
-    ).executeScenario({ scenario, input, provider, obligation, executionId: `consumer-assurance-${scenarioId}` });
+    ).executeScenario({ scenario, input, provider: boundProvider, obligation, executionId: `consumer-assurance-${scenarioId}` });
     return Object.freeze({
       capabilityId: "consumer-assurance",
       scenarioId,

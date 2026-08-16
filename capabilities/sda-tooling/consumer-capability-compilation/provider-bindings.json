@@ -1,57 +1,11 @@
 {
   "bindingType": "responsibility-provider-bindings.v1",
   "bindings": [
-    {
-      "responsibilityId": "load-validate-digest-and-relate-consumer-authority",
-      "providerId": "projected-node-admit-consumer-source-facts-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/admit-consumer-source-facts/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-workspace-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "construct-canonical-consumer-capability-graph",
-      "providerId": "projected-node-compose-canonical-scenario-graph-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/compose-canonical-scenario-graph/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "gherkin-parser"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "bind-required-mechanics-to-admitted-target-providers",
-      "providerId": "projected-node-resolve-platform-responsibilities-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/resolve-platform-responsibilities/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "platform-capability-repository"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "construct-complete-in-memory-consumer-file-plan",
-      "providerId": "projected-node-construct-consumer-projection-plan-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/construct-consumer-projection-plan/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-target-provider-registry"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "detect-hidden-mechanics-in-planned-consumer-artifacts",
-      "providerId": "projected-node-prove-projected-sterility-before-publication-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/prove-projected-sterility-before-publication/projected/node/capability-runtime.generated.mjs",
-      "requires": [],
-      "protocol": "projected-consumer-runtime-v2"
-    },
-    {
-      "responsibilityId": "atomically-publish-proven-consumer-projection",
-      "providerId": "projected-node-publish-projected-capability-provider.v1",
-      "implementationRef": "capabilities/sda-tooling/projected-tools/publish-projected-capability/projected/node/capability-runtime.generated.mjs",
-      "requires": [
-        "consumer-projection-artifact-store"
-      ],
-      "protocol": "projected-consumer-runtime-v2"
-    }
+    { "responsibilityId": "load-validate-digest-and-relate-consumer-authority", "providerId": "typescript-consumer-source-admission-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/admit-consumer-source-facts/provider.js", "requires": ["consumer-workspace-repository"] },
+    { "responsibilityId": "construct-canonical-consumer-capability-graph", "providerId": "typescript-canonical-consumer-graph-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/compose-canonical-scenario-graph/provider.js", "requires": ["gherkin-parser"] },
+    { "responsibilityId": "bind-required-mechanics-to-admitted-target-providers", "providerId": "typescript-platform-responsibility-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/resolve-platform-responsibilities/provider.js", "requires": ["platform-capability-repository"] },
+    { "responsibilityId": "construct-complete-in-memory-consumer-file-plan", "providerId": "typescript-consumer-projection-plan-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/construct-consumer-projection-plan/provider.js", "requires": ["consumer-target-provider-registry"] },
+    { "responsibilityId": "detect-hidden-mechanics-in-planned-consumer-artifacts", "providerId": "typescript-prepublication-sterility-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/prove-projected-sterility-before-publication/provider.js", "requires": [] },
+    { "responsibilityId": "atomically-publish-proven-consumer-projection", "providerId": "typescript-consumer-publication-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/consumer-capability-compilation/publish-projected-capability/provider.js", "requires": ["consumer-projection-artifact-store"] }
   ]
 }
