@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import { transactGovernedToolingBinding } from "./node-native-mechanic-providers.mjs";
+import { transactGovernedToolingBinding } from "./node-mechanic-registry-loader.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-binding-"));

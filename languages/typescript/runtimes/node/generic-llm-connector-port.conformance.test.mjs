@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { invokeGenericLlmConnector } from "./node-native-mechanic-providers.mjs";
+import { invokeGenericLlmConnector } from "./node-mechanic-registry-loader.mjs";
 
 const bindingUrl = pathToFileURL(path.join(process.cwd(), "fixture", "projected", "application-binding.node.json"));
 

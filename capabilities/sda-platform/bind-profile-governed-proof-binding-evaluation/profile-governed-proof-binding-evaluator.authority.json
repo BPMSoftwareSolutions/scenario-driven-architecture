@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
-  "authorityDigest": "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b",
+  "authorityDigest": "sha256:cda037efe6128f9e52e2c2b738b973cf724f1f8f8e8740f722cb7d1ac9d33820",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "profile-governed-proof-binding-evaluation-input.v1"
@@ -36,8 +36,8 @@
       }
     ],
     "implementationVersion": "1.0.0",
-    "registryBindingRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
-    "registryBindingDigest": "sha256:aa67f582e90210527a80735b35593620618451c3fe7093b50d1ba1e3a3cb1e56"
+    "registryBindingRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+    "registryBindingDigest": "sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83"
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",

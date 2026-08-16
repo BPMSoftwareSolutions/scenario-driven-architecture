@@ -19,7 +19,6 @@ tools/src/primitives/strict-json.ts text eol=lf
 kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
 languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
 languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eol=lf
-languages/typescript/runtimes/node/node-native-mechanic-providers.mjs text eol=lf
 capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json text eol=lf
 capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/json-authority-ingestion-provider-conformance.v1.json text eol=lf
 capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/fixture-manifest.authority.json text eol=lf

@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { projectedCliExitCode } from "./admitted-consumer-platform.mjs";
-import { invokeGovernedToolingMigrationOperation } from "./node-native-mechanic-providers.mjs";
+import { invokeGovernedToolingMigrationOperation } from "./node-mechanic-registry-loader.mjs";
 
 test("projected CLI exit status follows execution and declared interface disposition", () => {
   assert.equal(projectedCliExitCode({ disposition: "terminated", outcome: { interfaceExitDisposition: "ZERO" } }), 0);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { createNodeMechanicRegistry } from "../../../languages/typescript/runtimes/node/node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry } from "../../../languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs";
 import {
   canonicalJsonDigest,
   evaluateProofBinding,
@@ -304,7 +304,7 @@ test("PROVIDER_AND_AUTHORITY_IDENTITIES", () => {
   for (const source of provider.providerObservation.providerSourceSet) {
     assert.equal(source.sourceDigest, repositoryFileDigest(source.sourceRef));
   }
-  assert.match(fs.readFileSync(new URL(provider.providerObservation.registryBindingRef, repositoryRoot), "utf8"), /sda-proof-binding-evaluation-port\.v1/);
+  assert.ok(JSON.parse(fs.readFileSync(new URL("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json", repositoryRoot), "utf8")).eventPorts.some((entry) => entry.platformCapabilityId === "sda-proof-binding-evaluation-port.v1"));
 
   const catalog = readRepositoryJson("kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json");
   const catalogEntry = catalog.capabilities.find(({ capabilityId, projectionTarget }) => capabilityId === "sda-proof-binding-evaluation-port.v1" && projectionTarget === "node");

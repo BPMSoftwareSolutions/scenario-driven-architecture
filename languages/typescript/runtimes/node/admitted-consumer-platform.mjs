@@ -15,7 +15,7 @@ import {
   matchesSchema,
   observeExternalRepresentation,
   valueAt
-} from "./node-native-mechanic-providers.mjs";
+} from "./node-mechanic-registry-loader.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));

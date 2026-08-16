@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createNodeMechanicRegistry } from "./node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry } from "./node-mechanic-registry-loader.mjs";
 
 function ownedTestArtifactRoot(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-artifact-store-test-"));

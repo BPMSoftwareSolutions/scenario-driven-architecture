@@ -1,0 +1,199 @@
+{
+  "registryType": "node-mechanic-registry-authority.v1",
+  "authorityId": "node-mechanic-registry-authority.v1",
+  "authorityVersion": "1.0.0",
+  "language": "node",
+  "projector": "sda-node-mechanic-registry-projector.v1",
+  "projectorVersion": "1.0.0",
+  "generatedArtifact": "languages/typescript/runtimes/node/node-mechanic-registry.generated.mjs",
+  "providerModuleRoot": "languages/typescript/runtimes/node",
+  "runtimeSupportImports": [
+    {"name": "valueAt", "providerModule": "native-mechanic-primitives.mjs"},
+    {"name": "bindValueAt", "providerModule": "native-mechanic-primitives.mjs"},
+    {"name": "canonicalDigest", "providerModule": "native-mechanic-primitives.mjs"},
+    {"name": "canonicalizeValue", "providerModule": "native-mechanic-primitives.mjs"},
+    {"name": "createGovernedEffectContext", "providerModule": "native-mechanic-primitives.mjs"},
+    {"name": "evaluateExpression", "providerModule": "semantic-transformation-evaluator.mjs"},
+    {"name": "matchesSchema", "providerModule": "schema-contract-admission-provider.mjs"},
+    {"name": "observeExternalRepresentation", "providerModule": "external-observation-provider.mjs"},
+    {"name": "nestedExecutionTestimony", "providerModule": "governed-serial-execution-provider.mjs"}
+  ],
+  "contractAdmissions": [
+    {
+      "platformCapabilityId": "sda-fixture-contract-validator.v1",
+      "kind": "composed",
+      "composition": "identity-admit",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-schema-contract-admission.v1",
+      "kind": "direct",
+      "providerModule": "schema-contract-admission-provider.mjs",
+      "providerExport": "createSchemaAdmission",
+      "invocation": "configuration"
+    }
+  ],
+  "eventPorts": [
+    {
+      "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
+      "kind": "direct",
+      "providerModule": "json-authority-ingestion-provider.mjs",
+      "providerExport": "invokeJsonAuthorityIngestion",
+      "invocation": "url-context"
+    },
+    {
+      "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
+      "kind": "direct",
+      "providerModule": "proof-binding-evaluation-provider.mjs",
+      "providerExport": "invokeProofBindingEvaluation",
+      "invocation": "url-context"
+    },
+    {
+      "platformCapabilityId": "sda-declarative-value-port.v1",
+      "kind": "composed",
+      "composition": "declarative-value",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-transformation-port.v1",
+      "kind": "direct",
+      "providerModule": "semantic-transformation-evaluator.mjs",
+      "providerExport": "evaluateExpression",
+      "invocation": "transformation"
+    },
+    {
+      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "direct",
+      "providerModule": "filesystem-artifact-store-provider.mjs",
+      "providerExport": "storeArtifact",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-external-observation-port.v1",
+      "kind": "composed",
+      "composition": "external-observation",
+      "providerModule": "external-observation-provider.mjs",
+      "providerExport": "observeExternalRepresentation",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+      "kind": "direct",
+      "providerModule": "external-credential-reference-binding-provider.mjs",
+      "providerExport": "bindExternalCredentialReference",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-http-exchange-provider.mjs",
+      "providerExport": "observeGovernedHttpExchange",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-repository-observation-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-repository-observation-provider.mjs",
+      "providerExport": "observeGovernedRepository",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-generic-llm-connector-port.v1",
+      "kind": "direct",
+      "providerModule": "generic-llm-connector-provider.mjs",
+      "providerExport": "invokeGenericLlmConnector",
+      "invocation": "llm",
+      "defaultResponseProvider": {
+        "providerModule": "generic-llm-connector-provider.mjs",
+        "providerExport": "obtainGenericModelResponse"
+      }
+    },
+    {
+      "platformCapabilityId": "sda-governed-tooling-binding-transaction-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-tooling-binding-transaction-provider.mjs",
+      "providerExport": "transactGovernedToolingBinding",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-tooling-migration-operation-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-tooling-migration-operation-provider.mjs",
+      "providerExport": "invokeGovernedToolingMigrationOperation",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-batch-filesystem-shaper-port.v1",
+      "kind": "direct",
+      "providerModule": "batch-filesystem-shaper-provider.mjs",
+      "providerExport": "invokeBatchFsShaper",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-target-execution-observation-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-target-execution-observation-provider.mjs",
+      "providerExport": "observeGovernedTargetExecution",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-canonical-capability-feature-resolution-port.v1",
+      "kind": "direct",
+      "providerModule": "canonical-capability-feature-resolution-provider.mjs",
+      "providerExport": "resolveCanonicalCapabilityFeature",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-projected-capability-invocation-port.v1",
+      "kind": "composed",
+      "composition": "invoke-binding-v1",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "composed",
+      "composition": "invoke-binding-v2",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-serial-execution-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-serial-execution-provider.mjs",
+      "providerExport": "invokeGovernedSerialExecution",
+      "invocation": "serial"
+    }
+  ],
+  "stateProjections": [
+    {
+      "platformCapabilityId": "sda-declarative-state-projection.v1",
+      "kind": "composed",
+      "composition": "declarative-output",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-authority-state-projection.v1",
+      "kind": "direct",
+      "providerModule": "semantic-transformation-evaluator.mjs",
+      "providerExport": "evaluateExpression",
+      "invocation": "transformation"
+    }
+  ],
+  "evidenceEvaluators": [
+    {
+      "evaluatorId": "expected-execution-trace.v1",
+      "providerModule": "execution-evidence-evaluators-provider.mjs",
+      "providerExport": "expectedExecutionTraceEvaluator"
+    },
+    {
+      "evaluatorId": "artifact-binding-observation.v1",
+      "providerModule": "execution-evidence-evaluators-provider.mjs",
+      "providerExport": "artifactBindingObservationEvaluator"
+    },
+    {
+      "evaluatorId": "projected-origin-observation.v1",
+      "providerModule": "execution-evidence-evaluators-provider.mjs",
+      "providerExport": "projectedOriginObservationEvaluator"
+    }
+  ],
+  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
+}

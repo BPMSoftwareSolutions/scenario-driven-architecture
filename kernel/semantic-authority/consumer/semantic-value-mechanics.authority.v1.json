@@ -1,0 +1,179 @@
+{
+  "authorityType": "semantic-value-mechanics-authority.v1",
+  "authorityId": "semantic-value-mechanics.v1",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "PROPOSED",
+  "family": "Pure semantic mechanics: operations over admitted values with no external effects. Every operation is deterministic and target-neutral; each language projector lowers it to the native equivalent.",
+  "mechanics": [
+    {
+      "mechanicId": "path",
+      "meaning": "Read a value at a dotted path within a supplied carrier.",
+      "input": "carrier and dotted path",
+      "output": "value or absent"
+    },
+    {
+      "mechanicId": "bind-path",
+      "meaning": "Write a value at a dotted path within a cloned carrier, rejecting prototype-pollution segments.",
+      "input": "carrier, dotted path, value",
+      "output": "cloned carrier with bound value"
+    },
+    {
+      "mechanicId": "literal",
+      "meaning": "Return the declared literal value.",
+      "input": "declared literal",
+      "output": "value"
+    },
+    {
+      "mechanicId": "object",
+      "meaning": "Construct an object from evaluated fields.",
+      "input": "field expressions",
+      "output": "object"
+    },
+    {
+      "mechanicId": "array",
+      "meaning": "Construct an array from evaluated items.",
+      "input": "item expressions",
+      "output": "array"
+    },
+    {
+      "mechanicId": "merge",
+      "meaning": "Merge evaluated objects left-to-right.",
+      "input": "object expressions",
+      "output": "merged object"
+    },
+    {
+      "mechanicId": "map",
+      "meaning": "Transform each item of an evaluated array with item-scoped evaluation.",
+      "input": "array and per-item expression",
+      "output": "transformed array"
+    },
+    {
+      "mechanicId": "flat-map",
+      "meaning": "Map each item and flatten one level.",
+      "input": "array and per-item expression",
+      "output": "flattened array"
+    },
+    {
+      "mechanicId": "filter",
+      "meaning": "Keep items whose predicate evaluates truthy.",
+      "input": "array and predicate",
+      "output": "filtered array"
+    },
+    {
+      "mechanicId": "find",
+      "meaning": "Return the first item whose predicate evaluates truthy.",
+      "input": "array and predicate",
+      "output": "item or absent"
+    },
+    {
+      "mechanicId": "some",
+      "meaning": "True when any item satisfies the predicate.",
+      "input": "array and predicate",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "every",
+      "meaning": "True when every item satisfies the predicate.",
+      "input": "array and predicate",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "includes",
+      "meaning": "True when the evaluated array contains the evaluated value.",
+      "input": "array and value",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "intersects",
+      "meaning": "True when two evaluated arrays share at least one element.",
+      "input": "two arrays",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "equals",
+      "meaning": "Strict equality of evaluated operands.",
+      "input": "two values",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "length",
+      "meaning": "Length of the evaluated array or string.",
+      "input": "array or string",
+      "output": "integer"
+    },
+    {
+      "mechanicId": "greater-than",
+      "meaning": "Numeric ordering of evaluated operands.",
+      "input": "two values",
+      "output": "boolean"
+    },
+    {
+      "mechanicId": "if",
+      "meaning": "Evaluate the predicate and return the then or else branch.",
+      "input": "predicate and two branch expressions",
+      "output": "branch value"
+    },
+    {
+      "mechanicId": "let",
+      "meaning": "Sequential named bindings followed by a body evaluated in the extended scope.",
+      "input": "binding expressions and body",
+      "output": "body value"
+    },
+    {
+      "mechanicId": "unique",
+      "meaning": "Deduplicate an evaluated array preserving first occurrence.",
+      "input": "array",
+      "output": "deduplicated array"
+    },
+    {
+      "mechanicId": "join",
+      "meaning": "Concatenate evaluated items with a separator.",
+      "input": "array and separator",
+      "output": "string"
+    },
+    {
+      "mechanicId": "format",
+      "meaning": "Substitute evaluated values into a declared template.",
+      "input": "template and value expressions",
+      "output": "string"
+    },
+    {
+      "mechanicId": "escape-html",
+      "meaning": "HTML-escape a string for safe embedding.",
+      "input": "string",
+      "output": "escaped string"
+    },
+    {
+      "mechanicId": "base64-decode-utf8",
+      "meaning": "Decode base64 text as UTF-8.",
+      "input": "base64 text",
+      "output": "utf8 string"
+    },
+    {
+      "mechanicId": "json-stringify",
+      "meaning": "Serialize the evaluated value as JSON text.",
+      "input": "value",
+      "output": "JSON text"
+    },
+    {
+      "mechanicId": "parse-json",
+      "meaning": "Parse JSON text into a value.",
+      "input": "JSON text",
+      "output": "value"
+    },
+    {
+      "mechanicId": "canonicalize",
+      "meaning": "Recursive sorted-key canonical form of the evaluated value.",
+      "input": "value",
+      "output": "canonical value"
+    },
+    {
+      "mechanicId": "sha256",
+      "meaning": "SHA-256 hex digest over the string form of the evaluated value.",
+      "input": "value",
+      "output": "hex digest"
+    }
+  ],
+  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "authorityDigest": "sha256:f3a19a53438d0adf2434b304f3ee5919661ff1e1363863011b2660b5091d0f20"
+}

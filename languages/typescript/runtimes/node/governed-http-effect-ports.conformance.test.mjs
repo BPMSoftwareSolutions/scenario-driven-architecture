@@ -5,7 +5,7 @@ import {
   bindExternalCredentialReference,
   createGovernedEffectContext,
   observeGovernedHttpExchange
-} from "./node-native-mechanic-providers.mjs";
+} from "./node-mechanic-registry-loader.mjs";
 
 const ENDPOINT_DIGEST = `sha256:${"a".repeat(64)}`;
 const SECRET = "governed-test-secret-never-testimony";

@@ -32,7 +32,11 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Interface.JsonCli",
-      "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
+      "providesMechanics": [
+        "cli-delivery",
+        "json-reading",
+        "json-serialization"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -42,7 +46,9 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.DeclarativeValuePort",
-      "providesMechanics": ["event-port-invocation"],
+      "providesMechanics": [
+        "event-port-invocation"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -52,7 +58,9 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Projection.DeclarativeStateProjection",
-      "providesMechanics": ["state-projection"],
+      "providesMechanics": [
+        "state-projection"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -62,7 +70,9 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Schema.FixtureContractValidator",
-      "providesMechanics": ["contract-validation"],
+      "providesMechanics": [
+        "contract-validation"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -72,7 +82,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Schema.JsonSchemaContractAdmission",
-      "providesMechanics": ["contract-validation", "schema-admission"],
+      "providesMechanics": [
+        "contract-validation",
+        "schema-admission"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -82,7 +95,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.AuthorityTransformation",
-      "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -103,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:f39fb91732ee448ac56db23b8728add4b1477df2cf27a81740b6058e4c231546",
-      "conformanceDigest": "sha256:95fe7e8ddc70cad84a307a6670b455a65e35a2f3d5b3d365d685e6de77bb5502"
+      "providerAuthorityDigest": "sha256:2e54f973fc07db460f89d19c3baed02d6c5788f0d13e8043a6a33d4969b6673a",
+      "conformanceDigest": "sha256:0b31397f99b78ae3abe7cd434fe9c4fd908d12bc42bbdfcb8231d44de318dd2f"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -124,8 +140,8 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:511ad3bba2ba7cabab021ffe6daf10b1b41fc385d0a69e29abdb71b0c0ed240b",
-      "conformanceDigest": "sha256:c5febeb91935f015fc996ee7bc600ecfaf6c6ff1c681d1505907d0146c4c75da"
+      "providerAuthorityDigest": "sha256:cda037efe6128f9e52e2c2b738b973cf724f1f8f8e8740f722cb7d1ac9d33820",
+      "conformanceDigest": "sha256:ea59ffd184f7b55fdf37ccc61b476e8dded9d2aad4b103a2342b4f26f7f621c2"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
@@ -133,7 +149,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Projection.AuthorityTransformation",
-      "providesMechanics": ["state-projection", "transition-binding-projection"],
+      "providesMechanics": [
+        "state-projection",
+        "transition-binding-projection"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -143,7 +162,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Delivery.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["event-port-invocation", "durable-artifact-materialization"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "tools/tests/consumer-projection/platform-capability-admission.test.js"
     },
@@ -153,7 +175,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Observation.HttpExternalObservationProvider",
-      "providesMechanics": ["event-port-invocation", "external-representation-observation"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "external-representation-observation"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/external-observation-port.conformance.test.mjs"
     },
@@ -163,8 +188,13 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Effects.ExternalCredentialReferenceBinding",
-      "providesMechanics": ["event-port-invocation", "external-credential-reference-binding", "one-use-opaque-credential-handle", "secret-non-disclosure"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "external-credential-reference-binding",
+        "one-use-opaque-credential-handle",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/external-credential-reference-binding-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs"
     },
     {
@@ -173,8 +203,13 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Effects.GovernedHttpExchange",
-      "providesMechanics": ["event-port-invocation", "single-governed-http-exchange", "bounded-response-observation", "credential-injection-without-disclosure"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "single-governed-http-exchange",
+        "bounded-response-observation",
+        "credential-injection-without-disclosure"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-http-exchange-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs"
     },
     {
@@ -183,8 +218,11 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Observation.GovernedRepository",
-      "providesMechanics": ["event-port-invocation", "governed-repository-observation"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-repository-observation"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-repository-observation-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-repository-observation-port.conformance.test.mjs"
     },
     {
@@ -199,7 +237,7 @@
         "external-credential-reference",
         "model-execution-lineage"
       ],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/generic-llm-connector-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/generic-llm-connector-port.conformance.test.mjs"
     },
     {
@@ -208,8 +246,13 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Effects.GovernedToolingBindingTransaction",
-      "providesMechanics": ["event-port-invocation", "governed-binding-transaction", "exact-byte-rollback", "gate-execution-lineage"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-binding-transaction",
+        "exact-byte-rollback",
+        "gate-execution-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-tooling-binding-transaction-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-binding-transaction-port.conformance.test.mjs"
     },
     {
@@ -218,8 +261,12 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Effects.GovernedToolingMigrationOperation",
-      "providesMechanics": ["event-port-invocation", "governed-tooling-migration-operation", "effect-lineage"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-tooling-migration-operation",
+        "effect-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-tooling-migration-operation-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-migration-operation-port.conformance.test.mjs"
     },
     {
@@ -228,8 +275,13 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Delivery.TransactionalBatchFilesystemShaper",
-      "providesMechanics": ["event-port-invocation", "closed-batch-file-system-shaping", "staged-hash-verified-commit", "rollback-evidence"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "closed-batch-file-system-shaping",
+        "staged-hash-verified-commit",
+        "rollback-evidence"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/batch-filesystem-shaper-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/batch-filesystem-shaper-port.conformance.test.mjs"
     },
     {
@@ -238,8 +290,11 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Observation.GovernedTargetExecution",
-      "providesMechanics": ["event-port-invocation", "governed-target-execution-observation"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "governed-target-execution-observation"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-target-execution-observation-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-target-execution-observation-port.conformance.test.mjs"
     },
     {
@@ -254,7 +309,7 @@
         "canonical-feature-byte-observation",
         "canonical-root-identity-resolution"
       ],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "implementationRef": "languages/typescript/runtimes/node/canonical-capability-feature-resolution-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/canonical-capability-feature-resolution-port.conformance.test.mjs"
     },
     {
@@ -263,7 +318,10 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.ProjectedCapabilityInvocation",
-      "providesMechanics": ["event-port-invocation", "projected-capability-invocation"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "projected-capability-invocation"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/admitted-consumer-platform.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/projected-capability-invocation-port.conformance.test.mjs"
     },
@@ -289,8 +347,14 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Execution.GovernedSerialExecution",
-      "providesMechanics": ["event-port-invocation", "bounded-ordered-transaction-execution", "projected-capability-invocation", "nested-execution-lineage", "continuation-authority-consultation"],
-      "implementationRef": "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      "providesMechanics": [
+        "event-port-invocation",
+        "bounded-ordered-transaction-execution",
+        "projected-capability-invocation",
+        "nested-execution-lineage",
+        "continuation-authority-consultation"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-serial-execution-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-serial-execution-port.conformance.test.mjs"
     },
     {
@@ -299,7 +363,12 @@
       "status": "ADMITTED",
       "projectionTarget": "node",
       "provider": "ScenarioKernel.NodePlatform.Interface.JsonQueryCli",
-      "providesMechanics": ["query-cli-delivery", "declared-query-evaluation", "json-reading", "json-serialization"],
+      "providesMechanics": [
+        "query-cli-delivery",
+        "declared-query-evaluation",
+        "json-reading",
+        "json-serialization"
+      ],
       "implementationRef": "languages/typescript/runtimes/node/query-cli.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/query-cli.conformance.test.mjs"
     },
@@ -309,7 +378,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
-      "providesMechanics": ["contract-validation"],
+      "providesMechanics": [
+        "contract-validation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
       "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
@@ -319,7 +390,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
-      "providesMechanics": ["event-port-invocation"],
+      "providesMechanics": [
+        "event-port-invocation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
       "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
@@ -329,7 +402,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
-      "providesMechanics": ["state-projection"],
+      "providesMechanics": [
+        "state-projection"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
       "conformanceRef": "tools/tests/consumer-projection/csharp-consumer-projection.test.js"
     },
@@ -364,7 +439,11 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
-      "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
+      "providesMechanics": [
+        "cli-delivery",
+        "json-reading",
+        "json-serialization"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -374,7 +453,12 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AdmittedConsumerPlatform",
-      "providesMechanics": ["sdk-delivery", "declared-query-evaluation", "json-reading", "json-serialization"],
+      "providesMechanics": [
+        "sdk-delivery",
+        "declared-query-evaluation",
+        "json-reading",
+        "json-serialization"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AdmittedConsumerPlatform.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -410,7 +494,10 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Schema.JsonSchemaContractValidator",
-      "providesMechanics": ["contract-validation", "schema-admission"],
+      "providesMechanics": [
+        "contract-validation",
+        "schema-admission"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Schema/JsonSchemaContractValidator.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -420,7 +507,10 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
-      "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -430,7 +520,10 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
-      "providesMechanics": ["state-projection", "transition-binding-projection"],
+      "providesMechanics": [
+        "state-projection",
+        "transition-binding-projection"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -440,7 +533,10 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["event-port-invocation", "durable-artifact-materialization"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AtomicFilesystemArtifactStore.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -467,7 +563,11 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Schema",
-      "providesMechanics": ["contract-validation", "json-schema-validation", "schema-admission"],
+      "providesMechanics": [
+        "contract-validation",
+        "json-schema-validation",
+        "schema-admission"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Schema/JsonSchemaContractValidator.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -477,7 +577,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.InMemory",
-      "providesMechanics": ["authority-resolution"],
+      "providesMechanics": [
+        "authority-resolution"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemoryExecutionAuthorityResolver.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -487,7 +589,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.InMemory",
-      "providesMechanics": ["semantic-execution"],
+      "providesMechanics": [
+        "semantic-execution"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/InMemory/InMemorySemanticExecutor.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -497,7 +601,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Telemetry",
-      "providesMechanics": ["telemetry-observation"],
+      "providesMechanics": [
+        "telemetry-observation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Telemetry/InMemoryExecutionObserver.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -507,7 +613,10 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel",
-      "providesMechanics": ["scenario-orchestration", "scenario-invocation"],
+      "providesMechanics": [
+        "scenario-orchestration",
+        "scenario-invocation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/ExecutionVectorFixtureTests.cs"
     },
@@ -532,7 +641,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.SemanticTransformationEngine",
-      "providesMechanics": ["authority-driven-transformation"],
+      "providesMechanics": [
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -542,7 +653,9 @@
       "status": "ADMITTED",
       "projectionTarget": "csharp",
       "provider": "ScenarioKernel.Adapters.Consumer.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["durable-artifact-materialization"],
+      "providesMechanics": [
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/AtomicFilesystemArtifactStore.cs",
       "conformanceRef": "languages/csharp/tests/ScenarioKernel.ConformanceTests/AdapterConformanceTests.cs"
     },
@@ -577,7 +690,11 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.platform.consumer",
-      "providesMechanics": ["cli-delivery", "json-reading", "json-serialization"],
+      "providesMechanics": [
+        "cli-delivery",
+        "json-reading",
+        "json-serialization"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -587,7 +704,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.PredicateContractValidator",
-      "providesMechanics": ["contract-validation"],
+      "providesMechanics": [
+        "contract-validation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -597,7 +716,10 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.JsonSchemaContractValidator",
-      "providesMechanics": ["contract-validation", "schema-admission"],
+      "providesMechanics": [
+        "contract-validation",
+        "schema-admission"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -607,7 +729,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.platform.consumer",
-      "providesMechanics": ["event-port-invocation"],
+      "providesMechanics": [
+        "event-port-invocation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -617,7 +741,10 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-      "providesMechanics": ["event-port-invocation", "authority-driven-transformation"],
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -627,7 +754,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.platform.consumer",
-      "providesMechanics": ["state-projection"],
+      "providesMechanics": [
+        "state-projection"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/platform/consumer.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -637,7 +766,10 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-      "providesMechanics": ["state-projection", "transition-binding-projection"],
+      "providesMechanics": [
+        "state-projection",
+        "transition-binding-projection"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "tools/tests/consumer-projection/python-consumer-projection.test.js"
     },
@@ -647,7 +779,10 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.kernel.ScenarioKernel",
-      "providesMechanics": ["scenario-orchestration", "scenario-invocation"],
+      "providesMechanics": [
+        "scenario-orchestration",
+        "scenario-invocation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/kernel/scenario_kernel.py",
       "conformanceRef": "languages/python/tests/conformance/test_execution_vector.py"
     },
@@ -657,7 +792,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.PredicateContractValidator",
-      "providesMechanics": ["contract-validation"],
+      "providesMechanics": [
+        "contract-validation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -681,7 +818,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.JsonSchemaContractValidator",
-      "providesMechanics": ["schema-admission"],
+      "providesMechanics": [
+        "schema-admission"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -706,7 +845,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.SemanticTransformationEngine",
-      "providesMechanics": ["authority-driven-transformation"],
+      "providesMechanics": [
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -716,7 +857,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["durable-artifact-materialization"],
+      "providesMechanics": [
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -726,7 +869,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.InMemoryExecutionAuthorityResolver",
-      "providesMechanics": ["authority-resolution"],
+      "providesMechanics": [
+        "authority-resolution"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -736,7 +881,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.InMemorySemanticExecutor",
-      "providesMechanics": ["semantic-execution"],
+      "providesMechanics": [
+        "semantic-execution"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -746,7 +893,9 @@
       "status": "ADMITTED",
       "projectionTarget": "python",
       "provider": "scenario_kernel.adapters.InMemoryExecutionObserver",
-      "providesMechanics": ["telemetry-observation"],
+      "providesMechanics": [
+        "telemetry-observation"
+      ],
       "implementationRef": "languages/python/src/scenario_kernel/adapters/core.py",
       "conformanceRef": "languages/python/tests/conformance/test_platform_adapters.py"
     },
@@ -779,7 +928,9 @@
       "status": "ADMITTED",
       "projectionTarget": "java",
       "provider": "scenario.kernel.adapters.SemanticTransformationEngine",
-      "providesMechanics": ["authority-driven-transformation"],
+      "providesMechanics": [
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java",
       "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     },
@@ -789,7 +940,9 @@
       "status": "ADMITTED",
       "projectionTarget": "java",
       "provider": "scenario.kernel.adapters.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["durable-artifact-materialization"],
+      "providesMechanics": [
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/java/src/main/java/scenario/kernel/adapters/AtomicFilesystemArtifactStore.java",
       "conformanceRef": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java"
     },
@@ -822,7 +975,9 @@
       "status": "ADMITTED",
       "projectionTarget": "go",
       "provider": "platform.SemanticTransformationEngine",
-      "providesMechanics": ["authority-driven-transformation"],
+      "providesMechanics": [
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/go/platform/platform.go",
       "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
     },
@@ -832,7 +987,9 @@
       "status": "ADMITTED",
       "projectionTarget": "go",
       "provider": "platform.AtomicFilesystemArtifactStore",
-      "providesMechanics": ["durable-artifact-materialization"],
+      "providesMechanics": [
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/go/platform/platform.go",
       "conformanceRef": "languages/go/conformance/consumer_platform_test.go"
     },
@@ -865,7 +1022,9 @@
       "status": "ADMITTED",
       "projectionTarget": "cpp",
       "provider": "sda::platform::SemanticTransformationEngine",
-      "providesMechanics": ["authority-driven-transformation"],
+      "providesMechanics": [
+        "authority-driven-transformation"
+      ],
       "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
       "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
     },
@@ -875,7 +1034,9 @@
       "status": "ADMITTED",
       "projectionTarget": "cpp",
       "provider": "sda::platform::AtomicFilesystemArtifactStore",
-      "providesMechanics": ["durable-artifact-materialization"],
+      "providesMechanics": [
+        "durable-artifact-materialization"
+      ],
       "implementationRef": "languages/cpp/platform/consumer_platform.cpp",
       "conformanceRef": "languages/cpp/conformance/consumer_platform_test.cpp"
     }

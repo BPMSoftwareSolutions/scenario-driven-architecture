@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createNodeMechanicRegistry } from "./node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry } from "./node-mechanic-registry-loader.mjs";
 
 function setup(authority, input) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-target-execution-"));

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { resolveCanonicalCapabilityFeature } from "./node-native-mechanic-providers.mjs";
+import { resolveCanonicalCapabilityFeature } from "./node-mechanic-registry-loader.mjs";
 
 const feature = `@capability:proof-capability
 @root-scenario:prove-resolution

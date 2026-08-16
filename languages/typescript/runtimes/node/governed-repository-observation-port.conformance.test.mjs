@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { createNodeMechanicRegistry, evaluateExpression } from "./node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry, evaluateExpression } from "./node-mechanic-registry-loader.mjs";
 
 function digest(bytes) {
   return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;

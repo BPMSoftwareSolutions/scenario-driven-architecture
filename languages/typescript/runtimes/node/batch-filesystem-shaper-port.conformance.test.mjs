@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { invokeBatchFsShaper } from "./node-native-mechanic-providers.mjs";
+import { invokeBatchFsShaper } from "./node-mechanic-registry-loader.mjs";
 
 test("batch filesystem shaper port invokes only a closed local configuration and returns receipt lineage", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "sda-fs-shaper-port-"));

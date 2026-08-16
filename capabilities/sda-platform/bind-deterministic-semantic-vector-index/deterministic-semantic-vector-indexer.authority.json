@@ -1,0 +1,70 @@
+{
+  "$schema": "contracts/deterministic-semantic-vector-indexer.authority.schema.json",
+  "authorityType": "deterministic-semantic-vector-indexer-authority.v1",
+  "authorityId": "deterministic-semantic-vector-indexer.v1",
+  "authorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
+  "authorityVersion": "1.0.0",
+  "lifecycle": "PROPOSED",
+  "platformCapabilityId": "sda-semantic-vector-index.v1",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "embeddingModel": {
+    "modelId": "sidefx-trigram-reference-embedding.v1",
+    "modelKind": "LOCAL_DETERMINISTIC_REFERENCE",
+    "coordinateDomain": "NON_NEGATIVE_INTEGER_NGRAM_COUNTS",
+    "similarityRule": "summed minimum count of shared n-gram coordinates, evaluated in integer arithmetic only",
+    "orderingRule": "overlap score descending, then catalog ordinal ascending",
+    "externalServiceUsed": false,
+    "floatingPointCoordinatesUsed": false
+  },
+  "inputContracts": [
+    "semantic-vector-index-input.v1"
+  ],
+  "outputContracts": [
+    "semantic-vector-index-record.v1"
+  ],
+  "subordinateAuthorities": [],
+  "compositionRules": [
+    "all-authority-digests-recomputed-before-evaluation",
+    "embedding-model-identity-must-match-the-admitted-reference-model",
+    "coordinates-are-non-negative-integers-and-never-floating-point",
+    "similarity-is-integer-overlap-without-division-or-square-root",
+    "provider-owns-ordering-and-returns-ranked-testimony",
+    "consumers-receive-ordered-candidates-and-never-re-rank",
+    "index-query-vector-and-record-digests-are-canonically-derived",
+    "candidates-propose-and-never-ground",
+    "record-does-not-claim-provider-conformance"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
+        "sourceDigest": "sha256:f30f108983f85c676ea00c00970f63766168f2739c96f8d8c4c2aa6bb335f736"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+    "registryBindingDigest": "sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83"
+  },
+  "runtimeDependencies": {
+    "packageLockRef": "package-lock.json",
+    "packageLockDigest": "sha256:e7be4063cbb4386a7e676feb53ec22f2b70463f435d34e9a9fb928ac5a49edbf",
+    "packages": [
+      {
+        "packageName": "ajv",
+        "packageVersion": "8.20.0",
+        "integrity": "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="
+      }
+    ]
+  },
+  "boundaries": {
+    "candidatesAreFacts": false,
+    "mayGroundResults": false,
+    "mayAddAuthority": false,
+    "mayReorderConsumerResults": false,
+    "mayClaimAdmission": false,
+    "separateEmbeddingCapabilityAdmitted": false,
+    "dispatchRegistrationAdmitted": false
+  },
+  "authorityDigest": "sha256:ef1a3c116cb99a8dec66c4c15ef376d41b1ea8f4f3b39d731ee81670ef558df8"
+}

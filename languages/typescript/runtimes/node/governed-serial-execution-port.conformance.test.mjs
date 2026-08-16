@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNodeMechanicRegistry, canonicalDigest } from "./node-native-mechanic-providers.mjs";
+import { createNodeMechanicRegistry, canonicalDigest } from "./node-mechanic-registry-loader.mjs";
 
 const binding = { configuration: { transactionBindings: [] } };
 const context = { rootExecutionId: "serial-proof", nestedExecutions: [] };

@@ -53,14 +53,14 @@ function writePlanApplication(directory, name, options) {
       mechanicType: "contract-admission",
       providerCapabilityId: "sda-fixture-contract-validator.v1",
       provider: "node-native-test-provider",
-      implementationRef: "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      implementationRef: "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
       configuration: {}
     }, {
       bindingId: portBindingId,
       mechanicType: "event-port",
       providerCapabilityId: options.providerCapabilityId,
       provider: "node-native-test-provider",
-      implementationRef: "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs",
+      implementationRef: "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
       configuration: options.configuration
     }],
     conformance: {
