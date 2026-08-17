@@ -181,6 +181,13 @@
       "providerModule": "governed-serial-execution-provider.mjs",
       "providerExport": "invokeGovernedSerialExecution",
       "invocation": "serial"
+    },
+    {
+      "platformCapabilityId": "sda-semantic-vector-index.v1",
+      "kind": "direct",
+      "providerModule": "semantic-vector-index-provider.mjs",
+      "providerExport": "invokeSemanticVectorIndex",
+      "invocation": "configuration"
     }
   ],
   "stateProjections": [

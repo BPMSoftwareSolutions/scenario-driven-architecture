@@ -144,6 +144,25 @@
       "conformanceDigest": "sha256:ea59ffd184f7b55fdf37ccc61b476e8dded9d2aad4b103a2342b4f26f7f621c2"
     },
     {
+      "capabilityId": "sda-semantic-vector-index.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Recall.DeterministicSemanticVectorIndex",
+      "providesMechanics": [
+        "event-port-invocation",
+        "deterministic-semantic-vector-projection",
+        "integer-overlap-similarity",
+        "provider-owned-ordering",
+        "novel-wording-recall"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
+      "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
+      "providerAuthorityDigest": "sha256:321ea39f854af4f20446f0b411c8dc17507bac7a0cabcc794c0683e28ce6aa15",
+      "conformanceDigest": "sha256:2bc597992e9cca1bc37ce279ac367178bbaa37e0a645fd039300c0c621bf200d"
+    },
+    {
       "capabilityId": "sda-authority-state-projection.v1",
       "kind": "state-projection",
       "status": "ADMITTED",

@@ -89,7 +89,7 @@
         "mayReorderConsumerResults": {"const": false},
         "mayClaimAdmission": {"const": false},
         "separateEmbeddingCapabilityAdmitted": {"const": false},
-        "dispatchRegistrationAdmitted": {"const": false}
+        "dispatchRegistrationAdmitted": {"const": true}
       }
     }
   },

@@ -1,10 +1,10 @@
 {
   "conformanceType": "semantic-vector-index-provider-conformance.v1",
-  "lifecycle": "PROPOSED",
+  "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-semantic-vector-index.v1",
   "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-  "providerAuthorityDigest": "sha256:ef1a3c116cb99a8dec66c4c15ef376d41b1ea8f4f3b39d731ee81670ef558df8",
-  "providerAuthoritySourceDigest": "sha256:581a21e88ef2a124287fcfeeb9e7fafd95c4e57119e9145da2393be4709347da",
+  "providerAuthorityDigest": "sha256:321ea39f854af4f20446f0b411c8dc17507bac7a0cabcc794c0683e28ce6aa15",
+  "providerAuthoritySourceDigest": "sha256:36b36b86ec69c50d3a4637037ac9a21562ffa4328b5b10a6a48b2ab4b9d652de",
   "providerSourceSet": [
     {
       "sourceRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
@@ -29,7 +29,7 @@
     {
       "contractId": "deterministic-semantic-vector-indexer.authority.v1",
       "sourceRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/contracts/deterministic-semantic-vector-indexer.authority.schema.json",
-      "sourceDigest": "sha256:80e3cfc41a035e37eaa792b9aa1d14f26805dfd58ef33f20153c35d68c0740ca"
+      "sourceDigest": "sha256:aa5797a38a9061300f25fbbb50cc0ea8a4400efebb818eac93f6dfc171ccbdcb"
     },
     {
       "contractId": "semantic-vector-index-provider-conformance.v1",
@@ -38,7 +38,7 @@
     }
   ],
   "conformanceSuiteRef": "tools/tests/conformance/semantic-vector-index.test.js",
-  "conformanceSuiteDigest": "sha256:0fe0cae588c86a503c779aed7df68236684da09648e09971f03cee46b2380829",
+  "conformanceSuiteDigest": "sha256:dcd21a3c65ae5f466776a1b0657f35ca594b63cafb3cf1a0d859184ca8609a7e",
   "partitions": [
     {
       "partitionId": "AUTHORITY_DIGEST_RECOMPUTES",
@@ -116,10 +116,6 @@
   },
   "retainedForLaterAdmission": [
     {
-      "code": "PORT_DISPATCH_REGISTRATION",
-      "reason": "This provider is conformant but is NOT registered as a dispatchable event port. Registration requires admitting the mechanic into the declared registry authority, whose digest every existing provider authority pins, so registering any new mechanic invalidates every prior provider admission and cascades into the admitted Wave 0 readiness decision. The registry must be decoupled before this capability can be dispatched."
-    },
-    {
       "code": "SDA_SEMANTIC_EMBEDDING_V1",
       "reason": "This reference provider embeds internally with a pinned local model. A separately swappable sda-semantic-embedding.v1 capability is required before an external or learned embedding model may be used, and is not admitted here."
     },
@@ -135,5 +131,5 @@
   "findings": [],
   "disposition": "SDA_SEMANTIC_VECTOR_INDEX_PROVIDER_CONFORMANT",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest",
-  "receiptDigest": "sha256:541459cb5af98dfd6d2e4863cdfc6a54dc2d5fe4eee64adaedf1db949ed6c859"
+  "receiptDigest": "sha256:2bc597992e9cca1bc37ce279ac367178bbaa37e0a645fd039300c0c621bf200d"
 }

@@ -4,7 +4,7 @@
   "authorityId": "deterministic-semantic-vector-indexer.v1",
   "authorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
   "authorityVersion": "1.0.0",
-  "lifecycle": "PROPOSED",
+  "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-semantic-vector-index.v1",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "embeddingModel": {
@@ -64,7 +64,7 @@
     "mayReorderConsumerResults": false,
     "mayClaimAdmission": false,
     "separateEmbeddingCapabilityAdmitted": false,
-    "dispatchRegistrationAdmitted": false
+    "dispatchRegistrationAdmitted": true
   },
-  "authorityDigest": "sha256:ef1a3c116cb99a8dec66c4c15ef376d41b1ea8f4f3b39d731ee81670ef558df8"
+  "authorityDigest": "sha256:321ea39f854af4f20446f0b411c8dc17507bac7a0cabcc794c0683e28ce6aa15"
 }

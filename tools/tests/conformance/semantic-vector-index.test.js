@@ -62,7 +62,7 @@ const invoke = (overrides = {}) => invokeSemanticVectorIndex(configuration, {
 test("provider authority recomputes its own canonical digest", () => {
   const authority = readJson(providerAuthorityRef);
   assert.equal(authority.authorityDigest, canonicalJsonDigest(withoutProperty(authority, "authorityDigest")));
-  assert.equal(authority.lifecycle, "PROPOSED");
+  assert.equal(authority.lifecycle, "ADMITTED");
   assert.equal(authority.platformCapabilityId, "sda-semantic-vector-index.v1");
 });
 
@@ -93,25 +93,24 @@ test("provider authority declares no external service and no floating point coor
   assert.equal(authority.boundaries.mayGroundResults, false);
   assert.equal(authority.boundaries.mayAddAuthority, false);
   assert.equal(authority.boundaries.separateEmbeddingCapabilityAdmitted, false);
-  assert.equal(authority.boundaries.dispatchRegistrationAdmitted, false);
+  assert.equal(authority.boundaries.dispatchRegistrationAdmitted, true);
 });
 
-test("the provider is deliberately not registered as a dispatchable event port", () => {
-  // Registering it would require admitting it into the declared mechanic
-  // registry authority, whose digest every existing provider authority pins.
-  // That would invalidate every prior provider admission and cascade into the
-  // admitted Wave 0 readiness decision, so registration is withheld until the
-  // registry is decoupled.
-  const registry = fs.readFileSync(
-    new URL("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json", repositoryRoot),
-    "utf8"
-  );
-  assert.ok(!registry.includes("sda-semantic-vector-index.v1"), "registry must remain unmodified");
-  assert.ok(!registry.includes("semantic-vector-index-provider.mjs"), "registry must not admit this provider yet");
+test("the provider is registered as a dispatchable event port", () => {
+  // The registry authority is declared data read by a runtime loader, so
+  // admitting a new mechanic is an authority-data edit rather than a source
+  // edit. Registration is now admitted because the dispatch surface no longer
+  // lives in a shared monolithic provider file whose digest every prior
+  // admission pins.
+  const registry = readJson("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json");
+  const port = registry.eventPorts.find((entry) => entry.platformCapabilityId === "sda-semantic-vector-index.v1");
+  assert.ok(port, "registry must declare the vector index event port");
+  assert.equal(port.providerModule, "semantic-vector-index-provider.mjs");
+  assert.equal(port.providerExport, "invokeSemanticVectorIndex");
   const receipt = readJson(conformanceReceiptRef);
   assert.ok(
-    receipt.retainedForLaterAdmission.some((item) => item.code === "PORT_DISPATCH_REGISTRATION"),
-    "the receipt must retain port dispatch registration as unadmitted"
+    !receipt.retainedForLaterAdmission.some((item) => item.code === "PORT_DISPATCH_REGISTRATION"),
+    "the receipt must no longer retain port dispatch registration as unadmitted"
   );
 });
 
