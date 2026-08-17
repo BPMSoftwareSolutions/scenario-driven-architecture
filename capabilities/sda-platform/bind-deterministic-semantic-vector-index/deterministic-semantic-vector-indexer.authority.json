@@ -39,12 +39,16 @@
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
-        "sourceDigest": "sha256:f30f108983f85c676ea00c00970f63766168f2739c96f8d8c4c2aa6bb335f736"
+        "sourceDigest": "sha256:b64990927223d8a0f1e0f6d7a29692503f3d8ffb11ea6822d77b41002da79784"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+        "sourceDigest": "sha256:8becb6b1a90852e810db63f0668501b41aad3f1c38063295f5559553a6d12b5e"
       }
     ],
     "implementationVersion": "1.0.0",
-    "registryBindingRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-    "registryBindingDigest": "sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83"
+    "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/semantic-vector-index.registration.authority.json",
+    "registryBindingDigest": "sha256:2818484ebe55088b7924549fbc4ad2c2e070916efe0238f85254cf8fab80faba"
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",
@@ -66,5 +70,5 @@
     "separateEmbeddingCapabilityAdmitted": false,
     "dispatchRegistrationAdmitted": true
   },
-  "authorityDigest": "sha256:321ea39f854af4f20446f0b411c8dc17507bac7a0cabcc794c0683e28ce6aa15"
+  "authorityDigest": "sha256:ef8a348b948d7e018db0d6a2ab50ea0718671850216a72afdcd1efa60a21f9f6"
 }

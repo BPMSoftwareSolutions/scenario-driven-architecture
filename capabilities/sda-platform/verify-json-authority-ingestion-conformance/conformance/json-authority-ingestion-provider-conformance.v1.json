@@ -11,14 +11,18 @@
       {
         "sourceRef": "tools/src/primitives/strict-json.ts",
         "sourceDigest": "sha256:c787ee6f029c9f693a98d61b3b9a62977137837233e04d0d71e4019a790b2cfc"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+        "sourceDigest": "sha256:8becb6b1a90852e810db63f0668501b41aad3f1c38063295f5559553a6d12b5e"
       }
     ],
     "implementationVersion": "1.0.0",
-    "registryBindingRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-    "registryBindingDigest": "sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83"
+    "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/json-authority-ingestion.registration.authority.json",
+    "registryBindingDigest": "sha256:59bcd0c3ded497e48e89c6567abf5a4f9e569cfc0fa0216b28c410b37ccdafce"
   },
   "authorityDigests": {
-    "provider": "sha256:2e54f973fc07db460f89d19c3baed02d6c5788f0d13e8043a6a33d4969b6673a",
+    "provider": "sha256:63b82a725d747fedefc44cd4bc863d1496cdce619a9ba504118726f589bb6387",
     "parser": "sha256:1b864edeb8676b8ab842d15b648c469ba8c69c7ce34c41a28d7dc0cd020a2046",
     "schemaResolver": "sha256:bb7dd1f4793b1c792faf218260466f27afb323ec7a5ebeba5e6f5b8c14d7ad0b",
     "referenceResolver": "sha256:0a48118bc56213f21ae802c8c1336ab3d0cb3f756b58ee7d8335d87e95bdf2b8"
@@ -138,6 +142,6 @@
   ],
   "findings": [],
   "disposition": "SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:0b31397f99b78ae3abe7cd434fe9c4fd908d12bc42bbdfcb8231d44de318dd2f",
+  "receiptDigest": "sha256:ec7d71ebe63edf7a1db84d5b9e2ce96decf058f39fdcd0e6b587474f467da78e",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }

@@ -119,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:2e54f973fc07db460f89d19c3baed02d6c5788f0d13e8043a6a33d4969b6673a",
-      "conformanceDigest": "sha256:0b31397f99b78ae3abe7cd434fe9c4fd908d12bc42bbdfcb8231d44de318dd2f"
+      "providerAuthorityDigest": "sha256:63b82a725d747fedefc44cd4bc863d1496cdce619a9ba504118726f589bb6387",
+      "conformanceDigest": "sha256:ec7d71ebe63edf7a1db84d5b9e2ce96decf058f39fdcd0e6b587474f467da78e"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -140,8 +140,8 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:cda037efe6128f9e52e2c2b738b973cf724f1f8f8e8740f722cb7d1ac9d33820",
-      "conformanceDigest": "sha256:ea59ffd184f7b55fdf37ccc61b476e8dded9d2aad4b103a2342b4f26f7f621c2"
+      "providerAuthorityDigest": "sha256:8506c6c3e9ec7e7b798f0dccff748034180921fe5206d52392e4de0d38ec2f35",
+      "conformanceDigest": "sha256:54a062b0e1deb4cab3ffc187a0d0eed5ba2e0c47a54f11d5ce5d57b2a0da2e0b"
     },
     {
       "capabilityId": "sda-semantic-vector-index.v1",
@@ -159,8 +159,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
       "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-      "providerAuthorityDigest": "sha256:321ea39f854af4f20446f0b411c8dc17507bac7a0cabcc794c0683e28ce6aa15",
-      "conformanceDigest": "sha256:2bc597992e9cca1bc37ce279ac367178bbaa37e0a645fd039300c0c621bf200d"
+      "providerAuthorityDigest": "sha256:ef8a348b948d7e018db0d6a2ab50ea0718671850216a72afdcd1efa60a21f9f6",
+      "conformanceDigest": "sha256:9af915b5cc60b800ac02e970523e3e32cc112fadeccd62e87f2483e4c73cdceb"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",

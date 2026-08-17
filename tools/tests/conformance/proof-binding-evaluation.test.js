@@ -304,7 +304,16 @@ test("PROVIDER_AND_AUTHORITY_IDENTITIES", () => {
   for (const source of provider.providerObservation.providerSourceSet) {
     assert.equal(source.sourceDigest, repositoryFileDigest(source.sourceRef));
   }
-  assert.ok(JSON.parse(fs.readFileSync(new URL("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json", repositoryRoot), "utf8")).eventPorts.some((entry) => entry.platformCapabilityId === "sda-proof-binding-evaluation-port.v1"));
+  const registry = readRepositoryJson("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json");
+  const registrationEntry = registry.eventPorts.find((entry) => entry.platformCapabilityId === "sda-proof-binding-evaluation-port.v1");
+  assert.ok(registrationEntry);
+  assert.equal(registrationEntry.registrationAuthorityDigest, repositoryFileDigest(registrationEntry.registrationAuthorityRef));
+  const registration = assertAuthorityDigest(registrationEntry.registrationAuthorityRef);
+  for (const property of ["platformCapabilityId", "kind", "providerModule", "providerExport", "invocation"]) {
+    assert.equal(registrationEntry[property], registration[property], property);
+  }
+  assert.equal(provider.providerObservation.registryBindingRef, registrationEntry.registrationAuthorityRef);
+  assert.equal(provider.providerObservation.registryBindingDigest, registrationEntry.registrationAuthorityDigest);
 
   const catalog = readRepositoryJson("kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json");
   const catalogEntry = catalog.capabilities.find(({ capabilityId, projectionTarget }) => capabilityId === "sda-proof-binding-evaluation-port.v1" && projectionTarget === "node");

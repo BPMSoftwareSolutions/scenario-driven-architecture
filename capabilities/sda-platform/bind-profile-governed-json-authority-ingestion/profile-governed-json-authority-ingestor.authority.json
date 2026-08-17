@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
-  "authorityDigest": "sha256:2e54f973fc07db460f89d19c3baed02d6c5788f0d13e8043a6a33d4969b6673a",
+  "authorityDigest": "sha256:63b82a725d747fedefc44cd4bc863d1496cdce619a9ba504118726f589bb6387",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "lossless-json-parse-request.v1",
@@ -54,11 +54,15 @@
       {
         "sourceRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
         "sourceDigest": "sha256:dce62cdc3cfc1b5acefbccf5bd28196639e43763a18e188598b935bab6ff7b89"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+        "sourceDigest": "sha256:8becb6b1a90852e810db63f0668501b41aad3f1c38063295f5559553a6d12b5e"
       }
     ],
     "implementationVersion": "1.0.0",
-    "registryBindingRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-    "registryBindingDigest": "sha256:b0b5eb06e4ff3f9e31a1d1e085985888c540e38ac91a538c9b1028fbc29eaa83"
+    "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/json-authority-ingestion.registration.authority.json",
+    "registryBindingDigest": "sha256:59bcd0c3ded497e48e89c6567abf5a4f9e569cfc0fa0216b28c410b37ccdafce"
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",

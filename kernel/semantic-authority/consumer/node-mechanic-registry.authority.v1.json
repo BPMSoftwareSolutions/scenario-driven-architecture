@@ -59,14 +59,18 @@
       "kind": "direct",
       "providerModule": "json-authority-ingestion-provider.mjs",
       "providerExport": "invokeJsonAuthorityIngestion",
-      "invocation": "url-context"
+      "invocation": "url-context",
+      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/json-authority-ingestion.registration.authority.json",
+      "registrationAuthorityDigest": "sha256:59bcd0c3ded497e48e89c6567abf5a4f9e569cfc0fa0216b28c410b37ccdafce"
     },
     {
       "platformCapabilityId": "sda-proof-binding-evaluation-port.v1",
       "kind": "direct",
       "providerModule": "proof-binding-evaluation-provider.mjs",
       "providerExport": "invokeProofBindingEvaluation",
-      "invocation": "url-context"
+      "invocation": "url-context",
+      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/proof-binding-evaluation.registration.authority.json",
+      "registrationAuthorityDigest": "sha256:3149812f05dec95a5a8db991b9834a263af0cfc6e4a6d42fb2aab1947fd2d4a0"
     },
     {
       "platformCapabilityId": "sda-declarative-value-port.v1",
@@ -187,7 +191,9 @@
       "kind": "direct",
       "providerModule": "semantic-vector-index-provider.mjs",
       "providerExport": "invokeSemanticVectorIndex",
-      "invocation": "configuration"
+      "invocation": "configuration",
+      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/semantic-vector-index.registration.authority.json",
+      "registrationAuthorityDigest": "sha256:2818484ebe55088b7924549fbc4ad2c2e070916efe0238f85254cf8fab80faba"
     }
   ],
   "stateProjections": [

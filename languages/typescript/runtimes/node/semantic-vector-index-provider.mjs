@@ -178,14 +178,15 @@ function evaluateVectorRecall(input) {
   return { ...subject, recordDigest: canonicalJsonDigest(subject) };
 }
 
-export function invokeSemanticVectorIndex(configuration, input, bindingUrl) {
+export function invokeSemanticVectorIndex(configuration, input, contextOrBindingUrl, bindingUrl) {
+  const authorityBaseUrl = bindingUrl ?? contextOrBindingUrl;
   const requiredBindings = [
     ["inputContractRef", "inputContractDigest"],
     ["recordContractRef", "recordContractDigest"],
     ["providerAuthorityRef", "providerAuthorityDigest"]
   ];
   const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) =>
-    [referenceKey, readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)]));
+    [referenceKey, readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], authorityBaseUrl)]));
 
   const inputAjv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });
   const inputValidator = inputAjv.compile(authorities.inputContractRef.document);

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import { bindValueAt, canonicalDigest, canonicalizeValue, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
 import { createSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
@@ -16,8 +17,44 @@ import { observeGovernedTargetExecution } from "./governed-target-execution-obse
 
 const authorityRef = "../../../../kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json";
 const authorityUrl = new URL(authorityRef, import.meta.url);
+const repositoryRootUrl = new URL("../../../../", import.meta.url);
 
 const authority = JSON.parse(fs.readFileSync(authorityUrl, "utf8"));
+
+function sourceDigest(bytes) {
+  return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function withoutAuthorityDigest(document) {
+  return Object.fromEntries(Object.entries(document).filter(([key]) => key !== "authorityDigest"));
+}
+
+function admitRegistrationAuthority(entry) {
+  if (typeof entry.registrationAuthorityRef !== "string" || typeof entry.registrationAuthorityDigest !== "string") {
+    throw new Error(`NODE_MECHANIC_REGISTRATION_AUTHORITY_MISSING: '${entry.platformCapabilityId}'`);
+  }
+  const registrationUrl = new URL(entry.registrationAuthorityRef, repositoryRootUrl);
+  const registrationBytes = fs.readFileSync(registrationUrl);
+  if (sourceDigest(registrationBytes) !== entry.registrationAuthorityDigest) {
+    throw new Error(`NODE_MECHANIC_REGISTRATION_SOURCE_DIGEST_MISMATCH: '${entry.platformCapabilityId}'`);
+  }
+  const registration = JSON.parse(registrationBytes.toString("utf8"));
+  if (canonicalDigest(withoutAuthorityDigest(registration)) !== registration.authorityDigest) {
+    throw new Error(`NODE_MECHANIC_REGISTRATION_AUTHORITY_DIGEST_MISMATCH: '${entry.platformCapabilityId}'`);
+  }
+  for (const property of ["platformCapabilityId", "kind", "providerModule", "providerExport", "invocation"]) {
+    if (registration[property] !== entry[property]) {
+      throw new Error(`NODE_MECHANIC_REGISTRATION_MAPPING_MISMATCH: '${entry.platformCapabilityId}.${property}'`);
+    }
+  }
+  return registration;
+}
+
+const registrationAuthorityRequiredCapabilities = new Set([
+  "sda-json-authority-ingestion-port.v1",
+  "sda-proof-binding-evaluation-port.v1",
+  "sda-semantic-vector-index.v1"
+]);
 
 const loadedModules = new Map();
 const loadModule = (moduleName) => {
@@ -33,6 +70,7 @@ const directProviderPromises = new Map();
 for (const list of [authority.contractAdmissions, authority.eventPorts, authority.stateProjections]) {
   for (const entry of list) {
     if (entry.kind === "direct") {
+      if (registrationAuthorityRequiredCapabilities.has(entry.platformCapabilityId)) admitRegistrationAuthority(entry);
       directProviderPromises.set(providerLocal(entry.platformCapabilityId), loadModule(entry.providerModule).then((module) => module[entry.providerExport]));
     }
     if (entry.defaultResponseProvider) {
@@ -172,8 +210,27 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
         provider(binding.configuration, input, context, bindingUrl, invokeBinding));
       continue;
     }
-    eventPorts.set(id, async (binding, input, context) =>
-      provider(binding.configuration, input, context, bindingUrl));
+    eventPorts.set(id, async (binding, input, context) => {
+      const configuration = binding.configuration;
+      if (configuration.invocationCondition !== undefined) {
+        const condition = configuration.invocationCondition;
+        if (!condition || typeof condition.path !== "string" ||
+            !Object.hasOwn(condition, "equals") || condition.whenFalse !== "preserve-carrier") {
+          throw new Error("DIRECT_PROVIDER_INVOCATION_CONDITION_INVALID");
+        }
+        if (valueAt(input, condition.path) !== condition.equals) return structuredClone(input);
+      }
+      if (configuration.requestPath === undefined && configuration.resultPath === undefined) {
+        return provider(configuration, input, context, bindingUrl);
+      }
+      if (typeof configuration.requestPath !== "string" || typeof configuration.resultPath !== "string") {
+        throw new Error("DIRECT_PROVIDER_CARRIER_BINDING_INVALID");
+      }
+      const request = valueAt(input, configuration.requestPath);
+      if (request === undefined) throw new Error(`DIRECT_PROVIDER_REQUEST_PATH_MISSING: '${configuration.requestPath}'`);
+      const outcome = await provider(configuration, request, context, bindingUrl);
+      return bindValueAt(input, configuration.resultPath, outcome);
+    });
   }
   const stateProjections = new Map();
   for (const entry of authority.stateProjections) {

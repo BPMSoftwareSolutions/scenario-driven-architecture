@@ -107,6 +107,15 @@ test("the provider is registered as a dispatchable event port", () => {
   assert.ok(port, "registry must declare the vector index event port");
   assert.equal(port.providerModule, "semantic-vector-index-provider.mjs");
   assert.equal(port.providerExport, "invokeSemanticVectorIndex");
+  assert.equal(port.registrationAuthorityDigest, fileDigest(port.registrationAuthorityRef));
+  const registration = readJson(port.registrationAuthorityRef);
+  assert.equal(registration.authorityDigest, canonicalJsonDigest(withoutProperty(registration, "authorityDigest")));
+  for (const property of ["platformCapabilityId", "kind", "providerModule", "providerExport", "invocation"]) {
+    assert.equal(port[property], registration[property], property);
+  }
+  const providerAuthority = readJson(providerAuthorityRef);
+  assert.equal(providerAuthority.providerObservation.registryBindingRef, port.registrationAuthorityRef);
+  assert.equal(providerAuthority.providerObservation.registryBindingDigest, port.registrationAuthorityDigest);
   const receipt = readJson(conformanceReceiptRef);
   assert.ok(
     !receipt.retainedForLaterAdmission.some((item) => item.code === "PORT_DISPATCH_REGISTRATION"),

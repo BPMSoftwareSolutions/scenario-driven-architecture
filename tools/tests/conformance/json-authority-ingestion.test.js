@@ -225,7 +225,16 @@ test("PROVIDER_AND_AUTHORITY_IDENTITIES", () => {
   }
   assert.equal(provider.providerObservation.registryBindingDigest, repositoryFileDigest(provider.providerObservation.registryBindingRef));
   assert.equal(provider.runtimeDependencies.packageLockDigest, repositoryFileDigest(provider.runtimeDependencies.packageLockRef));
-  assert.ok(JSON.parse(fs.readFileSync(new URL("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json", repositoryRoot), "utf8")).eventPorts.some((entry) => entry.platformCapabilityId === "sda-json-authority-ingestion-port.v1"));
+  const registry = readRepositoryJson("kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json");
+  const registrationEntry = registry.eventPorts.find((entry) => entry.platformCapabilityId === "sda-json-authority-ingestion-port.v1");
+  assert.ok(registrationEntry);
+  assert.equal(registrationEntry.registrationAuthorityDigest, repositoryFileDigest(registrationEntry.registrationAuthorityRef));
+  const registration = assertAuthorityDigest(registrationEntry.registrationAuthorityRef);
+  for (const property of ["platformCapabilityId", "kind", "providerModule", "providerExport", "invocation"]) {
+    assert.equal(registrationEntry[property], registration[property], property);
+  }
+  assert.equal(provider.providerObservation.registryBindingRef, registrationEntry.registrationAuthorityRef);
+  assert.equal(provider.providerObservation.registryBindingDigest, registrationEntry.registrationAuthorityDigest);
 });
 
 test("ORDERED_REPRODUCTION_AND_RECEIPT_DIGEST", () => {
