@@ -27,11 +27,16 @@
   ],
   "registryBinding": {
     "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-    "registryDigest": "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e",
+    "registryDigest": "sha256:8344936b8c499815e7958ec02c9d407cb33818cc2c6e310229eba9270a9f2de3",
     "pinnedMechanicAuthorityDigests": [
       "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
       "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9"
     ]
+  },
+  "predecessor": {
+    "priorReceiptDigest": "sha256:de6c4e2a39d8aac72f4438c96361f25b77d6dadbaf92484416a1be75f9474cde",
+    "priorRegistryDigest": "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e",
+    "reissueReason": "The registry authority gained the text eol=lf attribute; its canonical line endings normalized from mixed to LF, changing the exact pinned bytes without changing content. Reissued with predecessor lineage; no prior SideFX receipt was mutated."
   },
   "partitions": [
     {
@@ -110,5 +115,5 @@
   "findings": [],
   "disposition": "SDA_DURABLE_STORE_MECHANICS_ADMITTED",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest and receiptDigestAlgorithm",
-  "receiptDigest": "sha256:de6c4e2a39d8aac72f4438c96361f25b77d6dadbaf92484416a1be75f9474cde"
+  "receiptDigest": "sha256:e02d6e3ea230348ecbdf52d02e43b1066649b8ced49c9330fa229040f3ebeab0"
 }

@@ -45,3 +45,9 @@ capabilities/sda-platform/semantic-corpus-derivation/** text eol=lf
 capabilities/sda-platform/verify-semantic-corpus-derivation-conformance/** text eol=lf
 capabilities/sda-platform/semantic-corpus-artifact-repository/** text eol=lf
 capabilities/sda-platform/verify-semantic-corpus-artifact-repository-conformance/** text eol=lf
+
+# Phase-1 durable store mechanic admission pins these kernel authorities by
+# exact bytes; keep line endings stable across Windows and POSIX checkouts.
+kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json text eol=lf
+kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json text eol=lf
+kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json text eol=lf

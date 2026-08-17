@@ -59,6 +59,16 @@
         }
       }
     },
+    "predecessor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["priorReceiptDigest", "priorRegistryDigest", "reissueReason"],
+      "properties": {
+        "priorReceiptDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "priorRegistryDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "reissueReason": { "type": "string", "minLength": 1 }
+      }
+    },
     "partitions": {
       "type": "array",
       "minItems": 1,
