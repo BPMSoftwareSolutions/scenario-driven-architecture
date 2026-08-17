@@ -1,33 +1,36 @@
 # Single-Geometry Execution Graph Implementation Plan
 
-- **Status:** Workstream H closed with green cross-target and harness gates; ADR-0014 bootstrap replacement is now due
-- **Date:** 2026-08-16
+- **Status:** Single-geometry foundation and Workstream H closed; projected compiler successor is self-hosting and ADR-0014 is closed
+- **Date:** 2026-08-17
 - **Scope:** `scenario-driven-architecture` and the adjacent `agentic-harness` repository
 - **Decision requested:** Ratify one canonical execution topology in which every semantically meaningful transition is an addressable `Input -> Execution -> Outcome` cell, from authored scenario through mechanic and provider realization.
 
-## Implementation status (2026-08-16)
+## Implementation status (2026-08-17)
 
-The focused graph and projected-pilot gates are verified. The harness aggregate is now
-green: the conveyor pretest passes 6/6 and the main suite passes 248/248. The stale SideFX
-bindings were re-pinned from the deleted monolith to the split providers and registry loader,
-their two consumers were reprojected, and the canonical-feature provider's registry calling
-convention was corrected from `configuration` to `url-context`. Workstream H is closed.
-That closure flips ADR-0014's bootstrap projection obligation to `DUE`; the final architecture
-admission gate now correctly reports `BOOTSTRAP_REPLACEMENT_OVERDUE` until the projected
-compiler successor proves corpus-wide digest parity and the bootstrap surface is deleted.
-"Compiled" means produced by `SemanticExecutionGraphCompiler` from admitted authority —
-never hand-written.
+The graph, projected-pilot, compiler-self-hosting, and aggregate gates are verified. The
+harness conveyor pretest passes 6/6 and the main suite passes 250/250. The complete SDA
+`test:all` gate passes, including 19/19 single-geometry graph cases and all runnable native
+projection targets. Workstream H and ADR-0014 are closed.
+
+The projected tooling capability at
+`capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph` now owns compiler
+composition. Its Node projection invokes the admitted native
+`@sda/semantic-execution-graph-resolver` boundary. The self-hosting receipt reproduces the
+former bootstrap compiler's canonical output over all 20 published plan-v3 corpus entries
+with zero mismatches. `tools/src/execution-graph/` contains no files, and the architecture
+gate rejects any attempt to reopen or expand that bootstrap surface. "Compiled" means
+produced from admitted authority through this projected successor — never hand-written.
 
 | Workstream | State | Evidence and remaining work |
 | --- | --- | --- |
 | **A — Contract and kernel law** | Complete | Eight graph schemas, `cell-execution-protocol.v1`, and the v2 contracts (`scenario-transition`, `consumer-execution-authorities`, `provider-profile`, `responsibility-provider-binding`, `orchestration-event`, `scenario-execution-observation`) are closed and admitted. `npm run test:execution-graph-schema`. |
-| **B — Canonical graph compiler** | Bootstrap complete; replacement due | Twelve remaining modules under `tools/src/execution-graph/`; the v1/v2 compatibility lifter is deleted. The surface is back under ADR-0014's immutable 1,495-line ceiling and has an executable non-ratchet gate. Plan v3 is the sole plan for graph-native capabilities. Workstream H closure makes the projected successor and corpus digest-equivalence receipt mandatory now. |
+| **B — Canonical graph compiler** | Complete; bootstrap retired | The projected `compile-semantic-execution-graph` tooling capability and admitted Node resolver package replace the bootstrap. Corpus self-hosting equivalence is 20/20 with zero mismatches, `tools/src/execution-graph/` is empty, ADR-0014 is `CLOSED`, and plan v3 is the sole plan for graph-native capabilities. |
 | **C — Node reference scheduler** | Complete | Token scheduler, cell protocol, selection/broadcast/join/recurrence/return/failure/cancellation handlers, provider firewall, cell and edge testimony. `npm run test:execution-graph-node`. |
 | **D — Mechanic and provider decomposition** | Partial | Catalogs expanded; `node-native-mechanic-providers.mjs` deleted. Collection operators no longer have a provider case — they must compile to recurrence fragments, and reaching the provider now raises `UNDECLARED_EXECUTION_MECHANIC`. The inventory now classifies generic graph dispatch/evaluation as resolver behavior and domain-specific provider behavior as projected capability behavior. **Outstanding:** project the two interim `node-graph-*` profile modules and split provider profiles per module after legacy-provider equivalence closes. |
 | **E — Topology verification and cross-apply** | Complete for v1 graph law | Nineteen graph-suite cases cover selection, broadcast, both join policies, nested return, input-bounded recurrence, plural continuation variants, route-cancelled recurrence, failure, cancellation, physical effects, undeclared variants/cycles, overlay mutation, and cross-target observability. |
 | **F — C# and Python projection** | Complete for graph-native applications | Both generated hosts load `projected-consumer-application-binding.v3`, execute the immutable v3 plan with their native graph scheduler, consume graph fixtures, and pass all three pilots. Their older scenario/transition loops remain only as explicit v1/v2 compatibility paths. |
 | **G — Java and Go closure** | Complete | Java and Go schedulers pass against the shared fixture. C++ is explicitly `HELD` with a stated reason, and a gate test now fails if any admitted target's scheduler or test is missing, or if a held target omits its reason. |
-| **H — Harness migration** | Closed | All three pilots are graph-native and projected for Node, C#, and Python. Focused fixtures pass on every target, and the harness aggregate passes 248/248 after a 6/6 conveyor pretest. Pilot 1: 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2: 2,035 cells, 2,242 edges, 432 selection. Pilot 3: 85 cells, 91 edges, 27 selection, 3 recurrence, 2 cancellation edges, 1 input-bounded recurrence authority. |
+| **H — Harness migration** | Closed | All three pilots are graph-native and projected for Node, C#, and Python. Focused fixtures pass on every target, and the harness aggregate passes 250/250 after a 6/6 conveyor pretest. Pilot 1: 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2: 2,035 cells, 2,242 edges, 432 selection. Pilot 3: 85 cells, 91 edges, 27 selection, 3 recurrence, 2 cancellation edges, 1 input-bounded recurrence authority. |
 
 ### How pilot 3 closed
 
@@ -60,7 +63,7 @@ things were needed.
 
 The ordinary harness test command now invokes Pilot 3 as a pretest, so the graph-native
 conveyor cannot disappear from the aggregate run. The post-change run records the conveyor
-pretest at 6/6 and the main harness suite at 248/248. The former 31 failures were one stale
+pretest at 6/6 and the main harness suite at 250/250. The former 31 failures were one stale
 boundary family plus one registry-dispatch defect: two SideFX bindings still pinned the
 deleted monolith and old authority/conformance digests, and canonical feature resolution
 was invoked without its application binding URL. Re-pinning, reprojection, receipt renewal,
@@ -68,24 +71,18 @@ and the `url-context` registry correction close that inherited baseline instead 
 
 ### ADR-0014 status
 
-The earlier policy update incorrectly moved the bootstrap ceiling from 1,495 to 1,580 lines
-and marked the replacement obligation `DUE` while the same report said it was still waiting
-on the final gate. The ceiling is now immutable at the `0f8c85e` value, the obsolete 102-line
-legacy-plan lifter is deleted, and the remaining surface is 1,495 lines across 12 files.
-`architecture-boundaries.test.js` rejects an undeclared bootstrap file, a line/file expansion,
-a closure claim while the obligation is open, and a due obligation without an admitted
-self-hosting-equivalence receipt and complete bootstrap deletion. With Workstream H now
-closed, the obligation is honestly `DUE`; the repository cannot receive final architecture
-admission until the projected `compile-semantic-execution-graph` successor closes it.
+The bootstrap replacement obligation is `CLOSED`. The successor is an ordinary projected
+tooling capability, its Node consumer is bound through the admitted native resolver port,
+and `self-hosting-equivalence.evidence.json` records 20 equivalent corpus entries with zero
+failures. The former bootstrap source and stale built copies are deleted. The architecture
+boundary test requires the admitted closure evidence and rejects a reopened obligation,
+undeclared bootstrap file, or replacement claim without complete deletion.
 
-The controlled tooling-migration inventory was refreshed at this boundary. It contains
-46 `CANDIDATE_READY` entries and one `PROMOTED` entry, but no
-`compile-semantic-execution-graph` identity and no `FEATURE_REQUIRED` entry. The next
-governed action is therefore to ratify that compiler responsibility and canonical feature
-in the migration authority, then run the one-attempt Gemini testimony, deterministic
-curation, three-target projection, corpus digest-equivalence, and serial promotion circuit.
-Creating a hand-written or falsely "generated" successor would violate the very gate this
-work added.
+This closes the compiler circularity without creating a second graph authority: capability
+authority determines composition, the native resolver implements the admitted mechanical
+boundary, and the generated consumer remains sterile. Future compiler evolution must enter
+through the projected capability and its conformance/equivalence gates; the retired
+`tools/src/execution-graph/` surface may only remain empty.
 
 ### Hand-authoring debt closed in this pass
 
@@ -863,6 +860,11 @@ Budget, cancellation, retry, model switch, stale testimony, scope expansion, con
 
 ## Milestone sequence and critical path
 
+This table retains the ratified delivery sequence. M0 through M7 and M9 have
+landed for the configured/admitted targets, including the projected compiler
+self-hosting closure. M8 remains the bounded estate-migration program; it is not
+a prerequisite for the current Semantic Brain functional gate.
+
 | Milestone | Deliverable | Depends on | Exit decision |
 | --- | --- | --- | --- |
 | **M0 — Ratify geometry** | ADR, terminology, graph examples, native-floor boundary, compatibility policy | None | Team agrees there is one topology authority. |
@@ -978,9 +980,9 @@ The single-geometry execution graph is complete only when all of the following a
 - a diagram of any execution is a deterministic projection of the graph and its testimony;
 - any physical effect can be traced backward to the root capability and promised experience.
 
-## Proposed first implementation slice
+## Original first implementation slice (completed)
 
-The first slice should be deliberately small but exercise the complete contract:
+The first slice was deliberately small but exercised the complete contract:
 
 1. Ratify M0 and author the closed graph, cell, edge, overlay, and testimony schemas.
 2. Compile a three-path authoring-disposition miniature: `REUSE`, `AUTHOR_NEW`, and `HELD`.
@@ -991,4 +993,4 @@ The first slice should be deliberately small but exercise the complete contract:
 7. Project the same slice to C# and Python and compare canonical path digests.
 8. Only then migrate the full authoring-disposition capability and proceed to the conveyor recurrence pilot.
 
-This slice proves the architecture’s hardest claims—one geometry, declared routing, provider descent, observed topology, undeclared-mechanic detection, and cross-target equivalence—before the team commits to estate-wide conversion.
+This slice proved the architecture’s hardest claims—one geometry, declared routing, provider descent, observed topology, undeclared-mechanic detection, and cross-target equivalence—before estate-wide conversion.

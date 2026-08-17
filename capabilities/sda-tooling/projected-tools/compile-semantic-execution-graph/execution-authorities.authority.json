@@ -1,0 +1,15 @@
+{
+  "authorityType": "execution-authorities.v1",
+  "executionAuthorities": [
+    {
+      "id": "semantic-execution-graph-compilation.v1",
+      "owningScenarioId": "compile-semantic-execution-graph",
+      "operations": [
+        {
+          "kind": "invoke-port",
+          "portId": "compile-semantic-execution-graph-port"
+        }
+      ]
+    }
+  ]
+}

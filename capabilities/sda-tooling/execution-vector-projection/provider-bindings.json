@@ -2,6 +2,13 @@
   "bindingType": "responsibility-provider-bindings.v1",
   "bindings": [
     {
+      "responsibilityId": "compile-authority-into-layered-cell-fabric",
+      "providerId": "projected-node-compile-semantic-execution-graph-provider.v1",
+      "implementationRef": "capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph/projected/node/capability-runtime.generated.mjs",
+      "requires": [],
+      "protocol": "projected-consumer-runtime-v2"
+    },
+    {
       "responsibilityId": "resolve-canonical-execution-vector-meaning",
       "providerId": "typescript-canonical-execution-graph-provider.v1",
       "implementationRef": "artifacts/tools/dist/capabilities/execution-vector-projection/derive-canonical-execution-graph/provider.js",

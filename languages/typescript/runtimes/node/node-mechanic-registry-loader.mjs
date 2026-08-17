@@ -169,8 +169,11 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
           if (observedBindingDigest !== configuration.bindingDigest) {
             throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${configuration.bindingDigest}' observed '${observedBindingDigest}'`);
           }
-          if (invocation.application.plan.source.capabilityAuthorityDigest !== configuration.capabilityAuthorityDigest) {
-            throw new Error(`PROJECTED_CAPABILITY_AUTHORITY_DIGEST_MISMATCH: expected '${configuration.capabilityAuthorityDigest}' observed '${invocation.application.plan.source.capabilityAuthorityDigest}'`);
+          const observedAuthorityDigest = invocation.application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3"
+            ? invocation.application.plan.canonicalGraph.authority.authorityDigest
+            : invocation.application.plan.source.capabilityAuthorityDigest;
+          if (observedAuthorityDigest !== configuration.capabilityAuthorityDigest) {
+            throw new Error(`PROJECTED_CAPABILITY_AUTHORITY_DIGEST_MISMATCH: expected '${configuration.capabilityAuthorityDigest}' observed '${observedAuthorityDigest}'`);
           }
           const result = await invocation.execute();
           context.nestedExecutions.push(nestedExecutionTestimony(binding, invocation.application, result));
@@ -208,6 +211,11 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
     if (entry.invocation === "serial") {
       eventPorts.set(id, async (binding, input, context) =>
         provider(binding.configuration, input, context, bindingUrl, invokeBinding));
+      continue;
+    }
+    if (entry.invocation === "effects") {
+      eventPorts.set(id, async (binding, input, context) =>
+        provider(binding.configuration, input, context, effectContext));
       continue;
     }
     eventPorts.set(id, async (binding, input, context) => {

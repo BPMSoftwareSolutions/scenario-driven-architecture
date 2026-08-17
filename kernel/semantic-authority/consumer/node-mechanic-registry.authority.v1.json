@@ -105,14 +105,14 @@
       "kind": "direct",
       "providerModule": "external-credential-reference-binding-provider.mjs",
       "providerExport": "bindExternalCredentialReference",
-      "invocation": "configuration"
+      "invocation": "effects"
     },
     {
       "platformCapabilityId": "sda-governed-http-exchange-port.v1",
       "kind": "direct",
       "providerModule": "governed-http-exchange-provider.mjs",
       "providerExport": "observeGovernedHttpExchange",
-      "invocation": "configuration"
+      "invocation": "effects"
     },
     {
       "platformCapabilityId": "sda-governed-repository-observation-port.v1",
@@ -131,6 +131,13 @@
         "providerModule": "generic-llm-connector-provider.mjs",
         "providerExport": "obtainGenericModelResponse"
       }
+    },
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "direct",
+      "providerModule": "semantic-execution-graph-compilation-provider.mjs",
+      "providerExport": "compileSemanticExecutionGraph",
+      "invocation": "configuration"
     },
     {
       "platformCapabilityId": "sda-governed-tooling-binding-transaction-port.v1",

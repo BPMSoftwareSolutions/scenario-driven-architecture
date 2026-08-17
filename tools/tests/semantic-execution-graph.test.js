@@ -12,7 +12,7 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
 const D = `sha256:${"a".repeat(64)}`;
 
 async function api() {
-  return import(pathToFileURL(path.join(REPO_ROOT, "artifacts/tools/dist/execution-graph/index.js")).href);
+  return import("@sda/semantic-execution-graph-resolver");
 }
 
 function cell(id, options = {}) {

@@ -85,3 +85,28 @@ once, and binds it to its own removal.
   projected successor and digest-for-digest corpus equivalence before the
   bootstrap files are removed.
 - Progress is measured by the bootstrap's deletion, never by its stability.
+
+## Closure
+
+The projection obligation closed on 2026-08-17.
+
+- `capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph/`
+  is the projected successor. Its generated consumer projection invokes the
+  admitted `sda-semantic-execution-graph-compilation-port.v1` boundary rather
+  than carrying compiler mechanics in the consumer.
+- The native Node resolver is packaged at
+  `languages/typescript/runtimes/node/semantic-execution-graph/` and is bound
+  through `semantic-execution-graph-compilation-provider.mjs` and the native
+  mechanic registry.
+- `self-hosting-equivalence.evidence.json` records 20 of 20 canonical plan-v3
+  corpus entries as digest-equivalent between the admitted bootstrap oracle and
+  the projected successor, with zero mismatches.
+- The bootstrap source under `tools/src/execution-graph/` has been deleted, and
+  `governance/admitted-bootstrap-compiler.policy.v1.json` records
+  `projectionObligation: "CLOSED"`. Its closed `surface` list remains as the
+  immutable historical admission boundary, but none of those paths contains a
+  live bootstrap file or receives an exemption after closure.
+
+This record remains `Accepted`: the one-time bootstrap decision was carried out
+and its mandatory removal condition was satisfied. It does not establish a
+continuing exemption or a second executable authority.

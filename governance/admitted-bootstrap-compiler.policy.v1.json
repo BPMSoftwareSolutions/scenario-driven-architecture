@@ -8,9 +8,10 @@
   ],
   "admittedOnce": true,
   "isResolverBoundary": false,
-  "projectionObligation": "DUE",
+  "projectionObligation": "CLOSED",
   "projectionObligationTrigger": "workstream-h-admitted: all three harness pilots pass graph-native cross-target execution and the aggregate reference gate",
-  "selfHostingEvidence": "REQUIRED_BEFORE_CLOSE",
+  "selfHostingEvidence": "ADMITTED",
+  "closureEvidence": "capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph/self-hosting-equivalence.evidence.json",
   "replacement": {
     "trigger": "workstream-h-closed",
     "successorKind": "projected-tool-capability",

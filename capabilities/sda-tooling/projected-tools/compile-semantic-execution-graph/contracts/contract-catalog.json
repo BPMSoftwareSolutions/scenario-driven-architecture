@@ -1,0 +1,4 @@
+{
+  "compile-semantic-execution-graph-input.v1": "input.schema.json",
+  "compile-semantic-execution-graph-evidence.v1": "outcome.schema.json"
+}

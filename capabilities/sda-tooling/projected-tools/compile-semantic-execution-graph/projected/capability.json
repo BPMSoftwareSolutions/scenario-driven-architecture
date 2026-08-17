@@ -1,0 +1,63 @@
+{
+  "capabilityType": "scenario-driven-capability.v1",
+  "capabilityId": "compile-semantic-execution-graph",
+  "userStory": {
+    "actor": "SDA compiler maintainer",
+    "intent": "compile admitted semantic authority into one canonical execution geometry",
+    "outcome": "layered cells, topology, recurrence, provider descent, and source lineage share one executable graph authority"
+  },
+  "scenarios": [
+    {
+      "scenarioId": "compile-semantic-execution-graph",
+      "input": {
+        "inputId": "semantic-execution-authority-sources",
+        "contract": {
+          "contractId": "compile-semantic-execution-graph-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "semantic-execution-graph-compilation-requested",
+        "executionAuthorityId": "semantic-execution-graph-compilation.v1"
+      },
+      "outcome": {
+        "outcomeId": "semantic-execution-graph-compiled",
+        "contract": {
+          "contractId": "compile-semantic-execution-graph-evidence.v1"
+        },
+        "experience": {
+          "statement": "one normalized source-bound graph preserves layered cells, topology, recurrence, and provider descent"
+        },
+        "terminal": true
+      },
+      "gherkin": {
+        "given": {
+          "semanticRef": "compile-semantic-execution-graph.given",
+          "text": "admitted capability, scenario, transition, transformation, interface, and execution authority"
+        },
+        "when": {
+          "semanticRef": "compile-semantic-execution-graph.when",
+          "text": "that authority is compiled through the universal cell protocol"
+        },
+        "then": {
+          "semanticRef": "compile-semantic-execution-graph.then",
+          "text": "one normalized source-bound graph preserves layered cells, topology, recurrence, and provider descent"
+        }
+      },
+      "name": "Compile admitted authority into one layered cell fabric"
+    }
+  ],
+  "transitions": [],
+  "rootScenarioId": "compile-semantic-execution-graph",
+  "name": "compile-semantic-execution-graph",
+  "mode": "capability",
+  "experience": {
+    "experienceId": "semantic-execution-graph-compilation-experience.v1",
+    "actor": "SDA compiler maintainer",
+    "promise": "identical admitted authority produces an identical canonical semantic execution graph",
+    "observableConditions": [
+      {
+        "conditionId": "semantic-execution-graph-is-canonical-and-complete"
+      }
+    ]
+  }
+}

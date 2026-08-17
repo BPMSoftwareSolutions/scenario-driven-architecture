@@ -1,0 +1,25 @@
+{
+  "interfaceAuthorityType": "consumer-interface-authority.v1",
+  "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+  "contractCatalog": "contracts/contract-catalog.json",
+  "requiredPlatformObligations": [
+    "dynamic-semantic-execution",
+    "domain-contract-admission"
+  ],
+  "interfaces": [
+    {
+      "interfaceId": "compile-semantic-execution-graph-cli",
+      "kind": "cli",
+      "rootScenarioId": "compile-semantic-execution-graph",
+      "platformCapabilityId": "sda-json-cli.v1"
+    }
+  ],
+  "portBindings": [
+    {
+      "portId": "compile-semantic-execution-graph-port",
+      "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "configuration": {}
+    }
+  ],
+  "projectionBindings": []
+}

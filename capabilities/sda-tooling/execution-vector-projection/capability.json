@@ -10,6 +10,48 @@
   "scenarios": [
     {
       "scenarioType": "scenario.v2",
+      "scenarioId": "compile-semantic-execution-graph",
+      "name": "Compile semantic execution graph",
+      "input": {
+        "inputId": "semantic-execution-authority-sources",
+        "contract": {
+          "contractId": "compile-semantic-execution-graph-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "semantic-execution-graph-compilation-requested",
+        "responsibility": {
+          "responsibilityId": "compile-authority-into-layered-cell-fabric",
+          "statement": "compile admitted capability, scenario, transition, transformation, interface, and execution authority into one normalized semantic execution graph"
+        },
+        "executionAuthorityId": "semantic-execution-graph-compilation.v1"
+      },
+      "outcome": {
+        "outcomeId": "semantic-execution-graph-compiled",
+        "obligation": {
+          "obligationId": "compiled-graph-preserves-authority-topology-lineage-and-provider-descent",
+          "statement": "the compiled graph preserves layered cells, branch predicates, joins, bounded recurrence, source lineage, and provider descent without a competing execution authority",
+          "observableConditions": [
+            {
+              "conditionId": "semantic-execution-graph-is-canonical-and-complete",
+              "statement": "the graph is admitted, normalized, source-bound, and digest-equivalent for identical authority"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "compile-semantic-execution-graph-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "one-executable-geometry-for-all-capability-altitudes",
+          "actor": "SDA maintainer",
+          "promise": "one inspectable execution geometry composes scenario meaning with kernel, transformation, and provider mechanics"
+        }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
       "scenarioId": "derive-canonical-execution-graph",
       "name": "Derive canonical execution graph",
       "input": {

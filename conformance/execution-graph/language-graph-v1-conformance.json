@@ -7,7 +7,7 @@
     {
       "targetId": "node",
       "status": "ADMITTED",
-      "schedulerRef": "tools/src/execution-graph/scheduler.ts",
+      "schedulerRef": "languages/typescript/runtimes/node/semantic-execution-graph/scheduler.js",
       "testRef": "tools/tests/semantic-execution-graph.test.js"
     },
     {

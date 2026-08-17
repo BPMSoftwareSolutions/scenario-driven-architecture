@@ -1,5 +1,11 @@
 import { canonicalDigest, valueAt } from "./native-mechanic-primitives.mjs";
 
+function capabilityAuthorityDigest(plan) {
+  return plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3"
+    ? plan.canonicalGraph.authority.authorityDigest
+    : plan.source.capabilityAuthorityDigest;
+}
+
 export function nestedExecutionTestimony(binding, application, result) {
   const testimony = {
     testimonyType: "nested-capability-execution-testimony.v1",
@@ -7,7 +13,7 @@ export function nestedExecutionTestimony(binding, application, result) {
     capabilityId: application.plan.capabilityId,
     bindingRef: binding.configuration.bindingRef,
     bindingDigest: canonicalDigest(application.binding),
-    capabilityAuthorityDigest: application.plan.source.capabilityAuthorityDigest,
+    capabilityAuthorityDigest: capabilityAuthorityDigest(application.plan),
     rootExecutionId: result.executions[0]?.rootExecutionId ?? null,
     disposition: result.disposition,
     outcomeDigest: result.outcome === null ? null : canonicalDigest(result.outcome),
@@ -35,7 +41,7 @@ export async function invokeGovernedSerialExecution(configuration, carrier, cont
     const request = valueAt(transaction, entry.requestPath ?? "request");
     if (request === undefined) throw new Error("GOVERNED_SERIAL_EXECUTION_CHILD_REQUEST_MISSING");
     const invocation = await invokeBinding(entry.bindingRef, request, { rootExecutionId: `${context.rootExecutionId}.${entry.capabilityId}` }, true);
-    if (canonicalDigest(invocation.application.binding) !== entry.bindingDigest || invocation.application.plan.source.capabilityAuthorityDigest !== entry.capabilityAuthorityDigest) {
+    if (canonicalDigest(invocation.application.binding) !== entry.bindingDigest || capabilityAuthorityDigest(invocation.application.plan) !== entry.capabilityAuthorityDigest) {
       throw new Error("GOVERNED_SERIAL_EXECUTION_CHILD_LINEAGE_MISMATCH");
     }
     const result = await invocation.execute();

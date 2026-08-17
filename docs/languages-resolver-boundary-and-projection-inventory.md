@@ -1,7 +1,7 @@
 # Languages Resolver Boundary & Projection Inventory
 
-**Status:** Reviewed against the graph-v3 cutover; inventory retained with the execution-graph clarifications below
-**Date:** 2026-08-16  
+**Status:** Reviewed against the graph-v3 cutover and projected compiler self-hosting closure
+**Date:** 2026-08-17
 **Subject:** Complete file-level inventory of true language-resolver code (the only hand-authored executable surface permitted in `scenario-driven-architecture/languages`) versus every other executable body in `languages/`, which must be a projected artifact. The classification is grounded in the external resolution evidence from the adjacent `agentic-harness` workspace, which digests and resolves SDA executable bodies directly.
 
 ---
@@ -28,7 +28,9 @@ target-native graph schedulers and their admitted consumer hosts are language re
 bodies: they embody queueing, branch selection, joins, bounded recurrence, cancellation,
 provider dispatch, and execution testimony from immutable graph authority. They may not
 compile capability meaning or invent topology. The canonical compiler remains tooling, not
-a resolver, and is governed separately by ADR-0014's shrinking bootstrap admission.
+a resolver. It is now the projected `compile-semantic-execution-graph` capability, composed
+through the admitted Node `@sda/semantic-execution-graph-resolver` boundary; ADR-0014's
+temporary bootstrap admission is closed and its former source directory is empty.
 
 Graph-native generated consumers now bind only to
 `projected-consumer-application-binding.v3` and
@@ -38,11 +40,12 @@ explicit v1/v2 bindings. All three harness pilots have exactly one v3 plan per t
 v2 plan artifact. The generated C# `Directory.Build.targets` that copies the referenced plan
 is projection output, not a new resolver body.
 
-The post-review harness aggregate passes its 6/6 conveyor pretest and all 248 main-suite
-tests. As part of that closure, the SideFX JSON-ingestion and proof-binding bindings were
-re-pinned to SDA revision `9bfc23d`, the split provider source sets and current conformance
-receipts; their projected consumers and integration receipts were regenerated. The final
-ADR-0014 bootstrap-replacement gate is separate from this languages boundary and is now due.
+The post-review harness aggregate passes its 6/6 conveyor pretest and all 250 main-suite
+tests. As part of that closure, the SideFX JSON-ingestion, proof-binding, vector-retrieval,
+public ASK, lineage, precedent, and impact consumers were advanced through declarative
+bindings and ordinary reprojection. The complete SDA gate is also green. The compiler's
+20-entry self-hosting corpus is digest-equivalent, so the ADR-0014 bootstrap-replacement
+gate is satisfied rather than deferred into the languages boundary.
 
 This review also closes the former ambiguity around the Node graph provider modules for
 these pilots: provider binding is realization-overlay data, while the generic provider
@@ -364,8 +367,8 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 | `bind-profile-governed-json-authority-ingestion` / `bind-profile-governed-proof-binding-evaluation` + conformance verifiers | Admitted SDA capabilities with authority + conformance receipts (referenced by harness bindings) |
 | `deterministic-semantic-vector-indexer` | Authority admitted at `b40153a` |
 | Tooling capabilities | All 47 tooling capabilities promoted to projected runtimes (`e569830`); `LanguageDeclarationProvider` delegated to a projected capability runtime (`72eaffd`); hand-authored provider logic eliminated and bound to projected runtimes (`43daaf6`) |
-| Live harness re-pin | **Complete:** both SideFX bindings and receipts pin `9bfc23d`; the two SideFX consumers and canonical-feature authoring consumer are reprojected; harness aggregate 248/248 |
-| Remaining recorded step | Corpus-wide re-projection: historical checked-in queries outside the aggregate still embed retired-monolith refs and must regenerate from the repinned catalog; cross-language toolchain gate |
+| Live Semantic Brain re-pin | **Complete:** current SideFX provider bindings, vector testimony, public ASK, provider resolution, lineage, precedent, gap, and impact consumers are declaratively bound and reprojected; Harness conveyor pretest 6/6 and functional aggregate 250/250 |
+| Estate-wide historical refresh | Not a Semantic Brain design gate. Older generated queries or machine-local receipts may be refreshed through their normal projector when they enter an active delivery scope; they are not hand-edited or swept merely to make one checkout uniform |
 
 ---
 

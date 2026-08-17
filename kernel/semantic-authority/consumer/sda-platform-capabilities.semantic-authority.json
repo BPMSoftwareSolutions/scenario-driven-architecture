@@ -119,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:63b82a725d747fedefc44cd4bc863d1496cdce619a9ba504118726f589bb6387",
-      "conformanceDigest": "sha256:ec7d71ebe63edf7a1db84d5b9e2ce96decf058f39fdcd0e6b587474f467da78e"
+      "providerAuthorityDigest": "sha256:d1e595cbb627fc74baa5e25ff89616f21a2694e3188f6b4e794ee0e19a2111dd",
+      "conformanceDigest": "sha256:996da4aa2be1cc142434acb52af530b83889103572feaf00639e8af155a89fb8"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -140,8 +140,8 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:8506c6c3e9ec7e7b798f0dccff748034180921fe5206d52392e4de0d38ec2f35",
-      "conformanceDigest": "sha256:54a062b0e1deb4cab3ffc187a0d0eed5ba2e0c47a54f11d5ce5d57b2a0da2e0b"
+      "providerAuthorityDigest": "sha256:d5dc07479b61141edb4e7e65ed8d1d1bf03cd9da1003d2f18c93b1190c5db3d2",
+      "conformanceDigest": "sha256:45d1aa258bde24c69090aa6a2b7944d4f56a52086833abe6081960799bdba584"
     },
     {
       "capabilityId": "sda-semantic-vector-index.v1",
@@ -159,8 +159,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
       "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-      "providerAuthorityDigest": "sha256:ef8a348b948d7e018db0d6a2ab50ea0718671850216a72afdcd1efa60a21f9f6",
-      "conformanceDigest": "sha256:9af915b5cc60b800ac02e970523e3e32cc112fadeccd62e87f2483e4c73cdceb"
+      "providerAuthorityDigest": "sha256:09257724542df6afeedc0c2cf75ab1fab83bec8eabea22aa987918ebd3039293",
+      "conformanceDigest": "sha256:328d85d59e152bb62c297263db01e7b0dbfebc03c44039ed9dbbeaa318121ebb"
     },
     {
       "capabilityId": "sda-authority-state-projection.v1",
@@ -258,6 +258,22 @@
       ],
       "implementationRef": "languages/typescript/runtimes/node/generic-llm-connector-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/generic-llm-connector-port.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.SemanticExecutionGraphCompilation",
+      "providesMechanics": [
+        "event-port-invocation",
+        "authority-driven-transformation",
+        "semantic-execution-graph-compilation",
+        "canonical-topology-normalization",
+        "source-lineage-publication"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs",
+      "conformanceRef": "tools/tests/semantic-execution-graph.test.js"
     },
     {
       "capabilityId": "sda-governed-tooling-binding-transaction-port.v1",

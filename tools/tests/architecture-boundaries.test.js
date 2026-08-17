@@ -79,7 +79,7 @@ test("ADR-0014 bootstrap admission cannot be ratcheted or left overdue", () => {
     assert.equal(claimsHarnessClosure, false, "Workstream H cannot claim closure while its aggregate admission gate is open.");
     return;
   }
-  assert.equal(policy.projectionObligation, "DUE");
+  assert.equal(policy.projectionObligation, "CLOSED");
   const successorRoot = path.join(REPO_ROOT, policy.replacement.successorRoot);
   const evidencePath = path.join(successorRoot, "self-hosting-equivalence.evidence.json");
   assert.ok(fs.existsSync(successorRoot) && fs.existsSync(evidencePath), policy.replacement.overdueDisposition);

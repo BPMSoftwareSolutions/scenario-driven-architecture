@@ -43,7 +43,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:8becb6b1a90852e810db63f0668501b41aad3f1c38063295f5559553a6d12b5e"
+        "sourceDigest": "sha256:627c6de3adcf0c45a984dde303c371e568367bdc18b5078b1f5d1dc3a0820c84"
       }
     ],
     "implementationVersion": "1.0.0",
@@ -52,7 +52,7 @@
   },
   "runtimeDependencies": {
     "packageLockRef": "package-lock.json",
-    "packageLockDigest": "sha256:e7be4063cbb4386a7e676feb53ec22f2b70463f435d34e9a9fb928ac5a49edbf",
+    "packageLockDigest": "sha256:ad3d3ccce5a1840d1944ba92f1eea5b89f7c56316627aeca87d96cce76f3c60a",
     "packages": [
       {
         "packageName": "ajv",
@@ -70,5 +70,5 @@
     "separateEmbeddingCapabilityAdmitted": false,
     "dispatchRegistrationAdmitted": true
   },
-  "authorityDigest": "sha256:ef8a348b948d7e018db0d6a2ab50ea0718671850216a72afdcd1efa60a21f9f6"
+  "authorityDigest": "sha256:09257724542df6afeedc0c2cf75ab1fab83bec8eabea22aa987918ebd3039293"
 }

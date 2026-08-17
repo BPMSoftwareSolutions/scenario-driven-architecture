@@ -2,6 +2,12 @@
   "bindingType": "observation-bindings.v1",
   "bindings": [
     {
+      "conditionId": "semantic-execution-graph-is-canonical-and-complete",
+      "evaluatorId": "node-semantic-execution-graph-compiler-obligation.v1",
+      "evidenceContractId": "compile-semantic-execution-graph-evidence.v1",
+      "configurationRef": "languages/typescript/runtimes/node/semantic-execution-graph/compiler.js"
+    },
+    {
       "conditionId": "canonical-execution-graph-is-complete",
       "evaluatorId": "typescript-derive-canonical-execution-graph-obligation-evaluator.v1",
       "evidenceContractId": "canonical-execution-graph-evidence.v1",

@@ -6,10 +6,14 @@ import type {
   ConsumerExecutionPlanMechanicBinding
 } from "../model/consumer-execution-embodiment-plan.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
-import { SemanticExecutionGraphCompiler } from "../../execution-graph/compiler.js";
-import type { ConsumerExecutionEmbodimentPlanV3 } from "../../execution-graph/plan-v3.js";
-import { createPlanV3 } from "../../execution-graph/plan-v3.js";
-import { resolveRealizationOverlay, type ProviderProfileProjection } from "../../execution-graph/overlay-resolver.js";
+import {
+  SemanticExecutionGraphCompiler,
+  createPlanV3,
+  resolveRealizationOverlay,
+  type ConsumerExecutionEmbodimentPlanV3,
+  type JsonObject,
+  type ProviderProfileProjection
+} from "@sda/semantic-execution-graph-resolver";
 
 function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalize);
@@ -218,8 +222,12 @@ function staticFindings(closureId: string, query: JsonRecord): readonly Consumer
     })]);
   if (closureId === "dynamic-semantic-execution") {
     const bindings = records(interfaces.portBindings, "PORT_BINDINGS");
+    const admitted = records(graph.admittedPlatformCapabilities, "ADMITTED_PLATFORM_CAPABILITIES");
+    const dynamicCapabilityIds = new Set(admitted.filter((capability) =>
+      Array.isArray(capability.providesMechanics) && capability.providesMechanics.includes("authority-driven-transformation"))
+      .map((capability) => capability.capabilityId));
     return bindings.some((binding) => binding.platformCapabilityId === "sda-declarative-value-port.v1") ||
-      !bindings.some((binding) => binding.platformCapabilityId === "sda-authority-transformation-port.v1")
+      !bindings.some((binding) => dynamicCapabilityIds.has(binding.platformCapabilityId))
       ? [finding("MISSING_AUTHORITY_DRIVEN_TRANSFORMATION")] : [];
   }
   if (closureId === "domain-contract-admission") {
@@ -245,16 +253,16 @@ export class ConsumerExecutionEmbodimentCompiler {
         capabilityId: text(query.capabilityId, "CAPABILITY_ID"),
         rootScenarioId: text(authorityGraph.rootScenarioId, "ROOT_SCENARIO_ID")
       }),
-      scenarios: records(authorityGraph.scenarios, "SCENARIOS") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
-      transitions: records(authorityGraph.transitions, "TRANSITIONS") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
-      executionAuthorities: records(authorityGraph.executionAuthorities, "EXECUTION_AUTHORITIES") as unknown as readonly import("../../execution-graph/model.js").JsonObject[],
-      interfaceAuthority: record(authorityGraph.interfaceAuthority, "INTERFACE_AUTHORITY") as unknown as import("../../execution-graph/model.js").JsonObject,
+      scenarios: records(authorityGraph.scenarios, "SCENARIOS") as unknown as readonly JsonObject[],
+      transitions: records(authorityGraph.transitions, "TRANSITIONS") as unknown as readonly JsonObject[],
+      executionAuthorities: records(authorityGraph.executionAuthorities, "EXECUTION_AUTHORITIES") as unknown as readonly JsonObject[],
+      interfaceAuthority: record(authorityGraph.interfaceAuthority, "INTERFACE_AUTHORITY") as unknown as JsonObject,
       ...(Array.isArray(authorityGraph.edgeGroups)
-        ? { edgeGroups: authorityGraph.edgeGroups as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
+        ? { edgeGroups: authorityGraph.edgeGroups as unknown as readonly JsonObject[] } : {}),
       ...(Array.isArray(authorityGraph.recurrenceAuthorities)
-        ? { recurrenceAuthorities: authorityGraph.recurrenceAuthorities as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
+        ? { recurrenceAuthorities: authorityGraph.recurrenceAuthorities as unknown as readonly JsonObject[] } : {}),
       ...(Array.isArray(authorityGraph.scenarioOutcomes)
-        ? { scenarioOutcomes: authorityGraph.scenarioOutcomes as unknown as readonly import("../../execution-graph/model.js").JsonObject[] } : {}),
+        ? { scenarioOutcomes: authorityGraph.scenarioOutcomes as unknown as readonly JsonObject[] } : {}),
       authorityDigest: digest(capabilityAuthority),
       sourceRefs: Object.freeze(["capability.authority.json", "semantic-graph.authority.json", "execution-authorities.authority.json", "interfaces.authority.json"])
     });
@@ -275,8 +283,8 @@ export class ConsumerExecutionEmbodimentCompiler {
       compiled.graph,
       overlay,
       compiled.sourceMap,
-      (authorityGraph.contractAuthorities ?? {}) as unknown as import("../../execution-graph/model.js").JsonObject,
-      records(authorityGraph.projectionAuthorities ?? [], "PROJECTION_AUTHORITIES") as unknown as readonly import("../../execution-graph/model.js").JsonObject[]
+      (authorityGraph.contractAuthorities ?? {}) as unknown as JsonObject,
+      records(authorityGraph.projectionAuthorities ?? [], "PROJECTION_AUTHORITIES") as unknown as readonly JsonObject[]
     );
   }
 

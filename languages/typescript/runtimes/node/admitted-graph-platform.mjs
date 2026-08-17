@@ -3,4 +3,4 @@ export {
   compareCanonicalRuns,
   observedPathDigest,
   verifyObservedTopology
-} from "../../../../artifacts/tools/dist/execution-graph/index.js";
+} from "@sda/semantic-execution-graph-resolver";
