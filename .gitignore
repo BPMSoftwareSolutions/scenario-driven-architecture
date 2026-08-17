@@ -1,6 +1,7 @@
 node_modules/
 .tmp/
 examples/.generic-capability-test-*/
+tmp/
 
 # Microsoft Office temporary owner/lock files
 ~$*.docx
