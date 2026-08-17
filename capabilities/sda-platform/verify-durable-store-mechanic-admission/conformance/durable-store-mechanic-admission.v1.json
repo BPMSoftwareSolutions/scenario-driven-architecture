@@ -7,11 +7,12 @@
     {
       "mechanicFamilyId": "semantic-value-mechanics.v1",
       "sourceRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "sourceDigest": "sha256:92127dbd2bfa026878cfe684b51c38e2c451dde98bbea192fb02438bbafcc6f5",
-      "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+      "sourceDigest": "sha256:f0e7a3cc616f83c7440fe6ed3ed58549f6aaf5062fedd6148b63e212cc173cc6",
+      "authorityDigest": "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
       "admittedMechanics": [
         "canonical-json-byte-validation",
-        "retained-lineage-authorization"
+        "retained-lineage-authorization",
+        "canonical-artifact-byte-planning"
       ]
     },
     {
@@ -27,16 +28,16 @@
   ],
   "registryBinding": {
     "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-    "registryDigest": "sha256:8344936b8c499815e7958ec02c9d407cb33818cc2c6e310229eba9270a9f2de3",
+    "registryDigest": "sha256:6d9e6c4fb855742169cd0953a1041ce4daa2ba23715d9eec2a195d7772d19e6f",
     "pinnedMechanicAuthorityDigests": [
-      "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+      "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
       "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9"
     ]
   },
   "predecessor": {
-    "priorReceiptDigest": "sha256:de6c4e2a39d8aac72f4438c96361f25b77d6dadbaf92484416a1be75f9474cde",
-    "priorRegistryDigest": "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e",
-    "reissueReason": "The registry authority gained the text eol=lf attribute; its canonical line endings normalized from mixed to LF, changing the exact pinned bytes without changing content. Reissued with predecessor lineage; no prior SideFX receipt was mutated."
+    "priorReceiptDigest": "sha256:e02d6e3ea230348ecbdf52d02e43b1066649b8ced49c9330fa229040f3ebeab0",
+    "priorRegistryDigest": "sha256:8344936b8c499815e7958ec02c9d407cb33818cc2c6e310229eba9270a9f2de3",
+    "reissueReason": "canonical-artifact-byte-planning admitted to the pure mechanic family; registry pin advanced to the new pure-family digest. Chained from the eol-canonicalized re-issue; no prior receipt was mutated."
   },
   "partitions": [
     {
@@ -53,7 +54,7 @@
       "proves": "canonical-json-byte-validation and retained-lineage-authorization compose from the admitted pure vocabulary with deterministic behavior and typed refusals: canonical round-trip stability, non-JSON refusal, non-canonical byte refusal, lineage-authorized and refused dispositions.",
       "evidenceDigests": [
         "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
-        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     },
@@ -62,7 +63,7 @@
       "proves": "exclusive-create-or-exact-match and atomic-current-pointer-compare-and-swap compose from admitted filesystem effects (existence check, staged temporary write, atomic rename) under testimony-governed determinism.",
       "evidenceDigests": [
         "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
-        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     },
@@ -70,7 +71,7 @@
       "partitionId": "EXCLUSIVE_CREATE_NEVER_OVERWRITES",
       "proves": "Exclusive create returns CREATED for an absent address, ALREADY_PRESENT for exact byte match, and REJECTED for occupied addresses with different bytes; the stored bytes are never overwritten by a conflict.",
       "evidenceDigests": [
-        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     },
@@ -78,7 +79,7 @@
       "partitionId": "POINTER_CAS_EXACT_STATE_ONLY",
       "proves": "The compare-and-swap replaces the pointer only when the complete expected state matches (generation and snapshot digest); a stale expected state reports the observed winner and mutates nothing.",
       "evidenceDigests": [
-        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     },
@@ -87,7 +88,7 @@
       "proves": "The CAS mechanic receives the complete expected-current and proposed-next pointer states and performs compare plus atomic replace only; generation identity is never calculated by the mechanic.",
       "evidenceDigests": [
         "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
-        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     },
@@ -100,20 +101,29 @@
       "disposition": "SATISFIED"
     },
     {
+      "partitionId": "CANONICAL_ADDRESS_PLANNING_DETERMINISTIC",
+      "proves": "Canonical content address derivation is a deterministic function of exact artifact bytes and the declared address layout: identical bytes always produce the identical digest and objects layout shard, independent of process, discovery order, timestamp, machine, user, or path.",
+      "evidenceDigests": [
+        "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
+        "sha256:f0e7a3cc616f83c7440fe6ed3ed58549f6aaf5062fedd6148b63e212cc173cc6"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
       "partitionId": "RECEIPT_SELF_DIGEST_REPRODUCES",
       "proves": "The admission receipt recomputes its own canonical digest excluding the receipt digest fields.",
       "evidenceDigests": [
-        "sha256:860dc11019e56aadaa389e193dc1578b9bc66bdba1156ea6ae78af231787723b"
+        "sha256:9904238b944afb6d4f8cfb921e213b67475029018310e28a22eacdf6f768343f"
       ],
       "disposition": "SATISFIED"
     }
   ],
   "counts": {
-    "partitionCount": 8,
-    "admittedMechanicCount": 4
+    "partitionCount": 9,
+    "admittedMechanicCount": 5
   },
   "findings": [],
   "disposition": "SDA_DURABLE_STORE_MECHANICS_ADMITTED",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest and receiptDigestAlgorithm",
-  "receiptDigest": "sha256:e02d6e3ea230348ecbdf52d02e43b1066649b8ced49c9330fa229040f3ebeab0"
+  "receiptDigest": "sha256:e98622775ad55c13010c51ab147cad005ebd522943d1360574cdbf6d62c640ee"
 }

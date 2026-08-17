@@ -514,8 +514,25 @@
         "conformance/execution-graph/mechanics/retained-lineage-authorization.v1"
       ],
       "nativeFloor": false
+    },
+    {
+      "mechanicId": "canonical-artifact-byte-planning",
+      "meaning": "Derive the canonical content address of exact artifact bytes: SHA-256 digest with the declared digest prefix plus the admitted objects layout shard, independent of process, discovery order, timestamp, machine, user, or path.",
+      "input": "exact artifact bytes and declared address layout",
+      "output": "canonical content address",
+      "inputContractId": "mechanic:canonical-artifact-byte-planning:input.v1",
+      "outcomeContractId": "mechanic:canonical-artifact-byte-planning:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/canonical-artifact-byte-planning.v1"
+      ],
+      "nativeFloor": false
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01"
+  "authorityDigest": "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2"
 }

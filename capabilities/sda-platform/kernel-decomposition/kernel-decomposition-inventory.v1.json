@@ -25,8 +25,8 @@
     {
       "mechanicFamilyId": "semantic-value-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
-      "note": "30 pure semantic operations (path, bind-path, literal, object, array, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256, canonical-json-byte-validation, retained-lineage-authorization)."
+      "authorityDigest": "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
+      "note": "31 pure semantic operations (path, bind-path, literal, object, array, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256, canonical-json-byte-validation, retained-lineage-authorization, canonical-artifact-byte-planning)."
     },
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",

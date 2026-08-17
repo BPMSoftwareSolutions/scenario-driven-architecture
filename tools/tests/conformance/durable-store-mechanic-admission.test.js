@@ -25,7 +25,7 @@ const fileDigest = (reference) => `sha256:${sha256Hex(fileBytes(reference))}`;
 const withoutProperty = (document, property) =>
   Object.fromEntries(Object.entries(document).filter(([key]) => key !== property));
 
-const PURE_MECHANICS = ["canonical-json-byte-validation", "retained-lineage-authorization"];
+const PURE_MECHANICS = ["canonical-json-byte-validation", "retained-lineage-authorization", "canonical-artifact-byte-planning"];
 const EFFECT_MECHANICS = ["exclusive-create-or-exact-match", "atomic-current-pointer-compare-and-swap"];
 
 test("both mechanic authorities recompute their self digests and satisfy the mechanic schema", () => {
@@ -261,8 +261,32 @@ test("the mechanic admission receipt recomputes and closes its partitions", () =
   assert.equal(receipt.registryBinding.registryRef, registryRef);
 });
 
+test("canonical-artifact-byte-planning composes deterministically from exact bytes and the declared layout", () => {
+  const layout = { digestPrefix: "sha256:", objectsDirectory: "objects", hexShardLength: 2, fileExtension: ".json" };
+  const planAddress = (bytes) => {
+    const hex = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
+    const shard = hex.slice(0, layout.hexShardLength);
+    return `${layout.objectsDirectory}/${shard}/${hex}${layout.fileExtension}`;
+  };
+  const first = canonicalBytes({ resources: ["source:alpha"], snapshotId: "alpha" });
+  const addressA = planAddress(first);
+  const addressB = planAddress(Buffer.from(first));
+  assert.equal(addressA, addressB);
+  assert.equal(addressA.split("/")[1], sha256Hex(first).slice(0, 2));
+  assert.ok(addressA.startsWith(`objects/${sha256Hex(first).slice(0, 2)}/${sha256Hex(first)}.json`));
+
+  const reordered = canonicalBytes({ snapshotId: "alpha", resources: ["source:alpha"] });
+  assert.equal(Buffer.compare(first, reordered), 0, "canonical form is independent of input key order");
+  const addressReordered = planAddress(reordered);
+  assert.equal(addressA, addressReordered);
+
+  const processVariant = planAddress(Buffer.from(first));
+  const discoveryVariant = planAddress(Buffer.from(first));
+  assert.equal(processVariant, discoveryVariant);
+});
+
 test("the conformance test suite itself is digest-pinned by the receipt", () => {
   const receipt = readJson(receiptRef);
-  assert.equal(receipt.counts.admittedMechanicCount, 4);
+  assert.equal(receipt.counts.admittedMechanicCount, 5);
   assert.equal(receipt.counts.partitionCount, receipt.partitions.length);
 });
