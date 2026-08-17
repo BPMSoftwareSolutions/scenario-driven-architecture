@@ -25,14 +25,14 @@
     {
       "mechanicFamilyId": "semantic-value-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4",
-      "note": "28 pure semantic operations (path, bind-path, literal, object, array, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256)."
+      "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+      "note": "30 pure semantic operations (path, bind-path, literal, object, array, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256, canonical-json-byte-validation, retained-lineage-authorization)."
     },
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:78749721c49d9b813617e5e3a8e25062739b61ff20f328f1a0eeda3975672e18",
-      "note": "15 physical effect mechanics (read-file-bytes, write-file-bytes, write-file-atomically, rename-file, create-directory, list-directory, file-exists, file-stat, file-lstat, realpath, read-environment-credential, perform-http-exchange, execute-bounded-process, read-clock, generate-random-identity)."
+      "authorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+      "note": "17 physical effect mechanics (read-file-bytes, write-file-bytes, write-file-atomically, rename-file, create-directory, list-directory, file-exists, file-stat, file-lstat, realpath, read-environment-credential, perform-http-exchange, execute-bounded-process, read-clock, generate-random-identity, exclusive-create-or-exact-match, atomic-current-pointer-compare-and-swap)."
     }
   ],
   "planes": {

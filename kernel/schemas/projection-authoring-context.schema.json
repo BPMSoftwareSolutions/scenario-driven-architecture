@@ -37,7 +37,7 @@
         }
       }
     },
-    "disposition": {"enum": ["BLOCKED_ON_GENERIC_MECHANICS", "READY_FOR_GOVERNED_AUTHORING", "READY_FOR_PROJECTION"]},
+    "disposition": {"enum": ["BLOCKED_ON_GENERIC_MECHANICS", "GENERIC_MECHANICS_ADMITTED_AWAITING_PROVIDER_BINDING", "READY_FOR_GOVERNED_AUTHORING", "READY_FOR_PROJECTION"]},
     "claims": {
       "type": "object",
       "additionalProperties": false,
@@ -84,7 +84,8 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}
-        }
+        },
+        "admissionReceiptRef": {"type": "string", "minLength": 1}
       }
     }
   }

@@ -259,8 +259,42 @@
         "conformance/execution-graph/mechanics/generate-random-identity.v1"
       ],
       "nativeFloor": true
+    },
+    {
+      "mechanicId": "exclusive-create-or-exact-match",
+      "meaning": "Create an artifact only when absent, or verify an existing artifact matches the expected bytes exactly; occupied addresses never overwrite.",
+      "input": "admitted artifact address, expected bytes, expected digest",
+      "output": "create-or-match effect testimony",
+      "inputContractId": "mechanic:exclusive-create-or-exact-match:input.v1",
+      "outcomeContractId": "mechanic:exclusive-create-or-exact-match:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/exclusive-create-or-exact-match.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "atomic-current-pointer-compare-and-swap",
+      "meaning": "Atomically replace a pointer record only when the current record matches the expected one; otherwise report the observed winner without mutation. The provider compares and replaces; it never calculates the next generation.",
+      "input": "admitted pointer address, complete expected-current pointer state, complete proposed-next pointer state",
+      "output": "compare-and-swap effect testimony",
+      "inputContractId": "mechanic:atomic-current-pointer-compare-and-swap:input.v1",
+      "outcomeContractId": "mechanic:atomic-current-pointer-compare-and-swap:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/atomic-current-pointer-compare-and-swap.v1"
+      ],
+      "nativeFloor": true
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:78749721c49d9b813617e5e3a8e25062739b61ff20f328f1a0eeda3975672e18"
+  "authorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9"
 }

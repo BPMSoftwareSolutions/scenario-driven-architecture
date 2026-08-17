@@ -21,11 +21,11 @@
     {"role": "GENERIC_REPOSITORY_AUTHORITY", "ref": "fixtures/repository-authority.v1.json", "digest": "sha256:eb1b0446beefc6d5f180668272f3dbb00aaa53b581f8984d4a90194369395317", "status": "ADMITTED_SOURCE_AUTHORITY"}
   ],
   "requiredMechanics": [
-    {"mechanicId": "canonical-json-byte-validation", "kind": "PURE", "status": "UNADMITTED", "proves": ["CANONICAL_INPUT_BYTES", "DETERMINISTIC_CONTENT_ADDRESS"]},
+    {"mechanicId": "canonical-json-byte-validation", "kind": "PURE", "status": "ADMITTED", "proves": ["CANONICAL_INPUT_BYTES", "DETERMINISTIC_CONTENT_ADDRESS"], "admissionReceiptRef": "../verify-durable-store-mechanic-admission/conformance/durable-store-mechanic-admission.v1.json"},
     {"mechanicId": "digest-verified-artifact-reading", "kind": "EFFECT", "status": "ADMITTED", "proves": ["EXACT_BOUNDED_READ", "MISSING_AND_DIGEST_MISMATCH_FINDINGS"]},
-    {"mechanicId": "exclusive-create-or-exact-match", "kind": "EFFECT", "status": "UNADMITTED", "proves": ["NO_OVERWRITE", "IDEMPOTENT_REPLAY", "CROSS_PROCESS_SINGLE_WINNER"]},
-    {"mechanicId": "atomic-current-pointer-compare-and-swap", "kind": "EFFECT", "status": "UNADMITTED", "proves": ["EXPECTED_CURRENT_MATCH", "SINGLE_GENERATION_ADVANCE", "CROSS_PROCESS_CAS"]},
-    {"mechanicId": "retained-lineage-authorization", "kind": "PURE", "status": "UNADMITTED", "proves": ["RETAINED_SNAPSHOT_READ_AUTHORITY", "NO_CURRENT_POINTER_FALLBACK"]}
+    {"mechanicId": "exclusive-create-or-exact-match", "kind": "EFFECT", "status": "ADMITTED", "proves": ["NO_OVERWRITE", "IDEMPOTENT_REPLAY", "CROSS_PROCESS_SINGLE_WINNER"], "admissionReceiptRef": "../verify-durable-store-mechanic-admission/conformance/durable-store-mechanic-admission.v1.json"},
+    {"mechanicId": "atomic-current-pointer-compare-and-swap", "kind": "EFFECT", "status": "ADMITTED", "proves": ["EXPECTED_CURRENT_MATCH", "SINGLE_GENERATION_ADVANCE", "CROSS_PROCESS_CAS"], "admissionReceiptRef": "../verify-durable-store-mechanic-admission/conformance/durable-store-mechanic-admission.v1.json"},
+    {"mechanicId": "retained-lineage-authorization", "kind": "PURE", "status": "ADMITTED", "proves": ["RETAINED_SNAPSHOT_READ_AUTHORITY", "NO_CURRENT_POINTER_FALLBACK"], "admissionReceiptRef": "../verify-durable-store-mechanic-admission/conformance/durable-store-mechanic-admission.v1.json"}
   ],
   "executablePolicy": {
     "generatedExecutableOnly": true,
@@ -35,7 +35,7 @@
       "languages/typescript/runtimes/node/node-native-mechanic-providers.mjs#sda-semantic-corpus-artifact-repository.v1"
     ]
   },
-  "disposition": "BLOCKED_ON_GENERIC_MECHANICS",
+  "disposition": "GENERIC_MECHANICS_ADMITTED_AWAITING_PROVIDER_BINDING",
   "claims": {
     "providerAdmission": "NOT_CLAIMED",
     "projectionConformance": "NOT_CLAIMED",

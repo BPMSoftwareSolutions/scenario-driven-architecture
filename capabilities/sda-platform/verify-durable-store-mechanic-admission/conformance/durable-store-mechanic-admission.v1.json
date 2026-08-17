@@ -1,0 +1,114 @@
+{
+  "$schema": "durable-store-mechanic-admission.v1.schema.json",
+  "conformanceType": "durable-store-mechanic-admission.v1",
+  "lifecycle": "ADMITTED",
+  "phase": "PHASE_1_GENERIC_STORE_MECHANIC_ADMISSION",
+  "mechanicAuthorities": [
+    {
+      "mechanicFamilyId": "semantic-value-mechanics.v1",
+      "sourceRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
+      "sourceDigest": "sha256:92127dbd2bfa026878cfe684b51c38e2c451dde98bbea192fb02438bbafcc6f5",
+      "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+      "admittedMechanics": [
+        "canonical-json-byte-validation",
+        "retained-lineage-authorization"
+      ]
+    },
+    {
+      "mechanicFamilyId": "platform-effect-mechanics.v1",
+      "sourceRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
+      "sourceDigest": "sha256:133ba2c1f56f22d69b161dad1881d38f6611b9e4a4c43aca1c9ccfda042c2ebc",
+      "authorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+      "admittedMechanics": [
+        "exclusive-create-or-exact-match",
+        "atomic-current-pointer-compare-and-swap"
+      ]
+    }
+  ],
+  "registryBinding": {
+    "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+    "registryDigest": "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e",
+    "pinnedMechanicAuthorityDigests": [
+      "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+      "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9"
+    ]
+  },
+  "partitions": [
+    {
+      "partitionId": "MECHANIC_AUTHORITIES_DECLARED",
+      "proves": "Both mechanic family authorities are ADMITTED, recompute their own canonical digests, satisfy the mechanic authority schema, and declare the four durable store mechanics with contracts and conformance references.",
+      "evidenceDigests": [
+        "sha256:92127dbd2bfa026878cfe684b51c38e2c451dde98bbea192fb02438bbafcc6f5",
+        "sha256:133ba2c1f56f22d69b161dad1881d38f6611b9e4a4c43aca1c9ccfda042c2ebc"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "PURE_MECHANICS_DETERMINISTIC_COMPOSITION",
+      "proves": "canonical-json-byte-validation and retained-lineage-authorization compose from the admitted pure vocabulary with deterministic behavior and typed refusals: canonical round-trip stability, non-JSON refusal, non-canonical byte refusal, lineage-authorized and refused dispositions.",
+      "evidenceDigests": [
+        "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
+        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "EFFECT_MECHANICS_TESTIMONY_GOVERNED",
+      "proves": "exclusive-create-or-exact-match and atomic-current-pointer-compare-and-swap compose from admitted filesystem effects (existence check, staged temporary write, atomic rename) under testimony-governed determinism.",
+      "evidenceDigests": [
+        "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "EXCLUSIVE_CREATE_NEVER_OVERWRITES",
+      "proves": "Exclusive create returns CREATED for an absent address, ALREADY_PRESENT for exact byte match, and REJECTED for occupied addresses with different bytes; the stored bytes are never overwritten by a conflict.",
+      "evidenceDigests": [
+        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "POINTER_CAS_EXACT_STATE_ONLY",
+      "proves": "The compare-and-swap replaces the pointer only when the complete expected state matches (generation and snapshot digest); a stale expected state reports the observed winner and mutates nothing.",
+      "evidenceDigests": [
+        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "GENERATION_IDENTITY_AUTHORITY_OWNED",
+      "proves": "The CAS mechanic receives the complete expected-current and proposed-next pointer states and performs compare plus atomic replace only; generation identity is never calculated by the mechanic.",
+      "evidenceDigests": [
+        "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+        "sha256:ea69527bd8ec3161bf09a2f8b794e47708e4bffafc9305a334865142bc66f2ef"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "REGISTRY_DIGESTS_PINNED",
+      "proves": "The node mechanic registry pins the current mechanic authority digests for both the pure and effect families.",
+      "evidenceDigests": [
+        "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e"
+      ],
+      "disposition": "SATISFIED"
+    },
+    {
+      "partitionId": "RECEIPT_SELF_DIGEST_REPRODUCES",
+      "proves": "The admission receipt recomputes its own canonical digest excluding the receipt digest fields.",
+      "evidenceDigests": [
+        "sha256:860dc11019e56aadaa389e193dc1578b9bc66bdba1156ea6ae78af231787723b"
+      ],
+      "disposition": "SATISFIED"
+    }
+  ],
+  "counts": {
+    "partitionCount": 8,
+    "admittedMechanicCount": 4
+  },
+  "findings": [],
+  "disposition": "SDA_DURABLE_STORE_MECHANICS_ADMITTED",
+  "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest and receiptDigestAlgorithm",
+  "receiptDigest": "sha256:de6c4e2a39d8aac72f4438c96361f25b77d6dadbaf92484416a1be75f9474cde"
+}

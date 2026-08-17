@@ -480,8 +480,42 @@
         "conformance/execution-graph/mechanics/sha256.v1"
       ],
       "nativeFloor": false
+    },
+    {
+      "mechanicId": "canonical-json-byte-validation",
+      "meaning": "Admit or refuse declared bytes as canonical JSON text satisfying a declared schema, returning one typed disposition without reinterpreting content.",
+      "input": "exact bytes, declared schema reference, declared schema digest",
+      "output": "typed admission disposition",
+      "inputContractId": "mechanic:canonical-json-byte-validation:input.v1",
+      "outcomeContractId": "mechanic:canonical-json-byte-validation:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/canonical-json-byte-validation.v1"
+      ],
+      "nativeFloor": false
+    },
+    {
+      "mechanicId": "retained-lineage-authorization",
+      "meaning": "Authorize a read of retained snapshot or receipt bytes against declared lineage references, refusing undeclared or current-pointer-fallback reads.",
+      "input": "declared lineage references and one requested subject digest",
+      "output": "typed authorization disposition",
+      "inputContractId": "mechanic:retained-lineage-authorization:input.v1",
+      "outcomeContractId": "mechanic:retained-lineage-authorization:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/retained-lineage-authorization.v1"
+      ],
+      "nativeFloor": false
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4"
+  "authorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01"
 }

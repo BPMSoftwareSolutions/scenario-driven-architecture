@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-java",
   "language": "java",
-  "generatedAt": "2026-08-17T14:47:55.965Z",
-  "proofInputDigest": "sha256:aa5402dccc0a4026a3189e78dc0c2be8c46104a06f840568b6fbbfd63e42530b",
+  "generatedAt": "2026-08-17T19:00:00.098Z",
+  "proofInputDigest": "sha256:29b7b8abced2998673c7c6e58940eb083c8df341d143b1828ba8d94f772ed8a4",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {

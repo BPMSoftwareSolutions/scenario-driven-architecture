@@ -11,7 +11,7 @@
     {
       "profileId": "node-deterministic-semantic-value-provider.v1",
       "mechanicAuthorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "mechanicAuthorityDigest": "sha256:57e8ebcaf707e0296c7d4d4ff3e933cf0c6f9f74c5b4a50cb1ef4163d1dfd5a4",
+      "mechanicAuthorityDigest": "sha256:4fbd1a616207b316a3116d740d2416a574c2732379a12163f283112ef08eda01",
       "providerModule": "node-graph-mechanic-providers.mjs",
       "providerExport": "deterministicSemanticValueProvider",
       "effectClassification": "pure",
@@ -20,7 +20,7 @@
     {
       "profileId": "node-profile-bound-physical-provider.v1",
       "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "mechanicAuthorityDigest": "sha256:78749721c49d9b813617e5e3a8e25062739b61ff20f328f1a0eeda3975672e18",
+      "mechanicAuthorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
       "providerModule": "node-graph-physical-providers.mjs",
       "providerExport": "createProfileBoundPhysicalProviders",
       "effectClassification": "effect",
