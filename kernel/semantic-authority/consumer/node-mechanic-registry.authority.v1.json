@@ -20,7 +20,7 @@
     {
       "profileId": "node-profile-bound-physical-provider.v1",
       "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "mechanicAuthorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+      "mechanicAuthorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
       "providerModule": "node-graph-physical-providers.mjs",
       "providerExport": "createProfileBoundPhysicalProviders",
       "effectClassification": "effect",

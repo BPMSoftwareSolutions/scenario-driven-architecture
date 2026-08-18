@@ -193,6 +193,23 @@
       "nativeFloor": true
     },
     {
+      "mechanicId": "read-os-environment-credential",
+      "meaning": "Read a named credential from the operating-system user or machine environment scope when the process environment block lacks it, without disclosure. Resolution order is fixed: process environment, then operating-system user scope, then operating-system machine scope.",
+      "input": "admitted reference name",
+      "output": "credential value or absence",
+      "inputContractId": "mechanic:read-os-environment-credential:input.v1",
+      "outcomeContractId": "mechanic:read-os-environment-credential:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "observation",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/read-os-environment-credential.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
       "mechanicId": "perform-http-exchange",
       "meaning": "Perform one bounded HTTP exchange under admitted endpoint authority.",
       "input": "endpoint authority, method, headers, bounded body",
@@ -296,5 +313,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9"
+  "authorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac"
 }

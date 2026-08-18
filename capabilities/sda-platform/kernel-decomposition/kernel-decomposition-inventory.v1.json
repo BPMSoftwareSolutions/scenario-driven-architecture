@@ -31,7 +31,7 @@
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:cc665e90d44573827bb471ed0e902a65a30dabdb1790ba61c47109541ad36da9",
+      "authorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
       "note": "17 physical effect mechanics (read-file-bytes, write-file-bytes, write-file-atomically, rename-file, create-directory, list-directory, file-exists, file-stat, file-lstat, realpath, read-environment-credential, perform-http-exchange, execute-bounded-process, read-clock, generate-random-identity, exclusive-create-or-exact-match, atomic-current-pointer-compare-and-swap)."
     }
   ],
