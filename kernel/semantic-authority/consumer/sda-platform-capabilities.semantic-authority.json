@@ -163,6 +163,24 @@
       "conformanceDigest": "sha256:328d85d59e152bb62c297263db01e7b0dbfebc03c44039ed9dbbeaa318121ebb"
     },
     {
+      "capabilityId": "sda-os-environment-credential-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.OsEnvironmentCredentialBinding",
+      "providesMechanics": [
+        "event-port-invocation",
+        "fixed-order-os-environment-credential-resolution",
+        "opaque-effect-scoped-credential-binding",
+        "secret-non-disclosure"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/os-environment-credential-provider.mjs",
+      "conformanceRef": "tools/tests/conformance/os-environment-credential.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/verify-os-environment-credential-conformance/conformance/os-environment-credential-conformance.v1.json",
+      "providerAuthorityDigest": "sha256:18fd84451cc39df955bcb89cc06e32d49b1f13c01cfa241d127e516c802940d5",
+      "conformanceDigest": "sha256:f5745c66095ec069dffb5f93810ba21ebb1ca1ca5db81479a614a73d48b53421"
+    },
+    {
       "capabilityId": "sda-authority-state-projection.v1",
       "kind": "state-projection",
       "status": "ADMITTED",

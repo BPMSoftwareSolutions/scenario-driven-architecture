@@ -201,6 +201,15 @@
       "invocation": "configuration",
       "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/semantic-vector-index.registration.authority.json",
       "registrationAuthorityDigest": "sha256:2818484ebe55088b7924549fbc4ad2c2e070916efe0238f85254cf8fab80faba"
+    },
+    {
+      "platformCapabilityId": "sda-os-environment-credential-port.v1",
+      "kind": "direct",
+      "providerModule": "os-environment-credential-provider.mjs",
+      "providerExport": "bindOsEnvironmentCredential",
+      "invocation": "configuration",
+      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/os-environment-credential.registration.authority.json",
+      "registrationAuthorityDigest": "sha256:bba0572b03b761dc48dc98ddcaf7fd7744b9bb097e4c738bd199b6b8522712ac"
     }
   ],
   "stateProjections": [

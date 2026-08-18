@@ -69,8 +69,8 @@ test("the conformance receipt recomputes and records the held lowering honestly"
   assert.equal(partitions.RESOLUTION_ORDER_FIXED_BY_MEANING, "SATISFIED");
   assert.equal(partitions.NON_DISCLOSURE_CONTRACT, "SATISFIED");
   assert.equal(partitions.REGISTRY_PINS_FAMILY_DIGEST, "SATISFIED");
-  assert.equal(partitions.LOWERING_ADMITTED, "NOT_OBSERVABLE");
+  assert.equal(partitions.LOWERING_ADMITTED, "SATISFIED");
   assert.equal(partitions.RECEIPT_SELF_DIGEST_REPRODUCES, "SATISFIED");
-  assert.equal(receipt.disposition, "SDA_OS_ENVIRONMENT_CREDENTIAL_DECLARED_LOWERING_HELD");
-  assert.ok(receipt.findings.some((finding) => finding.code === "OS_ENVIRONMENT_CREDENTIAL_LOWERING_NOT_ADMITTED"));
+  assert.equal(receipt.disposition, "SDA_OS_ENVIRONMENT_CREDENTIAL_CONFORMANT");
+  assert.deepEqual(receipt.findings, []);
 });
