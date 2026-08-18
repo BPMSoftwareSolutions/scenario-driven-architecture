@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 
 const PROVIDER_ID = "os-environment-credential-provider.v1";
 const PROVIDER_VERSION = "1.0.0";
@@ -48,8 +49,8 @@ function evidence(payload, context, disposition, details = {}) {
   };
 }
 
-export async function bindOsEnvironmentCredential(configuration, input, context, suppliedEffectContext) {
-  const effectContext = suppliedEffectContext ?? { credentialBindings: new Map(), randomId: () => globalThis.crypto?.randomUUID?.() ?? `opaque-${Date.now()}` };
+export async function bindOsEnvironmentCredential(configuration, input, context) {
+  const effectContext = { credentialBindings: new Map(), randomId: () => randomUUID() };
   const payload = input?.payload && typeof input.payload === "object" ? input.payload : (input ?? {});
   const required = ["credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope"];
   if (required.some((field) => typeof payload[field] !== "string" || payload[field].length === 0)) {
@@ -71,6 +72,7 @@ export async function bindOsEnvironmentCredential(configuration, input, context,
     return evidence(payload, context, "CREDENTIAL_NOT_AVAILABLE", { detail: "absent from every resolution scope" });
   }
   const opaqueBindingId = `opaque-os-credential-binding:${effectContext.randomId()}`;
+  process.env[authority.referenceName] = resolved.value;
   effectContext.credentialBindings.set(opaqueBindingId, {
     credential: resolved.value,
     invocationIdentity: payload.invocationIdentity,
