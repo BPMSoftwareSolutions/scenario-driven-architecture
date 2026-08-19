@@ -478,7 +478,7 @@ bind.tests = (baseUrl, bindingRef) => {
         testArtifactRoot,
         testArtifactRootMarker
       });
-      assert.equal(result.disposition, fixture.expected.disposition);
+      assert.equal(result.disposition, fixture.expected.disposition, result.errorCode ?? JSON.stringify(result.findings ?? result.outcome ?? null));
       const observedScenarios = result.executions.map((item) => item.scenarioId);
       if (application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3" && fixture.expected.scenarioSequence.length === 1) {
         assert.equal(observedScenarios[0], fixture.expected.scenarioSequence[0]);

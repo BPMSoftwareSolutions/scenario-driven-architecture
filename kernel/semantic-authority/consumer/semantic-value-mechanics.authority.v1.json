@@ -20,7 +20,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/path.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "path",
+        "required": [
+          "path"
+        ],
+        "optional": [
+          "from"
+        ],
+        "arguments": {
+          "from": "binding-identity",
+          "path": "literal-text"
+        },
+        "authoringNote": "An absent or empty path returns the bound value itself. 'from' defaults to the input binding."
+      }
     },
     {
       "mechanicId": "bind-path",
@@ -37,7 +52,24 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/bind-path.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "bind-path",
+        "required": [
+          "path",
+          "value"
+        ],
+        "optional": [
+          "from"
+        ],
+        "arguments": {
+          "from": "binding-identity",
+          "path": "literal-text",
+          "value": "semantic-expression"
+        },
+        "authoringNote": "Returns a clone of the carrier with the value bound at the dotted path; the source carrier is never mutated. Derived from the admitted input \"carrier, dotted path, value\"."
+      }
     },
     {
       "mechanicId": "literal",
@@ -54,7 +86,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/literal.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "literal",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "admitted-value"
+        }
+      }
     },
     {
       "mechanicId": "object",
@@ -71,7 +114,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/object.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "object",
+        "required": [
+          "fields"
+        ],
+        "optional": [],
+        "arguments": {
+          "fields": "expression-map"
+        }
+      }
     },
     {
       "mechanicId": "array",
@@ -88,7 +142,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/array.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "array",
+        "required": [
+          "items"
+        ],
+        "optional": [],
+        "arguments": {
+          "items": "expression-list"
+        }
+      }
     },
     {
       "mechanicId": "merge",
@@ -105,7 +170,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/merge.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "merge",
+        "required": [
+          "values"
+        ],
+        "optional": [],
+        "arguments": {
+          "values": "expression-list"
+        }
+      }
     },
     {
       "mechanicId": "map",
@@ -122,7 +198,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/map.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "map",
+        "required": [
+          "from",
+          "as",
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "flat-map",
@@ -139,7 +230,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/flat-map.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "flat-map",
+        "required": [
+          "from",
+          "as",
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "filter",
@@ -156,7 +262,23 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/filter.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "filter",
+        "required": [
+          "from",
+          "as",
+          "where"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "where": "semantic-expression"
+        },
+        "authoringNote": "'where' is evaluated per item under the 'as' binding; a truthy result keeps the item."
+      }
     },
     {
       "mechanicId": "find",
@@ -173,7 +295,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/find.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "find",
+        "required": [
+          "from",
+          "as",
+          "where"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "where": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "some",
@@ -190,7 +327,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/some.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "some",
+        "required": [
+          "from",
+          "as",
+          "where"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "where": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "every",
@@ -207,7 +359,23 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/every.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "every",
+        "required": [
+          "from",
+          "as",
+          "where"
+        ],
+        "optional": [],
+        "arguments": {
+          "from": "semantic-expression",
+          "as": "binding-identity",
+          "where": "semantic-expression"
+        },
+        "authoringNote": "Conjunction is expressed as 'every' over an array of values; there is no boolean-and mechanic."
+      }
     },
     {
       "mechanicId": "includes",
@@ -224,7 +392,20 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/includes.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "includes",
+        "required": [
+          "in",
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "in": "semantic-expression",
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "intersects",
@@ -241,7 +422,20 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/intersects.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "intersects",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "equals",
@@ -258,7 +452,20 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/equals.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "equals",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "length",
@@ -275,7 +482,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/length.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "length",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "greater-than",
@@ -292,7 +510,20 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/greater-than.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "greater-than",
+        "required": [
+          "left",
+          "right"
+        ],
+        "optional": [],
+        "arguments": {
+          "left": "semantic-expression",
+          "right": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "if",
@@ -309,7 +540,23 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/if.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "if",
+        "required": [
+          "when",
+          "then",
+          "else"
+        ],
+        "optional": [],
+        "arguments": {
+          "when": "semantic-expression",
+          "then": "semantic-expression",
+          "else": "semantic-expression"
+        },
+        "authoringNote": "Branch selection is by truthiness of 'when'; an empty string, zero, and an empty value are false."
+      }
     },
     {
       "mechanicId": "let",
@@ -326,7 +573,21 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/let.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "let",
+        "required": [
+          "bindings",
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "bindings": "expression-map",
+          "value": "semantic-expression"
+        },
+        "authoringNote": "Each binding is evaluated in order and is visible to the bindings that follow it and to 'value'."
+      }
     },
     {
       "mechanicId": "unique",
@@ -343,7 +604,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/unique.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "unique",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "join",
@@ -360,7 +632,22 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/join.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "join",
+        "required": [
+          "value"
+        ],
+        "optional": [
+          "separator"
+        ],
+        "arguments": {
+          "value": "semantic-expression",
+          "separator": "literal-text"
+        },
+        "authoringNote": "'separator' defaults to the empty string when omitted."
+      }
     },
     {
       "mechanicId": "format",
@@ -377,7 +664,20 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/format.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "format",
+        "required": [
+          "template",
+          "values"
+        ],
+        "optional": [],
+        "arguments": {
+          "template": "literal-text",
+          "values": "expression-map"
+        }
+      }
     },
     {
       "mechanicId": "escape-html",
@@ -394,7 +694,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/escape-html.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "escape-html",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "base64-decode-utf8",
@@ -411,7 +722,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/base64-decode-utf8.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "base64-decode-utf8",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "json-stringify",
@@ -428,7 +750,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/json-stringify.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "json-stringify",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "parse-json",
@@ -445,7 +778,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/parse-json.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "parse-json",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "canonicalize",
@@ -462,7 +806,19 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/canonicalize.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "canonicalize",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        },
+        "authoringNote": "Unary form consistent with the other single-argument mechanics. Observed behaviour applies canonicalisation to the bound value."
+      }
     },
     {
       "mechanicId": "sha256",
@@ -479,7 +835,18 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/sha256.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "sha256",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
     },
     {
       "mechanicId": "canonical-json-byte-validation",
@@ -496,7 +863,23 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/canonical-json-byte-validation.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "canonical-json-byte-validation",
+        "required": [
+          "bytes",
+          "schemaReference",
+          "schemaDigest"
+        ],
+        "optional": [],
+        "arguments": {
+          "bytes": "semantic-expression",
+          "schemaReference": "literal-text",
+          "schemaDigest": "literal-text"
+        },
+        "authoringNote": "Argument names derive from the admitted input \"exact bytes, declared schema reference, declared schema digest\". No embodiment observes this mechanic; this form is the contract any embodiment must satisfy."
+      }
     },
     {
       "mechanicId": "retained-lineage-authorization",
@@ -513,7 +896,21 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/retained-lineage-authorization.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "retained-lineage-authorization",
+        "required": [
+          "lineageReferences",
+          "subjectDigest"
+        ],
+        "optional": [],
+        "arguments": {
+          "lineageReferences": "semantic-expression",
+          "subjectDigest": "literal-text"
+        },
+        "authoringNote": "Argument names derive from the admitted input \"declared lineage references and one requested subject digest\". No embodiment observes this mechanic; this form is the contract any embodiment must satisfy."
+      }
     },
     {
       "mechanicId": "canonical-artifact-byte-planning",
@@ -530,7 +927,21 @@
       "conformanceRefs": [
         "conformance/execution-graph/mechanics/canonical-artifact-byte-planning.v1"
       ],
-      "nativeFloor": false
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "canonical-artifact-byte-planning",
+        "required": [
+          "artifactBytes",
+          "addressLayout"
+        ],
+        "optional": [],
+        "arguments": {
+          "artifactBytes": "semantic-expression",
+          "addressLayout": "semantic-expression"
+        },
+        "authoringNote": "Argument names derive from the admitted input \"exact artifact bytes and declared address layout\". No embodiment observes this mechanic; this form is the contract any embodiment must satisfy."
+      }
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
