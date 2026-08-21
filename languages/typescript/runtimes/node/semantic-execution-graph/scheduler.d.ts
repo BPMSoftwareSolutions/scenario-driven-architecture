@@ -1,4 +1,4 @@
-import type { GraphExecutionResult, JsonValue, RealizationOverlay, SemanticExecutionGraph } from "./model.js";
+import type { GraphExecutionResult, JsonValue, RealizationOverlay, SemanticExecutionCell, SemanticExecutionEdge, SemanticExecutionGraph } from "./model.js";
 export interface GraphProviderOutcome {
     readonly outcomeValue: JsonValue;
     readonly outcomeVariant?: string;
@@ -30,6 +30,13 @@ export interface GraphSchedulerOptions {
     readonly rootExecutionId?: string;
     readonly effectSink?: (testimony: GraphEffectTestimony) => void;
     readonly cancelled?: () => boolean;
+    readonly projectBinding?: (bindingAuthorityId: string, input: JsonValue, context: Readonly<{
+        edge: SemanticExecutionEdge;
+        sourceCell: SemanticExecutionCell;
+        targetCell: SemanticExecutionCell;
+        rootExecutionId: string;
+        sourceCellExecutionId: string;
+    }>) => Promise<JsonValue> | JsonValue;
 }
 export declare class GraphTokenScheduler {
     #private;

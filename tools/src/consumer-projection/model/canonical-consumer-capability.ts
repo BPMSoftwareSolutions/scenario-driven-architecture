@@ -34,6 +34,7 @@ export interface ProjectedConsumerTransition extends JsonRecord {
   readonly topologyKind?: string;
   readonly selectsVariant?: string;
   readonly edgeGroupId?: string;
+  readonly joinSlotId?: string;
   readonly recurrenceAuthorityId?: string;
 }
 

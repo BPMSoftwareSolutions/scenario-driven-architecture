@@ -13,8 +13,18 @@ function normalizeProviderAuthorities(loaded) {
 
 const genericConnectorModules = new Map();
 
-async function loadGenericConnector(providerAuthorityUrl) {
-  const connectorRoot = path.dirname(path.dirname(fileURLToPath(providerAuthorityUrl)));
+export function resolveGenericConnectorRoot(providerAuthorityUrl, loadedProviderAuthority) {
+  const schemaRef = loadedProviderAuthority?.$schema;
+  if (typeof schemaRef !== "string" || schemaRef.length === 0) {
+    throw new Error("GENERIC_LLM_CONNECTOR_SCHEMA_AUTHORITY_MISSING");
+  }
+  const schemaUrl = new URL(schemaRef, providerAuthorityUrl);
+  if (schemaUrl.protocol !== "file:") throw new Error("GENERIC_LLM_CONNECTOR_SCHEMA_AUTHORITY_MUST_BE_LOCAL");
+  return path.dirname(path.dirname(fileURLToPath(schemaUrl)));
+}
+
+async function loadGenericConnector(providerAuthorityUrl, loadedProviderAuthority) {
+  const connectorRoot = resolveGenericConnectorRoot(providerAuthorityUrl, loadedProviderAuthority);
   const cached = genericConnectorModules.get(connectorRoot);
   if (cached) return cached;
   const tsxApiUrl = pathToFileURL(path.join(connectorRoot, "node_modules", "tsx", "dist", "esm", "api", "index.mjs"));
@@ -27,8 +37,9 @@ async function loadGenericConnector(providerAuthorityUrl) {
 }
 
 export async function obtainGenericModelResponse(request, providerAuthorityUrl) {
-  const connector = await loadGenericConnector(providerAuthorityUrl);
-  const providerAuthorities = normalizeProviderAuthorities(JSON.parse(fs.readFileSync(providerAuthorityUrl, "utf8")));
+  const loadedProviderAuthority = JSON.parse(fs.readFileSync(providerAuthorityUrl, "utf8"));
+  const connector = await loadGenericConnector(providerAuthorityUrl, loadedProviderAuthority);
+  const providerAuthorities = normalizeProviderAuthorities(loadedProviderAuthority);
   return connector.obtainsModelResponse(request, {
     providerAuthorities,
     providerAdapters: [connector.createsGeminiAdapter({

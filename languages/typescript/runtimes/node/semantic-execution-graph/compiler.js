@@ -49,6 +49,9 @@ export class SemanticExecutionGraphCompiler {
         const bindings = array(sources.interfaceAuthority.portBindings, "PORT_BINDINGS").map((value) => object(value, "PORT_BINDING"));
         const bindingByPort = new Map(bindings.map((binding) => [text(binding.portId, "PORT_ID"), binding]));
         const transformationById = new Map((sources.semanticTransformations ?? []).map((item) => [text(item.id, "TRANSFORMATION_ID"), item]));
+        const joinTargetScenarioIds = new Set(sources.transitions
+            .filter((transition) => optionalText(transition.topologyKind) === "join")
+            .map((transition) => text(object(transition.to, "TRANSITION_TO").scenarioId, "TO_SCENARIO_ID")));
         for (const [scenarioIndex, scenario] of sources.scenarios.entries()) {
             const scenarioId = text(scenario.scenarioId, "SCENARIO_ID");
             const input = object(scenario.input, "SCENARIO_INPUT");
@@ -66,7 +69,11 @@ export class SemanticExecutionGraphCompiler {
                 semanticAddress: `${capabilityId}/scenario/${scenarioId}`,
                 altitude: "scenario",
                 parentCellId: null,
-                input: Object.freeze({ portId: `${scenarioCellId}:input`, contractId: text(inputContract.contractId, "INPUT_CONTRACT_ID") }),
+                input: Object.freeze({
+                    portId: `${scenarioCellId}:input`,
+                    contractId: text(inputContract.contractId, "INPUT_CONTRACT_ID"),
+                    ...(joinTargetScenarioIds.has(scenarioId) ? { cardinality: "named-product" } : {})
+                }),
                 execution: Object.freeze({
                     kind: "scenario",
                     authorityId: text(event.executionAuthorityId, "EXECUTION_AUTHORITY_ID"),
@@ -201,22 +208,43 @@ export class SemanticExecutionGraphCompiler {
             if (!parentCell || !targetCell) {
                 throw new Error(`GRAPH_COMPILER_MISSING_INVOKED_SCENARIO: '${invocation.targetScenarioId}'.`);
             }
-            edges.push(this.edge(`edge:invoke:${invocation.operationCellId}:${invocation.targetScenarioId}`, "sequence", parentCell, targetCell, authorityDigest, invocation.pointer));
-            edges.push(Object.freeze({
-                edgeId: `edge:invoke-return:${invocation.operationCellId}:${invocation.targetScenarioId}`,
-                kind: "return",
-                from: Object.freeze({ cellId: targetCell.cellId, portId: targetCell.outcome.portId }),
-                to: Object.freeze({ cellId: parentCell.cellId, portId: parentCell.outcome.portId }),
-                edgeContractId: parentCell.outcome.contractId,
-                authorityDigest: sha256({ parent: parentCell.cellId, target: targetCell.cellId }),
-                sourcePointers: Object.freeze([invocation.pointer]),
-                ...(targetCell.outcome.contractId !== parentCell.outcome.contractId
-                    ? { bindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}` } : {})
-            }));
+            const reachableScenarioIds = new Set();
+            const pendingScenarioIds = [invocation.targetScenarioId];
+            while (pendingScenarioIds.length > 0) {
+                const scenarioId = pendingScenarioIds.shift();
+                if (reachableScenarioIds.has(scenarioId))
+                    continue;
+                reachableScenarioIds.add(scenarioId);
+                for (const transition of sources.transitions) {
+                    const from = object(transition.from, "TRANSITION_FROM");
+                    const to = object(transition.to, "TRANSITION_TO");
+                    if (text(from.scenarioId, "FROM_SCENARIO_ID") === scenarioId)
+                        pendingScenarioIds.push(text(to.scenarioId, "TO_SCENARIO_ID"));
+                }
+            }
+            const exitCells = sources.scenarios
+                .filter((scenario) => reachableScenarioIds.has(text(scenario.scenarioId, "SCENARIO_ID")) && object(scenario.outcome, "SCENARIO_OUTCOME").terminal === true)
+                .map((scenario) => cells.find((cell) => cell.cellId === `cell:scenario:${text(scenario.scenarioId, "SCENARIO_ID")}`))
+                .filter(Boolean);
+            if (exitCells.length === 0)
+                exitCells.push(targetCell);
+            for (const exitCell of exitCells) {
+                edges.push(Object.freeze({
+                    edgeId: `edge:invoke-return:${invocation.operationCellId}:${exitCell.cellId}`,
+                    kind: "return",
+                    from: Object.freeze({ cellId: exitCell.cellId, portId: exitCell.outcome.portId }),
+                    to: Object.freeze({ cellId: parentCell.cellId, portId: parentCell.outcome.portId }),
+                    edgeContractId: parentCell.outcome.contractId,
+                    authorityDigest: sha256({ parent: parentCell.cellId, target: exitCell.cellId }),
+                    sourcePointers: Object.freeze([invocation.pointer]),
+                    ...(exitCell.outcome.contractId !== parentCell.outcome.contractId
+                        ? { bindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}` } : {})
+                }));
+            }
             decompositions.push(Object.freeze({
                 parentCellId: parentCell.cellId,
                 entryCellIds: Object.freeze([targetCell.cellId]),
-                exitCellIds: Object.freeze([targetCell.cellId]),
+                exitCellIds: Object.freeze(exitCells.map((cell) => cell.cellId)),
                 returnBindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}`
             }));
         }
@@ -240,6 +268,7 @@ export class SemanticExecutionGraphCompiler {
                 ...(optionalText(transition.selectsVariant) ? { selectsVariant: optionalText(transition.selectsVariant) } : {}),
                 ...(optionalText(transition.bindingAuthorityId) ? { bindingAuthorityId: optionalText(transition.bindingAuthorityId) } : {}),
                 ...(groupId ? { groupId } : {}),
+                ...(optionalText(transition.joinSlotId) ? { joinSlotId: optionalText(transition.joinSlotId) } : {}),
                 ...(optionalText(transition.recurrenceAuthorityId) ? { recurrenceAuthorityId: optionalText(transition.recurrenceAuthorityId) } : {})
             }));
         }

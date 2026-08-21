@@ -116,6 +116,200 @@ function createComposedApplications(directory, digestOverrides = {}, resultMode,
   return bind(pathToFileURL(path.join(directory, "host.mjs")).href, "parent-binding.json");
 }
 
+async function writeGraphBranchApplication(directory) {
+  const { canonicalGraphDigest } = await import("@sda/semantic-execution-graph-resolver");
+  const authorityDigest = digest({ capabilityId: "graph-branch-port-proof" });
+  const cell = (cellId, variants, configuration, terminal = false, inputContractId = "graph-route.v1") => ({
+    cellId,
+    semanticAddress: `graph-branch-port-proof/scenario/${cellId}`,
+    altitude: "scenario",
+    parentCellId: null,
+    input: { portId: `${cellId}:input`, contractId: inputContractId },
+    execution: {
+      kind: "scenario",
+      authorityId: `${cellId}.v1`,
+      authorityDigest,
+      protocolRef: "cell-execution-protocol.v1",
+      providerSlotId: `slot:${cellId}`,
+      configuration
+    },
+    outcome: {
+      portId: `${cellId}:outcome`,
+      contractId: terminal ? "graph-result.v1" : inputContractId,
+      variants
+    },
+    sourcePointers: [`graph-branch-port-proof#/${cellId}`],
+    sourceAuthorityDigests: [authorityDigest],
+    ...(terminal ? { terminal: true } : {})
+  });
+  const binding = (portId, expression) => ({
+    kind: "invoke-port",
+    portId,
+    binding: {
+      portId,
+      platformCapabilityId: "sda-authority-transformation-port.v1",
+      configuration: { expression }
+    }
+  });
+  const route = cell("route", ["ADMIT", "HOLD"], binding("resolve-route", { op: "path", from: "input", path: "" }), false, "graph-choice.v1");
+  const admitted = cell("admitted", ["SUCCESS"], binding("admit-result", {
+    op: "object",
+    fields: {
+      carrierType: { op: "literal", value: "graph-result.v1" },
+      result: { op: "literal", value: "admitted" }
+    }
+  }), true);
+  const held = cell("held", ["SUCCESS"], binding("hold-result", {
+    op: "object",
+    fields: {
+      carrierType: { op: "literal", value: "graph-result.v1" },
+      result: { op: "literal", value: "held" }
+    }
+  }), true);
+  const edge = (edgeId, target, selectsVariant) => ({
+    edgeId,
+    kind: "selection",
+    from: { cellId: route.cellId, portId: route.outcome.portId },
+    to: { cellId: target.cellId, portId: target.input.portId },
+    edgeContractId: "graph-route.v1",
+    authorityDigest,
+    sourcePointers: [`graph-branch-port-proof#/edges/${edgeId}`],
+    groupId: "route-choice",
+    bindingAuthorityId: "project-choice-to-route",
+    selectsVariant
+  });
+  const admitEdge = edge("route-admit", admitted, "ADMIT");
+  const holdEdge = edge("route-hold", held, "HOLD");
+  const graph = {
+    graphType: "sda-semantic-execution-graph.v1",
+    graphId: "graph:graph-branch-port-proof",
+    graphVersion: "1.0.0",
+    rootCellId: route.cellId,
+    authority: { capabilityId: "graph-branch-port-proof", authorityDigest, sourceRefs: ["graph-branch-port-proof"] },
+    cells: [route, admitted, held],
+    edges: [admitEdge, holdEdge],
+    decompositions: [],
+    edgeGroups: [{
+      groupId: "route-choice",
+      kind: "selection",
+      edgeIds: [admitEdge.edgeId, holdEdge.edgeId],
+      policy: "exactly-one",
+      exhaustive: true,
+      exclusive: true
+    }],
+    recurrenceAuthorities: [],
+    requiredProviderSlots: [route, admitted, held].map((item) => ({
+      slotId: item.execution.providerSlotId,
+      cellId: item.cellId,
+      mechanicId: "sda-authority-transformation-port.v1",
+      profileConstraints: ["deterministic", "target-neutral"]
+    }))
+  };
+  const graphDigest = canonicalGraphDigest(graph);
+  const overlay = {
+    overlayType: "execution-graph-realization-overlay.v1",
+    overlayId: "overlay:graph-branch-port-proof:node",
+    graphId: graph.graphId,
+    canonicalGraphDigest: graphDigest,
+    targetId: "node",
+    providerBindings: [route, admitted, held].map((item) => ({
+      slotId: item.execution.providerSlotId,
+      cellId: item.cellId,
+      mechanicId: "sda-authority-transformation-port.v1",
+      providerProfileId: "node:sda-authority-transformation-port.v1",
+      providerProfileDigest: digest({ profileId: "node:sda-authority-transformation-port.v1" }),
+      implementationRef: "languages/typescript/runtimes/node/admitted-consumer-platform.mjs"
+    })),
+    physicalCells: [],
+    physicalEdges: []
+  };
+  const schemaEntry = (schemaRef, schema) => ({
+    schemaRef,
+    schemaId: schema.$id,
+    schemaDigest: crypto.createHash("sha256").update(JSON.stringify(schema)).digest("hex"),
+    schema
+  });
+  const routeSchema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://schemas.scenario-driven.dev/graph-route.v1.schema.json",
+    type: "object",
+    additionalProperties: false,
+    required: ["carrierType", "route"],
+    properties: {
+      carrierType: { const: "graph-route.v1" },
+      route: { enum: ["ADMIT", "HOLD"] }
+    }
+  };
+  const choiceSchema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://schemas.scenario-driven.dev/graph-choice.v1.schema.json",
+    type: "object",
+    additionalProperties: false,
+    required: ["carrierType", "route"],
+    properties: {
+      carrierType: { const: "graph-choice.v1" },
+      route: { enum: ["ADMIT", "HOLD"] }
+    }
+  };
+  const resultSchema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://schemas.scenario-driven.dev/graph-result.v1.schema.json",
+    type: "object",
+    additionalProperties: false,
+    required: ["carrierType", "result"],
+    properties: {
+      carrierType: { const: "graph-result.v1" },
+      result: { enum: ["admitted", "held"] }
+    }
+  };
+  const plan = {
+    executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v3",
+    target: "node",
+    capabilityId: "graph-branch-port-proof",
+    canonicalGraph: graph,
+    canonicalGraphDigest: graphDigest,
+    realizationOverlay: overlay,
+    contractCatalog: {
+      authorityType: "consumer-contract-authorities.v1",
+      contracts: {
+        "graph-choice.v1": schemaEntry("graph-choice.v1.schema.json", choiceSchema),
+        "graph-route.v1": schemaEntry("graph-route.v1.schema.json", routeSchema),
+        "graph-result.v1": schemaEntry("graph-result.v1.schema.json", resultSchema)
+      }
+    },
+    bindingAuthorities: [{
+      id: "project-choice-to-route",
+      inputContract: { contractId: "graph-choice.v1" },
+      outputContract: { contractId: "graph-route.v1" },
+      kind: "binding",
+      binding: {
+        projectionId: "project-choice-to-route",
+        platformCapabilityId: "sda-authority-state-projection.v1",
+        configuration: {
+          expression: {
+            op: "object",
+            fields: {
+              carrierType: { op: "literal", value: "graph-route.v1" },
+              route: { op: "path", from: "input", path: "route" }
+            }
+          }
+        }
+      }
+    }],
+    conformanceClosures: []
+  };
+  const encodedPlan = write(directory, "graph-branch-plan.json", plan);
+  write(directory, "graph-branch-fixtures.json", { fixtureType: "consumer-capability-fixtures.v1", fixtures: [] });
+  write(directory, "graph-branch-sterility.json", { disposition: "PURE_PROJECTION_CONFORMS" });
+  write(directory, "graph-branch-binding.json", {
+    bindingType: "projected-consumer-application-binding.v3",
+    executionPlan: "graph-branch-plan.json",
+    executionPlanDigest: encodedDigest(encodedPlan),
+    fixtures: "graph-branch-fixtures.json",
+    mechanicalSterility: "graph-branch-sterility.json"
+  });
+}
+
 test("projected capability invocation executes a separately bound plan", async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-capability-invocation-"));
   try {
@@ -135,6 +329,27 @@ test("projected capability invocation executes a separately bound plan", async (
     assert.equal(result.disposition, "terminated");
     assert.deepEqual(result.outcome, { proof: "invoked" });
     assert.equal(result.executions[0].rootExecutionId, "host.execution.invoked-proof");
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("plan v3 dispatches admitted transformation ports and executes exactly one declared branch", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-graph-port-branch-"));
+  try {
+    await writeGraphBranchApplication(directory);
+    const execute = bind(pathToFileURL(path.join(directory, "host.mjs")).href, "graph-branch-binding.json");
+    const admitted = await execute({ carrierType: "graph-choice.v1", route: "ADMIT" });
+    assert.equal(admitted.disposition, "terminated");
+    assert.deepEqual(admitted.outcome, { carrierType: "graph-result.v1", result: "admitted" });
+    assert.deepEqual(admitted.executions.map((item) => item.scenarioId), ["route", "admitted"]);
+    assert.deepEqual(admitted.graphExecution.edgeTestimony.map((item) => item.edgeId), ["route-admit"]);
+
+    const held = await execute({ carrierType: "graph-choice.v1", route: "HOLD" });
+    assert.equal(held.disposition, "terminated");
+    assert.deepEqual(held.outcome, { carrierType: "graph-result.v1", result: "held" });
+    assert.deepEqual(held.executions.map((item) => item.scenarioId), ["route", "held"]);
+    assert.deepEqual(held.graphExecution.edgeTestimony.map((item) => item.edgeId), ["route-hold"]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

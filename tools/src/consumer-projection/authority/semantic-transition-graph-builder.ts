@@ -13,6 +13,7 @@ interface DeclaredTransition {
   readonly topologyKind?: string;
   readonly selectsVariant?: string;
   readonly edgeGroupId?: string;
+  readonly joinSlotId?: string;
   readonly recurrenceAuthorityId?: string;
 }
 
@@ -56,6 +57,7 @@ export class SemanticTransitionGraphBuilder {
         ...(declared.topologyKind ? { topologyKind: declared.topologyKind } : {}),
         ...(declared.selectsVariant ? { selectsVariant: declared.selectsVariant } : {}),
         ...(declared.edgeGroupId ? { edgeGroupId: declared.edgeGroupId } : {}),
+        ...(declared.joinSlotId ? { joinSlotId: declared.joinSlotId } : {}),
         ...(declared.recurrenceAuthorityId ? { recurrenceAuthorityId: declared.recurrenceAuthorityId } : {})
       };
     }));

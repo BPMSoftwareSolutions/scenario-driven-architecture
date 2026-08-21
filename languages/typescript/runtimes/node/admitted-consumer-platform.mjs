@@ -11,6 +11,7 @@ import {
   createGovernedEffectContext,
   createNodeMechanicRegistry,
   createSchemaAdmission,
+  createSynchronousSchemaAdmission,
   evaluateExpression,
   matchesSchema,
   observeExternalRepresentation,
@@ -266,47 +267,109 @@ function fixtureTerminalCells(graph) {
   return result;
 }
 
-function graphProviders(plan, graphOutcomes = {}, rootInput = null, portOutcomes = {}) {
+function resolveFixtureGraphValue(value, catalog, stack = []) {
+  if (Array.isArray(value)) return value.map((item) => resolveFixtureGraphValue(item, catalog, stack));
+  if (!value || typeof value !== "object") return value;
+  if (Object.keys(value).length === 1 && typeof value.$fixtureRef === "string") {
+    const reference = value.$fixtureRef;
+    if (!Object.hasOwn(catalog, reference)) throw new Error(`FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '${reference}'.`);
+    if (stack.includes(reference)) throw new Error(`FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '${[...stack, reference].join(" -> ")}'.`);
+    return resolveFixtureGraphValue(catalog[reference], catalog, [...stack, reference]);
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveFixtureGraphValue(item, catalog, stack)]));
+}
+
+function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {}, rootInput = null, portOutcomes = {}, options = {}) {
+  const plan = application.plan;
   const terminalCells = fixtureTerminalCells(plan.canonicalGraph);
   const cellById = new Map(plan.canonicalGraph.cells.map((cell) => [cell.cellId, cell]));
   const occurrenceByScenario = new Map();
   const collectionOccurrenceByCell = new Map();
+  const nestedExecutions = [];
+  const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
+  const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
+    const nestedApplication = loadPlanApplication(application.bindingUrl, bindingRef);
+    const invoke = () => executePlan(nestedApplication, nestedInput, {
+      ...nestedOptions,
+      signal: nestedOptions.signal ?? options.signal,
+      nativeEffectContext
+    });
+    return deferred ? { application: nestedApplication, execute: invoke } : { application: nestedApplication, result: await invoke() };
+  };
+  const mechanics = createNodeMechanicRegistry({
+    bindingUrl: application.bindingUrl,
+    invokeBinding,
+    nativeEffectContext
+  });
   const provider = async (input, context) => {
     const scenarioId = terminalCells.get(context.cellId);
-    const portId = cellById.get(context.cellId)?.semanticAddress.split("#/")[0];
+    const configuration = context.configuration;
+    const portId = configuration?.kind === "invoke-port" && typeof configuration.portId === "string"
+      ? configuration.portId
+      : cellById.get(context.cellId)?.semanticAddress.split("#/")[0];
     const portOutcome = portId ? portOutcomes[portId] : undefined;
-    const declared = scenarioId ? graphOutcomes[scenarioId] ?? (
+    const declared = (scenarioId ? graphOutcomes[scenarioId] : undefined) ?? (
       portOutcome && typeof portOutcome === "object" && !Array.isArray(portOutcome) && Object.hasOwn(portOutcome, "output")
         ? { outcomeValue: portOutcome.output }
         : undefined
-    ) : undefined;
+    );
     if (declared !== undefined) {
-      const occurrence = occurrenceByScenario.get(scenarioId) ?? 0;
-      occurrenceByScenario.set(scenarioId, occurrence + 1);
+      const occurrenceKey = scenarioId ?? portId;
+      const occurrence = occurrenceByScenario.get(occurrenceKey) ?? 0;
+      occurrenceByScenario.set(occurrenceKey, occurrence + 1);
       const selected = Array.isArray(declared) ? declared[Math.min(occurrence, declared.length - 1)] : declared;
       if (!selected || typeof selected !== "object" || Array.isArray(selected)) {
-        throw new Error(`FIXTURE_GRAPH_OUTCOME_INVALID: '${scenarioId}'.`);
+        throw new Error(`FIXTURE_GRAPH_OUTCOME_INVALID: '${occurrenceKey}'.`);
       }
-      const fixtureValue = selected.outcomeValue ?? (
+      const referencedValue = typeof selected.outcomeRef === "string" ? graphOutcomeCatalog[selected.outcomeRef] : undefined;
+      if (typeof selected.outcomeRef === "string" && referencedValue === undefined) {
+        throw new Error(`FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '${selected.outcomeRef}'.`);
+      }
+      const fixtureValue = resolveFixtureGraphValue(selected.outcomeValue ?? referencedValue ?? (
         rootInput !== null && typeof rootInput === "object" && !Array.isArray(rootInput)
           ? { ...structuredClone(rootInput), ...(selected.outcomeVariant ? { outcomeVariant: selected.outcomeVariant } : {}) }
           : input
-      );
+      ), graphOutcomeCatalog);
       return {
         outcomeValue: structuredClone(fixtureValue),
         ...(selected.outcomeVariant ? { outcomeVariant: selected.outcomeVariant } : {}),
         ...(selected.disposition ? { disposition: selected.disposition } : {})
       };
     }
-    const expression = context.configuration?.binding?.configuration?.expression ?? context.configuration;
+    if (configuration?.kind === "invoke-port" && configuration.binding) {
+      const sourceBinding = configuration.binding;
+      const platformCapabilityId = sourceBinding.platformCapabilityId;
+      const eventPort = mechanics.eventPorts.get(platformCapabilityId);
+      if (!eventPort) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${platformCapabilityId}'`);
+      const binding = Object.freeze({
+        bindingId: `port:${sourceBinding.portId}`,
+        mechanicType: "event-port",
+        providerCapabilityId: platformCapabilityId,
+        configuration: Object.freeze({ ...(sourceBinding.configuration ?? {}) })
+      });
+      const outcomeValue = await eventPort(binding, input, {
+        rootInput,
+        rootExecutionId: context.rootExecutionId,
+        executions: [],
+        nestedExecutions,
+        signal: options.signal
+      });
+      return { outcomeValue };
+    }
+    const expression = configuration?.binding?.configuration?.expression ?? configuration;
     if (expression && typeof expression === "object" && typeof expression.op === "string") {
       try {
-        const outcomeValue = evaluateExpression(expression, { input: rootInput, root: rootInput });
-        if (outcomeValue === undefined) throw new Error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+        const transformationInput = context.decompositionInput ?? input;
+        const outcomeValue = evaluateExpression(expression, { input: transformationInput, root: rootInput });
+        if (outcomeValue === undefined) {
+          const pathScope = expression.op === "path" ? (expression.from ?? "input") : null;
+          if (pathScope === "input" || pathScope === "root") return { outcomeValue: false, outcomeVariant: "FALSE" };
+          throw new Error("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+        }
         if (["map", "flat-map", "filter", "find", "some", "every"].includes(expression.op)) {
           const occurrence = collectionOccurrenceByCell.get(context.cellId) ?? 0;
           collectionOccurrenceByCell.set(context.cellId, occurrence + 1);
-          const source = expression.from ? evaluateExpression(expression.from, { input: rootInput, root: rootInput }) : [];
+          const source = expression.from ? evaluateExpression(expression.from, { input: transformationInput, root: rootInput }) : [];
           const iterations = Array.isArray(source) ? source.length : 0;
           return { outcomeValue, outcomeVariant: occurrence < iterations ? "CONTINUE" : "STOP" };
         }
@@ -321,17 +384,45 @@ function graphProviders(plan, graphOutcomes = {}, rootInput = null, portOutcomes
     }
     return deterministicSemanticValueProvider(input, context);
   };
-  return Object.freeze(Object.fromEntries(
-    [...new Set(plan.realizationOverlay.providerBindings.map((binding) => binding.providerProfileId))]
-      .map((profileId) => [profileId, provider])
-  ));
+  return Object.freeze({
+    providers: Object.freeze(Object.fromEntries(
+      [...new Set(plan.realizationOverlay.providerBindings.map((binding) => binding.providerProfileId))]
+        .map((profileId) => [profileId, provider])
+    )),
+    nestedExecutions,
+    async projectBinding(bindingAuthorityId, input, context) {
+      const authority = application.plan.bindingAuthorities.find((candidate) => candidate.id === bindingAuthorityId);
+      if (!authority) throw new Error(`EDGE_BINDING_AUTHORITY_MISSING: '${bindingAuthorityId}'.`);
+      const sourceBinding = authority.binding;
+      if (!sourceBinding) throw new Error(`EDGE_BINDING_REALIZATION_MISSING: '${bindingAuthorityId}'.`);
+      const platformCapabilityId = sourceBinding.platformCapabilityId;
+      const projector = mechanics.stateProjections.get(platformCapabilityId);
+      if (!projector) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${platformCapabilityId}'`);
+      return projector(Object.freeze({
+        bindingId: `projection:${bindingAuthorityId}`,
+        mechanicType: "state-projection",
+        providerCapabilityId: platformCapabilityId,
+        configuration: Object.freeze({ ...(sourceBinding.configuration ?? {}) })
+      }), input, {
+        rootInput,
+        rootExecutionId: context.rootExecutionId,
+        executions: [],
+        nestedExecutions,
+        signal: options.signal
+      });
+    }
+  });
 }
 
 async function executeGraphPlan(application, input, options = {}) {
+  const runtime = graphProviders(application, options.graphOutcomes, options.graphOutcomeCatalog, input, options.portOutcomes, options);
+  const contractAdmission = createSynchronousSchemaAdmission(application.plan.contractCatalog);
   const graphResult = await new GraphTokenScheduler(application.plan.canonicalGraph, application.plan.realizationOverlay, {
-    providers: graphProviders(application.plan, options.graphOutcomes, input, options.portOutcomes),
+    providers: runtime.providers,
     rootExecutionId: options.rootExecutionId,
-    cancelled: () => options.signal?.aborted === true
+    cancelled: () => options.signal?.aborted === true,
+    admitContract: (contractId, value) => contractAdmission.admits(contractId, value),
+    projectBinding: runtime.projectBinding
   }).execute(input);
   const executions = graphResult.cellTestimony
     .filter((item) => item.cellAltitude === "scenario")
@@ -348,7 +439,8 @@ async function executeGraphPlan(application, input, options = {}) {
     outcome: graphResult.outcome,
     executions,
     observations: [],
-    graphExecution: graphResult
+    graphExecution: graphResult,
+    ...(runtime.nestedExecutions.length > 0 ? { nestedExecutions: runtime.nestedExecutions } : {})
   };
 }
 
@@ -471,9 +563,11 @@ bind.tests = (baseUrl, bindingRef) => {
         root: testArtifactRoot
       }), "utf8");
       t.after(() => fs.rmSync(testArtifactRoot, { recursive: true, force: true }));
-      const result = await executePlan(application, fixture.input, {
-        portOutcomes: fixture.portOutcomes,
+      const fixtureCatalog = { ...(application.fixtures.graphOutcomeCatalog ?? {}), ...(fixture.graphOutcomeCatalog ?? {}) };
+      const result = await executePlan(application, resolveFixtureGraphValue(fixture.input, fixtureCatalog), {
+        portOutcomes: { ...(application.fixtures.portOutcomes ?? {}), ...(fixture.portOutcomes ?? {}) },
         graphOutcomes: fixture.graphOutcomes,
+        graphOutcomeCatalog: fixtureCatalog,
         testExecution: true,
         testArtifactRoot,
         testArtifactRootMarker

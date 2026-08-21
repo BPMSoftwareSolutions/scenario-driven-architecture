@@ -177,6 +177,61 @@ test("canonical compiler deterministically replaces the generic linear topology"
   assert.ok(first.graph.edges.some((item) => item.kind === "return"));
 });
 
+test("nested invocation returns only after every reachable branch reaches a terminal scenario", async () => {
+  const { SemanticExecutionGraphCompiler } = await api();
+  const scenario = (scenarioId, inputContract, outcomeContract, terminal = false) => ({
+    scenarioId,
+    input: { inputId: `${scenarioId}-input`, contract: { contractId: inputContract } },
+    event: { eventId: `${scenarioId}-event`, executionAuthorityId: `${scenarioId}.v1` },
+    outcome: { outcomeId: `${scenarioId}-outcome`, contract: { contractId: outcomeContract }, terminal },
+    gherkin: {
+      given: { semanticRef: `${scenarioId}.given`, text: "input is admitted" },
+      when: { semanticRef: `${scenarioId}.when`, text: "the event executes" },
+      then: { semanticRef: `${scenarioId}.then`, text: "the outcome is established" }
+    },
+    name: scenarioId
+  });
+  const sources = {
+    capability: { capabilityId: "nested-terminal-circuit", rootScenarioId: "root" },
+    scenarios: [
+      scenario("root", "intent.v1", "result.v1", true),
+      scenario("boundary", "intent.v1", "result.v1"),
+      scenario("close", "result.v1", "result.v1", true)
+    ],
+    transitions: [{
+      transitionId: "boundary-to-close",
+      from: { scenarioId: "boundary", outcomeId: "boundary-outcome", contractId: "result.v1" },
+      to: { scenarioId: "close", inputId: "close-input", contractId: "result.v1" },
+      semanticProgress: "the complete nested circuit closes"
+    }],
+    executionAuthorities: [
+      { id: "root.v1", owningScenarioId: "root", operations: [{ kind: "invoke-scenario", scenarioId: "boundary" }] },
+      { id: "boundary.v1", owningScenarioId: "boundary", operations: [{ kind: "invoke-port", portId: "boundary-port" }] },
+      { id: "close.v1", owningScenarioId: "close", operations: [{ kind: "invoke-port", portId: "close-port" }] }
+    ],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      contractValidatorCapabilityId: "sda-fixture-contract-validator.v1",
+      interfaces: [],
+      portBindings: ["boundary-port", "close-port"].map((portId) => ({
+        portId,
+        platformCapabilityId: "sda-declarative-value-port.v1",
+        configuration: { outcome: { carrierType: "result.v1" } }
+      })),
+      projectionBindings: []
+    }
+  };
+  const compiled = new SemanticExecutionGraphCompiler().compile(sources);
+  const invocationCellId = "cell:mechanic:root.operation.1";
+  const decomposition = compiled.graph.decompositions.find((item) => item.parentCellId === invocationCellId);
+  assert.deepEqual(decomposition.entryCellIds, ["cell:scenario:boundary"]);
+  assert.deepEqual(decomposition.exitCellIds, ["cell:scenario:close"]);
+  assert.ok(compiled.graph.edges.some((edge) => edge.kind === "return" &&
+    edge.from.cellId === "cell:scenario:close" && edge.to.cellId === invocationCellId));
+  assert.ok(!compiled.graph.edges.some((edge) => edge.kind === "return" &&
+    edge.from.cellId === "cell:scenario:boundary" && edge.to.cellId === invocationCellId));
+});
+
 test("consumer embodiment compiler exposes plan v3 without a second topology builder", async () => {
   const module = await import(pathToFileURL(path.join(REPO_ROOT, "artifacts/tools/dist/consumer-projection/application/consumer-execution-embodiment-compiler.js")).href);
   const query = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "examples/generic-capability/projected/query/conformance-query.node.json"), "utf8"));
@@ -212,6 +267,46 @@ test("selection executes one declared branch and records the selected edge", asy
   assert.equal(verifyObservedTopology(source, result.cellTestimony, result.edgeTestimony).disposition, "CONFORMING");
 });
 
+test("a boolean-selection junction routes a truthy carrier independently of its domain disposition", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const predicate = cell("cell:boolean-object-predicate", {
+    kind: "junction",
+    authorityId: "junction:boolean-selection.v1",
+    slot: false,
+    variants: ["TRUE", "FALSE"]
+  });
+  const truthy = cell("cell:boolean-object-truthy", { terminal: true });
+  const falsey = cell("cell:boolean-object-falsey", { terminal: true });
+  const trueEdge = edge("edge:boolean-object:true", "selection", predicate, truthy, {
+    selectsVariant: "TRUE", groupId: "group:boolean-object"
+  });
+  const falseEdge = edge("edge:boolean-object:false", "selection", predicate, falsey, {
+    selectsVariant: "FALSE", groupId: "group:boolean-object"
+  });
+  const source = graph("boolean-object-selection", predicate, [predicate, truthy, falsey], [trueEdge, falseEdge], {
+    edgeGroups: [{
+      groupId: "group:boolean-object",
+      kind: "selection",
+      edgeIds: [trueEdge.edgeId, falseEdge.edgeId],
+      policy: "exactly-one",
+      exhaustive: true,
+      exclusive: true,
+      defaultEdgeId: falseEdge.edgeId
+    }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  const input = { disposition: "HOLD", findings: [{ code: "missing-input" }] };
+  const result = await new GraphTokenScheduler(source, overlay, {
+    providers: {
+      "provider:cell:boolean-object-truthy": (value) => ({ outcomeValue: { selected: "truthy", value } }),
+      "provider:cell:boolean-object-falsey": (value) => ({ outcomeValue: { selected: "falsey", value } })
+    }
+  }).execute(input);
+  assert.equal(result.outcome.selected, "truthy");
+  assert.deepEqual(result.edgeTestimony.map((item) => item.edgeId), [trueEdge.edgeId]);
+});
+
 test("diagram/data projections and reverse lineage come only from graph authority", async () => {
   const { graphProjectionData, renderExecutionGraphMermaid, reverseExecutionLineage } = await api();
   const parent = cell("cell:scenario", { altitude: "scenario", kind: "scenario", slot: false, terminal: true });
@@ -239,7 +334,7 @@ test("broadcast and all-required join wait for three named legs", async () => {
   const c = cell("cell:c");
   const join = cell("cell:join", { terminal: true, cardinality: "named-product" });
   const broadcastEdges = [a, b, c].map((target) => edge(`edge:broadcast:${target.cellId}`, "broadcast", root, target, { groupId: "group:broadcast" }));
-  const joinEdges = [[a, "a"], [b, "b"], [c, "c"]].map(([from, slot]) => edge(`edge:join:${slot}`, "join", from, join, { groupId: "group:join", joinSlotId: slot }));
+  const joinEdges = [[a, "a"], [b, "b"], [c, "c"]].map(([from, slot]) => edge(`edge:join:${slot}`, "join", from, join, { groupId: "group:join", joinSlotId: slot, bindingAuthorityId: `binding:join:${slot}` }));
   const source = graph("fanout-join", root, [root, a, b, c, join], [...broadcastEdges, ...joinEdges], {
     edgeGroups: [
       { groupId: "group:broadcast", kind: "broadcast", edgeIds: broadcastEdges.map((item) => item.edgeId), policy: "all" },
@@ -249,8 +344,15 @@ test("broadcast and all-required join wait for three named legs", async () => {
   const overlay = await overlayFor(source);
   assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
   const providers = Object.fromEntries(source.cells.map((item) => [`provider:${item.cellId}`, (input) => ({ outcomeValue: item.cellId === join.cellId ? input : item.cellId })]));
-  const result = await new GraphTokenScheduler(source, overlay, { providers }).execute("start");
-  assert.deepEqual(result.outcome, { a: "cell:a", b: "cell:b", c: "cell:c" });
+  const result = await new GraphTokenScheduler(source, overlay, {
+    providers,
+    projectBinding: async (bindingAuthorityId, value) => `${bindingAuthorityId}:${value}`
+  }).execute("start");
+  assert.deepEqual(result.outcome, {
+    a: "binding:join:a:cell:a",
+    b: "binding:join:b:cell:b",
+    c: "binding:join:c:cell:c"
+  });
   assert.equal(result.edgeTestimony.filter((item) => item.admissionDisposition === "buffered").length, 2);
 });
 
@@ -290,6 +392,116 @@ test("nested decomposition returns through the declared parent outcome", async (
   const result = await new GraphTokenScheduler(source, overlay, { providers: { "provider:cell:child": (input) => ({ outcomeValue: { ...input, nested: true } }) } }).execute({ value: 1 });
   assert.deepEqual(result.outcome, { value: 1, nested: true });
   assert.deepEqual(result.cellTestimony.map((item) => item.cellId), [child.cellId, parent.cellId]);
+});
+
+test("a decomposed transformation retains its entering carrier as lexical input", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const transformation = cell("cell:lexical-transformation", { altitude: "scenario", kind: "scenario", slot: false, terminal: true });
+  const precedingLeaf = cell("cell:lexical-preceding-leaf", { parentCellId: transformation.cellId });
+  const finalExpression = cell("cell:lexical-final-expression", { parentCellId: transformation.cellId });
+  const sequence = edge("edge:lexical-sequence", "sequence", precedingLeaf, finalExpression);
+  const returned = edge("edge:lexical-return", "return", finalExpression, transformation);
+  const source = graph("decomposed-transformation-lexical-input", transformation, [transformation, precedingLeaf, finalExpression], [sequence, returned], {
+    decompositions: [{
+      parentCellId: transformation.cellId,
+      entryCellIds: [precedingLeaf.cellId],
+      exitCellIds: [finalExpression.cellId],
+      returnBindingAuthorityId: "binding:lexical-return"
+    }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  const result = await new GraphTokenScheduler(source, overlay, {
+    providers: {
+      "provider:cell:lexical-preceding-leaf": () => ({ outcomeValue: false }),
+      "provider:cell:lexical-final-expression": (input, context) => ({
+        outcomeValue: { enteringCarrier: context.decompositionInput, precedingLeafOutcome: input }
+      })
+    }
+  }).execute({ scenarioId: "preserved" });
+  assert.deepEqual(result.outcome, {
+    enteringCarrier: { scenarioId: "preserved" },
+    precedingLeafOutcome: false
+  });
+});
+
+test("a recurrence inside a decomposed branch rejoins sibling carriers at the enclosing execution scope", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const root = cell("cell:scope-root");
+  const conformance = cell("cell:scope-conformance", { altitude: "scenario", kind: "scenario", slot: false });
+  const loop = cell("cell:scope-loop", { parentCellId: conformance.cellId, variants: ["CONTINUE", "STOP"] });
+  const conformanceDone = cell("cell:scope-conformance-done", { parentCellId: conformance.cellId });
+  const review = cell("cell:scope-review");
+  const joined = cell("cell:scope-joined", { terminal: true, cardinality: "named-product" });
+  const broadcastEdges = [conformance, review].map((target) => edge(
+    `edge:scope-broadcast:${target.cellId}`,
+    "broadcast",
+    root,
+    target,
+    { groupId: "group:scope-broadcast" }
+  ));
+  const recur = edge("edge:scope-recur", "recurrence", loop, loop, {
+    selectsVariant: "CONTINUE",
+    groupId: "group:scope-recur",
+    recurrenceAuthorityId: "recurrence:scope-loop"
+  });
+  const stop = edge("edge:scope-stop", "selection", loop, conformanceDone, {
+    selectsVariant: "STOP",
+    groupId: "group:scope-stop"
+  });
+  const returned = edge("edge:scope-return", "return", conformanceDone, conformance);
+  const joinEdges = [
+    edge("edge:scope-join:findings", "join", conformance, joined, {
+      groupId: "group:scope-join", joinSlotId: "findings"
+    }),
+    edge("edge:scope-join:review", "join", review, joined, {
+      groupId: "group:scope-join", joinSlotId: "review"
+    })
+  ];
+  const source = graph(
+    "decomposed-recurrence-rejoin",
+    root,
+    [root, conformance, loop, conformanceDone, review, joined],
+    [...broadcastEdges, recur, stop, returned, ...joinEdges],
+    {
+      decompositions: [{
+        parentCellId: conformance.cellId,
+        entryCellIds: [loop.cellId],
+        exitCellIds: [conformanceDone.cellId],
+        returnBindingAuthorityId: "binding:scope-return"
+      }],
+      edgeGroups: [
+        { groupId: "group:scope-broadcast", kind: "broadcast", edgeIds: broadcastEdges.map((item) => item.edgeId), policy: "all" },
+        { groupId: "group:scope-recur", kind: "recurrence", edgeIds: [recur.edgeId], policy: "bounded" },
+        { groupId: "group:scope-stop", kind: "selection", edgeIds: [stop.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true },
+        { groupId: "group:scope-join", kind: "join", edgeIds: joinEdges.map((item) => item.edgeId), policy: "all-required", joinCellId: joined.cellId, requiredSlotIds: ["findings", "review"] }
+      ],
+      recurrenceAuthorities: [{
+        recurrenceAuthorityId: "recurrence:scope-loop",
+        continuationVariant: "CONTINUE",
+        stopVariant: "STOP",
+        maximumIterations: 2,
+        cancellationPolicy: "immediate",
+        authorityDigest: D
+      }]
+    }
+  );
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  const providers = {
+    "provider:cell:scope-root": (input) => input,
+    "provider:cell:scope-loop": (input) => ({
+      outcomeValue: { ...input, pass: (input.pass ?? 0) + 1 },
+      outcomeVariant: input.pass ? "STOP" : "CONTINUE"
+    }),
+    "provider:cell:scope-conformance-done": () => ({ outcomeValue: { findings: [] } }),
+    "provider:cell:scope-review": () => ({ outcomeValue: { review: "AGREE" } }),
+    "provider:cell:scope-joined": (input) => input
+  };
+  const result = await new GraphTokenScheduler(source, overlay, { providers }).execute({ pass: 0 });
+  assert.deepEqual(result.outcome, { findings: { findings: [] }, review: { review: "AGREE" } });
+  assert.equal(result.edgeTestimony.find((item) => item.edgeId === "edge:scope-join:findings").iterationId, undefined);
+  assert.equal(result.edgeTestimony.find((item) => item.edgeId === "edge:scope-join:review").iterationId, undefined);
 });
 
 test("bounded recurrence repeats only through its admitted recurrence edge", async () => {

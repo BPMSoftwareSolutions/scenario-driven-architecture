@@ -122,7 +122,10 @@ export class GraphTokenScheduler {
                     queue.push({
                         cellId: entryCellId,
                         input: token.input,
-                        parentCellExecutionId: cellExecutionId
+                        parentCellExecutionId: cellExecutionId,
+                        ...(token.iterationId ? { iterationId: token.iterationId } : {}),
+                        returnIterationIds: [...(token.returnIterationIds ?? []), token.iterationId],
+                        decompositionInputs: [...(token.decompositionInputs ?? []), token.input]
                     });
                 continue;
             }
@@ -151,16 +154,27 @@ export class GraphTokenScheduler {
             for (const edge of selected) {
                 const target = this.#cellById.get(edge.to.cellId);
                 let edgeInput = completed.value;
+                if (edge.bindingAuthorityId) {
+                    if (!this.#options.projectBinding)
+                        throw new Error(`UNDECLARED_EDGE_BINDING_MECHANIC: '${edge.bindingAuthorityId}'.`);
+                    edgeInput = await this.#options.projectBinding(edge.bindingAuthorityId, completed.value, {
+                        edge,
+                        sourceCell: cell,
+                        targetCell: target,
+                        rootExecutionId,
+                        sourceCellExecutionId: cellExecutionId
+                    });
+                }
                 let admissionDisposition = "admitted";
                 if (edge.kind === "join") {
                     const group = this.#graph.edgeGroups.find((item) => item.groupId === edge.groupId);
-                    const bufferKey = `${edge.groupId}:${edge.to.cellId}:${token.parentCellExecutionId ?? "root"}`;
+                    const bufferKey = `${edge.groupId}:${edge.to.cellId}:${token.iterationId ?? rootExecutionId}`;
                     if (group.policy === "first-admitted" && completedFirstJoins.has(bufferKey)) {
                         admissionDisposition = "cancelled";
                     }
                     const buffer = joinBuffers.get(bufferKey) ?? new Map();
                     if (admissionDisposition !== "cancelled") {
-                        buffer.set(edge.joinSlotId, completed.value);
+                        buffer.set(edge.joinSlotId, edgeInput);
                         joinBuffers.set(bufferKey, buffer);
                         const ready = group.policy === "first-admitted" || (group.requiredSlotIds ?? []).every((slotId) => buffer.has(slotId));
                         if (!ready)
@@ -174,6 +188,11 @@ export class GraphTokenScheduler {
                     }
                 }
                 const iterationId = edge.kind === "recurrence" ? `iteration:${edge.recurrenceAuthorityId}:${recurrenceCount.get(edge.recurrenceAuthorityId)}` : token.iterationId;
+                const returnIterationIds = token.returnIterationIds ?? [];
+                const destinationIterationId = edge.kind === "return" ? returnIterationIds.at(-1) : iterationId;
+                const destinationReturnIterationIds = edge.kind === "return" ? returnIterationIds.slice(0, -1) : returnIterationIds;
+                const decompositionInputs = token.decompositionInputs ?? [];
+                const destinationDecompositionInputs = edge.kind === "return" ? decompositionInputs.slice(0, -1) : decompositionInputs;
                 edgeTestimony.push(Object.freeze({
                     testimonyType: "edge-execution-testimony.v1", graphId: this.#graph.graphId, canonicalGraphDigest: canonicalDigest,
                     edgeId: edge.edgeId, edgeAuthorityDigest: edge.authorityDigest, sourceCellExecutionId: cellExecutionId,
@@ -186,12 +205,17 @@ export class GraphTokenScheduler {
                 queue.push({
                     cellId: target.cellId, input: edgeInput, parentCellExecutionId: token.parentCellExecutionId,
                     incomingEdge: edge, ...(edge.kind === "return" ? { resumeCellExecutionId: token.parentCellExecutionId ?? `${rootExecutionId}:${target.cellId}:1` } : {}),
-                    ...(iterationId ? { iterationId } : {}), ...(edge.kind === "cancellation" ? { cancellationRouted: true } : {})
+                    ...(destinationIterationId ? { iterationId: destinationIterationId } : {}),
+                    ...(destinationReturnIterationIds.length > 0 ? { returnIterationIds: destinationReturnIterationIds } : {}),
+                    ...(destinationDecompositionInputs.length > 0 ? { decompositionInputs: destinationDecompositionInputs } : {}),
+                    ...(edge.kind === "cancellation" ? { cancellationRouted: true } : {})
                 });
             }
         }
-        if (!final)
-            throw new Error("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
+        if (!final) {
+            const pendingJoins = [...joinBuffers.entries()].map(([key, buffer]) => ({ key, receivedSlotIds: [...buffer.keys()].sort() }));
+            throw new Error(`GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: ${JSON.stringify({ pendingJoins })}`);
+        }
         return this.result(final.disposition, final.value, final.variant, cellTestimony, edgeTestimony);
     }
     admit(contractId, value, direction, cellId) {
@@ -206,6 +230,7 @@ export class GraphTokenScheduler {
             throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${cell.cellId}'.`);
         const context = Object.freeze({
             graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
+            ...(token.decompositionInputs?.length > 0 ? { decompositionInput: token.decompositionInputs.at(-1) } : {}),
             ...(binding ? { providerProfileId: binding.providerProfileId } : {}), ...(token.iterationId ? { iterationId: token.iterationId } : {}),
             ...(cell.execution.configuration ? { configuration: cell.execution.configuration } : {}),
             invokePhysicalEffect: async (primitiveProfileId, effectInput, effect) => {
@@ -216,6 +241,8 @@ export class GraphTokenScheduler {
                 return result;
             }
         });
+        if (!provider && cell.execution.kind === "junction" && cell.execution.authorityId === "junction:boolean-selection.v1")
+            return Object.freeze({ value: token.input, variant: Boolean(token.input) ? "TRUE" : "FALSE", disposition: "completed" });
         if (!provider)
             return providerOutcome(token.input, cell);
         try {

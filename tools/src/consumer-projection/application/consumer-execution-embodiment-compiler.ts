@@ -248,6 +248,13 @@ export class ConsumerExecutionEmbodimentCompiler {
   compileV3(query: JsonRecord, target: ConsumerProjectionTarget, capabilityAuthority: JsonRecord,
       providerProfiles?: readonly ProviderProfileProjection[]): ConsumerExecutionEmbodimentPlanV3 {
     const authorityGraph = record(query.authorityGraph, "AUTHORITY_GRAPH");
+    const interfaceAuthority = record(authorityGraph.interfaceAuthority, "INTERFACE_AUTHORITY");
+    const projectionBindings = records(interfaceAuthority.projectionBindings ?? [], "PROJECTION_BINDINGS");
+    const bindingAuthorities = records(authorityGraph.projectionAuthorities ?? [], "PROJECTION_AUTHORITIES").map((authority) => {
+      const authorityId = text(authority.id, "PROJECTION_AUTHORITY_ID");
+      const binding = projectionBindings.find((candidate) => candidate.projectionId === authorityId);
+      return Object.freeze({ ...authority, ...(binding ? { binding: Object.freeze({ ...binding }) } : {}) });
+    });
     const compiled = new SemanticExecutionGraphCompiler().compile({
       capability: Object.freeze({
         capabilityId: text(query.capabilityId, "CAPABILITY_ID"),
@@ -284,7 +291,7 @@ export class ConsumerExecutionEmbodimentCompiler {
       overlay,
       compiled.sourceMap,
       (authorityGraph.contractAuthorities ?? {}) as unknown as JsonObject,
-      records(authorityGraph.projectionAuthorities ?? [], "PROJECTION_AUTHORITIES") as unknown as readonly JsonObject[]
+      bindingAuthorities as unknown as readonly JsonObject[]
     );
   }
 

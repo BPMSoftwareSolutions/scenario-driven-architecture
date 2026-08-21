@@ -5,8 +5,38 @@ import { ContractAdmissionException } from "../../dist/src/execution/contract-va
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
 
-export function createSchemaAdmission(contractAuthorities) {
+const semanticValueSchema = Object.freeze({
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $id: "https://schemas.scenario-driven.dev/kernel/semantic-value.v1.schema.json",
+  oneOf: [
+    { type: "null" },
+    { type: "boolean" },
+    { type: "number" },
+    { type: "string" },
+    { type: "array" },
+    { type: "object" }
+  ]
+});
+
+function withPlatformSemanticValue(contractAuthorities) {
+  if (Object.hasOwn(contractAuthorities.contracts, "semantic-value.v1")) return contractAuthorities;
+  return {
+    ...contractAuthorities,
+    contracts: {
+      ...contractAuthorities.contracts,
+      "semantic-value.v1": {
+        schemaRef: "sda-platform:semantic-value.v1",
+        schemaId: semanticValueSchema.$id,
+        schemaDigest: crypto.createHash("sha256").update(JSON.stringify(semanticValueSchema)).digest("hex"),
+        schema: semanticValueSchema
+      }
+    }
+  };
+}
+
+function compileContractValidators(contractAuthorities) {
   if (!contractAuthorities) throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
+  contractAuthorities = withPlatformSemanticValue(contractAuthorities);
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   const registered = new Set();
   for (const entry of Object.values(contractAuthorities.contracts)) {
@@ -17,6 +47,11 @@ export function createSchemaAdmission(contractAuthorities) {
   }
   const validators = Object.fromEntries(Object.entries(contractAuthorities.contracts).map(([contractId, entry]) =>
     [contractId, ajv.getSchema(entry.schema.$id) ?? ajv.compile(entry.schema)]));
+  return { ajv, validators };
+}
+
+export function createSchemaAdmission(contractAuthorities) {
+  const { ajv, validators } = compileContractValidators(contractAuthorities);
   return {
     async admit(contract, value) {
       const validator = validators[contract.contractId];
@@ -25,6 +60,17 @@ export function createSchemaAdmission(contractAuthorities) {
         throw new ContractAdmissionException(`CONTRACT_ADMISSION_FAILED: '${contract.contractId}' ${ajv.errorsText(validator.errors)}`);
       }
       return value;
+    }
+  };
+}
+
+export function createSynchronousSchemaAdmission(contractAuthorities) {
+  const { validators } = compileContractValidators(contractAuthorities);
+  return {
+    admits(contractId, value) {
+      const validator = validators[contractId];
+      if (!validator) throw new ContractAdmissionException(`MISSING_SDA_PLATFORM_CAPABILITY: schema '${contractId}' is unavailable.`);
+      return validator(value) === true;
     }
   };
 }

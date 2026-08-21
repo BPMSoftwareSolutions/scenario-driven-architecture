@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { invokeGenericLlmConnector } from "./node-mechanic-registry-loader.mjs";
+import { resolveGenericConnectorRoot } from "./generic-llm-connector-provider.mjs";
 
 const bindingUrl = pathToFileURL(path.join(process.cwd(), "fixture", "projected", "application-binding.node.json"));
 
@@ -19,6 +20,14 @@ const carrier = Object.freeze({
   requestHash: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   modelRequest: Object.freeze({ requestId: "request-1" }),
   requestLineage: Object.freeze(["caller", "obtain-governed-model-response"])
+});
+
+test("generic LLM connector implementation resolves from provider schema authority rather than authority placement", () => {
+  const authorityUrl = pathToFileURL(path.join(process.cwd(), "temporary-workbench", "model-provider.authority.json"));
+  const connectorRoot = resolveGenericConnectorRoot(authorityUrl, {
+    $schema: "../../generic-llm-connector/authority/provider-authority.schema.v1.json"
+  });
+  assert.equal(connectorRoot, path.join(path.dirname(process.cwd()), "generic-llm-connector"));
 });
 
 test("generic LLM port returns a closed attributed evidence carrier", async () => {

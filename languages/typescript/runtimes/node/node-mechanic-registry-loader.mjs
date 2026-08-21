@@ -2,7 +2,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { bindValueAt, canonicalDigest, canonicalizeValue, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
-import { createSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
+import { createSchemaAdmission, createSynchronousSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
 import { observeExternalRepresentation } from "./external-observation-provider.mjs";
 import { nestedExecutionTestimony, invokeGovernedSerialExecution } from "./governed-serial-execution-provider.mjs";
 import { parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature } from "./canonical-capability-feature-resolution-provider.mjs";
@@ -263,4 +263,4 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
   return Object.freeze({ contractAdmissions, eventPorts, stateProjections, evidenceEvaluators });
 }
 
-export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeBatchFsShaper, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };
+export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, createSynchronousSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeBatchFsShaper, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };
