@@ -311,6 +311,16 @@ public final class ConformanceSuite {
         equal(List.of("different"), engine.transform(expression, Map.of(
             "items", List.of(Map.of("value", "different")))),
             "transformation must not return a predeclared outcome");
+        equal(true, engine.transform(Map.of(
+            "op", "includes",
+            "in", Map.of("op", "literal", "value", "if (value)"),
+            "value", Map.of("op", "literal", "value", "if (")
+        ), Map.of()), "transformation includes must support canonical string containers");
+        equal(true, engine.transform(Map.of(
+            "op", "includes",
+            "in", Map.of("op", "literal", "value", List.of("branch", "throw")),
+            "value", Map.of("op", "literal", "value", "throw")
+        ), Map.of()), "transformation includes must preserve canonical array behavior");
         try {
             engine.transform(Map.of("op", "unknown"), Map.of());
             throw new AssertionError("unknown transformation mechanics must not be guessed");

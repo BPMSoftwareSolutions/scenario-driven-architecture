@@ -37,7 +37,7 @@ public sealed class SemanticTransformationEngine
             "find" => EvaluateSequence(authority, scope, "find"),
             "some" => EvaluateSequence(authority, scope, "some"),
             "every" => EvaluateSequence(authority, scope, "every"),
-            "includes" => JsonValue.Create(AsArray(Eval("in")).Any(item => JsonNode.DeepEquals(item, Eval("value")))),
+            "includes" => JsonValue.Create(Includes(Eval("in"), Eval("value"))),
             "intersects" => JsonValue.Create(AsArray(Eval("left")).Any(left => AsArray(Eval("right")).Any(right => JsonNode.DeepEquals(left, right)))),
             "equals" => JsonValue.Create(JsonNode.DeepEquals(Eval("left"), Eval("right"))),
             "length" => JsonValue.Create(Length(Eval("value"))),
@@ -148,6 +148,12 @@ public sealed class SemanticTransformationEngine
         throw new InvalidOperationException("transformation value is not numeric");
     }
     private static string AsString(JsonNode? value) => value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : value?.ToJsonString() ?? "";
+    private static bool Includes(JsonNode? container, JsonNode? value) => container switch
+    {
+        JsonArray array => array.Any(item => JsonNode.DeepEquals(item, value)),
+        JsonValue scalar when scalar.TryGetValue<string>(out var text) => text.Contains(AsString(value), StringComparison.Ordinal),
+        _ => throw new InvalidOperationException("transformation includes value is not a string or array")
+    };
     private static int Length(JsonNode? value) => value switch
     {
         JsonArray array => array.Count,

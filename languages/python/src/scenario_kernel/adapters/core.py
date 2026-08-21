@@ -279,7 +279,11 @@ class SemanticTransformationEngine:
                     if operation == "some" and matched: return True
                     if operation == "every" and not matched: return False
             return True if operation == "every" else False if operation == "some" else None if operation == "find" else evaluated
-        if operation == "includes": return evaluate(expression.get("value")) in self._as_list(evaluate(expression.get("in")))
+        if operation == "includes":
+            container = evaluate(expression.get("in"))
+            value = evaluate(expression.get("value"))
+            if isinstance(container, str): return str(value) in container
+            return value in self._as_list(container)
         if operation == "intersects": return bool(set(self._as_list(evaluate(expression.get("left")))) & set(self._as_list(evaluate(expression.get("right")))))
         if operation == "equals": return evaluate(expression.get("left")) == evaluate(expression.get("right"))
         if operation == "length":

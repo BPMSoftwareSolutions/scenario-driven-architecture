@@ -43,3 +43,21 @@ test("Python semantic length matches the canonical string and array behavior", (
   });
   assert.equal(execution.status, 0, execution.stderr || execution.stdout);
 });
+
+test("Python semantic includes matches canonical string and array behavior", (t) => {
+  const executable = path.join(REPO_ROOT, "languages", "python", ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+  if (!fs.existsSync(executable)) return t.skip("required project Python toolchain is not available");
+  const sourceRoot = path.join(REPO_ROOT, "languages", "python", "src");
+  const program = [
+    "from scenario_kernel.adapters import SemanticTransformationEngine",
+    "engine = SemanticTransformationEngine()",
+    "assert engine.transform({'op':'includes','in':{'op':'literal','value':'if (value)'},'value':{'op':'literal','value':'if ('}}, {}) is True",
+    "assert engine.transform({'op':'includes','in':{'op':'literal','value':['branch','throw']},'value':{'op':'literal','value':'throw'}}, {}) is True"
+  ].join("; ");
+  const execution = spawnSync(executable, ["-c", program], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: { ...process.env, PYTHONPATH: [sourceRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) }
+  });
+  assert.equal(execution.status, 0, execution.stderr || execution.stdout);
+});

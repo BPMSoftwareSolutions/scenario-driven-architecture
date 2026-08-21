@@ -28,8 +28,8 @@ public final class SemanticTransformationEngine {
             case "array" -> array(require(authority, "items")).stream().map(item -> evaluate(item, scope)).toList();
             case "merge" -> evaluateMerge(array(require(authority, "values")), scope);
             case "map", "filter", "find", "some", "every" -> evaluateSequence(authority, scope, operation);
-            case "includes" -> array(evaluate(authority.get("in"), scope)).stream()
-                .anyMatch(item -> Objects.equals(item, evaluate(authority.get("value"), scope)));
+            case "includes" -> includes(
+                evaluate(authority.get("in"), scope), evaluate(authority.get("value"), scope));
             case "intersects" -> array(evaluate(authority.get("left"), scope)).stream()
                 .anyMatch(left -> array(evaluate(authority.get("right"), scope)).contains(left));
             case "equals" -> Objects.equals(evaluate(authority.get("left"), scope), evaluate(authority.get("right"), scope));
@@ -134,6 +134,11 @@ public final class SemanticTransformationEngine {
         if (value instanceof List<?> list) return list.size();
         if (value instanceof String string) return string.length();
         throw new IllegalStateException("transformation value has no length");
+    }
+
+    private boolean includes(Object container, Object value) {
+        if (container instanceof String string) return string.contains(text(value));
+        return array(container).stream().anyMatch(item -> Objects.equals(item, value));
     }
 
     private static Object require(Map<String, Object> authority, String property) {
