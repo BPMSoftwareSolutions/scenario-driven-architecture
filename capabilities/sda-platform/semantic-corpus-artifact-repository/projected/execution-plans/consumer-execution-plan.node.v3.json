@@ -17136,7 +17136,7 @@
         ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:reject-semantic-corpus-artifact-publication-conflict",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:cell:scenario:reject-semantic-corpus-artifact-publication-conflict",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:reject-semantic-corpus-artifact-publication-conflict",
@@ -17150,11 +17150,10 @@
         "authorityDigest": "sha256:ce9a87fc7d460b418c83799a461e8c3dff6eaaf4d1788c30192ad32bc995b2ba",
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/1"
-        ],
-        "bindingAuthorityId": "binding:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2"
+        ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:read-immutable-semantic-corpus-artifact",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:cell:scenario:read-immutable-semantic-corpus-artifact",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:read-immutable-semantic-corpus-artifact",
@@ -17168,11 +17167,10 @@
         "authorityDigest": "sha256:0ea4afb7f5c791415e413644077d87d410f875c3b2410e952cdda40bc76bcf04",
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/2"
-        ],
-        "bindingAuthorityId": "binding:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3"
+        ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:retain-referenced-semantic-corpus-snapshot",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:cell:scenario:retain-referenced-semantic-corpus-snapshot",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:retain-referenced-semantic-corpus-snapshot",
@@ -17186,11 +17184,10 @@
         "authorityDigest": "sha256:75d236dcbf3c7f180aa939d798a5a91ebdb05fa85c2789084010782163b26c14",
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/3"
-        ],
-        "bindingAuthorityId": "binding:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4"
+        ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:update-current-semantic-corpus-pointer",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:cell:scenario:update-current-semantic-corpus-pointer",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:update-current-semantic-corpus-pointer",
@@ -17204,11 +17201,10 @@
         "authorityDigest": "sha256:34f0816136679981f6e25b4c351f0f1b8f4cef4a29dd55b252873e6713431169",
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/4"
-        ],
-        "bindingAuthorityId": "binding:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5"
+        ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:reject-open-semantic-corpus-pointer-update",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:cell:scenario:reject-open-semantic-corpus-pointer-update",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:reject-open-semantic-corpus-pointer-update",
@@ -17222,11 +17218,10 @@
         "authorityDigest": "sha256:6b5107d517132f98fae993756510dfa7d99064fbd855750b4967fffcfae3711d",
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/5"
-        ],
-        "bindingAuthorityId": "binding:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6"
+        ]
       },
       {
-        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:reproduce-semantic-corpus-artifact-address",
+        "edgeId": "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:cell:scenario:reproduce-semantic-corpus-artifact-address",
         "kind": "return",
         "from": {
           "cellId": "cell:scenario:reproduce-semantic-corpus-artifact-address",
@@ -17241,114 +17236,6 @@
         "sourcePointers": [
           "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/6"
         ]
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:reject-semantic-corpus-artifact-publication-conflict",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:reject-semantic-corpus-artifact-publication-conflict",
-          "portId": "cell:scenario:reject-semantic-corpus-artifact-publication-conflict:input"
-        },
-        "edgeContractId": "semantic-corpus-artifact-publication-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/1"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:reject-semantic-corpus-artifact-publication-conflict"
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:read-immutable-semantic-corpus-artifact",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:read-immutable-semantic-corpus-artifact",
-          "portId": "cell:scenario:read-immutable-semantic-corpus-artifact:input"
-        },
-        "edgeContractId": "semantic-corpus-artifact-read-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/2"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:read-immutable-semantic-corpus-artifact"
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:retain-referenced-semantic-corpus-snapshot",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:retain-referenced-semantic-corpus-snapshot",
-          "portId": "cell:scenario:retain-referenced-semantic-corpus-snapshot:input"
-        },
-        "edgeContractId": "semantic-corpus-artifact-read-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/3"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:retain-referenced-semantic-corpus-snapshot"
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:update-current-semantic-corpus-pointer",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:update-current-semantic-corpus-pointer",
-          "portId": "cell:scenario:update-current-semantic-corpus-pointer:input"
-        },
-        "edgeContractId": "semantic-corpus-current-pointer-update-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/4"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:update-current-semantic-corpus-pointer"
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:reject-open-semantic-corpus-pointer-update",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:reject-open-semantic-corpus-pointer-update",
-          "portId": "cell:scenario:reject-open-semantic-corpus-pointer-update:input"
-        },
-        "edgeContractId": "semantic-corpus-current-pointer-update-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/5"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:reject-open-semantic-corpus-pointer-update"
-      },
-      {
-        "edgeId": "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:reproduce-semantic-corpus-artifact-address",
-        "kind": "sequence",
-        "from": {
-          "cellId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7",
-          "portId": "cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:outcome"
-        },
-        "to": {
-          "cellId": "cell:scenario:reproduce-semantic-corpus-artifact-address",
-          "portId": "cell:scenario:reproduce-semantic-corpus-artifact-address:input"
-        },
-        "edgeContractId": "semantic-corpus-artifact-publication-request.v1",
-        "authorityDigest": "sha256:5827b28f64bdf2cf2bf66b52aaa0faa7c986eede70d5a6517bbedfb8583b20a6",
-        "sourcePointers": [
-          "executionAuthorities/publish-immutable-semantic-corpus-artifact/operations/6"
-        ],
-        "bindingAuthorityId": "binding:edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:reproduce-semantic-corpus-artifact-address"
       },
       {
         "edgeId": "edge:return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.1:expression:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.1:0",
@@ -20386,12 +20273,12 @@
       }
     ]
   },
-  "canonicalGraphDigest": "sha256:14b283940dec43210fca9e8841ee07d2dd9d4772c9610e0896b627e6dd8d582a",
+  "canonicalGraphDigest": "sha256:3451be7b2ad842ffd0dcc07ecb309a4292ce20b8de1e083a62ef070265b4d135",
   "realizationOverlay": {
     "overlayType": "execution-graph-realization-overlay.v1",
     "overlayId": "overlay:graph:semantic-corpus-artifact-repository:node",
     "graphId": "graph:semantic-corpus-artifact-repository",
-    "canonicalGraphDigest": "sha256:14b283940dec43210fca9e8841ee07d2dd9d4772c9610e0896b627e6dd8d582a",
+    "canonicalGraphDigest": "sha256:3451be7b2ad842ffd0dcc07ecb309a4292ce20b8de1e083a62ef070265b4d135",
     "targetId": "node",
     "providerBindings": [
       {
@@ -22413,9 +22300,9 @@
     ],
     "physicalCells": [],
     "physicalEdges": [],
-    "overlayDigest": "sha256:c53cc3c4eb2713a35512e37da5c96e11ada76f879213fdab53ca41a589d8a886"
+    "overlayDigest": "sha256:6685184220772931a3abf1483d50214c76d233806e5f11fa49c691edf7bbbda5"
   },
-  "realizedGraphDigest": "sha256:571ea538c42ab51db53e16288d4223b4a73f8377eb63e538e516bcd80686c557",
+  "realizedGraphDigest": "sha256:96f997c3ab4e52ce7a51ceb5438f8c7cef2a6ebe6424f7ff66d526374e2412b4",
   "sourceMap": {
     "cell:scenario:publish-immutable-semantic-corpus-artifact": [
       "scenarios#/0"
@@ -23811,18 +23698,12 @@
       "cell:mechanic:update-current-semantic-corpus-pointer.operation.1:expression:dependency:5",
       "cell:mechanic:update-current-semantic-corpus-pointer.operation.1:expression:dependency:6",
       "cell:mechanic:update-current-semantic-corpus-pointer.operation.1:expression:dependency:result",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:reject-semantic-corpus-artifact-publication-conflict",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:read-immutable-semantic-corpus-artifact",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:retain-referenced-semantic-corpus-snapshot",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:update-current-semantic-corpus-pointer",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:reject-open-semantic-corpus-pointer-update",
-      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:reproduce-semantic-corpus-artifact-address",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:reject-semantic-corpus-artifact-publication-conflict",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:read-immutable-semantic-corpus-artifact",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:retain-referenced-semantic-corpus-snapshot",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:update-current-semantic-corpus-pointer",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:reject-open-semantic-corpus-pointer-update",
-      "edge:invoke:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:reproduce-semantic-corpus-artifact-address",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.2:cell:scenario:reject-semantic-corpus-artifact-publication-conflict",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.3:cell:scenario:read-immutable-semantic-corpus-artifact",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.4:cell:scenario:retain-referenced-semantic-corpus-snapshot",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.5:cell:scenario:update-current-semantic-corpus-pointer",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.6:cell:scenario:reject-open-semantic-corpus-pointer-update",
+      "edge:invoke-return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.7:cell:scenario:reproduce-semantic-corpus-artifact-address",
       "edge:return:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.1:expression:cell:mechanic:publish-immutable-semantic-corpus-artifact.operation.1:0",
       "edge:return:cell:mechanic:read-immutable-semantic-corpus-artifact.operation.1:expression:cell:mechanic:read-immutable-semantic-corpus-artifact.operation.1:0",
       "edge:return:cell:mechanic:reject-open-semantic-corpus-pointer-update.operation.1:expression:cell:mechanic:reject-open-semantic-corpus-pointer-update.operation.1:0",

@@ -100,6 +100,7 @@ public sealed class SemanticExecutionGraphScheduler
             recurrenceLimits[authorityId] = limit;
         }
         var joins = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        var completedFirstJoins = new HashSet<string>(StringComparer.Ordinal);
         var cellTestimony = new JsonArray();
         var edgeTestimony = new JsonArray();
         var logicalOrder = 0;
@@ -149,17 +150,26 @@ public sealed class SemanticExecutionGraphScheduler
                 {
                     var target = Text(edge["to"]!.AsObject(), "cellId");
                     var key = $"{Text(edge, "groupId")}:{target}:{token.ParentExecutionId ?? "root"}";
-                    if (!joins.TryGetValue(key, out var buffer)) joins[key] = buffer = new JsonObject();
-                    buffer[Text(edge, "joinSlotId")] = edgeInput;
                     var group = groups[Text(edge, "groupId")];
-                    var ready = Text(group, "policy") == "first-admitted" ||
-                        (group["requiredSlotIds"]?.AsArray().All(item => buffer.ContainsKey(item!.GetValue<string>())) ?? true);
-                    if (ready)
+                    var firstAdmitted = Text(group, "policy") == "first-admitted";
+                    if (firstAdmitted && completedFirstJoins.Contains(key))
                     {
-                        edgeInput = buffer.DeepClone();
-                        joins.Remove(key);
+                        admission = "cancelled";
                     }
-                    else admission = "buffered";
+                    else
+                    {
+                        if (!joins.TryGetValue(key, out var buffer)) joins[key] = buffer = new JsonObject();
+                        buffer[Text(edge, "joinSlotId")] = edgeInput;
+                        var ready = firstAdmitted ||
+                            (group["requiredSlotIds"]?.AsArray().All(item => buffer.ContainsKey(item!.GetValue<string>())) ?? true);
+                        if (ready)
+                        {
+                            edgeInput = buffer.DeepClone();
+                            joins.Remove(key);
+                            if (firstAdmitted) completedFirstJoins.Add(key);
+                        }
+                        else admission = "buffered";
+                    }
                 }
                 edgeTestimony.Add(new JsonObject
                 {
@@ -168,7 +178,7 @@ public sealed class SemanticExecutionGraphScheduler
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
                 });
-                if (admission == "buffered") continue;
+                if (admission != "admitted") continue;
                 var destination = Text(edge["to"]!.AsObject(), "cellId");
                 var returnExecutionId = Text(edge, "kind") == "return"
                     ? token.ParentExecutionId ?? $"{rootExecutionId}:{destination}:1" : null;

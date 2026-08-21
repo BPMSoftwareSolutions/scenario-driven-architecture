@@ -18,7 +18,6 @@ import {
   valueAt
 } from "./node-mechanic-registry-loader.mjs";
 import { GraphTokenScheduler, verifyObservedTopology } from "./admitted-graph-platform.mjs";
-import { deterministicSemanticValueProvider } from "./node-graph-mechanic-providers.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -382,7 +381,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
         return { outcomeValue: input, outcomeVariant: "VALUE" };
       }
     }
-    return deterministicSemanticValueProvider(input, context);
+    throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${context.cellId}'.`);
   };
   return Object.freeze({
     providers: Object.freeze(Object.fromEntries(

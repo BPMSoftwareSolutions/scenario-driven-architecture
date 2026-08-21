@@ -3,8 +3,8 @@
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-semantic-vector-index.v1",
   "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-  "providerAuthorityDigest": "sha256:09257724542df6afeedc0c2cf75ab1fab83bec8eabea22aa987918ebd3039293",
-  "providerAuthoritySourceDigest": "sha256:8378953d5266e6b08a9af5cf8494e5e2eb4461b8b0cdd36408a0c23b12baa13c",
+  "providerAuthorityDigest": "sha256:0d07140194ed8dcfbf327d48b9885c510846a06a211943377d0d52a87f0712b3",
+  "providerAuthoritySourceDigest": "sha256:a1c4bd4eccaa194ee2af45fff5ba4b095a0f5be4452469208748c0baf28c5424",
   "providerSourceSet": [
     {
       "sourceRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
@@ -12,7 +12,7 @@
     },
     {
       "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-      "sourceDigest": "sha256:627c6de3adcf0c45a984dde303c371e568367bdc18b5078b1f5d1dc3a0820c84"
+      "sourceDigest": "sha256:e548f811a9311a4daf04b007886d28f1943eeac9f6682580aa63cbe51a932612"
     }
   ],
   "contracts": [
@@ -29,7 +29,7 @@
     {
       "contractId": "deterministic-semantic-vector-indexer.authority.v1",
       "sourceRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/contracts/deterministic-semantic-vector-indexer.authority.schema.json",
-      "sourceDigest": "sha256:6c263a2660de33131c13c4fb757fbee7541e3860f4d5b1130f33d12195345dd0"
+      "sourceDigest": "sha256:aa5797a38a9061300f25fbbb50cc0ea8a4400efebb818eac93f6dfc171ccbdcb"
     },
     {
       "contractId": "semantic-vector-index-provider-conformance.v1",
@@ -38,7 +38,7 @@
     }
   ],
   "conformanceSuiteRef": "tools/tests/conformance/semantic-vector-index.test.js",
-  "conformanceSuiteDigest": "sha256:5bfdb60181752c682d99518e158549d50c3a7a60d34d0c6499bdcb48c972354e",
+  "conformanceSuiteDigest": "sha256:34b5e3373458680fe2e129c106920a1d05ea854e6f43926e7ec3380b684bf427",
   "partitions": [
     {
       "partitionId": "AUTHORITY_DIGEST_RECOMPUTES",
@@ -131,5 +131,5 @@
   "findings": [],
   "disposition": "SDA_SEMANTIC_VECTOR_INDEX_PROVIDER_CONFORMANT",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest",
-  "receiptDigest": "sha256:328d85d59e152bb62c297263db01e7b0dbfebc03c44039ed9dbbeaa318121ebb"
+  "receiptDigest": "sha256:f5e03a90582f6e41d7e36d9054fb47d259621635d61d19b538ec6b735c0a382d"
 }

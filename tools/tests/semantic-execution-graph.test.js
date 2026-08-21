@@ -111,6 +111,35 @@ test("workstream A contracts are closed and admit the universal cell protocol", 
   assert.deepEqual(languageConformance.targets.filter((item) => item.status === "HELD").map((item) => item.targetId), ["cpp"]);
 });
 
+test("workstream D resolves graph mechanics through admitted resolver boundaries", async () => {
+  const authorityRoot = path.join(REPO_ROOT, "kernel/semantic-authority/consumer");
+  const runtimeRoot = path.join(REPO_ROOT, "languages/typescript/runtimes/node");
+  const pure = JSON.parse(fs.readFileSync(path.join(authorityRoot, "semantic-value-mechanics.authority.v1.json"), "utf8"));
+  const effects = JSON.parse(fs.readFileSync(path.join(authorityRoot, "platform-effect-mechanics.authority.v1.json"), "utf8"));
+  const registry = JSON.parse(fs.readFileSync(path.join(authorityRoot, "node-mechanic-registry.authority.v1.json"), "utf8"));
+
+  assert.ok(pure.mechanics.every((mechanic) =>
+    mechanic.authoringForm?.expressedAs === "semantic-transformation-expression.v1" &&
+    mechanic.authoringForm.operation === mechanic.mechanicId));
+  assert.ok(effects.mechanics.every((mechanic) => mechanic.nativeFloor === true));
+  assert.equal(fs.existsSync(path.join(runtimeRoot, "node-native-mechanic-providers.mjs")), false);
+  assert.equal(fs.existsSync(path.join(runtimeRoot, "node-graph-mechanic-providers.mjs")), false);
+  assert.equal(fs.existsSync(path.join(runtimeRoot, "node-graph-physical-providers.mjs")), false);
+
+  const pureProfile = registry.graphProviderProfiles.find((profile) => profile.effectClassification === "pure");
+  const effectProfile = registry.graphProviderProfiles.find((profile) => profile.effectClassification === "effect");
+  assert.equal(pureProfile.mechanicAuthorityDigest, pure.authorityDigest);
+  assert.equal(effectProfile.mechanicAuthorityDigest, effects.authorityDigest);
+  assert.equal(pureProfile.providerModule, "semantic-transformation-evaluator.mjs");
+  assert.equal(effectProfile.providerModule, "semantic-execution-graph/scheduler.js");
+  for (const profile of registry.graphProviderProfiles) {
+    const modulePath = path.join(runtimeRoot, profile.providerModule);
+    assert.equal(fs.existsSync(modulePath), true, modulePath);
+    const loaded = await import(pathToFileURL(modulePath).href);
+    assert.equal(typeof loaded[profile.providerExport], "function");
+  }
+});
+
 test("execution-vector projection contracts no longer admit open object shells", () => {
   const contractsRoot = path.join(REPO_ROOT, "capabilities/sda-tooling/execution-vector-projection/contracts");
   const admission = new AjvSchemaAdmission(contractsRoot);

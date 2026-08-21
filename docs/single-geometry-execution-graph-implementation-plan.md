@@ -1,16 +1,18 @@
 # Single-Geometry Execution Graph Implementation Plan
 
-- **Status:** Single-geometry foundation and Workstream H closed; projected compiler successor is self-hosting and ADR-0014 is closed
+- **Status:** Workstreams A through H closed; projected compiler successor is self-hosting and ADR-0014 is closed
 - **Date:** 2026-08-17
 - **Scope:** `scenario-driven-architecture` and the adjacent `agentic-harness` repository
 - **Decision requested:** Ratify one canonical execution topology in which every semantically meaningful transition is an addressable `Input -> Execution -> Outcome` cell, from authored scenario through mechanic and provider realization.
 
-## Implementation status (2026-08-17)
+## Implementation status (2026-08-21)
 
 The graph, projected-pilot, compiler-self-hosting, and aggregate gates are verified. The
 harness conveyor pretest passes 6/6 and the main suite passes 250/250. The complete SDA
-`test:all` gate passes, including 19/19 single-geometry graph cases and all runnable native
-projection targets. Workstream H and ADR-0014 are closed.
+`test:all` gate passes, including 24/24 single-geometry graph cases and all runnable native
+projection targets. The current capsule-first harness also verifies all 178 capabilities
+with exact dependency bindings and passes its 23/23 projected bootstrap suite. Workstream H
+and ADR-0014 are closed.
 
 The projected tooling capability at
 `capabilities/sda-tooling/projected-tools/compile-semantic-execution-graph` now owns compiler
@@ -26,11 +28,11 @@ produced from admitted authority through this projected successor — never hand
 | **A — Contract and kernel law** | Complete | Eight graph schemas, `cell-execution-protocol.v1`, and the v2 contracts (`scenario-transition`, `consumer-execution-authorities`, `provider-profile`, `responsibility-provider-binding`, `orchestration-event`, `scenario-execution-observation`) are closed and admitted. `npm run test:execution-graph-schema`. |
 | **B — Canonical graph compiler** | Complete; bootstrap retired | The projected `compile-semantic-execution-graph` tooling capability and admitted Node resolver package replace the bootstrap. Corpus self-hosting equivalence is 20/20 with zero mismatches, `tools/src/execution-graph/` is empty, ADR-0014 is `CLOSED`, and plan v3 is the sole plan for graph-native capabilities. |
 | **C — Node reference scheduler** | Complete | Token scheduler, cell protocol, selection/broadcast/join/recurrence/return/failure/cancellation handlers, provider firewall, cell and edge testimony. `npm run test:execution-graph-node`. |
-| **D — Mechanic and provider decomposition** | Partial | Catalogs expanded; `node-native-mechanic-providers.mjs` deleted. Collection operators no longer have a provider case — they must compile to recurrence fragments, and reaching the provider now raises `UNDECLARED_EXECUTION_MECHANIC`. The inventory now classifies generic graph dispatch/evaluation as resolver behavior and domain-specific provider behavior as projected capability behavior. **Outstanding:** project the two interim `node-graph-*` profile modules and split provider profiles per module after legacy-provider equivalence closes. |
-| **E — Topology verification and cross-apply** | Complete for v1 graph law | Nineteen graph-suite cases cover selection, broadcast, both join policies, nested return, input-bounded recurrence, plural continuation variants, route-cancelled recurrence, failure, cancellation, physical effects, undeclared variants/cycles, overlay mutation, and cross-target observability. |
+| **D — Mechanic and provider decomposition** | Complete | Both mechanic families are closed, digest-admitted catalogs. Every semantic-value mechanic declares its transformation authoring form; every platform-effect mechanic is an explicit terminal native floor. The former `node-native-mechanic-providers.mjs` monolith and both interim `node-graph-*` modules are deleted. Graph profiles resolve through the admitted transformation resolver and graph scheduler boundaries, pin their authority digests, reject undeclared mechanics, and require graph-issued effect context/testimony. |
+| **E — Topology verification and cross-apply** | Complete for v1 graph law | Twenty-four graph-suite cases cover selection, broadcast, both join policies, nested return, input-bounded recurrence, plural continuation variants, route-cancelled recurrence, failure, cancellation, physical effects, undeclared variants/cycles, overlay mutation, resolver-boundary retirement, and cross-target observability. |
 | **F — C# and Python projection** | Complete for graph-native applications | Both generated hosts load `projected-consumer-application-binding.v3`, execute the immutable v3 plan with their native graph scheduler, consume graph fixtures, and pass all three pilots. Their older scenario/transition loops remain only as explicit v1/v2 compatibility paths. |
 | **G — Java and Go closure** | Complete | Java and Go schedulers pass against the shared fixture. C++ is explicitly `HELD` with a stated reason, and a gate test now fails if any admitted target's scheduler or test is missing, or if a held target omits its reason. |
-| **H — Harness migration** | Closed | All three pilots are graph-native and projected for Node, C#, and Python. Focused fixtures pass on every target, and the harness aggregate passes 250/250 after a 6/6 conveyor pretest. Pilot 1: 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2: 2,035 cells, 2,242 edges, 432 selection. Pilot 3: 85 cells, 91 edges, 27 selection, 3 recurrence, 2 cancellation edges, 1 input-bounded recurrence authority. |
+| **H — Harness migration** | Closed | All three pilots are graph-native and projected for Node, C#, and Python. Focused fixtures pass on every target, and the migration aggregate passed 250/250 after a 6/6 conveyor pretest. The successor capsule-first estate verifies 178/178 capabilities with exact dependency bindings and its projected bootstrap suite passes 23/23. Pilot 1: 223 cells, 246 edges, 40 selection, 4 recurrence. Pilot 2: 2,035 cells, 2,242 edges, 432 selection. Pilot 3: 85 cells, 91 edges, 27 selection, 3 recurrence, 2 cancellation edges, 1 input-bounded recurrence authority. |
 
 ### How pilot 3 closed
 
@@ -93,6 +95,12 @@ hand-wrote all three pilot graphs in JavaScript and stamped each cell with
 then wrote — circular provenance for topology that no authority declared. Pilot graphs now
 come from the compiler. The cross-target fixture remains as an authored conformance vector,
 which is an allowed artifact kind, and its digests are asserted by the Node suite.
+
+The two interim Node graph-provider modules are also retired. Semantic-value cells now
+resolve through the admitted transformation resolver from catalog-declared authoring forms,
+and physical effects remain inside the graph scheduler's profile-bound execution context.
+There is no fallback provider switch: a graph cell without admitted expression, port, fixture,
+or decomposition authority fails with `UNDECLARED_EXECUTION_MECHANIC`.
 
 ## Executive decision
 

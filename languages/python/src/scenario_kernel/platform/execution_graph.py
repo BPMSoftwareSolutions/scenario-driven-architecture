@@ -87,6 +87,7 @@ class SemanticExecutionGraphScheduler:
                 limit = min(limit, declared)
             recurrence_limits[authority_id] = limit
         joins: dict[str, dict[str, JsonValue]] = {}
+        completed_first_joins: set[str] = set()
         cell_testimony: list[dict[str, Any]] = []
         edge_testimony: list[dict[str, Any]] = []
         logical_order = 0
@@ -131,15 +132,20 @@ class SemanticExecutionGraphScheduler:
                 admission = "admitted"
                 if edge["kind"] == "join":
                     key = f"{edge['groupId']}:{edge['to']['cellId']}:{token.get('parent') or 'root'}"
-                    buffer = joins.setdefault(key, {})
-                    buffer[str(edge["joinSlotId"])] = outcome
                     group = self._groups[str(edge["groupId"])]
-                    ready = group.get("policy") == "first-admitted" or all(str(slot) in buffer for slot in group.get("requiredSlotIds", []))
-                    if not ready:
-                        admission = "buffered"
+                    if group.get("policy") == "first-admitted" and key in completed_first_joins:
+                        admission = "cancelled"
                     else:
-                        edge_input = dict(sorted(buffer.items()))
-                        del joins[key]
+                        buffer = joins.setdefault(key, {})
+                        buffer[str(edge["joinSlotId"])] = outcome
+                        ready = group.get("policy") == "first-admitted" or all(str(slot) in buffer for slot in group.get("requiredSlotIds", []))
+                        if not ready:
+                            admission = "buffered"
+                        else:
+                            edge_input = dict(sorted(buffer.items()))
+                            del joins[key]
+                            if group.get("policy") == "first-admitted":
+                                completed_first_joins.add(key)
                 edge_testimony.append({
                     "edgeId": edge["edgeId"],
                     **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
@@ -147,7 +153,7 @@ class SemanticExecutionGraphScheduler:
                     "logicalOrder": logical_order,
                 })
                 logical_order += 1
-                if admission == "buffered":
+                if admission != "admitted":
                     continue
                 next_token: dict[str, Any] = {"cellId": edge["to"]["cellId"], "input": edge_input, "parent": token.get("parent")}
                 if edge["kind"] == "return":

@@ -2,10 +2,10 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-cpp",
   "language": "cpp",
-  "generatedAt": "2026-08-18T15:57:21.420Z",
-  "proofInputDigest": "sha256:9e8ad53040d14292c1baa34cd1202ce06206e8c5bc079ca533fe8feb4127bf17",
+  "generatedAt": "2026-08-21T22:22:52.540Z",
+  "proofInputDigest": "sha256:31b4053aaa98b5e697d4cf95f26d3e0194de5a9e1695227837092d18fe19d440",
   "evaluationDisposition": "COMPLETE",
-  "admissionDisposition": "BLOCKED",
+  "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
     "origin": "PROJECTED",
     "projectedCount": 8,
@@ -27,7 +27,7 @@
       "label": "Kernel Specification",
       "scenarioId": "admit-kernel-specification",
       "obligationId": "every-specification-requirement-is-admitted-or-identified",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "disposition": "PASS"
     },
     {
@@ -36,7 +36,7 @@
       "label": "Schema Family",
       "scenarioId": "admit-schema-family",
       "obligationId": "every-canonical-schema-and-reference-resolves-under-the-declared-dialect",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\schemas",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/schemas",
       "disposition": "PASS"
     },
     {
@@ -45,7 +45,7 @@
       "label": "Execution Vector",
       "scenarioId": "admit-execution-vector",
       "obligationId": "every-declared-step-and-ordering-constraint-is-admitted",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "disposition": "PASS"
     },
     {
@@ -54,7 +54,7 @@
       "label": "Binding Manifest",
       "scenarioId": "admit-language-declaration",
       "obligationId": "every-required-declaration-element-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -63,7 +63,7 @@
       "label": "Conformance Claim",
       "scenarioId": "admit-language-declaration",
       "obligationId": "every-required-declaration-element-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -72,7 +72,7 @@
       "label": "Shape Conformance",
       "scenarioId": "determine-shape-conformance",
       "obligationId": "every-canonical-object-has-an-explicit-shape-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -81,7 +81,7 @@
       "label": "Execution Conformance",
       "scenarioId": "determine-execution-conformance",
       "obligationId": "every-canonical-execution-step-has-an-explicit-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -90,7 +90,7 @@
       "label": "Authority Conformance",
       "scenarioId": "determine-authority-conformance",
       "obligationId": "every-authority-requirement-has-a-disposition",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "disposition": "PASS"
     },
     {
@@ -99,8 +99,8 @@
       "label": "Behavioral Conformance",
       "scenarioId": "determine-behavioral-conformance",
       "obligationId": "every-required-fixture-has-attributable-behavior-evidence-or-an-observation-gap",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\artifacts\\conformance\\behavioral-observations.json",
-      "disposition": "NOT_READY"
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/artifacts/conformance/behavioral-observations.json",
+      "disposition": "PASS"
     },
     {
       "id": "execution-closure",
@@ -108,22 +108,19 @@
       "label": "Execution Closure",
       "scenarioId": "determine-execution-closure",
       "obligationId": "every-observed-execution-is-gap-free-or-has-a-precise-closure-finding",
-      "evidenceRef": "C:\\lab\\repos\\scenario-driven-architecture\\artifacts\\conformance\\execution-closure-observations.json",
-      "disposition": "NOT_READY"
+      "evidenceRef": "/Users/wrenethajones/repos/scenario-driven-architecture/artifacts/conformance/execution-closure-observations.json",
+      "disposition": "PASS"
     }
   ],
   "blockingObligations": [],
-  "notReadyObligations": [
-    "behavioral-conformance",
-    "execution-closure"
-  ],
+  "notReadyObligations": [],
   "details": {
     "workspacePlacement": {
       "violations": [],
       "conforming": true
     },
     "kernelSpecification": {
-      "specificationPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\specification\\scenario-kernel.specification.json",
+      "specificationPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/specification/scenario-kernel.specification.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -232,7 +229,7 @@
       "valid": true
     },
     "executionVector": {
-      "executionVectorPath": "C:\\lab\\repos\\scenario-driven-architecture\\kernel\\contracts\\execution\\scenario-kernel-execution-vector.json",
+      "executionVectorPath": "/Users/wrenethajones/repos/scenario-driven-architecture/kernel/contracts/execution/scenario-kernel-execution-vector.json",
       "found": true,
       "valid": true,
       "errors": []
@@ -240,13 +237,13 @@
     "languageDeclaration": {
       "bindingValid": true,
       "bindingErrors": [],
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "conformanceClaimValid": true,
       "conformanceClaimErrors": []
     },
     "shape": {
       "language": "cpp",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "errors": [],
@@ -288,7 +285,7 @@
     },
     "execution": {
       "language": "cpp",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "steps": [
@@ -317,7 +314,7 @@
     },
     "authority": {
       "language": "cpp",
-      "manifestPath": "C:\\lab\\repos\\scenario-driven-architecture\\languages\\cpp\\conformance\\scenario-kernel-cpp.conformance.json",
+      "manifestPath": "/Users/wrenethajones/repos/scenario-driven-architecture/languages/cpp/conformance/scenario-kernel-cpp.conformance.json",
       "manifestFound": true,
       "manifestValid": true,
       "assertionCount": 8,
@@ -370,16 +367,20 @@
     },
     "behavioral": {
       "language": "cpp",
-      "toolchainAvailable": false,
-      "ran": false,
-      "conforming": false,
-      "reason": "registered native runtime target is not compatible with the current host"
+      "toolchainAvailable": true,
+      "ran": true,
+      "exitCode": 0,
+      "conforming": true,
+      "summary": "CPP NATIVE RUNTIME: compiler Apple Clang, target macOS-arm64, binary Mach-O, foreign-runtime NONE, semantic-delegation NONE | CPP EXECUTION CONFORMANCE: tests 5, pass 5, fail 0",
+      "testsTotal": 5,
+      "testsPassed": 5,
+      "testsFailed": 0,
+      "testsSkipped": 0
     },
     "executionClosure": {
       "language": "cpp",
-      "ran": false,
-      "conforming": false,
-      "reason": "registered native runtime target is not compatible with the current host"
+      "ran": true,
+      "conforming": true
     }
   }
 }

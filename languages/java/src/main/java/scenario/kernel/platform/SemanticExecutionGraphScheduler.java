@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Target-native plan-v3 token scheduler. Capability authority is not interpreted here. */
 public final class SemanticExecutionGraphScheduler {
@@ -88,6 +90,7 @@ public final class SemanticExecutionGraphScheduler {
         Map<String, Integer> occurrences = new HashMap<>();
         Map<String, Integer> recurrenceCounts = new HashMap<>();
         Map<String, Map<String, Object>> joins = new HashMap<>();
+        Set<String> completedFirstJoins = new HashSet<>();
         List<Map<String, Object>> cellTestimony = new ArrayList<>();
         List<Map<String, Object>> edgeTestimony = new ArrayList<>();
         int logicalOrder = 0;
@@ -134,19 +137,25 @@ public final class SemanticExecutionGraphScheduler {
                 String admission = "admitted";
                 if ("join".equals(edge.get("kind"))) {
                     String key = edge.get("groupId") + ":" + object(edge.get("to")).get("cellId") + ":" + token.parentExecutionId();
-                    Map<String, Object> buffer = joins.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
-                    buffer.put(text(edge.get("joinSlotId")), edgeInput);
                     Map<String, Object> group = groups.get(text(edge.get("groupId")));
-                    boolean ready = "first-admitted".equals(group.get("policy")) || strings(group.get("requiredSlotIds")).stream().allMatch(buffer::containsKey);
-                    if (ready) {
-                        edgeInput = new LinkedHashMap<>(buffer);
-                        joins.remove(key);
-                    } else admission = "buffered";
+                    boolean firstAdmitted = "first-admitted".equals(group.get("policy"));
+                    if (firstAdmitted && completedFirstJoins.contains(key)) {
+                        admission = "cancelled";
+                    } else {
+                        Map<String, Object> buffer = joins.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
+                        buffer.put(text(edge.get("joinSlotId")), edgeInput);
+                        boolean ready = firstAdmitted || strings(group.get("requiredSlotIds")).stream().allMatch(buffer::containsKey);
+                        if (ready) {
+                            edgeInput = new LinkedHashMap<>(buffer);
+                            joins.remove(key);
+                            if (firstAdmitted) completedFirstJoins.add(key);
+                        } else admission = "buffered";
+                    }
                 }
                 edgeTestimony.add(new LinkedHashMap<>(Map.of(
                     "edgeId", edge.get("edgeId"), "admissionDisposition", admission, "logicalOrder", logicalOrder++
                 )));
-                if ("buffered".equals(admission)) continue;
+                if (!"admitted".equals(admission)) continue;
                 String target = text(object(edge.get("to")).get("cellId"));
                 String resume = "return".equals(edge.get("kind"))
                     ? (token.parentExecutionId() == null ? rootExecutionId + ":" + target + ":1" : token.parentExecutionId()) : null;

@@ -1,13 +1,13 @@
 {
   "conformanceType": "cross-language-conformance-result.v1",
-  "generatedAt": "2026-08-18T15:57:23.234Z",
+  "generatedAt": "2026-08-21T22:22:53.751Z",
   "proofInputDigests": {
-    "cpp": "sha256:9e8ad53040d14292c1baa34cd1202ce06206e8c5bc079ca533fe8feb4127bf17",
-    "csharp": "sha256:3e754a60037b4f0a95540ae0a0819778f73c699afd90b97a87ffc4f9252dbcba",
-    "go": "sha256:69af68b255d32c6eb9778d647c8c488776b111e68fea40575db44958065773ea",
-    "java": "sha256:e1b05b4f72948ca6cd239d500b6258209fee99c0f88e3451e8ba2697d01add4c",
-    "node": "sha256:4608b060b0cd4aff83eadc87d9dced3ff9d8f4b37a582f93a360193997df5b4f",
-    "python": "sha256:89e366d4f6530d591516f222380b4b91db8a743a5fb4568fe4b80ce3d9f41185"
+    "cpp": "sha256:31b4053aaa98b5e697d4cf95f26d3e0194de5a9e1695227837092d18fe19d440",
+    "csharp": "sha256:44d162f2c58a65f611a8c8a097b50a4aa42bbb8916ec16fb06c47d3f2e31477e",
+    "go": "sha256:9d8393920518616ac3d17969da4511f4492c92d1851be9bd9b8acccb89e4b9f8",
+    "java": "sha256:8e2e282ec4357765257e282d8c97e7b57cec81707270932aef5db4edb80699e4",
+    "node": "sha256:0df0e73734ff375f253b806257d77eaa822bf9717e9d82a1945d50a70950d785",
+    "python": "sha256:8e50bdc845cd691b7e9eb2bf2d81d19007f87d69b3b081506df7c170a3fa218e"
   },
   "languages": [
     "cpp",
@@ -22,7 +22,7 @@
       "fixtureId": "scenario-execution.execution-failure.v1",
       "label": "execution-failure",
       "perLanguage": {
-        "cpp": "NOT_READY",
+        "cpp": "PASS",
         "csharp": "PASS",
         "go": "PASS",
         "java": "PASS",
@@ -34,7 +34,7 @@
       "fixtureId": "scenario-execution.happy-path.v1",
       "label": "happy-path",
       "perLanguage": {
-        "cpp": "NOT_READY",
+        "cpp": "PASS",
         "csharp": "PASS",
         "go": "PASS",
         "java": "PASS",
@@ -46,7 +46,7 @@
       "fixtureId": "scenario-execution.input-admission-failure.v1",
       "label": "input-admission-failure",
       "perLanguage": {
-        "cpp": "NOT_READY",
+        "cpp": "PASS",
         "csharp": "PASS",
         "go": "PASS",
         "java": "PASS",
@@ -58,7 +58,7 @@
       "fixtureId": "scenario-execution.outcome-admission-failure.v1",
       "label": "outcome-admission-failure",
       "perLanguage": {
-        "cpp": "NOT_READY",
+        "cpp": "PASS",
         "csharp": "PASS",
         "go": "PASS",
         "java": "PASS",
@@ -70,7 +70,7 @@
       "fixtureId": "scenario-execution.terminal-outcome.v1",
       "label": "terminal-outcome",
       "perLanguage": {
-        "cpp": "NOT_READY",
+        "cpp": "PASS",
         "csharp": "PASS",
         "go": "PASS",
         "java": "PASS",
@@ -79,6 +79,6 @@
       }
     }
   ],
-  "equivalentCount": 0,
+  "equivalentCount": 5,
   "totalFixtures": 5
 }

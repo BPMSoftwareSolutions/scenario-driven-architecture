@@ -29,11 +29,36 @@
           "effectClassification": { "type": "string", "enum": ["pure", "observation", "effect"] },
           "sourceProfiles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
           "conformanceRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
-          "nativeFloor": { "type": "boolean" }
+          "nativeFloor": { "type": "boolean" },
+          "authoringForm": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["expressedAs", "operation", "required", "optional", "arguments"],
+            "properties": {
+              "expressedAs": { "const": "semantic-transformation-expression.v1" },
+              "operation": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+              "required": { "$ref": "#/$defs/authoringArgumentNames" },
+              "optional": { "$ref": "#/$defs/authoringArgumentNames" },
+              "arguments": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": { "enum": ["addressLayout", "artifactBytes", "as", "bindings", "bytes", "else", "fields", "from", "in", "items", "left", "lineageReferences", "path", "right", "schemaDigest", "schemaReference", "separator", "subjectDigest", "template", "then", "value", "values", "when", "where"] },
+                "additionalProperties": { "enum": ["admitted-value", "binding-identity", "expression-list", "expression-map", "literal-text", "semantic-expression"] }
+              },
+              "authoringNote": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       }
     },
     "digestAlgorithm": { "type": "string", "minLength": 1 },
     "authorityDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" }
+  },
+  "$defs": {
+    "authoringArgumentNames": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    }
   }
 }

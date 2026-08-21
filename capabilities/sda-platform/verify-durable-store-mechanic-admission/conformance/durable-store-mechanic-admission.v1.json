@@ -7,8 +7,8 @@
     {
       "mechanicFamilyId": "semantic-value-mechanics.v1",
       "sourceRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "sourceDigest": "sha256:f0e7a3cc616f83c7440fe6ed3ed58549f6aaf5062fedd6148b63e212cc173cc6",
-      "authorityDigest": "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
+      "sourceDigest": "sha256:6f4830c47813929ef287fbab7a4fef8e4ccd77a5f4adea9874acb92e2d7c78fa",
+      "authorityDigest": "sha256:3c0cb81875ec3569b785d665db91a84b245cbca194da94a301ac11fc1acf39ee",
       "admittedMechanics": [
         "canonical-json-byte-validation",
         "retained-lineage-authorization",
@@ -28,9 +28,9 @@
   ],
   "registryBinding": {
     "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-    "registryDigest": "sha256:b376ed87f0f43ed5ea85668893910af3f107ad06e0c93f14f7495e1ae02442ee",
+    "registryDigest": "sha256:1baee58fa07ab0147fe498bb43a4728b40266550e7806ca2a0185e60bc385dc1",
     "pinnedMechanicAuthorityDigests": [
-      "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
+      "sha256:3c0cb81875ec3569b785d665db91a84b245cbca194da94a301ac11fc1acf39ee",
       "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac"
     ]
   },
@@ -44,7 +44,7 @@
       "partitionId": "MECHANIC_AUTHORITIES_DECLARED",
       "proves": "Both mechanic family authorities are ADMITTED, recompute their own canonical digests, satisfy the mechanic authority schema, and declare the four durable store mechanics with contracts and conformance references.",
       "evidenceDigests": [
-        "sha256:92127dbd2bfa026878cfe684b51c38e2c451dde98bbea192fb02438bbafcc6f5",
+        "sha256:6f4830c47813929ef287fbab7a4fef8e4ccd77a5f4adea9874acb92e2d7c78fa",
         "sha256:526b4ee403120209fa446b1607f49b52bd2035f229917a2009447ca45b63a997"
       ],
       "disposition": "SATISFIED"
@@ -96,7 +96,7 @@
       "partitionId": "REGISTRY_DIGESTS_PINNED",
       "proves": "The node mechanic registry pins the current mechanic authority digests for both the pure and effect families.",
       "evidenceDigests": [
-        "sha256:d5066767a974041a38021f12e9bb06a4037e3788ce6a7f620bec74cb3fa6be8e"
+        "sha256:1baee58fa07ab0147fe498bb43a4728b40266550e7806ca2a0185e60bc385dc1"
       ],
       "disposition": "SATISFIED"
     },
@@ -104,8 +104,8 @@
       "partitionId": "CANONICAL_ADDRESS_PLANNING_DETERMINISTIC",
       "proves": "Canonical content address derivation is a deterministic function of exact artifact bytes and the declared address layout: identical bytes always produce the identical digest and objects layout shard, independent of process, discovery order, timestamp, machine, user, or path.",
       "evidenceDigests": [
-        "sha256:6a7246f14adb4300c9bdf4f08134f00bd8719911a7852c4c8cdad839ef3de8d2",
-        "sha256:f0e7a3cc616f83c7440fe6ed3ed58549f6aaf5062fedd6148b63e212cc173cc6"
+        "sha256:3c0cb81875ec3569b785d665db91a84b245cbca194da94a301ac11fc1acf39ee",
+        "sha256:6f4830c47813929ef287fbab7a4fef8e4ccd77a5f4adea9874acb92e2d7c78fa"
       ],
       "disposition": "SATISFIED"
     },
@@ -113,7 +113,7 @@
       "partitionId": "RECEIPT_SELF_DIGEST_REPRODUCES",
       "proves": "The admission receipt recomputes its own canonical digest excluding the receipt digest fields.",
       "evidenceDigests": [
-        "sha256:9904238b944afb6d4f8cfb921e213b67475029018310e28a22eacdf6f768343f"
+        "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
     }
@@ -125,5 +125,5 @@
   "findings": [],
   "disposition": "SDA_DURABLE_STORE_MECHANICS_ADMITTED",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest and receiptDigestAlgorithm",
-  "receiptDigest": "sha256:6081f02be44e3162e23cfd6eb90029ed1caf12b25438d35e42f5eb8fe45ac949"
+  "receiptDigest": "sha256:63659612575861d2689c39edc55d624635adf1183191b78f9ea4893d508644e2"
 }

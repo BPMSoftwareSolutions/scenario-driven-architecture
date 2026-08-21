@@ -244,7 +244,7 @@ No kernel bodies exist yet. Both ecosystems carry presentation-only surfaces (Se
 | `runtimes/node/proof-binding-evaluation-provider.mjs` (~13.6 KB) | PROJECT-CAPABILITY | `bind-profile-governed-proof-binding-evaluation` (already admitted in SDA); bound by harness `evaluate-sidefx-proof-binding` |
 | `runtimes/node/semantic-vector-index-provider.mjs` (~8.6 KB) | PROJECT-CAPABILITY | `deterministic-semantic-vector-indexer` (authority admitted at `b40153a`); consumed by harness `project-sidefx-semantic-identity-index` / `lexical-index` |
 | `runtimes/node/query-cli.mjs` (~2.3 KB) | PROJECT-CAPABILITY | Projected query CLI seam from semantic query authority |
-| `runtimes/node/node-graph-mechanic-providers.mjs`, `node-graph-physical-providers.mjs` | PROJECT-CAPABILITY | `project-language-mechanic-registry` (canonical feature: harness `features/project-language-mechanic-registry.feature`); graph provider profiles declared in `node-mechanic-registry.authority.v1.json`; interim resolver-admitted bodies until projected runtimes pass equivalence |
+| `runtimes/node/node-graph-mechanic-providers.mjs`, `node-graph-physical-providers.mjs` | RETIRED | Removed after mechanic authority gained complete authoring forms. Pure graph mechanics resolve through the admitted transformation resolver; physical invocation is confined to the graph scheduler's effect context. Profiles remain declared and authority-digest-pinned in `node-mechanic-registry.authority.v1.json`. |
 | `runtimes/node/node-native-mechanic-providers.mjs` (deleted at HEAD; 1,263 LOC at pinned `fb4c98f`) | RETIRED | Pre-split monolith; its behavior is the frozen oracle for the per-port capability projections above |
 | `src/execution/semantic-executor.ts` | PROJECT-CAPABILITY | Execution orchestration moves to projected consumers |
 | `src/execution/contract-validator.ts` | PROJECT-CAPABILITY | Contract admission via `evaluate-bounded-schema` (harness `features/evaluate-bounded-schema.feature`) |
@@ -395,7 +395,7 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 ## 11. Remaining actions
 
 1. **Declare resolver boundaries.** Ratify this inventory as the governing classification and add the boundary declaration to each `languages/*/binding/scenario-kernel-*.binding.json` (schema choice needed).
-2. **Interim provider modules.** The 20 provider modules in `runtimes/node/` (16 loader-admitted port providers, the JSON-ingestion and proof-binding providers, the semantic vector indexer, and the two `node-graph-*` profile providers) remain hand-authored. Their boundary is now explicit: generic target-native graph dispatch/evaluation belongs to the resolver; domain-specific provider behavior is an interim projection obligation. Retire the latter only after projected runtimes pass legacy-provider-equivalence.
+2. **Interim provider modules.** The two `node-graph-*` profile providers are retired. Generic target-native graph dispatch/evaluation stays inside the admitted resolver; the remaining domain-specific provider modules retain their independent projection obligations and must close legacy-provider equivalence before retirement.
 3. **Duplicate contract trees.** `src/contracts/` vs `src/generated/` in TypeScript and Python, and `ScenarioKernel.Contracts/` vs `Generated/` in C# — confirm deletion of the hand-authored duplicates (workspace-shape-intent line 552).
 4. **Kernel parity gaps.** Swift and Kotlin lack kernel embodiments; C++ has projection config but no kernel. ADR-0013/ADR-0008 imply each active language ecosystem owns its resolver.
 5. **C++ hygiene.** Remove tracked WinRT generated headers under `presentation/winui3/Generated Files/`.
@@ -409,7 +409,7 @@ The pre-split monolith (`node-native-mechanic-providers.mjs`, 1,263 LOC at pinne
 |---|---|---|
 | `features/evaluate-bounded-schema.feature` | Generic bounded-schema evaluator | `schema-contract-admission-provider.mjs :: matchesSchema`, C#/Python/Java `JsonSchemaContractValidator`, `KernelSchemaRegistry` |
 | `features/execute-authority-transformation.feature` | Generic transformation evaluator | `semantic-transformation-evaluator.mjs`, `SemanticTransformationEngine.cs/.py/.java` |
-| `features/project-language-mechanic-registry.feature` | Mechanic-registry projection + graph provider profiles | `node-graph-mechanic-providers.mjs`, `node-graph-physical-providers.mjs`, registry dispatch logic |
+| `features/project-language-mechanic-registry.feature` | Mechanic-registry projection + graph provider profiles | Registry dispatch and authority-derived profile projection; the former `node-graph-*` modules are retired. |
 | `features/project-native-presentation-shell.feature` | Thin UI framework shells | Wpf/Avalonia/JavaFX/SwiftUI/Compose/WinUI3/AppKit/DOM/React runtime logic beyond declarative layout + bindings |
 | `features/admit-language-kernel-embodiment.feature` | Swift/Kotlin/C++ kernel embodiments | *(no legacy body — closes the parity gap before the owed kernels are admitted)* |
 | `features/admit-fixture-driven-conformance-corpus.feature` | InMemory adapters | C# `InMemory*` adapters, TS/Python in-memory observers in conformance harnesses |

@@ -111,6 +111,7 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 	occurrences := map[string]int{}
 	recurrenceCounts := map[string]int{}
 	joins := map[string]map[string]any{}
+	completedFirstJoins := map[string]bool{}
 	cellTestimony := []any{}
 	edgeTestimony := []any{}
 	logicalOrder := 0
@@ -164,32 +165,40 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 			if textValue(edge["kind"]) == "join" {
 				to := objectValue(edge["to"])
 				key := fmt.Sprintf("%s:%s:%s", edge["groupId"], to["cellId"], token.parent)
-				buffer := joins[key]
-				if buffer == nil {
-					buffer = map[string]any{}
-					joins[key] = buffer
-				}
-				buffer[textValue(edge["joinSlotId"])] = edgeInput
 				group := s.groups[textValue(edge["groupId"])]
-				ready := textValue(group["policy"]) == "first-admitted"
-				if !ready {
-					ready = true
-					for _, slot := range stringSlice(group["requiredSlotIds"]) {
-						if _, exists := buffer[slot]; !exists {
-							ready = false
+				firstAdmitted := textValue(group["policy"]) == "first-admitted"
+				if firstAdmitted && completedFirstJoins[key] {
+					admission = "cancelled"
+				} else {
+					buffer := joins[key]
+					if buffer == nil {
+						buffer = map[string]any{}
+						joins[key] = buffer
+					}
+					buffer[textValue(edge["joinSlotId"])] = edgeInput
+					ready := firstAdmitted
+					if !ready {
+						ready = true
+						for _, slot := range stringSlice(group["requiredSlotIds"]) {
+							if _, exists := buffer[slot]; !exists {
+								ready = false
+							}
 						}
 					}
-				}
-				if ready {
-					edgeInput = buffer
-					delete(joins, key)
-				} else {
-					admission = "buffered"
+					if ready {
+						edgeInput = buffer
+						delete(joins, key)
+						if firstAdmitted {
+							completedFirstJoins[key] = true
+						}
+					} else {
+						admission = "buffered"
+					}
 				}
 			}
 			edgeTestimony = append(edgeTestimony, map[string]any{"edgeId": edge["edgeId"], "admissionDisposition": admission, "logicalOrder": logicalOrder})
 			logicalOrder++
-			if admission == "buffered" {
+			if admission != "admitted" {
 				continue
 			}
 			to := objectValue(edge["to"])

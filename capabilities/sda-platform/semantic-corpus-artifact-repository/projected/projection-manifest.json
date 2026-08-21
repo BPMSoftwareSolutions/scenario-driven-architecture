@@ -34,6 +34,7 @@
     "sda-json-cli.v1",
     "sda-json-query-cli.v1",
     "sda-node-consumer-runtime.v1",
+    "sda-os-environment-credential-port.v1",
     "sda-projected-capability-invocation-port.v1",
     "sda-projected-capability-invocation-port.v2",
     "sda-proof-binding-evaluation-port.v1",
@@ -45,12 +46,12 @@
     {
       "path": "application-binding.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "d8c6eab559264c03c430d83e3cb29b291e6f6bdf25fb51bd1494e731788d5719"
+      "sha256": "da507d122e8cd247fd5e70e40964da3b0a06f428c18d85c7ea52bb6dd5f4fe5f"
     },
     {
       "path": "application-binding.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "d8c6eab559264c03c430d83e3cb29b291e6f6bdf25fb51bd1494e731788d5719"
+      "sha256": "da507d122e8cd247fd5e70e40964da3b0a06f428c18d85c7ea52bb6dd5f4fe5f"
     },
     {
       "path": "capability.json",
@@ -60,12 +61,12 @@
     {
       "path": "execution-plans/consumer-execution-plan.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "3edf5ef5609ebc9aeb0b5cab0c968ca37e3cdb4b53a3417ca473e390fd366f1b"
+      "sha256": "2cc60164062701c8183d049db5fe40ac2770174842f31a6a0116b00e8a156af1"
     },
     {
       "path": "execution-plans/consumer-execution-plan.node.v3.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "fd351818cc6ef5788c5c73503943177a36ae9c6b001426f9f0109159e1b8e254"
+      "sha256": "78c1e0c07d3a2740f85dc316686648b2290f0a20e9af0cbcc03c7a89cec52c71"
     },
     {
       "path": "fixtures/fixtures.json",
@@ -100,12 +101,12 @@
     {
       "path": "query/conformance-query.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "a4d8dcdab066bd17bc69cada7873209887c8982ccaabb83667f65458a8ba131c"
+      "sha256": "4ac5a3340011c42673dc992bc82ec6a5cbab282a30dab518dc8d46eb4fd73874"
     },
     {
       "path": "query/conformance-query.node.json",
       "executableOrigin": "PROJECTED",
-      "sha256": "a4d8dcdab066bd17bc69cada7873209887c8982ccaabb83667f65458a8ba131c"
+      "sha256": "4ac5a3340011c42673dc992bc82ec6a5cbab282a30dab518dc8d46eb4fd73874"
     },
     {
       "path": "query/platform-mechanic-resolution.json",
