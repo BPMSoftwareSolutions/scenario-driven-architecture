@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import type { ConsumerRuntimeToolchain, InspectableQueryExecutor } from "../../ports/consumer-projection/consumer-runtime-toolchain.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../../consumer-projection/model/consumer-workspace-facts.js";
 
+const RUNTIME_TESTIMONY_BUFFER_BYTES = 128 * 1024 * 1024;
+
 function lastJson(stdout: string): JsonRecord {
   const line = stdout.trim().split(/\r?\n/).at(-1);
   if (!line) throw new Error("Consumer runtime produced no JSON result.");
@@ -48,28 +50,49 @@ export class NodeConsumerRuntimeToolchain implements ConsumerRuntimeToolchain {
   }
 
   execute(target: ConsumerProjectionTarget, workspaceRoot: string, interfaceId: string, input: unknown): JsonRecord {
-    const argument = JSON.stringify(input);
+    return this.executeArgument(target, workspaceRoot, interfaceId, JSON.stringify(input));
+  }
+
+  executeFixture(
+    target: ConsumerProjectionTarget,
+    workspaceRoot: string,
+    interfaceId: string,
+    fixtureId: string
+  ): JsonRecord {
+    return this.executeArgument(target, workspaceRoot, interfaceId, `--fixture=${fixtureId}`);
+  }
+
+  private executeArgument(
+    target: ConsumerProjectionTarget,
+    workspaceRoot: string,
+    interfaceId: string,
+    argument: string
+  ): JsonRecord {
     let result;
     if (target === "node") {
       result = spawnSync(process.execPath, [path.join(workspaceRoot, "projected", "node", `${interfaceId}.generated.mjs`), argument], {
-        cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000
+        cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000, maxBuffer: RUNTIME_TESTIMONY_BUFFER_BYTES
       });
     } else if (target === "csharp") {
       result = spawnSync("dotnet", [
         "run", "--project", resolveCsharpProject(workspaceRoot),
         "--no-build", "--", argument
-      ], { cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000 });
+      ], {
+        cwd: this.repositoryRoot, encoding: "utf8", timeout: 120_000, maxBuffer: RUNTIME_TESTIMONY_BUFFER_BYTES
+      });
     } else {
       const sourceRoot = path.join(this.repositoryRoot, "languages", "python", "src");
       result = spawnSync(this.python, [path.join(workspaceRoot, "projected", "python", "consumer.generated.py"), argument], {
         cwd: this.repositoryRoot,
         encoding: "utf8",
         timeout: 120_000,
+        maxBuffer: RUNTIME_TESTIMONY_BUFFER_BYTES,
         env: { ...process.env, PYTHONPATH: [sourceRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) }
       });
     }
     if (result.error || result.status !== 0) {
-      throw new Error(result.error?.message ?? result.stderr ?? result.stdout ?? `${target} consumer execution failed`);
+      const detail = result.error?.message || result.stderr || result.stdout || "no runtime diagnostics";
+      throw new Error(`${target} consumer execution failed (exit=${String(result.status)}): ${detail}`);
     }
     return lastJson(result.stdout);
   }

@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-cpp",
   "language": "cpp",
-  "generatedAt": "2026-08-21T22:22:52.540Z",
-  "proofInputDigest": "sha256:31b4053aaa98b5e697d4cf95f26d3e0194de5a9e1695227837092d18fe19d440",
+  "generatedAt": "2026-08-21T23:17:51.988Z",
+  "proofInputDigest": "sha256:ba0d03c52e74572816c67e99bdad4eb8a8b05f7ca49d39b570753187eb1d10f1",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -135,6 +135,7 @@
         "cell-execution-testimony.schema.json",
         "consumer-capability-fixtures.schema.json",
         "consumer-conformance-query-authority.schema.json",
+        "consumer-cross-apply-proof-profile.schema.json",
         "consumer-execution-authorities.schema.json",
         "consumer-execution-authorities.v2.schema.json",
         "consumer-experience-closure.schema.json",

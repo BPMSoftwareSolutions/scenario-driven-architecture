@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-go",
   "language": "go",
-  "generatedAt": "2026-08-21T22:22:52.987Z",
-  "proofInputDigest": "sha256:9d8393920518616ac3d17969da4511f4492c92d1851be9bd9b8acccb89e4b9f8",
+  "generatedAt": "2026-08-21T23:17:52.452Z",
+  "proofInputDigest": "sha256:1a2017e416eb33644ab770667147fba5c1af49014214f95022ebbcc9a2833bc0",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -135,6 +135,7 @@
         "cell-execution-testimony.schema.json",
         "consumer-capability-fixtures.schema.json",
         "consumer-conformance-query-authority.schema.json",
+        "consumer-cross-apply-proof-profile.schema.json",
         "consumer-execution-authorities.schema.json",
         "consumer-execution-authorities.v2.schema.json",
         "consumer-experience-closure.schema.json",

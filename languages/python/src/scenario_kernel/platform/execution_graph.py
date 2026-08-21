@@ -15,6 +15,7 @@ from typing import Any, Literal, cast
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 Disposition = Literal["completed", "rejected", "failed", "cancelled", "held"]
 Provider = Callable[[JsonValue, "GraphExecutionContext"], JsonValue | Mapping[str, Any]]
+BindingProjector = Callable[[str, JsonValue], JsonValue]
 
 
 def canonical_json(value: object) -> str:
@@ -33,6 +34,7 @@ class GraphExecutionContext:
     root_execution_id: str
     provider_profile_id: str | None
     configuration: Mapping[str, JsonValue] | None
+    decomposition_input: JsonValue | None = None
 
     def invoke_physical_effect(
         self,
@@ -48,7 +50,12 @@ class GraphExecutionContext:
 class SemanticExecutionGraphScheduler:
     """Deterministic token scheduler with the graph-v1 route/join/recurrence laws."""
 
-    def __init__(self, plan: Mapping[str, Any], providers: Mapping[str, Provider]) -> None:
+    def __init__(
+        self,
+        plan: Mapping[str, Any],
+        providers: Mapping[str, Provider],
+        project_binding: BindingProjector | None = None,
+    ) -> None:
         if plan.get("executionEmbodimentPlanType") != "consumer-execution-embodiment-plan.v3":
             raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
         self._graph = cast(Mapping[str, Any], plan["canonicalGraph"])
@@ -60,6 +67,7 @@ class SemanticExecutionGraphScheduler:
         if self._overlay.get("canonicalGraphDigest") != plan.get("canonicalGraphDigest"):
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         self._providers = providers
+        self._project_binding = project_binding
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
         self._edges: dict[str, list[dict[str, Any]]] = {}
         for item in cast(list[dict[str, Any]], self._graph["edges"]):
@@ -101,7 +109,12 @@ class SemanticExecutionGraphScheduler:
             decomposition = self._decompositions.get(cell_id)
             if decomposition is not None and "resume" not in token:
                 for entry in sorted(cast(list[str], decomposition["entryCellIds"])):
-                    queue.append({"cellId": entry, "input": token["input"], "parent": execution_id})
+                    queue.append({
+                        "cellId": entry, "input": token["input"], "parent": execution_id,
+                        "returnIterations": [*token.get("returnIterations", []), token.get("iteration")],
+                        "decompositionInputs": [*token.get("decompositionInputs", []), token["input"]],
+                        **({"iteration": token["iteration"]} if token.get("iteration") else {}),
+                    })
                 continue
 
             outcome: JsonValue
@@ -112,7 +125,13 @@ class SemanticExecutionGraphScheduler:
                 outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
                 profile = None
             else:
-                outcome, variant, disposition, profile = self._execute_cell(cell, token["input"], execution_id, root_id)
+                outcome, variant, disposition, profile = self._execute_cell(
+                    cell,
+                    token["input"],
+                    execution_id,
+                    root_id,
+                    token.get("decompositionInputs", [None])[-1],
+                )
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
             cell_testimony.append({
                 "cellId": cell_id,
@@ -129,15 +148,20 @@ class SemanticExecutionGraphScheduler:
                 continue
             for edge in selected:
                 edge_input = outcome
+                binding_authority_id = edge.get("bindingAuthorityId")
+                if isinstance(binding_authority_id, str):
+                    if self._project_binding is None:
+                        raise RuntimeError(f"UNDECLARED_EDGE_BINDING_MECHANIC: '{binding_authority_id}'")
+                    edge_input = self._project_binding(binding_authority_id, edge_input)
                 admission = "admitted"
                 if edge["kind"] == "join":
-                    key = f"{edge['groupId']}:{edge['to']['cellId']}:{token.get('parent') or 'root'}"
+                    key = f"{edge['groupId']}:{edge['to']['cellId']}:{token.get('iteration') or root_id}"
                     group = self._groups[str(edge["groupId"])]
                     if group.get("policy") == "first-admitted" and key in completed_first_joins:
                         admission = "cancelled"
                     else:
                         buffer = joins.setdefault(key, {})
-                        buffer[str(edge["joinSlotId"])] = outcome
+                        buffer[str(edge["joinSlotId"])] = edge_input
                         ready = group.get("policy") == "first-admitted" or all(str(slot) in buffer for slot in group.get("requiredSlotIds", []))
                         if not ready:
                             admission = "buffered"
@@ -155,12 +179,31 @@ class SemanticExecutionGraphScheduler:
                 logical_order += 1
                 if admission != "admitted":
                     continue
+                iteration = (
+                    f"iteration:{edge['recurrenceAuthorityId']}:{recurrence_counts[str(edge['recurrenceAuthorityId'])]}"
+                    if edge["kind"] == "recurrence" else token.get("iteration")
+                )
+                return_iterations = token.get("returnIterations", [])
+                decomposition_inputs = token.get("decompositionInputs", [])
+                destination_iteration = return_iterations[-1] if edge["kind"] == "return" and return_iterations else iteration
+                destination_return_iterations = return_iterations[:-1] if edge["kind"] == "return" else return_iterations
+                destination_decomposition_inputs = decomposition_inputs[:-1] if edge["kind"] == "return" else decomposition_inputs
                 next_token: dict[str, Any] = {"cellId": edge["to"]["cellId"], "input": edge_input, "parent": token.get("parent")}
+                if destination_return_iterations:
+                    next_token["returnIterations"] = destination_return_iterations
+                if destination_decomposition_inputs:
+                    next_token["decompositionInputs"] = destination_decomposition_inputs
+                if destination_iteration:
+                    next_token["iteration"] = destination_iteration
                 if edge["kind"] == "return":
                     next_token["resume"] = token.get("parent") or f"{root_id}:{edge['to']['cellId']}:1"
                 queue.append(next_token)
         if final is None:
-            raise RuntimeError("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME")
+            pending = [
+                {"key": key, "receivedSlotIds": sorted(buffer)}
+                for key, buffer in sorted(joins.items())
+            ]
+            raise RuntimeError(f"GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: {canonical_json({'pendingJoins': pending})}")
         disposition, outcome, variant = final
         path_subject = {
             "cells": [{key: item[key] for key in ("cellId", "occurrenceId", "outcomeVariant", "disposition")} | {"iterationId": None} for item in cell_testimony],
@@ -175,8 +218,14 @@ class SemanticExecutionGraphScheduler:
             "observedPathDigest": digest(path_subject),
         }
 
-    def _execute_cell(self, cell: Mapping[str, Any], input_value: JsonValue, execution_id: str,
-                      root_id: str) -> tuple[JsonValue, str, Disposition, str | None]:
+    def _execute_cell(
+        self,
+        cell: Mapping[str, Any],
+        input_value: JsonValue,
+        execution_id: str,
+        root_id: str,
+        decomposition_input: JsonValue | None,
+    ) -> tuple[JsonValue, str, Disposition, str | None]:
         execution = cast(Mapping[str, Any], cell["execution"])
         slot = execution.get("providerSlotId")
         if slot is None and execution.get("kind") == "junction":
@@ -192,6 +241,7 @@ class SemanticExecutionGraphScheduler:
             graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
             root_execution_id=root_id, provider_profile_id=profile,
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+            decomposition_input=decomposition_input,
         )
         raw = provider(input_value, context)
         if isinstance(raw, Mapping) and "outcomeValue" in raw:

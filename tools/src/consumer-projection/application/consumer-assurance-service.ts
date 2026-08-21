@@ -144,7 +144,7 @@ export class ConsumerAssuranceService {
         const origin = query.executableOrigin as JsonRecord;
         executionFacts.push({
           fixtureId: String(fixture.fixtureId), target,
-          result: runtime.execute(target, workspaceRoot, id, fixture.input),
+          result: runtime.executeFixture(target, workspaceRoot, id, String(fixture.fixtureId)),
           mechanicResolution: String(resolution.disposition), executableOrigin: String(origin.disposition)
         });
       }

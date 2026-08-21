@@ -230,6 +230,7 @@ export class GraphTokenScheduler {
             throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${cell.cellId}'.`);
         const context = Object.freeze({
             graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
+            authorityId: cell.execution.authorityId,
             ...(token.decompositionInputs?.length > 0 ? { decompositionInput: token.decompositionInputs.at(-1) } : {}),
             ...(binding ? { providerProfileId: binding.providerProfileId } : {}), ...(token.iterationId ? { iterationId: token.iterationId } : {}),
             ...(cell.execution.configuration ? { configuration: cell.execution.configuration } : {}),

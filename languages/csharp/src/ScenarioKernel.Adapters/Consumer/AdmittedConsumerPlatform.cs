@@ -28,6 +28,17 @@ public static class AdmittedConsumerPlatform
             Console.WriteLine(proof.ToJsonString());
             return proof["disposition"]?.GetValue<string>() == "ADMITTED" ? 0 : 1;
         }
+        if (arguments.Length > 0 && arguments[0].StartsWith("--fixture=", StringComparison.Ordinal))
+        {
+            var fixtureId = arguments[0]["--fixture=".Length..];
+            var fixture = application.Fixtures["fixtures"]!.AsArray()
+                .Select(node => node!.AsObject())
+                .SingleOrDefault(node => node["fixtureId"]!.GetValue<string>() == fixtureId)
+                ?? throw new InvalidOperationException($"UNKNOWN_PROJECTED_FIXTURE: '{fixtureId}'.");
+            var fixtureResult = await ExecuteFixtureAsync(application, fixture, cancellationToken);
+            Console.WriteLine(fixtureResult.ToJsonObject().ToJsonString());
+            return fixtureResult.Disposition == fixture["expected"]!["disposition"]!.GetValue<string>() ? 0 : 1;
+        }
 
         if (arguments.Length != 1)
             throw new InvalidOperationException("Expected one JSON-encoded canonical input argument or --test.");
@@ -104,10 +115,12 @@ public static class AdmittedConsumerPlatform
         JsonNode input,
         CancellationToken cancellationToken,
         JsonObject? portOutcomeOverrides = null,
-        JsonObject? graphOutcomeOverrides = null)
+        JsonObject? graphOutcomeOverrides = null,
+        JsonObject? graphOutcomeCatalog = null)
     {
         if (application.Plan is not null)
-            return await ExecuteGraphApplicationAsync(application, input, cancellationToken, portOutcomeOverrides, graphOutcomeOverrides);
+            return await ExecuteGraphApplicationAsync(
+                application, input, cancellationToken, portOutcomeOverrides, graphOutcomeOverrides, graphOutcomeCatalog);
         var graph = application.Query!["authorityGraph"]!.AsObject();
         using var schemas = graph["contractAuthorities"] is null ? null : CreateSchemaRegistry(graph);
         IContractValidator validator = schemas is null
@@ -174,7 +187,8 @@ public static class AdmittedConsumerPlatform
         JsonNode input,
         CancellationToken cancellationToken,
         JsonObject? portOutcomeOverrides,
-        JsonObject? graphOutcomeOverrides)
+        JsonObject? graphOutcomeOverrides,
+        JsonObject? graphOutcomeCatalog)
     {
         var plan = application.Plan!;
         var graph = plan["canonicalGraph"]!.AsObject();
@@ -190,7 +204,10 @@ public static class AdmittedConsumerPlatform
             token.ThrowIfCancellationRequested();
             terminalScenarios.TryGetValue(context.CellId, out var scenarioId);
             var semanticAddress = cells[context.CellId]["semanticAddress"]?.GetValue<string>() ?? "";
-            var portId = semanticAddress.Split("#/", StringSplitOptions.None)[0];
+            var portId = context.Configuration?["kind"]?.GetValue<string>() == "invoke-port" &&
+                         context.Configuration?["portId"] is JsonValue configuredPortId
+                ? configuredPortId.GetValue<string>()
+                : semanticAddress.Split("#/", StringSplitOptions.None)[0];
             JsonNode? declared = scenarioId is not null ? graphOutcomeOverrides?[scenarioId] : null;
             if (declared is null && portOutcomeOverrides?[portId] is JsonObject portCarrier)
                 declared = portCarrier["output"] is JsonNode portOutput
@@ -204,7 +221,16 @@ public static class AdmittedConsumerPlatform
                     ? declaredArray[Math.Min(occurrence, declaredArray.Count - 1)] as JsonObject
                     : declared as JsonObject;
                 if (selected is null) throw new InvalidOperationException($"FIXTURE_GRAPH_OUTCOME_INVALID: '{scenarioId}'.");
-                JsonNode? value = selected["outcomeValue"]?.DeepClone() ?? input.DeepClone();
+                JsonNode? referencedValue = null;
+                if (selected["outcomeRef"] is JsonValue outcomeReferenceValue)
+                {
+                    var outcomeReference = outcomeReferenceValue.GetValue<string>();
+                    referencedValue = graphOutcomeCatalog?[outcomeReference];
+                    if (referencedValue is null)
+                        throw new InvalidOperationException($"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '{outcomeReference}'.");
+                }
+                JsonNode? value = ResolveFixtureGraphValue(
+                    selected["outcomeValue"] ?? referencedValue ?? input, graphOutcomeCatalog ?? new JsonObject());
                 if (selected["outcomeValue"] is null && value is JsonObject objectValue && selected["outcomeVariant"] is JsonValue variant)
                     objectValue["outcomeVariant"] = variant.DeepClone();
                 return new GraphProviderOutcome(
@@ -219,7 +245,8 @@ public static class AdmittedConsumerPlatform
             {
                 try
                 {
-                    var outcome = new SemanticTransformationEngine().Transform(expression, input, input);
+                    var transformationInput = context.DecompositionInput ?? admittedInput;
+                    var outcome = new SemanticTransformationEngine().Transform(expression, transformationInput, input);
                     if (outcome is null) throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
                     var operation = operationValue.GetValue<string>();
                     if (new[] { "map", "flat-map", "filter", "find", "some", "every" }.Contains(operation, StringComparer.Ordinal))
@@ -227,7 +254,7 @@ public static class AdmittedConsumerPlatform
                         var occurrence = collectionOccurrences.GetValueOrDefault(context.CellId);
                         collectionOccurrences[context.CellId] = occurrence + 1;
                         var source = expression["from"] is JsonObject from
-                            ? new SemanticTransformationEngine().Transform(from, input, input) as JsonArray : null;
+                            ? new SemanticTransformationEngine().Transform(from, transformationInput, input) as JsonArray : null;
                         return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
                     }
                     return new GraphProviderOutcome(outcome);
@@ -243,7 +270,26 @@ public static class AdmittedConsumerPlatform
         var providers = overlay["providerBindings"]!.AsArray()
             .Select(node => node!["providerProfileId"]!.GetValue<string>()).Distinct(StringComparer.Ordinal)
             .ToDictionary(profileId => profileId, _ => (GraphProvider)Provider, StringComparer.Ordinal);
-        var graphResult = await new SemanticExecutionGraphScheduler(plan, providers)
+        var bindingAuthorities = plan["bindingAuthorities"]!.AsArray()
+            .Select(node => node!.AsObject())
+            .ToDictionary(node => node["id"]!.GetValue<string>(), StringComparer.Ordinal);
+        ValueTask<JsonNode?> ProjectBinding(string bindingAuthorityId, JsonNode? edgeInput, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!bindingAuthorities.TryGetValue(bindingAuthorityId, out var authority))
+                throw new InvalidOperationException($"EDGE_BINDING_AUTHORITY_MISSING: '{bindingAuthorityId}'");
+            var expression = authority["binding"]?["configuration"]?["expression"] as JsonObject
+                ?? throw new InvalidOperationException($"EDGE_BINDING_REALIZATION_MISSING: '{bindingAuthorityId}'");
+            try
+            {
+                return ValueTask.FromResult(new SemanticTransformationEngine().Transform(expression, edgeInput, input));
+            }
+            catch (Exception error)
+            {
+                throw new InvalidOperationException($"EDGE_BINDING_EXECUTION_FAILED: '{bindingAuthorityId}': {error.Message}", error);
+            }
+        }
+        var graphResult = await new SemanticExecutionGraphScheduler(plan, providers, ProjectBinding)
             .ExecuteAsync(input.DeepClone(), cancellationToken: cancellationToken);
         var executions = new JsonArray();
         foreach (var testimony in graphResult["cellTestimony"]!.AsArray().Select(node => node!.AsObject()))
@@ -432,10 +478,7 @@ public static class AdmittedConsumerPlatform
         foreach (var fixtureNode in application.Fixtures["fixtures"]!.AsArray())
         {
             var fixture = fixtureNode!.AsObject();
-            var result = await ExecuteApplicationAsync(
-                application, fixture["input"]!.DeepClone(), cancellationToken,
-                fixture["portOutcomes"] as JsonObject,
-                fixture["graphOutcomes"] as JsonObject);
+            var result = await ExecuteFixtureAsync(application, fixture, cancellationToken);
             var expected = fixture["expected"]!.AsObject();
             var findings = EvaluateFixture(result.ToJsonObject(), expected, application.Plan is not null);
             if (findings.Count > 0) admitted = false;
@@ -461,6 +504,63 @@ public static class AdmittedConsumerPlatform
             ["fixtures"] = results,
             ["disposition"] = admitted ? "ADMITTED" : "REJECTED"
         };
+    }
+
+    private static Task<ConsumerExecutionResult> ExecuteFixtureAsync(
+        ConsumerApplication application,
+        JsonObject fixture,
+        CancellationToken cancellationToken)
+    {
+        var fixtureCatalog = MergeObjects(
+            application.Fixtures["graphOutcomeCatalog"] as JsonObject,
+            fixture["graphOutcomeCatalog"] as JsonObject);
+        var portOutcomes = MergeObjects(
+            application.Fixtures["portOutcomes"] as JsonObject,
+            fixture["portOutcomes"] as JsonObject);
+        return ExecuteApplicationAsync(
+            application,
+            ResolveFixtureGraphValue(fixture["input"]!, fixtureCatalog),
+            cancellationToken,
+            portOutcomes,
+            fixture["graphOutcomes"] as JsonObject,
+            fixtureCatalog);
+    }
+
+    private static JsonObject MergeObjects(JsonObject? baseValue, JsonObject? overrideValue)
+    {
+        var result = new JsonObject();
+        foreach (var property in baseValue ?? new JsonObject())
+            result[property.Key] = property.Value?.DeepClone();
+        foreach (var property in overrideValue ?? new JsonObject())
+            result[property.Key] = property.Value?.DeepClone();
+        return result;
+    }
+
+    private static JsonNode ResolveFixtureGraphValue(
+        JsonNode value,
+        JsonObject catalog,
+        IReadOnlyList<string>? stack = null)
+    {
+        if (value is JsonArray array)
+            return new JsonArray(array.Select(item => item is null ? null : ResolveFixtureGraphValue(item, catalog, stack)).ToArray());
+        if (value is not JsonObject source) return value.DeepClone();
+        if (source.Count == 1 && source["$fixtureRef"] is JsonValue referenceValue)
+        {
+            var reference = referenceValue.GetValue<string>();
+            if (catalog[reference] is not JsonNode referenced)
+                throw new InvalidOperationException($"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '{reference}'.");
+            var chain = stack ?? Array.Empty<string>();
+            if (chain.Contains(reference, StringComparer.Ordinal))
+                throw new InvalidOperationException(
+                    $"FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '{string.Join(" -> ", chain.Append(reference))}'.");
+            return ResolveFixtureGraphValue(referenced, catalog, chain.Append(reference).ToArray());
+        }
+        var result = new JsonObject();
+        foreach (var property in source)
+            result[property.Key] = property.Value is null
+                ? null
+                : ResolveFixtureGraphValue(property.Value, catalog, stack);
+        return result;
     }
 
     private static JsonArray EvaluateFixture(JsonObject result, JsonObject expected, bool graphNative)

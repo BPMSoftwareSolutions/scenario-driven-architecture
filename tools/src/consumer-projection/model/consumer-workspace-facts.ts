@@ -92,6 +92,23 @@ export interface MandatoryMechanicProfile extends JsonRecord {
   readonly requiredMechanics: readonly string[];
 }
 
+export interface ConsumerCrossApplyProofBinding extends JsonRecord {
+  readonly target: ConsumerProjectionTarget;
+  readonly requestedCapabilityId: string;
+  readonly providerCapabilityId: string;
+  readonly executionMode: "fixture-port-outcomes-only";
+}
+
+export interface ConsumerCrossApplyProofProfile extends JsonRecord {
+  readonly proofProfileType: "consumer-cross-apply-proof-profile.v1";
+  readonly profileId: string;
+  readonly capabilityId: string;
+  readonly capsuleDigest: `sha256:${string}`;
+  readonly capabilityAuthorityDigest: `sha256:${string}`;
+  readonly mandatoryTargets: readonly ConsumerProjectionTarget[];
+  readonly bindings: readonly ConsumerCrossApplyProofBinding[];
+}
+
 export interface ConsumerContractAuthority extends JsonRecord {
   readonly schemaRef: string;
   readonly schemaId?: string;

@@ -110,6 +110,7 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
           projectionManifestType: "consumer-capability-projection-manifest.v1",
           generator: "scenario-driven-architecture/tools/src/consumer-projection",
           authorityRefs: plan.authorityRefs,
+          ...(plan.proofProfile ? { proofProfile: plan.proofProfile } : {}),
           admittedPlatformCapabilities,
           files: manifestFiles(stage)
         }, null, 2)}\n`, "utf8");

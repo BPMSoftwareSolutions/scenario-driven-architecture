@@ -1,4 +1,8 @@
-import type { ConsumerProjectionTarget, JsonRecord } from "./consumer-workspace-facts.js";
+import type {
+  ConsumerCrossApplyProofProfile,
+  ConsumerProjectionTarget,
+  JsonRecord
+} from "./consumer-workspace-facts.js";
 import type { PlatformResponsibilityResolution } from "./platform-responsibility-resolution.js";
 import type { ConsumerExecutionEmbodimentPlan } from "./consumer-execution-embodiment-plan.js";
 
@@ -16,6 +20,7 @@ export interface ConsumerProjectionPlan {
   readonly outputDirectory: "projected";
   readonly targets: readonly ConsumerProjectionTarget[];
   readonly preserveUntargeted: boolean;
+  readonly proofProfile?: ConsumerCrossApplyProofProfile;
   readonly authorityRefs: readonly string[];
   readonly admittedPlatformCapabilityIds: readonly string[];
   readonly files: readonly ConsumerProjectionPlanFile[];

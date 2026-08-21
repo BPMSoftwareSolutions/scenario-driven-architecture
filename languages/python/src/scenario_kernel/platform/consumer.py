@@ -99,8 +99,30 @@ def _fixture_terminal_cells(graph: Mapping[str, object]) -> dict[str, str]:
     return result
 
 
+def _resolve_fixture_graph_value(
+    value: object, catalog: Mapping[str, object], stack: tuple[str, ...] = (),
+) -> object:
+    if isinstance(value, list):
+        return [_resolve_fixture_graph_value(item, catalog, stack) for item in value]
+    if not isinstance(value, dict):
+        return copy.deepcopy(value)
+    if len(value) == 1 and isinstance(value.get("$fixtureRef"), str):
+        reference = str(value["$fixtureRef"])
+        if reference not in catalog:
+            raise RuntimeError(f"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '{reference}'")
+        if reference in stack:
+            chain = " -> ".join((*stack, reference))
+            raise RuntimeError(f"FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '{chain}'")
+        return _resolve_fixture_graph_value(catalog[reference], catalog, (*stack, reference))
+    return {
+        str(key): _resolve_fixture_graph_value(item, catalog, stack)
+        for key, item in value.items()
+    }
+
+
 def _graph_providers(
-    plan: Mapping[str, object], root_input: JsonValue, graph_outcomes: object, port_outcomes: object
+    plan: Mapping[str, object], root_input: JsonValue, graph_outcomes: object,
+    graph_outcome_catalog: Mapping[str, object], port_outcomes: object,
 ) -> dict[str, Provider]:
     graph = plan["canonicalGraph"]
     overlay = plan["realizationOverlay"]
@@ -119,7 +141,14 @@ def _graph_providers(
         scenario_id = terminals.get(context.cell_id)
         cell = cells[context.cell_id]
         semantic_address = str(cell.get("semanticAddress", ""))
-        port_id = semantic_address.split("#/")[0]
+        configuration = context.configuration
+        port_id = (
+            str(configuration["portId"])
+            if isinstance(configuration, dict)
+            and configuration.get("kind") == "invoke-port"
+            and isinstance(configuration.get("portId"), str)
+            else semantic_address.split("#/")[0]
+        )
         declared = graph_outcomes.get(scenario_id) if isinstance(graph_outcomes, dict) and scenario_id else None
         if declared is None and isinstance(port_outcomes, dict) and port_id in port_outcomes:
             port_value = _port_outcome_override(port_outcomes, port_id, input_value)
@@ -131,19 +160,27 @@ def _graph_providers(
             selected = declared[min(occurrence, len(declared) - 1)] if isinstance(declared, list) else declared
             if not isinstance(selected, dict):
                 raise RuntimeError(f"FIXTURE_GRAPH_OUTCOME_INVALID: '{scenario_id}'")
+            referenced_value = None
+            outcome_reference = selected.get("outcomeRef")
+            if isinstance(outcome_reference, str):
+                if outcome_reference not in graph_outcome_catalog:
+                    raise RuntimeError(f"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '{outcome_reference}'")
+                referenced_value = graph_outcome_catalog[outcome_reference]
             fixture_value = selected.get("outcomeValue")
+            if fixture_value is None:
+                fixture_value = referenced_value
             if fixture_value is None:
                 fixture_value = copy.deepcopy(root_input)
                 if isinstance(fixture_value, dict) and isinstance(selected.get("outcomeVariant"), str):
                     fixture_value["outcomeVariant"] = selected["outcomeVariant"]
                 elif fixture_value is None:
                     fixture_value = copy.deepcopy(input_value)
+            fixture_value = _resolve_fixture_graph_value(fixture_value, graph_outcome_catalog)
             return {
                 "outcomeValue": copy.deepcopy(fixture_value),
                 **({"outcomeVariant": selected["outcomeVariant"]} if selected.get("outcomeVariant") else {}),
                 **({"disposition": selected["disposition"]} if selected.get("disposition") else {}),
             }
-        configuration = context.configuration
         expression: object = configuration
         if isinstance(configuration, dict):
             binding = configuration.get("binding")
@@ -151,13 +188,14 @@ def _graph_providers(
                 expression = binding["configuration"].get("expression", configuration)
         if isinstance(expression, dict) and isinstance(expression.get("op"), str):
             try:
-                outcome = SemanticTransformationEngine().transform(expression, root_input, root_input)
+                transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value
+                outcome = SemanticTransformationEngine().transform(expression, transformation_input, root_input)
                 if outcome is None:
                     raise ValueError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
                 if expression["op"] in {"map", "flat-map", "filter", "find", "some", "every"}:
                     occurrence = collection_occurrences.get(context.cell_id, 0)
                     collection_occurrences[context.cell_id] = occurrence + 1
-                    source = SemanticTransformationEngine().transform(expression.get("from", {}), root_input, root_input)
+                    source = SemanticTransformationEngine().transform(expression.get("from", {}), transformation_input, root_input)
                     iterations = len(source) if isinstance(source, list) else 0
                     return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if occurrence < iterations else "STOP"}
                 return {"outcomeValue": outcome}
@@ -174,15 +212,37 @@ def _graph_providers(
 
 def _execute_graph(
     application: dict[str, dict[str, object]], input_value: object,
-    graph_outcomes: object = None, port_outcomes: object = None,
+    graph_outcomes: object = None, graph_outcome_catalog: Mapping[str, object] | None = None,
+    port_outcomes: object = None,
 ) -> dict[str, object]:
     plan = application["plan"]
     graph = plan["canonicalGraph"]
     if not isinstance(graph, dict):
         raise TypeError("Projected graph plan is invalid")
     json_input = cast(JsonValue, input_value)
+    binding_authorities = {
+        str(item["id"]): item
+        for item in cast(list[dict[str, Any]], plan.get("bindingAuthorities", []))
+    }
+
+    def project_binding(binding_authority_id: str, edge_input: JsonValue) -> JsonValue:
+        authority = binding_authorities.get(binding_authority_id)
+        if authority is None:
+            raise RuntimeError(f"EDGE_BINDING_AUTHORITY_MISSING: '{binding_authority_id}'")
+        binding = authority.get("binding")
+        configuration = binding.get("configuration") if isinstance(binding, dict) else None
+        expression = configuration.get("expression") if isinstance(configuration, dict) else None
+        if not isinstance(expression, dict):
+            raise RuntimeError(f"EDGE_BINDING_REALIZATION_MISSING: '{binding_authority_id}'")
+        try:
+            return cast(JsonValue, SemanticTransformationEngine().transform(expression, edge_input, json_input))
+        except (KeyError, TypeError, ValueError) as error:
+            raise RuntimeError(f"EDGE_BINDING_EXECUTION_FAILED: '{binding_authority_id}': {error}") from error
+
     result = SemanticExecutionGraphScheduler(
-        plan, _graph_providers(plan, json_input, graph_outcomes, port_outcomes)
+        plan,
+        _graph_providers(plan, json_input, graph_outcomes, graph_outcome_catalog or {}, port_outcomes),
+        project_binding,
     ).execute(copy.deepcopy(json_input))
     executions: list[dict[str, object]] = []
     for testimony in result["cellTestimony"]:
@@ -622,10 +682,8 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
     for fixture in fixtures:
         if not isinstance(fixture, dict) or not isinstance(fixture.get("expected"), dict):
             raise TypeError("Fixture is invalid")
+        result = await _execute_fixture(application, fixture)
         graph_native = "plan" in application
-        result = _execute_graph(
-            application, copy.deepcopy(fixture["input"]), fixture.get("graphOutcomes"), fixture.get("portOutcomes")
-        ) if graph_native else await _execute(application, copy.deepcopy(fixture["input"]), fixture.get("portOutcomes"))
         findings = _fixture_findings(result, fixture["expected"], graph_native)
         admitted = admitted and not findings
         executions = result.get("executions")
@@ -660,12 +718,48 @@ async def _prove(application: dict[str, dict[str, object]]) -> dict[str, object]
     }
 
 
+async def _execute_fixture(
+    application: dict[str, dict[str, object]], fixture: dict[str, object],
+) -> dict[str, object]:
+    graph_native = "plan" in application
+    fixture_catalog = {
+        **cast(dict[str, object], application["fixtures"].get("graphOutcomeCatalog", {})),
+        **cast(dict[str, object], fixture.get("graphOutcomeCatalog", {})),
+    }
+    port_outcomes = {
+        **cast(dict[str, object], application["fixtures"].get("portOutcomes", {})),
+        **cast(dict[str, object], fixture.get("portOutcomes", {})),
+    }
+    resolved_input = _resolve_fixture_graph_value(fixture["input"], fixture_catalog)
+    if graph_native:
+        return _execute_graph(
+            application,
+            resolved_input,
+            fixture.get("graphOutcomes"),
+            fixture_catalog,
+            port_outcomes,
+        )
+    return await _execute(application, copy.deepcopy(resolved_input), port_outcomes)
+
+
 async def _run(binding_path: Path, arguments: Sequence[str]) -> int:
     application = _load_application(binding_path)
     if arguments and arguments[0] == "--test":
         proof = await _prove(application)
         print(json.dumps(proof, separators=(",", ":"), ensure_ascii=False))
         return 0 if proof["disposition"] == "ADMITTED" else 1
+    if arguments and arguments[0].startswith("--fixture="):
+        fixture_id = arguments[0][len("--fixture="):]
+        fixtures = application["fixtures"].get("fixtures")
+        if not isinstance(fixtures, list):
+            raise TypeError("Fixture authority is invalid")
+        fixture = next((item for item in fixtures if isinstance(item, dict) and item.get("fixtureId") == fixture_id), None)
+        if fixture is None:
+            raise ValueError(f"UNKNOWN_PROJECTED_FIXTURE: '{fixture_id}'")
+        result = await _execute_fixture(application, fixture)
+        print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
+        expected = fixture.get("expected")
+        return 0 if isinstance(expected, dict) and result.get("disposition") == expected.get("disposition") else 1
     if len(arguments) != 1:
         raise ValueError("Expected one JSON-encoded canonical input argument or --test")
     input_value = json.loads(arguments[0])

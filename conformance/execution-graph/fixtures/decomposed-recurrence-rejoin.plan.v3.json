@@ -1,0 +1,508 @@
+{
+  "fixtureType": "decomposed-recurrence-rejoin-plan-v3.v1",
+  "plan": {
+    "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+    "canonicalGraphDigest": "sha256:493bee0a2960e4ffeb64702db52bf352cbdc36917d731079a028fd09695c61f3",
+    "canonicalGraph": {
+      "graphType": "sda-semantic-execution-graph.v1",
+      "graphId": "graph:decomposed-recurrence-rejoin",
+      "graphVersion": "1.0.0",
+      "rootCellId": "cell:scope-root",
+      "authority": {
+        "capabilityId": "decomposed-recurrence-rejoin",
+        "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sourceRefs": [
+          "fixture.json"
+        ]
+      },
+      "cells": [
+        {
+          "cellId": "cell:scope-done",
+          "semanticAddress": "fixture/cell:scope-done",
+          "altitude": "mechanic",
+          "parentCellId": "cell:scope-parent",
+          "input": {
+            "portId": "cell:scope-done:input",
+            "contractId": "value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:scope-done",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:scope-done"
+          },
+          "outcome": {
+            "portId": "cell:scope-done:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-done"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scope-joined",
+          "semanticAddress": "fixture/cell:scope-joined",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scope-joined:input",
+            "contractId": "value.v1",
+            "cardinality": "named-product"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:scope-joined",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:scope-joined"
+          },
+          "outcome": {
+            "portId": "cell:scope-joined:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-joined"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "terminal": true
+        },
+        {
+          "cellId": "cell:scope-loop",
+          "semanticAddress": "fixture/cell:scope-loop",
+          "altitude": "mechanic",
+          "parentCellId": "cell:scope-parent",
+          "input": {
+            "portId": "cell:scope-loop:input",
+            "contractId": "value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:scope-loop",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:scope-loop"
+          },
+          "outcome": {
+            "portId": "cell:scope-loop:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "CONTINUE",
+              "STOP"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-loop"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scope-parent",
+          "semanticAddress": "fixture/cell:scope-parent",
+          "altitude": "scenario",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scope-parent:input",
+            "contractId": "value.v1"
+          },
+          "execution": {
+            "kind": "scenario",
+            "authorityId": "authority:cell:scope-parent",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1"
+          },
+          "outcome": {
+            "portId": "cell:scope-parent:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-parent"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scope-review",
+          "semanticAddress": "fixture/cell:scope-review",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scope-review:input",
+            "contractId": "value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:scope-review",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:scope-review"
+          },
+          "outcome": {
+            "portId": "cell:scope-review:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-review"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scope-root",
+          "semanticAddress": "fixture/cell:scope-root",
+          "altitude": "mechanic",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scope-root:input",
+            "contractId": "value.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "authority:cell:scope-root",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:scope-root"
+          },
+          "outcome": {
+            "portId": "cell:scope-root:outcome",
+            "contractId": "value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "fixture.json#/cell:scope-root"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "edgeId": "edge:scope-broadcast:parent",
+          "kind": "broadcast",
+          "from": {
+            "cellId": "cell:scope-root",
+            "portId": "cell:scope-root:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-parent",
+            "portId": "cell:scope-parent:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-broadcast:parent"
+          ],
+          "groupId": "group:scope-broadcast"
+        },
+        {
+          "edgeId": "edge:scope-broadcast:review",
+          "kind": "broadcast",
+          "from": {
+            "cellId": "cell:scope-root",
+            "portId": "cell:scope-root:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-review",
+            "portId": "cell:scope-review:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-broadcast:review"
+          ],
+          "groupId": "group:scope-broadcast"
+        },
+        {
+          "edgeId": "edge:scope-join:findings",
+          "kind": "join",
+          "from": {
+            "cellId": "cell:scope-parent",
+            "portId": "cell:scope-parent:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-joined",
+            "portId": "cell:scope-joined:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-join:findings"
+          ],
+          "groupId": "group:scope-join",
+          "joinSlotId": "findings"
+        },
+        {
+          "edgeId": "edge:scope-join:review",
+          "kind": "join",
+          "from": {
+            "cellId": "cell:scope-review",
+            "portId": "cell:scope-review:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-joined",
+            "portId": "cell:scope-joined:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-join:review"
+          ],
+          "groupId": "group:scope-join",
+          "joinSlotId": "review"
+        },
+        {
+          "edgeId": "edge:scope-recur",
+          "kind": "recurrence",
+          "from": {
+            "cellId": "cell:scope-loop",
+            "portId": "cell:scope-loop:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-loop",
+            "portId": "cell:scope-loop:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-recur"
+          ],
+          "selectsVariant": "CONTINUE",
+          "groupId": "group:scope-recur",
+          "recurrenceAuthorityId": "recurrence:scope-loop"
+        },
+        {
+          "edgeId": "edge:scope-return",
+          "kind": "return",
+          "from": {
+            "cellId": "cell:scope-done",
+            "portId": "cell:scope-done:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-parent",
+            "portId": "cell:scope-parent:outcome"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-return"
+          ]
+        },
+        {
+          "edgeId": "edge:scope-stop",
+          "kind": "selection",
+          "from": {
+            "cellId": "cell:scope-loop",
+            "portId": "cell:scope-loop:outcome"
+          },
+          "to": {
+            "cellId": "cell:scope-done",
+            "portId": "cell:scope-done:input"
+          },
+          "edgeContractId": "value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "fixture.json#/edges/edge:scope-stop"
+          ],
+          "selectsVariant": "STOP",
+          "groupId": "group:scope-stop"
+        }
+      ],
+      "decompositions": [
+        {
+          "parentCellId": "cell:scope-parent",
+          "entryCellIds": [
+            "cell:scope-loop"
+          ],
+          "exitCellIds": [
+            "cell:scope-done"
+          ],
+          "returnBindingAuthorityId": "binding:scope-return"
+        }
+      ],
+      "edgeGroups": [
+        {
+          "groupId": "group:scope-broadcast",
+          "kind": "broadcast",
+          "edgeIds": [
+            "edge:scope-broadcast:parent",
+            "edge:scope-broadcast:review"
+          ],
+          "policy": "all"
+        },
+        {
+          "groupId": "group:scope-join",
+          "kind": "join",
+          "edgeIds": [
+            "edge:scope-join:findings",
+            "edge:scope-join:review"
+          ],
+          "policy": "all-required",
+          "joinCellId": "cell:scope-joined",
+          "requiredSlotIds": [
+            "findings",
+            "review"
+          ]
+        },
+        {
+          "groupId": "group:scope-recur",
+          "kind": "recurrence",
+          "edgeIds": [
+            "edge:scope-recur"
+          ],
+          "policy": "bounded"
+        },
+        {
+          "groupId": "group:scope-stop",
+          "kind": "selection",
+          "edgeIds": [
+            "edge:scope-stop"
+          ],
+          "policy": "exactly-one",
+          "exhaustive": true,
+          "exclusive": true
+        }
+      ],
+      "recurrenceAuthorities": [
+        {
+          "recurrenceAuthorityId": "recurrence:scope-loop",
+          "continuationVariant": "CONTINUE",
+          "stopVariant": "STOP",
+          "maximumIterations": 2,
+          "cancellationPolicy": "immediate",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "requiredProviderSlots": [
+        {
+          "slotId": "slot:cell:scope-done",
+          "cellId": "cell:scope-done",
+          "mechanicId": "cell:scope-done",
+          "profileConstraints": [
+            "deterministic"
+          ]
+        },
+        {
+          "slotId": "slot:cell:scope-joined",
+          "cellId": "cell:scope-joined",
+          "mechanicId": "cell:scope-joined",
+          "profileConstraints": [
+            "deterministic"
+          ]
+        },
+        {
+          "slotId": "slot:cell:scope-loop",
+          "cellId": "cell:scope-loop",
+          "mechanicId": "cell:scope-loop",
+          "profileConstraints": [
+            "deterministic"
+          ]
+        },
+        {
+          "slotId": "slot:cell:scope-review",
+          "cellId": "cell:scope-review",
+          "mechanicId": "cell:scope-review",
+          "profileConstraints": [
+            "deterministic"
+          ]
+        },
+        {
+          "slotId": "slot:cell:scope-root",
+          "cellId": "cell:scope-root",
+          "mechanicId": "cell:scope-root",
+          "profileConstraints": [
+            "deterministic"
+          ]
+        }
+      ]
+    },
+    "realizationOverlay": {
+      "overlayType": "execution-graph-realization-overlay.v1",
+      "overlayId": "overlay:graph:decomposed-recurrence-rejoin:portable",
+      "graphId": "graph:decomposed-recurrence-rejoin",
+      "canonicalGraphDigest": "sha256:493bee0a2960e4ffeb64702db52bf352cbdc36917d731079a028fd09695c61f3",
+      "targetId": "portable",
+      "providerBindings": [
+        {
+          "slotId": "slot:cell:scope-root",
+          "cellId": "cell:scope-root",
+          "mechanicId": "cell:scope-root",
+          "providerProfileId": "portable:cell:scope-root",
+          "providerProfileDigest": "sha256:98df5b129beb5aace5a1258ef7bfb2081e5ef21ceaddd88a64cbd511b3ccd9b2",
+          "implementationRef": "fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:scope-loop",
+          "cellId": "cell:scope-loop",
+          "mechanicId": "cell:scope-loop",
+          "providerProfileId": "portable:cell:scope-loop",
+          "providerProfileDigest": "sha256:6b9d03bccc890f543854385e5e481220058784a3c1460857e1e3dba839792f83",
+          "implementationRef": "fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:scope-done",
+          "cellId": "cell:scope-done",
+          "mechanicId": "cell:scope-done",
+          "providerProfileId": "portable:cell:scope-done",
+          "providerProfileDigest": "sha256:ba4e129f4a9ed86e0ee0a3ebd2ba614f8911aa3d5208bc1eea048fb3632bdb47",
+          "implementationRef": "fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:scope-review",
+          "cellId": "cell:scope-review",
+          "mechanicId": "cell:scope-review",
+          "providerProfileId": "portable:cell:scope-review",
+          "providerProfileDigest": "sha256:2ebe9b0ef2b003402c146faa020d5dd3db74fb42344fd53e75732a6ba52607bd",
+          "implementationRef": "fixture-provider"
+        },
+        {
+          "slotId": "slot:cell:scope-joined",
+          "cellId": "cell:scope-joined",
+          "mechanicId": "cell:scope-joined",
+          "providerProfileId": "portable:cell:scope-joined",
+          "providerProfileDigest": "sha256:8c293607802122d40747a7a94ddc60bddc779e039ef8db9ef62dc6729052aecb",
+          "implementationRef": "fixture-provider"
+        }
+      ],
+      "physicalCells": [],
+      "physicalEdges": []
+    }
+  },
+  "input": {
+    "count": 0
+  },
+  "expected": {
+    "outcome": {
+      "findings": {
+        "findings": []
+      },
+      "review": {
+        "review": "AGREE"
+      }
+    },
+    "joinIterationId": null
+  }
+}

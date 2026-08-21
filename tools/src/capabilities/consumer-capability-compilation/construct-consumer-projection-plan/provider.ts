@@ -14,7 +14,8 @@ export class ConstructConsumerProjectionPlanProvider implements ResponsibilityPr
       graph: input.graph,
       responsibilityEvidence: input.responsibilityEvidence,
       targets: input.targets,
-      preserveUntargeted: input.preserveUntargeted
+      preserveUntargeted: input.preserveUntargeted,
+      ...(input.proofProfile ? { proofProfile: input.proofProfile } : {})
     });
   }
 }

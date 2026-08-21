@@ -27,7 +27,8 @@ export async function projectConsumerCapability(
   const compilerOptions: ConsumerCompilationOptions = {
     ...(options.projectionTargets ? { projectionTargets: options.projectionTargets } : {}),
     ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}),
-    ...(options.executionId ? { executionId: options.executionId } : {})
+    ...(options.executionId ? { executionId: options.executionId } : {}),
+    ...(options.proofProfile ? { proofProfile: options.proofProfile } : {})
   };
   return new ConsumerCapabilityCompiler(repositoryRoot).compile(workspaceRoot, compilerOptions);
 }
@@ -39,7 +40,14 @@ async function main(): Promise<void> {
   const projectionTargets = targetOption
     ? targetOption.slice("--targets=".length).split(",").filter(Boolean) as ConsumerCompilationOptions["projectionTargets"]
     : undefined;
-  const result = await projectConsumerCapability(workspaceRoot, projectionTargets ? { projectionTargets } : {});
+  const proofProfileOption = process.argv.find((argument) => argument.startsWith("--proof-profile="));
+  const proofProfile = proofProfileOption
+    ? JSON.parse(fs.readFileSync(path.resolve(proofProfileOption.slice("--proof-profile=".length)), "utf8")) as ConsumerCompilationOptions["proofProfile"]
+    : undefined;
+  const result = await projectConsumerCapability(workspaceRoot, {
+    ...(projectionTargets ? { projectionTargets } : {}),
+    ...(proofProfile ? { proofProfile } : {})
+  });
   process.stdout.write(
     `Projected executable consumer capability '${String(result.capability.capabilityId)}' with ` +
     `${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), ${Object.keys(result.queries).join("+")} runtime(s), and tests into ` +

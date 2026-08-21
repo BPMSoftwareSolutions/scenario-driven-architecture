@@ -181,16 +181,8 @@ async function executeLinearPlan(application, input, options = {}) {
             }
             const portId = binding.bindingId.replace(/^port:/, "");
             const declaredOutcome = options.portOutcomes?.[portId];
-            const carrierOutcome = declaredOutcome?.byCarrierType?.[produced?.carrierType] ?? declaredOutcome;
-            if (carrierOutcome !== undefined) {
-              if (!carrierOutcome || typeof carrierOutcome !== "object" || Array.isArray(carrierOutcome)) {
-                throw new Error(`FIXTURE_PORT_OUTCOME_INVALID: '${portId}'.`);
-              }
-              if (carrierOutcome.status === "FAILURE") {
-                throw new Error(carrierOutcome.error?.code ?? `FIXTURE_PORT_FAILURE: '${portId}'.`);
-              }
-              if (!("output" in carrierOutcome)) throw new Error(`FIXTURE_PORT_OUTPUT_MISSING: '${portId}'.`);
-              produced = structuredClone(carrierOutcome.output);
+            if (declaredOutcome !== undefined) {
+              produced = fixturePortOutput(portId, declaredOutcome, produced);
             } else {
               const provider = resolveMechanic(mechanics.eventPorts, binding, "event-port");
               produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions, signal: options.signal });
@@ -278,6 +270,19 @@ function resolveFixtureGraphValue(value, catalog, stack = []) {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveFixtureGraphValue(item, catalog, stack)]));
 }
 
+function fixturePortOutput(portId, declared, input) {
+  const selected = declared?.byCarrierType?.[input?.carrierType] ?? declared;
+  if (!selected || typeof selected !== "object" || Array.isArray(selected)) {
+    throw new Error(`FIXTURE_PORT_OUTCOME_INVALID: '${portId}'.`);
+  }
+  if (selected.status === "FAILURE") {
+    throw new Error(selected.error?.code ?? `FIXTURE_PORT_FAILURE: '${portId}'.`);
+  }
+  if (Object.hasOwn(selected, "output")) return structuredClone(selected.output);
+  if (!Object.hasOwn(selected, "status")) return structuredClone(selected);
+  throw new Error(`FIXTURE_PORT_OUTPUT_MISSING: '${portId}'.`);
+}
+
 function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {}, rootInput = null, portOutcomes = {}, options = {}) {
   const plan = application.plan;
   const terminalCells = fixtureTerminalCells(plan.canonicalGraph);
@@ -308,9 +313,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
       : cellById.get(context.cellId)?.semanticAddress.split("#/")[0];
     const portOutcome = portId ? portOutcomes[portId] : undefined;
     const declared = (scenarioId ? graphOutcomes[scenarioId] : undefined) ?? (
-      portOutcome && typeof portOutcome === "object" && !Array.isArray(portOutcome) && Object.hasOwn(portOutcome, "output")
-        ? { outcomeValue: portOutcome.output }
-        : undefined
+      portOutcome !== undefined ? { outcomeValue: fixturePortOutput(portId, portOutcome, input) } : undefined
     );
     if (declared !== undefined) {
       const occurrenceKey = scenarioId ?? portId;
@@ -380,6 +383,9 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
         // its declared topology without inventing a partial binding value.
         return { outcomeValue: input, outcomeVariant: "VALUE" };
       }
+    }
+    if (context.authorityId === "mechanic:identity.v1") {
+      return { outcomeValue: input, outcomeVariant: "VALUE" };
     }
     throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${context.cellId}'.`);
   };
@@ -534,6 +540,33 @@ bind.cli = async (baseUrl, bindingRef) => {
   const application = loadPlanApplication(baseUrl, bindingRef);
   const encodedInput = process.argv[2] ?? (!process.stdin.isTTY ? fs.readFileSync(0, "utf8").trim() : "");
   if (!encodedInput) throw new Error("Expected canonical JSON input as one argument or on stdin.");
+  if (encodedInput.startsWith("--fixture=")) {
+    const fixtureId = encodedInput.slice("--fixture=".length);
+    const fixture = application.fixtures.fixtures.find((candidate) => candidate.fixtureId === fixtureId);
+    if (!fixture) throw new Error(`UNKNOWN_PROJECTED_FIXTURE: '${fixtureId}'.`);
+    const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projected-fixture-"));
+    const testArtifactRootMarker = crypto.randomUUID();
+    try {
+      fs.writeFileSync(path.join(testArtifactRoot, ".sda-test-artifact-root.json"), JSON.stringify({
+        marker: testArtifactRootMarker,
+        root: testArtifactRoot
+      }), "utf8");
+      const fixtureCatalog = { ...(application.fixtures.graphOutcomeCatalog ?? {}), ...(fixture.graphOutcomeCatalog ?? {}) };
+      const result = await executePlan(application, resolveFixtureGraphValue(fixture.input, fixtureCatalog), {
+        portOutcomes: { ...(application.fixtures.portOutcomes ?? {}), ...(fixture.portOutcomes ?? {}) },
+        graphOutcomes: fixture.graphOutcomes,
+        graphOutcomeCatalog: fixtureCatalog,
+        testExecution: true,
+        testArtifactRoot,
+        testArtifactRootMarker
+      });
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+      process.exitCode = result.disposition === fixture.expected.disposition ? 0 : 1;
+    } finally {
+      fs.rmSync(testArtifactRoot, { recursive: true, force: true });
+    }
+    return;
+  }
   let input;
   try {
     input = JSON.parse(encodedInput);

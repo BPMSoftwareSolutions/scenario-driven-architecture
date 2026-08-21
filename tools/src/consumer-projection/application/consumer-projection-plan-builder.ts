@@ -7,6 +7,7 @@ import type {
 } from "../model/consumer-projection-plan.js";
 import type { PlatformResponsibilityResolutionEvidence } from "../model/platform-responsibility-resolution.js";
 import type {
+  ConsumerCrossApplyProofProfile,
   ConsumerProjectionTarget,
   ConsumerWorkspaceFacts,
   JsonRecord
@@ -44,6 +45,7 @@ export class ConsumerProjectionPlanBuilder {
     readonly responsibilityEvidence: PlatformResponsibilityResolutionEvidence;
     readonly targets: readonly ConsumerProjectionTarget[];
     readonly preserveUntargeted: boolean;
+    readonly proofProfile?: ConsumerCrossApplyProofProfile;
   }): ConsumerProjectionPlanEvidence {
     const { facts, graph, responsibilityEvidence, targets } = options;
     const primaryTarget = targets[0];
@@ -213,6 +215,7 @@ export class ConsumerProjectionPlanBuilder {
       outputDirectory: "projected",
       targets: Object.freeze([...targets]),
       preserveUntargeted: options.preserveUntargeted,
+      ...(options.proofProfile ? { proofProfile: Object.freeze({ ...options.proofProfile }) } : {}),
       authorityRefs: Object.freeze([
         facts.declaration.feature,
         facts.declaration.capability,

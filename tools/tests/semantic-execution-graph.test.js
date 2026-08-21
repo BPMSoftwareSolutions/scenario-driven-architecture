@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -428,6 +429,52 @@ test("nested decomposition returns through the declared parent outcome", async (
   const result = await new GraphTokenScheduler(source, overlay, { providers: { "provider:cell:child": (input) => ({ outcomeValue: { ...input, nested: true } }) } }).execute({ value: 1 });
   assert.deepEqual(result.outcome, { value: 1, nested: true });
   assert.deepEqual(result.cellTestimony.map((item) => item.cellId), [child.cellId, parent.cellId]);
+});
+
+test("projected Node execution admits only the declared configless identity mechanic", async () => {
+  const { canonicalGraphDigest } = await api();
+  const { platformMechanics } = await import(pathToFileURL(path.join(
+    REPO_ROOT,
+    "languages/typescript/runtimes/node/admitted-consumer-platform.mjs"
+  )).href);
+  const execute = async (authorityId) => {
+    const identity = cell("cell:configless-identity", {
+      authorityId,
+      terminal: true,
+      variants: ["VALUE"]
+    });
+    const source = graph("configless-identity", identity, [identity], []);
+    const overlay = await overlayFor(source);
+    const valueSchema = { $id: "https://fixtures.scenario-driven.io/value.v1.schema.json" };
+    const plan = {
+      executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v3",
+      canonicalGraphDigest: canonicalGraphDigest(source),
+      canonicalGraph: source,
+      realizationOverlay: overlay,
+      bindingAuthorities: [],
+      contractCatalog: {
+        authorityType: "consumer-contract-authorities.v1",
+        contracts: {
+          "value.v1": {
+            schemaRef: "value.schema.json",
+            schemaDigest: crypto.createHash("sha256").update(JSON.stringify(valueSchema)).digest("hex"),
+            schema: valueSchema
+          }
+        }
+      }
+    };
+    return platformMechanics.invokeScenario({
+      bindingUrl: pathToFileURL(path.join(REPO_ROOT, "examples/generic-capability/application-binding.json")).href,
+      plan
+    }, { identity: "preserved" });
+  };
+
+  const result = await execute("mechanic:identity.v1");
+  assert.equal(result.disposition, "terminated");
+  assert.deepEqual(result.outcome, { identity: "preserved" });
+  const undeclared = await execute("mechanic:undeclared-configless.v1");
+  assert.equal(undeclared.disposition, "failed");
+  assert.match(undeclared.outcome.message, /UNDECLARED_EXECUTION_MECHANIC/);
 });
 
 test("a decomposed transformation retains its entering carrier as lexical input", async () => {

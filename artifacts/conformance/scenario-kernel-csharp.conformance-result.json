@@ -2,8 +2,8 @@
   "conformanceType": "scenario-kernel-admission-result.v1",
   "implementationId": "scenario-kernel-csharp",
   "language": "csharp",
-  "generatedAt": "2026-08-21T22:22:52.790Z",
-  "proofInputDigest": "sha256:44d162f2c58a65f611a8c8a097b50a4aa42bbb8916ec16fb06c47d3f2e31477e",
+  "generatedAt": "2026-08-21T23:17:52.211Z",
+  "proofInputDigest": "sha256:8a175bf3cf9db893b9414717e4ce4fc17e47f1ababa0f817ab912e4f493ed7e3",
   "evaluationDisposition": "COMPLETE",
   "admissionDisposition": "ADMITTED",
   "implementationOrigin": {
@@ -135,6 +135,7 @@
         "cell-execution-testimony.schema.json",
         "consumer-capability-fixtures.schema.json",
         "consumer-conformance-query-authority.schema.json",
+        "consumer-cross-apply-proof-profile.schema.json",
         "consumer-execution-authorities.schema.json",
         "consumer-execution-authorities.v2.schema.json",
         "consumer-experience-closure.schema.json",

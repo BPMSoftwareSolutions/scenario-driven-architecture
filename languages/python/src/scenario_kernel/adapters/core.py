@@ -230,9 +230,15 @@ class DeclarativeConsumerMechanics:
 def _path_value(source: object, dotted_path: str = "") -> object:
     value = source
     for segment in filter(None, dotted_path.split(".")):
-        if not isinstance(value, dict):
+        if isinstance(value, dict):
+            value = value.get(segment)
+            continue
+        if isinstance(value, list) and segment.isdigit():
+            index = int(segment)
+            value = value[index] if 0 <= index < len(value) else None
+            continue
+        else:
             return None
-        value = value.get(segment)
     return value
 
 

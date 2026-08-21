@@ -116,6 +116,21 @@ def test_python_authority_transformation_parse_json_decodes_an_embedded_document
     assert engine.transform(expression, {"raw": '{"jobs": [{"id": 1}]}'}) == {"jobs": [{"id": 1}]}
 
 
+def test_python_authority_transformation_resolves_numeric_array_path_segments() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {
+        "op": "path",
+        "from": "input",
+        "path": "findings.findings.0.code",
+    }
+    assert engine.transform(expression, {
+        "findings": {"findings": [{"code": "identity-drift"}]},
+    }) == "identity-drift"
+    assert engine.transform(expression, {
+        "findings": {"findings": []},
+    }) is None
+
+
 def test_python_authority_transformation_decodes_observed_bytes_and_serializes_compact_json() -> None:
     engine = SemanticTransformationEngine()
     decoded = engine.transform(

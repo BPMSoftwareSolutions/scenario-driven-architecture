@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -15,6 +16,11 @@ public delegate ValueTask<GraphProviderOutcome> GraphProvider(
     GraphExecutionContext context,
     CancellationToken cancellationToken);
 
+public delegate ValueTask<JsonNode?> GraphBindingProjector(
+    string bindingAuthorityId,
+    JsonNode? input,
+    CancellationToken cancellationToken);
+
 public sealed record GraphExecutionContext(
     string GraphId,
     string CellId,
@@ -22,7 +28,8 @@ public sealed record GraphExecutionContext(
     string RootExecutionId,
     string? ProviderProfileId,
     JsonObject? Configuration,
-    string? PrimitiveProfileId)
+    string? PrimitiveProfileId,
+    JsonNode? DecompositionInput)
 {
     public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
         string requestedPrimitiveProfileId,
@@ -38,10 +45,18 @@ public sealed record GraphExecutionContext(
 /// <summary>Target-native scheduler over immutable plan-v3 graph data.</summary>
 public sealed class SemanticExecutionGraphScheduler
 {
-    private sealed record Token(string CellId, JsonNode? Input, string? ParentExecutionId, string? ReturnExecutionId = null);
+    private sealed record Token(
+        string CellId,
+        JsonNode? Input,
+        string? ParentExecutionId,
+        string? ReturnExecutionId = null,
+        string? IterationId = null,
+        IReadOnlyList<string?>? ReturnIterationIds = null,
+        IReadOnlyList<JsonNode?>? DecompositionInputs = null);
 
     private readonly JsonObject graph;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
+    private readonly GraphBindingProjector? projectBinding;
     private readonly Dictionary<string, JsonObject> cells = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<JsonObject>> outgoing = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> bindings = new(StringComparer.Ordinal);
@@ -49,7 +64,10 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly Dictionary<string, JsonObject> recurrences = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> decompositions = new(StringComparer.Ordinal);
 
-    public SemanticExecutionGraphScheduler(JsonObject plan, IReadOnlyDictionary<string, GraphProvider> providers)
+    public SemanticExecutionGraphScheduler(
+        JsonObject plan,
+        IReadOnlyDictionary<string, GraphProvider> providers,
+        GraphBindingProjector? projectBinding = null)
     {
         if (plan["executionEmbodimentPlanType"]?.GetValue<string>() != "consumer-execution-embodiment-plan.v3")
             throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
@@ -61,6 +79,7 @@ public sealed class SemanticExecutionGraphScheduler
         if (plan["canonicalGraphDigest"]?.GetValue<string>() != digest || overlay["canonicalGraphDigest"]?.GetValue<string>() != digest)
             throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
         this.providers = providers;
+        this.projectBinding = projectBinding;
         foreach (var cell in graph["cells"]!.AsArray().Select(item => item!.AsObject())) cells.Add(Text(cell, "cellId"), cell);
         foreach (var edge in graph["edges"]!.AsArray().Select(item => item!.AsObject()))
         {
@@ -115,7 +134,15 @@ public sealed class SemanticExecutionGraphScheduler
             if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
             {
                 foreach (var entry in decomposition["entryCellIds"]!.AsArray().Select(item => item!.GetValue<string>()).Order())
-                    queue.Enqueue(new Token(entry, token.Input?.DeepClone(), executionId));
+                    queue.Enqueue(new Token(
+                        entry,
+                        token.Input?.DeepClone(),
+                        executionId,
+                        IterationId: token.IterationId,
+                        ReturnIterationIds: (token.ReturnIterationIds ?? Array.Empty<string?>())
+                            .Append(token.IterationId).ToArray(),
+                        DecompositionInputs: (token.DecompositionInputs ?? Array.Empty<JsonNode?>())
+                            .Append(token.Input?.DeepClone()).ToArray()));
                 continue;
             }
             GraphProviderOutcome outcome;
@@ -124,7 +151,13 @@ public sealed class SemanticExecutionGraphScheduler
                 outcome = new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
             else
             {
-                (outcome, profile) = await ExecuteCellAsync(cell, token.Input, executionId, rootExecutionId!, cancellationToken);
+                (outcome, profile) = await ExecuteCellAsync(
+                    cell,
+                    token.Input,
+                    token.DecompositionInputs?.LastOrDefault(),
+                    executionId,
+                    rootExecutionId!,
+                    cancellationToken);
             }
             var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
             cellTestimony.Add(new JsonObject
@@ -145,11 +178,17 @@ public sealed class SemanticExecutionGraphScheduler
             foreach (var edge in selected)
             {
                 JsonNode? edgeInput = outcome.OutcomeValue?.DeepClone();
+                if (edge["bindingAuthorityId"] is JsonValue bindingValue)
+                {
+                    var bindingAuthorityId = bindingValue.GetValue<string>();
+                    if (projectBinding is null) throw new InvalidOperationException($"UNDECLARED_EDGE_BINDING_MECHANIC: '{bindingAuthorityId}'");
+                    edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken);
+                }
                 var admission = "admitted";
                 if (Text(edge, "kind") == "join")
                 {
                     var target = Text(edge["to"]!.AsObject(), "cellId");
-                    var key = $"{Text(edge, "groupId")}:{target}:{token.ParentExecutionId ?? "root"}";
+                    var key = $"{Text(edge, "groupId")}:{target}:{token.IterationId ?? rootExecutionId}";
                     var group = groups[Text(edge, "groupId")];
                     var firstAdmitted = Text(group, "policy") == "first-admitted";
                     if (firstAdmitted && completedFirstJoins.Contains(key))
@@ -182,7 +221,27 @@ public sealed class SemanticExecutionGraphScheduler
                 var destination = Text(edge["to"]!.AsObject(), "cellId");
                 var returnExecutionId = Text(edge, "kind") == "return"
                     ? token.ParentExecutionId ?? $"{rootExecutionId}:{destination}:1" : null;
-                queue.Enqueue(new Token(destination, edgeInput, token.ParentExecutionId, returnExecutionId));
+                var iterationId = Text(edge, "kind") == "recurrence"
+                    ? $"iteration:{Text(edge, "recurrenceAuthorityId")}:{recurrenceCounts[Text(edge, "recurrenceAuthorityId")]}"
+                    : token.IterationId;
+                var returnIterationIds = token.ReturnIterationIds ?? Array.Empty<string?>();
+                var decompositionInputs = token.DecompositionInputs ?? Array.Empty<JsonNode?>();
+                var destinationIterationId = Text(edge, "kind") == "return" && returnIterationIds.Count > 0
+                    ? returnIterationIds[^1] : iterationId;
+                var destinationReturnIterationIds = Text(edge, "kind") == "return"
+                    ? returnIterationIds.Take(Math.Max(0, returnIterationIds.Count - 1)).ToArray()
+                    : returnIterationIds;
+                var destinationDecompositionInputs = Text(edge, "kind") == "return"
+                    ? decompositionInputs.Take(Math.Max(0, decompositionInputs.Count - 1)).ToArray()
+                    : decompositionInputs;
+                queue.Enqueue(new Token(
+                    destination,
+                    edgeInput,
+                    token.ParentExecutionId,
+                    returnExecutionId,
+                    destinationIterationId,
+                    destinationReturnIterationIds,
+                    destinationDecompositionInputs));
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
@@ -218,6 +277,7 @@ public sealed class SemanticExecutionGraphScheduler
     private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteCellAsync(
         JsonObject cell,
         JsonNode? input,
+        JsonNode? decompositionInput,
         string executionId,
         string rootExecutionId,
         CancellationToken cancellationToken)
@@ -231,7 +291,8 @@ public sealed class SemanticExecutionGraphScheduler
         if (!providers.TryGetValue(profile, out var provider)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{profile}'");
         var raw = await provider(input?.DeepClone(), new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-            execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>()), cancellationToken);
+            execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
+            decompositionInput?.DeepClone()), cancellationToken);
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
@@ -299,7 +360,11 @@ public sealed class SemanticExecutionGraphScheduler
     private static string Digest(JsonNode value)
     {
         var canonical = Canonical(value);
-        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToJsonString(new JsonSerializerOptions { WriteIndented = false })))).ToLowerInvariant()}";
+        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        })))).ToLowerInvariant()}";
     }
 
     private static JsonNode Canonical(JsonNode? value)

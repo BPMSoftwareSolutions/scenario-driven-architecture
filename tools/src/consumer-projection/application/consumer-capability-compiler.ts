@@ -31,6 +31,7 @@ import type { ConsumerProjectionPlanEvidence } from "../model/consumer-projectio
 import type { PlatformResponsibilityResolutionEvidence } from "../model/platform-responsibility-resolution.js";
 import type { PlatformResponsibilityResolution } from "../model/platform-responsibility-resolution.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
+import type { ConsumerCrossApplyProofProfile } from "../model/consumer-workspace-facts.js";
 import { CsharpConsumerApplicationProvider } from "../providers/csharp/consumer-application-provider.js";
 import { NodeConsumerApplicationProvider } from "../providers/node/consumer-application-provider.js";
 import { PythonConsumerApplicationProvider } from "../providers/python/consumer-application-provider.js";
@@ -42,6 +43,7 @@ export interface ConsumerCompilationOptions {
   readonly projectionTargets?: readonly ConsumerProjectionTarget[];
   readonly failureInjection?: "before-publish";
   readonly executionId?: string;
+  readonly proofProfile?: ConsumerCrossApplyProofProfile;
 }
 
 export interface ConsumerCompilationResult {
@@ -104,7 +106,38 @@ export class ConsumerCapabilityCompiler {
     const schemaAdmission = new AjvSchemaAdmission(path.join(this.repositoryRoot, "kernel", "schemas"));
     const repository = new NodeConsumerWorkspaceRepository(this.repositoryRoot, schemaAdmission, new SystemClock());
     const facts = repository.load(workspaceRoot);
-    const targets = options.projectionTargets ?? facts.workspace.value.projectionTargets;
+    if (options.proofProfile) {
+      const validation = schemaAdmission.validate(options.proofProfile, "consumer-cross-apply-proof-profile.schema.json");
+      if (!validation.valid) {
+        throw new Error(`Cross-Apply proof profile failed schema admission: ${JSON.stringify(validation.errors)}`);
+      }
+      if (options.proofProfile.capabilityId !== facts.workspace.value.consumerId) {
+        throw new Error("CROSS_APPLY_CAPABILITY_ID_DIVERGED");
+      }
+      if (options.proofProfile.capabilityAuthorityDigest !== facts.capabilityAuthority.digest) {
+        throw new Error("CROSS_APPLY_CAPABILITY_AUTHORITY_DIGEST_DIVERGED");
+      }
+      const mandatoryTargets = new Set(options.proofProfile.mandatoryTargets);
+      const bindingIdentities = new Set<string>();
+      for (const binding of options.proofProfile.bindings) {
+        if (!mandatoryTargets.has(binding.target)) {
+          throw new Error(`CROSS_APPLY_BINDING_TARGET_NOT_MANDATORY: '${binding.target}'`);
+        }
+        const identity = `${binding.target}\u0000${binding.requestedCapabilityId}`;
+        if (bindingIdentities.has(identity)) {
+          throw new Error(
+            `CROSS_APPLY_BINDING_IDENTITY_DUPLICATED: '${binding.target}:${binding.requestedCapabilityId}'`
+          );
+        }
+        bindingIdentities.add(identity);
+      }
+    }
+    const targets = options.proofProfile?.mandatoryTargets ?? options.projectionTargets ?? facts.workspace.value.projectionTargets;
+    if (options.proofProfile && options.projectionTargets && JSON.stringify(
+      [...options.proofProfile.mandatoryTargets].sort()
+    ) !== JSON.stringify([...options.projectionTargets].sort())) {
+      throw new Error("CROSS_APPLY_TARGET_SET_DIVERGED");
+    }
     if (targets.length === 0) throw new Error("Consumer projection requires at least one target.");
     const supported = new Set<ConsumerProjectionTarget>(["node", "csharp", "python"]);
     for (const target of targets) {
@@ -132,7 +165,9 @@ export class ConsumerCapabilityCompiler {
     const responsibilityClosure = await host.executeScenario({
       scenario: scenario(scenarios, "resolve-platform-responsibilities"),
       input: { sourceAdmission, graph, targets },
-      provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ResolvePlatformResponsibilitiesProvider(new NodePlatformCapabilityRepository(this.repositoryRoot))),
+      provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ResolvePlatformResponsibilitiesProvider(
+        new NodePlatformCapabilityRepository(this.repositoryRoot, options.proofProfile)
+      )),
       obligation: new ResolvePlatformResponsibilitiesObligation(), executionId: `${rootExecutionId}-responsibilities`, rootExecutionId
     });
     if ((responsibilityClosure.evidence as any)?.disposition === "MISSING") {
@@ -145,7 +180,14 @@ export class ConsumerCapabilityCompiler {
 
     const planClosure = await host.executeScenario({
       scenario: scenario(scenarios, "construct-consumer-projection-plan"),
-      input: { sourceAdmission, graph, responsibilityEvidence, targets, preserveUntargeted: options.projectionTargets !== undefined },
+      input: {
+        sourceAdmission,
+        graph,
+        responsibilityEvidence,
+        targets,
+        preserveUntargeted: options.projectionTargets !== undefined,
+        ...(options.proofProfile ? { proofProfile: options.proofProfile } : {})
+      },
       provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ConstructConsumerProjectionPlanProvider(this.repositoryRoot, [
         new NodeConsumerApplicationProvider(), new CsharpConsumerApplicationProvider(), new PythonConsumerApplicationProvider()
       ])),
