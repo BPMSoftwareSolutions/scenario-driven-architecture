@@ -237,7 +237,8 @@ export class SemanticExecutionGraphCompiler {
                     edgeContractId: parentCell.outcome.contractId,
                     authorityDigest: sha256({ parent: parentCell.cellId, target: exitCell.cellId }),
                     sourcePointers: Object.freeze([invocation.pointer]),
-                    ...(exitCell.outcome.contractId !== parentCell.outcome.contractId
+                    ...(exitCell.outcome.contractId !== parentCell.outcome.contractId &&
+                        parentCell.outcome.contractId !== "semantic-value.v1"
                         ? { bindingAuthorityId: `binding:invoke-return:${invocation.operationCellId}` } : {})
                 }));
             }

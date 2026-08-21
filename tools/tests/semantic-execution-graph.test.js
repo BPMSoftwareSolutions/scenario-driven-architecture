@@ -205,7 +205,10 @@ test("nested invocation returns only after every reachable branch reaches a term
       semanticProgress: "the complete nested circuit closes"
     }],
     executionAuthorities: [
-      { id: "root.v1", owningScenarioId: "root", operations: [{ kind: "invoke-scenario", scenarioId: "boundary" }] },
+      { id: "root.v1", owningScenarioId: "root", operations: [
+        { kind: "invoke-scenario", scenarioId: "boundary" },
+        { kind: "invoke-port", portId: "root-close-port" }
+      ] },
       { id: "boundary.v1", owningScenarioId: "boundary", operations: [{ kind: "invoke-port", portId: "boundary-port" }] },
       { id: "close.v1", owningScenarioId: "close", operations: [{ kind: "invoke-port", portId: "close-port" }] }
     ],
@@ -213,7 +216,7 @@ test("nested invocation returns only after every reachable branch reaches a term
       interfaceAuthorityType: "consumer-interface-authority.v1",
       contractValidatorCapabilityId: "sda-fixture-contract-validator.v1",
       interfaces: [],
-      portBindings: ["boundary-port", "close-port"].map((portId) => ({
+      portBindings: ["boundary-port", "close-port", "root-close-port"].map((portId) => ({
         portId,
         platformCapabilityId: "sda-declarative-value-port.v1",
         configuration: { outcome: { carrierType: "result.v1" } }
@@ -228,6 +231,10 @@ test("nested invocation returns only after every reachable branch reaches a term
   assert.deepEqual(decomposition.exitCellIds, ["cell:scenario:close"]);
   assert.ok(compiled.graph.edges.some((edge) => edge.kind === "return" &&
     edge.from.cellId === "cell:scenario:close" && edge.to.cellId === invocationCellId));
+  const invocationReturn = compiled.graph.edges.find((edge) => edge.kind === "return" &&
+    edge.from.cellId === "cell:scenario:close" && edge.to.cellId === invocationCellId);
+  assert.equal(invocationReturn.edgeContractId, "semantic-value.v1");
+  assert.equal("bindingAuthorityId" in invocationReturn, false);
   assert.ok(!compiled.graph.edges.some((edge) => edge.kind === "return" &&
     edge.from.cellId === "cell:scenario:boundary" && edge.to.cellId === invocationCellId));
 });
