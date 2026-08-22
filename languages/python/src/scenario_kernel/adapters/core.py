@@ -314,6 +314,9 @@ class SemanticTransformationEngine:
         if operation == "base64-decode-utf8": return base64.b64decode(str(evaluate(expression.get("value"))), validate=True).decode("utf-8")
         if operation == "json-stringify": return json.dumps(evaluate(expression.get("value")), ensure_ascii=False, separators=(",", ":"))
         if operation == "parse-json": return json.loads(str(evaluate(expression.get("value"))))
+        if operation == "try-parse-json":
+            try: return {"disposition": "PARSED", "value": json.loads(str(evaluate(expression.get("value"))))}
+            except (json.JSONDecodeError, TypeError, ValueError): return {"disposition": "NOT_PARSED", "value": None}
         if operation == "let":
             bindings = expression.get("bindings")
             if not isinstance(bindings, dict): raise ValueError("let requires bindings")

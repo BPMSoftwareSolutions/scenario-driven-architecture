@@ -133,3 +133,15 @@ test("declarative transformations enumerate object values in lexical key order",
     "z.schema.json"
   ]);
 });
+
+test("declarative transformations classify malformed JSON without throwing", () => {
+  const expression = { op: "try-parse-json", value: { op: "path", from: "input", path: "text" } };
+  assert.deepEqual(evaluateExpression(expression, { input: { text: '{"valid":true}' } }), {
+    disposition: "PARSED",
+    value: { valid: true }
+  });
+  assert.deepEqual(evaluateExpression(expression, { input: { text: '{"invalid":]' } }), {
+    disposition: "NOT_PARSED",
+    value: null
+  });
+});

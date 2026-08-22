@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Adapters.Consumer;
@@ -53,6 +54,7 @@ public sealed class SemanticTransformationEngine
             "base64-decode-utf8" => JsonValue.Create(Encoding.UTF8.GetString(Convert.FromBase64String(AsString(Eval("value"))))),
             "json-stringify" => JsonValue.Create(Eval("value")?.ToJsonString() ?? "null"),
             "parse-json" => JsonNode.Parse(AsString(Eval("value"))),
+            "try-parse-json" => TryParseJson(AsString(Eval("value"))),
             "let" => EvaluateLet(authority, scope),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
         };
@@ -117,6 +119,26 @@ public sealed class SemanticTransformationEngine
         var next = new Dictionary<string, JsonNode?>(scope);
         foreach (var binding in bindings) next[binding.Key] = Evaluate(binding.Value, next);
         return Evaluate(authority["value"], next);
+    }
+
+    private static JsonObject TryParseJson(string text)
+    {
+        try
+        {
+            return new JsonObject
+            {
+                ["disposition"] = "PARSED",
+                ["value"] = JsonNode.Parse(text)
+            };
+        }
+        catch (JsonException)
+        {
+            return new JsonObject
+            {
+                ["disposition"] = "NOT_PARSED",
+                ["value"] = null
+            };
+        }
     }
 
     private string EvaluateFormat(JsonObject authority, Dictionary<string, JsonNode?> scope)

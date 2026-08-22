@@ -48,6 +48,10 @@ export function evaluateExpression(expression, scope) {
     case "base64-decode-utf8": return Buffer.from(String(evaluate(expression.value)), "base64").toString("utf8");
     case "json-stringify": return JSON.stringify(evaluate(expression.value));
     case "parse-json": return JSON.parse(evaluate(expression.value));
+    case "try-parse-json": {
+      try { return { disposition: "PARSED", value: JSON.parse(evaluate(expression.value)) }; }
+      catch { return { disposition: "NOT_PARSED", value: null }; }
+    }
     case "let": {
       let nextScope = { ...scope };
       for (const [name, value] of Object.entries(expression.bindings)) nextScope = { ...nextScope, [name]: evaluate(value, nextScope) };

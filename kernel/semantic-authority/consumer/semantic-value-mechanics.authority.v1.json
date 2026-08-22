@@ -942,6 +942,35 @@
       }
     },
     {
+      "mechanicId": "try-parse-json",
+      "meaning": "Classify JSON text as parsed or not parsed without allowing malformed testimony to escape as a runtime exception.",
+      "input": "JSON text",
+      "output": "typed parse disposition and parsed value when available",
+      "inputContractId": "mechanic:try-parse-json:input.v1",
+      "outcomeContractId": "mechanic:try-parse-json:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/try-parse-json.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "try-parse-json",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        },
+        "authoringNote": "Returns PARSED with the parsed value or NOT_PARSED with null; provider-specific parser messages never enter semantic testimony."
+      }
+    },
+    {
       "mechanicId": "canonical-artifact-byte-planning",
       "meaning": "Derive the canonical content address of exact artifact bytes: SHA-256 digest with the declared digest prefix plus the admitted objects layout shard, independent of process, discovery order, timestamp, machine, user, or path.",
       "input": "exact artifact bytes and declared address layout",
@@ -974,5 +1003,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:5dfdedbbf21c0079dc9359d98167a65f08b9a2794cff6aee081795ba5b9cfe67"
+  "authorityDigest": "sha256:55f298ecdca5a65422d6fb5e4d60e403916a5cbe66939457108c3241792f4d06"
 }

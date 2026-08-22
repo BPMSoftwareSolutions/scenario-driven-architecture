@@ -122,6 +122,22 @@ def test_python_authority_transformation_enumerates_object_values_in_lexical_key
     ]
 
 
+def test_python_authority_transformation_classifies_malformed_json_without_throwing() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {
+        "op": "try-parse-json",
+        "value": {"op": "path", "from": "input", "path": "text"},
+    }
+    assert engine.transform(expression, {"text": '{"valid":true}'}) == {
+        "disposition": "PARSED",
+        "value": {"valid": True},
+    }
+    assert engine.transform(expression, {"text": '{"invalid":]'}) == {
+        "disposition": "NOT_PARSED",
+        "value": None,
+    }
+
+
 def test_python_authority_transformation_parse_json_decodes_an_embedded_document() -> None:
     engine = SemanticTransformationEngine()
     expression: dict[str, object] = {"op": "parse-json", "value": {"op": "path", "from": "input", "path": "raw"}}

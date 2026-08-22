@@ -230,6 +230,21 @@ public sealed class AdapterConformanceTests
     }
 
     [Fact]
+    public void Semantic_transformation_classifies_malformed_json_without_throwing()
+    {
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"try-parse-json","value":{"op":"path","from":"input","path":"text"}}
+            """)!.AsObject();
+
+        var parsed = engine.Transform(expression, JsonNode.Parse("""{"text":"{\"valid\":true}"}"""));
+        var notParsed = engine.Transform(expression, JsonNode.Parse("""{"text":"{\"invalid\":]"}"""));
+
+        Assert.Equal("""{"disposition":"PARSED","value":{"valid":true}}""", parsed!.ToJsonString());
+        Assert.Equal("""{"disposition":"NOT_PARSED","value":null}""", notParsed!.ToJsonString());
+    }
+
+    [Fact]
     public void Semantic_transformation_greater_than_accepts_a_length_derived_operand()
     {
         // Regression: length() produces a natively-constructed JsonValue<int>, which does not
