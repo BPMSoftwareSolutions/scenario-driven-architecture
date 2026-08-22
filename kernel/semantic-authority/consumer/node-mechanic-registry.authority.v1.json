@@ -154,10 +154,10 @@
       "invocation": "configuration"
     },
     {
-      "platformCapabilityId": "sda-batch-filesystem-shaper-port.v1",
+      "platformCapabilityId": "sda-governed-file-system-shaping-port.v2",
       "kind": "direct",
-      "providerModule": "batch-filesystem-shaper-provider.mjs",
-      "providerExport": "invokeBatchFsShaper",
+      "providerModule": "governed-file-system-shaping-provider.mjs",
+      "providerExport": "invokeGovernedFileSystemShaping",
       "invocation": "configuration"
     },
     {

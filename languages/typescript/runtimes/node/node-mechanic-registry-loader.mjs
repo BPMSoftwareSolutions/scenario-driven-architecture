@@ -8,7 +8,7 @@ import { nestedExecutionTestimony, invokeGovernedSerialExecution } from "./gover
 import { parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature } from "./canonical-capability-feature-resolution-provider.mjs";
 import { transactGovernedToolingBinding } from "./governed-tooling-binding-transaction-provider.mjs";
 import { invokeGovernedToolingMigrationOperation } from "./governed-tooling-migration-operation-provider.mjs";
-import { invokeBatchFsShaper } from "./batch-filesystem-shaper-provider.mjs";
+import { invokeGovernedFileSystemShaping } from "./governed-file-system-shaping-provider.mjs";
 import { invokeGenericLlmConnector } from "./generic-llm-connector-provider.mjs";
 import { bindExternalCredentialReference } from "./external-credential-reference-binding-provider.mjs";
 import { observeGovernedHttpExchange } from "./governed-http-exchange-provider.mjs";
@@ -263,4 +263,4 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
   return Object.freeze({ contractAdmissions, eventPorts, stateProjections, evidenceEvaluators });
 }
 
-export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, createSynchronousSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeBatchFsShaper, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };
+export { valueAt, canonicalizeValue, canonicalDigest, createGovernedEffectContext, matchesSchema, observeExternalRepresentation, evaluateExpression, createSchemaAdmission, createSynchronousSchemaAdmission, parseCanonicalCapabilityFeature, resolveCanonicalCapabilityFeature, transactGovernedToolingBinding, invokeGovernedToolingMigrationOperation, invokeGovernedFileSystemShaping, invokeGenericLlmConnector, bindExternalCredentialReference, observeGovernedHttpExchange, observeGovernedRepository, observeGovernedTargetExecution, invokeGovernedSerialExecution };

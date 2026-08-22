@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { valueAt } from "./native-mechanic-primitives.mjs";
 
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
+}
+
 export function evaluateExpression(expression, scope) {
   if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
   const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope);
@@ -47,6 +53,7 @@ export function evaluateExpression(expression, scope) {
     case "sha256": return crypto.createHash("sha256").update(String(evaluate(expression.value))).digest("hex");
     case "base64-decode-utf8": return Buffer.from(String(evaluate(expression.value)), "base64").toString("utf8");
     case "json-stringify": return JSON.stringify(evaluate(expression.value));
+    case "canonicalize": return canonicalize(evaluate(expression.value));
     case "parse-json": return JSON.parse(evaluate(expression.value));
     case "try-parse-json": {
       try { return { disposition: "PARSED", value: JSON.parse(evaluate(expression.value)) }; }

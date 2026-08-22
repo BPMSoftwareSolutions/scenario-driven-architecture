@@ -323,19 +323,20 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-tooling-migration-operation-port.conformance.test.mjs"
     },
     {
-      "capabilityId": "sda-batch-filesystem-shaper-port.v1",
+      "capabilityId": "sda-governed-file-system-shaping-port.v2",
       "kind": "event-port",
       "status": "ADMITTED",
       "projectionTarget": "node",
-      "provider": "ScenarioKernel.NodePlatform.Delivery.TransactionalBatchFilesystemShaper",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedFileSystemShaping",
       "providesMechanics": [
         "event-port-invocation",
-        "closed-batch-file-system-shaping",
-        "staged-hash-verified-commit",
-        "rollback-evidence"
+        "bounded-file-system-path-resolution",
+        "bounded-file-system-fact-observation",
+        "authorized-file-system-plan-execution",
+        "effect-lineage"
       ],
-      "implementationRef": "languages/typescript/runtimes/node/batch-filesystem-shaper-provider.mjs",
-      "conformanceRef": "languages/typescript/runtimes/node/batch-filesystem-shaper-port.conformance.test.mjs"
+      "implementationRef": "languages/typescript/runtimes/node/governed-file-system-shaping-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-file-system-shaping-port.conformance.test.mjs"
     },
     {
       "capabilityId": "sda-governed-target-execution-observation-port.v1",
