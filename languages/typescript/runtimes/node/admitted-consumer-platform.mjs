@@ -247,12 +247,8 @@ function fixtureTerminalCells(graph) {
   const decompositionByParent = new Map(graph.decompositions.map((item) => [item.parentCellId, item]));
   const result = new Map();
   for (const cell of graph.cells.filter((item) => item.altitude === "scenario")) {
-    let cursor = cell.cellId;
-    let decomposition = decompositionByParent.get(cursor);
-    while (decomposition) {
-      cursor = decomposition.exitCellIds.at(-1);
-      decomposition = decompositionByParent.get(cursor);
-    }
+    const decomposition = decompositionByParent.get(cell.cellId);
+    const cursor = decomposition?.exitCellIds.at(-1) ?? cell.cellId;
     if (cursor) result.set(cursor, scenarioIdForCell(graph, cell.cellId));
   }
   return result;

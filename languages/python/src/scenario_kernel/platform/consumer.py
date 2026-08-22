@@ -87,12 +87,10 @@ def _fixture_terminal_cells(graph: Mapping[str, object]) -> dict[str, str]:
             continue
         cursor = str(cell["cellId"])
         decomposition = decompositions.get(cursor)
-        while isinstance(decomposition, dict):
+        if isinstance(decomposition, dict):
             exits = decomposition.get("exitCellIds")
-            if not isinstance(exits, list) or not exits:
-                break
-            cursor = str(exits[-1])
-            decomposition = decompositions.get(cursor)
+            if isinstance(exits, list) and exits:
+                cursor = str(exits[-1])
         scenario_id = _scenario_id_for_cell(graph, str(cell["cellId"]))
         if scenario_id is not None:
             result[cursor] = scenario_id

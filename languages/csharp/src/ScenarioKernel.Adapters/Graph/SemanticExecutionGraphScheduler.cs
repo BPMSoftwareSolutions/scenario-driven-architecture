@@ -52,7 +52,8 @@ public sealed class SemanticExecutionGraphScheduler
         string? ReturnExecutionId = null,
         string? IterationId = null,
         IReadOnlyList<string?>? ReturnIterationIds = null,
-        IReadOnlyList<JsonNode?>? DecompositionInputs = null);
+        IReadOnlyList<JsonNode?>? DecompositionInputs = null,
+        JsonNode? EnteringInput = null);
 
     private readonly JsonObject graph;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
@@ -147,7 +148,19 @@ public sealed class SemanticExecutionGraphScheduler
             }
             GraphProviderOutcome outcome;
             string? profile = null;
-            if (token.ReturnExecutionId is not null)
+            if (token.ReturnExecutionId is not null &&
+                string.Equals(cell["execution"]?["authorityId"]?.GetValue<string>(), "operation:sda-authority-transformation-port.v1", StringComparison.Ordinal))
+            {
+                var enteringInput = token.EnteringInput?.DeepClone() ?? token.Input?.DeepClone();
+                (outcome, profile) = await ExecuteCellAsync(
+                    cell,
+                    enteringInput,
+                    enteringInput,
+                    executionId,
+                    rootExecutionId!,
+                    cancellationToken);
+            }
+            else if (token.ReturnExecutionId is not null)
                 outcome = new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
             else
             {
@@ -241,7 +254,10 @@ public sealed class SemanticExecutionGraphScheduler
                     returnExecutionId,
                     destinationIterationId,
                     destinationReturnIterationIds,
-                    destinationDecompositionInputs));
+                    destinationDecompositionInputs,
+                    Text(edge, "kind") == "return" && decompositionInputs.Count > 0
+                        ? decompositionInputs[^1]?.DeepClone()
+                        : null));
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");

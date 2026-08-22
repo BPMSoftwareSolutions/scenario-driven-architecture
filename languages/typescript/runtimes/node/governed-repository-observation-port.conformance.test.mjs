@@ -123,3 +123,13 @@ test("declarative transformations decode observed JSON bytes and reproduce compa
     crypto.createHash("sha256").update(JSON.stringify(structuredValue)).digest("hex")
   );
 });
+
+test("declarative transformations enumerate object values in lexical key order", () => {
+  assert.deepEqual(evaluateExpression({
+    op: "object-values",
+    value: { op: "path", from: "input", path: "catalog" }
+  }, { input: { catalog: { zebra: "z.schema.json", alpha: "a.schema.json" } } }), [
+    "a.schema.json",
+    "z.schema.json"
+  ]);
+});

@@ -25,8 +25,8 @@
     {
       "mechanicFamilyId": "semantic-value-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:3c0cb81875ec3569b785d665db91a84b245cbca194da94a301ac11fc1acf39ee",
-      "note": "31 pure semantic operations (path, bind-path, literal, object, array, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256, canonical-json-byte-validation, retained-lineage-authorization, canonical-artifact-byte-planning)."
+      "authorityDigest": "sha256:5dfdedbbf21c0079dc9359d98167a65f08b9a2794cff6aee081795ba5b9cfe67",
+      "note": "32 pure semantic operations (path, bind-path, literal, object, array, object-values, merge, map, flat-map, filter, find, some, every, includes, intersects, equals, length, greater-than, if, let, unique, join, format, escape-html, base64-decode-utf8, json-stringify, parse-json, canonicalize, sha256, canonical-json-byte-validation, retained-lineage-authorization, canonical-artifact-byte-planning)."
     },
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",
@@ -82,6 +82,7 @@
                 "path",
                 "object",
                 "array",
+                "object-values",
                 "merge",
                 "map",
                 "flat-map",
@@ -413,5 +414,5 @@
     "kernelDecompositionComplete": "NOT_CLAIMED"
   },
   "inventoryDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding inventoryDigest",
-  "inventoryDigest": "sha256:4334c204d1c22ce81deca01dffedea4be5cc615ed0b45fbda4044e1c2180ce41"
+  "inventoryDigest": "sha256:fd713a1c2dfbef508984092b29db7252ad556c6167d14397fe38cab6b9a08bed"
 }

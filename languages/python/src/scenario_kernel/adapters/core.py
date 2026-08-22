@@ -299,6 +299,9 @@ class SemanticTransformationEngine:
         if operation == "greater-than": return self._as_number(evaluate(expression.get("left"))) > self._as_number(evaluate(expression.get("right")))
         if operation == "if": return evaluate(expression.get("then")) if evaluate(expression.get("when")) else evaluate(expression.get("else"))
         if operation == "unique": return list(dict.fromkeys(self._as_list(evaluate(expression.get("value")))))
+        if operation == "object-values":
+            value = self._as_dict(evaluate(expression.get("value")))
+            return [value[key] for key in sorted(value)]
         if operation == "join": return str(expression.get("separator", "")).join(map(str, self._as_list(evaluate(expression.get("value")))))
         if operation == "format":
             result = str(expression.get("template", ""))

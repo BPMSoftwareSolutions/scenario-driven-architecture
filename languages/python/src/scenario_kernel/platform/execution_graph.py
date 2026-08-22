@@ -121,7 +121,16 @@ class SemanticExecutionGraphScheduler:
             variant: str
             disposition: Disposition
             profile: str | None
-            if "resume" in token:
+            if "resume" in token and cell["execution"].get("authorityId") == "operation:sda-authority-transformation-port.v1":
+                entering_input = cast(JsonValue, token.get("resumeInput", token["input"]))
+                outcome, variant, disposition, profile = self._execute_cell(
+                    cell,
+                    entering_input,
+                    execution_id,
+                    root_id,
+                    entering_input,
+                )
+            elif "resume" in token:
                 outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
                 profile = None
             else:
@@ -197,6 +206,8 @@ class SemanticExecutionGraphScheduler:
                     next_token["iteration"] = destination_iteration
                 if edge["kind"] == "return":
                     next_token["resume"] = token.get("parent") or f"{root_id}:{edge['to']['cellId']}:1"
+                    if decomposition_inputs:
+                        next_token["resumeInput"] = decomposition_inputs[-1]
                 queue.append(next_token)
         if final is None:
             pending = [

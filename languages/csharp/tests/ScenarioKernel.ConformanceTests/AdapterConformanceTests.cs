@@ -217,6 +217,19 @@ public sealed class AdapterConformanceTests
     }
 
     [Fact]
+    public void Semantic_transformation_enumerates_object_values_in_lexical_key_order()
+    {
+        var engine = new SemanticTransformationEngine();
+        var expression = JsonNode.Parse("""
+            {"op":"object-values","value":{"op":"path","from":"input","path":"catalog"}}
+            """)!.AsObject();
+
+        var result = engine.Transform(expression, JsonNode.Parse("""{"catalog":{"zebra":"z.schema.json","alpha":"a.schema.json"}}"""));
+
+        Assert.Equal("""["a.schema.json","z.schema.json"]""", result!.ToJsonString());
+    }
+
+    [Fact]
     public void Semantic_transformation_greater_than_accepts_a_length_derived_operand()
     {
         // Regression: length() produces a natively-constructed JsonValue<int>, which does not

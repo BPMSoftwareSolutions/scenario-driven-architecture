@@ -44,6 +44,8 @@ public sealed class SemanticTransformationEngine
             "greater-than" => JsonValue.Create(AsDecimal(Eval("left")) > AsDecimal(Eval("right"))),
             "if" => AsBoolean(Eval("when")) ? Eval("then") : Eval("else"),
             "unique" => new JsonArray(AsArray(Eval("value")).GroupBy(item => item?.ToJsonString() ?? "null").Select(group => group.First()?.DeepClone()).ToArray()),
+            "object-values" => new JsonArray((Eval("value") as JsonObject ?? throw new InvalidOperationException("object-values value is not an object"))
+                .OrderBy(field => field.Key, StringComparer.Ordinal).Select(field => field.Value?.DeepClone()).ToArray()),
             "join" => JsonValue.Create(string.Join(authority["separator"]?.GetValue<string>() ?? "", AsArray(Eval("value")).Select(AsString))),
             "format" => JsonValue.Create(EvaluateFormat(authority, scope)),
             "escape-html" => JsonValue.Create(WebUtility.HtmlEncode(AsString(Eval("value")))),

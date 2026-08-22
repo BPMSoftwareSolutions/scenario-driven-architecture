@@ -321,7 +321,7 @@ public static class AdmittedConsumerPlatform
                      .Where(node => node["altitude"]!.GetValue<string>() == "scenario"))
         {
             var cursor = cell["cellId"]!.GetValue<string>();
-            while (decompositions.TryGetValue(cursor, out var decomposition))
+            if (decompositions.TryGetValue(cursor, out var decomposition))
                 cursor = decomposition["exitCellIds"]!.AsArray().Last()!.GetValue<string>();
             result[cursor] = ScenarioIdForCell(graph, cell["cellId"]!.GetValue<string>())!;
         }

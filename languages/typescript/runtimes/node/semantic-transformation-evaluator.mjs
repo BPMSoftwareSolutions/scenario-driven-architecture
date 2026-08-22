@@ -32,6 +32,10 @@ export function evaluateExpression(expression, scope) {
     case "greater-than": return evaluate(expression.left) > evaluate(expression.right);
     case "if": return evaluate(expression.when) ? evaluate(expression.then) : evaluate(expression.else);
     case "unique": return [...new Set(evaluate(expression.value))];
+    case "object-values": {
+      const value = evaluate(expression.value);
+      return Object.keys(value).sort().map((key) => value[key]);
+    }
     case "join": return evaluate(expression.value).join(expression.separator ?? "");
     case "format": return Object.entries(expression.values).reduce(
       (text, [key, value]) => text.replaceAll(`{${key}}`, String(evaluate(value))),

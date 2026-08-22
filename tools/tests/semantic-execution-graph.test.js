@@ -508,6 +508,40 @@ test("a decomposed transformation retains its entering carrier as lexical input"
   });
 });
 
+test("a decomposed transformation parent executes once against its admitted entering carrier", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const transformation = cell("cell:bound-transformation", {
+    authorityId: "operation:sda-authority-transformation-port.v1",
+    terminal: true
+  });
+  const testimonyLeaf = cell("cell:bound-transformation-testimony", { parentCellId: transformation.cellId });
+  const returned = edge("edge:bound-transformation-return", "return", testimonyLeaf, transformation);
+  const source = graph("decomposed-bound-transformation", transformation, [transformation, testimonyLeaf], [returned], {
+    decompositions: [{
+      parentCellId: transformation.cellId,
+      entryCellIds: [testimonyLeaf.cellId],
+      exitCellIds: [testimonyLeaf.cellId],
+      returnBindingAuthorityId: "binding:bound-transformation-return"
+    }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  let parentExecutions = 0;
+  const enteringCarrier = { observedFacts: [{ semanticIdentity: "interfaces.authority.json" }] };
+  const result = await new GraphTokenScheduler(source, overlay, {
+    providers: {
+      "provider:cell:bound-transformation-testimony": () => ({ outcomeValue: "partial-child-value" }),
+      "provider:cell:bound-transformation": (input) => {
+        parentExecutions += 1;
+        return { outcomeValue: { enteringCarrier: input, projected: true } };
+      }
+    }
+  }).execute(enteringCarrier);
+  assert.equal(parentExecutions, 1);
+  assert.deepEqual(result.outcome, { enteringCarrier, projected: true });
+  assert.deepEqual(result.cellTestimony.map((item) => item.cellId), [testimonyLeaf.cellId, transformation.cellId]);
+});
+
 test("a recurrence inside a decomposed branch rejoins sibling carriers at the enclosing execution scope", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const root = cell("cell:scope-root");

@@ -132,6 +132,10 @@ export class GraphTokenScheduler {
             let completed;
             if (routeCancellation)
                 completed = Object.freeze({ value: token.input, variant: "CANCELLED", disposition: "cancelled" });
+            else if (token.resumeCellExecutionId && cell.execution.authorityId === "operation:sda-authority-transformation-port.v1") {
+                const enteringInput = token.resumeInput ?? token.input;
+                completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, { ...token, input: enteringInput });
+            }
             else if (token.resumeCellExecutionId)
                 completed = Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
             else if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId))
@@ -205,6 +209,7 @@ export class GraphTokenScheduler {
                 queue.push({
                     cellId: target.cellId, input: edgeInput, parentCellExecutionId: token.parentCellExecutionId,
                     incomingEdge: edge, ...(edge.kind === "return" ? { resumeCellExecutionId: token.parentCellExecutionId ?? `${rootExecutionId}:${target.cellId}:1` } : {}),
+                    ...(edge.kind === "return" && decompositionInputs.length > 0 ? { resumeInput: decompositionInputs.at(-1) } : {}),
                     ...(destinationIterationId ? { iterationId: destinationIterationId } : {}),
                     ...(destinationReturnIterationIds.length > 0 ? { returnIterationIds: destinationReturnIterationIds } : {}),
                     ...(destinationDecompositionInputs.length > 0 ? { decompositionInputs: destinationDecompositionInputs } : {}),

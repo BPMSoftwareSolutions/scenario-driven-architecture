@@ -156,6 +156,35 @@
       }
     },
     {
+      "mechanicId": "object-values",
+      "meaning": "Enumerate an object's values in lexical key order.",
+      "input": "object",
+      "output": "array of values ordered by lexical key identity",
+      "inputContractId": "mechanic:object-values:input.v1",
+      "outcomeContractId": "mechanic:object-values:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/object-values.v1"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "object-values",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        },
+        "authoringNote": "Lexical key ordering makes catalog traversal stable across target runtimes and source insertion orders."
+      }
+    },
+    {
       "mechanicId": "merge",
       "meaning": "Merge evaluated objects left-to-right.",
       "input": "object expressions",
@@ -945,5 +974,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:3c0cb81875ec3569b785d665db91a84b245cbca194da94a301ac11fc1acf39ee"
+  "authorityDigest": "sha256:5dfdedbbf21c0079dc9359d98167a65f08b9a2794cff6aee081795ba5b9cfe67"
 }

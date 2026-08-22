@@ -110,6 +110,18 @@ def test_python_authority_transformation_flat_map_flattens_one_level() -> None:
     assert engine.transform(expression, {"groups": [{"members": ["a", "b"]}, {"members": ["c"]}]}) == ["a", "b", "c"]
 
 
+def test_python_authority_transformation_enumerates_object_values_in_lexical_key_order() -> None:
+    engine = SemanticTransformationEngine()
+    expression: dict[str, object] = {
+        "op": "object-values",
+        "value": {"op": "path", "from": "input", "path": "catalog"},
+    }
+    assert engine.transform(expression, {"catalog": {"zebra": "z.schema.json", "alpha": "a.schema.json"}}) == [
+        "a.schema.json",
+        "z.schema.json",
+    ]
+
+
 def test_python_authority_transformation_parse_json_decodes_an_embedded_document() -> None:
     engine = SemanticTransformationEngine()
     expression: dict[str, object] = {"op": "parse-json", "value": {"op": "path", "from": "input", "path": "raw"}}
