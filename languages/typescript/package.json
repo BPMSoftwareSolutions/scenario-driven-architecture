@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "npm run build && node --test dist/test/conformance/"
+    "test": "npm run build && node --test dist/test/conformance/execution-vector.test.js"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

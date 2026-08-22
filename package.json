@@ -25,6 +25,7 @@
     "check:ui-change-amplification": "npm run build:tools && node artifacts/tools/dist/interfaces/governance/check-ui-change-amplification.js",
     "test:specification": "npm run test:admission",
     "test:bindings": "npm run build:tools && node --test tools/tests/language-binding-discovery-capability.test.js tools/tests/language-obligation-determination-capability.test.js tools/tests/language-declaration-admission-capability.test.js",
+    "test:language-resolution": "npm run test:bindings && npm run test:schemas && npm run test:workspace && npm run test:projection && npm run test:execution-projection && npm run test:execution-closure",
     "test:shape": "npm run test:admission",
     "test:execution": "npm run test:admission",
     "test:authority": "npm run test:admission",

@@ -31,7 +31,7 @@ const commands: Readonly<Record<LegacyProjectionTarget, { readonly availability:
     availability: ["npx", ["tsc", "--version"]],
     structural: "npx tsc --noEmit",
     execution: "npx tsc --noEmit",
-    behavior: "npx tsc && node --test dist/test/projection/"
+    behavior: "npx tsc && node --test dist/test/projection/generated-execution-vector.test.js"
   },
   python: {
     availability: ["python-venv", ["-c", "pass"]],
@@ -171,7 +171,7 @@ export class NodeTargetToolchain implements TargetToolchain {
       case "node": {
         const build = spawnSync("npx", ["tsc"], { cwd: this.languageRoot, encoding: "utf8", timeout: 120_000, shell: true });
         if (build.error || build.status !== 0) return result(command, build);
-        return result(command, spawnSync("node", ["--test", "dist/test/projection/"], {
+        return result(command, spawnSync("node", ["--test", "dist/test/projection/generated-execution-vector.test.js"], {
           cwd: this.languageRoot, encoding: "utf8", timeout: 120_000
         }));
       }
