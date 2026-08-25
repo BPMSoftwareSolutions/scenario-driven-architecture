@@ -19,6 +19,8 @@ tools/src/primitives/strict-json.ts text eol=lf
 kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
 languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
 languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eol=lf
+languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs text eol=lf
+languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs text eol=lf
 capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json text eol=lf
 capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/json-authority-ingestion-provider-conformance.v1.json text eol=lf
 capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/fixture-manifest.authority.json text eol=lf
@@ -30,6 +32,9 @@ capabilities/sda-platform/verify-proof-binding-evaluation-conformance/conformanc
 capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/fixture-manifest.authority.json text eol=lf
 capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/carriers/** text eol=lf
 capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/generic-proof-binding-profile.v1.json text eol=lf
+capabilities/sda-platform/bind-deterministic-semantic-vector-index/** text eol=lf
+capabilities/sda-platform/verify-semantic-vector-index-conformance/** text eol=lf
+tools/tests/conformance/semantic-vector-index.test.js text eol=lf
 kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json text eol=lf
 
 # The admitted Gherkin compiler and exact-byte fixture corpus use their existing

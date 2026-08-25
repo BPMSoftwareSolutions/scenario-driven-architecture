@@ -214,8 +214,27 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
       continue;
     }
     if (entry.invocation === "effects") {
-      eventPorts.set(id, async (binding, input, context) =>
-        provider(binding.configuration, input, context, effectContext));
+      eventPorts.set(id, async (binding, input, context) => {
+        const configuration = binding.configuration;
+        if (configuration.invocationCondition !== undefined) {
+          const condition = configuration.invocationCondition;
+          if (!condition || typeof condition.path !== "string" ||
+              !Object.hasOwn(condition, "equals") || condition.whenFalse !== "preserve-carrier") {
+            throw new Error("DIRECT_PROVIDER_INVOCATION_CONDITION_INVALID");
+          }
+          if (valueAt(input, condition.path) !== condition.equals) return structuredClone(input);
+        }
+        if (configuration.requestPath === undefined && configuration.resultPath === undefined) {
+          return provider(configuration, input, context, effectContext);
+        }
+        if (typeof configuration.requestPath !== "string" || typeof configuration.resultPath !== "string") {
+          throw new Error("DIRECT_PROVIDER_CARRIER_BINDING_INVALID");
+        }
+        const request = valueAt(input, configuration.requestPath);
+        if (request === undefined) throw new Error(`DIRECT_PROVIDER_REQUEST_PATH_MISSING: '${configuration.requestPath}'`);
+        const outcome = await provider(configuration, request, context, effectContext);
+        return bindValueAt(input, configuration.resultPath, outcome);
+      });
       continue;
     }
     eventPorts.set(id, async (binding, input, context) => {

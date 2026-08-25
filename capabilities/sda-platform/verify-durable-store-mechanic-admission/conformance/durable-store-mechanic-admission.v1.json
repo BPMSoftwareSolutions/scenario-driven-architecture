@@ -28,7 +28,7 @@
   ],
   "registryBinding": {
     "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-    "registryDigest": "sha256:0955c8c793e86d715777c5042729f6702759449ca9994403570072620a8d0260",
+    "registryDigest": "sha256:d159fbe0db4fea6ca31beebf277deb96a8ed2d7a3b1e928197f32bdc794a9b53",
     "pinnedMechanicAuthorityDigests": [
       "sha256:55f298ecdca5a65422d6fb5e4d60e403916a5cbe66939457108c3241792f4d06",
       "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac"
@@ -96,7 +96,7 @@
       "partitionId": "REGISTRY_DIGESTS_PINNED",
       "proves": "The node mechanic registry pins the current mechanic authority digests for both the pure and effect families.",
       "evidenceDigests": [
-        "sha256:0955c8c793e86d715777c5042729f6702759449ca9994403570072620a8d0260"
+        "sha256:d159fbe0db4fea6ca31beebf277deb96a8ed2d7a3b1e928197f32bdc794a9b53"
       ],
       "disposition": "SATISFIED"
     },
@@ -125,5 +125,5 @@
   "findings": [],
   "disposition": "SDA_DURABLE_STORE_MECHANICS_ADMITTED",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest and receiptDigestAlgorithm",
-  "receiptDigest": "sha256:9c3af8c76b7a4fca9f1f636cdf7073fcf7f4f8d46ffff80892e1f95276c7d523"
+  "receiptDigest": "sha256:a25b18d7eac129d3436c24ba0abe64ba7ec978b327a9808f7c42aeb433401c95"
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import {
   bindExternalCredentialReference,
+  createNodeMechanicRegistry,
   createGovernedEffectContext,
   observeGovernedHttpExchange
 } from "./node-mechanic-registry-loader.mjs";
@@ -148,6 +149,36 @@ test("credential binding reads only one authorized external reference and emits 
   const unauthorized = await bindExternalCredentialReference(credentialConfiguration(), bindingRequest("UNAUTHORIZED_KEY"), ROOT_CONTEXT, proof.effectContext);
   assert.equal(unauthorized.disposition, "UNAUTHORIZED_REFERENCE");
   assert.equal(proof.reads(), 1, "an unauthorized reference must not be read");
+});
+
+test("effect ports honor governed request and result paths without replacing the parent carrier", async () => {
+  const proof = proofContext();
+  const registry = createNodeMechanicRegistry({
+    bindingUrl: new URL("./governed-http-effect-ports.conformance.test.mjs", import.meta.url),
+    invokeBinding: async () => { throw new Error("nested invocation is not expected"); },
+    nativeEffectContext: proof.effectContext
+  });
+  const port = registry.eventPorts.get("sda-external-credential-reference-binding-port.v1");
+  const parent = {
+    contractId: "speech-provider-effect-carrier.v1",
+    payload: {
+      request: bindingRequest(),
+      retained: "parent-testimony"
+    }
+  };
+  const outcome = await port({
+    bindingId: "port:credential",
+    configuration: {
+      ...credentialConfiguration(),
+      requestPath: "payload.request",
+      resultPath: "payload.credentialEvidence"
+    }
+  }, parent, { ...ROOT_CONTEXT, executions: [], nestedExecutions: [] });
+
+  assert.equal(outcome.payload.retained, "parent-testimony");
+  assert.equal(outcome.payload.credentialEvidence.disposition, "BOUND");
+  assert.equal(outcome.payload.credentialEvidence.nonDisclosureVerified, true);
+  assert.equal(JSON.stringify(outcome).includes(SECRET), false);
 });
 
 test("governed HTTP port performs one bounded exchange and redacts injected credentials and disallowed headers", async (t) => {

@@ -14,7 +14,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:e548f811a9311a4daf04b007886d28f1943eeac9f6682580aa63cbe51a932612"
+        "sourceDigest": "sha256:9a30739e062a3fd177a1d8511ae442e8d37c04095c72d7e7473df50cb55c63f1"
       }
     ],
     "implementationVersion": "1.0.0",
@@ -22,7 +22,7 @@
     "registryBindingDigest": "sha256:59bcd0c3ded497e48e89c6567abf5a4f9e569cfc0fa0216b28c410b37ccdafce"
   },
   "authorityDigests": {
-    "provider": "sha256:0e70643184ba992dada8d90b0dc284785672494024df62cc3f413e278ea39017",
+    "provider": "sha256:7405b5fcb0ef875b94e68ae1ce3114861115792553cd0b15718aa3cc97c3d1ef",
     "parser": "sha256:1b864edeb8676b8ab842d15b648c469ba8c69c7ce34c41a28d7dc0cd020a2046",
     "schemaResolver": "sha256:bb7dd1f4793b1c792faf218260466f27afb323ec7a5ebeba5e6f5b8c14d7ad0b",
     "referenceResolver": "sha256:0a48118bc56213f21ae802c8c1336ab3d0cb3f756b58ee7d8335d87e95bdf2b8"
@@ -142,6 +142,6 @@
   ],
   "findings": [],
   "disposition": "SDA_JSON_AUTHORITY_INGESTION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:3cba4d9ef435068c355751760225c18b0dee9a74d3c51dab64ae66fd25b38155",
+  "receiptDigest": "sha256:57f6af0ba05a0f7a9d977a169b5dcc88e718ade897652b61f119cfc3bd2551f6",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }
