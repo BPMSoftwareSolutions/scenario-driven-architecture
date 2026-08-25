@@ -18,6 +18,7 @@ import {
   valueAt
 } from "./node-mechanic-registry-loader.mjs";
 import { GraphTokenScheduler, verifyObservedTopology } from "./admitted-graph-platform.mjs";
+import { invokePlatformEffectMechanic } from "./platform-effect-provider.mjs";
 
 function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
@@ -176,7 +177,14 @@ async function executeLinearPlan(application, input, options = {}) {
             if (!binding) throw new Error(`CONSUMER_EXECUTION_PLAN_BINDING_MISSING: '${operation.mechanicBindingId}'.`);
             if (operation.kind === "project-state") {
               const provider = resolveMechanic(mechanics.stateProjections, binding, "state-projection");
-              produced = await provider(binding, produced, { rootInput, rootExecutionId, executions, nestedExecutions, signal: options.signal });
+              produced = await provider(binding, produced, {
+                rootInput, rootExecutionId, executions, nestedExecutions, signal: options.signal,
+                ...(options.testExecution === true ? { testArtifactContext: {
+                  testExecution: true,
+                  testArtifactRoot: options.testArtifactRoot,
+                  testArtifactRootMarker: options.testArtifactRootMarker
+                } } : {})
+              });
               continue;
             }
             const portId = binding.bindingId.replace(/^port:/, "");
@@ -299,7 +307,12 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
   const mechanics = createNodeMechanicRegistry({
     bindingUrl: application.bindingUrl,
     invokeBinding,
-    nativeEffectContext
+    nativeEffectContext,
+    testArtifactContext: options.testExecution === true ? {
+      testExecution: true,
+      testArtifactRoot: options.testArtifactRoot,
+      testArtifactRootMarker: options.testArtifactRootMarker
+    } : undefined
   });
   const provider = async (input, context) => {
     const scenarioId = terminalCells.get(context.cellId);
@@ -337,6 +350,16 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
     if (configuration?.kind === "invoke-port" && configuration.binding) {
       const sourceBinding = configuration.binding;
       const platformCapabilityId = sourceBinding.platformCapabilityId;
+      const operationKind = sourceBinding.configuration?.operationKind;
+      if (operationKind && operationKind !== "invoke-port") {
+        const outcomeValue = invokePlatformEffectMechanic(operationKind, {
+          bindingUrl: application.bindingUrl,
+          input,
+          configuration: sourceBinding.configuration,
+          options
+        });
+        return { outcomeValue };
+      }
       const eventPort = mechanics.eventPorts.get(platformCapabilityId);
       if (!eventPort) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: '${platformCapabilityId}'`);
       const binding = Object.freeze({
@@ -350,7 +373,12 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
         rootExecutionId: context.rootExecutionId,
         executions: [],
         nestedExecutions,
-        signal: options.signal
+        signal: options.signal,
+        ...(options.testExecution === true ? { testArtifactContext: {
+          testExecution: true,
+          testArtifactRoot: options.testArtifactRoot,
+          testArtifactRootMarker: options.testArtifactRootMarker
+        } } : {})
       });
       return { outcomeValue };
     }

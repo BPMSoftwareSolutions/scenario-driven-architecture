@@ -28,6 +28,10 @@ function resolveTestArtifactRoot(testArtifactContext) {
 export function storeArtifact(configuration, input, context, bindingUrl, testArtifactContext) {
   const content = valueAt(input, configuration.contentPath);
   if (typeof content !== "string") throw new Error("ARTIFACT_CONTENT_MISSING");
+  const contentEncoding = configuration.encoding ?? "utf8";
+  const contentBytes = Buffer.from(content, contentEncoding);
+  const contentByteDigest = crypto.createHash("sha256").update(contentBytes).digest("hex");
+  testArtifactContext ??= context?.testArtifactContext;
   const projectedRoot = testArtifactContext === undefined
     ? path.dirname(fileURLToPath(bindingUrl))
     : resolveTestArtifactRoot(testArtifactContext);
@@ -61,9 +65,11 @@ export function storeArtifact(configuration, input, context, bindingUrl, testArt
   const dynamicName = configuration.logicalNamePath === undefined
     ? undefined
     : valueAt(input, configuration.logicalNamePath);
-  const logicalName = configuration.logicalName ?? (typeof dynamicName === "string"
-    ? `${dynamicName}${configuration.logicalNameSuffix ?? ""}`
-    : undefined);
+  const logicalName = configuration.logicalNameFromContentSha256 === true
+    ? `${contentByteDigest}${configuration.logicalNameSuffix ?? ""}`
+    : configuration.logicalName ?? (typeof dynamicName === "string"
+      ? `${dynamicName}${configuration.logicalNameSuffix ?? ""}`
+      : undefined);
   if (typeof logicalName !== "string" || logicalName.length === 0 || logicalName !== path.basename(logicalName)) {
     throw new Error("ARTIFACT_LOGICAL_NAME_INVALID");
   }
@@ -75,13 +81,15 @@ export function storeArtifact(configuration, input, context, bindingUrl, testArt
     throw new Error("ARTIFACT_DESTINATION_EXISTS");
   }
   const temporary = `${destination}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temporary, content, { encoding: configuration.encoding ?? "utf8" });
+  fs.writeFileSync(temporary, content, { encoding: contentEncoding });
   fs.renameSync(temporary, destination);
   const result = structuredClone(input);
   const target = valueAt(result, configuration.targetPath);
   if (!target || typeof target !== "object") throw new Error("ARTIFACT_REFERENCE_TARGET_MISSING");
   target.path = destination;
   target.sha256 = crypto.createHash("sha256").update(content).digest("hex");
+  target.byteSha256 = `sha256:${contentByteDigest}`;
+  target.byteLength = contentBytes.length;
   target.rootExecutionId = context.rootExecutionId;
   return result;
 }

@@ -80,6 +80,22 @@ test("independent owned test artifact roots admit identical publication", async 
   assert.ok(rightResult.publicationReference.path.startsWith(right.root));
 });
 
+test("base64 artifact store derives the bounded logical name and byte evidence from decoded bytes", async (t) => {
+  const { root, marker } = ownedTestArtifactRoot(t);
+  const bytes = Buffer.from([0x40, 0x57, 0x6a, 0x77, 0x7c, 0x77, 0x6a, 0x57, 0x40, 0x29, 0x16, 0x09, 0x04, 0x09, 0x16, 0x29]);
+  const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+  const input = { content: bytes.toString("base64"), publicationReference: {} };
+  const result = await testStore(root, marker)({ configuration: {
+    contentPath: "content", directory: "artifacts", logicalNameFromContentSha256: true,
+    logicalNameSuffix: ".bin", encoding: "base64", existingDestinationPolicy: "reject",
+    targetPath: "publicationReference"
+  } }, input, { rootExecutionId: "byte-proof" });
+  assert.equal(path.basename(result.publicationReference.path), `${digest}.bin`);
+  assert.equal(result.publicationReference.byteSha256, `sha256:${digest}`);
+  assert.equal(result.publicationReference.byteLength, bytes.length);
+  assert.deepEqual(fs.readFileSync(result.publicationReference.path), bytes);
+});
+
 test("test-only artifact root rejects traversal and symbolic-link escape", async (t) => {
   const { root, marker } = ownedTestArtifactRoot(t);
   const store = testStore(root, marker);
