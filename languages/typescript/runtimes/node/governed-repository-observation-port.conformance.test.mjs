@@ -100,6 +100,46 @@ test("governed repository observation returns attributable boundary and digest f
   }
 });
 
+test("governed repository observation reports physical byte length without conflating empty and missing files", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-repository-observation-byte-length-"));
+  try {
+    const multibyte = Buffer.from("é\n", "utf8");
+    const binary = Buffer.from([0x00, 0xff, 0x80, 0x0a]);
+    fs.writeFileSync(path.join(directory, "multibyte.txt"), multibyte);
+    fs.writeFileSync(path.join(directory, "empty.bin"), Buffer.alloc(0));
+    fs.writeFileSync(path.join(directory, "binary.bin"), binary);
+    const outcome = await observes(directory, request([
+      { semanticIdentity: "multibyte", relativePath: "multibyte.txt", requestedFactForms: ["presence", "byteLength"] },
+      { semanticIdentity: "empty", relativePath: "empty.bin", requestedFactForms: ["presence", "byteLength"] },
+      { semanticIdentity: "binary", relativePath: "binary.bin", requestedFactForms: ["presence", "byteLength"] },
+      { semanticIdentity: "missing", relativePath: "missing.bin", requestedFactForms: ["presence", "byteLength"] }
+    ], ["binary", "empty", "missing", "multibyte"]));
+    assert.deepEqual(outcome.observedFacts, [
+      {
+        semanticIdentity: "binary", relativePath: "binary.bin", presence: true,
+        factForms: ["presence", "byteLength"], byteLength: binary.length
+      },
+      {
+        semanticIdentity: "empty", relativePath: "empty.bin", presence: true,
+        factForms: ["presence", "byteLength"], byteLength: 0
+      },
+      {
+        semanticIdentity: "missing", relativePath: "missing.bin", presence: false,
+        factForms: ["presence", "byteLength"]
+      },
+      {
+        semanticIdentity: "multibyte", relativePath: "multibyte.txt", presence: true,
+        factForms: ["presence", "byteLength"], byteLength: multibyte.length
+      }
+    ]);
+    assert.equal(multibyte.length, 3);
+    assert.equal(multibyte.toString("utf8").length, 2);
+    assert.deepEqual(outcome.attributableRejections, []);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("declarative transformations decode observed JSON bytes and reproduce compact JSON hashing", () => {
   const structuredValue = { candidate: "alpha", nested: { accepted: false } };
   const response = JSON.stringify({ result: { structuredValue } });

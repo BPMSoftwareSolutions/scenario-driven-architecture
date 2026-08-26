@@ -257,7 +257,8 @@
       "provider": "ScenarioKernel.NodePlatform.Observation.GovernedRepository",
       "providesMechanics": [
         "event-port-invocation",
-        "governed-repository-observation"
+        "governed-repository-observation",
+        "physical-byte-length-observation"
       ],
       "implementationRef": "languages/typescript/runtimes/node/governed-repository-observation-provider.mjs",
       "conformanceRef": "languages/typescript/runtimes/node/governed-repository-observation-port.conformance.test.mjs"

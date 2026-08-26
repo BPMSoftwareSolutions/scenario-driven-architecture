@@ -103,6 +103,7 @@ export function observeGovernedRepository(configuration, input, context, binding
     const fact = { semanticIdentity, relativePath, presence: true, factForms: [...requested] };
     if (requested.has("bytes")) fact.exactBytes = bytes.toString("base64");
     if (requested.has("digest")) fact.sha256 = digest;
+    if (requested.has("byteLength")) fact.byteLength = bytes.length;
     observedFacts.push(fact);
     if (typeof resource.expectedSha256 === "string" && resource.expectedSha256 !== digest) {
       attributableRejections.push(repositoryObservationFinding(
