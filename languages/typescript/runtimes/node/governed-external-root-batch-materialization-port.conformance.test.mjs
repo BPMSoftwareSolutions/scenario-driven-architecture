@@ -116,6 +116,10 @@ test("one authorized batch materializes exact text and binary bytes outside the 
     assert.deepEqual(await readFile(path.join(target, "nested", "artifact.bin")), binary);
     assert.equal(first.effect.operations[0].byteLength, 3);
     assert.equal(first.effect.operations[1].byteLength, 4);
+    assert.equal(first.plan.operations.every((item) => !Object.hasOwn(item, "contentBase64")), true);
+    assert.equal(first.effect.operations.every((item) => !Object.hasOwn(item, "contentBase64")), true);
+    assert.equal(JSON.stringify(first).includes(utf8.toString("base64")), false);
+    assert.equal(JSON.stringify(first).includes(binary.toString("base64")), false);
 
     const second = await invoke(target, plan, "second");
     assert.equal(second.outcomeVariant, "EFFECT_OBSERVED");

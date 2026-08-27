@@ -152,6 +152,18 @@ function effectLineage(configuration, context) {
   return [...(configuration.lineage ?? []), context.rootExecutionId].filter(Boolean);
 }
 
+function publicOperation(operation) {
+  const { contentBase64: _contentBase64, ...publicFields } = operation;
+  return structuredClone(publicFields);
+}
+
+function publicPlan(plan) {
+  return {
+    ...structuredClone(plan),
+    operations: plan.operations.map(publicOperation)
+  };
+}
+
 async function executeAuthorizedPlan(configuration, input, context, bindingUrl) {
   const plan = configuredValue(configuration, input, "plan", "planPath");
   const targetRootRef = configuredValue(configuration, input, "targetRootRef", "targetRootPath");
@@ -177,7 +189,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
   let failure = null;
   for (const operation of normalized) {
     if (failure !== null) {
-      operations.push({ ...structuredClone(plan.operations[operations.length]), result: "unattempted" });
+      operations.push({ ...publicOperation(plan.operations[operations.length]), result: "unattempted" });
       continue;
     }
     try {
@@ -187,7 +199,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
         const targetHashAfter = digest(await readFile(observation.target));
         if (targetHashAfter !== operation.contentHash) throw new Error("POST_EFFECT_PROOF_FAILED");
         operations.push({
-          ...structuredClone(plan.operations[operations.length]),
+          ...publicOperation(plan.operations[operations.length]),
           targetExistedBefore: observation.exists,
           targetHashAfter,
           byteLength: operation.byteLength,
@@ -198,7 +210,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
       }
       if (observation.exists) {
         operations.push({
-          ...structuredClone(plan.operations[operations.length]),
+          ...publicOperation(plan.operations[operations.length]),
           targetExistedBefore: true,
           targetHashAfter: observation.contentHash,
           byteLength: operation.byteLength,
@@ -212,7 +224,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
       const targetHashAfter = digest(await readFile(observation.target));
       if (targetHashAfter !== operation.contentHash) throw new Error("POST_EFFECT_PROOF_FAILED");
       operations.push({
-        ...structuredClone(plan.operations[operations.length]),
+        ...publicOperation(plan.operations[operations.length]),
         targetExistedBefore: false,
         targetHashAfter,
         byteLength: operation.byteLength,
@@ -220,7 +232,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
       });
     } catch (error) {
       failure = { mappingId: operation.mappingId, code: error.code ?? error.message };
-      operations.push({ ...structuredClone(plan.operations[operations.length]), result: "failed", failure: structuredClone(failure) });
+      operations.push({ ...publicOperation(plan.operations[operations.length]), result: "failed", failure: structuredClone(failure) });
     }
   }
 
@@ -228,7 +240,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
   return {
     contractId: "external-root-batch-materialization-effect-testimony.v1",
     outcomeVariant,
-    plan: structuredClone(plan),
+    plan: publicPlan(plan),
     request: structuredClone(input.request ?? null),
     targetRootRef,
     effect: { disposition: outcomeVariant, operations, failure },
