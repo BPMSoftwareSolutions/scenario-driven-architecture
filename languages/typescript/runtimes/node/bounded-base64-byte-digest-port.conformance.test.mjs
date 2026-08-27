@@ -53,6 +53,19 @@ test("reports digest divergence without changing the observed bytes", async (t) 
   assert.equal(result.observations[0].observedDigest, sha(bytes));
 });
 
+test("digests a large exact entry without representation-validator stack overflow", async (t) => {
+  const host = fs.mkdtempSync(path.join(os.tmpdir(), "sda-byte-digest-host-"));
+  fs.mkdirSync(path.join(host, "projected"));
+  t.after(() => fs.rmSync(host, { recursive: true, force: true }));
+  const bytes = Buffer.alloc((20 * 1024 * 1024) + 3, 0xa5);
+  const result = await provider(host)(binding, {
+    items: [{ itemId: "large-entry", bytesBase64: bytes.toString("base64"), expectedDigest: sha(bytes) }]
+  }, context);
+  assert.equal(result.allExpectedDigestsMatch, true);
+  assert.equal(result.observations[0].byteLength, bytes.length);
+  assert.equal(result.observations[0].observedDigest, sha(bytes));
+});
+
 test("rejects non-canonical base64 and duplicate item identities", async (t) => {
   const host = fs.mkdtempSync(path.join(os.tmpdir(), "sda-byte-digest-host-"));
   fs.mkdirSync(path.join(host, "projected"));
