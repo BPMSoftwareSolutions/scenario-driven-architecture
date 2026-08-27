@@ -153,33 +153,65 @@ function effectLineage(configuration, context) {
 }
 
 function publicOperation(operation) {
-  const { contentBase64: _contentBase64, ...publicFields } = operation;
-  return structuredClone(publicFields);
+  if (!operation || typeof operation !== "object" || Array.isArray(operation)) return {};
+  const allowed = [
+    "mappingId", "operation", "targetPath", "contentHash", "targetDisposition",
+    "targetExistedBefore", "targetHashAfter", "byteLength", "duplicateOf", "result", "failure"
+  ];
+  return Object.fromEntries(allowed.filter((key) => Object.hasOwn(operation, key)).map((key) => [key, structuredClone(operation[key])]));
 }
 
 function publicPlan(plan) {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
   return {
-    ...structuredClone(plan),
-    operations: plan.operations.map(publicOperation)
+    planId: typeof plan.planId === "string" ? plan.planId : null,
+    disposition: typeof plan.disposition === "string" ? plan.disposition : null,
+    findings: [],
+    operations: Array.isArray(plan.operations) ? plan.operations.map(publicOperation) : []
+  };
+}
+
+function publicRequest(request) {
+  return typeof request?.requestId === "string" ? { requestId: request.requestId } : null;
+}
+
+function rejectedOutcome(configuration, input, context, plan, targetRootRef, error) {
+  return {
+    contractId: "external-root-batch-materialization-effect-testimony.v1",
+    outcomeVariant: "REQUEST_REJECTED",
+    plan: publicPlan(plan),
+    request: publicRequest(input.request),
+    targetRootRef: typeof targetRootRef === "string" ? targetRootRef : null,
+    effect: {
+      disposition: "REQUEST_REJECTED",
+      operations: [],
+      failure: { mappingId: null, code: error.code ?? error.message }
+    },
+    acceptanceClaimed: false,
+    effectLineage: effectLineage(configuration, context)
   };
 }
 
 async function executeAuthorizedPlan(configuration, input, context, bindingUrl) {
   const plan = configuredValue(configuration, input, "plan", "planPath");
   const targetRootRef = configuredValue(configuration, input, "targetRootRef", "targetRootPath");
-  const targetRoot = localRoot(targetRootRef, bindingUrl);
-  const normalized = normalizeOperations(plan);
-
-  await assertNoSymbolicLinkInAbsolutePath(targetRoot);
-  const rootObservation = await statOrAbsent(targetRoot);
-  if (rootObservation && !rootObservation.isDirectory()) throw new Error("AUTHORIZED_TARGET_ROOT_KIND_DIVERGED");
-
+  let targetRoot;
+  let normalized;
   const firstByTarget = new Map();
   const observations = new Map();
-  for (const operation of normalized) {
-    if (operation.duplicateOf !== null) continue;
-    firstByTarget.set(operation.targetPath, operation);
-    observations.set(operation.targetPath, await observeTarget(targetRoot, operation));
+  try {
+    targetRoot = localRoot(targetRootRef, bindingUrl);
+    normalized = normalizeOperations(plan);
+    await assertNoSymbolicLinkInAbsolutePath(targetRoot);
+    const rootObservation = await statOrAbsent(targetRoot);
+    if (rootObservation && !rootObservation.isDirectory()) throw new Error("AUTHORIZED_TARGET_ROOT_KIND_DIVERGED");
+    for (const operation of normalized) {
+      if (operation.duplicateOf !== null) continue;
+      firstByTarget.set(operation.targetPath, operation);
+      observations.set(operation.targetPath, await observeTarget(targetRoot, operation));
+    }
+  } catch (error) {
+    return rejectedOutcome(configuration, input, context, plan, targetRootRef, error);
   }
 
   await mkdir(targetRoot, { recursive: true });
@@ -241,7 +273,7 @@ async function executeAuthorizedPlan(configuration, input, context, bindingUrl) 
     contractId: "external-root-batch-materialization-effect-testimony.v1",
     outcomeVariant,
     plan: publicPlan(plan),
-    request: structuredClone(input.request ?? null),
+    request: publicRequest(input.request),
     targetRootRef,
     effect: { disposition: outcomeVariant, operations, failure },
     acceptanceClaimed: false,

@@ -58,6 +58,7 @@ function invocation(targetRoot, plan) {
     },
     input: {
       contractId: "authorized-external-root-batch-materialization-request.v1",
+      request: { requestId: "provider-conformance" },
       targetRootRef: pathToFileURL(`${targetRoot}${path.sep}`).href,
       plan
     }
@@ -118,6 +119,7 @@ test("one authorized batch materializes exact text and binary bytes outside the 
     assert.equal(first.effect.operations[1].byteLength, 4);
     assert.equal(first.plan.operations.every((item) => !Object.hasOwn(item, "contentBase64")), true);
     assert.equal(first.effect.operations.every((item) => !Object.hasOwn(item, "contentBase64")), true);
+    assert.deepEqual(first.request, { requestId: "provider-conformance" });
     assert.equal(JSON.stringify(first).includes(utf8.toString("base64")), false);
     assert.equal(JSON.stringify(first).includes(binary.toString("base64")), false);
 
@@ -136,18 +138,22 @@ test("static path, content, and collision findings reject the whole batch before
   try {
     const bytes = Buffer.from("admitted");
     const vectors = [
-      ["traversal", addressedPlan([operation("safe", "safe.txt", bytes), operation("escape", "../escape.txt", bytes)]), /PATH_TRAVERSAL_REJECTED/],
-      ["absolute", addressedPlan([operation("absolute", path.resolve(base, "absolute.txt"), bytes)]), /ABSOLUTE_PATH_REJECTED/],
-      ["digest", addressedPlan([{ ...operation("digest", "digest.txt", bytes), contentHash: `sha256:${"0".repeat(64)}` }]), /AUTHORIZED_CONTENT_HASH_DIVERGED/],
-      ["base64", addressedPlan([{ ...operation("base64", "base64.txt", bytes), contentBase64: "not canonical base64" }]), /CANONICAL_BASE64_REQUIRED/],
-      ["collision", addressedPlan([operation("one", "collision.txt", bytes), operation("two", "collision.txt", Buffer.from("different"))]), /DIVERGENT_TARGET_COLLISION_REJECTED/],
-      ["shape-collision", addressedPlan([operation("file", "shape", bytes), operation("child", "shape/child.txt", bytes)]), /TARGET_PATH_SHAPE_COLLISION_REJECTED/],
-      ["empty", addressedPlan([]), /EMPTY_MATERIALIZATION_BATCH_REJECTED/]
+      ["traversal", addressedPlan([operation("safe", "safe.txt", bytes), operation("escape", "../escape.txt", bytes)]), "PATH_TRAVERSAL_REJECTED"],
+      ["absolute", addressedPlan([operation("absolute", path.resolve(base, "absolute.txt"), bytes)]), "ABSOLUTE_PATH_REJECTED"],
+      ["digest", addressedPlan([{ ...operation("digest", "digest.txt", bytes), contentHash: `sha256:${"0".repeat(64)}` }]), "AUTHORIZED_CONTENT_HASH_DIVERGED"],
+      ["base64", addressedPlan([{ ...operation("base64", "base64.txt", bytes), contentBase64: "not canonical base64" }]), "CANONICAL_BASE64_REQUIRED"],
+      ["collision", addressedPlan([operation("one", "collision.txt", bytes), operation("two", "collision.txt", Buffer.from("different"))]), "DIVERGENT_TARGET_COLLISION_REJECTED"],
+      ["shape-collision", addressedPlan([operation("file", "shape", bytes), operation("child", "shape/child.txt", bytes)]), "TARGET_PATH_SHAPE_COLLISION_REJECTED"],
+      ["empty", addressedPlan([]), "EMPTY_MATERIALIZATION_BATCH_REJECTED"]
     ];
 
     for (const [name, plan, expected] of vectors) {
       const target = path.join(base, name);
-      await assert.rejects(() => invoke(target, plan, name), expected);
+      const outcome = await invoke(target, plan, name);
+      assert.equal(outcome.outcomeVariant, "REQUEST_REJECTED");
+      assert.equal(outcome.effect.failure.code, expected);
+      assert.deepEqual(outcome.effect.operations, []);
+      assert.equal(JSON.stringify(outcome).includes(bytes.toString("base64")), false);
       assert.equal(await exists(target), false);
     }
   } finally {
@@ -163,14 +169,12 @@ test("existence policy distinguishes exact replay from a divergent or forbidden 
     await mkdir(target, { recursive: true });
     await writeFile(path.join(target, "artifact.bin"), bytes);
 
-    await assert.rejects(
-      () => invoke(target, addressedPlan([operation("exclusive", "artifact.bin", bytes, "must-not-exist")])),
-      /AUTHORIZED_TARGET_EXISTENCE_DIVERGED/
-    );
-    await assert.rejects(
-      () => invoke(target, addressedPlan([operation("divergent", "artifact.bin", Buffer.from("different"))])),
-      /AUTHORIZED_EXISTING_TARGET_HASH_DIVERGED/
-    );
+    const exclusive = await invoke(target, addressedPlan([operation("exclusive", "artifact.bin", bytes, "must-not-exist")]));
+    assert.equal(exclusive.outcomeVariant, "REQUEST_REJECTED");
+    assert.equal(exclusive.effect.failure.code, "AUTHORIZED_TARGET_EXISTENCE_DIVERGED");
+    const divergent = await invoke(target, addressedPlan([operation("divergent", "artifact.bin", Buffer.from("different"))]));
+    assert.equal(divergent.outcomeVariant, "REQUEST_REJECTED");
+    assert.equal(divergent.effect.failure.code, "AUTHORIZED_EXISTING_TARGET_HASH_DIVERGED");
 
     const replay = await invoke(target, addressedPlan([operation("matching", "artifact.bin", bytes)]));
     assert.equal(replay.outcomeVariant, "EFFECT_OBSERVED");
@@ -197,10 +201,9 @@ test("a symbolic-link segment cannot redirect materialization outside the author
       throw error;
     }
 
-    await assert.rejects(
-      () => invoke(target, addressedPlan([operation("escape", "redirect/escaped.bin", Buffer.from("escape"))])),
-      /SYMBOLIC_LINK_REJECTED/
-    );
+    const rejected = await invoke(target, addressedPlan([operation("escape", "redirect/escaped.bin", Buffer.from("escape"))]));
+    assert.equal(rejected.outcomeVariant, "REQUEST_REJECTED");
+    assert.equal(rejected.effect.failure.code, "SYMBOLIC_LINK_REJECTED");
     assert.equal(await exists(path.join(outside, "escaped.bin")), false);
   } finally {
     await rm(base, { recursive: true, force: true });
