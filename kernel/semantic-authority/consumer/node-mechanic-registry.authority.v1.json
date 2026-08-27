@@ -161,6 +161,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-governed-external-root-batch-materialization-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-external-root-batch-materialization-provider.mjs",
+      "providerExport": "invokeGovernedExternalRootBatchMaterialization",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-governed-target-execution-observation-port.v1",
       "kind": "direct",
       "providerModule": "governed-target-execution-observation-provider.mjs",

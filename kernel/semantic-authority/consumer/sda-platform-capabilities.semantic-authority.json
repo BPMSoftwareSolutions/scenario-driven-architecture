@@ -340,6 +340,24 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-file-system-shaping-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-external-root-batch-materialization-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedExternalRootBatchMaterialization",
+      "providesMechanics": [
+        "event-port-invocation",
+        "caller-authorized-external-root",
+        "content-addressed-batch-materialization",
+        "byte-exact-base64-decoding",
+        "target-collision-and-existence-policy",
+        "post-effect-digest-proof",
+        "effect-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-external-root-batch-materialization-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-external-root-batch-materialization-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-governed-target-execution-observation-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
