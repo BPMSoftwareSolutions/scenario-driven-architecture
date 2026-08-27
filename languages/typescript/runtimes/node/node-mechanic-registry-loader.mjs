@@ -200,6 +200,15 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
       if (entry.composition === "invoke-external-application-batch-v1") {
         eventPorts.set(id, async (binding, carrier, context) => {
           const configuration = binding.configuration;
+          if (configuration.invocationCondition !== undefined) {
+            const condition = configuration.invocationCondition;
+            if (condition === null || typeof condition !== "object" || Array.isArray(condition) ||
+                typeof condition.path !== "string" || condition.path.length === 0 ||
+                !Object.hasOwn(condition, "equals") || condition.whenFalse !== "preserve-carrier") {
+              throw new Error("EXTERNAL_APPLICATION_EXECUTION_INVOCATION_CONDITION_INVALID");
+            }
+            if (valueAt(carrier, condition.path) !== condition.equals) return structuredClone(carrier);
+          }
           if (configuration.lineageMode !== "retain-nested-execution" ||
               typeof configuration.rootPath !== "string" ||
               typeof configuration.operationsPath !== "string" ||

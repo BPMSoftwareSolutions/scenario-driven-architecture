@@ -97,7 +97,7 @@ function fixture(fixtureId, input) {
   };
 }
 
-function arrange() {
+function arrange(configuration = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-external-application-root-"));
   const host = fs.mkdtempSync(path.join(os.tmpdir(), "sda-external-application-host-"));
   const child = application(root, "child", {
@@ -117,12 +117,28 @@ function arrange() {
       rootPath: "rootRef",
       operationsPath: "operations",
       resultPath: "execution",
-      lineageMode: "retain-nested-execution"
+      lineageMode: "retain-nested-execution",
+      ...configuration
     }
   });
   const execute = bind(pathToFileURL(path.join(host, "host.mjs")).href, "parent-binding.json");
   return { root, host, child, execute };
 }
+
+test("preserves the carrier without resolving an external root when its invocation condition is false", async (t) => {
+  const arranged = arrange({
+    invocationCondition: { path: "control.active", equals: true, whenFalse: "preserve-carrier" }
+  });
+  t.after(() => { fs.rmSync(arranged.root, { recursive: true, force: true }); fs.rmSync(arranged.host, { recursive: true, force: true }); });
+  const carrier = {
+    control: { active: false },
+    rootRef: "file:///authority-that-must-not-be-resolved",
+    operations: []
+  };
+  const result = await arranged.execute(carrier);
+  assert.equal(result.disposition, "terminated");
+  assert.deepEqual(result.outcome, carrier);
+});
 
 test("invokes one digest-bound projected application from a caller-authorized external root", async (t) => {
   const arranged = arrange();
