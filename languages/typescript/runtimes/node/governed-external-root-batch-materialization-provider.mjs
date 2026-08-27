@@ -62,9 +62,25 @@ function digest(bytes) {
   return `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`;
 }
 
+function isBase64AlphabetCode(code) {
+  return (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) ||
+    code === 43 ||
+    code === 47;
+}
+
 function decodeCanonicalBase64(value) {
-  if (typeof value !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+  if (typeof value !== "string" || value.length % 4 !== 0) {
     throw new Error("CANONICAL_BASE64_REQUIRED");
+  }
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  const contentLength = value.length - padding;
+  for (let index = 0; index < contentLength; index += 1) {
+    if (!isBase64AlphabetCode(value.charCodeAt(index))) throw new Error("CANONICAL_BASE64_REQUIRED");
+  }
+  for (let index = contentLength; index < value.length; index += 1) {
+    if (value.charCodeAt(index) !== 61) throw new Error("CANONICAL_BASE64_REQUIRED");
   }
   const bytes = Buffer.from(value, "base64");
   if (bytes.toString("base64") !== value) throw new Error("CANONICAL_BASE64_REQUIRED");

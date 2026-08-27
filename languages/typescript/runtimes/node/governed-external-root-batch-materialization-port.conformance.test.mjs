@@ -133,6 +133,27 @@ test("one authorized batch materializes exact text and binary bytes outside the 
   }
 });
 
+test("one large authorized entry materializes and replays without representation-validator stack overflow", async () => {
+  const base = await mkdtemp(path.join(tmpdir(), "sda-external-materialization-large-"));
+  try {
+    const target = path.join(base, "target");
+    const bytes = Buffer.alloc((20 * 1024 * 1024) + 3, 0xa5);
+    const plan = addressedPlan([operation("large", "large/artifact.bin", bytes)]);
+
+    const first = await invoke(target, plan, "large-first");
+    assert.equal(first.outcomeVariant, "EFFECT_OBSERVED");
+    assert.equal(first.effect.operations[0].result, "verified");
+    assert.equal(first.effect.operations[0].byteLength, bytes.length);
+    assert.equal(digest(await readFile(path.join(target, "large", "artifact.bin"))), digest(bytes));
+
+    const replay = await invoke(target, plan, "large-replay");
+    assert.equal(replay.outcomeVariant, "EFFECT_OBSERVED");
+    assert.equal(replay.effect.operations[0].result, "satisfied");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
 test("static path, content, and collision findings reject the whole batch before the target root exists", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "sda-external-materialization-reject-"));
   try {
