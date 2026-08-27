@@ -709,6 +709,62 @@
       }
     },
     {
+      "mechanicId": "trim",
+      "meaning": "Remove leading and trailing Unicode whitespace from an evaluated string without changing interior content.",
+      "input": "string",
+      "output": "trimmed string",
+      "inputContractId": "mechanic:trim:input.v1",
+      "outcomeContractId": "mechanic:trim:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "languages/typescript/runtimes/node/semantic-transformation-evaluator.conformance.test.mjs"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "trim",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
+    },
+    {
+      "mechanicId": "lower-case",
+      "meaning": "Normalize an evaluated string to its locale-independent lower-case form.",
+      "input": "string",
+      "output": "lower-case string",
+      "inputContractId": "mechanic:lower-case:input.v1",
+      "outcomeContractId": "mechanic:lower-case:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "languages/typescript/runtimes/node/semantic-transformation-evaluator.conformance.test.mjs"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "lower-case",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        }
+      }
+    },
+    {
       "mechanicId": "escape-html",
       "meaning": "HTML-escape a string for safe embedding.",
       "input": "string",
@@ -1003,5 +1059,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:55f298ecdca5a65422d6fb5e4d60e403916a5cbe66939457108c3241792f4d06"
+  "authorityDigest": "sha256:9ea50cefdfa807867a56917890c77ba3ba6fcc2de0c4dec7db7316a1d1f26775"
 }

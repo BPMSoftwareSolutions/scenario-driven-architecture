@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
@@ -58,8 +59,29 @@ test("trim and lower-case realize admitted locale-independent query normalizatio
     "../../../../kernel/schemas/semantic-transformation-authority.schema.json",
     import.meta.url
   ), "utf8"));
+  const mechanicAuthority = JSON.parse(fs.readFileSync(new URL(
+    "../../../../kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
+    import.meta.url
+  ), "utf8"));
+  const authorityPayload = Object.fromEntries(
+    Object.entries(mechanicAuthority).filter(([key]) => key !== "authorityDigest")
+  );
+  const canonicalize = (value) => Array.isArray(value)
+    ? value.map(canonicalize)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]))
+      : value;
+  const observedAuthorityDigest = `sha256:${crypto.createHash("sha256")
+    .update(JSON.stringify(canonicalize(authorityPayload)))
+    .digest("hex")}`;
+  assert.equal(mechanicAuthority.authorityDigest, observedAuthorityDigest);
+  const admittedMechanics = new Set(mechanicAuthority.mechanics.map((mechanic) => mechanic.mechanicId));
   assert.deepEqual(
     ["trim", "lower-case"].filter((operation) => !schema.$defs.expression.properties.op.enum.includes(operation)),
+    []
+  );
+  assert.deepEqual(
+    ["trim", "lower-case"].filter((operation) => !admittedMechanics.has(operation)),
     []
   );
   const outcome = evaluateExpression({
