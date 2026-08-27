@@ -358,6 +358,72 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-external-root-batch-materialization-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-bounded-base64-byte-digest-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Representation.BoundedBase64ByteDigest",
+      "providesMechanics": [
+        "event-port-invocation",
+        "canonical-base64-admission",
+        "exact-byte-sha256",
+        "declared-digest-comparison",
+        "bounded-representation-observation"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/bounded-base64-byte-digest-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/bounded-base64-byte-digest-port.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "sda-governed-external-root-projected-application-execution-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Execution.GovernedExternalRootProjectedApplication",
+      "providesMechanics": [
+        "event-port-invocation",
+        "caller-authorized-external-root",
+        "digest-bound-projected-application-invocation",
+        "bounded-projected-fixture-execution",
+        "nested-execution-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-external-root-projected-application-execution-port.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "sda-governed-external-root-consumer-projection-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Projection.GovernedExternalRootConsumerProjection",
+      "providesMechanics": [
+        "event-port-invocation",
+        "caller-authorized-external-root",
+        "digest-bound-consumer-projection",
+        "consumer-projection-publication",
+        "projection-effect-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-external-root-consumer-projection-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-external-root-consumer-projection-port.conformance.test.mjs"
+    },
+    {
+      "capabilityId": "sda-governed-disposable-root-lifecycle-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Effects.GovernedDisposableRootLifecycle",
+      "providesMechanics": [
+        "event-port-invocation",
+        "caller-authorized-disposable-parent-root",
+        "ownership-marked-root-allocation",
+        "marker-bound-root-release",
+        "symbolic-link-rejection",
+        "post-effect-absence-proof",
+        "effect-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-disposable-root-lifecycle-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-disposable-root-lifecycle-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-governed-target-execution-observation-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",

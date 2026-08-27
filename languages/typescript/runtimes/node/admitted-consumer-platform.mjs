@@ -95,7 +95,9 @@ async function executeLinearPlan(application, input, options = {}) {
         testArtifactRootMarker: options.testArtifactRootMarker
       } : {})
     });
-    return deferred ? { application: nestedApplication, execute: invoke } : { application: nestedApplication, result: await invoke() };
+    return deferred
+      ? createDeferredInvocation(nestedApplication, invoke, nestedOptions, nativeEffectContext)
+      : { application: nestedApplication, result: await invoke() };
   };
   const mechanics = createNodeMechanicRegistry({
     bindingUrl: application.bindingUrl,
@@ -274,6 +276,40 @@ function resolveFixtureGraphValue(value, catalog, stack = []) {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveFixtureGraphValue(item, catalog, stack)]));
 }
 
+function createDeferredInvocation(application, invoke, nestedOptions, nativeEffectContext) {
+  const executeFixture = async (fixtureId) => {
+    const fixture = application.fixtures.fixtures.find((candidate) => candidate.fixtureId === fixtureId);
+    if (!fixture) throw new Error(`UNKNOWN_PROJECTED_FIXTURE: '${fixtureId}'.`);
+    const testArtifactRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projected-fixture-"));
+    const testArtifactRootMarker = crypto.randomUUID();
+    fs.writeFileSync(path.join(testArtifactRoot, ".sda-test-artifact-root.json"), JSON.stringify({
+      marker: testArtifactRootMarker,
+      root: testArtifactRoot
+    }), "utf8");
+    try {
+      const fixtureCatalog = { ...(application.fixtures.graphOutcomeCatalog ?? {}), ...(fixture.graphOutcomeCatalog ?? {}) };
+      const result = await executePlan(application, resolveFixtureGraphValue(fixture.input, fixtureCatalog), {
+        rootExecutionId: nestedOptions.rootExecutionId,
+        portOutcomes: { ...(application.fixtures.portOutcomes ?? {}), ...(fixture.portOutcomes ?? {}) },
+        graphOutcomes: fixture.graphOutcomes,
+        graphOutcomeCatalog: fixtureCatalog,
+        testExecution: true,
+        testArtifactRoot,
+        testArtifactRootMarker,
+        nativeEffectContext
+      });
+      return { fixture, result, conformance: evaluatePlanConformance(application, result) };
+    } finally {
+      fs.rmSync(testArtifactRoot, { recursive: true, force: true });
+    }
+  };
+  return {
+    application,
+    execute: invoke,
+    executeFixture
+  };
+}
+
 function fixturePortOutput(portId, declared, input) {
   const selected = declared?.byCarrierType?.[input?.carrierType] ?? declared;
   if (!selected || typeof selected !== "object" || Array.isArray(selected)) {
@@ -302,7 +338,9 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
       signal: nestedOptions.signal ?? options.signal,
       nativeEffectContext
     });
-    return deferred ? { application: nestedApplication, execute: invoke } : { application: nestedApplication, result: await invoke() };
+    return deferred
+      ? createDeferredInvocation(nestedApplication, invoke, nestedOptions, nativeEffectContext)
+      : { application: nestedApplication, result: await invoke() };
   };
   const mechanics = createNodeMechanicRegistry({
     bindingUrl: application.bindingUrl,

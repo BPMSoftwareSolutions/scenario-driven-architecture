@@ -168,6 +168,33 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-bounded-base64-byte-digest-port.v1",
+      "kind": "direct",
+      "providerModule": "bounded-base64-byte-digest-provider.mjs",
+      "providerExport": "resolveBoundedBase64ByteDigests",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-external-root-projected-application-execution-port.v1",
+      "kind": "composed",
+      "composition": "invoke-external-application-batch-v1",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-external-root-consumer-projection-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-external-root-consumer-projection-provider.mjs",
+      "providerExport": "invokeGovernedExternalRootConsumerProjection",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-governed-disposable-root-lifecycle-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-disposable-root-lifecycle-provider.mjs",
+      "providerExport": "invokeGovernedDisposableRootLifecycle",
+      "invocation": "effects"
+    },
+    {
       "platformCapabilityId": "sda-governed-target-execution-observation-port.v1",
       "kind": "direct",
       "providerModule": "governed-target-execution-observation-provider.mjs",

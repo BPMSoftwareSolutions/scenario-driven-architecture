@@ -1,5 +1,7 @@
 import fs from "node:fs";
+import path from "node:path";
 import crypto from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { bindValueAt, canonicalDigest, canonicalizeValue, createGovernedEffectContext, valueAt } from "./native-mechanic-primitives.mjs";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
 import { createSchemaAdmission, createSynchronousSchemaAdmission, matchesSchema } from "./schema-contract-admission-provider.mjs";
@@ -66,6 +68,76 @@ function providerLocal(capabilityId) {
   return `provider_${capabilityId.replaceAll("-", "_").replaceAll(".", "_")}`;
 }
 
+function externalApplicationRoot(reference, bindingUrl) {
+  if (typeof reference !== "string" || reference.length === 0) throw new Error("EXTERNAL_APPLICATION_ROOT_REQUIRED");
+  const url = new URL(reference, bindingUrl);
+  if (url.protocol !== "file:") throw new Error("EXTERNAL_APPLICATION_ROOT_MUST_BE_LOCAL");
+  const root = path.resolve(fileURLToPath(url));
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error("EXTERNAL_APPLICATION_ROOT_UNAVAILABLE");
+  if (fs.lstatSync(root).isSymbolicLink()) throw new Error("EXTERNAL_APPLICATION_ROOT_SYMBOLIC_LINK_REJECTED");
+  return root;
+}
+
+function externalApplicationBinding(root, reference) {
+  if (typeof reference !== "string" || reference.length === 0 || reference.includes("\0") ||
+      path.posix.isAbsolute(reference) || path.win32.isAbsolute(reference)) {
+    throw new Error("EXTERNAL_APPLICATION_BINDING_REFERENCE_REJECTED");
+  }
+  const segments = reference.replaceAll("\\", "/").split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new Error("EXTERNAL_APPLICATION_BINDING_REFERENCE_REJECTED");
+  }
+  let cursor = root;
+  for (const segment of segments) {
+    cursor = path.join(cursor, segment);
+    if (fs.existsSync(cursor) && fs.lstatSync(cursor).isSymbolicLink()) {
+      throw new Error("EXTERNAL_APPLICATION_BINDING_SYMBOLIC_LINK_REJECTED");
+    }
+  }
+  const resolved = path.resolve(root, ...segments);
+  const relative = path.relative(root, resolved);
+  if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error("EXTERNAL_APPLICATION_BINDING_REFERENCE_REJECTED");
+  }
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) throw new Error("EXTERNAL_APPLICATION_BINDING_UNAVAILABLE");
+  return pathToFileURL(resolved).href;
+}
+
+function applicationAuthorityDigest(plan) {
+  return plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3"
+    ? plan.canonicalGraph.authority.authorityDigest
+    : plan.source.capabilityAuthorityDigest;
+}
+
+function fixtureExecutionFindings(application, fixture, result, conformance) {
+  const findings = [];
+  if (result.disposition !== fixture.expected.disposition) findings.push("FIXTURE_DISPOSITION_DIVERGED");
+  const observedScenarios = result.executions.map((item) => item.scenarioId);
+  if (application.plan.executionEmbodimentPlanType === "consumer-execution-embodiment-plan.v3" && fixture.expected.scenarioSequence.length === 1) {
+    if (observedScenarios[0] !== fixture.expected.scenarioSequence[0]) findings.push("FIXTURE_SCENARIO_SEQUENCE_DIVERGED");
+    if (!result.graphExecution?.edgeTestimony?.some((item) => item.groupId)) findings.push("FIXTURE_GROUPED_TOPOLOGY_UNOBSERVED");
+  } else if (canonicalDigest(observedScenarios) !== canonicalDigest(fixture.expected.scenarioSequence)) {
+    findings.push("FIXTURE_SCENARIO_SEQUENCE_DIVERGED");
+  }
+  for (const expectation of fixture.expected.outcomeAssertions ?? []) {
+    const actual = valueAt(result.outcome, expectation.path);
+    const matches = expectation.operator === "equals"
+      ? canonicalDigest(actual) === canonicalDigest(expectation.value)
+      : expectation.operator === "contains"
+        ? actual?.includes?.(expectation.value) === true
+        : expectation.operator === "not-contains"
+          ? actual?.includes?.(expectation.value) === false
+          : false;
+    if (!matches) findings.push(`FIXTURE_OUTCOME_ASSERTION_DIVERGED:${expectation.conditionId}`);
+  }
+  if (conformance.admissionDisposition !== "ADMITTED") findings.push("FIXTURE_CONFORMANCE_REJECTED");
+  if (conformance.platformMechanics?.disposition !== "RESOLVED" ||
+      !conformance.platformMechanics?.resolutions?.every((item) => item.status === "AVAILABLE")) {
+    findings.push("FIXTURE_PLATFORM_MECHANICS_UNRESOLVED");
+  }
+  return findings;
+}
+
 const directProviderPromises = new Map();
 for (const list of [authority.contractAdmissions, authority.eventPorts, authority.stateProjections]) {
   for (const entry of list) {
@@ -122,6 +194,97 @@ export function createNodeMechanicRegistry({ bindingUrl, invokeBinding, genericM
           if (!target || typeof target !== "object") throw new Error("EXTERNAL_REPRESENTATION_TARGET_MISSING");
           Object.assign(target, observed, { rootExecutionId: context.rootExecutionId });
           return result;
+        });
+        continue;
+      }
+      if (entry.composition === "invoke-external-application-batch-v1") {
+        eventPorts.set(id, async (binding, carrier, context) => {
+          const configuration = binding.configuration;
+          if (configuration.lineageMode !== "retain-nested-execution" ||
+              typeof configuration.rootPath !== "string" ||
+              typeof configuration.operationsPath !== "string" ||
+              typeof configuration.resultPath !== "string") {
+            throw new Error("EXTERNAL_APPLICATION_EXECUTION_CONFIGURATION_INVALID");
+          }
+          const root = externalApplicationRoot(valueAt(carrier, configuration.rootPath), bindingUrl);
+          const operations = valueAt(carrier, configuration.operationsPath);
+          if (!Array.isArray(operations) || operations.length === 0) throw new Error("EXTERNAL_APPLICATION_EXECUTION_OPERATIONS_REQUIRED");
+          const operationIds = operations.map((operation) => operation?.operationId);
+          if (operationIds.some((operationId) => typeof operationId !== "string" || operationId.length === 0) ||
+              new Set(operationIds).size !== operationIds.length) {
+            throw new Error("EXTERNAL_APPLICATION_EXECUTION_UNIQUE_OPERATION_ID_REQUIRED");
+          }
+          const observations = [];
+          for (const operation of operations) {
+            if (!["invoke", "prove-fixtures"].includes(operation.kind)) throw new Error("EXTERNAL_APPLICATION_EXECUTION_KIND_UNSUPPORTED");
+            const bindingReference = externalApplicationBinding(root, operation.bindingRef);
+            const nestedRootExecutionId = `${context.rootExecutionId}.${operation.operationId}`;
+            const invocation = await invokeBinding(bindingReference, operation.request ?? {}, { rootExecutionId: nestedRootExecutionId }, true);
+            const observedBindingDigest = canonicalDigest(invocation.application.binding);
+            const observedAuthorityDigest = applicationAuthorityDigest(invocation.application.plan);
+            if (observedBindingDigest !== operation.bindingDigest || observedAuthorityDigest !== operation.capabilityAuthorityDigest) {
+              throw new Error("EXTERNAL_APPLICATION_EXECUTION_LINEAGE_MISMATCH");
+            }
+            if (operation.kind === "invoke") {
+              const result = await invocation.execute();
+              observations.push({
+                operationId: operation.operationId,
+                kind: operation.kind,
+                capabilityId: invocation.application.plan.capabilityId,
+                bindingDigest: observedBindingDigest,
+                capabilityAuthorityDigest: observedAuthorityDigest,
+                disposition: result.disposition,
+                outcome: result.outcome,
+                findingCodes: result.disposition === "terminated" ? [] : [result.errorCode ?? "PROJECTED_APPLICATION_EXECUTION_FAILED"]
+              });
+              continue;
+            }
+            const declaredFixtureIds = invocation.application.fixtures.fixtures.map((fixture) => fixture.fixtureId);
+            const fixtureIds = operation.fixtureIds ?? declaredFixtureIds;
+            if (!Array.isArray(fixtureIds) || fixtureIds.some((fixtureId) => !declaredFixtureIds.includes(fixtureId)) || new Set(fixtureIds).size !== fixtureIds.length) {
+              throw new Error("EXTERNAL_APPLICATION_FIXTURE_SCOPE_REJECTED");
+            }
+            const applicationGatePassed = observedBindingDigest === operation.bindingDigest &&
+              observedAuthorityDigest === operation.capabilityAuthorityDigest;
+            const fixtureObservations = [];
+            for (const fixtureId of fixtureIds) {
+              const fixtureExecution = await invocation.executeFixture(fixtureId);
+              const findings = fixtureExecutionFindings(
+                invocation.application,
+                fixtureExecution.fixture,
+                fixtureExecution.result,
+                fixtureExecution.conformance
+              );
+              fixtureObservations.push({
+                fixtureId,
+                disposition: findings.length === 0 ? "PASSED" : "FAILED",
+                outcomeDigest: fixtureExecution.result.outcome === null ? null : canonicalDigest(fixtureExecution.result.outcome),
+                findingCodes: findings
+              });
+            }
+            const passed = fixtureObservations.filter((observation) => observation.disposition === "PASSED").length;
+            observations.push({
+              operationId: operation.operationId,
+              kind: operation.kind,
+              capabilityId: invocation.application.plan.capabilityId,
+              bindingDigest: observedBindingDigest,
+              capabilityAuthorityDigest: observedAuthorityDigest,
+              declaredFixtureCount: declaredFixtureIds.length,
+              selectedFixtureCount: fixtureIds.length,
+              tests: fixtureIds.length + 1,
+              passed: passed + (applicationGatePassed ? 1 : 0),
+              failed: fixtureIds.length - passed + (applicationGatePassed ? 0 : 1),
+              fixtureObservations,
+              disposition: passed === fixtureIds.length && applicationGatePassed ? "PROVED" : "HELD"
+            });
+          }
+          const outcome = {
+            carrierType: "governed-external-application-execution-observation.v1",
+            bounded: true,
+            observations,
+            effectLineage: [...(carrier.effectLineage ?? []), context.rootExecutionId]
+          };
+          return bindValueAt(carrier, configuration.resultPath, outcome);
         });
         continue;
       }
