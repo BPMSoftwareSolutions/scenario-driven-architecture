@@ -52,3 +52,23 @@ test("canonicalize composes with JSON serialization and SHA-256 deterministicall
   assert.equal(digest({ beta: 2, alpha: 1 }), digest({ alpha: 1, beta: 2 }));
   assert.match(digest({ beta: 2, alpha: 1 }), /^[a-f0-9]{64}$/);
 });
+
+test("trim and lower-case realize admitted locale-independent query normalization", () => {
+  const schema = JSON.parse(fs.readFileSync(new URL(
+    "../../../../kernel/schemas/semantic-transformation-authority.schema.json",
+    import.meta.url
+  ), "utf8"));
+  assert.deepEqual(
+    ["trim", "lower-case"].filter((operation) => !schema.$defs.expression.properties.op.enum.includes(operation)),
+    []
+  );
+  const outcome = evaluateExpression({
+    op: "lower-case",
+    value: {
+      op: "trim",
+      value: { op: "path", from: "input", path: "query" }
+    }
+  }, { input: { query: "  MIXED-Case  " } });
+
+  assert.equal(outcome, "mixed-case");
+});

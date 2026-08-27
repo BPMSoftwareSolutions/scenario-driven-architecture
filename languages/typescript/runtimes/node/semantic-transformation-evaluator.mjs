@@ -47,6 +47,8 @@ export function evaluateExpression(expression, scope) {
       (text, [key, value]) => text.replaceAll(`{${key}}`, String(evaluate(value))),
       expression.template
     );
+    case "trim": return String(evaluate(expression.value)).trim();
+    case "lower-case": return String(evaluate(expression.value)).toLowerCase();
     case "escape-html": return String(evaluate(expression.value))
       .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;").replaceAll("'", "&#39;");

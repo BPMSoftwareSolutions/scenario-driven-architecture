@@ -122,6 +122,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-governed-external-root-observation-port.v1",
+      "kind": "direct",
+      "providerModule": "governed-external-root-observation-provider.mjs",
+      "providerExport": "observeGovernedExternalRoot",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-generic-llm-connector-port.v1",
       "kind": "direct",
       "providerModule": "generic-llm-connector-provider.mjs",

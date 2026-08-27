@@ -28,7 +28,7 @@
       "properties": {
         "op": {
           "type": "string",
-          "enum": ["literal", "path", "object", "array", "object-values", "merge", "map", "flat-map", "filter", "find", "some", "every", "includes", "intersects", "equals", "length", "greater-than", "if", "unique", "join", "format", "escape-html", "sha256", "base64-decode-utf8", "json-stringify", "canonicalize", "parse-json", "try-parse-json", "let"]
+          "enum": ["literal", "path", "object", "array", "object-values", "merge", "map", "flat-map", "filter", "find", "some", "every", "includes", "intersects", "equals", "length", "greater-than", "if", "unique", "join", "format", "trim", "lower-case", "escape-html", "sha256", "base64-decode-utf8", "json-stringify", "canonicalize", "parse-json", "try-parse-json", "let"]
         },
         "from": {},
         "path": { "type": "string" },

@@ -264,6 +264,24 @@
       "conformanceRef": "languages/typescript/runtimes/node/governed-repository-observation-port.conformance.test.mjs"
     },
     {
+      "capabilityId": "sda-governed-external-root-observation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Observation.GovernedExternalRoot",
+      "providesMechanics": [
+        "event-port-invocation",
+        "caller-authorized-external-root",
+        "bounded-declared-resource-observation",
+        "exact-byte-and-digest-observation",
+        "file-and-directory-presence-observation",
+        "symbolic-link-rejection",
+        "effect-lineage"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/governed-external-root-observation-provider.mjs",
+      "conformanceRef": "languages/typescript/runtimes/node/governed-external-root-observation-port.conformance.test.mjs"
+    },
+    {
       "capabilityId": "sda-generic-llm-connector-port.v1",
       "kind": "event-port",
       "status": "ADMITTED",
