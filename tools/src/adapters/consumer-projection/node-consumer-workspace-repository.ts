@@ -48,6 +48,15 @@ function requireFile(workspaceRoot: string, relativePath: string, label: string)
   return resolved;
 }
 
+function requirePlatformFile(repositoryRoot: string, declaredPath: string, canonicalPath: string, label: string): string {
+  const normalizedDeclaration = declaredPath.replaceAll("\\", "/");
+  const normalizedCanonical = canonicalPath.replaceAll("\\", "/");
+  if (!normalizedDeclaration.endsWith(normalizedCanonical)) {
+    throw new Error(`${label} does not identify canonical platform authority '${normalizedCanonical}'.`);
+  }
+  return requireFile(repositoryRoot, canonicalPath, label);
+}
+
 function validateOrThrow(admission: SchemaAdmissionPort, value: unknown, schema: string, label: string): void {
   const result = admission.validate(value, schema);
   if (!result.valid) throw new Error(`${label} failed validation against ${schema}:\n${JSON.stringify(result.errors, null, 2)}`);
@@ -176,11 +185,26 @@ export class NodeConsumerWorkspaceRepository implements ConsumerWorkspaceReposit
     const projectionAuthorities = readFact<JsonRecord>(this.repositoryRoot, requireFile(root, declaration.projectionAuthorities, "projection authority"), this.clock);
     const interfaceAuthority = readFact<ConsumerInterfaceAuthority>(this.repositoryRoot, requireFile(root, declaration.interfaces, "interface authority"), this.clock);
     const fixtures = readFact<JsonRecord>(this.repositoryRoot, requireFile(root, declaration.fixtures, "fixture authority"), this.clock);
-    const queryAuthority = readFact<JsonRecord>(this.repositoryRoot, requireFile(root, workspace.value.conformanceQuery, "conformance query authority"), this.clock);
-    const telemetryAuthority = readFact<JsonRecord>(this.repositoryRoot, requireFile(root, workspace.value.telemetryAuthority, "telemetry authority"), this.clock);
+    const queryAuthority = readFact<JsonRecord>(this.repositoryRoot, requirePlatformFile(
+      this.repositoryRoot,
+      workspace.value.conformanceQuery,
+      "kernel/semantic-authority/consumer/scenario-conformance-closure.query-authority.json",
+      "conformance query authority"
+    ), this.clock);
+    const telemetryAuthority = readFact<JsonRecord>(this.repositoryRoot, requirePlatformFile(
+      this.repositoryRoot,
+      workspace.value.telemetryAuthority,
+      "kernel/semantic-authority/consumer/scenario-execution.telemetry-authority.json",
+      "telemetry authority"
+    ), this.clock);
     const platformCapabilityCatalog = readFact<PlatformCapabilityCatalog>(
       this.repositoryRoot,
-      requireFile(root, workspace.value.platformCapabilityCatalog, "SDA platform capability catalog"),
+      requirePlatformFile(
+        this.repositoryRoot,
+        workspace.value.platformCapabilityCatalog,
+        "kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json",
+        "SDA platform capability catalog"
+      ),
       this.clock
     );
     const mandatoryMechanicProfile = readFact<MandatoryMechanicProfile>(
@@ -188,9 +212,18 @@ export class NodeConsumerWorkspaceRepository implements ConsumerWorkspaceReposit
       path.join(this.repositoryRoot, "kernel", "semantic-authority", "consumer", "sda-platform-mechanic-parity.semantic-authority.json"),
       this.clock
     );
+    const declaredExecutionVector = (workspace.value.kernel as JsonRecord).executionVector;
+    if (typeof declaredExecutionVector !== "string") {
+      throw new Error("Consumer workspace does not declare one scenario-kernel execution vector.");
+    }
     const executionVector = readFact<JsonRecord>(
       this.repositoryRoot,
-      path.join(this.repositoryRoot, "kernel", "contracts", "execution", "scenario-kernel-execution-vector.json"),
+      requirePlatformFile(
+        this.repositoryRoot,
+        declaredExecutionVector,
+        "kernel/contracts/execution/scenario-kernel-execution-vector.json",
+        "scenario-kernel execution vector"
+      ),
       this.clock
     );
 

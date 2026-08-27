@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createNodeMechanicRegistry } from "./node-mechanic-registry-loader.mjs";
@@ -22,7 +23,8 @@ function provider(host) {
 
 function arrange() {
   fs.mkdirSync(artifactsRoot, { recursive: true });
-  const workspace = fs.mkdtempSync(path.join(artifactsRoot, "governed-consumer-projection-"));
+  const externalRoot = fs.mkdtempSync(path.join(os.tmpdir(), "governed-consumer-projection-external-"));
+  const workspace = path.join(externalRoot, "workspace");
   const host = fs.mkdtempSync(path.join(artifactsRoot, "governed-consumer-projection-host-"));
   fs.mkdirSync(path.join(host, "projected"));
   fs.cpSync(path.join(repositoryRoot, "examples", "generic-capability"), workspace, { recursive: true });
@@ -30,7 +32,8 @@ function arrange() {
   const authorityBytes = fs.readFileSync(path.join(workspace, "capability.authority.json"));
   return {
     workspace,
-    workspaceRef: path.basename(workspace),
+    externalRoot,
+    workspaceRef: "workspace",
     host,
     authorityDigest: digest(authorityBytes),
     invoke: provider(host)
@@ -46,11 +49,11 @@ const context = { rootExecutionId: "consumer-projection.conformance" };
 test("projects a digest-bound consumer workspace inside a caller-authorized external root", async (t) => {
   const arranged = arrange();
   t.after(() => {
-    fs.rmSync(arranged.workspace, { recursive: true, force: true });
+    fs.rmSync(arranged.externalRoot, { recursive: true, force: true });
     fs.rmSync(arranged.host, { recursive: true, force: true });
   });
   const result = await arranged.invoke(binding, {
-    rootUrl: pathToFileURL(artifactsRoot).href,
+    rootUrl: pathToFileURL(arranged.externalRoot).href,
     operations: [{
       projectionId: "project-generic",
       workspaceRef: arranged.workspaceRef,
@@ -72,12 +75,12 @@ test("projects a digest-bound consumer workspace inside a caller-authorized exte
 test("rejects authority digest divergence before projection", async (t) => {
   const arranged = arrange();
   t.after(() => {
-    fs.rmSync(arranged.workspace, { recursive: true, force: true });
+    fs.rmSync(arranged.externalRoot, { recursive: true, force: true });
     fs.rmSync(arranged.host, { recursive: true, force: true });
   });
   await assert.rejects(
     arranged.invoke(binding, {
-      rootUrl: pathToFileURL(artifactsRoot).href,
+      rootUrl: pathToFileURL(arranged.externalRoot).href,
       operations: [{
         projectionId: "reject-digest",
         workspaceRef: arranged.workspaceRef,
@@ -93,12 +96,12 @@ test("rejects authority digest divergence before projection", async (t) => {
 test("rejects traversal before reading a workspace", async (t) => {
   const arranged = arrange();
   t.after(() => {
-    fs.rmSync(arranged.workspace, { recursive: true, force: true });
+    fs.rmSync(arranged.externalRoot, { recursive: true, force: true });
     fs.rmSync(arranged.host, { recursive: true, force: true });
   });
   await assert.rejects(
     arranged.invoke(binding, {
-      rootUrl: pathToFileURL(artifactsRoot).href,
+      rootUrl: pathToFileURL(arranged.externalRoot).href,
       operations: [{
         projectionId: "reject-traversal",
         workspaceRef: "../examples/generic-capability",
