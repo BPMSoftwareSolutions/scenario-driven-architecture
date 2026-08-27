@@ -4,6 +4,38 @@ import { ContractAdmissionException } from "../../dist/src/execution/contract-va
 
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
+const canonicalBase64Pattern = "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$";
+
+function isBase64AlphabetCode(code) {
+  return (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) ||
+    code === 43 ||
+    code === 47;
+}
+
+function admitsCanonicalBase64(value) {
+  if (value.length % 4 !== 0) return false;
+  let contentLength = value.length;
+  if (contentLength > 0 && value.charCodeAt(contentLength - 1) === 61) contentLength -= 1;
+  if (contentLength > 0 && value.charCodeAt(contentLength - 1) === 61) contentLength -= 1;
+  for (let index = 0; index < contentLength; index += 1) {
+    if (!isBase64AlphabetCode(value.charCodeAt(index))) return false;
+  }
+  for (let index = contentLength; index < value.length; index += 1) {
+    if (value.charCodeAt(index) !== 61) return false;
+  }
+  return true;
+}
+
+function createStackSafeSchemaRegExp(pattern, flags) {
+  if (pattern !== canonicalBase64Pattern) return new RegExp(pattern, flags);
+  return {
+    test: admitsCanonicalBase64,
+    toString: () => `/${pattern}/${flags}`
+  };
+}
+createStackSafeSchemaRegExp.code = "createStackSafeSchemaRegExp";
 
 const semanticValueSchema = Object.freeze({
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -37,7 +69,7 @@ function withPlatformSemanticValue(contractAuthorities) {
 function compileContractValidators(contractAuthorities) {
   if (!contractAuthorities) throw new Error("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
   contractAuthorities = withPlatformSemanticValue(contractAuthorities);
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const ajv = new Ajv2020({ allErrors: true, strict: false, code: { regExp: createStackSafeSchemaRegExp } });
   const registered = new Set();
   for (const entry of Object.values(contractAuthorities.contracts)) {
     const observedDigest = crypto.createHash("sha256").update(JSON.stringify(entry.schema)).digest("hex");
