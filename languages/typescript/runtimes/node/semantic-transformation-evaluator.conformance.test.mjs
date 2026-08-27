@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import { evaluateExpression } from "./semantic-transformation-evaluator.mjs";
+
+test("the transformation authority schema admits every implemented record operation added after the original enum", () => {
+  const schema = JSON.parse(fs.readFileSync(new URL(
+    "../../../../kernel/schemas/semantic-transformation-authority.schema.json",
+    import.meta.url
+  ), "utf8"));
+  const admitted = new Set(schema.$defs.expression.properties.op.enum);
+
+  assert.deepEqual(
+    ["object-values", "canonicalize", "try-parse-json"].filter((operation) => !admitted.has(operation)),
+    []
+  );
+});
 
 test("canonicalize realizes the declared recursive sorted-key semantic mechanic", () => {
   const input = {
