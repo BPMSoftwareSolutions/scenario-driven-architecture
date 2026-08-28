@@ -906,6 +906,35 @@
       }
     },
     {
+      "mechanicId": "directed-graph-closure",
+      "meaning": "Derive deterministic reachability, traversal, terminal reachability, cycle components, and fixed-point closure for an explicitly identified directed multigraph, rejecting duplicate or unresolved graph identities.",
+      "input": "node identities, directed edge identities and endpoints, root node identities, and terminal node identities",
+      "output": "canonical closure testimony with reachability pairs, traversal order, terminal reachability, cycle components, fixed-point passes, and exact graph findings",
+      "inputContractId": "mechanic:directed-graph-closure:input.v1",
+      "outcomeContractId": "mechanic:directed-graph-closure:outcome.v1",
+      "determinism": "deterministic",
+      "effectClassification": "pure",
+      "sourceProfiles": [
+        "semantic-value-provider.v1"
+      ],
+      "conformanceRefs": [
+        "languages/typescript/runtimes/node/semantic-transformation-evaluator.conformance.test.mjs"
+      ],
+      "nativeFloor": false,
+      "authoringForm": {
+        "expressedAs": "semantic-transformation-expression.v1",
+        "operation": "directed-graph-closure",
+        "required": [
+          "value"
+        ],
+        "optional": [],
+        "arguments": {
+          "value": "semantic-expression"
+        },
+        "authoringNote": "The expression yields nodeIds, edges, rootNodeIds, and terminalNodeIds. Input and output ordering is lexical by stable identity and never inferred from presentation ordinal or source insertion order. Reachability includes the zero-length path from each node to itself."
+      }
+    },
+    {
       "mechanicId": "sha256",
       "meaning": "SHA-256 hex digest over the string form of the evaluated value.",
       "input": "value",
@@ -1059,5 +1088,5 @@
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:9ea50cefdfa807867a56917890c77ba3ba6fcc2de0c4dec7db7316a1d1f26775"
+  "authorityDigest": "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877"
 }

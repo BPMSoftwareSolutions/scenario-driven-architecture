@@ -11,7 +11,7 @@
     {
       "profileId": "node-deterministic-semantic-value-provider.v1",
       "mechanicAuthorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
-      "mechanicAuthorityDigest": "sha256:9ea50cefdfa807867a56917890c77ba3ba6fcc2de0c4dec7db7316a1d1f26775",
+      "mechanicAuthorityDigest": "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877",
       "providerModule": "semantic-transformation-evaluator.mjs",
       "providerExport": "evaluateExpression",
       "effectClassification": "pure",
