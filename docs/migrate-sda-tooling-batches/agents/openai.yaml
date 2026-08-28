@@ -1,4 +1,0 @@
-interface:
-  display_name: "Controlled SDA Tooling Batches"
-  short_description: "Delegate and verify SDA candidate batches"
-  default_prompt: "Use $migrate-sda-tooling-batches to preserve and curate a Gemini-authored SDA scaffold, then run deterministic verification and promotion."
