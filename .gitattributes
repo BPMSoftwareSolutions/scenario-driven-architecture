@@ -12,6 +12,10 @@ languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/Generated/UiP
 languages/typescript/src/generated/ui-protocol-v3.generated.ts text eol=lf
 capabilities/sda-platform/project-presentation-capabilities/project-semantic-element-realization/projected/wpf/** text eol=lf
 
+# Projected JSON carriers are digest-bound executable authority. A fresh Windows
+# worktree must materialize the same bytes recorded by their bindings.
+capabilities/**/projected/**/*.json text eol=lf
+
 # Provider admission binds these files by exact bytes; keep their line endings
 # stable across Windows and POSIX checkouts.
 package-lock.json text eol=lf
@@ -21,6 +25,9 @@ kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
 languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
 languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eol=lf
 languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs text eol=lf
+languages/typescript/runtimes/node/admitted-consumer-platform.mjs text eol=lf
+languages/typescript/runtimes/node/platform-effect-provider.mjs text eol=lf
+languages/typescript/runtimes/node/execute-bounded-process.conformance.test.mjs text eol=lf
 languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs text eol=lf
 capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json text eol=lf
 capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/json-authority-ingestion-provider-conformance.v1.json text eol=lf

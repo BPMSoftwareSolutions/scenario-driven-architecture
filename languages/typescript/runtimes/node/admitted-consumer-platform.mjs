@@ -390,7 +390,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
       const platformCapabilityId = sourceBinding.platformCapabilityId;
       const operationKind = sourceBinding.configuration?.operationKind;
       if (operationKind && operationKind !== "invoke-port") {
-        const outcomeValue = invokePlatformEffectMechanic(operationKind, {
+        const outcomeValue = await invokePlatformEffectMechanic(operationKind, {
           bindingUrl: application.bindingUrl,
           input,
           configuration: sourceBinding.configuration,
