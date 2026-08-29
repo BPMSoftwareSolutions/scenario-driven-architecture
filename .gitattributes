@@ -15,6 +15,7 @@ capabilities/sda-platform/project-presentation-capabilities/project-semantic-ele
 # Provider admission binds these files by exact bytes; keep their line endings
 # stable across Windows and POSIX checkouts.
 package-lock.json text eol=lf
+kernel/semantic-authority/consumer/node-mechanic-registrations/*.json text eol=lf
 tools/src/primitives/strict-json.ts text eol=lf
 kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
 languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
