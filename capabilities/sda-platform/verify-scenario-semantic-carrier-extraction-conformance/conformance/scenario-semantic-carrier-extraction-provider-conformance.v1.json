@@ -1,0 +1,62 @@
+{
+  "receiptType": "scenario-semantic-carrier-extraction-provider-conformance.v1",
+  "platformCapabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
+  "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
+  "disposition": "SDA_SCENARIO_SEMANTIC_CARRIER_EXTRACTION_PROVIDER_CONFORMANT",
+  "authorityDigests": {
+    "provider": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8",
+    "registration": "sha256:dd95fa2be40b479c19ea0d957f92d7445dd68848a03dbada7fc2dfcccd1b9c16"
+  },
+  "fixtureManifestRef": "capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/fixture-manifest.authority.json",
+  "fixtureManifestDigest": "sha256:41672ec9368a91a09a17318e24d35dbc2ae59d625e1ecd606f586d73846cc5cb",
+  "fixtureSetDigest": "sha256:f6368b5fe763cfe6ac9e0989264cb9c3e25861c857dc7131fc22e83fa2d3d55f",
+  "partitions": [
+    {
+      "partitionId": "exact-pass-receipt",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "same-carrier-binding",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "canonical-graph",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "deterministic-replay",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "carrier-blackout",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "held-lineage",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "real-registry",
+      "disposition": "SATISFIED",
+      "reason": null
+    }
+  ],
+  "evidence": [
+    {
+      "reference": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
+      "digest": "sha256:460dcc607345f55bd3b5cb48eab5ede7e69541953fe22d13951f2701747a10a7"
+    },
+    {
+      "reference": "tools/tests/conformance/scenario-semantic-carrier-extraction.test.js",
+      "digest": "sha256:e35c446ff5a176fa033dddcb19c46d6dc19fd7e074dec7891de55bdfd6912411"
+    }
+  ],
+  "findings": [],
+  "receiptDigest": "sha256:54ec3f80f2a5f1fdef991b3b375eff204dd57e73b359755bf2b1b2ee2c5a33a1"
+}

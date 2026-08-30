@@ -1,0 +1,52 @@
+{
+  "$schema": "contracts/scenario-semantic-carrier-extractor.authority.schema.json",
+  "authorityType": "scenario-semantic-carrier-extractor-provider-authority.v1",
+  "authorityId": "scenario-semantic-carrier-extractor-provider.v1",
+  "authorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
+  "authorityVersion": "1.0.0",
+  "platformCapabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
+  "lifecycle": "ADMITTED",
+  "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
+  "inputContracts": [
+    "semantic-carrier-extraction-request.v1"
+  ],
+  "outputContracts": [
+    "semantic-carrier-extraction-result.v1",
+    "scenario-semantic-carrier-extraction-provider-conformance.v1"
+  ],
+  "subordinateAuthorities": [],
+  "responsibility": "Verify one exact conformant validator receipt against unchanged carrier bytes, map only declared carrier identities and relationships into one deterministically ordered canonical graph, digest it, and establish carrier blackout.",
+  "prohibitedResponsibilities": [
+    "carrier validation",
+    "carrier repair",
+    "semantic authority projection",
+    "canonical blueprint projection",
+    "Gherkin projection",
+    "proof manufacture",
+    "review-ready adjudication",
+    "publication"
+  ],
+  "compositionRules": [
+    "exact-validator-pass-receipt-required",
+    "same-carrier-byte-and-source-lineage-required",
+    "declared-identities-and-relationships-only",
+    "code-point-stable-ordering",
+    "canonical-json-graph-digest",
+    "carrier-bytes-absent-from-output",
+    "ordered-attributable-held-findings",
+    "extractor-does-not-project-or-evaluate"
+  ],
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
+        "sourceDigest": "sha256:460dcc607345f55bd3b5cb48eab5ede7e69541953fe22d13951f2701747a10a7"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-extraction.registration.authority.json",
+    "registryBindingDigest": "sha256:6994bc9bfe799073d53eef94c41fe0630c1e39292b674f3f34fbf86f49246eeb"
+  },
+  "authorityDigest": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8"
+}

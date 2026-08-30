@@ -1,0 +1,11 @@
+{
+  "manifestType": "scenario-semantic-carrier-extraction-fixture-manifest.v1",
+  "fixtureRoot": "capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures",
+  "artifacts": [
+    {
+      "path": "valid-extractor.carrier.ts",
+      "sourceDigest": "sha256:3a7d1c7b0d84c4cc0ac241186f515bb99bdf85160cd60a309d80f5532948abae"
+    }
+  ],
+  "fixtureSetDigest": "sha256:f6368b5fe763cfe6ac9e0989264cb9c3e25861c857dc7131fc22e83fa2d3d55f"
+}

@@ -119,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:db09af33cbc95a28d247842fb382baec9075192ee9386e6a0b209b63cb76451f",
-      "conformanceDigest": "sha256:e56b112a0272990304e426d93e2c035a6814bc79250932e9248d0afadbcdd11c"
+      "providerAuthorityDigest": "sha256:180fa20d7a67fe0fea1d2475ba84d747a0306b5c01ae5ab817d80630bbafa334",
+      "conformanceDigest": "sha256:25c4f54e3e42f3b872ad890af73077abda9c0d67e27d0d7c4f9b0be6d8b13cb0"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -140,8 +140,8 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:d8bd6728188995075ad7db0707e32b1bffe4bbec16011e94c4b20dced316636d",
-      "conformanceDigest": "sha256:847158e82e47c2074df455cd9ce5c20e356299b0a0aa9608be0e002183148d68"
+      "providerAuthorityDigest": "sha256:e325c21f3541bd4e615f2afa61d84412a8cf0dc59428295ca2b3fb89d30d1fa5",
+      "conformanceDigest": "sha256:02b3da365138e7817dbe882ab839fff9491af70b021ade34194469302fcb2cda"
     },
     {
       "capabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
@@ -161,8 +161,30 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
       "conformanceRef": "tools/tests/conformance/scenario-semantic-carrier-validation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-validation/scenario-semantic-carrier-validator.authority.json",
-      "providerAuthorityDigest": "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
-      "conformanceDigest": "sha256:dbb1e27297d89eacaba92e345bbf1a10a4c48ffe8e23f4abfc2bbbf834dafa6b"
+      "providerAuthorityDigest": "sha256:387101b7d865363a0118cc809aa4cd34bc5785b6a9b840bce712bb5707fd7c8f",
+      "conformanceDigest": "sha256:9826ac5857264682ccbd3197559614368c99ee62362ecc719ae677610e013709"
+    },
+    {
+      "capabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Extraction.ScenarioSemanticCarrierGraph",
+      "providesMechanics": [
+        "event-port-invocation",
+        "validator-receipt-verification",
+        "same-carrier-binding",
+        "canonical-carrier-graph-construction",
+        "deterministic-identity-and-relationship-ordering",
+        "canonical-graph-digest",
+        "carrier-blackout",
+        "exact-extraction-receipt"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
+      "conformanceRef": "tools/tests/conformance/scenario-semantic-carrier-extraction.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
+      "providerAuthorityDigest": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8",
+      "conformanceDigest": "sha256:54ec3f80f2a5f1fdef991b3b375eff204dd57e73b359755bf2b1b2ee2c5a33a1"
     },
     {
       "capabilityId": "sda-semantic-vector-index.v1",
@@ -180,8 +202,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
       "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-      "providerAuthorityDigest": "sha256:e54aca73cfb8cc1045aba954c2f7987157a19dc165c14793374cd18e623c5ad9",
-      "conformanceDigest": "sha256:32fdfe3da99feb40fd800f8a3c0ee6164aa7541037e64b84c829f5dfb4900a39"
+      "providerAuthorityDigest": "sha256:127352ffb28b1b2757c4156212f9880174c12172179ab376e032151f8bb0027d",
+      "conformanceDigest": "sha256:74d5c050b6da3f15a62836673f0aeb90205b016de9606663f739548f641cce39"
     },
     {
       "capabilityId": "sda-os-environment-credential-port.v1",

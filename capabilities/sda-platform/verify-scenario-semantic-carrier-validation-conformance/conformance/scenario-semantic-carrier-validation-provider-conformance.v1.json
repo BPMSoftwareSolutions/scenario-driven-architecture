@@ -34,7 +34,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:8ed81c6323fa4077ebeeb9da53580ec076ad56862209b168f1f0da6e1a20335f"
+        "sourceDigest": "sha256:39472affd7ea9819fb83302a3f028a1a9f818b61dcda26ed7a769b97447cf2c5"
       }
     ],
     "implementationVersion": "1.0.0",
@@ -42,7 +42,7 @@
     "registryBindingDigest": "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41"
   },
   "authorityDigests": {
-    "provider": "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
+    "provider": "sha256:387101b7d865363a0118cc809aa4cd34bc5785b6a9b840bce712bb5707fd7c8f",
     "grammar": "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
   },
   "fixtureManifestRef": "capabilities/sda-platform/verify-scenario-semantic-carrier-validation-conformance/fixtures/fixture-manifest.authority.json",
@@ -107,9 +107,9 @@
       "partitionId": "PROVIDER_AND_REGISTRY_BINDING",
       "disposition": "SATISFIED",
       "evidenceDigests": [
-        "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
+        "sha256:387101b7d865363a0118cc809aa4cd34bc5785b6a9b840bce712bb5707fd7c8f",
         "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41",
-        "sha256:8ed81c6323fa4077ebeeb9da53580ec076ad56862209b168f1f0da6e1a20335f"
+        "sha256:39472affd7ea9819fb83302a3f028a1a9f818b61dcda26ed7a769b97447cf2c5"
       ],
       "reason": null
     },
@@ -125,6 +125,6 @@
   ],
   "findings": [],
   "disposition": "SDA_SCENARIO_SEMANTIC_CARRIER_VALIDATION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:dbb1e27297d89eacaba92e345bbf1a10a4c48ffe8e23f4abfc2bbbf834dafa6b",
+  "receiptDigest": "sha256:9826ac5857264682ccbd3197559614368c99ee62362ecc719ae677610e013709",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }
