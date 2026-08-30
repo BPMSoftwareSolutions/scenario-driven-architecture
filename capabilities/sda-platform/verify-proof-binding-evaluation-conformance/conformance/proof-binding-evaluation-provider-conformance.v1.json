@@ -10,7 +10,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:9a30739e062a3fd177a1d8511ae442e8d37c04095c72d7e7473df50cb55c63f1"
+        "sourceDigest": "sha256:8ed81c6323fa4077ebeeb9da53580ec076ad56862209b168f1f0da6e1a20335f"
       }
     ],
     "implementationVersion": "1.0.0",
@@ -18,7 +18,7 @@
     "registryBindingDigest": "sha256:3149812f05dec95a5a8db991b9834a263af0cfc6e4a6d42fb2aab1947fd2d4a0"
   },
   "authorityDigests": {
-    "provider": "sha256:4cf3122fa66f26f90a83e940cb3a985c2d4448864d5f0efe9063bb9c03c79e11",
+    "provider": "sha256:d8bd6728188995075ad7db0707e32b1bffe4bbec16011e94c4b20dced316636d",
     "profile": "sha256:57342f94d143f26b734981bd53aff1f27a0e6637cd62ece9e1c3e9fa7296ea3a"
   },
   "fixtureManifestRef": "capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/fixture-manifest.authority.json",
@@ -137,6 +137,6 @@
   ],
   "findings": [],
   "disposition": "SDA_PROOF_BINDING_EVALUATION_PROVIDER_CONFORMANT",
-  "receiptDigest": "sha256:e8a549acb214ca6add77c83fcb848b20772b2022e55d1495743e23abc60774ca",
+  "receiptDigest": "sha256:847158e82e47c2074df455cd9ce5c20e356299b0a0aa9608be0e002183148d68",
   "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
 }

@@ -119,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:7405b5fcb0ef875b94e68ae1ce3114861115792553cd0b15718aa3cc97c3d1ef",
-      "conformanceDigest": "sha256:57f6af0ba05a0f7a9d977a169b5dcc88e718ade897652b61f119cfc3bd2551f6"
+      "providerAuthorityDigest": "sha256:db09af33cbc95a28d247842fb382baec9075192ee9386e6a0b209b63cb76451f",
+      "conformanceDigest": "sha256:e56b112a0272990304e426d93e2c035a6814bc79250932e9248d0afadbcdd11c"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -140,8 +140,29 @@
       "implementationRef": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
       "conformanceRef": "tools/tests/conformance/proof-binding-evaluation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-      "providerAuthorityDigest": "sha256:4cf3122fa66f26f90a83e940cb3a985c2d4448864d5f0efe9063bb9c03c79e11",
-      "conformanceDigest": "sha256:e8a549acb214ca6add77c83fcb848b20772b2022e55d1495743e23abc60774ca"
+      "providerAuthorityDigest": "sha256:d8bd6728188995075ad7db0707e32b1bffe4bbec16011e94c4b20dced316636d",
+      "conformanceDigest": "sha256:847158e82e47c2074df455cd9ce5c20e356299b0a0aa9608be0e002183148d68"
+    },
+    {
+      "capabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
+      "kind": "event-port",
+      "status": "ADMITTED",
+      "projectionTarget": "node",
+      "provider": "ScenarioKernel.NodePlatform.Validation.ScenarioSemanticCarrier",
+      "providesMechanics": [
+        "event-port-invocation",
+        "typescript-ast-literal-admission",
+        "hidden-executable-meaning-rejection",
+        "scenario-semantic-carrier-schema-admission",
+        "semantic-reference-closure",
+        "deterministic-finding-order",
+        "exact-validation-receipt"
+      ],
+      "implementationRef": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
+      "conformanceRef": "tools/tests/conformance/scenario-semantic-carrier-validation.test.js",
+      "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-validation/scenario-semantic-carrier-validator.authority.json",
+      "providerAuthorityDigest": "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
+      "conformanceDigest": "sha256:dbb1e27297d89eacaba92e345bbf1a10a4c48ffe8e23f4abfc2bbbf834dafa6b"
     },
     {
       "capabilityId": "sda-semantic-vector-index.v1",
@@ -159,8 +180,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
       "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-      "providerAuthorityDigest": "sha256:4c56a57f6034ed2eb38e82fb6512b21043de6d7dbb3d1ac000895a06d2d6f6fb",
-      "conformanceDigest": "sha256:aab3f31d2f203f5175010b4ae9f94716610f3b7716b3e994b3972a3c794d33c0"
+      "providerAuthorityDigest": "sha256:e54aca73cfb8cc1045aba954c2f7987157a19dc165c14793374cd18e623c5ad9",
+      "conformanceDigest": "sha256:32fdfe3da99feb40fd800f8a3c0ee6164aa7541037e64b84c829f5dfb4900a39"
     },
     {
       "capabilityId": "sda-os-environment-credential-port.v1",

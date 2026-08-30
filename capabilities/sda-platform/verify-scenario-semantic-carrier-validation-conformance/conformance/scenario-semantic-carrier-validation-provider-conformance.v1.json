@@ -1,0 +1,130 @@
+{
+  "contractId": "scenario-semantic-carrier-validation-provider-conformance.v1",
+  "lifecycle": "ADMITTED",
+  "providerObservation": {
+    "disposition": "SATISFIED",
+    "providerSourceSet": [
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
+        "sourceDigest": "sha256:055ffb6335d79f90c0165aa5b23d6c99fd3fc3b8420916e2afbfd6cb7262cadd"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/src/parse-carrier.js",
+        "sourceDigest": "sha256:60eef8a5e11d51622bddf43e2209e4b18d1def3a06c38a252abb69919a7aada6"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/src/stable.js",
+        "sourceDigest": "sha256:33ea675ed777aa2bb9a760c16845efba7fac3efe5e1d4bac6e1df529eb4688be"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/src/validate.js",
+        "sourceDigest": "sha256:ddfa4a289ecdcaf5f2386bd0794a1ca9a9802867f6fa6ea2c677ba98e0003ac5"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.schema.json",
+        "sourceDigest": "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/canonical-circuit-blueprint.schema.json",
+        "sourceDigest": "sha256:dc3a4cf1c75ca3ebdf51e83b6047bde6c5cd45674798cb31a7e14d1585a12d02"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/canonical-circuit-blueprint.schema.authority.json",
+        "sourceDigest": "sha256:b6d6d92001683b0d474473a83fe1b765e5f6dd2bd2262a2e9e1d990e6f48e24b"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+        "sourceDigest": "sha256:8ed81c6323fa4077ebeeb9da53580ec076ad56862209b168f1f0da6e1a20335f"
+      }
+    ],
+    "implementationVersion": "1.0.0",
+    "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-validation.registration.authority.json",
+    "registryBindingDigest": "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41"
+  },
+  "authorityDigests": {
+    "provider": "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
+    "grammar": "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
+  },
+  "fixtureManifestRef": "capabilities/sda-platform/verify-scenario-semantic-carrier-validation-conformance/fixtures/fixture-manifest.authority.json",
+  "fixtureManifestDigest": "sha256:22674598d7d8ab30becdc0bf161265d8fc59454d71675d007a1c51ecffe69e42",
+  "fixtureSetDigest": "sha256:92ac742bc6bf143710cc5df61f988199243dc9735e04a82f97cb8108ab7fed82",
+  "partitions": [
+    {
+      "partitionId": "EXACT_SOURCE_IDENTITY",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:202a01dec3c36ed4e16c4cc186b6b61d5f14d178cbe26c213bd232819ffad7fd",
+        "sha256:58f0eae6251f44b939e178021603bf560563dee8e887b5928aff33cfa277c553"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "LITERAL_AST_ADMISSION",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:60eef8a5e11d51622bddf43e2209e4b18d1def3a06c38a252abb69919a7aada6",
+        "sha256:202a01dec3c36ed4e16c4cc186b6b61d5f14d178cbe26c213bd232819ffad7fd"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "HIDDEN_EXECUTABLE_MEANING_REJECTION",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:cd120b931b74751de3ff25d1af1ae8a0b611a15744dc3d2a568a4153f5f2df3c",
+        "sha256:60eef8a5e11d51622bddf43e2209e4b18d1def3a06c38a252abb69919a7aada6"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "SCHEMA_ADMISSION",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:ddfa4a289ecdcaf5f2386bd0794a1ca9a9802867f6fa6ea2c677ba98e0003ac5",
+        "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "SEMANTIC_REFERENCE_CLOSURE",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:ab6b9b38ceb3aa286b398608f4650093b20a47f2cd6f1a6f4b6ff4499dd10e68",
+        "sha256:ddfa4a289ecdcaf5f2386bd0794a1ca9a9802867f6fa6ea2c677ba98e0003ac5"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "DETERMINISTIC_FINDINGS_AND_RECEIPTS",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:33ea675ed777aa2bb9a760c16845efba7fac3efe5e1d4bac6e1df529eb4688be",
+        "sha256:58f0eae6251f44b939e178021603bf560563dee8e887b5928aff33cfa277c553"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "PROVIDER_AND_REGISTRY_BINDING",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:1be332599b26714ca8fd14fe4d1a07ebca7dd223cba248e3ac3b13292961f11d",
+        "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41",
+        "sha256:8ed81c6323fa4077ebeeb9da53580ec076ad56862209b168f1f0da6e1a20335f"
+      ],
+      "reason": null
+    },
+    {
+      "partitionId": "REAL_RUNTIME_INVOCATION",
+      "disposition": "SATISFIED",
+      "evidenceDigests": [
+        "sha256:055ffb6335d79f90c0165aa5b23d6c99fd3fc3b8420916e2afbfd6cb7262cadd",
+        "sha256:58f0eae6251f44b939e178021603bf560563dee8e887b5928aff33cfa277c553"
+      ],
+      "reason": null
+    }
+  ],
+  "findings": [],
+  "disposition": "SDA_SCENARIO_SEMANTIC_CARRIER_VALIDATION_PROVIDER_CONFORMANT",
+  "receiptDigest": "sha256:dbb1e27297d89eacaba92e345bbf1a10a4c48ffe8e23f4abfc2bbbf834dafa6b",
+  "receiptDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding receiptDigest"
+}
