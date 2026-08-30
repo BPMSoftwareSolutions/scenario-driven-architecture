@@ -3,7 +3,7 @@
   "$id": "https://schemas.scenario-driven.dev/semantic-carrier/scenario-semantic-carrier-validator.authority.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "authorityType", "authorityId", "authorityRef", "authorityVersion", "platformCapabilityId", "lifecycle", "authorityDigest", "authorityDigestAlgorithm", "inputContracts", "outputContracts", "subordinateAuthorities", "responsibility", "prohibitedResponsibilities", "compositionRules", "grammarAuthority", "providerObservation", "runtimeDependencies"],
+  "required": ["$schema", "authorityType", "authorityId", "authorityRef", "authorityVersion", "platformCapabilityId", "lifecycle", "authorityDigest", "authorityDigestAlgorithm", "inputContracts", "outputContracts", "subordinateAuthorities", "responsibility", "prohibitedResponsibilities", "compositionRules", "grammarAuthority", "managedGrammarAuthority", "providerObservation", "runtimeDependencies"],
   "properties": {
     "$schema": {"const": "contracts/scenario-semantic-carrier-validator.authority.schema.json"},
     "authorityType": {"const": "scenario-semantic-carrier-validator-provider-authority.v1"},
@@ -30,6 +30,16 @@
         "grammarDigest": {"$ref": "#/$defs/digest"}
       }
     },
+    "managedGrammarAuthority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grammarVersion", "grammarRef", "grammarDigest"],
+      "properties": {
+        "grammarVersion": {"const": "scenario-semantic-carrier.v3"},
+        "grammarRef": {"const": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.v3.schema.json"},
+        "grammarDigest": {"$ref": "#/$defs/digest"}
+      }
+    },
     "providerObservation": {"$ref": "#/$defs/providerObservation"},
     "runtimeDependencies": {"$ref": "#/$defs/runtimeDependencies"}
   },
@@ -51,7 +61,7 @@
       "properties": {
         "disposition": {"const": "SATISFIED"},
         "providerSourceSet": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/sourceBinding"}},
-        "implementationVersion": {"const": "1.0.0"},
+        "implementationVersion": {"const": "1.1.0"},
         "registryBindingRef": {"const": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-validation.registration.authority.json"},
         "registryBindingDigest": {"$ref": "#/$defs/digest"}
       }

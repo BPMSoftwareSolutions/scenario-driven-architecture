@@ -19,19 +19,19 @@ const Ajv2020 = require("ajv/dist/2020").default;
 const providerAuthorityRef = "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json";
 const fixtureRef = "capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/valid-extractor.carrier.ts";
 
-function source() {
-  return fs.readFileSync(new URL(fixtureRef, repositoryRoot), "utf8");
+function source(reference = fixtureRef) {
+  return fs.readFileSync(new URL(reference, repositoryRoot), "utf8");
 }
 
-function request() {
-  const bytes = source();
+function request(reference = fixtureRef, sourceId = "valid-extractor.carrier.ts") {
+  const bytes = source(reference);
   const validatorReceipt = evaluateScenarioSemanticCarrier({
     contractId: "semantic-carrier-validation-request.v1",
-    payload: { source: bytes, sourceId: "valid-extractor.carrier.ts" },
+    payload: { source: bytes, sourceId },
   });
   return {
     contractId: "semantic-carrier-extraction-request.v1",
-    payload: { source: bytes, sourceId: "valid-extractor.carrier.ts", validatorReceipt },
+    payload: { source: bytes, sourceId, validatorReceipt },
   };
 }
 
@@ -55,6 +55,23 @@ test("exact validator receipt produces one canonical graph and establishes black
   assert.deepEqual(first.findings, []);
   const { receiptDigest, ...material } = first;
   assert.equal(receiptDigest, canonicalJsonDigest(material));
+});
+
+test("managed carrier v3 produces one management-preserving graph and establishes blackout", () => {
+  const managedFixture = "capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/valid-managed-extractor.carrier.ts";
+  const first = evaluateScenarioSemanticCarrierExtraction(request(managedFixture, "valid-managed-extractor.carrier.ts"));
+  const second = evaluateScenarioSemanticCarrierExtraction(request(managedFixture, "valid-managed-extractor.carrier.ts"));
+  assert.deepEqual(first, second);
+  assert.equal(first.disposition, "EXTRACTED");
+  assert.equal(first.graph.schemaVersion, "canonical-managed-carrier-graph.v1");
+  assert.equal(first.graph.carrierSchemaVersion, "scenario-semantic-carrier.v3");
+  assert.equal(first.graph.semanticGraph.schemaVersion, "canonical-carrier-graph.v1");
+  assert.equal(first.graph.management.profile, "sidefx-managed-capability.v1");
+  assert.equal(first.graph.source.sourceId, "valid-managed-extractor.carrier.ts");
+  assert.equal(first.graphDigest, sha256(Buffer.from(canonicalGraphBytes(first.graph), "utf8")));
+  assert.equal(first.carrierBlackout, true);
+  assert.equal(Object.hasOwn(first, "carrier"), false);
+  assert.deepEqual(first.findings, []);
 });
 
 test("request and both result variants satisfy the admitted contracts", () => {

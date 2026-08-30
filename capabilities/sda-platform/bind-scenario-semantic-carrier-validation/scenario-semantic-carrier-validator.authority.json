@@ -6,7 +6,6 @@
   "authorityVersion": "1.0.0",
   "platformCapabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
   "lifecycle": "ADMITTED",
-  "authorityDigest": "sha256:ea42b96abdefb8115ab63ff722eba48865aae86e738230defde889973716109c",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "semantic-carrier-validation-request.v1"
@@ -16,7 +15,7 @@
     "scenario-semantic-carrier-validation-provider-conformance.v1"
   ],
   "subordinateAuthorities": [],
-  "responsibility": "Parse only the admitted literal Scenario Semantic Carrier grammar, apply exact schema and semantic-reference conformance, and return one deterministic conformant or rejected receipt without executing carrier source.",
+  "responsibility": "Parse only the admitted literal Scenario Semantic Carrier v2 or managed-capability v3 grammar, apply exact schema and semantic-reference conformance including complete management closure, and return one deterministic conformant or rejected receipt without executing carrier source.",
   "prohibitedResponsibilities": [
     "carrier repair",
     "canonical graph extraction",
@@ -30,7 +29,8 @@
     "carrier-source-is-parsed-as-typescript-ast-and-never-executed",
     "only-the-admitted-literal-carrier-export-is-observed",
     "hidden-executable-meaning-rejects-before-carrier-admission",
-    "schema-and-semantic-reference-closure-both-required",
+    "v2-or-v3-schema-and-semantic-reference-closure-required",
+    "v3-management-authority-must-be-complete-and-reference-closed",
     "findings-are-deterministically-ordered",
     "receipt-identity-is-derived-from-canonical-json",
     "validator-does-not-extract-or-project"
@@ -40,12 +40,17 @@
     "grammarRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.schema.json",
     "grammarDigest": "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
   },
+  "managedGrammarAuthority": {
+    "grammarVersion": "scenario-semantic-carrier.v3",
+    "grammarRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.v3.schema.json",
+    "grammarDigest": "sha256:9f27b1b3e1c443bebdd308b05d113bca836a08c143da877f95713146c56a1387"
+  },
   "providerObservation": {
     "disposition": "SATISFIED",
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
-        "sourceDigest": "sha256:055ffb6335d79f90c0165aa5b23d6c99fd3fc3b8420916e2afbfd6cb7262cadd"
+        "sourceDigest": "sha256:44ac0e1c9b9dbf958ed7e7ddddf4b5acab9c2f204a9c037ea85765a5932f70c0"
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/src/parse-carrier.js",
@@ -60,8 +65,16 @@
         "sourceDigest": "sha256:ddfa4a289ecdcaf5f2386bd0794a1ca9a9802867f6fa6ea2c677ba98e0003ac5"
       },
       {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/src/validate-managed.js",
+        "sourceDigest": "sha256:6a30a3feb979fc4419b152c1e78f20cde8ccf158984f867cce66bbba87d6006b"
+      },
+      {
         "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.schema.json",
         "sourceDigest": "sha256:4956f3095cd47b720c46ecb00c0f4ba37983433347fa12800d0d25b8ea6d3433"
+      },
+      {
+        "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/semantic-carrier.v3.schema.json",
+        "sourceDigest": "sha256:9f27b1b3e1c443bebdd308b05d113bca836a08c143da877f95713146c56a1387"
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-validator/schemas/canonical-circuit-blueprint.schema.json",
@@ -76,7 +89,7 @@
         "sourceDigest": "sha256:9a29843fac88fefaeb9308c14a661904d41744f5c9e1a43ab98d7f1646d12704"
       }
     ],
-    "implementationVersion": "1.0.0",
+    "implementationVersion": "1.1.0",
     "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-validation.registration.authority.json",
     "registryBindingDigest": "sha256:7e7a0944efef74a9599311403a647939406fcdfd278f8ba7954f8c398528ad41"
   },
@@ -95,5 +108,6 @@
         "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
       }
     ]
-  }
+  },
+  "authorityDigest": "sha256:96b374c40dc4cb183a3e928acd209e0b6889e5166341f0caec8edd08a362b819"
 }

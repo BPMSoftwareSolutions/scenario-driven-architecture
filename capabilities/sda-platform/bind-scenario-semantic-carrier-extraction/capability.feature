@@ -1,7 +1,7 @@
 @platform-capability:sda-scenario-semantic-carrier-extraction-port.v1
 Feature: Bind canonical Scenario Semantic Carrier graph extraction
 
-  Exact carrier bytes with their exact conformant validator receipt become one canonical graph and extraction receipt before carrier blackout.
+  Exact carrier bytes with their exact conformant validator receipt become one canonical v2 or management-preserving v3 graph and extraction receipt before carrier blackout.
 
   Scenario: Extract one validated carrier
     Given exact carrier bytes and their exact conformant validator receipt

@@ -153,7 +153,9 @@
         "event-port-invocation",
         "typescript-ast-literal-admission",
         "hidden-executable-meaning-rejection",
-        "scenario-semantic-carrier-schema-admission",
+        "scenario-semantic-carrier-v2-schema-admission",
+        "managed-capability-carrier-v3-schema-admission",
+        "managed-authority-reference-closure",
         "semantic-reference-closure",
         "deterministic-finding-order",
         "exact-validation-receipt"
@@ -161,8 +163,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
       "conformanceRef": "tools/tests/conformance/scenario-semantic-carrier-validation.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-validation/scenario-semantic-carrier-validator.authority.json",
-      "providerAuthorityDigest": "sha256:ea42b96abdefb8115ab63ff722eba48865aae86e738230defde889973716109c",
-      "conformanceDigest": "sha256:16c460e860d209fc3896d7568d23e3a54ba66c5c84ff07c442186c85967409a3"
+      "providerAuthorityDigest": "sha256:96b374c40dc4cb183a3e928acd209e0b6889e5166341f0caec8edd08a362b819",
+      "conformanceDigest": "sha256:2a517b1c8cd9cc2b8bd9afc62548cc6270c4b52156d4e9ab8712eb1f2e344a51"
     },
     {
       "capabilityId": "sda-scenario-semantic-carrier-extraction-port.v1",
@@ -172,9 +174,10 @@
       "provider": "ScenarioKernel.NodePlatform.Extraction.ScenarioSemanticCarrierGraph",
       "providesMechanics": [
         "event-port-invocation",
-        "validator-receipt-verification",
+        "v2-and-v3-validator-receipt-verification",
         "same-carrier-binding",
         "canonical-carrier-graph-construction",
+        "managed-v3-authority-preservation",
         "deterministic-identity-and-relationship-ordering",
         "canonical-graph-digest",
         "carrier-blackout",
@@ -183,8 +186,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
       "conformanceRef": "tools/tests/conformance/scenario-semantic-carrier-extraction.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
-      "providerAuthorityDigest": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8",
-      "conformanceDigest": "sha256:54ec3f80f2a5f1fdef991b3b375eff204dd57e73b359755bf2b1b2ee2c5a33a1"
+      "providerAuthorityDigest": "sha256:aaa5ba504de4efc04ed802c729c66c74e9a1770edf2589a24701ecd11ba20a18",
+      "conformanceDigest": "sha256:cf0b5b2ad74c78310518d435d2dbc153de9207a99374663a0c7eb2a428f63433"
     },
     {
       "capabilityId": "sda-scenario-semantic-carrier-evaluation-port.v1",

@@ -15,7 +15,7 @@
     "scenario-semantic-carrier-extraction-provider-conformance.v1"
   ],
   "subordinateAuthorities": [],
-  "responsibility": "Verify one exact conformant validator receipt against unchanged carrier bytes, map only declared carrier identities and relationships into one deterministically ordered canonical graph, digest it, and establish carrier blackout.",
+  "responsibility": "Verify one exact conformant v2 or v3 validator receipt against unchanged carrier bytes, map only declared identities and relationships into one deterministically ordered canonical graph, preserve complete v3 management authority, digest the graph, and establish carrier blackout.",
   "prohibitedResponsibilities": [
     "carrier validation",
     "carrier repair",
@@ -27,9 +27,10 @@
     "publication"
   ],
   "compositionRules": [
-    "exact-validator-pass-receipt-required",
+    "exact-v2-or-v3-validator-pass-receipt-required",
     "same-carrier-byte-and-source-lineage-required",
     "declared-identities-and-relationships-only",
+    "v3-management-authority-preserved-without-inference",
     "code-point-stable-ordering",
     "canonical-json-graph-digest",
     "carrier-bytes-absent-from-output",
@@ -41,12 +42,12 @@
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
-        "sourceDigest": "sha256:460dcc607345f55bd3b5cb48eab5ede7e69541953fe22d13951f2701747a10a7"
+        "sourceDigest": "sha256:e936c097f3e5412f6cf4521ca4a841eff847de3fa63d0e71b266815d04a23983"
       }
     ],
-    "implementationVersion": "1.0.0",
+    "implementationVersion": "1.1.0",
     "registryBindingRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-extraction.registration.authority.json",
     "registryBindingDigest": "sha256:6994bc9bfe799073d53eef94c41fe0630c1e39292b674f3f34fbf86f49246eeb"
   },
-  "authorityDigest": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8"
+  "authorityDigest": "sha256:aaa5ba504de4efc04ed802c729c66c74e9a1770edf2589a24701ecd11ba20a18"
 }

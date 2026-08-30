@@ -173,6 +173,23 @@ export function buildCanonicalCarrierGraph(carrier) {
   };
 }
 
+function buildCanonicalManagedCarrierGraph(carrier, sourceId, sourceDigest) {
+  const baseCarrier = {
+    schemaVersion: "scenario-semantic-carrier.v2",
+    capability: carrier.capability,
+    feature: carrier.feature,
+    contracts: carrier.contracts,
+    scenarios: carrier.scenarios,
+  };
+  return {
+    schemaVersion: "canonical-managed-carrier-graph.v1",
+    carrierSchemaVersion: "scenario-semantic-carrier.v3",
+    source: { sourceId: sourceId.replaceAll("\\", "/"), sourceDigest },
+    semanticGraph: buildCanonicalCarrierGraph(baseCarrier),
+    management: carrier.management,
+  };
+}
+
 function held(input, findings) {
   const record = {
     contractId: "semantic-carrier-extraction-result.v1",
@@ -209,13 +226,16 @@ export function evaluateScenarioSemanticCarrierExtraction(input) {
   if (validatorReceipt.sourceId !== sourceId || validatorReceipt.sourceDigest !== sourceDigest) {
     findings.push(finding("VALIDATOR_CARRIER_BINDING_DIVERGED", "/payload", "The carrier bytes and source identity do not match the validator receipt."));
   }
-  if (validatorReceipt.grammarVersion !== "scenario-semantic-carrier.v2" || validatorReceipt.carrier === null || typeof validatorReceipt.carrier !== "object" || Array.isArray(validatorReceipt.carrier)) {
-    findings.push(finding("VALIDATOR_CARRIER_NOT_ADMITTED", "/payload/validatorReceipt/carrier", "The validator receipt does not contain one admitted Scenario Semantic Carrier v2 value."));
+  if (!["scenario-semantic-carrier.v2", "scenario-semantic-carrier.v3"].includes(validatorReceipt.grammarVersion) ||
+      validatorReceipt.carrier === null || typeof validatorReceipt.carrier !== "object" || Array.isArray(validatorReceipt.carrier)) {
+    findings.push(finding("VALIDATOR_CARRIER_NOT_ADMITTED", "/payload/validatorReceipt/carrier", "The validator receipt does not contain one admitted Scenario Semantic Carrier v2 or v3 value."));
   }
   if (findings.length > 0) return held(input, findings);
 
   try {
-    const graph = buildCanonicalCarrierGraph(validatorReceipt.carrier);
+    const graph = validatorReceipt.grammarVersion === "scenario-semantic-carrier.v3"
+      ? buildCanonicalManagedCarrierGraph(validatorReceipt.carrier, sourceId, sourceDigest)
+      : buildCanonicalCarrierGraph(validatorReceipt.carrier);
     const graphDigest = sha256(Buffer.from(canonicalGraphBytes(graph), "utf8"));
     const record = {
       contractId: "semantic-carrier-extraction-result.v1",

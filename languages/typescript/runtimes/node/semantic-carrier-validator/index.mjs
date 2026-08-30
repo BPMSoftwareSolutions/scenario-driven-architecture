@@ -3,10 +3,12 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { validateCarrierSource } from "./src/validate.js";
+import { validateManagedCarrierSource } from "./src/validate-managed.js";
 
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
 const SOURCE_ID_PATTERN = /^(?!\/)(?![A-Za-z]:[\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$)).+\.ts$/u;
 const vendoredGrammarUrl = new URL("./schemas/semantic-carrier.schema.json", import.meta.url);
+const vendoredManagedGrammarUrl = new URL("./schemas/semantic-carrier.v3.schema.json", import.meta.url);
 
 function compareCodePoints(left, right) {
   const leftPoints = [...left].map((value) => value.codePointAt(0));
@@ -71,6 +73,16 @@ function validateProviderConfiguration(configuration, bindingUrl) {
       providerAuthority.platformCapabilityId !== "sda-scenario-semantic-carrier-validation-port.v1") {
     throw new Error("SEMANTIC_CARRIER_VALIDATOR_PROVIDER_AUTHORITY_NOT_ADMITTED");
   }
+  const managedGrammarBytes = readBoundBytes(
+    providerAuthority?.managedGrammarAuthority?.grammarRef,
+    providerAuthority?.managedGrammarAuthority?.grammarDigest,
+    bindingUrl,
+    "MANAGED_SEMANTIC_CARRIER_GRAMMAR_AUTHORITY",
+  );
+  const vendoredManagedGrammarBytes = fs.readFileSync(fileURLToPath(vendoredManagedGrammarUrl));
+  if (sha256(managedGrammarBytes) !== sha256(vendoredManagedGrammarBytes)) {
+    throw new Error("MANAGED_SEMANTIC_CARRIER_VENDORED_GRAMMAR_DIVERGED");
+  }
 }
 
 function validateInput(input) {
@@ -86,13 +98,18 @@ function validateInput(input) {
 export function evaluateScenarioSemanticCarrier(input) {
   validateInput(input);
   const sourceDigest = sha256(Buffer.from(input.payload.source, "utf8"));
-  const validation = validateCarrierSource(input.payload.source, input.payload.sourceId.replaceAll("\\", "/"));
+  const managedIntent = input.payload.source.includes("scenario-semantic-carrier.v3") ||
+    input.payload.source.includes("defineManagedCapability");
+  const grammarVersion = managedIntent ? "scenario-semantic-carrier.v3" : "scenario-semantic-carrier.v2";
+  const validation = managedIntent
+    ? validateManagedCarrierSource(input.payload.source, input.payload.sourceId.replaceAll("\\", "/"))
+    : validateCarrierSource(input.payload.source, input.payload.sourceId.replaceAll("\\", "/"));
   const record = validation.carrier === null
     ? {
         contractId: "semantic-carrier-validation-result.v1",
         sourceId: input.payload.sourceId.replaceAll("\\", "/"),
         sourceDigest,
-        grammarVersion: "scenario-semantic-carrier.v2",
+        grammarVersion,
         disposition: "CARRIER_NOT_CONFORMANT",
         carrier: null,
         findings: validation.findings,

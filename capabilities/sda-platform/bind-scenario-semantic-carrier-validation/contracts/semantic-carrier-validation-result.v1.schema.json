@@ -8,7 +8,7 @@
     "contractId": {"const": "semantic-carrier-validation-result.v1"},
     "sourceId": {"type": "string", "minLength": 1},
     "sourceDigest": {"$ref": "#/$defs/digest"},
-    "grammarVersion": {"const": "scenario-semantic-carrier.v2"},
+    "grammarVersion": {"enum": ["scenario-semantic-carrier.v2", "scenario-semantic-carrier.v3"]},
     "disposition": {"enum": ["CONFORMANT", "CARRIER_NOT_CONFORMANT"]},
     "carrier": {"oneOf": [{"type": "object"}, {"type": "null"}]},
     "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},

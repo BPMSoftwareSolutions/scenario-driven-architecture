@@ -13,8 +13,8 @@
     "fixtureSetDigestAlgorithm": {"const": "sha256 over UTF-8 path, NUL, sha256 exact artifact-file bytes digest, LF records sorted by bytewise path"},
     "artifacts": {
       "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
+      "minItems": 4,
+      "maxItems": 4,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -30,8 +30,8 @@
     },
     "cases": {
       "type": "array",
-      "minItems": 3,
-      "maxItems": 3,
+      "minItems": 4,
+      "maxItems": 4,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -65,6 +65,7 @@
         "HIDDEN_EXECUTABLE_MEANING_REJECTION",
         "SCHEMA_ADMISSION",
         "SEMANTIC_REFERENCE_CLOSURE",
+        "MANAGED_V3_SCHEMA_AND_REFERENCE_CLOSURE",
         "DETERMINISTIC_FINDINGS_AND_RECEIPTS",
         "PROVIDER_AND_REGISTRY_BINDING",
         "REAL_RUNTIME_INVOCATION"

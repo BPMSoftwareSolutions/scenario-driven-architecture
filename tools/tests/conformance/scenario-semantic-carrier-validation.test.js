@@ -91,6 +91,32 @@ test("conforming literal carrier returns exact admitted carrier and no findings"
   assert.equal(receiptDigest, canonicalJsonDigest(material));
 });
 
+test("conforming managed carrier v3 returns the complete management authority without execution", () => {
+  const input = request("valid-managed-validator.carrier.ts");
+  const first = evaluateScenarioSemanticCarrier(input);
+  const second = evaluateScenarioSemanticCarrier(input);
+  assert.deepEqual(first, second);
+  assert.equal(first.disposition, "CONFORMANT");
+  assert.equal(first.grammarVersion, "scenario-semantic-carrier.v3");
+  assert.equal(first.carrier.capability.id, "greet-by-name");
+  assert.equal(first.carrier.management.profile, "sidefx-managed-capability.v1");
+  assert.equal(first.carrier.management.realizations.length, 4);
+  assert.deepEqual(first.findings, []);
+  const { receiptDigest, ...material } = first;
+  assert.equal(receiptDigest, canonicalJsonDigest(material));
+});
+
+test("managed carrier v3 rejects absolute local-folder dependencies", () => {
+  const input = request("valid-managed-validator.carrier.ts");
+  input.payload.source = input.payload.source.replace(
+    'sourcePath: "input.payload.name"',
+    'sourcePath: "C:\\\\lab\\\\media\\\\input.wav"',
+  );
+  const result = evaluateScenarioSemanticCarrier(input);
+  assert.equal(result.disposition, "CARRIER_NOT_CONFORMANT");
+  assert.ok(result.findings.some(({ code }) => code === "LOCAL_FOLDER_DEPENDENCY_NOT_ADMITTED"));
+});
+
 test("hidden executable meaning fails closed before carrier admission", () => {
   const result = evaluateScenarioSemanticCarrier(request("hidden-meaning.carrier.ts"));
   assert.equal(result.disposition, "CARRIER_NOT_CONFORMANT");
@@ -157,6 +183,7 @@ test("request, result, provider authority, fixture manifest, and conformance con
   const input = request("valid-validator.carrier.ts");
   assert.equal(validateRequest(input), true, JSON.stringify(validateRequest.errors));
   assert.equal(validateResult(evaluateScenarioSemanticCarrier(input)), true, JSON.stringify(validateResult.errors));
+  assert.equal(validateResult(evaluateScenarioSemanticCarrier(request("valid-managed-validator.carrier.ts"))), true, JSON.stringify(validateResult.errors));
   assert.equal(validateResult(evaluateScenarioSemanticCarrier(request("hidden-meaning.carrier.ts"))), true, JSON.stringify(validateResult.errors));
   assert.equal(validateProvider(readRepositoryJson(providerAuthorityRef)), true, JSON.stringify(validateProvider.errors));
   assert.equal(validateFixtureManifest(readRepositoryJson(fixtureManifestRef)), true, JSON.stringify(validateFixtureManifest.errors));
@@ -166,6 +193,7 @@ test("request, result, provider authority, fixture manifest, and conformance con
 test("provider, grammar, registry, runtime, fixture, and catalog identities are closed", () => {
   const provider = assertAuthorityDigest(providerAuthorityRef);
   assert.equal(provider.grammarAuthority.grammarDigest, repositoryFileDigest(provider.grammarAuthority.grammarRef));
+  assert.equal(provider.managedGrammarAuthority.grammarDigest, repositoryFileDigest(provider.managedGrammarAuthority.grammarRef));
   assert.equal(provider.providerObservation.registryBindingDigest, repositoryFileDigest(provider.providerObservation.registryBindingRef));
   assert.equal(provider.runtimeDependencies.packageLockDigest, repositoryFileDigest(provider.runtimeDependencies.packageLockRef));
   for (const sourceBinding of provider.providerObservation.providerSourceSet) {
@@ -201,9 +229,10 @@ test("provider, grammar, registry, runtime, fixture, and catalog identities are 
   assert.equal(conformance.fixtureSetDigest, fixtureManifest.fixtureSetDigest);
   assert.equal(conformance.authorityDigests.provider, provider.authorityDigest);
   assert.equal(conformance.authorityDigests.grammar, provider.grammarAuthority.grammarDigest);
+  assert.equal(conformance.authorityDigests.managedGrammar, provider.managedGrammarAuthority.grammarDigest);
   assert.equal(conformance.receiptDigest, canonicalJsonDigest(withoutProperty(conformance, "receiptDigest")));
   assert.equal(conformance.disposition, "SDA_SCENARIO_SEMANTIC_CARRIER_VALIDATION_PROVIDER_CONFORMANT");
-  assert.equal(conformance.partitions.length, 8);
+  assert.equal(conformance.partitions.length, 9);
   assert.ok(conformance.partitions.every(({ disposition, evidenceDigests, reason }) =>
     disposition === "SATISFIED" && evidenceDigests.length > 0 && reason === null));
   assert.deepEqual(conformance.findings, []);

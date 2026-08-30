@@ -4,12 +4,12 @@
   "providerAuthorityRef": "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
   "disposition": "SDA_SCENARIO_SEMANTIC_CARRIER_EXTRACTION_PROVIDER_CONFORMANT",
   "authorityDigests": {
-    "provider": "sha256:ff9ab6dfd54a9b48fb865dcf75cfa13fb2c008af1cc64fa669c3ce781d7828d8",
+    "provider": "sha256:aaa5ba504de4efc04ed802c729c66c74e9a1770edf2589a24701ecd11ba20a18",
     "registration": "sha256:dd95fa2be40b479c19ea0d957f92d7445dd68848a03dbada7fc2dfcccd1b9c16"
   },
   "fixtureManifestRef": "capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/fixture-manifest.authority.json",
-  "fixtureManifestDigest": "sha256:41672ec9368a91a09a17318e24d35dbc2ae59d625e1ecd606f586d73846cc5cb",
-  "fixtureSetDigest": "sha256:f6368b5fe763cfe6ac9e0989264cb9c3e25861c857dc7131fc22e83fa2d3d55f",
+  "fixtureManifestDigest": "sha256:630d566c3509c1aa1bf13e02d3f7d340ee90c9cd8b87fe5eb0258a3f1f078f88",
+  "fixtureSetDigest": "sha256:f155b96bf61c8061a0fc2ce4cbf137020656c258ee82395c25c74c23165e7128",
   "partitions": [
     {
       "partitionId": "exact-pass-receipt",
@@ -23,6 +23,11 @@
     },
     {
       "partitionId": "canonical-graph",
+      "disposition": "SATISFIED",
+      "reason": null
+    },
+    {
+      "partitionId": "managed-v3-authority-preservation",
       "disposition": "SATISFIED",
       "reason": null
     },
@@ -50,13 +55,13 @@
   "evidence": [
     {
       "reference": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
-      "digest": "sha256:460dcc607345f55bd3b5cb48eab5ede7e69541953fe22d13951f2701747a10a7"
+      "digest": "sha256:e936c097f3e5412f6cf4521ca4a841eff847de3fa63d0e71b266815d04a23983"
     },
     {
       "reference": "tools/tests/conformance/scenario-semantic-carrier-extraction.test.js",
-      "digest": "sha256:e35c446ff5a176fa033dddcb19c46d6dc19fd7e074dec7891de55bdfd6912411"
+      "digest": "sha256:9a93f339c29bb9cefba7018a7846d7b278445f05a922c691c2802982fd66d048"
     }
   ],
   "findings": [],
-  "receiptDigest": "sha256:54ec3f80f2a5f1fdef991b3b375eff204dd57e73b359755bf2b1b2ee2c5a33a1"
+  "receiptDigest": "sha256:cf0b5b2ad74c78310518d435d2dbc153de9207a99374663a0c7eb2a428f63433"
 }

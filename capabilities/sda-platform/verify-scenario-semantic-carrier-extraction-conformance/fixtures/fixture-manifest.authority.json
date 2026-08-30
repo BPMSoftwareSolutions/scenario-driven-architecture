@@ -5,7 +5,11 @@
     {
       "path": "valid-extractor.carrier.ts",
       "sourceDigest": "sha256:3a7d1c7b0d84c4cc0ac241186f515bb99bdf85160cd60a309d80f5532948abae"
+    },
+    {
+      "path": "valid-managed-extractor.carrier.ts",
+      "sourceDigest": "sha256:49df6fbfcb38711592e13f13180988caeb80ab3962bcba4ec27e5a0353ad73c6"
     }
   ],
-  "fixtureSetDigest": "sha256:f6368b5fe763cfe6ac9e0989264cb9c3e25861c857dc7131fc22e83fa2d3d55f"
+  "fixtureSetDigest": "sha256:f155b96bf61c8061a0fc2ce4cbf137020656c258ee82395c25c74c23165e7128"
 }

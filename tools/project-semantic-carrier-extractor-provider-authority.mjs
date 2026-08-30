@@ -12,6 +12,7 @@ const implementationRef = "languages/typescript/runtimes/node/semantic-carrier-e
 const testRef = "tools/tests/conformance/scenario-semantic-carrier-extraction.test.js";
 const fixtureRoot = `${verifyRoot}/fixtures`;
 const fixtureRef = `${fixtureRoot}/valid-extractor.carrier.ts`;
+const managedFixtureRef = `${fixtureRoot}/valid-managed-extractor.carrier.ts`;
 const conformanceRef = `${verifyRoot}/conformance/scenario-semantic-carrier-extraction-provider-conformance.v1.json`;
 
 function compareCodePoints(left, right) {
@@ -61,7 +62,7 @@ const findingSchema = {
 writeText(`${bindRoot}/capability.feature`, `@platform-capability:sda-scenario-semantic-carrier-extraction-port.v1
 Feature: Bind canonical Scenario Semantic Carrier graph extraction
 
-  Exact carrier bytes with their exact conformant validator receipt become one canonical graph and extraction receipt before carrier blackout.
+  Exact carrier bytes with their exact conformant validator receipt become one canonical v2 or management-preserving v3 graph and extraction receipt before carrier blackout.
 
   Scenario: Extract one validated carrier
     Given exact carrier bytes and their exact conformant validator receipt
@@ -179,14 +180,21 @@ writeJson(`${verifyRoot}/fixtures/fixture-manifest.authority.schema.json`, {
   },
 });
 
-const fixturePath = "valid-extractor.carrier.ts";
-const fixtureSourceDigest = fileDigest(fixtureRef);
-const fixtureRecord = Buffer.concat([Buffer.from(fixturePath, "utf8"), Buffer.from([0]), Buffer.from(fixtureSourceDigest, "utf8"), Buffer.from("\n", "utf8")]);
+const fixtureArtifacts = [
+  { path: "valid-extractor.carrier.ts", sourceDigest: fileDigest(fixtureRef) },
+  { path: "valid-managed-extractor.carrier.ts", sourceDigest: fileDigest(managedFixtureRef) },
+];
+const fixtureRecords = fixtureArtifacts.map(({ path: fixturePath, sourceDigest }) => Buffer.concat([
+  Buffer.from(fixturePath, "utf8"),
+  Buffer.from([0]),
+  Buffer.from(sourceDigest, "utf8"),
+  Buffer.from("\n", "utf8"),
+])).sort(Buffer.compare);
 const fixtureManifest = {
   manifestType: "scenario-semantic-carrier-extraction-fixture-manifest.v1",
   fixtureRoot,
-  artifacts: [{ path: fixturePath, sourceDigest: fixtureSourceDigest }],
-  fixtureSetDigest: sha256(fixtureRecord),
+  artifacts: fixtureArtifacts,
+  fixtureSetDigest: sha256(Buffer.concat(fixtureRecords)),
 };
 writeJson(`${verifyRoot}/fixtures/fixture-manifest.authority.json`, fixtureManifest);
 
@@ -202,13 +210,13 @@ const providerMaterial = {
   inputContracts: ["semantic-carrier-extraction-request.v1"],
   outputContracts: ["semantic-carrier-extraction-result.v1", "scenario-semantic-carrier-extraction-provider-conformance.v1"],
   subordinateAuthorities: [],
-  responsibility: "Verify one exact conformant validator receipt against unchanged carrier bytes, map only declared carrier identities and relationships into one deterministically ordered canonical graph, digest it, and establish carrier blackout.",
+  responsibility: "Verify one exact conformant v2 or v3 validator receipt against unchanged carrier bytes, map only declared identities and relationships into one deterministically ordered canonical graph, preserve complete v3 management authority, digest the graph, and establish carrier blackout.",
   prohibitedResponsibilities: ["carrier validation", "carrier repair", "semantic authority projection", "canonical blueprint projection", "Gherkin projection", "proof manufacture", "review-ready adjudication", "publication"],
-  compositionRules: ["exact-validator-pass-receipt-required", "same-carrier-byte-and-source-lineage-required", "declared-identities-and-relationships-only", "code-point-stable-ordering", "canonical-json-graph-digest", "carrier-bytes-absent-from-output", "ordered-attributable-held-findings", "extractor-does-not-project-or-evaluate"],
+  compositionRules: ["exact-v2-or-v3-validator-pass-receipt-required", "same-carrier-byte-and-source-lineage-required", "declared-identities-and-relationships-only", "v3-management-authority-preserved-without-inference", "code-point-stable-ordering", "canonical-json-graph-digest", "carrier-bytes-absent-from-output", "ordered-attributable-held-findings", "extractor-does-not-project-or-evaluate"],
   providerObservation: {
     disposition: "SATISFIED",
     providerSourceSet: [{ sourceRef: implementationRef, sourceDigest: fileDigest(implementationRef) }],
-    implementationVersion: "1.0.0",
+    implementationVersion: "1.1.0",
     registryBindingRef: registrationRef,
   },
 };
@@ -246,6 +254,7 @@ const conformanceMaterial = {
     { partitionId: "exact-pass-receipt", disposition: "SATISFIED", reason: null },
     { partitionId: "same-carrier-binding", disposition: "SATISFIED", reason: null },
     { partitionId: "canonical-graph", disposition: "SATISFIED", reason: null },
+    { partitionId: "managed-v3-authority-preservation", disposition: "SATISFIED", reason: null },
     { partitionId: "deterministic-replay", disposition: "SATISFIED", reason: null },
     { partitionId: "carrier-blackout", disposition: "SATISFIED", reason: null },
     { partitionId: "held-lineage", disposition: "SATISFIED", reason: null },
@@ -281,7 +290,7 @@ const catalogEntry = {
   status: "ADMITTED",
   projectionTarget: "node",
   provider: "ScenarioKernel.NodePlatform.Extraction.ScenarioSemanticCarrierGraph",
-  providesMechanics: ["event-port-invocation", "validator-receipt-verification", "same-carrier-binding", "canonical-carrier-graph-construction", "deterministic-identity-and-relationship-ordering", "canonical-graph-digest", "carrier-blackout", "exact-extraction-receipt"],
+  providesMechanics: ["event-port-invocation", "v2-and-v3-validator-receipt-verification", "same-carrier-binding", "canonical-carrier-graph-construction", "managed-v3-authority-preservation", "deterministic-identity-and-relationship-ordering", "canonical-graph-digest", "carrier-blackout", "exact-extraction-receipt"],
   implementationRef,
   conformanceRef: testRef,
   providerAuthorityRef: providerRef,
