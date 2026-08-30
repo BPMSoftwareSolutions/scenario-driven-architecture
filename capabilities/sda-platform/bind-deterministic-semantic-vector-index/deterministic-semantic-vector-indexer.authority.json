@@ -43,7 +43,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:39472affd7ea9819fb83302a3f028a1a9f818b61dcda26ed7a769b97447cf2c5"
+        "sourceDigest": "sha256:9a29843fac88fefaeb9308c14a661904d41744f5c9e1a43ab98d7f1646d12704"
       }
     ],
     "implementationVersion": "1.0.0",
@@ -70,5 +70,5 @@
     "separateEmbeddingCapabilityAdmitted": false,
     "dispatchRegistrationAdmitted": true
   },
-  "authorityDigest": "sha256:127352ffb28b1b2757c4156212f9880174c12172179ab376e032151f8bb0027d"
+  "authorityDigest": "sha256:af37a8c8a8678ced4c859ed8caa02b3feede2122e287839407ece25aed1a008b"
 }

@@ -118,6 +118,15 @@
       "registrationAuthorityDigest": "sha256:6994bc9bfe799073d53eef94c41fe0630c1e39292b674f3f34fbf86f49246eeb"
     },
     {
+      "platformCapabilityId": "sda-scenario-semantic-carrier-evaluation-port.v1",
+      "kind": "direct",
+      "providerModule": "semantic-carrier-evaluator-provider.mjs",
+      "providerExport": "invokeScenarioSemanticCarrierCompilationEvaluation",
+      "invocation": "url-context",
+      "registrationAuthorityRef": "kernel/semantic-authority/consumer/node-mechanic-registrations/scenario-semantic-carrier-evaluation.registration.authority.json",
+      "registrationAuthorityDigest": "sha256:34864dd59c90989fd745d54bd9eda4ee2c6dc25a097c7afdf605535b1006bfa0"
+    },
+    {
       "platformCapabilityId": "sda-declarative-value-port.v1",
       "kind": "composed",
       "composition": "declarative-value",

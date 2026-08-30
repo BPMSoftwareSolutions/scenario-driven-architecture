@@ -60,6 +60,14 @@ capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformanc
 tools/project-semantic-carrier-extractor-provider-authority.mjs text eol=lf
 tools/tests/conformance/scenario-semantic-carrier-extraction.test.js text eol=lf
 
+# Scenario Semantic Carrier evaluation binds exact provider, profile,
+# acceptance, receipt, and proof authority bytes across platforms.
+languages/typescript/runtimes/node/semantic-carrier-evaluator-provider.mjs text eol=lf
+capabilities/sda-platform/bind-scenario-semantic-carrier-evaluation/** text eol=lf
+capabilities/sda-platform/verify-scenario-semantic-carrier-evaluation-conformance/** text eol=lf
+tools/project-semantic-carrier-evaluator-provider-authority.mjs text eol=lf
+tools/tests/conformance/scenario-semantic-carrier-evaluation.test.js text eol=lf
+
 # The admitted Gherkin compiler and exact-byte fixture corpus use their existing
 # LF blob digests on every host.
 tools/src/gherkin/application/canonical-gherkin-compiler.ts text eol=lf

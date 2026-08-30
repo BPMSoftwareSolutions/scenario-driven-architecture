@@ -57,6 +57,7 @@ const registrationAuthorityRequiredCapabilities = new Set([
   "sda-proof-binding-evaluation-port.v1",
   "sda-scenario-semantic-carrier-validation-port.v1",
   "sda-scenario-semantic-carrier-extraction-port.v1",
+  "sda-scenario-semantic-carrier-evaluation-port.v1",
   "sda-semantic-vector-index.v1"
 ]);
 

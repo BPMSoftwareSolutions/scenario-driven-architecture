@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "lifecycle": "ADMITTED",
   "platformCapabilityId": "sda-json-authority-ingestion-port.v1",
-  "authorityDigest": "sha256:180fa20d7a67fe0fea1d2475ba84d747a0306b5c01ae5ab817d80630bbafa334",
+  "authorityDigest": "sha256:c8ae8f56a11b3dc6cc7501edab37e589de3053edeff618c4e0f22f6e4c4e4a1f",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "lossless-json-parse-request.v1",
@@ -57,7 +57,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:39472affd7ea9819fb83302a3f028a1a9f818b61dcda26ed7a769b97447cf2c5"
+        "sourceDigest": "sha256:9a29843fac88fefaeb9308c14a661904d41744f5c9e1a43ab98d7f1646d12704"
       }
     ],
     "implementationVersion": "1.0.0",

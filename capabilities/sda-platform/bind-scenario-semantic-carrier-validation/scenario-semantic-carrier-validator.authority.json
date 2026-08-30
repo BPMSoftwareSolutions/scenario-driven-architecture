@@ -6,7 +6,7 @@
   "authorityVersion": "1.0.0",
   "platformCapabilityId": "sda-scenario-semantic-carrier-validation-port.v1",
   "lifecycle": "ADMITTED",
-  "authorityDigest": "sha256:387101b7d865363a0118cc809aa4cd34bc5785b6a9b840bce712bb5707fd7c8f",
+  "authorityDigest": "sha256:ea42b96abdefb8115ab63ff722eba48865aae86e738230defde889973716109c",
   "authorityDigestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
   "inputContracts": [
     "semantic-carrier-validation-request.v1"
@@ -73,7 +73,7 @@
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
-        "sourceDigest": "sha256:39472affd7ea9819fb83302a3f028a1a9f818b61dcda26ed7a769b97447cf2c5"
+        "sourceDigest": "sha256:9a29843fac88fefaeb9308c14a661904d41744f5c9e1a43ab98d7f1646d12704"
       }
     ],
     "implementationVersion": "1.0.0",
