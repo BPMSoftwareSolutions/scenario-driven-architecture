@@ -1,0 +1,122 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/join.v1",
+  "mechanicId": "join",
+  "meaning": "Concatenate evaluated items with a separator.",
+  "authoringNote": "'separator' defaults to the empty string when omitted.",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "absent-member-is-empty",
+      "question": "How does an absent member render?",
+      "ruling": "as the empty string",
+      "rationale": "Joining is text assembly; absence contributes no text. The alternative, rejecting the array, would make a sparse catalogue unjoinable.",
+      "evidence": "Not exercised by the retained corpus."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "default separator",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "ab"
+      }
+    },
+    {
+      "label": "explicit separator",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": [
+            "a",
+            "b"
+          ]
+        },
+        "separator": "-"
+      },
+      "scope": {},
+      "outcome": {
+        "value": "a-b"
+      }
+    },
+    {
+      "label": "absent member is empty text",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": [
+            "a",
+            null,
+            "b"
+          ]
+        },
+        "separator": "-"
+      },
+      "scope": {},
+      "outcome": {
+        "value": "a--b"
+      }
+    },
+    {
+      "label": "numbers and booleans coerce",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": [
+            1,
+            true
+          ]
+        },
+        "separator": ","
+      },
+      "scope": {},
+      "outcome": {
+        "value": "1,true"
+      }
+    },
+    {
+      "label": "empty array",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": []
+        },
+        "separator": "-"
+      },
+      "scope": {},
+      "outcome": {
+        "value": ""
+      }
+    },
+    {
+      "label": "composite member not admitted",
+      "expression": {
+        "op": "join",
+        "value": {
+          "op": "literal",
+          "value": [
+            {}
+          ]
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
+      }
+    }
+  ]
+}

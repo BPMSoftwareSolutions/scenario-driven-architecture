@@ -1,0 +1,268 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/if.v1",
+  "mechanicId": "if",
+  "meaning": "Evaluate the predicate and return the then or else branch.",
+  "authoringNote": "Branch selection is by truthiness of 'when'; an empty string, zero, and an empty value are false.",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "empty-value-is-false",
+      "question": "Is an empty array or object true?",
+      "ruling": "no; empty collections are false",
+      "rationale": "The declared authoringNote says an empty string, zero, and an empty value are false. Treating an empty collection as true would contradict the declaration and would force every non-JavaScript target to special-case against its own natural reading.",
+      "evidence": "Replaying all 17 fixtures: 462 if evaluations, 67 with a path predicate, all resolving to booleans. Zero predicates and zero port outcomes change under this ruling."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "true branch",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": true
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "T"
+      }
+    },
+    {
+      "label": "false branch",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": false
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "empty string is false",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": ""
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "zero is false",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": 0
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "absent is false",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": null
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "empty array is false",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": []
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "empty object is false",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": {}
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "E"
+      }
+    },
+    {
+      "label": "non-empty array is true",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": [
+            0
+          ]
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "T"
+      }
+    },
+    {
+      "label": "non-empty object is true",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": {
+            "a": 1
+          }
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "T"
+      }
+    },
+    {
+      "label": "non-empty string is true",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": "x"
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "literal",
+          "value": "E"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "T"
+      }
+    },
+    {
+      "label": "branch not taken is not evaluated",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "literal",
+          "value": true
+        },
+        "then": {
+          "op": "literal",
+          "value": "T"
+        },
+        "else": {
+          "op": "length",
+          "value": {
+            "op": "literal",
+            "value": null
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "T"
+      }
+    }
+  ]
+}

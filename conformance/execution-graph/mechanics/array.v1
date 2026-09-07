@@ -1,0 +1,71 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/array.v1",
+  "mechanicId": "array",
+  "meaning": "Construct an array from evaluated items.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [],
+  "vectors": [
+    {
+      "label": "items in order",
+      "expression": {
+        "op": "array",
+        "items": [
+          {
+            "op": "literal",
+            "value": 1
+          },
+          {
+            "op": "literal",
+            "value": "a"
+          }
+        ]
+      },
+      "scope": {},
+      "outcome": {
+        "value": [
+          1,
+          "a"
+        ]
+      }
+    },
+    {
+      "label": "empty array",
+      "expression": {
+        "op": "array",
+        "items": []
+      },
+      "scope": {},
+      "outcome": {
+        "value": []
+      }
+    },
+    {
+      "label": "absent item is preserved",
+      "expression": {
+        "op": "array",
+        "items": [
+          {
+            "op": "path",
+            "from": "input",
+            "path": "missing"
+          },
+          {
+            "op": "literal",
+            "value": 1
+          }
+        ]
+      },
+      "scope": {
+        "input": {}
+      },
+      "outcome": {
+        "value": [
+          null,
+          1
+        ]
+      }
+    }
+  ]
+}

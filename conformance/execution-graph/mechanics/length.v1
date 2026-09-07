@@ -1,0 +1,108 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/length.v1",
+  "mechanicId": "length",
+  "meaning": "Length of the evaluated array or string.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "array-or-string-only",
+      "question": "What has a length?",
+      "ruling": "arrays and strings; anything else is not admitted",
+      "rationale": "The declaration names its input as \"array or string\". Objects, numbers and absence have no declared length and each target would answer differently.",
+      "evidence": "All 124 length operands in the retained corpus are arrays."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "array length",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": [
+            1,
+            2
+          ]
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": 2
+      }
+    },
+    {
+      "label": "empty array",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": []
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": 0
+      }
+    },
+    {
+      "label": "string length",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": "abc"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": 3
+      }
+    },
+    {
+      "label": "empty string",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": ""
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": 0
+      }
+    },
+    {
+      "label": "object not admitted",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": {
+            "a": 1
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_MEASURABLE"
+      }
+    },
+    {
+      "label": "absent not admitted",
+      "expression": {
+        "op": "length",
+        "value": {
+          "op": "literal",
+          "value": null
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_MEASURABLE"
+      }
+    }
+  ]
+}

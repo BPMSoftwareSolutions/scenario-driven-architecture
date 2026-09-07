@@ -1,0 +1,85 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/every.v1",
+  "mechanicId": "every",
+  "meaning": "True when every item satisfies the predicate.",
+  "authoringNote": "Conjunction is expressed as 'every' over an array of values; there is no boolean-and mechanic.",
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [],
+  "vectors": [
+    {
+      "label": "all truthy",
+      "expression": {
+        "op": "every",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": [
+          1,
+          2
+        ]
+      },
+      "outcome": {
+        "value": true
+      }
+    },
+    {
+      "label": "one falsy",
+      "expression": {
+        "op": "every",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": [
+          1,
+          0
+        ]
+      },
+      "outcome": {
+        "value": false
+      }
+    },
+    {
+      "label": "empty collection is true",
+      "expression": {
+        "op": "every",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "literal",
+          "value": false
+        }
+      },
+      "scope": {
+        "input": []
+      },
+      "outcome": {
+        "value": true
+      }
+    }
+  ]
+}

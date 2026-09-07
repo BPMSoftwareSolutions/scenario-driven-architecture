@@ -1,0 +1,92 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/find.v1",
+  "mechanicId": "find",
+  "meaning": "Return the first item whose predicate evaluates truthy.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "no-match-is-absent",
+      "question": "What does find return when nothing matches?",
+      "ruling": "absent (null)",
+      "rationale": "Absence is a declared value; a target-specific sentinel is not.",
+      "evidence": "Not exercised by the retained corpus."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "first match",
+      "expression": {
+        "op": "find",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": [
+          0,
+          2,
+          3
+        ]
+      },
+      "outcome": {
+        "value": 2
+      }
+    },
+    {
+      "label": "no match is absent",
+      "expression": {
+        "op": "find",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "literal",
+          "value": false
+        }
+      },
+      "scope": {
+        "input": [
+          1
+        ]
+      },
+      "outcome": {
+        "value": null
+      }
+    },
+    {
+      "label": "empty collection is absent",
+      "expression": {
+        "op": "find",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "literal",
+          "value": true
+        }
+      },
+      "scope": {
+        "input": []
+      },
+      "outcome": {
+        "value": null
+      }
+    }
+  ]
+}

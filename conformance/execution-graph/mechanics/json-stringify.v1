@@ -1,0 +1,124 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/json-stringify.v1",
+  "mechanicId": "json-stringify",
+  "meaning": "Serialize the evaluated value as JSON text.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "declared-field-order-no-whitespace",
+      "question": "What bytes does a composite produce?",
+      "ruling": "declared field order, no whitespace, JSON escaping",
+      "rationale": "Field order is the order the object mechanic declared; it is not re-sorted and not target-dependent. No whitespace makes the bytes identical across targets, which matters because these bytes are digested.",
+      "evidence": "1473 objects reach this mechanic in the retained corpus and none carries an integer-like key, so no target-specific key reordering is observable."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "object keeps declared order",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "object",
+          "fields": {
+            "b": {
+              "op": "literal",
+              "value": 1
+            },
+            "a": {
+              "op": "literal",
+              "value": 2
+            }
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "{\"b\":1,\"a\":2}"
+      }
+    },
+    {
+      "label": "array",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "literal",
+          "value": [
+            1,
+            "a"
+          ]
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "[1,\"a\"]"
+      }
+    },
+    {
+      "label": "absent",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "literal",
+          "value": null
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "null"
+      }
+    },
+    {
+      "label": "string escaping",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "literal",
+          "value": "a\"b\\c"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "\"a\\\"b\\\\c\""
+      }
+    },
+    {
+      "label": "nested",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "literal",
+          "value": {
+            "a": [
+              {
+                "b": 1
+              }
+            ]
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "{\"a\":[{\"b\":1}]}"
+      }
+    },
+    {
+      "label": "empty object and array",
+      "expression": {
+        "op": "json-stringify",
+        "value": {
+          "op": "literal",
+          "value": {
+            "o": {},
+            "a": []
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "{\"o\":{},\"a\":[]}"
+      }
+    }
+  ]
+}

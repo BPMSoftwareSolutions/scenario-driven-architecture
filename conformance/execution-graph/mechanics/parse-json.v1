@@ -1,0 +1,93 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/parse-json.v1",
+  "mechanicId": "parse-json",
+  "meaning": "Parse JSON text into a value.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "unparsable-is-rejected",
+      "question": "What happens to text that is not JSON?",
+      "ruling": "the mechanic is not admitted",
+      "rationale": "parse-json states a parsed value as its outcome. Recovery belongs to try-parse-json, which declares a disposition.",
+      "evidence": "Provider-specific parser messages must not enter testimony, per the try-parse-json authoringNote."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "object",
+      "expression": {
+        "op": "parse-json",
+        "value": {
+          "op": "literal",
+          "value": "{\"a\":1}"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "label": "array",
+      "expression": {
+        "op": "parse-json",
+        "value": {
+          "op": "literal",
+          "value": "[1]"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": [
+          1
+        ]
+      }
+    },
+    {
+      "label": "scalar",
+      "expression": {
+        "op": "parse-json",
+        "value": {
+          "op": "literal",
+          "value": "1"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": 1
+      }
+    },
+    {
+      "label": "malformed not admitted",
+      "expression": {
+        "op": "parse-json",
+        "value": {
+          "op": "literal",
+          "value": "{"
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "VALUE_NOT_PARSABLE"
+      }
+    },
+    {
+      "label": "absent not admitted",
+      "expression": {
+        "op": "parse-json",
+        "value": {
+          "op": "literal",
+          "value": null
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
+      }
+    }
+  ]
+}

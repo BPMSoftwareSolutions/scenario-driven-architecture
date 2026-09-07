@@ -1,0 +1,84 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/some.v1",
+  "mechanicId": "some",
+  "meaning": "True when any item satisfies the predicate.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [],
+  "vectors": [
+    {
+      "label": "any truthy",
+      "expression": {
+        "op": "some",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": [
+          0,
+          1
+        ]
+      },
+      "outcome": {
+        "value": true
+      }
+    },
+    {
+      "label": "none truthy",
+      "expression": {
+        "op": "some",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": [
+          0
+        ]
+      },
+      "outcome": {
+        "value": false
+      }
+    },
+    {
+      "label": "empty collection is false",
+      "expression": {
+        "op": "some",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "where": {
+          "op": "literal",
+          "value": true
+        }
+      },
+      "scope": {
+        "input": []
+      },
+      "outcome": {
+        "value": false
+      }
+    }
+  ]
+}

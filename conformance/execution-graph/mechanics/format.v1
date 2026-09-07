@@ -1,0 +1,187 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/format.v1",
+  "mechanicId": "format",
+  "meaning": "Substitute evaluated values into a declared template.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [
+    {
+      "id": "primitive-values-only",
+      "question": "What may be substituted?",
+      "ruling": "primitive values, by a declared coercion table",
+      "rationale": "null renders as \"null\", true as \"true\", false as \"false\", and a number by its shortest exact decimal. A composite has no portable text form, so it is not admitted.",
+      "evidence": "All 88 format values in the retained corpus are strings."
+    },
+    {
+      "id": "single-pass-substitution",
+      "question": "Can a substituted value be substituted again?",
+      "ruling": "no; each placeholder is replaced once",
+      "rationale": "Sequential replacement would let one value inject another placeholder, making the result depend on key order.",
+      "evidence": "Node currently chains replacement, which is observable only when a value contains a placeholder; no retained value does."
+    }
+  ],
+  "vectors": [
+    {
+      "label": "single placeholder",
+      "expression": {
+        "op": "format",
+        "template": "{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": "x"
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "x"
+      }
+    },
+    {
+      "label": "repeated placeholder",
+      "expression": {
+        "op": "format",
+        "template": "{a}{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": "x"
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "xx"
+      }
+    },
+    {
+      "label": "two placeholders",
+      "expression": {
+        "op": "format",
+        "template": "{a}/{b}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": "x"
+          },
+          "b": {
+            "op": "literal",
+            "value": "y"
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "x/y"
+      }
+    },
+    {
+      "label": "absent renders as null",
+      "expression": {
+        "op": "format",
+        "template": "{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": null
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "null"
+      }
+    },
+    {
+      "label": "boolean coercion",
+      "expression": {
+        "op": "format",
+        "template": "{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": true
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "true"
+      }
+    },
+    {
+      "label": "number coercion",
+      "expression": {
+        "op": "format",
+        "template": "{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": 1.5
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "1.5"
+      }
+    },
+    {
+      "label": "unused placeholder is literal",
+      "expression": {
+        "op": "format",
+        "template": "{a}{b}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": "x"
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "x{b}"
+      }
+    },
+    {
+      "label": "a substituted value is not re-substituted",
+      "expression": {
+        "op": "format",
+        "template": "{a}/{b}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": "{b}"
+          },
+          "b": {
+            "op": "literal",
+            "value": "B"
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "value": "B/B"
+      }
+    },
+    {
+      "label": "composite value not admitted",
+      "expression": {
+        "op": "format",
+        "template": "{a}",
+        "values": {
+          "a": {
+            "op": "literal",
+            "value": {}
+          }
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_PRIMITIVE"
+      }
+    }
+  ]
+}

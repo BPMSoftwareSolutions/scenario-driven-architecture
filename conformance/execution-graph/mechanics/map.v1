@@ -1,0 +1,99 @@
+{
+  "conformanceId": "conformance/execution-graph/mechanics/map.v1",
+  "mechanicId": "map",
+  "meaning": "Transform each item of an evaluated array with item-scoped evaluation.",
+  "authoringNote": null,
+  "appliesTo": "Any target embodying this mechanic. The vectors are the authority; an implementation conforms when every vector reproduces its outcome exactly.",
+  "outcomeForm": "Each vector states either `value`, the exact result, or `notAdmitted`, a neutral code the target must surface as a refusal rather than a value.",
+  "decisions": [],
+  "vectors": [
+    {
+      "label": "maps in order with index",
+      "expression": {
+        "op": "map",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "value": {
+          "op": "array",
+          "items": [
+            {
+              "op": "path",
+              "from": "member",
+              "path": ""
+            },
+            {
+              "op": "path",
+              "from": "memberIndex",
+              "path": ""
+            }
+          ]
+        }
+      },
+      "scope": {
+        "input": [
+          "a",
+          "b"
+        ]
+      },
+      "outcome": {
+        "value": [
+          [
+            "a",
+            0
+          ],
+          [
+            "b",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "label": "empty collection",
+      "expression": {
+        "op": "map",
+        "from": {
+          "op": "path",
+          "from": "input",
+          "path": ""
+        },
+        "as": "member",
+        "value": {
+          "op": "path",
+          "from": "member",
+          "path": ""
+        }
+      },
+      "scope": {
+        "input": []
+      },
+      "outcome": {
+        "value": []
+      }
+    },
+    {
+      "label": "non-array not admitted",
+      "expression": {
+        "op": "map",
+        "from": {
+          "op": "literal",
+          "value": 1
+        },
+        "as": "m",
+        "value": {
+          "op": "path",
+          "from": "m",
+          "path": ""
+        }
+      },
+      "scope": {},
+      "outcome": {
+        "notAdmitted": "OPERAND_NOT_ARRAY"
+      }
+    }
+  ]
+}
