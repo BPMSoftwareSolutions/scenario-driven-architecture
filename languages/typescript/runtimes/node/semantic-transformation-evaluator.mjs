@@ -193,46 +193,158 @@ function directedGraphClosure(value) {
   };
 }
 
+// Every helper below is a declared prelude statement of the evaluator module, so
+// an embodied port ships the same bytes the provider executes, and the differential
+// corpus exercises the shipped closure rather than a reconstruction of it.
+
+// Absence is one value: a missing path segment, a find with no match and an
+// absent literal all produce null. A target-specific second empty value, such
+// as JavaScript undefined, is not portable.
+function sfxValueAt(source, dottedPath) {
+  return valueAt(source, dottedPath) ?? null;
+}
+
+// Empty collections are false. The declared if note already says an empty value
+// is false, and every non-JavaScript target reads it that way naturally.
+function sfxTruthy(value) {
+  if (value === null || value === undefined || value === false) return false;
+  if (typeof value === "number") return value !== 0 && !Number.isNaN(value);
+  if (value === "") return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
+}
+
+// A refusal is a result. Where a declared ruling does not admit an operand, the
+// evaluator throws an error carrying the neutral code; every target surfaces the
+// same code however its language surfaces errors.
+function sfxNotAdmitted(code) {
+  const error = new Error(code);
+  error.code = code;
+  throw error;
+}
+
+function sfxIsPrimitive(value) {
+  return value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+function sfxIsObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Primitive values only; a non-primitive operand is not admitted. Strict
+// equality of a composite is either reference identity or deep structure, and
+// reference identity cannot survive a language boundary.
+function sfxEquals(left, right) {
+  if (!sfxIsPrimitive(left) || !sfxIsPrimitive(right)) sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  return left === right;
+}
+
+// Two numbers or two strings; anything else is not admitted. Cross-type
+// comparison is defined by coercion rules that differ per target.
+function sfxGreaterThan(left, right) {
+  const ordered = (typeof left === "number" && typeof right === "number") || (typeof left === "string" && typeof right === "string");
+  if (!ordered) sfxNotAdmitted("OPERAND_NOT_ORDERED");
+  return left > right;
+}
+
+// Arrays and strings have a declared length; anything else is not admitted.
+function sfxLength(value) {
+  if (typeof value !== "string" && !Array.isArray(value)) sfxNotAdmitted("OPERAND_NOT_MEASURABLE");
+  return value.length;
+}
+
+// Objects and absent values only; a scalar or array operand has no declared
+// merge meaning and each target would invent one.
+function sfxMerge(...values) {
+  for (const value of values) if (value !== null && !sfxIsObject(value)) sfxNotAdmitted("OPERAND_NOT_OBJECT");
+  return Object.assign({}, ...values);
+}
+
+// Joining is text assembly: absence contributes no text, numbers and booleans
+// coerce by their declared text form, and a composite has no portable text form.
+function sfxJoin(value, separator) {
+  for (const member of value) if (member !== null && member !== undefined && typeof member === "object") sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  return value.join(separator);
+}
+
+// Values coerce by the declared table: null renders as "null", booleans as
+// "true"/"false", a number by its shortest exact decimal. A composite is not
+// admitted. Each placeholder key is replaced once, in declared key order.
+function sfxFormat(template, values) {
+  const coerced = Object.entries(values).map(([key, value]) => {
+    if (value === null || value === undefined) return [key, "null"];
+    if (typeof value === "boolean") return [key, value ? "true" : "false"];
+    if (typeof value === "number") return [key, String(value)];
+    if (typeof value === "string") return [key, value];
+    sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  });
+  return coerced.reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+}
+
+// Primitive members only; de-duplicating composites requires either reference
+// identity or deep structure, the same unresolvable split as equals.
+function sfxUnique(value) {
+  for (const member of value) if (!sfxIsPrimitive(member)) sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  return [...new Set(value)];
+}
+
+// Values enumerate in ascending lexical order of the key, as the declared
+// authoringNote states, so traversal stays stable across targets.
+function sfxObjectValues(value) {
+  if (!sfxIsObject(value)) sfxNotAdmitted("OPERAND_NOT_OBJECT");
+  return Object.keys(value).sort().map((key) => value[key]);
+}
+
+// parse-json states a parsed value as its outcome. Text that is not JSON is not
+// admitted, and recovery belongs to try-parse-json, which declares a disposition.
+function sfxParseJson(value) {
+  if (value === null || typeof value !== "string") sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  try { return JSON.parse(value); }
+  catch { sfxNotAdmitted("VALUE_NOT_PARSABLE"); }
+}
+
+// Absence is not text to parse; it classifies as not parsed.
+function sfxTryParseJson(value) {
+  if (value === null || value === undefined) return { disposition: "NOT_PARSED", value: null };
+  try { return { disposition: "PARSED", value: JSON.parse(value) }; }
+  catch { return { disposition: "NOT_PARSED", value: null }; }
+}
+
 export function evaluateExpression(expression, scope) {
   if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
   const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope);
   switch (expression.op) {
     case "literal": return structuredClone(expression.value);
-    case "path": return valueAt(scope[expression.from ?? "input"], expression.path);
-    case "object": return Object.fromEntries(Object.entries(expression.fields).map(([key, value]) => [key, evaluate(value)]));
-    case "array": return expression.items.map((item) => evaluate(item));
-    case "merge": return Object.assign({}, ...expression.values.map((value) => evaluate(value)));
+    case "path": return sfxValueAt(scope[expression.from ?? "input"], expression.path);
+    case "object": return Object.fromEntries(Object.entries(expression.fields).map(([key, value]) => [key, evaluate(value) ?? null]));
+    case "array": return expression.items.map((item) => evaluate(item) ?? null);
+    case "merge": return sfxMerge(...expression.values.map((value) => evaluate(value)));
     case "map": return evaluate(expression.from).map((item, index) => evaluate(expression.value, {
       ...scope, [expression.as]: item, [`${expression.as}Index`]: index
     }));
     case "flat-map": return evaluate(expression.from).flatMap((item, index) => evaluate(expression.value, {
       ...scope, [expression.as]: item, [`${expression.as}Index`]: index
     }));
-    case "filter": return evaluate(expression.from).filter((item, index) => Boolean(evaluate(expression.where, {
+    case "filter": return evaluate(expression.from).filter((item, index) => sfxTruthy(evaluate(expression.where, {
       ...scope, [expression.as]: item, [`${expression.as}Index`]: index
     })));
-    case "find": return evaluate(expression.from).find((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
-    case "some": return evaluate(expression.from).some((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
-    case "every": return evaluate(expression.from).every((item) => Boolean(evaluate(expression.where, { ...scope, [expression.as]: item })));
+    case "find": return evaluate(expression.from).find((item) => sfxTruthy(evaluate(expression.where, { ...scope, [expression.as]: item }))) ?? null;
+    case "some": return evaluate(expression.from).some((item) => sfxTruthy(evaluate(expression.where, { ...scope, [expression.as]: item })));
+    case "every": return evaluate(expression.from).every((item) => sfxTruthy(evaluate(expression.where, { ...scope, [expression.as]: item })));
     case "includes": return evaluate(expression.in).includes(evaluate(expression.value));
     case "intersects": {
       const right = new Set(evaluate(expression.right));
       return evaluate(expression.left).some((value) => right.has(value));
     }
-    case "equals": return evaluate(expression.left) === evaluate(expression.right);
-    case "length": return evaluate(expression.value).length;
-    case "greater-than": return evaluate(expression.left) > evaluate(expression.right);
-    case "if": return evaluate(expression.when) ? evaluate(expression.then) : evaluate(expression.else);
-    case "unique": return [...new Set(evaluate(expression.value))];
-    case "object-values": {
-      const value = evaluate(expression.value);
-      return Object.keys(value).sort().map((key) => value[key]);
-    }
-    case "join": return evaluate(expression.value).join(expression.separator ?? "");
-    case "format": return Object.entries(expression.values).reduce(
-      (text, [key, value]) => text.replaceAll(`{${key}}`, String(evaluate(value))),
-      expression.template
-    );
+    case "equals": return sfxEquals(evaluate(expression.left), evaluate(expression.right));
+    case "length": return sfxLength(evaluate(expression.value));
+    case "greater-than": return sfxGreaterThan(evaluate(expression.left), evaluate(expression.right));
+    case "if": return sfxTruthy(evaluate(expression.when)) ? evaluate(expression.then) : evaluate(expression.else);
+    case "unique": return sfxUnique(evaluate(expression.value));
+    case "object-values": return sfxObjectValues(evaluate(expression.value));
+    case "join": return sfxJoin(evaluate(expression.value), expression.separator ?? "");
+    case "format": return sfxFormat(expression.template, Object.fromEntries(Object.entries(expression.values).map(([key, value]) => [key, evaluate(value)])));
     case "trim": return String(evaluate(expression.value)).trim();
     case "lower-case": return String(evaluate(expression.value)).toLowerCase();
     case "escape-html": return String(evaluate(expression.value))
@@ -243,11 +355,8 @@ export function evaluateExpression(expression, scope) {
     case "json-stringify": return JSON.stringify(evaluate(expression.value));
     case "canonicalize": return canonicalize(evaluate(expression.value));
     case "directed-graph-closure": return directedGraphClosure(evaluate(expression.value));
-    case "parse-json": return JSON.parse(evaluate(expression.value));
-    case "try-parse-json": {
-      try { return { disposition: "PARSED", value: JSON.parse(evaluate(expression.value)) }; }
-      catch { return { disposition: "NOT_PARSED", value: null }; }
-    }
+    case "parse-json": return sfxParseJson(evaluate(expression.value));
+    case "try-parse-json": return sfxTryParseJson(evaluate(expression.value));
     case "let": {
       let nextScope = { ...scope };
       for (const [name, value] of Object.entries(expression.bindings)) nextScope = { ...nextScope, [name]: evaluate(value, nextScope) };
