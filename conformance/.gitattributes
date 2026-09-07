@@ -1,0 +1,2 @@
+# Declared conformance vectors carry byte digests; keep bytes exact.
+* -text
