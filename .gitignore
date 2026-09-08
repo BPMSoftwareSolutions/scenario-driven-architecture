@@ -58,3 +58,7 @@ artifacts/projection/execution-vector-observations.json
 artifacts/conformance/execution-closure-observations.json
 artifacts/conformance/consumer-platform-observations.json
 artifacts/conformance/consumer-platform-mechanic-resolutions.json
+
+# Conformance gate output: dispositions, absolute paths, timings and host
+# toolchain availability are facts about the run and the machine, not source.
+artifacts/conformance/
