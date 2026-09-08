@@ -1,0 +1,510 @@
+"""Semantic transformation evaluator for the Python target.
+
+Evaluates the canonical transformation vocabulary declared by the mechanic
+conformance vectors in conformance/execution-graph/mechanics/*.v1. The vectors
+are the authority; this module only implements them. The Node evaluator
+(languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs)
+implements the same vectors, and no target's runtime is the specification.
+
+Entry point: evaluate(expression, scope).
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import hashlib
+import json
+import sys
+from typing import Any
+
+
+class _Refusal(Exception):
+    """A declared ruling does not admit an operand. A refusal is a result."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _refuse(code: str) -> None:
+    raise _Refusal(code)
+
+
+def _is_primitive(value: Any) -> bool:
+    return value is None or isinstance(value, (str, bool, int, float))
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_object(value: Any) -> bool:
+    return isinstance(value, dict)
+
+
+def _strict_equal(left: Any, right: Any) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    if _is_number(left) and _is_number(right):
+        return left == right
+    if type(left) is not type(right):
+        return False
+    return left == right
+
+
+def _truthy(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if _is_number(value):
+        return value != 0
+    if isinstance(value, str):
+        return value != ""
+    if isinstance(value, list):
+        return len(value) > 0
+    if isinstance(value, dict):
+        return len(value) > 0
+    return True
+
+
+def _number_text(value: Any) -> str:
+    if isinstance(value, float):
+        if value == 0:
+            return "0"
+        return repr(value)
+    return str(value)
+
+
+def _coerce_text(value: Any) -> str:
+    """JavaScript String() coercion table, so text mechanics agree across targets."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if _is_number(value):
+        return _number_text(value)
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return ",".join(_coerce_text(member) for member in value)
+    if isinstance(value, dict):
+        return "[object Object]"
+    _refuse("OPERAND_NOT_PRIMITIVE")
+
+
+def value_at(source: Any, dotted_path: str) -> Any:
+    """Dotted traversal. Absence is one value: a missing segment yields None."""
+    if dotted_path == "":
+        return source if source is not None else None
+    current = source
+    for segment in [s for s in dotted_path.split(".") if s]:
+        if isinstance(current, dict):
+            current = current.get(segment)
+        elif isinstance(current, list) and segment.isdigit():
+            index = int(segment)
+            current = current[index] if index < len(current) else None
+        elif isinstance(current, str) and segment.isdigit():
+            index = int(segment)
+            current = current[index] if index < len(current) else None
+        else:
+            current = None
+        if current is None:
+            return None
+    return current
+
+
+def canonicalize(value: Any) -> Any:
+    if isinstance(value, list):
+        return [canonicalize(member) for member in value]
+    if isinstance(value, dict):
+        return {key: canonicalize(value[key]) for key in sorted(value)}
+    return value
+
+
+def directed_graph_closure(value: Any) -> dict:
+    graph_input_valid = _is_object(value)
+    graph = value if graph_input_valid else {}
+    declared_node_ids = graph.get("nodeIds") if isinstance(graph.get("nodeIds"), list) else []
+    declared_edges = graph.get("edges") if isinstance(graph.get("edges"), list) else []
+    declared_root_node_ids = graph.get("rootNodeIds") if isinstance(graph.get("rootNodeIds"), list) else []
+    declared_terminal_node_ids = graph.get("terminalNodeIds") if isinstance(graph.get("terminalNodeIds"), list) else []
+    findings: list[dict] = []
+    finding_keys: set[str] = set()
+
+    def add_finding(code: str, subject_id: str) -> None:
+        key = f"{code}\u0000{subject_id}"
+        if key in finding_keys:
+            return
+        finding_keys.add(key)
+        findings.append({"code": code, "subjectId": subject_id})
+
+    if not graph_input_valid:
+        add_finding("GRAPH_INPUT_INVALID", "input")
+    if not isinstance(graph.get("nodeIds"), list):
+        add_finding("GRAPH_NODE_IDS_REQUIRED", "nodeIds")
+    if not isinstance(graph.get("edges"), list):
+        add_finding("GRAPH_EDGES_REQUIRED", "edges")
+    if not isinstance(graph.get("rootNodeIds"), list):
+        add_finding("GRAPH_ROOT_NODE_IDS_REQUIRED", "rootNodeIds")
+    if not isinstance(graph.get("terminalNodeIds"), list):
+        add_finding("GRAPH_TERMINAL_NODE_IDS_REQUIRED", "terminalNodeIds")
+
+    node_counts: dict[str, int] = {}
+    for node_id in declared_node_ids:
+        if not isinstance(node_id, str) or len(node_id) == 0:
+            add_finding("GRAPH_NODE_ID_INVALID", str(node_id))
+            continue
+        node_counts[node_id] = node_counts.get(node_id, 0) + 1
+    for node_id, count in node_counts.items():
+        if count > 1:
+            add_finding("GRAPH_NODE_ID_DUPLICATE", node_id)
+    node_ids = sorted(node_counts)
+    node_set = set(node_ids)
+
+    edge_counts: dict[str, int] = {}
+    edges: list[dict] = []
+    for edge in declared_edges:
+        if (not isinstance(edge, dict) or isinstance(edge, list)
+                or not isinstance(edge.get("edgeId"), str) or len(edge.get("edgeId", "")) == 0
+                or not isinstance(edge.get("from"), str) or len(edge.get("from", "")) == 0
+                or not isinstance(edge.get("to"), str) or len(edge.get("to", "")) == 0):
+            add_finding("GRAPH_EDGE_INVALID", str(edge.get("edgeId", "") if isinstance(edge, dict) else ""))
+            continue
+        edge_id = edge["edgeId"]
+        edge_counts[edge_id] = edge_counts.get(edge_id, 0) + 1
+        edges.append({"edgeId": edge_id, "from": edge["from"], "to": edge["to"]})
+    for edge_id, count in edge_counts.items():
+        if count > 1:
+            add_finding("GRAPH_EDGE_ID_DUPLICATE", edge_id)
+    edges.sort(key=lambda edge: (edge["edgeId"], edge["from"], edge["to"]))
+    for edge in edges:
+        if edge["from"] not in node_set:
+            add_finding("GRAPH_EDGE_SOURCE_UNRESOLVED", edge["edgeId"])
+        if edge["to"] not in node_set:
+            add_finding("GRAPH_EDGE_TARGET_UNRESOLVED", edge["edgeId"])
+
+    def normalize_declared_nodes(values: list, invalid_code: str, invalid_identity_code: str) -> list:
+        for node_id in values:
+            if not isinstance(node_id, str) or len(node_id) == 0:
+                add_finding(invalid_identity_code, str(node_id))
+        normalized: list[str] = []
+        seen: set[str] = set()
+        for node_id in values:
+            if isinstance(node_id, str) and len(node_id) > 0 and node_id not in seen:
+                seen.add(node_id)
+                normalized.append(node_id)
+        normalized.sort()
+        for node_id in normalized:
+            if node_id not in node_set:
+                add_finding(invalid_code, node_id)
+        return [node_id for node_id in normalized if node_id in node_set]
+
+    root_node_ids = normalize_declared_nodes(declared_root_node_ids, "GRAPH_ROOT_NODE_UNRESOLVED", "GRAPH_ROOT_NODE_ID_INVALID")
+    terminal_node_ids = normalize_declared_nodes(declared_terminal_node_ids, "GRAPH_TERMINAL_NODE_UNRESOLVED", "GRAPH_TERMINAL_NODE_ID_INVALID")
+    terminal_node_set = set(terminal_node_ids)
+
+    findings.sort(key=lambda finding: (finding["code"], finding["subjectId"]))
+    if findings:
+        return {
+            "disposition": "REJECTED",
+            "nodeIds": node_ids,
+            "edgeIds": sorted({edge["edgeId"] for edge in edges}),
+            "rootNodeIds": root_node_ids,
+            "terminalNodeIds": terminal_node_ids,
+            "reachableNodeIds": [],
+            "unreachableNodeIds": node_ids,
+            "traversalNodeIds": [],
+            "traversalEdgeIds": [],
+            "reachablePairs": [],
+            "terminalReachability": [],
+            "cycleComponents": [],
+            "cycleEdgeIds": [],
+            "fixedPointPasses": 0,
+            "findings": findings,
+        }
+
+    adjacency: dict[str, list[dict]] = {node_id: [] for node_id in node_ids}
+    for edge in edges:
+        adjacency[edge["from"]].append(edge)
+    for outgoing in adjacency.values():
+        outgoing.sort(key=lambda edge: (edge["to"], edge["edgeId"]))
+
+    def closure_from(start_node_id: str) -> tuple[list[str], int]:
+        reached = {start_node_id}
+        frontier = [start_node_id]
+        passes = 0
+        while frontier:
+            next_frontier: set[str] = set()
+            for node_id in sorted(frontier):
+                for edge in adjacency[node_id]:
+                    if edge["to"] not in reached:
+                        reached.add(edge["to"])
+                        next_frontier.add(edge["to"])
+            frontier = list(next_frontier)
+            passes += 1
+        return sorted(reached), passes
+
+    closures = {node_id: closure_from(node_id) for node_id in node_ids}
+    reachable_pairs = [{"from": start, "to": reached} for start in node_ids for reached in closures[start][0]]
+    reachable_node_set: set[str] = set()
+    for root_node_id in root_node_ids:
+        reachable_node_set.update(closures[root_node_id][0])
+    reachable_node_ids = sorted(reachable_node_set)
+    unreachable_node_ids = [node_id for node_id in node_ids if node_id not in reachable_node_set]
+
+    traversal_node_ids: list[str] = []
+    traversal_edge_ids: list[str] = []
+    traversed_nodes: set[str] = set()
+    traversed_edges: set[str] = set()
+    frontier = list(root_node_ids)
+    while frontier:
+        node_id = frontier.pop(0)
+        if node_id in traversed_nodes:
+            continue
+        traversed_nodes.add(node_id)
+        traversal_node_ids.append(node_id)
+        for edge in adjacency[node_id]:
+            if edge["edgeId"] not in traversed_edges:
+                traversed_edges.add(edge["edgeId"])
+                traversal_edge_ids.append(edge["edgeId"])
+            if edge["to"] not in traversed_nodes:
+                frontier.append(edge["to"])
+        frontier.sort()
+
+    terminal_reachability = [{"nodeId": node_id, "terminalNodeIds": [reached for reached in closures[node_id][0] if reached in terminal_node_set]} for node_id in node_ids]
+    assigned_cycle_nodes: set[str] = set()
+    cycle_components: list[list[str]] = []
+    for node_id in node_ids:
+        if node_id in assigned_cycle_nodes:
+            continue
+        mutually_reachable = [candidate for candidate in node_ids
+                              if candidate in closures[node_id][0] and node_id in closures[candidate][0]]
+        has_self_loop = any(edge["from"] == node_id and edge["to"] == node_id for edge in edges)
+        if len(mutually_reachable) > 1 or has_self_loop:
+            assigned_cycle_nodes.update(mutually_reachable)
+            cycle_components.append(mutually_reachable)
+    cycle_components.sort(key=lambda component: "\u0000".join(component))
+    cycle_component_by_node: dict[str, int] = {}
+    for index, component in enumerate(cycle_components):
+        for node_id in component:
+            cycle_component_by_node[node_id] = index
+    cycle_edge_ids = sorted(edge["edgeId"] for edge in edges
+                            if edge["from"] in cycle_component_by_node
+                            and cycle_component_by_node.get(edge["from"]) == cycle_component_by_node.get(edge["to"]))
+
+    return {
+        "disposition": "CLOSED",
+        "nodeIds": node_ids,
+        "edgeIds": [edge["edgeId"] for edge in edges],
+        "rootNodeIds": root_node_ids,
+        "terminalNodeIds": terminal_node_ids,
+        "reachableNodeIds": reachable_node_ids,
+        "unreachableNodeIds": unreachable_node_ids,
+        "traversalNodeIds": traversal_node_ids,
+        "traversalEdgeIds": traversal_edge_ids,
+        "reachablePairs": reachable_pairs,
+        "terminalReachability": terminal_reachability,
+        "cycleComponents": cycle_components,
+        "cycleEdgeIds": cycle_edge_ids,
+        "fixedPointPasses": max([0, *[closures[node_id][1] for node_id in node_ids]]),
+        "findings": [],
+    }
+
+
+def evaluate(expression: Any, scope: dict) -> Any:
+    if expression is None or not isinstance(expression, dict):
+        return expression
+    op = expression.get("op")
+
+    def ev(value: Any, next_scope: dict | None = None) -> Any:
+        return evaluate(value, scope if next_scope is None else next_scope)
+
+    if op == "literal":
+        return copy.deepcopy(expression.get("value"))
+    if op == "path":
+        return value_at(scope.get(expression.get("from", "input")), expression.get("path", ""))
+    if op == "object":
+        return {key: ev(value) for key, value in expression["fields"].items()}
+    if op == "array":
+        return [ev(item) for item in expression["items"]]
+    if op == "merge":
+        values = [ev(value) for value in expression["values"]]
+        for value in values:
+            if value is not None and not _is_object(value):
+                _refuse("OPERAND_NOT_OBJECT")
+        result: dict = {}
+        for value in values:
+            if value is not None:
+                result.update(value)
+        return result
+    if op in ("map", "flat-map", "filter", "find", "some", "every"):
+        source = ev(expression["from"])
+        if not isinstance(source, list):
+            _refuse("OPERAND_NOT_ARRAY")
+        variable = expression["as"]
+        mapping = op in ("map", "flat-map")
+        result: list = []
+        for index, item in enumerate(source):
+            next_scope = {**scope, variable: item, f"{variable}Index": index}
+            if mapping:
+                mapped = ev(expression["value"], next_scope)
+                if op == "flat-map" and isinstance(mapped, list):
+                    result.extend(mapped)
+                else:
+                    result.append(mapped)
+                continue
+            matched = _truthy(ev(expression["where"], next_scope))
+            if op == "filter" and matched:
+                result.append(item)
+            elif op == "find" and matched:
+                return item
+            elif op == "some" and matched:
+                return True
+            elif op == "every" and not matched:
+                return False
+        if op == "some":
+            return False
+        if op == "every":
+            return True
+        if op == "find":
+            return None
+        return result
+    if op == "includes":
+        container = ev(expression["in"])
+        target = ev(expression["value"])
+        if isinstance(container, str):
+            return target in container
+        if isinstance(container, list):
+            return any(_strict_equal(member, target) for member in container)
+        _refuse("OPERAND_NOT_ADMITTED")
+    if op == "intersects":
+        left = ev(expression["left"])
+        right = ev(expression["right"])
+        if not isinstance(left, list) or not isinstance(right, list):
+            _refuse("OPERAND_NOT_ARRAY")
+        return any(any(_strict_equal(member, target) for target in right) for member in left)
+    if op == "equals":
+        left = ev(expression["left"])
+        right = ev(expression["right"])
+        if not _is_primitive(left) or not _is_primitive(right):
+            _refuse("OPERAND_NOT_PRIMITIVE")
+        return _strict_equal(left, right)
+    if op == "length":
+        value = ev(expression["value"])
+        if not isinstance(value, str) and not isinstance(value, list):
+            _refuse("OPERAND_NOT_MEASURABLE")
+        return len(value)
+    if op == "greater-than":
+        left = ev(expression["left"])
+        right = ev(expression["right"])
+        ordered = (_is_number(left) and _is_number(right)) or (isinstance(left, str) and isinstance(right, str))
+        if not ordered:
+            _refuse("OPERAND_NOT_ORDERED")
+        return left > right
+    if op == "if":
+        return ev(expression["then"]) if _truthy(ev(expression["when"])) else ev(expression["else"])
+    if op == "unique":
+        value = ev(expression["value"])
+        for member in value:
+            if not _is_primitive(member):
+                _refuse("OPERAND_NOT_PRIMITIVE")
+        seen: list = []
+        for member in value:
+            if not any(_strict_equal(prior, member) for prior in seen):
+                seen.append(member)
+        return seen
+    if op == "object-values":
+        value = ev(expression["value"])
+        if not _is_object(value):
+            _refuse("OPERAND_NOT_OBJECT")
+        return [value[key] for key in sorted(value)]
+    if op == "join":
+        value = ev(expression["value"])
+        rendered: list[str] = []
+        for member in value:
+            if member is None:
+                rendered.append("")
+            elif isinstance(member, bool):
+                rendered.append("true" if member else "false")
+            elif _is_number(member):
+                rendered.append(_number_text(member))
+            elif isinstance(member, str):
+                rendered.append(member)
+            else:
+                _refuse("OPERAND_NOT_PRIMITIVE")
+        return expression.get("separator", "").join(rendered)
+    if op == "format":
+        template = expression["template"]
+        rendered: list[tuple[str, str]] = []
+        for key, value in expression["values"].items():
+            evaluated = ev(value)
+            if evaluated is None:
+                rendered.append((key, "null"))
+            elif isinstance(evaluated, bool):
+                rendered.append((key, "true" if evaluated else "false"))
+            elif _is_number(evaluated):
+                rendered.append((key, _number_text(evaluated)))
+            elif isinstance(evaluated, str):
+                rendered.append((key, evaluated))
+            else:
+                _refuse("OPERAND_NOT_PRIMITIVE")
+        text = template
+        for key, replacement in rendered:
+            text = text.replace("{" + key + "}", replacement)
+        return text
+    if op == "trim":
+        return _coerce_text(ev(expression["value"])).strip()
+    if op == "lower-case":
+        return _coerce_text(ev(expression["value"])).lower()
+    if op == "escape-html":
+        return (_coerce_text(ev(expression["value"]))
+                .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace('"', "&quot;").replace("'", "&#39;"))
+    if op == "sha256":
+        return hashlib.sha256(_coerce_text(ev(expression["value"])).encode("utf-8")).hexdigest()
+    if op == "base64-decode-utf8":
+        return base64.b64decode(_coerce_text(ev(expression["value"]))).decode("utf-8")
+    if op == "json-stringify":
+        return json.dumps(ev(expression["value"]), separators=(",", ":"), ensure_ascii=False)
+    if op == "canonicalize":
+        return canonicalize(ev(expression["value"]))
+    if op == "directed-graph-closure":
+        return directed_graph_closure(ev(expression["value"]))
+    if op == "parse-json":
+        value = ev(expression["value"])
+        if value is None or not isinstance(value, str):
+            _refuse("OPERAND_NOT_PRIMITIVE")
+        try:
+            return json.loads(value)
+        except ValueError:
+            _refuse("VALUE_NOT_PARSABLE")
+    if op == "try-parse-json":
+        value = ev(expression["value"])
+        if value is None:
+            return {"disposition": "NOT_PARSED", "value": None}
+        try:
+            return {"disposition": "PARSED", "value": json.loads(value)}
+        except ValueError:
+            return {"disposition": "NOT_PARSED", "value": None}
+    if op == "let":
+        next_scope = dict(scope)
+        for name, value in expression["bindings"].items():
+            next_scope[name] = ev(value, next_scope)
+        return ev(expression["value"], next_scope)
+    _refuse(f"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{op}'")
+
+
+def _main() -> None:
+    payload = json.loads(sys.stdin.read())
+    try:
+        result = evaluate(payload["expression"], payload["scope"])
+    except _Refusal as refusal:
+        sys.stdout.write(json.dumps({"refused": refusal.code}, separators=(",", ":"), ensure_ascii=False))
+        return
+    sys.stdout.write(json.dumps({"value": result}, separators=(",", ":"), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    _main()
