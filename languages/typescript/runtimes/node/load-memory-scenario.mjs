@@ -82,3 +82,9 @@ export async function loadMemoryScenario(plan) {
     externalDependencies: [{ name: 'ajv', version: require('ajv/package.json').version }]
   };
 }
+
+// Invocation-shaped entry: the declared provider boundary reads the plan from the
+// invocation input, so a capability can select this host loader as its provider.
+export async function loadMemoryScenarioForInvocation(_configuration, input) {
+  return loadMemoryScenario(input);
+}
