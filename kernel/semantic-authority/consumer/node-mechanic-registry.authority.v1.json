@@ -65,6 +65,12 @@
       "providerModule": "governed-serial-execution-provider.mjs"
     }
   ],
+  "admittedExternalDependencies": [
+    {
+      "name": "ajv",
+      "specifier": "ajv/dist/2020"
+    }
+  ],
   "contractAdmissions": [
     {
       "platformCapabilityId": "sda-fixture-contract-validator.v1",

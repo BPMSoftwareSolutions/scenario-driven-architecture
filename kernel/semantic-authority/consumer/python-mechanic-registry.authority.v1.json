@@ -42,6 +42,7 @@
       "providerModule": "adapters/semantic_transformation_evaluator.py"
     }
   ],
+  "admittedExternalDependencies": [],
   "contractAdmissions": [],
   "eventPorts": [],
   "stateProjections": [],

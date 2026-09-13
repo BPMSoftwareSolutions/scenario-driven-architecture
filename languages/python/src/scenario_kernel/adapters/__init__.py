@@ -11,6 +11,7 @@ from .core import (
     SemanticTransformationEngine,
     PredicateContractValidator,
 )
+from .load_memory_scenario import load_memory_scenario
 
 __all__ = [
     "DeclarativeConsumerMechanics",
@@ -22,4 +23,5 @@ __all__ = [
     "JsonSchemaContractValidator",
     "SemanticTransformationEngine",
     "PredicateContractValidator",
+    "load_memory_scenario",
 ]
