@@ -50,17 +50,20 @@ node conformance/execution-graph/run-mechanic-conformance.mjs <evaluator> [expor
 The evaluator is called as `evaluate(expression, scope)`. The runner reports
 vectors passed, vectors failed, and which mechanics are conformant.
 
-The three target evaluators all answer the same vectors:
+The target evaluators all answer the same vectors:
 
 | Target | Evaluator | Runner invocation |
 | --- | --- | --- |
 | Node | `languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs` | `node conformance/execution-graph/run-mechanic-conformance.mjs languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs` |
 | Python | `languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/python-mechanic-evaluator-bridge.mjs` |
 | C# | `languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs` via `languages/csharp/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/csharp-mechanic-evaluator-bridge.mjs` |
+| Java | `languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java` via `languages/java/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/java-mechanic-evaluator-bridge.mjs` |
+| Go | `languages/go/platform/platform.go` via `languages/go/conformance/mechanic-vector-host` | `node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/go-mechanic-evaluator-bridge.mjs` |
 
 The Python bridge invokes `python` from the environment (`SFX_PYTHON` overrides
-the interpreter) and answers one vector per process over UTF-8 stdio. The C#
-bridge builds the vector host once and answers one vector per process. A refusal
+the interpreter) and answers one vector per process over UTF-8 stdio. The C#,
+Java and Go bridges build the vector host once and answer one vector per process.
+A refusal
 surfaces as `{"refused": <code>}` from either host, and the runner treats any
 thrown error or returned code as that target's refusal surface.
 
