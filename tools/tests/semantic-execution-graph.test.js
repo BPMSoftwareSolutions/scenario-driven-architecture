@@ -750,6 +750,15 @@ test("for-each parity fixture folds the case set with cross-target observed path
   assert.deepEqual(result.edgeTestimony.map((item) => item.edgeId), fixture.expected.selectedEdgeIds);
 });
 
+test("cross-target graph compilation reproduces the canonical graph digest", async () => {
+  const { SemanticExecutionGraphCompiler, canonicalGraphDigest } = await api();
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/graph-compilation.sources.json"), "utf8"));
+  const compiled = new SemanticExecutionGraphCompiler().compile(fixture.sources);
+  assert.equal(canonicalGraphDigest(compiled.graph), fixture.expectedGraphDigest);
+  assert.equal(compiled.graph.cells.length, fixture.expectedCellCount);
+  assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

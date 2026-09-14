@@ -1,0 +1,220 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "graph-compilation-parity",
+  "sources": {
+    "capability": {
+      "capabilityId": "graph-compilation-fixture",
+      "rootScenarioId": "root"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "root",
+        "input": {
+          "inputId": "root-input",
+          "contract": {
+            "contractId": "intent.v1"
+          }
+        },
+        "event": {
+          "eventId": "root-event",
+          "executionAuthorityId": "root.v1"
+        },
+        "outcome": {
+          "outcomeId": "root-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      },
+      {
+        "scenarioId": "child",
+        "input": {
+          "inputId": "child-input",
+          "contract": {
+            "contractId": "case.v1"
+          }
+        },
+        "event": {
+          "eventId": "child-event",
+          "executionAuthorityId": "child.v1"
+        },
+        "outcome": {
+          "outcomeId": "child-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": false
+        }
+      },
+      {
+        "scenarioId": "close",
+        "input": {
+          "inputId": "close-input",
+          "contract": {
+            "contractId": "result.v1"
+          }
+        },
+        "event": {
+          "eventId": "close-event",
+          "executionAuthorityId": "close.v1"
+        },
+        "outcome": {
+          "outcomeId": "close-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "transitionId": "child-to-close",
+        "from": {
+          "scenarioId": "child",
+          "outcomeId": "child-outcome",
+          "contractId": "result.v1"
+        },
+        "to": {
+          "scenarioId": "close",
+          "inputId": "close-input",
+          "contractId": "result.v1"
+        },
+        "topologyKind": "sequence"
+      }
+    ],
+    "executionAuthorities": [
+      {
+        "id": "root.v1",
+        "owningScenarioId": "root",
+        "operations": [
+          {
+            "operationId": "root.fold",
+            "cellId": "cell:mechanic:root.fold",
+            "kind": "for-each",
+            "collectionContractId": "cases.v1",
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "bodyCapabilityId": "sda-memory-scenario-loader.v1",
+            "maximumIterations": 16,
+            "inputContractId": "intent.v1",
+            "outcomeContractId": "result.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/root/operations/0"
+          },
+          {
+            "operationId": "root.transform",
+            "cellId": "cell:mechanic:root.transform",
+            "kind": "invoke-port",
+            "portId": "root-transform-port",
+            "providerSlotId": "slot:root.transform",
+            "inputContractId": "result.v1",
+            "outcomeContractId": "result.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/root/operations/1"
+          },
+          {
+            "operationId": "root.invoke",
+            "cellId": "cell:mechanic:root.invoke",
+            "kind": "invoke-scenario",
+            "scenarioId": "child",
+            "inputContractId": "result.v1",
+            "outcomeContractId": "result.v1",
+            "dependsOnOperationIds": [],
+            "sourcePointer": "executionAuthorities/root/operations/2"
+          }
+        ]
+      },
+      {
+        "id": "child.v1",
+        "owningScenarioId": "child",
+        "operations": [
+          {
+            "kind": "invoke-port",
+            "portId": "child-port"
+          }
+        ]
+      },
+      {
+        "id": "close.v1",
+        "owningScenarioId": "close",
+        "operations": [
+          {
+            "kind": "invoke-port",
+            "portId": "close-port"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "root-transform-port",
+          "platformCapabilityId": "sda-authority-transformation-port.v1",
+          "configuration": {
+            "expression": {
+              "op": "if",
+              "when": {
+                "op": "path",
+                "from": "input",
+                "path": "ok"
+              },
+              "then": {
+                "op": "map",
+                "from": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "cases"
+                },
+                "as": "item",
+                "body": {
+                  "op": "literal",
+                  "value": 1
+                }
+              },
+              "else": {
+                "op": "literal",
+                "value": 0
+              }
+            }
+          }
+        },
+        {
+          "portId": "child-port",
+          "platformCapabilityId": "sda-declarative-value-port.v1",
+          "configuration": {
+            "outcome": {
+              "carrierType": "result.v1"
+            }
+          }
+        },
+        {
+          "portId": "close-port",
+          "platformCapabilityId": "sda-declarative-value-port.v1",
+          "configuration": {
+            "outcome": {
+              "carrierType": "result.v1"
+            }
+          }
+        }
+      ],
+      "projectionBindings": []
+    },
+    "scenarioOutcomes": [
+      {
+        "scenarioId": "root",
+        "variants": [
+          "SUCCESS",
+          "FAILURE"
+        ]
+      }
+    ]
+  },
+  "expectedGraphDigest": "sha256:9d2604b78e6ef1f15d6aafa3ebdb184a3e66daa9c2868786d31924e30f4abdc5",
+  "expectedCellCount": 15,
+  "expectedEdgeCount": 16
+}

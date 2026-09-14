@@ -11,7 +11,15 @@ from .core import (
     SemanticTransformationEngine,
     PredicateContractValidator,
 )
+from .filesystem_artifact_store_provider import store_artifact
 from .load_memory_scenario import load_memory_scenario
+from .semantic_execution_graph_compilation_provider import compile_semantic_execution_graph
+from .semantic_execution_graph_compiler import (
+    SemanticExecutionGraphCompiler,
+    SemanticExecutionGraphValidator,
+    canonical_graph_digest,
+    normalize_graph,
+)
 
 __all__ = [
     "DeclarativeConsumerMechanics",
@@ -23,5 +31,11 @@ __all__ = [
     "JsonSchemaContractValidator",
     "SemanticTransformationEngine",
     "PredicateContractValidator",
+    "SemanticExecutionGraphCompiler",
+    "SemanticExecutionGraphValidator",
+    "canonical_graph_digest",
+    "normalize_graph",
+    "compile_semantic_execution_graph",
     "load_memory_scenario",
+    "store_artifact",
 ]

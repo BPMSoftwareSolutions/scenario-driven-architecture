@@ -52,7 +52,22 @@
     }
   ],
   "contractAdmissions": [],
-  "eventPorts": [],
+  "eventPorts": [
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "direct",
+      "providerModule": "adapters/semantic_execution_graph_compilation_provider.py",
+      "providerExport": "compile_semantic_execution_graph",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "direct",
+      "providerModule": "adapters/filesystem_artifact_store_provider.py",
+      "providerExport": "store_artifact",
+      "invocation": "configuration"
+    }
+  ],
   "stateProjections": [],
   "evidenceEvaluators": [],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
