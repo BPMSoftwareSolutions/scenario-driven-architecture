@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // GraphProviderOutcome is the only provider-to-scheduler routing envelope.
@@ -16,13 +18,17 @@ type GraphProviderOutcome struct {
 }
 
 type GraphExecutionContext struct {
-	GraphID          string
-	CellID           string
-	CellExecutionID  string
-	RootExecutionID  string
-	ProviderProfile  string
-	Configuration    map[string]any
-	PrimitiveProfile string
+	GraphID            string
+	CellID             string
+	CellExecutionID    string
+	RootExecutionID    string
+	ProviderProfile    string
+	Configuration      map[string]any
+	PrimitiveProfile   string
+	AuthorityID        string
+	RootInput          any
+	DecompositionInput any
+	FoldIndex          int
 }
 
 func (c GraphExecutionContext) InvokePhysicalEffect(profileID string, input any, effect func() (any, error)) (any, error) {
@@ -44,6 +50,7 @@ type SemanticExecutionGraphScheduler struct {
 	groups         map[string]map[string]any
 	recurrences    map[string]map[string]any
 	decompositions map[string]map[string]any
+	rootInput      any
 }
 
 func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[string]GraphProvider) (*SemanticExecutionGraphScheduler, error) {
@@ -107,6 +114,7 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 	if rootExecutionID == "" {
 		rootExecutionID = "execution:" + textValue(s.graph["graphId"])
 	}
+	s.rootInput = input
 	queue := []graphToken{{cellID: textValue(s.graph["rootCellId"]), input: input}}
 	occurrences := map[string]int{}
 	recurrenceCounts := map[string]int{}
@@ -164,7 +172,7 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 			admission := "admitted"
 			if textValue(edge["kind"]) == "join" {
 				to := objectValue(edge["to"])
-				key := fmt.Sprintf("%s:%s:%s", edge["groupId"], to["cellId"], token.parent)
+				key := fmt.Sprintf("%s:%s:%s", edge["groupId"], to["cellId"], rootExecutionID)
 				group := s.groups[textValue(edge["groupId"])]
 				firstAdmitted := textValue(group["policy"]) == "first-admitted"
 				if firstAdmitted && completedFirstJoins[key] {
@@ -234,6 +242,9 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 
 func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input any, executionID, rootExecutionID string) (GraphProviderOutcome, string, error) {
 	execution := objectValue(cell["execution"])
+	if textValue(execution["authorityId"]) == "operation:for-each" {
+		return s.executeFold(cell, input, executionID, rootExecutionID)
+	}
 	slot := textValue(execution["providerSlotId"])
 	if slot == "" && textValue(execution["kind"]) == "junction" {
 		return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: variantOf(input, cell), Disposition: "completed"}, "", nil
@@ -250,6 +261,7 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 	outcome, err := provider(input, GraphExecutionContext{
 		GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
 		RootExecutionID: rootExecutionID, ProviderProfile: profile, Configuration: objectValue(execution["configuration"]), PrimitiveProfile: textValue(execution["primitiveProfileId"]),
+		AuthorityID: textValue(execution["authorityId"]), RootInput: s.rootInput,
 	})
 	if outcome.OutcomeVariant == "" {
 		outcome.OutcomeVariant = variantOf(outcome.OutcomeValue, cell)
@@ -258,6 +270,83 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 		outcome.Disposition = "completed"
 	}
 	return outcome, profile, err
+}
+
+// executeFold is the kernel-native `operation:for-each`. The scheduler owns the
+// collection read, ordering, accumulation and declared bound; the one bound
+// provider is the per-element body.
+func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input any, executionID, rootExecutionID string) (GraphProviderOutcome, string, error) {
+	execution := objectValue(cell["execution"])
+	configuration := objectValue(execution["configuration"])
+	collection := graphValueAtPath(input, textValue(configuration["collectionValuePath"]))
+	items, ok := collection.([]any)
+	if !ok {
+		return GraphProviderOutcome{
+			OutcomeValue:   map[string]any{"code": "FOR_EACH_COLLECTION_REJECTED", "path": configuration["collectionValuePath"]},
+			OutcomeVariant: "FAILURE", Disposition: "failed",
+		}, "", nil
+	}
+	maximum := intValue(configuration["maximumIterations"])
+	if maximum < 1 || len(items) > maximum {
+		return GraphProviderOutcome{}, "", fmt.Errorf("FOR_EACH_BOUND_EXCEEDED: %q", textValue(cell["cellId"]))
+	}
+	slot := textValue(execution["providerSlotId"])
+	binding := s.bindings[slot]
+	if binding == nil {
+		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", slot)
+	}
+	profile := textValue(binding["providerProfileId"])
+	provider := s.providers[profile]
+	if provider == nil {
+		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", profile)
+	}
+	results := make([]any, 0, len(items))
+	for index, element := range items {
+		outcome, err := provider(element, GraphExecutionContext{
+			GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
+			RootExecutionID: rootExecutionID, ProviderProfile: profile, Configuration: configuration,
+			AuthorityID: textValue(execution["authorityId"]), RootInput: s.rootInput, FoldIndex: index,
+		})
+		if err != nil {
+			return GraphProviderOutcome{}, "", err
+		}
+		results = append(results, outcome.OutcomeValue)
+	}
+	return GraphProviderOutcome{OutcomeValue: results, OutcomeVariant: "SUCCESS", Disposition: "completed"}, profile, nil
+}
+
+func graphValueAtPath(value any, declaredPath string) any {
+	var segments []string
+	if strings.HasPrefix(declaredPath, "/") {
+		for _, segment := range strings.Split(declaredPath[1:], "/") {
+			segments = append(segments, strings.ReplaceAll(strings.ReplaceAll(segment, "~1", "/"), "~0", "~"))
+		}
+	} else {
+		segments = strings.Split(declaredPath, ".")
+	}
+	current := value
+	for _, segment := range segments {
+		if segment == "" {
+			continue
+		}
+		switch typed := current.(type) {
+		case []any:
+			index, err := strconv.Atoi(segment)
+			if err != nil || index < 0 || index >= len(typed) {
+				return nil
+			}
+			current = typed[index]
+		case map[string]any:
+			entry, exists := typed[segment]
+			if !exists {
+				return nil
+			}
+			current = entry
+		default:
+			return nil
+		}
+	}
+	return current
 }
 
 func (s *SemanticExecutionGraphScheduler) selectEdges(cellID, variant, disposition string, recurrenceCounts map[string]int) ([]map[string]any, error) {

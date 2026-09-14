@@ -33,7 +33,9 @@ public final class SemanticExecutionGraphScheduler {
         String rootExecutionId,
         String providerProfileId,
         Map<String, Object> configuration,
-        String primitiveProfileId
+        String primitiveProfileId,
+        Object rootInput,
+        Integer foldIndex
     ) {
         public Object invokePhysicalEffect(String requestedProfileId, Effect effect) throws Exception {
             if (providerProfileId == null || !requestedProfileId.equals(primitiveProfileId)) {
@@ -50,6 +52,7 @@ public final class SemanticExecutionGraphScheduler {
 
     private final Map<String, Object> graph;
     private final Map<String, Provider> providers;
+    private Object rootInput;
     private final Map<String, Map<String, Object>> cells = new HashMap<>();
     private final Map<String, List<Map<String, Object>>> outgoing = new HashMap<>();
     private final Map<String, Map<String, Object>> bindings = new HashMap<>();
@@ -85,6 +88,7 @@ public final class SemanticExecutionGraphScheduler {
     public Map<String, Object> execute(Object input, String suppliedRootExecutionId) throws Exception {
         String rootExecutionId = suppliedRootExecutionId == null || suppliedRootExecutionId.isBlank()
             ? "execution:" + graph.get("graphId") : suppliedRootExecutionId;
+        rootInput = input;
         ArrayDeque<Token> queue = new ArrayDeque<>();
         queue.add(new Token(text(graph.get("rootCellId")), input, null, null));
         Map<String, Integer> occurrences = new HashMap<>();
@@ -136,7 +140,7 @@ public final class SemanticExecutionGraphScheduler {
                 Object edgeInput = outcome.outcomeValue();
                 String admission = "admitted";
                 if ("join".equals(edge.get("kind"))) {
-                    String key = edge.get("groupId") + ":" + object(edge.get("to")).get("cellId") + ":" + token.parentExecutionId();
+                    String key = edge.get("groupId") + ":" + object(edge.get("to")).get("cellId") + ":" + rootExecutionId;
                     Map<String, Object> group = groups.get(text(edge.get("groupId")));
                     boolean firstAdmitted = "first-admitted".equals(group.get("policy"));
                     if (firstAdmitted && completedFirstJoins.contains(key)) {
@@ -184,6 +188,7 @@ public final class SemanticExecutionGraphScheduler {
 
     private Executed executeCell(Map<String, Object> cell, Object input, String executionId, String rootExecutionId) throws Exception {
         Map<String, Object> execution = object(cell.get("execution"));
+        if ("operation:for-each".equals(execution.get("authorityId"))) return executeFold(cell, input, executionId, rootExecutionId);
         String slot = nullableText(execution.get("providerSlotId"));
         if (slot == null && "junction".equals(execution.get("kind"))) return new Executed(new ProviderOutcome(input, variant(input, cell), "completed"), null);
         Map<String, Object> binding = bindings.get(slot);
@@ -193,12 +198,68 @@ public final class SemanticExecutionGraphScheduler {
         if (provider == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + profile + "'");
         ProviderOutcome raw = provider.execute(input, new ExecutionContext(
             text(graph.get("graphId")), text(cell.get("cellId")), executionId, rootExecutionId, profile,
-            execution.get("configuration") instanceof Map<?, ?> ? object(execution.get("configuration")) : Map.of(), nullableText(execution.get("primitiveProfileId"))
+            execution.get("configuration") instanceof Map<?, ?> ? object(execution.get("configuration")) : Map.of(),
+            nullableText(execution.get("primitiveProfileId")), rootInput, null
         ));
         return new Executed(new ProviderOutcome(
             raw.outcomeValue(), raw.outcomeVariant() == null ? variant(raw.outcomeValue(), cell) : raw.outcomeVariant(),
             raw.disposition() == null ? "completed" : raw.disposition()
         ), profile);
+    }
+
+    private Executed executeFold(Map<String, Object> cell, Object input, String executionId, String rootExecutionId) throws Exception {
+        Map<String, Object> execution = object(cell.get("execution"));
+        Map<String, Object> configuration = execution.get("configuration") instanceof Map<?, ?> encoded ? object(encoded) : Map.of();
+        Object collection = valueAtPath(input, text(configuration.get("collectionValuePath")));
+        if (!(collection instanceof List<?> items)) {
+            return new Executed(new ProviderOutcome(
+                Map.of("code", "FOR_EACH_COLLECTION_REJECTED", "path", text(configuration.get("collectionValuePath"))),
+                "FAILURE", "failed"), null);
+        }
+        int maximum = configuration.get("maximumIterations") instanceof Number bound ? bound.intValue() : 0;
+        if (maximum < 1 || items.size() > maximum) throw new IllegalStateException("FOR_EACH_BOUND_EXCEEDED: '" + cell.get("cellId") + "'.");
+        String slot = nullableText(execution.get("providerSlotId"));
+        Map<String, Object> binding = bindings.get(slot);
+        if (binding == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'");
+        String profile = text(binding.get("providerProfileId"));
+        Provider provider = providers.get(profile);
+        if (provider == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + profile + "'");
+        List<Object> results = new ArrayList<>();
+        for (int index = 0; index < items.size(); index++) {
+            ProviderOutcome outcome = provider.execute(items.get(index), new ExecutionContext(
+                text(graph.get("graphId")), text(cell.get("cellId")), executionId, rootExecutionId, profile,
+                configuration, nullableText(execution.get("primitiveProfileId")), rootInput, index));
+            results.add(outcome.outcomeValue());
+        }
+        return new Executed(new ProviderOutcome(results, "SUCCESS", "completed"), profile);
+    }
+
+    private static Object valueAtPath(Object value, String declaredPath) {
+        List<String> segments = new ArrayList<>();
+        if (declaredPath.startsWith("/")) {
+            for (String segment : declaredPath.substring(1).split("/", -1)) {
+                segments.add(segment.replace("~1", "/").replace("~0", "~"));
+            }
+        } else {
+            segments.addAll(List.of(declaredPath.split("\\.")));
+        }
+        Object current = value;
+        for (String segment : segments) {
+            if (segment.isEmpty()) continue;
+            if (current instanceof List<?> list) {
+                try {
+                    int index = Integer.parseInt(segment);
+                    if (index < 0 || index >= list.size()) return null;
+                    current = list.get(index);
+                } catch (NumberFormatException error) {
+                    return null;
+                }
+            } else if (current instanceof Map<?, ?> map) {
+                if (!map.containsKey(segment)) return null;
+                current = map.get(segment);
+            } else return null;
+        }
+        return current;
     }
 
     private List<Map<String, Object>> selectEdges(String cellId, String variant, String disposition, Map<String, Integer> recurrenceCounts) {
