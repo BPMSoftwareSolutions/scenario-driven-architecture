@@ -1,5 +1,7 @@
 #include "execution_graph_scheduler.hpp"
 
+#include "graph_normalizer.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -215,7 +217,7 @@ void sort_array_member_by(JsonValue& object, const std::string& array_key,
   object.as_object().set(array_key, JsonValue(std::move(items)));
 }
 
-JsonValue normalize_graph(const JsonValue& graph) {
+[[maybe_unused]] JsonValue normalize_graph(const JsonValue& graph) {
   JsonValue normalized = graph;
   if (!normalized.is_object()) return normalized;
 
@@ -322,7 +324,7 @@ JsonValue normalize_graph(const JsonValue& graph) {
   return normalized;
 }
 
-JsonValue normalize_overlay(const JsonValue& overlay) {
+[[maybe_unused]] JsonValue normalize_overlay(const JsonValue& overlay) {
   JsonValue normalized = overlay;
   if (!normalized.is_object()) return normalized;
   sort_array_member_by(normalized, "providerBindings", "slotId");
@@ -406,16 +408,6 @@ std::string sha256_digest(const JsonValue& value) {
   return "sha256:" + sda::platform::sha256_hex(canonical_json(value));
 }
 
-std::string canonical_graph_digest(const JsonValue& graph) {
-  return sha256_digest(normalize_graph(graph));
-}
-
-std::string realized_graph_digest(const JsonValue& graph, const JsonValue& overlay) {
-  JsonObject value;
-  value.set("canonicalGraphDigest", JsonValue(canonical_graph_digest(graph)));
-  value.set("overlay", normalize_overlay(overlay));
-  return sha256_digest(JsonValue(std::move(value)));
-}
 
 SemanticExecutionGraphScheduler::SemanticExecutionGraphScheduler(const JsonValue& plan,
                                                                  SchedulerOptions options)

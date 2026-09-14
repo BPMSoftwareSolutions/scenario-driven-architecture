@@ -20,15 +20,40 @@ add_library(scenario_kernel_cpp_platform STATIC
 target_include_directories(scenario_kernel_cpp_platform PUBLIC platform)
 target_link_libraries(scenario_kernel_cpp_platform PUBLIC scenario_kernel_cpp)
 
-# Portable semantic-transformation evaluator and its order-preserving JSON and
-# SHA-256 primitives. No Apple or CommonCrypto dependency.
-add_library(scenario_kernel_cpp_graph STATIC
+# Portable semantic-execution-graph runtime: declaration-order JSON, SHA-256,
+# transformation evaluator, graph compiler/validator/scheduler, provider
+# factories, contract admission and the Runtime A consumer host. No Apple or
+# CommonCrypto dependency. POSIX-only pieces are added below where available.
+set(SDA_CPP_GRAPH_PORTABLE_SOURCES
   graph/ordered_json.cpp
   graph/transformation_evaluator.cpp
+  graph/graph_normalizer.cpp
+  graph/transformation_graph_compiler.cpp
+  graph/execution_graph_validator.cpp
+  graph/execution_graph_compiler.cpp
   graph/execution_graph_scheduler.cpp
+  graph/contract_catalog_admission.cpp
+  graph/execution_graph_overlay_provider.cpp
+  graph/execution_graph_mechanic_provider.cpp
+  graph/execution_graph_declared_read_provider.cpp
+  graph/execution_graph_compilation_provider.cpp
+  graph/execution_graph_execution_provider.cpp
+  graph/execution_graph_effect_provider.cpp
+  graph/consumer_host.cpp
   platform/sha256.cpp
 )
+add_library(scenario_kernel_cpp_graph STATIC ${SDA_CPP_GRAPH_PORTABLE_SOURCES})
 target_include_directories(scenario_kernel_cpp_graph PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(NOT WIN32)
+  find_package(Threads REQUIRED)
+  target_sources(scenario_kernel_cpp_graph PRIVATE
+    graph/governed_effect_ports.cpp
+    graph/artifact_store_provider.cpp
+    graph/load_memory_scenario.cpp
+  )
+  target_link_libraries(scenario_kernel_cpp_graph PUBLIC Threads::Threads)
+endif()
 
 add_executable(scenario_kernel_cpp_mechanic_vector_host
   conformance/mechanic_vector_host.cpp
@@ -45,6 +70,38 @@ add_test(
   NAME scenario-kernel-cpp-execution-graph
   COMMAND scenario_kernel_cpp_execution_graph_test "${SDA_CPP_REPOSITORY_ROOT}"
 )
+
+add_executable(scenario_kernel_cpp_graph_compilation_test
+  conformance/graph_compilation_test.cpp
+)
+target_link_libraries(scenario_kernel_cpp_graph_compilation_test PRIVATE scenario_kernel_cpp_graph)
+target_include_directories(scenario_kernel_cpp_graph_compilation_test PRIVATE conformance)
+add_test(
+  NAME scenario-kernel-cpp-graph-compilation
+  COMMAND scenario_kernel_cpp_graph_compilation_test "${SDA_CPP_REPOSITORY_ROOT}"
+)
+
+if(NOT WIN32)
+  add_executable(scenario_kernel_cpp_governed_effect_ports_test conformance/governed_effect_ports_test.cpp)
+  target_link_libraries(scenario_kernel_cpp_governed_effect_ports_test PRIVATE scenario_kernel_cpp_graph)
+  add_test(NAME scenario-kernel-cpp-governed-effect-ports COMMAND scenario_kernel_cpp_governed_effect_ports_test)
+
+  add_executable(scenario_kernel_cpp_artifact_store_test conformance/artifact_store_test.cpp)
+  target_link_libraries(scenario_kernel_cpp_artifact_store_test PRIVATE scenario_kernel_cpp_graph)
+  add_test(NAME scenario-kernel-cpp-artifact-store COMMAND scenario_kernel_cpp_artifact_store_test)
+
+  add_executable(scenario_kernel_cpp_load_memory_scenario_test conformance/load_memory_scenario_test.cpp)
+  target_link_libraries(scenario_kernel_cpp_load_memory_scenario_test PRIVATE scenario_kernel_cpp_graph)
+  add_test(NAME scenario-kernel-cpp-load-memory-scenario COMMAND scenario_kernel_cpp_load_memory_scenario_test)
+
+  add_executable(scenario_kernel_cpp_graph_host_effect_test conformance/graph_host_effect_test.cpp)
+  target_link_libraries(scenario_kernel_cpp_graph_host_effect_test PRIVATE scenario_kernel_cpp_graph)
+  target_include_directories(scenario_kernel_cpp_graph_host_effect_test PRIVATE conformance)
+  add_test(
+    NAME scenario-kernel-cpp-graph-host-effect
+    COMMAND scenario_kernel_cpp_graph_host_effect_test "${SDA_CPP_REPOSITORY_ROOT}"
+  )
+endif()
 
 if(APPLE)
   find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
