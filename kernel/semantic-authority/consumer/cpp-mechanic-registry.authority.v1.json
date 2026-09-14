@@ -1,0 +1,127 @@
+{
+  "registryType": "cpp-mechanic-registry-authority.v1",
+  "authorityId": "cpp-mechanic-registry-authority.v1",
+  "authorityVersion": "1.0.0",
+  "language": "cpp",
+  "providerModuleRoot": "languages/cpp",
+  "graphProviderProfiles": [
+    {
+      "profileId": "cpp-deterministic-semantic-value-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877",
+      "providerModule": "graph/transformation_evaluator.cpp",
+      "providerExport": "evaluate_expression",
+      "effectClassification": "pure",
+      "testimonyRequired": true
+    },
+    {
+      "profileId": "cpp-profile-bound-physical-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+      "providerModule": "graph/execution_graph_scheduler.cpp",
+      "providerExport": "SemanticExecutionGraphScheduler",
+      "effectClassification": "effect",
+      "testimonyRequired": true
+    }
+  ],
+  "runtimeSupportImports": [
+    {
+      "name": "evaluate_expression",
+      "providerModule": "graph/transformation_evaluator.cpp"
+    }
+  ],
+  "admittedExternalDependencies": [],
+  "nativeExecutionOperations": [
+    {
+      "operationKind": "for-each",
+      "cellAuthorityId": "operation:for-each",
+      "implementation": "kernel-scheduler",
+      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+    }
+  ],
+  "schedulerProviders": [
+    {
+      "providerProfileId": "sda-semantic-value-graph-provider.v1",
+      "effectClassification": "pure",
+      "providerModule": "graph/execution_graph_mechanic_provider.cpp",
+      "providerExport": "create_mechanic_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-read-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "graph/execution_graph_declared_read_provider.cpp",
+      "providerExport": "create_declared_read_provider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-platform-effect-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "graph/execution_graph_effect_provider.cpp",
+      "providerExport": "create_platform_effect_provider",
+      "factory": true
+    }
+  ],
+  "contractAdmissions": [
+    {
+      "platformCapabilityId": "sda-fixture-contract-validator.v1",
+      "kind": "composed",
+      "composition": "identity-admit",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-schema-contract-admission.v1",
+      "kind": "direct",
+      "providerModule": "graph/contract_catalog_admission.cpp",
+      "providerExport": "ContractCatalogAdmission",
+      "invocation": "configuration"
+    }
+  ],
+  "eventPorts": [
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "direct",
+      "providerModule": "graph/execution_graph_compilation_provider.cpp",
+      "providerExport": "compile_semantic_execution_graph",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "direct",
+      "providerModule": "graph/execution_graph_execution_provider.cpp",
+      "providerExport": "execute_semantic_execution_graph",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "direct",
+      "providerModule": "graph/execution_graph_overlay_provider.cpp",
+      "providerExport": "build_semantic_execution_graph_overlay",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "direct",
+      "providerModule": "graph/artifact_store_provider.cpp",
+      "providerExport": "store_artifact",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+      "kind": "direct",
+      "providerModule": "graph/governed_effect_ports.cpp",
+      "providerExport": "bind_external_credential_reference",
+      "invocation": "effects"
+    },
+    {
+      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+      "kind": "direct",
+      "providerModule": "graph/governed_effect_ports.cpp",
+      "providerExport": "observe_governed_http_exchange",
+      "invocation": "effects"
+    }
+  ],
+  "stateProjections": [],
+  "evidenceEvaluators": [],
+  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
+}

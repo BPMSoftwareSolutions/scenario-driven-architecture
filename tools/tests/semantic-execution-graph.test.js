@@ -108,8 +108,8 @@ test("workstream A contracts are closed and admit the universal cell protocol", 
   }
   const languageConformance = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/language-graph-v1-conformance.json"), "utf8"));
   assert.equal(admission.validate(languageConformance, "language-execution-graph-conformance.schema.json").valid, true);
-  assert.deepEqual(languageConformance.targets.filter((item) => item.status === "ADMITTED").map((item) => item.targetId).sort(), ["csharp", "go", "java", "node", "python"]);
-  assert.deepEqual(languageConformance.targets.filter((item) => item.status === "HELD").map((item) => item.targetId), ["cpp"]);
+  assert.deepEqual(languageConformance.targets.filter((item) => item.status === "ADMITTED").map((item) => item.targetId).sort(), ["cpp", "csharp", "go", "java", "node", "python"]);
+  assert.deepEqual(languageConformance.targets.filter((item) => item.status === "HELD").map((item) => item.targetId), []);
 });
 
 test("workstream D resolves graph mechanics through admitted resolver boundaries", async () => {

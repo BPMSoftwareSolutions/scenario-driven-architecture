@@ -36,10 +36,9 @@
     },
     {
       "targetId": "cpp",
-      "status": "HELD",
-      "schedulerRef": "languages/cpp",
-      "testRef": "conformance/execution-graph/language-graph-v1-conformance.json",
-      "reason": "C++ is an implementing kernel language but is outside Workstream G; graph-v1 cross-apply is explicitly held rather than silently waived."
+      "status": "ADMITTED",
+      "schedulerRef": "languages/cpp/graph/execution_graph_scheduler.cpp",
+      "testRef": "languages/cpp/conformance/execution_graph_test.cpp"
     }
   ]
 }
