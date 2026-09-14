@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from scenario_kernel.adapters import execute_semantic_execution_graph
+
+
+def test_carrier_callable_entry_executes_a_declared_graph() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ).read_text())
+
+    def body(element: object, _context: object) -> dict[str, object]:
+        assert isinstance(element, dict)
+        return {"outcomeValue": {"caseId": element["caseId"], "actual": element["actual"], "expected": element["expected"]}}
+
+    def compare(results: object, _context: object) -> dict[str, object]:
+        assert isinstance(results, list)
+        return {
+            "outcomeValue": {
+                "passed": all(item["actual"] == item["expected"] for item in results),
+                "cases": [item["caseId"] for item in results],
+            }
+        }
+
+    result = execute_semantic_execution_graph(
+        {},
+        {"plan": fixture["plan"], "input": fixture["input"]},
+        {
+            "providers": {"provider:parity.fold:body": body, "provider:parity.compare": compare},
+            "rootExecutionId": fixture["rootExecutionId"],
+        },
+    )
+
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
+    assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"

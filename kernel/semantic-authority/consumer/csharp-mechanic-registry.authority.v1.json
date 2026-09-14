@@ -53,6 +53,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "direct",
+      "providerModule": "Graph/SemanticExecutionGraphExecutionProvider.cs",
+      "providerExport": "ExecuteSemanticExecutionGraph",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "direct",
       "providerModule": "Consumer/FilesystemArtifactStoreProvider.cs",

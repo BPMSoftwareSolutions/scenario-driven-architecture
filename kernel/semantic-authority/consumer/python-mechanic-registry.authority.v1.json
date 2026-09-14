@@ -61,6 +61,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "direct",
+      "providerModule": "adapters/semantic_execution_graph_execution_provider.py",
+      "providerExport": "execute_semantic_execution_graph",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "direct",
       "providerModule": "adapters/filesystem_artifact_store_provider.py",

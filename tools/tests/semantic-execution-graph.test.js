@@ -759,6 +759,27 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
 });
 
+test("carrier-callable entry executes a declared graph from database-shaped input", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const calls = [];
+  const providers = {
+    "provider:parity.fold:body": async (element) => {
+      calls.push(element.caseId);
+      return { outcomeValue: { caseId: element.caseId, actual: element.actual, expected: element.expected } };
+    },
+    "provider:parity.compare": async (results) => ({
+      outcomeValue: { passed: results.every((item) => JSON.stringify(item.actual) === JSON.stringify(item.expected)), cases: results.map((item) => item.caseId) }
+    })
+  };
+  const result = await executeSemanticExecutionGraph({}, { plan: fixture.plan, input: fixture.input }, { providers, rootExecutionId: fixture.rootExecutionId });
+  assert.equal(result.disposition, "completed");
+  assert.deepEqual(result.outcome, { passed: true, cases: ["alpha", "beta", "gamma"] });
+  assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
+  assert.deepEqual(calls, ["alpha", "beta", "gamma"]);
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });
