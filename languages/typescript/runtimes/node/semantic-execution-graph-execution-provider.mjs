@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { GraphTokenScheduler } from "@sda/semantic-execution-graph-resolver";
+import { GraphTokenScheduler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
 
 // Carrier-callable entry for DB-driven kernel invocation. The scheduler is a
 // class bound to a file-loaded plan; this adapts the declared graph plus the
@@ -9,9 +9,20 @@ import { GraphTokenScheduler } from "@sda/semantic-execution-graph-resolver";
 // `configuration.providers` are imported under `context.sdaRoot`.
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
+// Bind the canonical graph digest into the realization overlay when the
+// data side did not supply it. The scheduler requires the overlay to name the
+// exact canonical graph bytes, and only the digest computation can name them.
+function bindOverlayDigest(carrier) {
+  const graph = carrier.canonicalGraph;
+  const overlay = carrier.realizationOverlay;
+  if (!isObject(graph) || !isObject(overlay) || overlay.canonicalGraphDigest !== undefined) return carrier;
+  const digest = carrier.canonicalGraphDigest ?? canonicalGraphDigest(graph);
+  return { ...carrier, canonicalGraphDigest: digest, realizationOverlay: { ...overlay, canonicalGraphDigest: digest } };
+}
+
 function planFrom(input) {
-  if (isObject(input?.plan)) return input.plan;
-  if (isObject(input?.canonicalGraph) && isObject(input?.realizationOverlay)) return input;
+  if (isObject(input?.plan)) return bindOverlayDigest(input.plan);
+  if (isObject(input?.canonicalGraph) && isObject(input?.realizationOverlay)) return bindOverlayDigest(input);
   throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
 }
 

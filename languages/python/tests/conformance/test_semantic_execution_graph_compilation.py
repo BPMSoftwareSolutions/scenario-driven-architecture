@@ -41,3 +41,4 @@ def test_compilation_provider_accepts_a_declared_authority_document() -> None:
     )
 
     assert canonical_graph_digest(compiled["graph"]) == "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb"
+    assert compiled["canonicalGraphDigest"] == "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb"

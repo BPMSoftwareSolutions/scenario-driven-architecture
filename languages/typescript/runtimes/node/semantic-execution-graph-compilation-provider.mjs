@@ -1,4 +1,4 @@
-import { SemanticExecutionGraphCompiler } from "@sda/semantic-execution-graph-resolver";
+import { SemanticExecutionGraphCompiler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
 
 const compiler = new SemanticExecutionGraphCompiler();
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -34,5 +34,8 @@ export function compilationSources(input) {
 }
 
 export async function compileSemanticExecutionGraph(_configuration, input) {
-  return compiler.compile(compilationSources(input));
+  const compiled = compiler.compile(compilationSources(input));
+  // The realization overlay must carry the canonical graph digest, so the
+  // compile boundary returns the digest the data side binds into the overlay.
+  return { ...compiled, canonicalGraphDigest: canonicalGraphDigest(compiled.graph) };
 }

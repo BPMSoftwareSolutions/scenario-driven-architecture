@@ -20,11 +20,20 @@ from ..platform.execution_graph import BindingProjector, JsonValue, Provider, Se
 from .semantic_execution_graph_compiler import canonical_graph_digest
 
 
+def _bind_overlay_digest(carrier: Mapping[str, Any]) -> Mapping[str, Any]:
+    graph = carrier.get("canonicalGraph")
+    overlay = carrier.get("realizationOverlay")
+    if not isinstance(graph, Mapping) or not isinstance(overlay, Mapping) or overlay.get("canonicalGraphDigest") is not None:
+        return carrier
+    digest = carrier.get("canonicalGraphDigest") or canonical_graph_digest(graph)
+    return {**carrier, "canonicalGraphDigest": digest, "realizationOverlay": {**overlay, "canonicalGraphDigest": digest}}
+
+
 def _plan_from(input_value: object) -> Mapping[str, Any]:
     if isinstance(input_value, Mapping):
         plan = input_value.get("plan")
         if isinstance(plan, Mapping):
-            return cast(Mapping[str, Any], plan)
+            return _bind_overlay_digest(cast(Mapping[str, Any], plan))
         graph = input_value.get("canonicalGraph")
         overlay = input_value.get("realizationOverlay")
         if isinstance(graph, Mapping) and isinstance(overlay, Mapping):

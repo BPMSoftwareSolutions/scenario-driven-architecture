@@ -781,6 +781,25 @@ test("compilation provider accepts a declared authority document", async () => {
   const { canonicalGraphDigest } = await api();
   const compiled = await compileSemanticExecutionGraph({}, { capabilityId: query.capabilityId, authorityGraph: query.authorityGraph });
   assert.equal(canonicalGraphDigest(compiled.graph), "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
+  assert.equal(compiled.canonicalGraphDigest, "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
+});
+
+test("execute entry backfills a missing overlay digest before the scheduler", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const plan = structuredClone(fixture.plan);
+  delete plan.realizationOverlay.canonicalGraphDigest;
+  const configuration = {
+    rootExecutionId: fixture.rootExecutionId,
+    providers: [
+      { providerProfileId: "provider:parity.fold:body", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "foldBody" },
+      { providerProfileId: "provider:parity.compare", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "compare" }
+    ]
+  };
+  const result = await executeSemanticExecutionGraph(configuration, { plan, input: fixture.input }, { sdaRoot: REPO_ROOT });
+  assert.equal(result.disposition, "completed");
+  assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
 });
 
 test("carrier-callable entry executes a declared graph from database-shaped input", async () => {

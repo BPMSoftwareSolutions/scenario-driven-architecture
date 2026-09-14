@@ -53,6 +53,9 @@ public sealed class SemanticExecutionGraphCompilerTests
         Assert.Equal(
             "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb",
             SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject()));
+        Assert.Equal(
+            "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb",
+            compiled["canonicalGraphDigest"]!.GetValue<string>());
     }
 
     private static async Task<JsonObject> LoadFixtureAsync()

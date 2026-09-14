@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
-from .semantic_execution_graph_compiler import SemanticExecutionGraphCompiler
+from .semantic_execution_graph_compiler import SemanticExecutionGraphCompiler, canonical_graph_digest
 
 _COMPILER = SemanticExecutionGraphCompiler()
 
@@ -50,4 +50,7 @@ def compilation_sources(input_value: object) -> Mapping[str, Any]:
 
 
 def compile_semantic_execution_graph(_configuration: object, input_value: object) -> dict[str, Any]:
-    return _COMPILER.compile(compilation_sources(input_value))
+    compiled = _COMPILER.compile(compilation_sources(input_value))
+    # The realization overlay must carry the canonical graph digest, so the
+    # compile boundary returns the digest the data side binds into the overlay.
+    return {**compiled, "canonicalGraphDigest": canonical_graph_digest(compiled["graph"])}

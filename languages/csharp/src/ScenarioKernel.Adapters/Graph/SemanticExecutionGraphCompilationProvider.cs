@@ -42,6 +42,12 @@ public static class SemanticExecutionGraphCompilationProvider
         return sources;
     }
 
-    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input) =>
-        Compiler.Compile(CompilationSources(input));
+    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input)
+    {
+        var compiled = Compiler.Compile(CompilationSources(input));
+        // The realization overlay must carry the canonical graph digest, so the
+        // compile boundary returns the digest the data side binds into the overlay.
+        compiled["canonicalGraphDigest"] = SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject());
+        return compiled;
+    }
 }

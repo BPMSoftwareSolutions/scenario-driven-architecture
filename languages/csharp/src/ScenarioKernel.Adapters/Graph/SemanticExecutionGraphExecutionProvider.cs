@@ -116,9 +116,20 @@ public static class SemanticExecutionGraphExecutionProvider
         };
     }
 
+    private static JsonObject BindOverlayDigest(JsonObject carrier)
+    {
+        if (carrier["canonicalGraph"] is not JsonObject graph
+            || carrier["realizationOverlay"] is not JsonObject overlay
+            || overlay["canonicalGraphDigest"] is not null) return carrier;
+        var digest = carrier["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
+        carrier["canonicalGraphDigest"] = digest;
+        overlay["canonicalGraphDigest"] = digest;
+        return carrier;
+    }
+
     private static JsonObject PlanFrom(JsonNode? input)
     {
-        if (input is JsonObject source && source["plan"] is JsonObject plan) return plan;
+        if (input is JsonObject source && source["plan"] is JsonObject plan) return BindOverlayDigest((JsonObject)plan.DeepClone());
         if (input is JsonObject carrier
             && carrier["canonicalGraph"] is JsonObject graph
             && carrier["realizationOverlay"] is JsonObject overlay)
