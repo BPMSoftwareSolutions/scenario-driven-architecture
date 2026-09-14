@@ -45,16 +45,17 @@ def test_carrier_callable_entry_resolves_providers_declared_in_the_configuration
         repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
     ).read_text())
     configuration = {
+        "rootExecutionId": fixture["rootExecutionId"],
         "providers": [
             {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
             {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},
-        ]
+        ],
     }
 
     result = execute_semantic_execution_graph(
         configuration,
         {"plan": fixture["plan"], "input": fixture["input"]},
-        {"sdaRoot": str(repository_root), "rootExecutionId": fixture["rootExecutionId"]},
+        {"sdaRoot": str(repository_root)},
     )
 
     assert result["disposition"] == "completed"

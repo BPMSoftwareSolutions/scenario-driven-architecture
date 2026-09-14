@@ -785,6 +785,7 @@ test("carrier-callable entry resolves providers declared in the configuration", 
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
   const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
   const configuration = {
+    rootExecutionId: fixture.rootExecutionId,
     providers: [
       { providerProfileId: "provider:parity.fold:body", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "foldBody" },
       { providerProfileId: "provider:parity.compare", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "compare" }
@@ -793,7 +794,7 @@ test("carrier-callable entry resolves providers declared in the configuration", 
   const result = await executeSemanticExecutionGraph(
     configuration,
     { plan: fixture.plan, input: fixture.input },
-    { sdaRoot: REPO_ROOT, rootExecutionId: fixture.rootExecutionId }
+    { sdaRoot: REPO_ROOT }
   );
   assert.equal(result.disposition, "completed");
   assert.deepEqual(result.outcome, { passed: true, cases: ["alpha", "beta", "gamma"] });

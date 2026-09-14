@@ -25,7 +25,9 @@ public static class SemanticExecutionGraphExecutionProvider
             input,
             ResolveDeclaredProviders(configuration, context),
             projectBinding: null,
-            rootExecutionId: context?["rootExecutionId"]?.GetValue<string>(),
+            // The run identity may be declared by the database Port configuration,
+            // since the estate carrier supplies only `configuration`.
+            rootExecutionId: context?["rootExecutionId"]?.GetValue<string>() ?? configuration["rootExecutionId"]?.GetValue<string>(),
             cancellationToken: cancellationToken);
 
     public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraph(

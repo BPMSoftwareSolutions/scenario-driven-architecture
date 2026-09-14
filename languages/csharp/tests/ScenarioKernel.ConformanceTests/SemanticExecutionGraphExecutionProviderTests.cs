@@ -59,6 +59,7 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
         var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
         var configuration = new JsonObject
         {
+            ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone(),
             ["providers"] = new JsonArray
             {
                 new JsonObject { ["providerProfileId"] = "provider:parity.fold:body", ["type"] = typeof(ParityGraphProviders).FullName!, ["method"] = nameof(ParityGraphProviders.FoldBody) },
@@ -72,7 +73,7 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
         };
 
         var result = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
-            configuration, input, new JsonObject { ["rootExecutionId"] = fixture["rootExecutionId"]!.GetValue<string>() });
+            configuration, input, new JsonObject());
 
         Assert.Equal("completed", result["disposition"]!.GetValue<string>());
         Assert.True(JsonNode.DeepEquals(
