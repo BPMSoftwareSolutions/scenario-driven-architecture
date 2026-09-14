@@ -20,6 +20,20 @@ add_library(scenario_kernel_cpp_platform STATIC
 target_include_directories(scenario_kernel_cpp_platform PUBLIC platform)
 target_link_libraries(scenario_kernel_cpp_platform PUBLIC scenario_kernel_cpp)
 
+# Portable semantic-transformation evaluator and its order-preserving JSON and
+# SHA-256 primitives. No Apple or CommonCrypto dependency.
+add_library(scenario_kernel_cpp_graph STATIC
+  graph/ordered_json.cpp
+  graph/transformation_evaluator.cpp
+  platform/sha256.cpp
+)
+target_include_directories(scenario_kernel_cpp_graph PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(scenario_kernel_cpp_mechanic_vector_host
+  conformance/mechanic_vector_host.cpp
+)
+target_link_libraries(scenario_kernel_cpp_mechanic_vector_host PRIVATE scenario_kernel_cpp_graph)
+
 if(APPLE)
   find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
   find_library(FOUNDATION_FRAMEWORK Foundation REQUIRED)
