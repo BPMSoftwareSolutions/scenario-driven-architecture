@@ -46,6 +46,9 @@ func (p *AdmittedConsumerPlatform) Canonicalize(value any) (string, error) {
 }
 
 func (p *AdmittedConsumerPlatform) AdmitSchema(schema map[string]any, value any) (any, error) {
+	if object, ok := value.(*jsonObject); ok {
+		value = hostObjectMap(object)
+	}
 	if _, unsupported := schema["$ref"]; unsupported {
 		return nil, fmt.Errorf("%s: external schema references", missingCapability)
 	}

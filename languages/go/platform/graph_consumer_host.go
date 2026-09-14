@@ -30,6 +30,7 @@ type GraphConsumerHost struct {
 	declaredEventPorts       map[string]string
 	declaredStateProjections map[string]string
 	engine                   SemanticTransformationEngine
+	effectContext            *GovernedEffectContext
 }
 
 // NewGraphConsumerHost builds a host with the default mechanic registry.
@@ -59,6 +60,7 @@ func NewGraphConsumerHostWithRegistry(
 		platformEffectDispatcher: dispatcher,
 		declaredEventPorts:       hostDeclarations(registry, "eventPorts"),
 		declaredStateProjections: hostDeclarations(registry, "stateProjections"),
+		effectContext:            CreateGovernedEffectContext(nil),
 	}
 }
 
@@ -441,8 +443,34 @@ func (h *GraphConsumerHost) resolveEventPort(platformCapabilityID string) (Graph
 		if port := h.eventPorts[export]; port != nil {
 			return port, nil
 		}
+		if port := h.builtinEventPorts()[export]; port != nil {
+			return port, nil
+		}
 	}
 	return nil, fmt.Errorf("MISSING_SDA_PLATFORM_CAPABILITY: '%s'.", platformCapabilityID)
+}
+
+func (h *GraphConsumerHost) builtinEventPorts() map[string]GraphEventPort {
+	return map[string]GraphEventPort{
+		"bindExternalCredentialReference": func(binding map[string]any, input any, context map[string]any) (any, error) {
+			configuration := hostObjectMap(binding["configuration"])
+			if configuration == nil {
+				configuration = map[string]any{}
+			}
+			return BindExternalCredentialReference(configuration, input, effectGraphExecutionContext(context), h.effectContext)
+		},
+		"observeGovernedHttpExchange": func(binding map[string]any, input any, context map[string]any) (any, error) {
+			configuration := hostObjectMap(binding["configuration"])
+			if configuration == nil {
+				configuration = map[string]any{}
+			}
+			return ObserveGovernedHTTPExchange(configuration, input, effectGraphExecutionContext(context), h.effectContext)
+		},
+	}
+}
+
+func effectGraphExecutionContext(context map[string]any) GraphExecutionContext {
+	return GraphExecutionContext{RootExecutionID: textValue(context["rootExecutionId"])}
 }
 
 func (h *GraphConsumerHost) resolveStateProjection(platformCapabilityID string) (GraphStateProjection, error) {

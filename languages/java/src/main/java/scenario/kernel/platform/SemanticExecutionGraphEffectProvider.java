@@ -20,6 +20,9 @@ public final class SemanticExecutionGraphEffectProvider {
         Map<String, Object> resolvedHost = host == null ? Map.of() : host;
         Object effectsValue = resolvedHost.get("effects");
         Object dispatcherValue = resolvedHost.get("invokePlatformEffect");
+        GovernedEffectContext governedEffectContext =
+            resolvedHost.get("effectContext") instanceof GovernedEffectContext declared
+                ? declared : GovernedEffectContext.create();
         return (input, context) -> {
             Map<String, Object> cellConfiguration = context.configuration();
             Map<String, Object> binding = cellConfiguration != null && cellConfiguration.get("binding") instanceof Map<?, ?> rawBinding
@@ -37,6 +40,11 @@ public final class SemanticExecutionGraphEffectProvider {
             Object port = effectsValue instanceof Map<?, ?> effects && mechanicId != null ? effects.get(mechanicId) : null;
             if (port instanceof EffectPort effectPort) {
                 Object outcome = effectPort.invoke(configuration, input, resolvedHost.get("options"), resolvedHost.get("effectContext"));
+                return new SemanticExecutionGraphScheduler.ProviderOutcome(outcome, null, null);
+            }
+            GovernedEffectPorts.GovernedEffectPort governed = GovernedEffectPorts.port(mechanicId);
+            if (governed != null) {
+                Object outcome = governed.invoke(configuration, input, context, governedEffectContext);
                 return new SemanticExecutionGraphScheduler.ProviderOutcome(outcome, null, null);
             }
             if (dispatcherValue instanceof PlatformEffectDispatcher dispatcher) {

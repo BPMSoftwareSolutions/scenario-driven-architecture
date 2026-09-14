@@ -55,6 +55,7 @@ public final class SemanticExecutionGraphConsumerHost {
     private final PlatformEffectDispatcher platformEffectDispatcher;
     private final Map<String, String> declaredEventPorts;
     private final Map<String, String> declaredStateProjections;
+    private final GovernedEffectContext governedEffectContext;
 
     public SemanticExecutionGraphConsumerHost(
         Map<String, EventPort> eventPorts,
@@ -77,11 +78,23 @@ public final class SemanticExecutionGraphConsumerHost {
         PlatformEffectDispatcher platformEffectDispatcher,
         Map<String, Object> registry
     ) {
+        this(eventPorts, stateProjections, platformEffectDispatcher, registry, GovernedEffectContext.create());
+    }
+
+    public SemanticExecutionGraphConsumerHost(
+        Map<String, EventPort> eventPorts,
+        Map<String, StateProjection> stateProjections,
+        PlatformEffectDispatcher platformEffectDispatcher,
+        Map<String, Object> registry,
+        GovernedEffectContext governedEffectContext
+    ) {
         this.eventPorts = eventPorts == null ? Map.of() : eventPorts;
         this.stateProjections = stateProjections == null ? Map.of() : stateProjections;
         this.platformEffectDispatcher = platformEffectDispatcher;
         this.declaredEventPorts = declarations(registry, "eventPorts");
         this.declaredStateProjections = declarations(registry, "stateProjections");
+        this.governedEffectContext =
+            governedEffectContext == null ? GovernedEffectContext.create() : governedEffectContext;
     }
 
     public static Map<String, Object> loadDefaultRegistry() {
@@ -390,10 +403,32 @@ public final class SemanticExecutionGraphConsumerHost {
         }
         String export = declaredEventPorts.get(platformCapabilityId);
         EventPort port = export == null ? null : eventPorts.get(export);
-        if (port == null) {
-            throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'.");
+        if (port != null) return port;
+        GovernedEffectPorts.GovernedEffectPort governed = GovernedEffectPorts.port(platformCapabilityId);
+        if (governed != null) {
+            return (binding, input, context) -> governed.invoke(
+                binding != null && binding.get("configuration") instanceof Map<?, ?> rawConfiguration
+                    ? cast(rawConfiguration) : Map.of(),
+                input,
+                executionContext(context),
+                context != null && context.get("effectContext") instanceof GovernedEffectContext declared
+                    ? declared : governedEffectContext);
         }
-        return port;
+        throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'.");
+    }
+
+    private static SemanticExecutionGraphScheduler.ExecutionContext executionContext(Map<String, Object> context) {
+        Map<String, Object> resolved = context == null ? Map.of() : context;
+        return new SemanticExecutionGraphScheduler.ExecutionContext(
+            null,
+            resolved.get("cellId") instanceof String cellId ? cellId : null,
+            resolved.get("cellExecutionId") instanceof String cellExecutionId ? cellExecutionId : null,
+            resolved.get("rootExecutionId") instanceof String rootExecutionId ? rootExecutionId : null,
+            null,
+            null,
+            null,
+            resolved.get("rootInput"),
+            null);
     }
 
     private StateProjection resolveStateProjection(String platformCapabilityId) {

@@ -1,10 +1,13 @@
 package scenario.kernel.conformance;
 
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +43,8 @@ import scenario.kernel.kernel.DispositionResolver;
 import scenario.kernel.kernel.ScenarioKernel;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
 import scenario.kernel.platform.GraphNormalizer;
+import scenario.kernel.platform.GovernedEffectContext;
+import scenario.kernel.platform.GovernedEffectPorts;
 import scenario.kernel.platform.LoadMemoryScenario;
 import scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompilationProvider;
@@ -141,6 +146,10 @@ public final class ConformanceSuite {
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
                 run("load memory scenario graph loader", ConformanceSuite::loadMemoryScenarioGraphLoader);
                 run("projected consumer graph host", ConformanceSuite::projectedConsumerGraphHost);
+                run("governed credential reference binding", ConformanceSuite::governedCredentialBinding);
+                run("governed http exchange endpoint admission", ConformanceSuite::governedExchangeEndpointAdmission);
+                run("governed loopback http exchange", ConformanceSuite::governedLoopbackExchange);
+                run("declared governed effect port resolves through the host", ConformanceSuite::governedEffectHostDispatch);
                 summary = "JAVA CONSUMER CONFORMANCE";
             }
             case "kernel-mechanics" -> {
@@ -520,6 +529,214 @@ public final class ConformanceSuite {
         Map<String, Object> failure = object(undeclaredResult.get("outcome"));
         check(string(failure.get("message")).contains("MISSING_SDA_PLATFORM_CAPABILITY"),
             "an undeclared port reports MISSING_SDA_PLATFORM_CAPABILITY");
+    }
+
+    private static void governedCredentialBinding() {
+        GovernedEffectContext effectContext = GovernedEffectContext.builder()
+            .credentialReader(reference -> "secret")
+            .randomId(() -> "fixed")
+            .now(() -> Instant.EPOCH)
+            .build();
+        Map<String, Object> request = map(
+            "credentialReference", "RAPID_API_KEY",
+            "invocationIdentity", "equity-market-price-evidence.v1",
+            "requestingCapabilityId", "resolve-equity-market-price-evidence",
+            "endpointAuthorityDigest", "sha256:endpoint",
+            "effectScope", "ONE_BOUNDED_HTTPS_EXCHANGE_NO_REDIRECT_NO_RETRY",
+            "effectLineage", new ArrayList<>());
+        Map<String, Object> evidence = object(GovernedEffectPorts.bindExternalCredentialReference(
+            governedCredentialConfiguration(), request, governedExecutionContext("execution:g"), effectContext));
+        equal("BOUND", evidence.get("disposition"), "governed credential binding disposition");
+        equal("rapidapi-x-rapidapi-key.v1", evidence.get("credentialInjectionRuleId"), "governed credential rule id");
+        String bindingId = string(evidence.get("opaqueBindingId"));
+        check(bindingId.startsWith("opaque-credential-binding:"), "opaque binding id is minted");
+        check(effectContext.credentialBindings().containsKey(bindingId), "one-use binding is stored on the effect context");
+        equal("secret", effectContext.credentialBindings().get(bindingId).credential(), "binding retains the credential");
+        check(!JsonDocuments.canonicalize(evidence).contains("secret"), "evidence discloses no credential bytes");
+
+        Map<String, Object> mismatched = new LinkedHashMap<>(request);
+        mismatched.put("requestingCapabilityId", "some-other-capability");
+        Map<String, Object> rejected = object(GovernedEffectPorts.bindExternalCredentialReference(
+            governedCredentialConfiguration(), mismatched, governedExecutionContext("execution:g"), effectContext));
+        equal("IDENTITY_MISMATCH", rejected.get("disposition"), "unadmitted capability is an identity mismatch");
+
+        Map<String, Object> unknown = new LinkedHashMap<>(request);
+        unknown.put("credentialReference", "UNAUTHORIZED_KEY");
+        Map<String, Object> unauthorized = object(GovernedEffectPorts.bindExternalCredentialReference(
+            governedCredentialConfiguration(), unknown, governedExecutionContext("execution:g"), effectContext));
+        equal("UNAUTHORIZED_REFERENCE", unauthorized.get("disposition"), "unknown reference is unauthorized");
+    }
+
+    private static void governedExchangeEndpointAdmission() {
+        GovernedEffectContext effectContext = GovernedEffectContext.builder().now(() -> Instant.EPOCH).build();
+        Map<String, Object> payload = map(
+            "requestUrl", "https://example.invalid/api",
+            "method", "GET",
+            "endpointAuthorityDigest", "sha256:endpoint",
+            "requestBodyText", "",
+            "timeoutMilliseconds", 1000,
+            "maxResponseBytes", 1024,
+            "safeHeaders", map(),
+            "allowedResponseHeaders", List.of());
+        Map<String, Object> evidence = object(GovernedEffectPorts.observeGovernedHttpExchange(
+            map("endpointAuthorities", List.of()), payload, governedExecutionContext("execution:g"), effectContext));
+        equal("rejected-endpoint", evidence.get("disposition"), "unadmitted endpoint is rejected");
+        equal("endpoint-admission", evidence.get("reachedStage"), "unadmitted endpoint stops at admission");
+        equal(0, ((Number) evidence.get("exchangeCount")).intValue(), "unadmitted endpoint performs no exchange");
+    }
+
+    private static void governedLoopbackExchange() throws Exception {
+        List<Map<String, Object>> observations = new ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] requestBody = exchange.getRequestBody().readAllBytes();
+            observations.add(map(
+                "method", exchange.getRequestMethod(),
+                "credential", exchange.getRequestHeaders().getFirst("x-test-api-key"),
+                "body", new String(requestBody, StandardCharsets.UTF_8)));
+            byte[] responseBody;
+            if ("/large".equals(exchange.getRequestURI().getPath())) {
+                responseBody = ("{\"value\":\"" + "x".repeat(2048) + "\"}").getBytes(StandardCharsets.UTF_8);
+            } else {
+                responseBody = "{\"accepted\":true,\"status\":200}".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("set-cookie", "credential=secret");
+            }
+            exchange.getResponseHeaders().set("content-type", "application/json");
+            exchange.getResponseHeaders().set("x-request-id", "request-" + observations.size());
+            exchange.sendResponseHeaders(200, responseBody.length);
+            exchange.getResponseBody().write(responseBody);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            String digest = "sha256:" + "a".repeat(64);
+            int[] sequence = {0};
+            GovernedEffectContext effectContext = GovernedEffectContext.builder()
+                .credentialReader(reference -> "secret")
+                .randomId(() -> "proof-" + (++sequence[0]))
+                .now(() -> Instant.EPOCH)
+                .allowLoopbackHttpForConformance(true)
+                .build();
+            Map<String, Object> bindingConfiguration = governedHttpCredentialConfiguration(digest);
+            Map<String, Object> bindingRequest = map(
+                "contractId", "bind-external-credential-reference-input.v1",
+                "payload", map(
+                    "credentialReference", "TEST_GOVERNED_MODEL_KEY",
+                    "invocationIdentity", "invocation-proof-1",
+                    "requestingCapabilityId", "execute-governed-model-invocation",
+                    "endpointAuthorityDigest", digest,
+                    "effectScope", "governed-model-invocation"));
+            Map<String, Object> binding = object(GovernedEffectPorts.bindExternalCredentialReference(
+                bindingConfiguration, bindingRequest, governedExecutionContext("governed.execution"), effectContext));
+            equal("BOUND", binding.get("disposition"), "loopback credential binding disposition");
+
+            Map<String, Object> httpConfiguration = governedHttpConfiguration(baseUrl, digest);
+            Map<String, Object> evidence = object(GovernedEffectPorts.observeGovernedHttpExchange(
+                httpConfiguration, governedExchangeRequest(baseUrl + "/ok", digest, binding, map()),
+                governedExecutionContext("governed.execution"), effectContext));
+            equal("completed", evidence.get("disposition"), "loopback exchange disposition");
+            equal("completed", evidence.get("transportDisposition"), "loopback transport disposition");
+            equal(200, ((Number) evidence.get("httpStatus")).intValue(), "loopback http status");
+            equal(1, ((Number) evidence.get("exchangeCount")).intValue(), "loopback exchange count");
+            equal(1, observations.size(), "loopback server observed one exchange");
+            equal("Bearer secret", observations.get(0).get("credential"), "credential header is injected");
+            equal("{\"prompt\":\"proof\"}", observations.get(0).get("body"), "request body is transmitted");
+            check(evidence.get("allowedResponseHeaders") instanceof Map<?, ?> retained
+                && retained.containsKey("content-type") && retained.containsKey("x-request-id"),
+                "allowed response headers are retained");
+            check(!((Map<?, ?>) evidence.get("allowedResponseHeaders")).containsKey("set-cookie"),
+                "disallowed response header is withheld");
+            check(!JsonDocuments.canonicalize(evidence).contains("secret"), "exchange evidence discloses no credential bytes");
+
+            Map<String, Object> oversizedBinding = object(GovernedEffectPorts.bindExternalCredentialReference(
+                bindingConfiguration, bindingRequest, governedExecutionContext("governed.execution"), effectContext));
+            Map<String, Object> oversized = object(GovernedEffectPorts.observeGovernedHttpExchange(
+                httpConfiguration,
+                governedExchangeRequest(baseUrl + "/large", digest, oversizedBinding, map("maxResponseBytes", 32)),
+                governedExecutionContext("governed.execution"), effectContext));
+            equal("oversized-response-rejected", oversized.get("disposition"), "oversized response disposition");
+            equal("oversized", oversized.get("transportDisposition"), "oversized transport disposition");
+            check(oversized.get("responseBodyBytes") == null, "oversized response body is withheld");
+            equal(32, ((Number) oversized.get("boundedBytes")).intValue(), "oversized response is bounded");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void governedEffectHostDispatch() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")));
+        Map<String, Object> plan = object(fixture.get("plan"));
+        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(Map.of(), Map.of());
+        Map<String, Object> result = host.executeGraphPlan(
+            Map.of("plan", plan), fixture.get("input"),
+            Map.of("rootExecutionId", string(fixture.get("rootExecutionId"))));
+        equal("terminated", result.get("disposition"), "a declared governed effect port resolves through the host");
+        Map<String, Object> outcome = object(result.get("outcome"));
+        equal("governed-http-exchange-evidence.v1", outcome.get("contractId"),
+            "the built-in governed exchange evidence is returned without host injection");
+    }
+
+    private static Map<String, Object> governedCredentialConfiguration() {
+        return map("credentialAuthorities", List.of(map(
+            "referenceName", "RAPID_API_KEY",
+            "source", "environment",
+            "requestingCapabilityIds", List.of("resolve-equity-market-price-evidence"),
+            "endpointAuthorityDigests", List.of("sha256:endpoint"),
+            "effectScopes", List.of("ONE_BOUNDED_HTTPS_EXCHANGE_NO_REDIRECT_NO_RETRY"),
+            "injectionRule", map("id", "rapidapi-x-rapidapi-key.v1", "headerName", "X-RapidAPI-Key"))));
+    }
+
+    private static Map<String, Object> governedHttpCredentialConfiguration(String digest) {
+        return map("credentialAuthorities", List.of(map(
+            "referenceName", "TEST_GOVERNED_MODEL_KEY",
+            "source", "environment",
+            "requestingCapabilityIds", List.of("execute-governed-model-invocation"),
+            "endpointAuthorityDigests", List.of(digest),
+            "effectScopes", List.of("governed-model-invocation"),
+            "lifetimeMilliseconds", 60000,
+            "injectionRule", map("id", "test-header-key.v1", "headerName", "x-test-api-key"))));
+    }
+
+    private static Map<String, Object> governedHttpConfiguration(String baseUrl, String digest) {
+        return map(
+            "endpointAuthorities", List.of(map(
+                "endpointAuthorityDigest", digest,
+                "urlPrefixes", List.of(baseUrl + "/"),
+                "methods", List.of("POST"),
+                "allowedRequestHeaders", List.of("content-type"),
+                "allowedResponseHeaders", List.of("content-type", "x-request-id"))),
+            "credentialInjectionRules", List.of(map(
+                "id", "test-header-key.v1", "headerName", "x-test-api-key", "valuePrefix", "Bearer ")));
+    }
+
+    private static Map<String, Object> governedExchangeRequest(
+        String requestUrl, String digest, Map<String, Object> binding, Map<String, Object> overrides
+    ) {
+        Map<String, Object> payload = map(
+            "exchangeKind", "success",
+            "invocationIdentity", "invocation-proof-1",
+            "endpointAuthorityDigest", digest,
+            "requestUrl", requestUrl,
+            "method", "POST",
+            "safeHeaders", map("content-type", "application/json"),
+            "requestBodyText", "{\"prompt\":\"proof\"}",
+            "opaqueCredentialBinding", map(
+                "bindingId", binding.get("opaqueBindingId"),
+                "credentialInjectionRuleId", binding.get("credentialInjectionRuleId")),
+            "credentialInjectionRuleId", binding.get("credentialInjectionRuleId"),
+            "timeoutMilliseconds", 1000,
+            "maxResponseBytes", 4096,
+            "allowedResponseHeaders", List.of("content-type", "x-request-id"),
+            "lineageId", "local-server-proof");
+        payload.putAll(overrides);
+        return map("contractId", "observe-governed-http-exchange-input.v1", "payload", payload);
+    }
+
+    private static SemanticExecutionGraphScheduler.ExecutionContext governedExecutionContext(String rootExecutionId) {
+        return new SemanticExecutionGraphScheduler.ExecutionContext(
+            "graph", "cell", "cell:execution", rootExecutionId, null, null, null, null, null);
     }
 
     private static void expectMemoryFailure(String code, Map<String, Object> plan) {

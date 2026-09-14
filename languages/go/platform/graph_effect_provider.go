@@ -5,6 +5,7 @@ import "fmt"
 func CreatePlatformEffectProvider(host map[string]any) GraphProvider {
 	effects := objectValue(host["effects"])
 	dispatcher := host["invokePlatformEffect"]
+	effectContext := governedEffectContextFromHost(host)
 	return func(input any, context GraphExecutionContext) (GraphProviderOutcome, error) {
 		binding := objectValue(context.Configuration["binding"])
 		configuration := context.Configuration
@@ -30,6 +31,13 @@ func CreatePlatformEffectProvider(host map[string]any) GraphProvider {
 					return GraphProviderOutcome{OutcomeValue: outcome}, nil
 				}
 			}
+		}
+		if port, present := governedEffectPorts[mechanicID]; present {
+			outcome, err := port(configuration, input, context, effectContext)
+			if err != nil {
+				return GraphProviderOutcome{}, err
+			}
+			return GraphProviderOutcome{OutcomeValue: outcome}, nil
 		}
 		if dispatcher != nil {
 			operationKind := textValue(configuration["operationKind"])
