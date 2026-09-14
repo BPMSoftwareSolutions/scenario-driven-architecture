@@ -204,6 +204,30 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
+    public async Task Platform_effect_provider_dispatches_the_declared_effect_port()
+    {
+        var provider = SemanticExecutionGraphEffectProvider.CreatePlatformEffectProvider(
+            (mechanicId, configuration, input, host) => new JsonObject
+            {
+                ["observed"] = input!.DeepClone(),
+                ["mechanicId"] = mechanicId
+            });
+        var configuration = new JsonObject
+        {
+            ["kind"] = "invoke-port",
+            ["portId"] = "p",
+            ["binding"] = new JsonObject { ["platformCapabilityId"] = "sda-governed-http-exchange-port.v1", ["configuration"] = new JsonObject() }
+        };
+
+        var outcome = await provider(new JsonObject { ["request"] = 1 }, new GraphExecutionContext("g", "cell:effect", "e", "re", null, configuration, null, null), CancellationToken.None);
+
+        Assert.Equal("sda-governed-http-exchange-port.v1", outcome.OutcomeValue!["mechanicId"]!.GetValue<string>());
+        Assert.Equal(1, outcome.OutcomeValue["observed"]!["request"]!.GetValue<int>());
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await SemanticExecutionGraphEffectProvider.CreatePlatformEffectProvider()(
+            new JsonObject(), new GraphExecutionContext("g", "cell:unknown", "e", "re", null, configuration, null, null), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Declared_read_provider_executes_a_statement_declared_in_the_cell_binding()
     {
         var provider = SemanticExecutionGraphDeclaredReadProvider.CreateDeclaredReadProvider(

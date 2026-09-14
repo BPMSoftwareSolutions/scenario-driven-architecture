@@ -65,6 +65,13 @@
       "providerModule": "adapters/semantic_execution_graph_declared_read_provider.py",
       "providerExport": "create_declared_read_provider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-platform-effect-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "adapters/semantic_execution_graph_effect_provider.py",
+      "providerExport": "create_platform_effect_provider",
+      "factory": true
     }
   ],
   "contractAdmissions": [],

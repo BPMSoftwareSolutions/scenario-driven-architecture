@@ -8,6 +8,7 @@ from scenario_kernel.adapters import (
     build_semantic_execution_graph_overlay,
     create_declared_read_provider,
     create_mechanic_provider,
+    create_platform_effect_provider,
     execute_semantic_execution_graph,
 )
 from scenario_kernel.platform.execution_graph import GraphExecutionContext
@@ -100,6 +101,26 @@ def test_execute_entry_backfills_a_missing_overlay_digest() -> None:
 
     assert result["disposition"] == "completed"
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_platform_effect_provider_dispatches_the_declared_effect_port() -> None:
+    provider = create_platform_effect_provider({
+        "effects": {"sda-governed-http-exchange-port.v1": lambda configuration, input_value, options, effect_context: {"observed": input_value}}
+    })
+    outcome = provider(
+        {"request": 1},
+        GraphExecutionContext(
+            "g", "cell:effect", "e", "re", None,
+            {"kind": "invoke-port", "portId": "p", "binding": {"platformCapabilityId": "sda-governed-http-exchange-port.v1", "configuration": {}}},
+        ),
+    )
+    assert outcome["outcomeValue"] == {"observed": {"request": 1}}  # type: ignore[index]
+
+    try:
+        provider({}, GraphExecutionContext("g", "cell:unknown", "e", "re", None, {"kind": "invoke-port", "portId": "p", "binding": {"platformCapabilityId": "sda-unknown.v1"}}))
+        raise AssertionError("expected MISSING_SDA_PLATFORM_CAPABILITY")
+    except RuntimeError as error:
+        assert "MISSING_SDA_PLATFORM_CAPABILITY" in str(error)
 
 
 def test_declared_read_provider_executes_a_statement_declared_in_the_cell_binding() -> None:

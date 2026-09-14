@@ -986,6 +986,22 @@ test("carrier-callable entry resolves a declared-read factory with the host cont
   assert.deepEqual(result.outcome, { answer: 42 });
 });
 
+test("platform effect provider dispatches the declared effect port", async () => {
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-effect-provider.mjs");
+  const { createPlatformEffectProvider } = await import(pathToFileURL(providerPath).href);
+  const provider = createPlatformEffectProvider({
+    effects: { "sda-governed-http-exchange-port.v1": async (_configuration, input) => ({ observed: input }) }
+  });
+  const outcome = await provider({ request: 1 }, {
+    configuration: { kind: "invoke-port", portId: "p", binding: { platformCapabilityId: "sda-governed-http-exchange-port.v1", configuration: {} } }
+  });
+  assert.deepEqual(outcome.outcomeValue, { observed: { request: 1 } });
+  await assert.rejects(
+    () => provider({}, { configuration: { kind: "invoke-port", portId: "p", binding: { platformCapabilityId: "sda-unknown-effect.v1" } } }),
+    /MISSING_SDA_PLATFORM_CAPABILITY/
+  );
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

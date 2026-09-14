@@ -57,6 +57,13 @@
       "providerModule": "Graph/SemanticExecutionGraphDeclaredReadProvider.cs",
       "providerExport": "CreateDeclaredReadProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-platform-effect-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "Graph/SemanticExecutionGraphEffectProvider.cs",
+      "providerExport": "CreatePlatformEffectProvider",
+      "factory": true
     }
   ],
   "contractAdmissions": [],
