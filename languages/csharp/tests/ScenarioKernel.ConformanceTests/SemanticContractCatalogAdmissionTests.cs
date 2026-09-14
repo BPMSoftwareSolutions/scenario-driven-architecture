@@ -37,6 +37,60 @@ public sealed class SemanticContractCatalogAdmissionTests
     }
 
     [Fact]
+    public async Task Cross_document_ref_resolves_against_the_contract_catalog()
+    {
+        var catalog = new JsonObject
+        {
+            ["contracts"] = new JsonObject
+            {
+                ["common"] = new JsonObject
+                {
+                    ["schemaRef"] = "sidefx-semantic-common.schema.json",
+                    ["schemaId"] = "https://schemas.example/sidefx-semantic-common.schema.json",
+                    ["schema"] = new JsonObject
+                    {
+                        ["$id"] = "https://schemas.example/sidefx-semantic-common.schema.json",
+                        ["$defs"] = new JsonObject
+                        {
+                            ["digest"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["pattern"] = "^sha256:[a-f0-9]{64}$"
+                            }
+                        }
+                    }
+                },
+                ["request.v1"] = new JsonObject
+                {
+                    ["schemaRef"] = "sidefx-semantic-provider-resolution.schema.json",
+                    ["schemaId"] = "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
+                    ["schema"] = new JsonObject
+                    {
+                        ["$id"] = "https://schemas.example/sidefx-semantic-provider-resolution.schema.json",
+                        ["type"] = "object",
+                        ["additionalProperties"] = false,
+                        ["required"] = new JsonArray("resolutionDigest"),
+                        ["properties"] = new JsonObject
+                        {
+                            ["resolutionDigest"] = new JsonObject
+                            {
+                                ["$ref"] = "sidefx-semantic-common.schema.json#/$defs/digest"
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        using var admission = new SemanticContractCatalogAdmission(catalog);
+
+        Assert.True(await admission.AdmitsAsync(
+            "request.v1", new JsonObject { ["resolutionDigest"] = "sha256:" + new string('a', 64) }));
+        Assert.False(await admission.AdmitsAsync(
+            "request.v1", new JsonObject { ["resolutionDigest"] = "not-a-digest" }));
+        Assert.False(await admission.AdmitsAsync("request.v1", new JsonObject()));
+    }
+
+    [Fact]
     public async Task Ref_defs_unique_contains_not_and_annotations_are_admitted()
     {
         var catalog = new JsonObject

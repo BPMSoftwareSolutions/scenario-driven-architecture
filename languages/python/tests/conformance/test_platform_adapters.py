@@ -146,6 +146,55 @@ def test_python_plan_contract_admission_handles_a_ref_bearing_catalog() -> None:
     assert admits(contract_id, {key: value for key, value in valid.items() if key != "expectedDigest"}) is False
 
 
+def test_python_plan_contract_admission_resolves_cross_document_refs() -> None:
+    from scenario_kernel.platform.consumer import _plan_contract_admission
+
+    plan = {
+        "contractCatalog": {
+            "contracts": {
+                "common": {
+                    "schemaRef": "sidefx-semantic-common.schema.json",
+                    "schemaId": "https://schemas.example/sidefx-semantic-common.schema.json",
+                    "schema": {
+                        "$id": "https://schemas.example/sidefx-semantic-common.schema.json",
+                        "$defs": {
+                            "nonEmptyString": {"type": "string", "minLength": 1},
+                            "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+                            "finding": {
+                                "type": "object",
+                                "required": ["code"],
+                                "properties": {"code": {"$ref": "#/$defs/nonEmptyString"}},
+                            },
+                        },
+                    },
+                },
+                "request.v1": {
+                    "schemaRef": "request.v1.schema.json",
+                    "schemaId": "https://schemas.example/request.v1.schema.json",
+                    "schema": {
+                        "$id": "https://schemas.example/request.v1.schema.json",
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["resolutionDigest"],
+                        "properties": {
+                            "resolutionDigest": {"$ref": "sidefx-semantic-common.schema.json#/$defs/digest"},
+                            "finding": {"$ref": "sidefx-semantic-common.schema.json#/$defs/finding"},
+                        },
+                    },
+                },
+            }
+        }
+    }
+    admits = _plan_contract_admission(plan)
+    digest = "sha256:" + "a" * 64
+
+    assert admits("request.v1", {"resolutionDigest": digest}) is True
+    assert admits("request.v1", {"resolutionDigest": "not-a-digest"}) is False
+    assert admits("request.v1", {}) is False
+    assert admits("request.v1", {"resolutionDigest": digest, "finding": {"code": "X"}}) is True
+    assert admits("request.v1", {"resolutionDigest": digest, "finding": {"code": ""}}) is False
+
+
 def test_python_authority_transformation_is_input_dependent_and_fail_closed() -> None:
     engine = SemanticTransformationEngine()
     expression: dict[str, object] = {

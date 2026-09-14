@@ -67,7 +67,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         }
     }
 
-    private static void Validate(
+    private void Validate(
         JsonElement schema,
         JsonElement root,
         JsonElement instance,
@@ -94,7 +94,8 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             var reference = referenceValue.GetString()!;
             if (references.Add(reference))
             {
-                Validate(ResolveReference(reference, root), root, instance, instancePath, references, cancellationToken);
+                var (target, targetRoot) = ResolveReference(reference, root);
+                Validate(target, targetRoot, instance, instancePath, references, cancellationToken);
                 references.Remove(reference);
             }
         }
@@ -180,14 +181,29 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         ValidateObject(schema, root, instance, instancePath, references, cancellationToken);
     }
 
-    private static JsonElement ResolveReference(string reference, JsonElement root)
+    private (JsonElement Schema, JsonElement Root) ResolveReference(string reference, JsonElement root)
     {
-        if (!reference.StartsWith('#'))
+        var separator = reference.IndexOf('#');
+        var documentReference = separator >= 0 ? reference[..separator] : reference;
+        var fragment = separator >= 0 ? reference[(separator + 1)..] : string.Empty;
+        JsonElement document;
+        if (documentReference.Length == 0)
+            document = root;
+        else if (_schemas.TryResolveDocument(documentReference, out var resolved))
+            document = resolved;
+        else
             throw new NotSupportedException(
                 $"Schema keyword '$ref' target '{reference}' is not admitted by this C# adapter. " +
                 "Add generic platform support before using it in a consumer contract.");
-        var current = root;
-        var pointer = reference.Length > 1 ? reference[1..] : string.Empty;
+        return fragment.Length == 0
+            ? (document, document)
+            : (ApplyPointer(document, fragment, reference), document);
+    }
+
+    private static JsonElement ApplyPointer(JsonElement document, string fragment, string reference)
+    {
+        var current = document;
+        var pointer = fragment.StartsWith('/') ? fragment : $"/{fragment}";
         foreach (var rawSegment in pointer.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             var segment = rawSegment.Replace("~1", "/").Replace("~0", "~");
@@ -249,7 +265,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
             Reject(path, $"number is greater than {maximum.GetDecimal()}");
     }
 
-    private static void ValidateArray(
+    private void ValidateArray(
         JsonElement schema,
         JsonElement root,
         JsonElement instance,
@@ -299,7 +315,7 @@ public sealed class JsonSchemaContractValidator : IContractValidator
         }
     }
 
-    private static void ValidateObject(
+    private void ValidateObject(
         JsonElement schema,
         JsonElement root,
         JsonElement instance,

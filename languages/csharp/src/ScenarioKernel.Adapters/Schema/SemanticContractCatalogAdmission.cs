@@ -48,6 +48,7 @@ public sealed class SemanticContractCatalogAdmission : IDisposable
         var contracts = contractCatalog["contracts"] as JsonObject
             ?? throw new InvalidOperationException("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
         var resolved = new List<KeyValuePair<string, JsonDocument>>();
+        var aliases = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var contract in contracts)
         {
             var entry = contract.Value as JsonObject
@@ -57,6 +58,7 @@ public sealed class SemanticContractCatalogAdmission : IDisposable
             VerifyDigest(entry, schema, contract.Key);
             resolved.Add(new KeyValuePair<string, JsonDocument>(contract.Key, JsonDocument.Parse(schema.ToJsonString())));
             _contractIds.Add(contract.Key);
+            RegisterDocumentAliases(aliases, contract.Key, entry, schema);
         }
         if (!_contractIds.Contains(SemanticValueContractId))
         {
@@ -65,7 +67,7 @@ public sealed class SemanticContractCatalogAdmission : IDisposable
                 JsonDocument.Parse(SemanticValueSchema.ToJsonString())));
             _contractIds.Add(SemanticValueContractId);
         }
-        _registry = new KernelSchemaRegistry(resolved);
+        _registry = new KernelSchemaRegistry(resolved, aliases);
         foreach (var document in resolved) document.Value.Dispose();
         _validator = new JsonSchemaContractValidator(_registry);
     }
@@ -86,6 +88,29 @@ public sealed class SemanticContractCatalogAdmission : IDisposable
     }
 
     public void Dispose() => _registry.Dispose();
+
+    private static void RegisterDocumentAliases(
+        Dictionary<string, string> aliases,
+        string key,
+        JsonObject entry,
+        JsonNode schema)
+    {
+        foreach (var documentAlias in new[]
+        {
+            StringValue(entry["schemaRef"]),
+            StringValue(entry["schemaId"]),
+            StringValue((schema as JsonObject)?["$id"])
+        })
+        {
+            if (string.IsNullOrEmpty(documentAlias)) continue;
+            aliases.TryAdd(documentAlias, key);
+            var fileName = Path.GetFileName(documentAlias);
+            if (!string.IsNullOrEmpty(fileName)) aliases.TryAdd(fileName, key);
+        }
+    }
+
+    private static string? StringValue(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static void VerifyDigest(JsonObject entry, JsonNode schema, string contractId)
     {

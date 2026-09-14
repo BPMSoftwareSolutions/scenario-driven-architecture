@@ -175,6 +175,15 @@ contract-admission parity defect that surfaced while implementing them:
   now implement these constructs, so Node, Python, and C# admit the same
   checked-in ref-bearing catalog identically. A circular import in
   `consumer.py` introduced with the same change was also fixed.
+- **Cross-document `$ref` (fixed).** A contract schema may reference a sibling
+  document (`common.schema.json#/$defs/digest`), as the sidefx provider
+  resolution contract does. Both graph admissions now resolve the document by
+  `schemaRef`/`schemaId`/`$id`/basename and apply the JSON Pointer, including
+  nested local refs inside the referenced document. C# uses
+  `KernelSchemaRegistry.TryResolveDocument` and `SemanticContractCatalogAdmission`
+  alias registration; Python builds the same document index in
+  `_plan_contract_admission`. This matches how Node registers every catalog
+  contract with ajv by `$id ?? schemaRef`.
 
 Residuals, none required by the checked-in corpus:
 
@@ -182,9 +191,10 @@ Residuals, none required by the checked-in corpus:
   only the projected-consumer host path is wired.
 - G7: Python/C# mechanic registries still omit the effect ports.
 - G8: estate regeneration data.
-- Non-local `$ref` (a `$ref` to another contract rather than `#/...`) fails
-  closed in the graph path; no checked-in v3 plan uses one. Node resolves such
-  refs through `$id`/`schemaRef` registration.
+- The linear (v1/v2) schema resolvers in both languages
+  (`_resolve_schema_references`, `AdmittedConsumerPlatform.ResolveSchemaReferences`)
+  still inline only whole cross-contract file refs, not a `document#/pointer`
+  fragment. No checked-in v1/v2 plan uses one.
 - The hand-rolled validators cover the contract vocabulary in use, not the full
   JSON Schema 2020-12 keyword set. There is no shared cross-language admission
   conformance corpus yet; adding one is the durable way to catch future

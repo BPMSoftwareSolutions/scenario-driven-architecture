@@ -128,11 +128,19 @@ def _plan_contract_admission(plan: Mapping[str, object]) -> Callable[[str, objec
     contracts = catalog.get("contracts") if isinstance(catalog, dict) else None
     if not isinstance(contracts, dict):
         raise RuntimeError("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.")
-    schemas = {
-        str(contract_id): entry["schema"]
-        for contract_id, entry in contracts.items()
-        if isinstance(entry, dict) and isinstance(entry.get("schema"), dict)
-    }
+    schemas: dict[str, dict[str, object]] = {}
+    documents: dict[str, dict[str, object]] = {}
+    for contract_id, entry in contracts.items():
+        if not isinstance(entry, dict) or not isinstance(entry.get("schema"), dict):
+            continue
+        schema = cast(dict[str, object], entry["schema"])
+        schemas[str(contract_id)] = schema
+        for alias in (entry.get("schemaRef"), entry.get("schemaId"), schema.get("$id")):
+            if isinstance(alias, str) and alias != "":
+                documents.setdefault(alias, schema)
+                name = alias.rsplit("/", 1)[-1]
+                if name != "":
+                    documents.setdefault(name, schema)
 
     def admits(contract_id: str, value: object) -> bool:
         if contract_id == _PLATFORM_SEMANTIC_VALUE_CONTRACT_ID:
@@ -141,7 +149,7 @@ def _plan_contract_admission(plan: Mapping[str, object]) -> Callable[[str, objec
         if schema is None:
             raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: schema '{contract_id}' is unavailable")
         try:
-            return _matches_schema(schema, value)
+            return _matches_schema(schema, value, documents=documents)
         except NotImplementedError:
             return False
 

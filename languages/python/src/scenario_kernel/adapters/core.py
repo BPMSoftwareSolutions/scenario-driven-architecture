@@ -56,13 +56,26 @@ _SUPPORTED_SCHEMA_KEYWORDS = {
 }
 
 
-def _resolve_schema_reference(reference: object, root: Mapping[str, object]) -> Mapping[str, object]:
-    if not isinstance(reference, str) or not reference.startswith("#"):
+def _resolve_schema_reference(
+    reference: object,
+    root: Mapping[str, object],
+    documents: Mapping[str, Mapping[str, object]] | None = None,
+) -> tuple[Mapping[str, object], Mapping[str, object]]:
+    if not isinstance(reference, str):
         raise NotImplementedError(
             f"MISSING_SDA_PLATFORM_CAPABILITY: external schema reference '{reference}' is unresolved"
         )
-    target: object = root
-    for raw_segment in reference[1:].split("/"):
+    document_reference, _, fragment = reference.partition("#")
+    if document_reference == "":
+        document = root
+    elif documents is not None and document_reference in documents:
+        document = documents[document_reference]
+    else:
+        raise NotImplementedError(
+            f"MISSING_SDA_PLATFORM_CAPABILITY: external schema reference '{reference}' is unresolved"
+        )
+    target: object = document
+    for raw_segment in fragment.split("/"):
         if raw_segment == "":
             continue
         segment = raw_segment.replace("~1", "/").replace("~0", "~")
@@ -81,7 +94,7 @@ def _resolve_schema_reference(reference: object, root: Mapping[str, object]) -> 
         raise NotImplementedError(
             f"MISSING_SDA_PLATFORM_CAPABILITY: schema reference '{reference}' is unresolved"
         )
-    return target
+    return target, document
 
 
 def _matches_schema(
@@ -89,6 +102,7 @@ def _matches_schema(
     value: object,
     root: Mapping[str, object] | None = None,
     seen: frozenset[str] = frozenset(),
+    documents: Mapping[str, Mapping[str, object]] | None = None,
 ) -> bool:
     resolved_root = schema if root is None else root
     unsupported = set(schema) - _SUPPORTED_SCHEMA_KEYWORDS
@@ -98,8 +112,8 @@ def _matches_schema(
         )
     reference = schema.get("$ref")
     if isinstance(reference, str) and reference not in seen:
-        target = _resolve_schema_reference(reference, resolved_root)
-        if not _matches_schema(target, value, resolved_root, seen | {reference}):
+        target, target_root = _resolve_schema_reference(reference, resolved_root, documents)
+        if not _matches_schema(target, value, target_root, seen | {reference}, documents):
             return False
     if "const" in schema and value != schema["const"]:
         return False
@@ -108,14 +122,14 @@ def _matches_schema(
     if "allOf" in schema:
         conjuncts = schema["allOf"]
         if not isinstance(conjuncts, list) or not all(
-            isinstance(conjunct, dict) and _matches_schema(conjunct, value, resolved_root, seen)
+            isinstance(conjunct, dict) and _matches_schema(conjunct, value, resolved_root, seen, documents)
             for conjunct in conjuncts
         ):
             return False
     if "anyOf" in schema:
         branches = schema["anyOf"]
         if not isinstance(branches, list) or not any(
-            isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen)
+            isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen, documents)
             for branch in branches
         ):
             return False
@@ -126,19 +140,19 @@ def _matches_schema(
         matched = sum(
             1
             for branch in branches
-            if isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen)
+            if isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen, documents)
         )
         if matched != 1:
             return False
     if "not" in schema:
         negated = schema["not"]
-        if isinstance(negated, dict) and _matches_schema(negated, value, resolved_root, seen):
+        if isinstance(negated, dict) and _matches_schema(negated, value, resolved_root, seen, documents):
             return False
     if "if" in schema:
         condition = schema["if"]
-        satisfied = isinstance(condition, dict) and _matches_schema(condition, value, resolved_root, seen)
+        satisfied = isinstance(condition, dict) and _matches_schema(condition, value, resolved_root, seen, documents)
         branch = schema.get("then") if satisfied else schema.get("else")
-        if isinstance(branch, dict) and not _matches_schema(branch, value, resolved_root, seen):
+        if isinstance(branch, dict) and not _matches_schema(branch, value, resolved_root, seen, documents):
             return False
     expected_type = schema.get("type")
     type_matches = {
@@ -192,12 +206,12 @@ def _matches_schema(
             return False
         item_schema = schema.get("items")
         if isinstance(item_schema, dict) and not all(
-            _matches_schema(item_schema, item, resolved_root, seen) for item in value
+            _matches_schema(item_schema, item, resolved_root, seen, documents) for item in value
         ):
             return False
         contains_schema = schema.get("contains")
         if isinstance(contains_schema, dict) and not any(
-            _matches_schema(contains_schema, item, resolved_root, seen) for item in value
+            _matches_schema(contains_schema, item, resolved_root, seen, documents) for item in value
         ):
             return False
     if isinstance(value, dict):
@@ -211,7 +225,7 @@ def _matches_schema(
             return False
         for key, child_schema in properties.items():
             if key in value and isinstance(child_schema, dict) and not _matches_schema(
-                child_schema, value[key], resolved_root, seen
+                child_schema, value[key], resolved_root, seen, documents
             ):
                 return False
     return True
