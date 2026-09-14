@@ -117,9 +117,26 @@ export class SemanticExecutionGraphCompiler {
                     ? text(inputContract.contractId, "INPUT_CONTRACT_ID") : "semantic-value.v1");
                 const operationOutcomeContract = optionalText(operation.outcomeContractId) ?? (operationIndex === operations.length - 1
                     ? text(outcomeContract.contractId, "OUTCOME_CONTRACT_ID") : "semantic-value.v1");
+                const config = binding ? object(binding.configuration, "PORT_CONFIGURATION") : undefined;
+                const declaredTransformationId = config ? optionalText(config.transformationId) : undefined;
+                const declared = declaredTransformationId ? transformationById.get(declaredTransformationId) : undefined;
+                // The workspace repository materializes a port binding by inlining the
+                // resolved transformation expression, which drops `transformationId`.
+                // Both shapes must compile, or a capability whose whole policy lives in
+                // its transformation AST would project as one opaque operation cell.
+                const inlineExpression = config && !declared && config.expression !== undefined
+                    ? object(config.expression, "TRANSFORMATION_EXPRESSION") : undefined;
+                const transformationId = declaredTransformationId ?? (inlineExpression && portId ? portId : undefined);
+                const transformation = declared ?? (inlineExpression ? Object.freeze({ id: transformationId, expression: inlineExpression }) : undefined);
+                // A resumed transformation cell is evaluated by its provider, so the port
+                // binding must carry the evaluable expression rather than only a
+                // transformationAuthorityRef/transformationId reference.
+                const cellBinding = binding && transformation
+                    ? Object.freeze({ ...binding, configuration: Object.freeze({ ...(config ?? {}), expression: object(transformation.expression, "TRANSFORMATION_EXPRESSION") }) })
+                    : binding;
                 const configuration = isForEach
                     ? Object.freeze({ ...operation, bodyProviderSlotId })
-                    : Object.freeze({ ...operation, ...(binding ? { binding } : {}) });
+                    : Object.freeze({ ...operation, ...(cellBinding ? { binding: cellBinding } : {}) });
                 cells.push(Object.freeze({
                     cellId: operationCellId,
                     semanticAddress: `${capabilityId}/scenario/${scenarioId}/operation/${operationId}`,
@@ -147,17 +164,6 @@ export class SemanticExecutionGraphCompiler {
                         pointer: operationPointer
                     }));
                 }
-                const config = binding ? object(binding.configuration, "PORT_CONFIGURATION") : undefined;
-                const declaredTransformationId = config ? optionalText(config.transformationId) : undefined;
-                const declared = declaredTransformationId ? transformationById.get(declaredTransformationId) : undefined;
-                // The workspace repository materializes a port binding by inlining the
-                // resolved transformation expression, which drops `transformationId`.
-                // Both shapes must compile, or a capability whose whole policy lives in
-                // its transformation AST would project as one opaque operation cell.
-                const inlineExpression = config && !declared && config.expression !== undefined
-                    ? object(config.expression, "TRANSFORMATION_EXPRESSION") : undefined;
-                const transformationId = declaredTransformationId ?? (inlineExpression && portId ? portId : undefined);
-                const transformation = declared ?? (inlineExpression ? Object.freeze({ id: transformationId, expression: inlineExpression }) : undefined);
                 if (transformation) {
                     const root = object(transformation.expression, "TRANSFORMATION_EXPRESSION");
                     // Scope cell identity to this operation: the same transformation

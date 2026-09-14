@@ -142,9 +142,28 @@ public sealed class SemanticExecutionGraphCompiler
                     ?? (operationIndex == 0 ? Text(inputContract, "contractId", "INPUT_CONTRACT_ID") : "semantic-value.v1");
                 var operationOutcomeContract = OptionalText(operation["outcomeContractId"])
                     ?? (operationIndex == operations.Count - 1 ? Text(outcomeContract, "contractId", "OUTCOME_CONTRACT_ID") : "semantic-value.v1");
+                var config = binding?["configuration"] as JsonObject;
+                var declaredTransformationId = config is null ? null : OptionalText(config["transformationId"]);
+                transformationById.TryGetValue(declaredTransformationId ?? string.Empty, out var declaredTransformation);
+                var inlineExpression = config is not null && declaredTransformation is null && config["expression"] is not null
+                    ? Obj(config["expression"], "TRANSFORMATION_EXPRESSION") : null;
+                var transformationId = declaredTransformationId ?? (inlineExpression is not null && portId is not null ? portId : null);
+                JsonObject? transformation = declaredTransformation;
+                if (transformation is null && inlineExpression is not null)
+                    transformation = new JsonObject { ["id"] = transformationId, ["expression"] = inlineExpression.DeepClone() };
                 var configuration = (JsonObject)operation.DeepClone();
                 if (isForEach) configuration["bodyProviderSlotId"] = bodyProviderSlotId;
-                else if (binding is not null) configuration["binding"] = binding.DeepClone();
+                else if (binding is not null)
+                {
+                    var cellBinding = (JsonObject)binding.DeepClone();
+                    if (transformation is not null)
+                    {
+                        var bindingConfiguration = config is null ? new JsonObject() : (JsonObject)config.DeepClone();
+                        bindingConfiguration["expression"] = Obj(transformation["expression"], "TRANSFORMATION_EXPRESSION").DeepClone();
+                        cellBinding["configuration"] = bindingConfiguration;
+                    }
+                    configuration["binding"] = cellBinding;
+                }
                 var execution = new JsonObject
                 {
                     ["kind"] = "mechanic",
@@ -181,15 +200,6 @@ public sealed class SemanticExecutionGraphCompiler
                 });
                 if (kind == "invoke-scenario")
                     pendingInvocations.Add((operationCellId, Text(operation, "scenarioId", "INVOKED_SCENARIO_ID"), operationPointer));
-                var config = binding?["configuration"] as JsonObject;
-                var declaredTransformationId = config is null ? null : OptionalText(config["transformationId"]);
-                transformationById.TryGetValue(declaredTransformationId ?? string.Empty, out var declaredTransformation);
-                var inlineExpression = config is not null && declaredTransformation is null && config["expression"] is not null
-                    ? Obj(config["expression"], "TRANSFORMATION_EXPRESSION") : null;
-                var transformationId = declaredTransformationId ?? (inlineExpression is not null && portId is not null ? portId : null);
-                JsonObject? transformation = declaredTransformation;
-                if (transformation is null && inlineExpression is not null)
-                    transformation = new JsonObject { ["id"] = transformationId, ["expression"] = inlineExpression.DeepClone() };
                 if (transformation is not null)
                 {
                     var root = Obj(transformation["expression"], "TRANSFORMATION_EXPRESSION");

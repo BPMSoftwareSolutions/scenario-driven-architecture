@@ -576,7 +576,16 @@ class SemanticExecutionGraphCompiler:
                 provider_slot_id = body_provider_slot_id if is_for_each else (_optional_text(operation.get("providerSlotId")) or f"slot:{operation_cell_id}")
                 operation_input_contract = _optional_text(operation.get("inputContractId")) or (_text(input_contract["contractId"], "INPUT_CONTRACT_ID") if operation_index == 0 else "semantic-value.v1")
                 operation_outcome_contract = _optional_text(operation.get("outcomeContractId")) or (_text(outcome_contract["contractId"], "OUTCOME_CONTRACT_ID") if operation_index == len(operations) - 1 else "semantic-value.v1")
-                configuration = {**operation, "bodyProviderSlotId": body_provider_slot_id} if is_for_each else {**operation, **({"binding": binding} if binding else {})}
+                config = _object(binding["configuration"], "PORT_CONFIGURATION") if binding and binding.get("configuration") is not None else None
+                declared_transformation_id = _optional_text(config.get("transformationId")) if config else None
+                declared = transformation_by_id.get(declared_transformation_id) if declared_transformation_id else None
+                inline_expression = _object(config["expression"], "TRANSFORMATION_EXPRESSION") if config and declared is None and config.get("expression") is not None else None
+                transformation_id = declared_transformation_id or (port_id if inline_expression and port_id else None)
+                transformation = declared or ({"id": transformation_id, "expression": inline_expression} if inline_expression else None)
+                # A resumed transformation cell is evaluated by its provider, so the port
+                # binding must carry the evaluable expression rather than only a reference.
+                cell_binding = {**binding, "configuration": {**(config or {}), "expression": _object(transformation["expression"], "TRANSFORMATION_EXPRESSION")}} if binding and transformation else binding
+                configuration = {**operation, "bodyProviderSlotId": body_provider_slot_id} if is_for_each else {**operation, **({"binding": cell_binding} if cell_binding else {})}
                 execution: dict[str, Any] = {"kind": "mechanic", "authorityId": f"operation:{mechanic_id}", "authorityDigest": sha256(operation), "protocolRef": "cell-execution-protocol.v1", "configuration": configuration}
                 if provider_slot_id:
                     execution["providerSlotId"] = provider_slot_id
@@ -595,12 +604,6 @@ class SemanticExecutionGraphCompiler:
                 required_provider_slots.append({"slotId": provider_slot_id, "cellId": operation_cell_id, "mechanicId": mechanic_id, "profileConstraints": ["profile-bound"]})
                 if kind == "invoke-scenario":
                     pending_invocations.append({"operationCellId": operation_cell_id, "targetScenarioId": _text(operation["scenarioId"], "INVOKED_SCENARIO_ID"), "pointer": operation_pointer})
-                config = _object(binding["configuration"], "PORT_CONFIGURATION") if binding and binding.get("configuration") is not None else None
-                declared_transformation_id = _optional_text(config.get("transformationId")) if config else None
-                declared = transformation_by_id.get(declared_transformation_id) if declared_transformation_id else None
-                inline_expression = _object(config["expression"], "TRANSFORMATION_EXPRESSION") if config and declared is None and config.get("expression") is not None else None
-                transformation_id = declared_transformation_id or (port_id if inline_expression and port_id else None)
-                transformation = declared or ({"id": transformation_id, "expression": inline_expression} if inline_expression else None)
                 if transformation is not None:
                     root = _object(transformation["expression"], "TRANSFORMATION_EXPRESSION")
                     fragment = self._transformation_compiler.compile(_text(transformation_id, "TRANSFORMATION_ID"), root, operation_cell_id, sha256(transformation), 10_000, operation_id)

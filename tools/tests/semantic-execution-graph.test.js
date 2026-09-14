@@ -784,6 +784,38 @@ test("compilation provider accepts a declared authority document", async () => {
   assert.equal(compiled.canonicalGraphDigest, "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
 });
 
+test("compiler inlines a referenced transformation into the operation cell", async () => {
+  const { SemanticExecutionGraphCompiler } = await api();
+  const expression = { op: "object", fields: { value: { op: "literal", value: 1 } } };
+  const sources = {
+    capability: { capabilityId: "referenced-transform", rootScenarioId: "root" },
+    scenarios: [{
+      scenarioId: "root",
+      input: { inputId: "in", contract: { contractId: "in.v1" } },
+      event: { eventId: "event", executionAuthorityId: "root.v1" },
+      outcome: { outcomeId: "out", contract: { contractId: "out.v1" }, terminal: true }
+    }],
+    transitions: [],
+    executionAuthorities: [{
+      id: "root.v1",
+      owningScenarioId: "root",
+      operations: [{ kind: "invoke-port", operationId: "root.op", cellId: "cell:mechanic:root.op", portId: "transform-port", providerSlotId: "slot:root.op" }]
+    }],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      portBindings: [{
+        portId: "transform-port",
+        platformCapabilityId: "sda-authority-transformation-port.v1",
+        configuration: { transformationAuthorityRef: "semantic-transformation.authority.json", transformationId: "t.v1" }
+      }]
+    },
+    semanticTransformations: [{ id: "t.v1", expression }]
+  };
+  const compiled = new SemanticExecutionGraphCompiler().compile(sources);
+  const cell = compiled.graph.cells.find((item) => item.cellId === "cell:mechanic:root.op");
+  assert.deepEqual(cell.execution.configuration.binding.configuration.expression, expression);
+});
+
 test("execute entry backfills a missing overlay digest before the scheduler", async () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");

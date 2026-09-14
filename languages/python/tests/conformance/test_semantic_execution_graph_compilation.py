@@ -30,6 +30,40 @@ def test_provider_boundary_compiles_the_same_graph() -> None:
     assert canonical_graph_digest(compiled["graph"]) == fixture["expectedGraphDigest"]
 
 
+def test_compiler_inlines_a_referenced_transformation_into_the_operation_cell() -> None:
+    expression = {"op": "object", "fields": {"value": {"op": "literal", "value": 1}}}
+    sources = {
+        "capability": {"capabilityId": "referenced-transform", "rootScenarioId": "root"},
+        "scenarios": [{
+            "scenarioId": "root",
+            "input": {"inputId": "in", "contract": {"contractId": "in.v1"}},
+            "event": {"eventId": "event", "executionAuthorityId": "root.v1"},
+            "outcome": {"outcomeId": "out", "contract": {"contractId": "out.v1"}, "terminal": True},
+        }],
+        "transitions": [],
+        "executionAuthorities": [{
+            "id": "root.v1",
+            "owningScenarioId": "root",
+            "operations": [{"kind": "invoke-port", "operationId": "root.op", "cellId": "cell:mechanic:root.op", "portId": "transform-port", "providerSlotId": "slot:root.op"}],
+        }],
+        "interfaceAuthority": {
+            "interfaceAuthorityType": "consumer-interface-authority.v1",
+            "portBindings": [{
+                "portId": "transform-port",
+                "platformCapabilityId": "sda-authority-transformation-port.v1",
+                "configuration": {"transformationAuthorityRef": "semantic-transformation.authority.json", "transformationId": "t.v1"},
+            }],
+        },
+        "semanticTransformations": [{"id": "t.v1", "expression": expression}],
+    }
+
+    compiled = SemanticExecutionGraphCompiler().compile(sources)
+
+    cell = next(item for item in compiled["graph"]["cells"] if item["cellId"] == "cell:mechanic:root.op")
+    assert cell["execution"]["configuration"]["binding"]["configuration"]["expression"] == expression
+    assert canonical_graph_digest(compiled["graph"]) == "sha256:9e029bdb8a66d4f055525e5d68cf7c40f15733819a66ee7ceb923e9b041dba65"
+
+
 def test_compilation_provider_accepts_a_declared_authority_document() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     query = json.loads((
