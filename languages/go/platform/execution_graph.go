@@ -29,31 +29,78 @@ type GraphExecutionContext struct {
 	RootInput          any
 	DecompositionInput any
 	FoldIndex          int
+	IterationID        string
+	CellAltitude       string
+	EffectSink         func(map[string]any)
 }
 
 func (c GraphExecutionContext) InvokePhysicalEffect(profileID string, input any, effect func() (any, error)) (any, error) {
-	if c.PrimitiveProfile != profileID || c.ProviderProfile == "" {
-		return nil, fmt.Errorf("UNDECLARED_PHYSICAL_EFFECT: %q", profileID)
+	if c.CellAltitude != "physical" || c.PrimitiveProfile != profileID || c.ProviderProfile == "" {
+		return nil, fmt.Errorf("UNDECLARED_PHYSICAL_EFFECT: '%s' from '%s'.", profileID, c.CellID)
 	}
-	return effect()
+	result, err := effect()
+	if err != nil {
+		return nil, err
+	}
+	if c.EffectSink != nil {
+		inputDigest, _ := graphDigest(input)
+		outcomeDigest, _ := graphDigest(result)
+		c.EffectSink(map[string]any{
+			"effectId":           fmt.Sprintf("%s:%s", c.CellExecutionID, profileID),
+			"primitiveProfileId": profileID,
+			"cellExecutionId":    c.CellExecutionID,
+			"providerProfileId":  c.ProviderProfile,
+			"inputDigest":        inputDigest,
+			"outcomeDigest":      outcomeDigest,
+		})
+	}
+	return result, nil
 }
 
 type GraphProvider func(input any, context GraphExecutionContext) (GraphProviderOutcome, error)
 
+type GraphBindingContext struct {
+	Edge                  map[string]any
+	SourceCell            map[string]any
+	TargetCell            map[string]any
+	RootExecutionID       string
+	SourceCellExecutionID string
+}
+
+type GraphSchedulerOptions struct {
+	Providers       map[string]GraphProvider
+	Cancelled       func() bool
+	AdmitContract   func(contractID string, value any, direction string, cellID string) bool
+	ProjectBinding  func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
+	RootExecutionID string
+	EffectSink      func(map[string]any)
+}
+
 type SemanticExecutionGraphScheduler struct {
 	graph          map[string]any
 	overlay        map[string]any
+	options        GraphSchedulerOptions
 	providers      map[string]GraphProvider
+	cancelled      func() bool
+	admitContract  func(contractID string, value any, direction string, cellID string) bool
+	projectBinding func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
+	effectSink     func(map[string]any)
 	cells          map[string]map[string]any
 	outgoing       map[string][]map[string]any
 	bindings       map[string]map[string]any
 	groups         map[string]map[string]any
+	groupList      []map[string]any
 	recurrences    map[string]map[string]any
 	decompositions map[string]map[string]any
 	rootInput      any
+	rootExecution  string
 }
 
 func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[string]GraphProvider) (*SemanticExecutionGraphScheduler, error) {
+	return NewSemanticExecutionGraphSchedulerWithOptions(plan, GraphSchedulerOptions{Providers: providers})
+}
+
+func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options GraphSchedulerOptions) (*SemanticExecutionGraphScheduler, error) {
 	if textValue(plan["executionEmbodimentPlanType"]) != "consumer-execution-embodiment-plan.v3" {
 		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
 	}
@@ -65,12 +112,22 @@ func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[strin
 	if !ok {
 		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_OVERLAY_V1")
 	}
-	digest, err := graphDigest(graph)
+	digest, err := CanonicalGraphDigest(graph)
 	if err != nil || digest != textValue(plan["canonicalGraphDigest"]) || digest != textValue(overlay["canonicalGraphDigest"]) {
 		return nil, fmt.Errorf("CANONICAL_TOPOLOGY_DIVERGENCE")
 	}
+	admission := (SemanticExecutionGraphValidator{}).Validate(graph, overlay)
+	if admission.Disposition != "ADMITTED" {
+		findings, marshalErr := json.Marshal(admission.Findings)
+		if marshalErr != nil {
+			return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: []")
+		}
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: %s", string(findings))
+	}
 	scheduler := &SemanticExecutionGraphScheduler{
-		graph: graph, overlay: overlay, providers: providers,
+		graph: graph, overlay: overlay, options: options, providers: options.Providers,
+		cancelled: options.Cancelled, admitContract: options.AdmitContract,
+		projectBinding: options.ProjectBinding, effectSink: options.EffectSink,
 		cells: map[string]map[string]any{}, outgoing: map[string][]map[string]any{}, bindings: map[string]map[string]any{},
 		groups: map[string]map[string]any{}, recurrences: map[string]map[string]any{}, decompositions: map[string]map[string]any{},
 	}
@@ -83,8 +140,8 @@ func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[strin
 		scheduler.outgoing[id] = append(scheduler.outgoing[id], value)
 	}
 	for id := range scheduler.outgoing {
-		sort.Slice(scheduler.outgoing[id], func(i, j int) bool {
-			return textValue(scheduler.outgoing[id][i]["edgeId"]) < textValue(scheduler.outgoing[id][j]["edgeId"])
+		sort.SliceStable(scheduler.outgoing[id], func(i, j int) bool {
+			return graphLocaleCompare(textValue(scheduler.outgoing[id][i]["edgeId"]), textValue(scheduler.outgoing[id][j]["edgeId"])) < 0
 		})
 	}
 	for _, value := range objectSlice(overlay["providerBindings"]) {
@@ -92,6 +149,7 @@ func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[strin
 	}
 	for _, value := range objectSlice(graph["edgeGroups"]) {
 		scheduler.groups[textValue(value["groupId"])] = value
+		scheduler.groupList = append(scheduler.groupList, value)
 	}
 	for _, value := range objectSlice(graph["recurrenceAuthorities"]) {
 		scheduler.recurrences[textValue(value["recurrenceAuthorityId"])] = value
@@ -103,181 +161,370 @@ func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[strin
 }
 
 type graphToken struct {
-	cellID   string
-	input    any
-	parent   string
-	resume   string
-	incoming map[string]any
+	cellID             string
+	input              any
+	parent             string
+	resume             string
+	resumeInput        any
+	incoming           map[string]any
+	iterationID        string
+	returnIterations   []string
+	decompositionInput []any
+	cancellationRouted bool
 }
 
 func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID string) (map[string]any, error) {
 	if rootExecutionID == "" {
+		rootExecutionID = s.options.RootExecutionID
+	}
+	if rootExecutionID == "" {
 		rootExecutionID = "execution:" + textValue(s.graph["graphId"])
 	}
+	s.rootExecution = rootExecutionID
 	s.rootInput = input
-	queue := []graphToken{{cellID: textValue(s.graph["rootCellId"]), input: input}}
+	canonicalDigest, err := CanonicalGraphDigest(s.graph)
+	if err != nil {
+		return nil, err
+	}
+	realizedDigest, err := RealizedGraphDigest(s.graph, s.overlay)
+	if err != nil {
+		return nil, err
+	}
+	rootCellID := textValue(s.graph["rootCellId"])
+	queue := []graphToken{{cellID: rootCellID, input: input}}
 	occurrences := map[string]int{}
 	recurrenceCounts := map[string]int{}
+	recurrenceLimits := map[string]int{}
+	for _, authority := range objectSlice(s.graph["recurrenceAuthorities"]) {
+		authorityID := textValue(authority["recurrenceAuthorityId"])
+		limit := intValue(authority["maximumIterations"])
+		budgetContractID := textValue(authority["budgetContractId"])
+		budgetValuePath := textValue(authority["budgetValuePath"])
+		if budgetContractID != "" && budgetValuePath != "" {
+			if !s.admit(budgetContractID, input, "input", rootCellID) {
+				return nil, fmt.Errorf("RECURRENCE_BUDGET_CONTRACT_REJECTED: '%s'.", authorityID)
+			}
+			declared, isInteger := graphInteger(graphValueAtPath(input, budgetValuePath))
+			if !isInteger || declared < 1 {
+				return nil, fmt.Errorf("RECURRENCE_BUDGET_VALUE_REJECTED: '%s' at '%s'.", authorityID, budgetValuePath)
+			}
+			if declared < limit {
+				limit = declared
+			}
+		}
+		recurrenceLimits[authorityID] = limit
+	}
 	joins := map[string]map[string]any{}
 	completedFirstJoins := map[string]bool{}
 	cellTestimony := []any{}
 	edgeTestimony := []any{}
-	logicalOrder := 0
 	var final *GraphProviderOutcome
+	logicalOrder := 0
 	for len(queue) > 0 {
 		token := queue[0]
 		queue = queue[1:]
-		cell, found := s.cells[token.cellID]
-		if !found {
-			return nil, fmt.Errorf("UNEXPECTED_CELL_EXECUTED: %q", token.cellID)
+		cell := s.cells[token.cellID]
+		if cell == nil {
+			return nil, fmt.Errorf("UNEXPECTED_CELL_EXECUTED: '%s'.", token.cellID)
 		}
+		var recurrenceAuthority map[string]any
+		if textValue(token.incoming["kind"]) == "recurrence" {
+			recurrenceAuthority = s.recurrences[textValue(token.incoming["recurrenceAuthorityId"])]
+		}
+		cancellationRequested := !token.cancellationRouted && s.cancelled != nil && s.cancelled()
+		if cancellationRequested && (recurrenceAuthority == nil || textValue(recurrenceAuthority["cancellationPolicy"]) == "immediate") {
+			outcome := token.input
+			if final != nil {
+				outcome = final.OutcomeValue
+			}
+			return s.result("cancelled", outcome, "CANCELLED", cellTestimony, edgeTestimony), nil
+		}
+		routeCancellation := cancellationRequested && textValue(recurrenceAuthority["cancellationPolicy"]) == "route-cancelled"
+		completeThenCancel := cancellationRequested && textValue(recurrenceAuthority["cancellationPolicy"]) == "complete-current"
 		occurrences[token.cellID]++
 		executionID := token.resume
 		if executionID == "" {
 			executionID = fmt.Sprintf("%s:%s:%d", rootExecutionID, token.cellID, occurrences[token.cellID])
 		}
-		if decomposition := s.decompositions[token.cellID]; decomposition != nil && token.resume == "" {
-			entries := stringSlice(decomposition["entryCellIds"])
-			sort.Strings(entries)
-			for _, entry := range entries {
-				queue = append(queue, graphToken{cellID: entry, input: token.input, parent: executionID})
+		decomposition := s.decompositions[token.cellID]
+		if decomposition != nil && token.resume == "" && !routeCancellation {
+			if !s.admit(textValue(objectValue(cell["input"])["contractId"]), token.input, "input", token.cellID) {
+				rejected := GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: "INPUT_REJECTED", Disposition: "rejected"}
+				final = &rejected
+				s.complete(cell, executionID, token, rejected, nil, canonicalDigest, realizedDigest, &cellTestimony, logicalOrder)
+				logicalOrder++
+				continue
+			}
+			for _, entry := range sortedText(stringSlice(decomposition["entryCellIds"])) {
+				queue = append(queue, graphToken{
+					cellID:             entry,
+					input:              token.input,
+					parent:             executionID,
+					iterationID:        token.iterationID,
+					returnIterations:   appendText(token.returnIterations, token.iterationID),
+					decompositionInput: appendAny(token.decompositionInput, token.input),
+				})
 			}
 			continue
 		}
-		outcome := GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: variantOf(token.input, cell), Disposition: "completed"}
-		profile := ""
-		if token.resume == "" {
+		var completed GraphProviderOutcome
+		switch {
+		case routeCancellation:
+			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: "CANCELLED", Disposition: "cancelled"}
+		case token.resume != "" && textValue(objectValue(cell["execution"])["authorityId"]) == "operation:sda-authority-transformation-port.v1":
+			enteringInput := token.resumeInput
+			if enteringInput == nil {
+				enteringInput = token.input
+			}
+			reentered := token
+			reentered.input = enteringInput
+			reentered.decompositionInput = appendAny(token.decompositionInput, enteringInput)
 			var err error
-			outcome, profile, err = s.executeCell(cell, token.input, executionID, rootExecutionID)
+			completed, _, err = s.executeCell(cell, enteringInput, executionID, rootExecutionID, reentered)
+			if err != nil {
+				return nil, err
+			}
+		case token.resume != "":
+			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: variantOf(token.input, cell), Disposition: "completed"}
+		case !s.admit(textValue(objectValue(cell["input"])["contractId"]), token.input, "input", token.cellID):
+			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: "INPUT_REJECTED", Disposition: "rejected"}
+		default:
+			var err error
+			completed, _, err = s.executeCell(cell, token.input, executionID, rootExecutionID, token)
 			if err != nil {
 				return nil, err
 			}
 		}
-		selected, err := s.selectEdges(token.cellID, outcome.OutcomeVariant, outcome.Disposition, recurrenceCounts)
-		if err != nil {
-			return nil, err
+		if !s.admit(textValue(objectValue(cell["outcome"])["contractId"]), completed.OutcomeValue, "outcome", token.cellID) && completed.Disposition == "completed" {
+			completed = GraphProviderOutcome{OutcomeValue: completed.OutcomeValue, OutcomeVariant: "OUTCOME_REJECTED", Disposition: "rejected"}
 		}
-		cellTestimony = append(cellTestimony, map[string]any{
-			"cellId": token.cellID, "cellExecutionId": executionID, "occurrenceId": executionID,
-			"outcomeVariant": outcome.OutcomeVariant, "disposition": outcome.Disposition, "providerProfileId": nullIfEmpty(profile), "logicalOrder": logicalOrder,
-		})
+		selected, selectErr := s.selectEdges(token.cellID, completed.OutcomeVariant, completed.Disposition, recurrenceCounts, recurrenceLimits)
+		if selectErr != nil {
+			return nil, selectErr
+		}
+		s.complete(cell, executionID, token, completed, selected, canonicalDigest, realizedDigest, &cellTestimony, logicalOrder)
 		logicalOrder++
+		if routeCancellation && len(selected) == 0 {
+			return nil, fmt.Errorf("RECURRENCE_CANCELLATION_ROUTE_MISSING: '%s' from '%s'.", textValue(recurrenceAuthority["recurrenceAuthorityId"]), token.cellID)
+		}
+		if completeThenCancel {
+			return s.result("cancelled", completed.OutcomeValue, "CANCELLED", cellTestimony, edgeTestimony), nil
+		}
 		if len(selected) == 0 {
-			copy := outcome
+			copy := completed
 			final = &copy
 			continue
 		}
 		for _, edge := range selected {
-			edgeInput := outcome.OutcomeValue
+			target := s.cells[textValue(objectValue(edge["to"])["cellId"])]
+			edgeInput := completed.OutcomeValue
+			if bindingAuthorityID := textValue(edge["bindingAuthorityId"]); bindingAuthorityID != "" {
+				if s.projectBinding == nil {
+					return nil, fmt.Errorf("UNDECLARED_EDGE_BINDING_MECHANIC: '%s'.", bindingAuthorityID)
+				}
+				projected, projectErr := s.projectBinding(bindingAuthorityID, completed.OutcomeValue, GraphBindingContext{
+					Edge: edge, SourceCell: cell, TargetCell: target, RootExecutionID: rootExecutionID, SourceCellExecutionID: executionID,
+				})
+				if projectErr != nil {
+					return nil, projectErr
+				}
+				edgeInput = projected
+			}
 			admission := "admitted"
 			if textValue(edge["kind"]) == "join" {
-				to := objectValue(edge["to"])
-				key := fmt.Sprintf("%s:%s:%s", edge["groupId"], to["cellId"], rootExecutionID)
 				group := s.groups[textValue(edge["groupId"])]
+				bufferKey := fmt.Sprintf("%s:%s:%s", textValue(edge["groupId"]), textValue(objectValue(edge["to"])["cellId"]), firstNonEmpty(token.iterationID, rootExecutionID))
 				firstAdmitted := textValue(group["policy"]) == "first-admitted"
-				if firstAdmitted && completedFirstJoins[key] {
+				if firstAdmitted && completedFirstJoins[bufferKey] {
 					admission = "cancelled"
-				} else {
-					buffer := joins[key]
+				}
+				if admission != "cancelled" {
+					buffer := joins[bufferKey]
 					if buffer == nil {
 						buffer = map[string]any{}
-						joins[key] = buffer
 					}
 					buffer[textValue(edge["joinSlotId"])] = edgeInput
+					joins[bufferKey] = buffer
 					ready := firstAdmitted
 					if !ready {
 						ready = true
 						for _, slot := range stringSlice(group["requiredSlotIds"]) {
-							if _, exists := buffer[slot]; !exists {
+							if _, present := buffer[slot]; !present {
 								ready = false
 							}
 						}
 					}
-					if ready {
-						edgeInput = buffer
-						delete(joins, key)
-						if firstAdmitted {
-							completedFirstJoins[key] = true
-						}
-					} else {
+					if !ready {
 						admission = "buffered"
+					} else {
+						edgeInput = sortedObject(buffer)
+						delete(joins, bufferKey)
+						if firstAdmitted {
+							completedFirstJoins[bufferKey] = true
+						}
 					}
 				}
 			}
-			edgeTestimony = append(edgeTestimony, map[string]any{"edgeId": edge["edgeId"], "admissionDisposition": admission, "logicalOrder": logicalOrder})
+			iterationID := token.iterationID
+			if textValue(edge["kind"]) == "recurrence" {
+				iterationID = fmt.Sprintf("iteration:%s:%d", textValue(edge["recurrenceAuthorityId"]), recurrenceCounts[textValue(edge["recurrenceAuthorityId"])])
+			}
+			returnIterations := token.returnIterations
+			decompositionInputs := token.decompositionInput
+			destinationIterationID := iterationID
+			if textValue(edge["kind"]) == "return" {
+				destinationIterationID = ""
+				if len(returnIterations) > 0 {
+					destinationIterationID = returnIterations[len(returnIterations)-1]
+				}
+			}
+			destinationReturnIterations := returnIterations
+			if textValue(edge["kind"]) == "return" {
+				destinationReturnIterations = nil
+				if len(returnIterations) > 0 {
+					destinationReturnIterations = returnIterations[:len(returnIterations)-1]
+				}
+			}
+			destinationDecompositionInputs := decompositionInputs
+			if textValue(edge["kind"]) == "return" {
+				destinationDecompositionInputs = nil
+				if len(decompositionInputs) > 0 {
+					destinationDecompositionInputs = decompositionInputs[:len(decompositionInputs)-1]
+				}
+			}
+			sourceOutcomeDigest, _ := graphDigest(completed.OutcomeValue)
+			testimony := map[string]any{
+				"testimonyType": "edge-execution-testimony.v1", "graphId": textValue(s.graph["graphId"]),
+				"canonicalGraphDigest": canonicalDigest, "edgeId": edge["edgeId"], "edgeAuthorityDigest": edge["authorityDigest"],
+				"sourceCellExecutionId": executionID, "sourceOutcomeDigest": sourceOutcomeDigest,
+				"destinationCellId": objectValue(edge["to"])["cellId"], "destinationPortId": objectValue(edge["to"])["portId"],
+				"admissionDisposition": admission, "logicalOrder": logicalOrder,
+			}
+			if bindingAuthorityID := textValue(edge["bindingAuthorityId"]); bindingAuthorityID != "" {
+				bindingResultDigest, _ := graphDigest(edgeInput)
+				testimony["bindingAuthorityId"] = edge["bindingAuthorityId"]
+				testimony["bindingResultDigest"] = bindingResultDigest
+			}
+			if groupID := textValue(edge["groupId"]); groupID != "" {
+				testimony["groupId"] = edge["groupId"]
+			}
+			if iterationID != "" {
+				testimony["iterationId"] = iterationID
+			}
+			edgeTestimony = append(edgeTestimony, testimony)
 			logicalOrder++
 			if admission != "admitted" {
 				continue
 			}
-			to := objectValue(edge["to"])
-			next := graphToken{cellID: textValue(to["cellId"]), input: edgeInput, parent: token.parent, incoming: edge}
+			next := graphToken{
+				cellID:   textValue(objectValue(edge["to"])["cellId"]),
+				input:    edgeInput,
+				parent:   token.parent,
+				incoming: edge,
+			}
 			if textValue(edge["kind"]) == "return" {
 				next.resume = token.parent
 				if next.resume == "" {
-					next.resume = rootExecutionID + ":" + next.cellID + ":1"
+					next.resume = fmt.Sprintf("%s:%s:1", rootExecutionID, next.cellID)
 				}
+				if len(decompositionInputs) > 0 {
+					next.resumeInput = decompositionInputs[len(decompositionInputs)-1]
+				}
+			}
+			if destinationIterationID != "" {
+				next.iterationID = destinationIterationID
+			}
+			if len(destinationReturnIterations) > 0 {
+				next.returnIterations = destinationReturnIterations
+			}
+			if len(destinationDecompositionInputs) > 0 {
+				next.decompositionInput = destinationDecompositionInputs
+			}
+			if textValue(edge["kind"]) == "cancellation" {
+				next.cancellationRouted = true
 			}
 			queue = append(queue, next)
 		}
 	}
 	if final == nil {
-		return nil, fmt.Errorf("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME")
+		pending := []any{}
+		keys := make([]string, 0, len(joins))
+		for key := range joins {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			slots := sortedText(textSlice(joins[key]))
+			pending = append(pending, map[string]any{"key": key, "receivedSlotIds": slots})
+		}
+		payload, _ := json.Marshal(map[string]any{"pendingJoins": pending})
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: %s", string(payload))
 	}
-	pathCells := []any{}
-	for _, raw := range cellTestimony {
-		item := raw.(map[string]any)
-		pathCells = append(pathCells, map[string]any{"cellId": item["cellId"], "occurrenceId": item["occurrenceId"], "iterationId": nil, "outcomeVariant": item["outcomeVariant"], "disposition": item["disposition"]})
-	}
-	pathEdges := []any{}
-	for _, raw := range edgeTestimony {
-		item := raw.(map[string]any)
-		pathEdges = append(pathEdges, map[string]any{"edgeId": item["edgeId"], "iterationId": nil, "admissionDisposition": item["admissionDisposition"]})
-	}
-	pathDigest, _ := graphDigest(map[string]any{"cells": pathCells, "edges": pathEdges})
-	return map[string]any{
-		"disposition": final.Disposition, "outcome": final.OutcomeValue, "outcomeVariant": final.OutcomeVariant,
-		"cellTestimony": cellTestimony, "edgeTestimony": edgeTestimony, "observedPathDigest": pathDigest,
-	}, nil
+	return s.result(final.Disposition, final.OutcomeValue, final.OutcomeVariant, cellTestimony, edgeTestimony), nil
 }
 
-func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input any, executionID, rootExecutionID string) (GraphProviderOutcome, string, error) {
+func (s *SemanticExecutionGraphScheduler) admit(contractID string, value any, direction, cellID string) bool {
+	if s.admitContract == nil {
+		return true
+	}
+	return s.admitContract(contractID, value, direction, cellID)
+}
+
+func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input any, executionID, rootExecutionID string, token graphToken) (GraphProviderOutcome, string, error) {
 	execution := objectValue(cell["execution"])
 	if textValue(execution["authorityId"]) == "operation:for-each" {
 		return s.executeFold(cell, input, executionID, rootExecutionID)
 	}
 	slot := textValue(execution["providerSlotId"])
-	if slot == "" && textValue(execution["kind"]) == "junction" {
-		return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: variantOf(input, cell), Disposition: "completed"}, "", nil
-	}
 	binding := s.bindings[slot]
-	if binding == nil {
-		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", slot)
+	profile := ""
+	var provider GraphProvider
+	if binding != nil {
+		profile = textValue(binding["providerProfileId"])
+		provider = s.providers[profile]
 	}
-	profile := textValue(binding["providerProfileId"])
-	provider := s.providers[profile]
-	if provider == nil {
-		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", profile)
+	if slot != "" && (binding == nil || provider == nil) {
+		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: '%s'.", slot)
 	}
-	outcome, err := provider(input, GraphExecutionContext{
+	if provider == nil && textValue(execution["kind"]) != "junction" {
+		return GraphProviderOutcome{}, "", fmt.Errorf("UNDECLARED_EXECUTION_MECHANIC: '%s'.", textValue(cell["cellId"]))
+	}
+	context := GraphExecutionContext{
 		GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
-		RootExecutionID: rootExecutionID, ProviderProfile: profile, Configuration: objectValue(execution["configuration"]), PrimitiveProfile: textValue(execution["primitiveProfileId"]),
-		AuthorityID: textValue(execution["authorityId"]), RootInput: s.rootInput,
-	})
-	if outcome.OutcomeVariant == "" {
-		outcome.OutcomeVariant = variantOf(outcome.OutcomeValue, cell)
+		RootExecutionID: rootExecutionID, RootInput: s.rootInput, AuthorityID: textValue(execution["authorityId"]),
+		ProviderProfile: profile, Configuration: objectValue(execution["configuration"]),
+		PrimitiveProfile: textValue(execution["primitiveProfileId"]), CellAltitude: textValue(cell["altitude"]),
+		EffectSink: s.effectSink, IterationID: token.iterationID,
 	}
-	if outcome.Disposition == "" {
-		outcome.Disposition = "completed"
+	if len(token.decompositionInput) > 0 {
+		context.DecompositionInput = token.decompositionInput[len(token.decompositionInput)-1]
 	}
-	return outcome, profile, err
+	if provider == nil && textValue(execution["kind"]) == "junction" && textValue(execution["authorityId"]) == "junction:boolean-selection.v1" {
+		return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: boolVariant(graphTruthy(input)), Disposition: "completed"}, "", nil
+	}
+	if provider == nil {
+		return providerOutcome(input, cell), "", nil
+	}
+	raw, err := provider(input, context)
+	if err != nil {
+		return GraphProviderOutcome{OutcomeValue: map[string]any{"code": "CELL_EXECUTION_FAILED", "message": err.Error()}, OutcomeVariant: "FAILURE", Disposition: "failed"}, profile, nil
+	}
+	if raw.OutcomeVariant == "" {
+		raw.OutcomeVariant = variantOf(raw.OutcomeValue, cell)
+	}
+	if raw.Disposition == "" {
+		raw.Disposition = "completed"
+	}
+	return raw, profile, nil
 }
 
 // executeFold is the kernel-native `operation:for-each`. The scheduler owns the
-// collection read, ordering, accumulation and declared bound; the one bound
-// provider is the per-element body.
+// collection read, per-element admission, accumulation, ordering and the declared
+// bound; the one bound provider is the per-element body.
 func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input any, executionID, rootExecutionID string) (GraphProviderOutcome, string, error) {
 	execution := objectValue(cell["execution"])
 	configuration := objectValue(execution["configuration"])
+	cellID := textValue(cell["cellId"])
 	collection := graphValueAtPath(input, textValue(configuration["collectionValuePath"]))
 	items, ok := collection.([]any)
 	if !ok {
@@ -286,24 +533,31 @@ func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input
 			OutcomeVariant: "FAILURE", Disposition: "failed",
 		}, "", nil
 	}
+	if !s.admit(textValue(configuration["collectionContractId"]), collection, "input", cellID) {
+		return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "INPUT_REJECTED", Disposition: "rejected"}, "", nil
+	}
 	maximum := intValue(configuration["maximumIterations"])
 	if maximum < 1 || len(items) > maximum {
-		return GraphProviderOutcome{}, "", fmt.Errorf("FOR_EACH_BOUND_EXCEEDED: %q", textValue(cell["cellId"]))
+		return GraphProviderOutcome{}, "", fmt.Errorf("FOR_EACH_BOUND_EXCEEDED: '%s'.", cellID)
 	}
 	slot := textValue(execution["providerSlotId"])
 	binding := s.bindings[slot]
-	if binding == nil {
-		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", slot)
+	profile := ""
+	var provider GraphProvider
+	if binding != nil {
+		profile = textValue(binding["providerProfileId"])
+		provider = s.providers[profile]
 	}
-	profile := textValue(binding["providerProfileId"])
-	provider := s.providers[profile]
-	if provider == nil {
-		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: %q", profile)
+	if binding == nil || provider == nil {
+		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: '%s'.", slot)
 	}
 	results := make([]any, 0, len(items))
 	for index, element := range items {
+		if !s.admit(textValue(configuration["elementContractId"]), element, "input", cellID) {
+			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "INPUT_REJECTED", Disposition: "rejected"}, "", nil
+		}
 		outcome, err := provider(element, GraphExecutionContext{
-			GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
+			GraphID: textValue(s.graph["graphId"]), CellID: cellID, CellExecutionID: executionID,
 			RootExecutionID: rootExecutionID, ProviderProfile: profile, Configuration: configuration,
 			AuthorityID: textValue(execution["authorityId"]), RootInput: s.rootInput, FoldIndex: index,
 		})
@@ -313,6 +567,181 @@ func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input
 		results = append(results, outcome.OutcomeValue)
 	}
 	return GraphProviderOutcome{OutcomeValue: results, OutcomeVariant: "SUCCESS", Disposition: "completed"}, profile, nil
+}
+
+func (s *SemanticExecutionGraphScheduler) selectEdges(cellID, variant, disposition string, recurrenceCounts, recurrenceLimits map[string]int) ([]map[string]any, error) {
+	candidates := []map[string]any{}
+	for _, edge := range s.outgoing[cellID] {
+		kind := textValue(edge["kind"])
+		switch {
+		case disposition == "failed" || disposition == "rejected":
+			if kind == "failure" || (kind == "selection" && textValue(edge["selectsVariant"]) == variant) {
+				candidates = append(candidates, edge)
+			}
+		case disposition == "cancelled":
+			if kind == "cancellation" {
+				candidates = append(candidates, edge)
+			}
+		default:
+			if kind != "failure" && kind != "cancellation" {
+				candidates = append(candidates, edge)
+			}
+		}
+	}
+	selections := []map[string]any{}
+	for _, edge := range candidates {
+		if textValue(edge["kind"]) == "selection" {
+			selections = append(selections, edge)
+		}
+	}
+	if len(selections) > 0 {
+		matched := []map[string]any{}
+		for _, edge := range selections {
+			if textValue(edge["selectsVariant"]) == variant {
+				matched = append(matched, edge)
+			}
+		}
+		var group map[string]any
+		for _, candidate := range s.groupList {
+			groupID := textValue(candidate["groupId"])
+			for _, selection := range selections {
+				if textValue(selection["groupId"]) == groupID {
+					group = candidate
+					break
+				}
+			}
+			if group != nil {
+				break
+			}
+		}
+		var fallback map[string]any
+		if group != nil {
+			if defaultEdgeID := textValue(group["defaultEdgeId"]); defaultEdgeID != "" {
+				for _, selection := range selections {
+					if textValue(selection["edgeId"]) == defaultEdgeID {
+						fallback = selection
+						break
+					}
+				}
+			}
+		}
+		switch {
+		case len(matched) > 0:
+			candidates = matched
+		case fallback != nil:
+			candidates = []map[string]any{fallback}
+		default:
+			without := []map[string]any{}
+			for _, edge := range candidates {
+				if textValue(edge["kind"]) != "selection" {
+					without = append(without, edge)
+				}
+			}
+			candidates = without
+		}
+	}
+	recurrence := []map[string]any{}
+	for _, edge := range candidates {
+		if textValue(edge["kind"]) == "recurrence" && textValue(edge["selectsVariant"]) == variant {
+			recurrence = append(recurrence, edge)
+		}
+	}
+	for _, edge := range recurrence {
+		authorityID := textValue(edge["recurrenceAuthorityId"])
+		count := recurrenceCounts[authorityID] + 1
+		limit, present := recurrenceLimits[authorityID]
+		if !present {
+			authority := s.recurrences[authorityID]
+			limit = 0
+			if authority != nil {
+				limit = intValue(authority["maximumIterations"])
+			}
+		}
+		if count > limit {
+			return nil, fmt.Errorf("RECURRENCE_BOUND_EXCEEDED: '%s'.", authorityID)
+		}
+		recurrenceCounts[authorityID] = count
+	}
+	result := []map[string]any{}
+	if len(recurrence) > 0 {
+		result = append(result, recurrence...)
+	} else {
+		for _, edge := range candidates {
+			if textValue(edge["kind"]) != "recurrence" || textValue(edge["selectsVariant"]) == variant {
+				result = append(result, edge)
+			}
+		}
+	}
+	sort.SliceStable(result, func(i, j int) bool {
+		return graphLocaleCompare(textValue(result[i]["edgeId"]), textValue(result[j]["edgeId"])) < 0
+	})
+	return result, nil
+}
+
+func (s *SemanticExecutionGraphScheduler) complete(cell map[string]any, executionID string, token graphToken, completed GraphProviderOutcome, selected []map[string]any, canonicalDigest, realizedDigest string, sink *[]any, logicalOrder int) {
+	execution := objectValue(cell["execution"])
+	binding := s.bindings[textValue(execution["providerSlotId"])]
+	inputDigest, _ := graphDigest(token.input)
+	outcomeDigest, _ := graphDigest(completed.OutcomeValue)
+	testimony := map[string]any{
+		"testimonyType": "cell-execution-testimony.v1", "graphId": textValue(s.graph["graphId"]),
+		"canonicalGraphDigest": canonicalDigest, "realizedGraphDigest": realizedDigest,
+		"cellId": cell["cellId"], "cellAltitude": cell["altitude"], "cellExecutionId": executionID,
+		"rootExecutionId": s.rootExecution, "parentCellExecutionId": nullIfEmpty(token.parent),
+		"occurrenceId": executionID, "inputContractId": objectValue(cell["input"])["contractId"],
+		"inputDigest": inputDigest, "executionAuthorityId": execution["authorityId"], "authorityDigest": execution["authorityDigest"],
+		"outcomeContractId": objectValue(cell["outcome"])["contractId"], "outcomeDigest": outcomeDigest,
+		"outcomeVariant": completed.OutcomeVariant, "disposition": completed.Disposition,
+		"selectedEdgeIds": selectedEdgeIDs(selected), "logicalOrder": logicalOrder,
+	}
+	if token.iterationID != "" {
+		testimony["iterationId"] = token.iterationID
+	}
+	if binding != nil {
+		testimony["providerProfileId"] = binding["providerProfileId"]
+		testimony["providerProfileDigest"] = binding["providerProfileDigest"]
+	}
+	*sink = append(*sink, testimony)
+}
+
+func (s *SemanticExecutionGraphScheduler) result(disposition string, outcome any, outcomeVariant string, cellTestimony, edgeTestimony []any) map[string]any {
+	return map[string]any{
+		"disposition": disposition, "outcome": outcome, "outcomeVariant": outcomeVariant,
+		"cellTestimony": cellTestimony, "edgeTestimony": edgeTestimony,
+		"observedPathDigest": observedPathDigest(cellTestimony, edgeTestimony),
+	}
+}
+
+func observedPathDigest(cells, edges []any) string {
+	sortedCells := append([]any{}, cells...)
+	sort.SliceStable(sortedCells, func(i, j int) bool {
+		return intValue(objectValue(sortedCells[i])["logicalOrder"]) < intValue(objectValue(sortedCells[j])["logicalOrder"])
+	})
+	pathCells := []any{}
+	for _, raw := range sortedCells {
+		item := objectValue(raw)
+		pathCells = append(pathCells, map[string]any{
+			"cellId": item["cellId"], "occurrenceId": item["occurrenceId"], "iterationId": item["iterationId"],
+			"outcomeVariant": item["outcomeVariant"], "disposition": item["disposition"],
+		})
+	}
+	sortedEdges := append([]any{}, edges...)
+	sort.SliceStable(sortedEdges, func(i, j int) bool {
+		return intValue(objectValue(sortedEdges[i])["logicalOrder"]) < intValue(objectValue(sortedEdges[j])["logicalOrder"])
+	})
+	pathEdges := []any{}
+	for _, raw := range sortedEdges {
+		item := objectValue(raw)
+		pathEdges = append(pathEdges, map[string]any{
+			"edgeId": item["edgeId"], "iterationId": item["iterationId"], "admissionDisposition": item["admissionDisposition"],
+		})
+	}
+	digest, _ := graphDigest(map[string]any{"cells": pathCells, "edges": pathEdges})
+	return digest
+}
+
+func providerOutcome(value any, cell map[string]any) GraphProviderOutcome {
+	return GraphProviderOutcome{OutcomeValue: value, OutcomeVariant: variantOf(value, cell), Disposition: "completed"}
 }
 
 func graphValueAtPath(value any, declaredPath string) any {
@@ -347,63 +776,6 @@ func graphValueAtPath(value any, declaredPath string) any {
 		}
 	}
 	return current
-}
-
-func (s *SemanticExecutionGraphScheduler) selectEdges(cellID, variant, disposition string, recurrenceCounts map[string]int) ([]map[string]any, error) {
-	edges := append([]map[string]any(nil), s.outgoing[cellID]...)
-	filtered := []map[string]any{}
-	for _, edge := range edges {
-		kind := textValue(edge["kind"])
-		if disposition == "failed" || disposition == "rejected" {
-			if kind == "failure" || (kind == "selection" && textValue(edge["selectsVariant"]) == variant) {
-				filtered = append(filtered, edge)
-			}
-		} else if disposition == "cancelled" {
-			if kind == "cancellation" {
-				filtered = append(filtered, edge)
-			}
-		} else if kind != "failure" && kind != "cancellation" {
-			filtered = append(filtered, edge)
-		}
-	}
-	selections := []map[string]any{}
-	matched := []map[string]any{}
-	for _, edge := range filtered {
-		if textValue(edge["kind"]) == "selection" {
-			selections = append(selections, edge)
-			if textValue(edge["selectsVariant"]) == variant {
-				matched = append(matched, edge)
-			}
-		}
-	}
-	if len(selections) > 0 {
-		if len(matched) > 0 {
-			filtered = matched
-		} else {
-			without := []map[string]any{}
-			for _, edge := range filtered {
-				if textValue(edge["kind"]) != "selection" {
-					without = append(without, edge)
-				}
-			}
-			filtered = without
-		}
-	}
-	result := []map[string]any{}
-	for _, edge := range filtered {
-		if textValue(edge["kind"]) == "recurrence" {
-			if textValue(edge["selectsVariant"]) != variant {
-				continue
-			}
-			authorityID := textValue(edge["recurrenceAuthorityId"])
-			recurrenceCounts[authorityID]++
-			if recurrenceCounts[authorityID] > intValue(s.recurrences[authorityID]["maximumIterations"]) {
-				return nil, fmt.Errorf("RECURRENCE_BOUND_EXCEEDED: %q", authorityID)
-			}
-		}
-		result = append(result, edge)
-	}
-	return result, nil
 }
 
 func graphDigest(value any) (string, error) {
@@ -451,6 +823,8 @@ func intValue(value any) int {
 		return int(number)
 	case int:
 		return number
+	case int64:
+		return int(number)
 	default:
 		return 0
 	}
@@ -465,22 +839,104 @@ func nullIfEmpty(value string) any {
 
 func variantOf(value any, cell map[string]any) string {
 	if boolean, ok := value.(bool); ok {
-		if boolean {
-			return "TRUE"
+		return boolVariant(boolean)
+	}
+	variants := stringSlice(objectValue(cell["outcome"])["variants"])
+	if text, ok := value.(string); ok {
+		for _, variant := range variants {
+			if variant == text {
+				return text
+			}
 		}
-		return "FALSE"
 	}
 	if object, ok := value.(map[string]any); ok {
 		for _, key := range []string{"outcomeVariant", "variant", "route", "disposition", "status", "kind"} {
-			if result := textValue(object[key]); result != "" {
+			if result, ok := object[key].(string); ok {
 				return result
 			}
 		}
 	}
-	outcome := objectValue(cell["outcome"])
-	variants := stringSlice(outcome["variants"])
 	if len(variants) == 1 {
 		return variants[0]
 	}
 	return "SUCCESS"
+}
+
+func boolVariant(value bool) string {
+	if value {
+		return "TRUE"
+	}
+	return "FALSE"
+}
+
+func graphTruthy(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case bool:
+		return typed
+	case string:
+		return typed != ""
+	case float64:
+		return typed != 0
+	case int:
+		return typed != 0
+	case int64:
+		return typed != 0
+	default:
+		return true
+	}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func selectedEdgeIDs(selected []map[string]any) []any {
+	ids := make([]any, 0, len(selected))
+	for _, edge := range selected {
+		ids = append(ids, edge["edgeId"])
+	}
+	return ids
+}
+
+func appendText(base []string, item string) []string {
+	result := make([]string, 0, len(base)+1)
+	result = append(result, base...)
+	result = append(result, item)
+	return result
+}
+
+func appendAny(base []any, item any) []any {
+	result := make([]any, 0, len(base)+1)
+	result = append(result, base...)
+	result = append(result, item)
+	return result
+}
+
+func sortedText(values []string) []string {
+	result := append([]string{}, values...)
+	sort.SliceStable(result, func(i, j int) bool { return graphLocaleCompare(result[i], result[j]) < 0 })
+	return result
+}
+
+func textSlice(source map[string]any) []string {
+	keys := make([]string, 0, len(source))
+	for key := range source {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func sortedObject(source map[string]any) map[string]any {
+	result := map[string]any{}
+	for _, key := range sortedText(textSlice(source)) {
+		result[key] = source[key]
+	}
+	return result
 }

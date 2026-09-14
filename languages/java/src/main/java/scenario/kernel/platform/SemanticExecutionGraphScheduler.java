@@ -2,17 +2,14 @@ package scenario.kernel.platform;
 
 import scenario.kernel.adapters.JsonDocuments;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashSet;
 import java.util.Set;
 
 /** Target-native plan-v3 token scheduler. Capability authority is not interpreted here. */
@@ -26,6 +23,75 @@ public final class SemanticExecutionGraphScheduler {
         public ProviderOutcome(Object outcomeValue) { this(outcomeValue, null, "completed"); }
     }
 
+    @FunctionalInterface
+    public interface Effect { Object execute() throws Exception; }
+
+    @FunctionalInterface
+    public interface EffectSink { void accept(Map<String, Object> effect); }
+
+    @FunctionalInterface
+    public interface Cancelled { boolean isCancelled(); }
+
+    @FunctionalInterface
+    public interface ContractAdmission {
+        boolean admit(String contractId, Object value, String direction, String cellId) throws Exception;
+    }
+
+    public record BindingContext(
+        Map<String, Object> edge,
+        Map<String, Object> sourceCell,
+        Map<String, Object> targetCell,
+        String rootExecutionId,
+        String sourceCellExecutionId
+    ) {}
+
+    @FunctionalInterface
+    public interface BindingProjector {
+        Object project(String bindingAuthorityId, Object value, BindingContext context) throws Exception;
+    }
+
+    public record Options(
+        Map<String, Provider> providers,
+        Cancelled cancelled,
+        ContractAdmission admitContract,
+        BindingProjector projectBinding,
+        String rootExecutionId,
+        EffectSink effectSink
+    ) {
+        public Options {
+            providers = providers == null ? Map.of() : providers;
+        }
+
+        public static Options of(Map<String, Provider> providers) {
+            return new Options(providers, null, null, null, null, null);
+        }
+
+        public static Builder builder(Map<String, Provider> providers) {
+            return new Builder(providers);
+        }
+
+        public static final class Builder {
+            private final Map<String, Provider> providers;
+            private Cancelled cancelled;
+            private ContractAdmission admitContract;
+            private BindingProjector projectBinding;
+            private String rootExecutionId;
+            private EffectSink effectSink;
+
+            private Builder(Map<String, Provider> providers) { this.providers = providers; }
+
+            public Builder cancelled(Cancelled value) { this.cancelled = value; return this; }
+            public Builder admitContract(ContractAdmission value) { this.admitContract = value; return this; }
+            public Builder projectBinding(BindingProjector value) { this.projectBinding = value; return this; }
+            public Builder rootExecutionId(String value) { this.rootExecutionId = value; return this; }
+            public Builder effectSink(EffectSink value) { this.effectSink = value; return this; }
+
+            public Options build() {
+                return new Options(providers, cancelled, admitContract, projectBinding, rootExecutionId, effectSink);
+            }
+        }
+    }
+
     public record ExecutionContext(
         String graphId,
         String cellId,
@@ -35,24 +101,74 @@ public final class SemanticExecutionGraphScheduler {
         Map<String, Object> configuration,
         String primitiveProfileId,
         Object rootInput,
-        Integer foldIndex
+        Integer foldIndex,
+        String altitude,
+        String executionKind,
+        Object decompositionInput,
+        String iterationId,
+        EffectSink effectSink
     ) {
-        public Object invokePhysicalEffect(String requestedProfileId, Effect effect) throws Exception {
-            if (providerProfileId == null || !requestedProfileId.equals(primitiveProfileId)) {
-                throw new IllegalStateException("UNDECLARED_PHYSICAL_EFFECT: '" + requestedProfileId + "'");
+        public ExecutionContext(
+            String graphId,
+            String cellId,
+            String cellExecutionId,
+            String rootExecutionId,
+            String providerProfileId,
+            Map<String, Object> configuration,
+            String primitiveProfileId,
+            Object rootInput,
+            Integer foldIndex
+        ) {
+            this(graphId, cellId, cellExecutionId, rootExecutionId, providerProfileId, configuration, primitiveProfileId,
+                rootInput, foldIndex, null, null, null, null, null);
+        }
+
+        public Object invokePhysicalEffect(String requestedProfileId, Object effectInput, Effect effect) throws Exception {
+            if (!"physical".equals(altitude) || providerProfileId == null
+                || primitiveProfileId == null || !requestedProfileId.equals(primitiveProfileId)) {
+                throw new IllegalStateException("UNDECLARED_PHYSICAL_EFFECT: '" + requestedProfileId + "' from '" + cellId + "'.");
             }
-            return effect.execute();
+            Object result = effect.execute();
+            if (effectSink != null) {
+                Map<String, Object> emitted = new LinkedHashMap<>();
+                emitted.put("effectId", cellExecutionId + ":" + requestedProfileId);
+                emitted.put("primitiveProfileId", requestedProfileId);
+                emitted.put("cellExecutionId", cellExecutionId);
+                emitted.put("providerProfileId", providerProfileId);
+                emitted.put("inputDigest", GraphNormalizer.sha256(effectInput));
+                emitted.put("outcomeDigest", GraphNormalizer.sha256(result));
+                effectSink.accept(emitted);
+            }
+            return result;
+        }
+
+        public Object invokePhysicalEffect(String requestedProfileId, Effect effect) throws Exception {
+            return invokePhysicalEffect(requestedProfileId, null, effect);
         }
     }
 
-    @FunctionalInterface
-    public interface Effect { Object execute() throws Exception; }
+    private record Token(
+        String cellId,
+        Object input,
+        String parentExecutionId,
+        Map<String, Object> incomingEdge,
+        String resumeExecutionId,
+        Object resumeInput,
+        String iterationId,
+        List<String> returnIterationIds,
+        List<Object> decompositionInputs,
+        boolean cancellationRouted
+    ) {}
 
-    private record Token(String cellId, Object input, String parentExecutionId, String resumeExecutionId) {}
+    private record Executed(ProviderOutcome outcome, String providerProfileId) {}
+
+    private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay) {}
 
     private final Map<String, Object> graph;
-    private final Map<String, Provider> providers;
+    private final Map<String, Object> overlay;
+    private final Options effectiveOptions;
     private Object rootInput;
+    private String effectiveRootExecutionId;
     private final Map<String, Map<String, Object>> cells = new HashMap<>();
     private final Map<String, List<Map<String, Object>>> outgoing = new HashMap<>();
     private final Map<String, Map<String, Object>> bindings = new HashMap<>();
@@ -61,19 +177,26 @@ public final class SemanticExecutionGraphScheduler {
     private final Map<String, Map<String, Object>> decompositions = new HashMap<>();
 
     public SemanticExecutionGraphScheduler(Map<String, Object> plan, Map<String, Provider> providers) {
-        if (!"consumer-execution-embodiment-plan.v3".equals(plan.get("executionEmbodimentPlanType"))) {
-            throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
+        this(plan, Options.of(providers));
+    }
+
+    public SemanticExecutionGraphScheduler(Map<String, Object> plan, Options options) {
+        this(planParts(plan), options);
+    }
+
+    private SemanticExecutionGraphScheduler(PlanParts parts, Options options) {
+        this(parts.graph(), parts.overlay(), options);
+    }
+
+    public SemanticExecutionGraphScheduler(Map<String, Object> graph, Map<String, Object> overlay, Options options) {
+        Map<String, Object> admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
+        if (!"ADMITTED".equals(admission.get("disposition"))) {
+            throw new IllegalStateException(
+                "GRAPH_SCHEDULER_ADMISSION_REJECTED: " + JsonDocuments.canonicalize(admission.get("findings")));
         }
-        graph = object(plan.get("canonicalGraph"));
-        Map<String, Object> overlay = object(plan.get("realizationOverlay"));
-        if (!"sda-semantic-execution-graph.v1".equals(graph.get("graphType"))) {
-            throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
-        }
-        String graphDigest = digest(graph);
-        if (!graphDigest.equals(plan.get("canonicalGraphDigest")) || !graphDigest.equals(overlay.get("canonicalGraphDigest"))) {
-            throw new IllegalArgumentException("CANONICAL_TOPOLOGY_DIVERGENCE");
-        }
-        this.providers = Map.copyOf(providers);
+        this.graph = graph;
+        this.overlay = overlay;
+        this.effectiveOptions = options == null ? Options.of(Map.of()) : options;
         for (Map<String, Object> cell : objects(graph.get("cells"))) cells.put(text(cell.get("cellId")), cell);
         for (Map<String, Object> edge : objects(graph.get("edges"))) {
             outgoing.computeIfAbsent(text(object(edge.get("from")).get("cellId")), ignored -> new ArrayList<>()).add(edge);
@@ -85,15 +208,57 @@ public final class SemanticExecutionGraphScheduler {
         for (Map<String, Object> decomposition : objects(graph.get("decompositions"))) decompositions.put(text(decomposition.get("parentCellId")), decomposition);
     }
 
+    private static PlanParts planParts(Map<String, Object> plan) {
+        if (!"consumer-execution-embodiment-plan.v3".equals(plan.get("executionEmbodimentPlanType"))) {
+            throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
+        }
+        Map<String, Object> graph = object(plan.get("canonicalGraph"));
+        Map<String, Object> overlay = object(plan.get("realizationOverlay"));
+        if (!"sda-semantic-execution-graph.v1".equals(graph.get("graphType"))) {
+            throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
+        }
+        String digest = GraphNormalizer.sha256(graph);
+        if (!digest.equals(plan.get("canonicalGraphDigest")) || !digest.equals(overlay.get("canonicalGraphDigest"))) {
+            throw new IllegalArgumentException("CANONICAL_TOPOLOGY_DIVERGENCE");
+        }
+        return new PlanParts(graph, overlay);
+    }
+
+    public Map<String, Object> execute(Object input) throws Exception {
+        return execute(input, null);
+    }
+
     public Map<String, Object> execute(Object input, String suppliedRootExecutionId) throws Exception {
-        String rootExecutionId = suppliedRootExecutionId == null || suppliedRootExecutionId.isBlank()
-            ? "execution:" + graph.get("graphId") : suppliedRootExecutionId;
+        String rootExecutionId = suppliedRootExecutionId != null && !suppliedRootExecutionId.isBlank()
+            ? suppliedRootExecutionId
+            : effectiveOptions.rootExecutionId() != null && !effectiveOptions.rootExecutionId().isBlank()
+                ? effectiveOptions.rootExecutionId()
+                : "execution:" + graph.get("graphId");
+        effectiveRootExecutionId = rootExecutionId;
+        String canonicalDigest = GraphNormalizer.canonicalGraphDigest(graph);
+        String realizedDigest = GraphNormalizer.realizedGraphDigest(graph, overlay);
         rootInput = input;
         ArrayDeque<Token> queue = new ArrayDeque<>();
-        queue.add(new Token(text(graph.get("rootCellId")), input, null, null));
+        queue.add(token(text(graph.get("rootCellId")), input, null, null, null, null, null, null, null, false));
         Map<String, Integer> occurrences = new HashMap<>();
-        Map<String, Integer> recurrenceCounts = new HashMap<>();
-        Map<String, Map<String, Object>> joins = new HashMap<>();
+        Map<String, Integer> recurrenceCount = new HashMap<>();
+        Map<String, Integer> recurrenceLimit = new HashMap<>();
+        for (Map<String, Object> authority : objects(graph.get("recurrenceAuthorities"))) {
+            String authorityId = text(authority.get("recurrenceAuthorityId"));
+            int limit = authority.get("maximumIterations") instanceof Number maximum ? maximum.intValue() : 0;
+            if (authority.get("budgetContractId") != null && authority.get("budgetValuePath") != null) {
+                if (!admit(text(authority.get("budgetContractId")), input, "input", text(graph.get("rootCellId")))) {
+                    throw new IllegalStateException("RECURRENCE_BUDGET_CONTRACT_REJECTED: '" + authorityId + "'.");
+                }
+                Object declared = valueAtPath(input, text(authority.get("budgetValuePath")));
+                if (!isInteger(declared) || ((Number) declared).longValue() < 1) {
+                    throw new IllegalStateException("RECURRENCE_BUDGET_VALUE_REJECTED: '" + authorityId + "' at '" + authority.get("budgetValuePath") + "'.");
+                }
+                limit = Math.min(limit, ((Number) declared).intValue());
+            }
+            recurrenceLimit.put(authorityId, limit);
+        }
+        Map<String, Map<String, Object>> joinBuffers = new HashMap<>();
         Set<String> completedFirstJoins = new HashSet<>();
         List<Map<String, Object>> cellTestimony = new ArrayList<>();
         List<Map<String, Object>> edgeTestimony = new ArrayList<>();
@@ -102,136 +267,438 @@ public final class SemanticExecutionGraphScheduler {
         while (!queue.isEmpty()) {
             Token token = queue.removeFirst();
             Map<String, Object> cell = cells.get(token.cellId());
-            if (cell == null) throw new IllegalStateException("UNEXPECTED_CELL_EXECUTED: '" + token.cellId() + "'");
+            if (cell == null) throw new IllegalStateException("UNEXPECTED_CELL_EXECUTED: '" + token.cellId() + "'.");
+            Map<String, Object> recurrenceAuthority = token.incomingEdge() != null && "recurrence".equals(text(token.incomingEdge().get("kind")))
+                ? recurrences.get(text(token.incomingEdge().get("recurrenceAuthorityId"))) : null;
+            boolean cancellationRequested = !token.cancellationRouted()
+                && effectiveOptions.cancelled() != null && effectiveOptions.cancelled().isCancelled();
+            if (cancellationRequested && (recurrenceAuthority == null || "immediate".equals(text(recurrenceAuthority.get("cancellationPolicy"))))) {
+                Object outcome = terminal != null ? terminal.outcomeValue() : token.input();
+                return result("cancelled", outcome, "CANCELLED", cellTestimony, edgeTestimony);
+            }
+            boolean routeCancellation = cancellationRequested
+                && recurrenceAuthority != null && "route-cancelled".equals(text(recurrenceAuthority.get("cancellationPolicy")));
+            boolean completeThenCancel = cancellationRequested
+                && recurrenceAuthority != null && "complete-current".equals(text(recurrenceAuthority.get("cancellationPolicy")));
             int occurrence = occurrences.merge(token.cellId(), 1, Integer::sum);
-            String executionId = token.resumeExecutionId() == null
-                ? rootExecutionId + ":" + token.cellId() + ":" + occurrence : token.resumeExecutionId();
+            String cellExecutionId = token.resumeExecutionId() != null
+                ? token.resumeExecutionId() : rootExecutionId + ":" + token.cellId() + ":" + occurrence;
             Map<String, Object> decomposition = decompositions.get(token.cellId());
-            if (decomposition != null && token.resumeExecutionId() == null) {
+            if (decomposition != null && token.resumeExecutionId() == null && !routeCancellation) {
+                if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
+                    ProviderOutcome rejected = new ProviderOutcome(token.input(), "INPUT_REJECTED", "rejected");
+                    complete(cell, cellExecutionId, token, rejected, List.of(), canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
+                    terminal = rejected;
+                    continue;
+                }
                 List<String> entries = strings(decomposition.get("entryCellIds"));
                 entries.sort(String::compareTo);
-                for (String entry : entries) queue.add(new Token(entry, token.input(), executionId, null));
+                for (String entryCellId : entries) {
+                    queue.add(token(entryCellId, token.input(), cellExecutionId, null, null, null,
+                        token.iterationId(), appendString(token.returnIterationIds(), token.iterationId()),
+                        appendObject(token.decompositionInputs(), token.input()), false));
+                }
                 continue;
             }
-            ProviderOutcome outcome;
+            ProviderOutcome completed;
             String profile = null;
-            if (token.resumeExecutionId() != null) {
-                outcome = new ProviderOutcome(token.input(), variant(token.input(), cell), "completed");
+            if (routeCancellation) {
+                completed = new ProviderOutcome(token.input(), "CANCELLED", "cancelled");
+            } else if (token.resumeExecutionId() != null
+                && "operation:sda-authority-transformation-port.v1".equals(text(object(cell.get("execution")).get("authorityId")))) {
+                Object enteringInput = token.resumeInput() != null ? token.resumeInput() : token.input();
+                List<Object> decompositionInputs = new ArrayList<>(
+                    token.decompositionInputs() == null ? List.of() : token.decompositionInputs());
+                decompositionInputs.add(enteringInput);
+                Token resumed = new Token(token.cellId(), enteringInput, token.parentExecutionId(), token.incomingEdge(),
+                    token.resumeExecutionId(), token.resumeInput(), token.iterationId(), token.returnIterationIds(),
+                    decompositionInputs, token.cancellationRouted());
+                Executed executed = executeCell(cell, cellExecutionId, rootExecutionId, resumed);
+                completed = executed.outcome();
+                profile = executed.providerProfileId();
+            } else if (token.resumeExecutionId() != null) {
+                completed = new ProviderOutcome(token.input(), inferVariant(token.input(), cell), "completed");
+            } else if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
+                completed = new ProviderOutcome(token.input(), "INPUT_REJECTED", "rejected");
             } else {
-                Executed executed = executeCell(cell, token.input(), executionId, rootExecutionId);
-                outcome = executed.outcome();
+                Executed executed = executeCell(cell, cellExecutionId, rootExecutionId, token);
+                completed = executed.outcome();
                 profile = executed.providerProfileId();
             }
-            List<Map<String, Object>> selected = selectEdges(token.cellId(), outcome.outcomeVariant(), outcome.disposition(), recurrenceCounts);
-            Map<String, Object> cellEvidence = new LinkedHashMap<>();
-            cellEvidence.put("cellId", token.cellId());
-            cellEvidence.put("cellExecutionId", executionId);
-            cellEvidence.put("occurrenceId", executionId);
-            cellEvidence.put("outcomeVariant", outcome.outcomeVariant());
-            cellEvidence.put("disposition", outcome.disposition());
-            cellEvidence.put("providerProfileId", profile);
-            cellEvidence.put("logicalOrder", logicalOrder++);
-            cellTestimony.add(cellEvidence);
+            if ("completed".equals(completed.disposition())
+                && !admit(text(object(cell.get("outcome")).get("contractId")), completed.outcomeValue(), "outcome", token.cellId())) {
+                completed = new ProviderOutcome(completed.outcomeValue(), "OUTCOME_REJECTED", "rejected");
+            }
+            List<Map<String, Object>> selected = selectEdges(cell, completed, recurrenceCount, recurrenceLimit);
+            complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
+            if (routeCancellation && selected.isEmpty()) {
+                throw new IllegalStateException("RECURRENCE_CANCELLATION_ROUTE_MISSING: '"
+                    + recurrenceAuthority.get("recurrenceAuthorityId") + "' from '" + token.cellId() + "'.");
+            }
+            if (completeThenCancel) {
+                return result("cancelled", completed.outcomeValue(), "CANCELLED", cellTestimony, edgeTestimony);
+            }
             if (selected.isEmpty()) {
-                terminal = outcome;
+                terminal = completed;
                 continue;
             }
             for (Map<String, Object> edge : selected) {
-                Object edgeInput = outcome.outcomeValue();
-                String admission = "admitted";
-                if ("join".equals(edge.get("kind"))) {
-                    String key = edge.get("groupId") + ":" + object(edge.get("to")).get("cellId") + ":" + rootExecutionId;
+                Map<String, Object> target = cells.get(text(object(edge.get("to")).get("cellId")));
+                Object edgeInput = completed.outcomeValue();
+                if (edge.get("bindingAuthorityId") != null) {
+                    if (effectiveOptions.projectBinding() == null) {
+                        throw new IllegalStateException("UNDECLARED_EDGE_BINDING_MECHANIC: '" + edge.get("bindingAuthorityId") + "'.");
+                    }
+                    edgeInput = effectiveOptions.projectBinding().project(
+                        text(edge.get("bindingAuthorityId")), completed.outcomeValue(),
+                        new BindingContext(edge, cell, target, rootExecutionId, cellExecutionId));
+                }
+                String admissionDisposition = "admitted";
+                if ("join".equals(text(edge.get("kind")))) {
                     Map<String, Object> group = groups.get(text(edge.get("groupId")));
-                    boolean firstAdmitted = "first-admitted".equals(group.get("policy"));
-                    if (firstAdmitted && completedFirstJoins.contains(key)) {
-                        admission = "cancelled";
+                    String bufferKey = edge.get("groupId") + ":" + object(edge.get("to")).get("cellId") + ":"
+                        + (token.iterationId() != null ? token.iterationId() : rootExecutionId);
+                    if ("first-admitted".equals(text(group.get("policy"))) && completedFirstJoins.contains(bufferKey)) {
+                        admissionDisposition = "cancelled";
                     } else {
-                        Map<String, Object> buffer = joins.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
+                        Map<String, Object> buffer = joinBuffers.computeIfAbsent(bufferKey, ignored -> new LinkedHashMap<>());
                         buffer.put(text(edge.get("joinSlotId")), edgeInput);
-                        boolean ready = firstAdmitted || strings(group.get("requiredSlotIds")).stream().allMatch(buffer::containsKey);
-                        if (ready) {
-                            edgeInput = new LinkedHashMap<>(buffer);
-                            joins.remove(key);
-                            if (firstAdmitted) completedFirstJoins.add(key);
-                        } else admission = "buffered";
+                        boolean ready = "first-admitted".equals(text(group.get("policy")))
+                            || strings(group.get("requiredSlotIds")).stream().allMatch(buffer::containsKey);
+                        if (!ready) {
+                            admissionDisposition = "buffered";
+                        } else {
+                            Map<String, Object> joined = new LinkedHashMap<>();
+                            buffer.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                                .forEach(entry -> joined.put(entry.getKey(), entry.getValue()));
+                            edgeInput = joined;
+                            joinBuffers.remove(bufferKey);
+                            if ("first-admitted".equals(text(group.get("policy")))) completedFirstJoins.add(bufferKey);
+                        }
                     }
                 }
-                edgeTestimony.add(new LinkedHashMap<>(Map.of(
-                    "edgeId", edge.get("edgeId"), "admissionDisposition", admission, "logicalOrder", logicalOrder++
-                )));
-                if (!"admitted".equals(admission)) continue;
-                String target = text(object(edge.get("to")).get("cellId"));
-                String resume = "return".equals(edge.get("kind"))
-                    ? (token.parentExecutionId() == null ? rootExecutionId + ":" + target + ":1" : token.parentExecutionId()) : null;
-                queue.add(new Token(target, edgeInput, token.parentExecutionId(), resume));
+                String iterationId = "recurrence".equals(text(edge.get("kind")))
+                    ? "iteration:" + edge.get("recurrenceAuthorityId") + ":" + recurrenceCount.get(text(edge.get("recurrenceAuthorityId")))
+                    : token.iterationId();
+                List<String> returnIterationIds = token.returnIterationIds() == null ? List.of() : token.returnIterationIds();
+                List<Object> decompositionInputs = token.decompositionInputs() == null ? List.of() : token.decompositionInputs();
+                String destinationIterationId = "return".equals(text(edge.get("kind"))) && !returnIterationIds.isEmpty()
+                    ? returnIterationIds.get(returnIterationIds.size() - 1) : iterationId;
+                List<String> destinationReturnIterationIds = "return".equals(text(edge.get("kind")))
+                    ? new ArrayList<>(returnIterationIds.subList(0, Math.max(0, returnIterationIds.size() - 1))) : returnIterationIds;
+                List<Object> destinationDecompositionInputs = "return".equals(text(edge.get("kind")))
+                    ? new ArrayList<>(decompositionInputs.subList(0, Math.max(0, decompositionInputs.size() - 1))) : decompositionInputs;
+                Map<String, Object> evidence = new LinkedHashMap<>();
+                evidence.put("testimonyType", "edge-execution-testimony.v1");
+                evidence.put("graphId", graph.get("graphId"));
+                evidence.put("canonicalGraphDigest", canonicalDigest);
+                evidence.put("edgeId", edge.get("edgeId"));
+                evidence.put("edgeAuthorityDigest", edge.get("authorityDigest"));
+                evidence.put("sourceCellExecutionId", cellExecutionId);
+                evidence.put("sourceOutcomeDigest", GraphNormalizer.sha256(completed.outcomeValue()));
+                if (edge.get("bindingAuthorityId") != null) {
+                    evidence.put("bindingAuthorityId", edge.get("bindingAuthorityId"));
+                    evidence.put("bindingResultDigest", GraphNormalizer.sha256(edgeInput));
+                }
+                evidence.put("destinationCellId", object(edge.get("to")).get("cellId"));
+                evidence.put("destinationPortId", object(edge.get("to")).get("portId"));
+                if (edge.get("groupId") != null) evidence.put("groupId", edge.get("groupId"));
+                if (iterationId != null) evidence.put("iterationId", iterationId);
+                evidence.put("admissionDisposition", admissionDisposition);
+                evidence.put("logicalOrder", logicalOrder++);
+                edgeTestimony.add(evidence);
+                if (!"admitted".equals(admissionDisposition)) continue;
+                queue.add(token(text(object(edge.get("to")).get("cellId")), edgeInput, token.parentExecutionId(), edge,
+                    "return".equals(text(edge.get("kind")))
+                        ? (token.parentExecutionId() != null ? token.parentExecutionId() : rootExecutionId + ":" + target.get("cellId") + ":1") : null,
+                    "return".equals(text(edge.get("kind"))) && !decompositionInputs.isEmpty()
+                        ? decompositionInputs.get(decompositionInputs.size() - 1) : null,
+                    destinationIterationId, destinationReturnIterationIds, destinationDecompositionInputs,
+                    "cancellation".equals(text(edge.get("kind")))));
             }
         }
-        if (terminal == null) throw new IllegalStateException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
-        List<Map<String, Object>> pathCells = cellTestimony.stream().map(item -> {
+        if (terminal == null) {
+            List<Map<String, Object>> pendingJoins = new ArrayList<>();
+            List<String> keys = new ArrayList<>(joinBuffers.keySet());
+            keys.sort(String::compareTo);
+            for (String key : keys) {
+                List<String> received = new ArrayList<>(joinBuffers.get(key).keySet());
+                received.sort(String::compareTo);
+                Map<String, Object> pending = new LinkedHashMap<>();
+                pending.put("key", key);
+                pending.put("receivedSlotIds", received);
+                pendingJoins.add(pending);
+            }
+            throw new IllegalStateException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME: "
+                + JsonDocuments.canonicalize(Map.of("pendingJoins", pendingJoins)));
+        }
+        return result(terminal.disposition(), terminal.outcomeValue(), terminal.outcomeVariant(), cellTestimony, edgeTestimony);
+    }
+
+    private void complete(
+        Map<String, Object> cell,
+        String cellExecutionId,
+        Token token,
+        ProviderOutcome completed,
+        List<Map<String, Object>> selected,
+        String canonicalDigest,
+        String realizedDigest,
+        List<Map<String, Object>> sink,
+        int logicalOrder
+    ) {
+        Map<String, Object> execution = object(cell.get("execution"));
+        String slot = nullableText(execution.get("providerSlotId"));
+        Map<String, Object> binding = slot == null ? null : bindings.get(slot);
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("testimonyType", "cell-execution-testimony.v1");
+        evidence.put("graphId", graph.get("graphId"));
+        evidence.put("canonicalGraphDigest", canonicalDigest);
+        evidence.put("realizedGraphDigest", realizedDigest);
+        evidence.put("cellId", cell.get("cellId"));
+        evidence.put("cellAltitude", cell.get("altitude"));
+        evidence.put("cellExecutionId", cellExecutionId);
+        evidence.put("rootExecutionId", effectiveRootExecutionId);
+        evidence.put("parentCellExecutionId", token.parentExecutionId());
+        if (token.iterationId() != null) evidence.put("iterationId", token.iterationId());
+        evidence.put("occurrenceId", cellExecutionId);
+        evidence.put("inputContractId", object(cell.get("input")).get("contractId"));
+        evidence.put("inputDigest", GraphNormalizer.sha256(token.input()));
+        evidence.put("executionAuthorityId", execution.get("authorityId"));
+        evidence.put("authorityDigest", execution.get("authorityDigest"));
+        if (binding != null) {
+            evidence.put("providerProfileId", binding.get("providerProfileId"));
+            evidence.put("providerProfileDigest", binding.get("providerProfileDigest"));
+        }
+        evidence.put("outcomeContractId", object(cell.get("outcome")).get("contractId"));
+        evidence.put("outcomeDigest", GraphNormalizer.sha256(completed.outcomeValue()));
+        evidence.put("outcomeVariant", completed.outcomeVariant());
+        evidence.put("disposition", completed.disposition());
+        evidence.put("selectedEdgeIds", selected.stream().map(edge -> edge.get("edgeId")).toList());
+        evidence.put("logicalOrder", logicalOrder);
+        sink.add(evidence);
+    }
+
+    private Map<String, Object> result(
+        String disposition,
+        Object outcome,
+        String outcomeVariant,
+        List<Map<String, Object>> cellTestimony,
+        List<Map<String, Object>> edgeTestimony
+    ) {
+        List<Map<String, Object>> pathCells = new ArrayList<>();
+        for (Map<String, Object> item : cellTestimony) {
             Map<String, Object> reduced = new LinkedHashMap<>();
-            reduced.put("cellId", item.get("cellId")); reduced.put("occurrenceId", item.get("occurrenceId")); reduced.put("iterationId", null);
-            reduced.put("outcomeVariant", item.get("outcomeVariant")); reduced.put("disposition", item.get("disposition"));
-            return reduced;
-        }).toList();
-        List<Map<String, Object>> pathEdges = edgeTestimony.stream().map(item -> {
+            reduced.put("cellId", item.get("cellId"));
+            reduced.put("occurrenceId", item.get("occurrenceId"));
+            reduced.put("iterationId", item.get("iterationId"));
+            reduced.put("outcomeVariant", item.get("outcomeVariant"));
+            reduced.put("disposition", item.get("disposition"));
+            pathCells.add(reduced);
+        }
+        List<Map<String, Object>> pathEdges = new ArrayList<>();
+        for (Map<String, Object> item : edgeTestimony) {
             Map<String, Object> reduced = new LinkedHashMap<>();
-            reduced.put("edgeId", item.get("edgeId")); reduced.put("iterationId", null); reduced.put("admissionDisposition", item.get("admissionDisposition"));
-            return reduced;
-        }).toList();
+            reduced.put("edgeId", item.get("edgeId"));
+            reduced.put("iterationId", item.get("iterationId"));
+            reduced.put("admissionDisposition", item.get("admissionDisposition"));
+            pathEdges.add(reduced);
+        }
+        Map<String, Object> observed = new LinkedHashMap<>();
+        observed.put("cells", pathCells);
+        observed.put("edges", pathEdges);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("disposition", terminal.disposition()); result.put("outcome", terminal.outcomeValue()); result.put("outcomeVariant", terminal.outcomeVariant());
-        result.put("cellTestimony", cellTestimony); result.put("edgeTestimony", edgeTestimony); result.put("observedPathDigest", digest(Map.of("cells", pathCells, "edges", pathEdges)));
+        result.put("disposition", disposition);
+        result.put("outcome", outcome);
+        result.put("outcomeVariant", outcomeVariant);
+        result.put("cellTestimony", cellTestimony);
+        result.put("edgeTestimony", edgeTestimony);
+        result.put("observedPathDigest", GraphNormalizer.sha256(observed));
         return result;
     }
 
-    private record Executed(ProviderOutcome outcome, String providerProfileId) {}
-
-    private Executed executeCell(Map<String, Object> cell, Object input, String executionId, String rootExecutionId) throws Exception {
+    private Executed executeCell(Map<String, Object> cell, String cellExecutionId, String rootExecutionId, Token token) throws Exception {
         Map<String, Object> execution = object(cell.get("execution"));
-        if ("operation:for-each".equals(execution.get("authorityId"))) return executeFold(cell, input, executionId, rootExecutionId);
+        if ("operation:for-each".equals(execution.get("authorityId"))) {
+            return executeFold(cell, token.input(), cellExecutionId, rootExecutionId);
+        }
         String slot = nullableText(execution.get("providerSlotId"));
-        if (slot == null && "junction".equals(execution.get("kind"))) return new Executed(new ProviderOutcome(input, variant(input, cell), "completed"), null);
-        Map<String, Object> binding = bindings.get(slot);
-        if (binding == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'");
-        String profile = text(binding.get("providerProfileId"));
-        Provider provider = providers.get(profile);
-        if (provider == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + profile + "'");
-        ProviderOutcome raw = provider.execute(input, new ExecutionContext(
-            text(graph.get("graphId")), text(cell.get("cellId")), executionId, rootExecutionId, profile,
-            execution.get("configuration") instanceof Map<?, ?> ? object(execution.get("configuration")) : Map.of(),
-            nullableText(execution.get("primitiveProfileId")), rootInput, null
-        ));
-        return new Executed(new ProviderOutcome(
-            raw.outcomeValue(), raw.outcomeVariant() == null ? variant(raw.outcomeValue(), cell) : raw.outcomeVariant(),
-            raw.disposition() == null ? "completed" : raw.disposition()
-        ), profile);
+        Map<String, Object> binding = slot == null ? null : bindings.get(slot);
+        Provider provider = binding == null ? null : effectiveOptions.providers().get(text(binding.get("providerProfileId")));
+        if (slot != null && (binding == null || provider == null)) {
+            throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+        }
+        if (provider == null && !"junction".equals(text(execution.get("kind")))) {
+            throw new IllegalStateException("UNDECLARED_EXECUTION_MECHANIC: '" + cell.get("cellId") + "'.");
+        }
+        Object decompositionInput = token.decompositionInputs() != null && !token.decompositionInputs().isEmpty()
+            ? token.decompositionInputs().get(token.decompositionInputs().size() - 1) : null;
+        String profile = binding != null ? text(binding.get("providerProfileId")) : null;
+        ExecutionContext context = new ExecutionContext(
+            text(graph.get("graphId")), text(cell.get("cellId")), cellExecutionId, rootExecutionId, profile,
+            execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : null,
+            nullableText(execution.get("primitiveProfileId")), rootInput, null,
+            nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
+            decompositionInput, token.iterationId(), effectiveOptions.effectSink());
+        if (provider == null && "junction".equals(text(execution.get("kind")))
+            && "junction:boolean-selection.v1".equals(text(execution.get("authorityId")))) {
+            return new Executed(new ProviderOutcome(token.input(), truthy(token.input()) ? "TRUE" : "FALSE", "completed"), profile);
+        }
+        if (provider == null) {
+            return new Executed(providerOutcome(token.input(), cell), profile);
+        }
+        try {
+            return new Executed(providerOutcome(provider.execute(token.input(), context), cell), profile);
+        } catch (Exception error) {
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("code", "CELL_EXECUTION_FAILED");
+            value.put("message", error.getMessage() != null ? error.getMessage() : String.valueOf(error));
+            return new Executed(new ProviderOutcome(value, "FAILURE", "failed"), profile);
+        }
     }
 
-    private Executed executeFold(Map<String, Object> cell, Object input, String executionId, String rootExecutionId) throws Exception {
+    private Executed executeFold(Map<String, Object> cell, Object input, String cellExecutionId, String rootExecutionId) throws Exception {
         Map<String, Object> execution = object(cell.get("execution"));
-        Map<String, Object> configuration = execution.get("configuration") instanceof Map<?, ?> encoded ? object(encoded) : Map.of();
+        Map<String, Object> configuration = execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : Map.of();
         Object collection = valueAtPath(input, text(configuration.get("collectionValuePath")));
         if (!(collection instanceof List<?> items)) {
-            return new Executed(new ProviderOutcome(
-                Map.of("code", "FOR_EACH_COLLECTION_REJECTED", "path", text(configuration.get("collectionValuePath"))),
-                "FAILURE", "failed"), null);
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("code", "FOR_EACH_COLLECTION_REJECTED");
+            value.put("path", configuration.get("collectionValuePath"));
+            return new Executed(new ProviderOutcome(value, "FAILURE", "failed"), null);
         }
-        int maximum = configuration.get("maximumIterations") instanceof Number bound ? bound.intValue() : 0;
-        if (maximum < 1 || items.size() > maximum) throw new IllegalStateException("FOR_EACH_BOUND_EXCEEDED: '" + cell.get("cellId") + "'.");
+        if (!admit(nullableText(configuration.get("collectionContractId")), collection, "input", text(cell.get("cellId")))) {
+            return new Executed(new ProviderOutcome(input, "INPUT_REJECTED", "rejected"), null);
+        }
+        Object maximumValue = configuration.get("maximumIterations");
+        int maximum = maximumValue instanceof Number number ? number.intValue() : 0;
+        if (!isInteger(maximumValue) || maximum < 1 || items.size() > maximum) {
+            throw new IllegalStateException("FOR_EACH_BOUND_EXCEEDED: '" + cell.get("cellId") + "'.");
+        }
         String slot = nullableText(execution.get("providerSlotId"));
-        Map<String, Object> binding = bindings.get(slot);
-        if (binding == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'");
+        Map<String, Object> binding = slot == null ? null : bindings.get(slot);
+        Provider provider = binding == null ? null : effectiveOptions.providers().get(text(binding.get("providerProfileId")));
+        if (binding == null || provider == null) {
+            throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+        }
         String profile = text(binding.get("providerProfileId"));
-        Provider provider = providers.get(profile);
-        if (provider == null) throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + profile + "'");
         List<Object> results = new ArrayList<>();
         for (int index = 0; index < items.size(); index++) {
-            ProviderOutcome outcome = provider.execute(items.get(index), new ExecutionContext(
-                text(graph.get("graphId")), text(cell.get("cellId")), executionId, rootExecutionId, profile,
-                configuration, nullableText(execution.get("primitiveProfileId")), rootInput, index));
-            results.add(outcome.outcomeValue());
+            if (!admit(nullableText(configuration.get("elementContractId")), items.get(index), "input", text(cell.get("cellId")))) {
+                return new Executed(new ProviderOutcome(input, "INPUT_REJECTED", "rejected"), null);
+            }
+            ExecutionContext context = new ExecutionContext(
+                text(graph.get("graphId")), text(cell.get("cellId")), cellExecutionId, rootExecutionId, profile,
+                configuration, nullableText(execution.get("primitiveProfileId")), rootInput, index,
+                nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
+                null, null, effectiveOptions.effectSink());
+            results.add(providerOutcome(provider.execute(items.get(index), context), cell).outcomeValue());
         }
         return new Executed(new ProviderOutcome(results, "SUCCESS", "completed"), profile);
+    }
+
+    private List<Map<String, Object>> selectEdges(
+        Map<String, Object> cell,
+        ProviderOutcome completed,
+        Map<String, Integer> recurrenceCount,
+        Map<String, Integer> recurrenceLimit
+    ) {
+        String variant = completed.outcomeVariant();
+        String disposition = completed.disposition();
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        for (Map<String, Object> edge : outgoing.getOrDefault(text(cell.get("cellId")), List.of())) {
+            String kind = text(edge.get("kind"));
+            if ("failed".equals(disposition) || "rejected".equals(disposition)) {
+                if ("failure".equals(kind) || ("selection".equals(kind) && variant.equals(edge.get("selectsVariant")))) candidates.add(edge);
+            } else if ("cancelled".equals(disposition)) {
+                if ("cancellation".equals(kind)) candidates.add(edge);
+            } else if (!"failure".equals(kind) && !"cancellation".equals(kind)) {
+                candidates.add(edge);
+            }
+        }
+        List<Map<String, Object>> selections = new ArrayList<>();
+        for (Map<String, Object> edge : candidates) if ("selection".equals(edge.get("kind"))) selections.add(edge);
+        if (!selections.isEmpty()) {
+            List<Map<String, Object>> matched = new ArrayList<>();
+            for (Map<String, Object> edge : selections) if (variant.equals(edge.get("selectsVariant"))) matched.add(edge);
+            Map<String, Object> group = null;
+            for (Map<String, Object> candidateGroup : objects(graph.get("edgeGroups"))) {
+                String groupId = text(candidateGroup.get("groupId"));
+                boolean used = false;
+                for (Map<String, Object> edge : selections) {
+                    if (groupId.equals(edge.get("groupId"))) { used = true; break; }
+                }
+                if (used) { group = candidateGroup; break; }
+            }
+            Map<String, Object> fallback = null;
+            if (group != null && group.get("defaultEdgeId") != null) {
+                for (Map<String, Object> edge : selections) {
+                    if (text(group.get("defaultEdgeId")).equals(text(edge.get("edgeId")))) { fallback = edge; break; }
+                }
+            }
+            if (!matched.isEmpty()) {
+                candidates = matched;
+            } else if (fallback != null) {
+                candidates = new ArrayList<>(List.of(fallback));
+            } else {
+                List<Map<String, Object>> withoutSelection = new ArrayList<>();
+                for (Map<String, Object> edge : candidates) if (!"selection".equals(edge.get("kind"))) withoutSelection.add(edge);
+                candidates = withoutSelection;
+            }
+        }
+        List<Map<String, Object>> recurrence = new ArrayList<>();
+        for (Map<String, Object> edge : candidates) {
+            if ("recurrence".equals(edge.get("kind")) && variant.equals(edge.get("selectsVariant"))) recurrence.add(edge);
+        }
+        for (Map<String, Object> edge : recurrence) {
+            String authorityId = text(edge.get("recurrenceAuthorityId"));
+            int count = recurrenceCount.merge(authorityId, 1, Integer::sum);
+            int limit = recurrenceLimit.containsKey(authorityId)
+                ? recurrenceLimit.get(authorityId)
+                : (recurrences.get(authorityId).get("maximumIterations") instanceof Number maximum ? maximum.intValue() : 0);
+            if (count > limit) throw new IllegalStateException("RECURRENCE_BOUND_EXCEEDED: '" + authorityId + "'.");
+        }
+        List<Map<String, Object>> result = !recurrence.isEmpty() ? recurrence : withoutRecurrence(candidates, variant);
+        result.sort(Comparator.comparing(edge -> text(edge.get("edgeId"))));
+        return result;
+    }
+
+    private static List<Map<String, Object>> withoutRecurrence(List<Map<String, Object>> candidates, String variant) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Map<String, Object> edge : candidates) {
+            if (!"recurrence".equals(edge.get("kind")) || variant.equals(edge.get("selectsVariant"))) result.add(edge);
+        }
+        return result;
+    }
+
+    private static ProviderOutcome providerOutcome(Object value, Map<String, Object> cell) {
+        if (value instanceof ProviderOutcome outcome) {
+            return new ProviderOutcome(
+                outcome.outcomeValue(),
+                outcome.outcomeVariant() != null ? outcome.outcomeVariant() : inferVariant(outcome.outcomeValue(), cell),
+                outcome.disposition() != null ? outcome.disposition() : "completed");
+        }
+        return new ProviderOutcome(value, inferVariant(value, cell), "completed");
+    }
+
+    private static String inferVariant(Object value, Map<String, Object> cell) {
+        if (value instanceof Boolean flag) return flag ? "TRUE" : "FALSE";
+        List<String> variants = strings(object(cell.get("outcome")).get("variants"));
+        if (value instanceof String routed && variants.contains(routed)) return routed;
+        if (value instanceof Map<?, ?>) {
+            for (String key : List.of("outcomeVariant", "variant", "route", "disposition", "status", "kind")) {
+                String candidate = nullableText(object(value).get(key));
+                if (candidate != null) return candidate;
+            }
+        }
+        return variants.size() == 1 ? variants.get(0) : "SUCCESS";
+    }
+
+    private static boolean truthy(Object value) {
+        if (value == null) return false;
+        if (value instanceof Boolean flag) return flag;
+        if (value instanceof String string) return !string.isEmpty();
+        if (value instanceof Number number) return number.doubleValue() != 0;
+        return true;
     }
 
     private static Object valueAtPath(Object value, String declaredPath) {
@@ -257,59 +724,48 @@ public final class SemanticExecutionGraphScheduler {
             } else if (current instanceof Map<?, ?> map) {
                 if (!map.containsKey(segment)) return null;
                 current = map.get(segment);
-            } else return null;
+            } else {
+                return null;
+            }
         }
         return current;
     }
 
-    private List<Map<String, Object>> selectEdges(String cellId, String variant, String disposition, Map<String, Integer> recurrenceCounts) {
-        List<Map<String, Object>> candidates = new ArrayList<>();
-        for (Map<String, Object> edge : outgoing.getOrDefault(cellId, List.of())) {
-            String kind = text(edge.get("kind"));
-            if (("failed".equals(disposition) || "rejected".equals(disposition))) {
-                if ("failure".equals(kind) || ("selection".equals(kind) && variant.equals(edge.get("selectsVariant")))) candidates.add(edge);
-            } else if ("cancelled".equals(disposition)) {
-                if ("cancellation".equals(kind)) candidates.add(edge);
-            } else if (!"failure".equals(kind) && !"cancellation".equals(kind)) candidates.add(edge);
-        }
-        List<Map<String, Object>> selections = candidates.stream().filter(item -> "selection".equals(item.get("kind"))).toList();
-        if (!selections.isEmpty()) {
-            List<Map<String, Object>> matched = selections.stream().filter(item -> variant.equals(item.get("selectsVariant"))).toList();
-            candidates = matched.isEmpty() ? candidates.stream().filter(item -> !"selection".equals(item.get("kind"))).toList() : matched;
-        }
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (Map<String, Object> edge : candidates) {
-            if ("recurrence".equals(edge.get("kind"))) {
-                if (!variant.equals(edge.get("selectsVariant"))) continue;
-                String authorityId = text(edge.get("recurrenceAuthorityId"));
-                int count = recurrenceCounts.merge(authorityId, 1, Integer::sum);
-                if (count > ((Number) recurrences.get(authorityId).get("maximumIterations")).intValue()) throw new IllegalStateException("RECURRENCE_BOUND_EXCEEDED: '" + authorityId + "'");
-            }
-            result.add(edge);
-        }
-        result.sort(Comparator.comparing(item -> text(item.get("edgeId"))));
+    private boolean admit(String contractId, Object value, String direction, String cellId) throws Exception {
+        if (effectiveOptions.admitContract() == null) return true;
+        return effectiveOptions.admitContract().admit(contractId, value, direction, cellId);
+    }
+
+    private static Token token(
+        String cellId,
+        Object input,
+        String parentExecutionId,
+        Map<String, Object> incomingEdge,
+        String resumeExecutionId,
+        Object resumeInput,
+        String iterationId,
+        List<String> returnIterationIds,
+        List<Object> decompositionInputs,
+        boolean cancellationRouted
+    ) {
+        return new Token(cellId, input, parentExecutionId, incomingEdge, resumeExecutionId, resumeInput,
+            iterationId, returnIterationIds, decompositionInputs, cancellationRouted);
+    }
+
+    private static List<String> appendString(List<String> values, String value) {
+        List<String> result = new ArrayList<>(values == null ? List.of() : values);
+        result.add(value);
         return result;
     }
 
-    private static String variant(Object value, Map<String, Object> cell) {
-        if (value instanceof Boolean flag) return flag ? "TRUE" : "FALSE";
-        if (value instanceof Map<?, ?>) for (String key : List.of("outcomeVariant", "variant", "route", "disposition", "status", "kind")) {
-            String candidate = nullableText(object(value).get(key));
-            if (candidate != null) return candidate;
-        }
-        List<String> variants = strings(object(cell.get("outcome")).get("variants"));
-        return variants.size() == 1 ? variants.get(0) : "SUCCESS";
+    private static List<Object> appendObject(List<Object> values, Object value) {
+        List<Object> result = new ArrayList<>(values == null ? List.of() : values);
+        result.add(value);
+        return result;
     }
 
-    private static String digest(Object value) {
-        try {
-            byte[] bytes = MessageDigest.getInstance("SHA-256").digest(JsonDocuments.canonicalize(value).getBytes(StandardCharsets.UTF_8));
-            StringBuilder result = new StringBuilder("sha256:");
-            for (byte item : bytes) result.append(String.format("%02x", item));
-            return result.toString();
-        } catch (NoSuchAlgorithmException error) {
-            throw new IllegalStateException(error);
-        }
+    private static boolean isInteger(Object value) {
+        return value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long;
     }
 
     @SuppressWarnings("unchecked")

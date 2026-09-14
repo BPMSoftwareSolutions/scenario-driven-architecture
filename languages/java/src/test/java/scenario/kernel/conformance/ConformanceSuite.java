@@ -50,6 +50,7 @@ import scenario.kernel.platform.SemanticExecutionGraphExecutionProvider;
 import scenario.kernel.platform.SemanticExecutionGraphMechanicProvider;
 import scenario.kernel.platform.SemanticExecutionGraphOverlayProvider;
 import scenario.kernel.platform.SemanticExecutionGraphScheduler;
+import scenario.kernel.platform.SemanticExecutionGraphValidator;
 
 /** Dependency-free runner used by the repository-wide behavioral harness. */
 public final class ConformanceSuite {
@@ -120,6 +121,16 @@ public final class ConformanceSuite {
                 run("semantic execution graph v1", ConformanceSuite::semanticExecutionGraphV1);
                 run("for-each graph parity", ConformanceSuite::forEachGraphParity);
                 run("decomposed recurrence rejoin graph", ConformanceSuite::decomposedRecurrenceRejoinGraph);
+                run("bounded recurrence repeats only through its recurrence edge", ConformanceSuite::boundedRecurrence);
+                run("recurrence consumes a declared input budget", ConformanceSuite::budgetedRecurrence);
+                run("route-cancelled recurrence follows its cancellation edge", ConformanceSuite::routeCancelledRecurrence);
+                run("failure and cancellation use declared exceptional routes", ConformanceSuite::exceptionalRoutes);
+                run("selection executes one declared branch", ConformanceSuite::selectionBranch);
+                run("first-admitted join continues once and cancels later legs", ConformanceSuite::firstAdmittedJoin);
+                run("broadcast and all-required join wait for three legs", ConformanceSuite::broadcastAllRequiredJoin);
+                run("nested decomposition returns through its parent outcome", ConformanceSuite::nestedDecomposition);
+                run("decomposed transformation retains its entering carrier", ConformanceSuite::decomposedTransformationCarrier);
+                run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
                 run("graph compilation parity", ConformanceSuite::graphCompilationParity);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
@@ -525,6 +536,457 @@ public final class ConformanceSuite {
             return new SemanticExecutionGraphScheduler.ProviderOutcome(value);
         });
         return providers;
+    }
+
+    private static final String GRAPH_AUTHORITY_DIGEST = "sha256:" + "a".repeat(64);
+
+    private static Map<String, Object> map(Object... entries) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int index = 0; index < entries.length; index += 2) {
+            result.put((String) entries[index], entries[index + 1]);
+        }
+        return result;
+    }
+
+    private static Map<String, Object> graphCell(String id) {
+        return graphCell(id, map());
+    }
+
+    private static Map<String, Object> graphCell(String id, Map<String, Object> options) {
+        boolean slot = !Boolean.FALSE.equals(options.get("slot"));
+        String altitude = options.get("altitude") != null ? string(options.get("altitude")) : "mechanic";
+        String kind = options.get("kind") != null ? string(options.get("kind")) : ("physical".equals(altitude) ? "physical" : "mechanic");
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("portId", id + ":input");
+        input.put("contractId", options.get("inputContract") != null ? options.get("inputContract") : "value.v1");
+        if (options.get("cardinality") != null) input.put("cardinality", options.get("cardinality"));
+        Map<String, Object> execution = new LinkedHashMap<>();
+        execution.put("kind", kind);
+        execution.put("authorityId", options.get("authorityId") != null ? options.get("authorityId") : "authority:" + id);
+        execution.put("authorityDigest", GRAPH_AUTHORITY_DIGEST);
+        execution.put("protocolRef", "cell-execution-protocol.v1");
+        if (slot) execution.put("providerSlotId", "slot:" + id);
+        if (options.get("primitiveProfileId") != null) execution.put("primitiveProfileId", options.get("primitiveProfileId"));
+        if (options.get("configuration") != null) execution.put("configuration", options.get("configuration"));
+        Map<String, Object> outcome = new LinkedHashMap<>();
+        outcome.put("portId", id + ":outcome");
+        outcome.put("contractId", options.get("outcomeContract") != null ? options.get("outcomeContract") : "value.v1");
+        outcome.put("variants", options.get("variants") != null ? options.get("variants") : List.of("SUCCESS"));
+        Map<String, Object> cell = new LinkedHashMap<>();
+        cell.put("cellId", id);
+        cell.put("semanticAddress", "fixture/" + id);
+        cell.put("altitude", altitude);
+        cell.put("parentCellId", options.get("parentCellId"));
+        cell.put("input", input);
+        cell.put("execution", execution);
+        cell.put("outcome", outcome);
+        cell.put("sourcePointers", List.of("fixture.json#/" + id));
+        cell.put("sourceAuthorityDigests", List.of(GRAPH_AUTHORITY_DIGEST));
+        if (Boolean.TRUE.equals(options.get("terminal"))) cell.put("terminal", true);
+        return cell;
+    }
+
+    private static Map<String, Object> graphEdge(
+        String id, String kind, Map<String, Object> from, Map<String, Object> to, Map<String, Object> options
+    ) {
+        Map<String, Object> edge = new LinkedHashMap<>();
+        edge.put("edgeId", id);
+        edge.put("kind", kind);
+        Map<String, Object> fromPort = new LinkedHashMap<>();
+        fromPort.put("cellId", from.get("cellId"));
+        fromPort.put("portId", object(from.get("outcome")).get("portId"));
+        Map<String, Object> toPort = new LinkedHashMap<>();
+        toPort.put("cellId", to.get("cellId"));
+        toPort.put("portId", "return".equals(kind)
+            ? object(to.get("outcome")).get("portId") : object(to.get("input")).get("portId"));
+        edge.put("from", fromPort);
+        edge.put("to", toPort);
+        edge.put("edgeContractId", object(to.get("input")).get("contractId"));
+        edge.put("authorityDigest", GRAPH_AUTHORITY_DIGEST);
+        edge.put("sourcePointers", List.of("fixture.json#/edges/" + id));
+        edge.putAll(options);
+        return edge;
+    }
+
+    private static Map<String, Object> graph(
+        String id,
+        Map<String, Object> root,
+        List<Map<String, Object>> cells,
+        List<Map<String, Object>> edges,
+        Map<String, Object> options
+    ) {
+        Map<String, Object> graph = new LinkedHashMap<>();
+        graph.put("graphType", "sda-semantic-execution-graph.v1");
+        graph.put("graphId", "graph:" + id);
+        graph.put("graphVersion", "1.0.0");
+        graph.put("rootCellId", root.get("cellId"));
+        graph.put("authority", map("capabilityId", id, "authorityDigest", GRAPH_AUTHORITY_DIGEST, "sourceRefs", List.of("fixture.json")));
+        graph.put("cells", cells);
+        graph.put("edges", edges);
+        graph.put("decompositions", options.getOrDefault("decompositions", List.of()));
+        graph.put("edgeGroups", options.getOrDefault("edgeGroups", List.of()));
+        graph.put("recurrenceAuthorities", options.getOrDefault("recurrenceAuthorities", List.of()));
+        List<Map<String, Object>> slots = new ArrayList<>();
+        for (Map<String, Object> cell : cells) {
+            Object slotId = object(cell.get("execution")).get("providerSlotId");
+            if (slotId != null) {
+                slots.add(map("slotId", slotId, "cellId", cell.get("cellId"), "mechanicId", cell.get("cellId"),
+                    "profileConstraints", List.of("deterministic")));
+            }
+        }
+        graph.put("requiredProviderSlots", slots);
+        return graph;
+    }
+
+    private static Map<String, Object> overlayFor(Map<String, Object> graph, Map<String, Object> providersByCell) {
+        Map<String, Object> overlay = new LinkedHashMap<>();
+        overlay.put("overlayType", "execution-graph-realization-overlay.v1");
+        overlay.put("overlayId", "overlay:" + graph.get("graphId") + ":java");
+        overlay.put("graphId", graph.get("graphId"));
+        overlay.put("canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(graph));
+        overlay.put("targetId", "java");
+        List<Map<String, Object>> bindings = new ArrayList<>();
+        for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) {
+            String cellId = string(slot.get("cellId"));
+            bindings.add(map(
+                "slotId", slot.get("slotId"),
+                "cellId", cellId,
+                "mechanicId", slot.get("mechanicId"),
+                "providerProfileId", providersByCell.getOrDefault(cellId, "provider:" + cellId),
+                "providerProfileDigest", GraphNormalizer.sha256(Map.of("cellId", cellId)),
+                "implementationRef", "fixture-provider"));
+        }
+        overlay.put("providerBindings", bindings);
+        overlay.put("physicalCells", List.of());
+        overlay.put("physicalEdges", List.of());
+        return overlay;
+    }
+
+    private static void boundedRecurrence() throws Exception {
+        Map<String, Object> loop = graphCell("cell:loop", map("variants", List.of("CONTINUE", "STOP")));
+        Map<String, Object> done = graphCell("cell:done", map("terminal", true));
+        Map<String, Object> recur = graphEdge("edge:recur", "recurrence", loop, loop,
+            map("selectsVariant", "CONTINUE", "groupId", "group:recur", "recurrenceAuthorityId", "recurrence:loop"));
+        Map<String, Object> stop = graphEdge("edge:stop", "selection", loop, done,
+            map("selectsVariant", "STOP", "groupId", "group:stop"));
+        Map<String, Object> source = graph("recurrence", loop, List.of(loop, done), List.of(recur, stop), map(
+            "edgeGroups", List.of(
+                map("groupId", "group:recur", "kind", "recurrence", "edgeIds", List.of("edge:recur"), "policy", "bounded"),
+                map("groupId", "group:stop", "kind", "selection", "edgeIds", List.of("edge:stop"),
+                    "policy", "exactly-one", "exhaustive", true, "exclusive", true)),
+            "recurrenceAuthorities", List.of(map(
+                "recurrenceAuthorityId", "recurrence:loop", "continuationVariant", "CONTINUE", "stopVariant", "STOP",
+                "maximumIterations", 3, "cancellationPolicy", "immediate", "authorityDigest", GRAPH_AUTHORITY_DIGEST))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "recurrence admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:loop", (input, context) -> {
+            long count = ((Number) object(input).get("count")).longValue();
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(map("count", count + 1), count < 2 ? "CONTINUE" : "STOP", "completed");
+        });
+        providers.put("provider:cell:done", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("count", 0));
+        equal(3L, object(result.get("outcome")).get("count"), "bounded recurrence outcome");
+        equal(2L, objects(result.get("edgeTestimony")).stream().filter(item -> "edge:recur".equals(item.get("edgeId"))).count(),
+            "bounded recurrence traversals");
+        Map<String, SemanticExecutionGraphScheduler.Provider> runaway = new LinkedHashMap<>();
+        runaway.put("provider:cell:loop", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(map("value", 1), "CONTINUE", "completed"));
+        runaway.put("provider:cell:done", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+        expectFailureContains("RECURRENCE_BOUND_EXCEEDED", () ->
+            new SemanticExecutionGraphScheduler(source, overlay, SemanticExecutionGraphScheduler.Options.of(runaway)).execute(map("count", 0)));
+    }
+
+    private static void budgetedRecurrence() throws Exception {
+        Map<String, Object> loop = graphCell("cell:budgeted-loop", map("variants", List.of("RETRY", "REGENERATE", "STOP")));
+        Map<String, Object> done = graphCell("cell:budgeted-done", map("terminal", true));
+        Map<String, Object> retry = graphEdge("edge:budgeted-retry", "recurrence", loop, loop,
+            map("selectsVariant", "RETRY", "groupId", "group:budgeted", "recurrenceAuthorityId", "recurrence:budgeted"));
+        Map<String, Object> regenerate = graphEdge("edge:budgeted-regenerate", "recurrence", loop, loop,
+            map("selectsVariant", "REGENERATE", "groupId", "group:budgeted", "recurrenceAuthorityId", "recurrence:budgeted"));
+        Map<String, Object> stop = graphEdge("edge:budgeted-stop", "selection", loop, done,
+            map("selectsVariant", "STOP", "groupId", "group:budgeted-stop"));
+        Map<String, Object> source = graph("budgeted-recurrence", loop, List.of(loop, done), List.of(retry, regenerate, stop), map(
+            "edgeGroups", List.of(
+                map("groupId", "group:budgeted", "kind", "recurrence", "edgeIds", List.of("edge:budgeted-retry", "edge:budgeted-regenerate"), "policy", "bounded"),
+                map("groupId", "group:budgeted-stop", "kind", "selection", "edgeIds", List.of("edge:budgeted-stop"),
+                    "policy", "exactly-one", "exhaustive", true, "exclusive", true)),
+            "recurrenceAuthorities", List.of(map(
+                "recurrenceAuthorityId", "recurrence:budgeted", "continuationVariant", "RETRY",
+                "continuationVariants", List.of("RETRY", "REGENERATE"), "stopVariant", "STOP", "maximumIterations", 10,
+                "budgetContractId", "request.v1", "budgetValuePath", "/attemptBudget",
+                "cancellationPolicy", "immediate", "authorityDigest", GRAPH_AUTHORITY_DIGEST))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "budget admission");
+        int[] counter = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:budgeted-loop", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(input, counter[0]++ % 2 == 1 ? "REGENERATE" : "RETRY", "completed"));
+        providers.put("provider:cell:budgeted-done", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+        expectFailureContains("RECURRENCE_BOUND_EXCEEDED", () ->
+            new SemanticExecutionGraphScheduler(source, overlay, SemanticExecutionGraphScheduler.Options.of(providers))
+                .execute(map("attemptBudget", 2, "count", 0)));
+        regenerate.put("selectsVariant", "UNDECLARED");
+        List<String> codes = objects(new SemanticExecutionGraphValidator().validate(source, null).get("findings")).stream()
+            .map(item -> string(item.get("code"))).toList();
+        check(codes.contains("RECURRENCE_CONTINUATION_VARIANT_MISMATCH"), "continuation variant mismatch finding");
+    }
+
+    private static void routeCancelledRecurrence() throws Exception {
+        Map<String, Object> loop = graphCell("cell:cancel-loop", map("variants", List.of("CONTINUE", "STOP")));
+        Map<String, Object> done = graphCell("cell:cancel-done", map("terminal", true));
+        Map<String, Object> cancelled = graphCell("cell:cancelled", map("terminal", true));
+        Map<String, Object> recur = graphEdge("edge:cancel-recur", "recurrence", loop, loop,
+            map("selectsVariant", "CONTINUE", "groupId", "group:cancel-recur", "recurrenceAuthorityId", "recurrence:cancel"));
+        Map<String, Object> stop = graphEdge("edge:cancel-stop", "selection", loop, done,
+            map("selectsVariant", "STOP", "groupId", "group:cancel-stop"));
+        Map<String, Object> cancel = graphEdge("edge:cancel-route", "cancellation", loop, cancelled, map("groupId", "group:cancel-route"));
+        Map<String, Object> source = graph("route-cancelled", loop, List.of(loop, done, cancelled), List.of(recur, stop, cancel), map(
+            "edgeGroups", List.of(
+                map("groupId", "group:cancel-recur", "kind", "recurrence", "edgeIds", List.of("edge:cancel-recur"), "policy", "bounded"),
+                map("groupId", "group:cancel-stop", "kind", "selection", "edgeIds", List.of("edge:cancel-stop"),
+                    "policy", "exactly-one", "exhaustive", true, "exclusive", true),
+                map("groupId", "group:cancel-route", "kind", "cancellation", "edgeIds", List.of("edge:cancel-route"), "policy", "first-match")),
+            "recurrenceAuthorities", List.of(map(
+                "recurrenceAuthorityId", "recurrence:cancel", "continuationVariant", "CONTINUE", "stopVariant", "STOP",
+                "maximumIterations", 3, "cancellationPolicy", "route-cancelled", "authorityDigest", GRAPH_AUTHORITY_DIGEST))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "route cancellation admission");
+        int[] checks = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:cancel-loop", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(input, "CONTINUE", "completed"));
+        providers.put("provider:cell:cancel-done", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+        providers.put("provider:cell:cancelled", (input, context) -> {
+            Map<String, Object> value = new LinkedHashMap<>(object(input));
+            value.put("routedCancellation", true);
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(value);
+        });
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.builder(providers).cancelled(() -> ++checks[0] > 1).build())
+            .execute(map());
+        equal("completed", result.get("disposition"), "route cancellation disposition");
+        equal(map("routedCancellation", true), result.get("outcome"), "route cancellation outcome");
+        check(objects(result.get("edgeTestimony")).stream().anyMatch(item -> "edge:cancel-route".equals(item.get("edgeId"))),
+            "route cancellation traversed its declared edge");
+    }
+
+    private static void exceptionalRoutes() throws Exception {
+        for (String kind : List.of("failure", "cancellation")) {
+            String variant = "failure".equals(kind) ? "FAILURE" : "CANCELLED";
+            String disposition = "failure".equals(kind) ? "failed" : "cancelled";
+            Map<String, Object> root = graphCell("cell:" + kind, map("variants", List.of(variant)));
+            Map<String, Object> terminal = graphCell("cell:" + kind + ":terminal", map("terminal", true));
+            Map<String, Object> route = graphEdge("edge:" + kind, kind, root, terminal, map("groupId", "group:" + kind));
+            Map<String, Object> source = graph(kind, root, List.of(root, terminal), List.of(route), map(
+                "edgeGroups", List.of(map("groupId", "group:" + kind, "kind", kind, "edgeIds", List.of("edge:" + kind), "policy", "first-match"))));
+            Map<String, Object> overlay = overlayFor(source, map());
+            equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), kind + " route admission");
+            Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+            providers.put("provider:cell:" + kind, (input, context) ->
+                new SemanticExecutionGraphScheduler.ProviderOutcome(map("routed", kind), variant, disposition));
+            providers.put("provider:cell:" + kind + ":terminal", (input, context) ->
+                new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+            Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+                SemanticExecutionGraphScheduler.Options.of(providers)).execute(map());
+            equal(List.of("edge:" + kind), objects(result.get("edgeTestimony")).stream().map(item -> item.get("edgeId")).toList(),
+                kind + " exceptional route");
+        }
+    }
+
+    private static void selectionBranch() throws Exception {
+        Map<String, Object> root = graphCell("cell:choose", map("variants", List.of("LEFT", "RIGHT")));
+        Map<String, Object> left = graphCell("cell:left", map("terminal", true));
+        Map<String, Object> right = graphCell("cell:right", map("terminal", true));
+        Map<String, Object> leftEdge = graphEdge("edge:left", "selection", root, left, map("selectsVariant", "LEFT", "groupId", "group:choice"));
+        Map<String, Object> rightEdge = graphEdge("edge:right", "selection", root, right, map("selectsVariant", "RIGHT", "groupId", "group:choice"));
+        Map<String, Object> source = graph("selection", root, List.of(root, left, right), List.of(leftEdge, rightEdge), map(
+            "edgeGroups", List.of(map("groupId", "group:choice", "kind", "selection", "edgeIds", List.of("edge:left", "edge:right"),
+                "policy", "exactly-one", "exhaustive", true, "exclusive", true))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "selection admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:choose", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(map("chosen", "left"), "LEFT", "completed"));
+        providers.put("provider:cell:left", (input, context) -> {
+            Map<String, Object> value = new LinkedHashMap<>(object(input));
+            value.put("result", "left");
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(value);
+        });
+        providers.put("provider:cell:right", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(map("result", "right")));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("request", true));
+        equal("left", object(result.get("outcome")).get("result"), "selection outcome");
+        equal(List.of("cell:choose", "cell:left"), objects(result.get("cellTestimony")).stream().map(item -> item.get("cellId")).toList(),
+            "selection cells");
+        equal(List.of("edge:left"), objects(result.get("edgeTestimony")).stream().map(item -> item.get("edgeId")).toList(),
+            "selection edges");
+    }
+
+    private static void firstAdmittedJoin() throws Exception {
+        Map<String, Object> root = graphCell("cell:first-broadcast");
+        Map<String, Object> fast = graphCell("cell:fast");
+        Map<String, Object> slow = graphCell("cell:slow");
+        Map<String, Object> joined = graphCell("cell:first-joined", map("terminal", true));
+        List<Map<String, Object>> broadcastEdges = new ArrayList<>();
+        broadcastEdges.add(graphEdge("edge:first:cell:fast", "broadcast", root, fast, map("groupId", "group:first-broadcast")));
+        broadcastEdges.add(graphEdge("edge:first:cell:slow", "broadcast", root, slow, map("groupId", "group:first-broadcast")));
+        List<Map<String, Object>> joinEdges = new ArrayList<>();
+        joinEdges.add(graphEdge("edge:first-join:fast", "join", fast, joined, map("groupId", "group:first-join", "joinSlotId", "fast")));
+        joinEdges.add(graphEdge("edge:first-join:slow", "join", slow, joined, map("groupId", "group:first-join", "joinSlotId", "slow")));
+        List<Map<String, Object>> edges = new ArrayList<>(broadcastEdges);
+        edges.addAll(joinEdges);
+        Map<String, Object> source = graph("first-admitted", root, List.of(root, fast, slow, joined), edges, map(
+            "edgeGroups", List.of(
+                map("groupId", "group:first-broadcast", "kind", "broadcast",
+                    "edgeIds", List.of("edge:first:cell:fast", "edge:first:cell:slow"), "policy", "all"),
+                map("groupId", "group:first-join", "kind", "join",
+                    "edgeIds", List.of("edge:first-join:fast", "edge:first-join:slow"),
+                    "policy", "first-admitted", "joinCellId", "cell:first-joined", "requiredSlotIds", List.of()))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "first join admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        for (Map<String, Object> cell : objects(source.get("cells"))) {
+            String cellId = string(cell.get("cellId"));
+            providers.put("provider:" + cellId, (input, context) ->
+                "cell:first-joined".equals(cellId) ? new SemanticExecutionGraphScheduler.ProviderOutcome(input)
+                    : new SemanticExecutionGraphScheduler.ProviderOutcome(cellId));
+        }
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute("start");
+        equal(map("fast", "cell:fast"), result.get("outcome"), "first join outcome");
+        equal(1L, objects(result.get("cellTestimony")).stream().filter(item -> "cell:first-joined".equals(item.get("cellId"))).count(),
+            "first join executes once");
+        Map<String, Object> slowEvidence = objects(result.get("edgeTestimony")).stream()
+            .filter(item -> "edge:first-join:slow".equals(item.get("edgeId"))).findFirst().orElseThrow();
+        equal("cancelled", slowEvidence.get("admissionDisposition"), "later join leg cancelled");
+    }
+
+    private static void broadcastAllRequiredJoin() throws Exception {
+        Map<String, Object> root = graphCell("cell:broadcast");
+        Map<String, Object> a = graphCell("cell:a");
+        Map<String, Object> b = graphCell("cell:b");
+        Map<String, Object> c = graphCell("cell:c");
+        Map<String, Object> join = graphCell("cell:join", map("terminal", true, "cardinality", "named-product"));
+        List<Map<String, Object>> edges = new ArrayList<>();
+        for (Map<String, Object> target : List.of(a, b, c)) {
+            edges.add(graphEdge("edge:broadcast:" + target.get("cellId"), "broadcast", root, target, map("groupId", "group:broadcast")));
+        }
+        String[][] slots = {{"cell:a", "a"}, {"cell:b", "b"}, {"cell:c", "c"}};
+        for (String[] entry : slots) {
+            Map<String, Object> from = "a".equals(entry[1]) ? a : "b".equals(entry[1]) ? b : c;
+            edges.add(graphEdge("edge:join:" + entry[1], "join", from, join,
+                map("groupId", "group:join", "joinSlotId", entry[1], "bindingAuthorityId", "binding:join:" + entry[1])));
+        }
+        Map<String, Object> source = graph("fanout-join", root, List.of(root, a, b, c, join), edges, map(
+            "edgeGroups", List.of(
+                map("groupId", "group:broadcast", "kind", "broadcast",
+                    "edgeIds", List.of("edge:broadcast:cell:a", "edge:broadcast:cell:b", "edge:broadcast:cell:c"), "policy", "all"),
+                map("groupId", "group:join", "kind", "join",
+                    "edgeIds", List.of("edge:join:a", "edge:join:b", "edge:join:c"),
+                    "policy", "all-required", "joinCellId", "cell:join", "requiredSlotIds", List.of("a", "b", "c")))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "all-required join admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        for (Map<String, Object> cell : objects(source.get("cells"))) {
+            String cellId = string(cell.get("cellId"));
+            providers.put("provider:" + cellId, (input, context) ->
+                "cell:join".equals(cellId) ? new SemanticExecutionGraphScheduler.ProviderOutcome(input)
+                    : new SemanticExecutionGraphScheduler.ProviderOutcome(cellId));
+        }
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.builder(providers)
+                .projectBinding((bindingAuthorityId, value, context) -> bindingAuthorityId + ":" + value).build())
+            .execute("start");
+        equal(map("a", "binding:join:a:cell:a", "b", "binding:join:b:cell:b", "c", "binding:join:c:cell:c"),
+            result.get("outcome"), "all-required join outcome");
+        equal(2L, objects(result.get("edgeTestimony")).stream()
+            .filter(item -> "buffered".equals(item.get("admissionDisposition"))).count(), "all-required join buffers two legs");
+    }
+
+    private static void nestedDecomposition() throws Exception {
+        Map<String, Object> parent = graphCell("cell:parent", map("altitude", "scenario", "kind", "scenario", "slot", false, "terminal", true));
+        Map<String, Object> child = graphCell("cell:child", map("parentCellId", "cell:parent"));
+        Map<String, Object> returned = graphEdge("edge:return", "return", child, parent, map());
+        Map<String, Object> source = graph("nested", parent, List.of(parent, child), List.of(returned), map(
+            "decompositions", List.of(map("parentCellId", "cell:parent", "entryCellIds", List.of("cell:child"),
+                "exitCellIds", List.of("cell:child"), "returnBindingAuthorityId", "binding:return"))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "nested decomposition admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:child", (input, context) -> {
+            Map<String, Object> value = new LinkedHashMap<>(object(input));
+            value.put("nested", true);
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(value);
+        });
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("value", 1));
+        equal(map("value", 1, "nested", true), result.get("outcome"), "nested decomposition outcome");
+        equal(List.of("cell:child", "cell:parent"),
+            objects(result.get("cellTestimony")).stream().map(item -> item.get("cellId")).toList(), "nested decomposition cells");
+    }
+
+    private static void decomposedTransformationCarrier() throws Exception {
+        Map<String, Object> transformation = graphCell("cell:lexical-transformation",
+            map("altitude", "scenario", "kind", "scenario", "slot", false, "terminal", true));
+        Map<String, Object> preceding = graphCell("cell:lexical-preceding-leaf", map("parentCellId", "cell:lexical-transformation"));
+        Map<String, Object> expression = graphCell("cell:lexical-final-expression", map("parentCellId", "cell:lexical-transformation"));
+        Map<String, Object> sequence = graphEdge("edge:lexical-sequence", "sequence", preceding, expression, map());
+        Map<String, Object> returned = graphEdge("edge:lexical-return", "return", expression, transformation, map());
+        Map<String, Object> source = graph("decomposed-transformation-lexical-input", transformation,
+            List.of(transformation, preceding, expression), List.of(sequence, returned), map(
+                "decompositions", List.of(map("parentCellId", "cell:lexical-transformation",
+                    "entryCellIds", List.of("cell:lexical-preceding-leaf"), "exitCellIds", List.of("cell:lexical-final-expression"),
+                    "returnBindingAuthorityId", "binding:lexical-return"))));
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "lexical transformation admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:lexical-preceding-leaf", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(false));
+        providers.put("provider:cell:lexical-final-expression", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(map("enteringCarrier", context.decompositionInput(), "precedingLeafOutcome", input)));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("scenarioId", "preserved"));
+        equal(map("enteringCarrier", map("scenarioId", "preserved"), "precedingLeafOutcome", false),
+            result.get("outcome"), "lexical transformation carrier");
+    }
+
+    private static void physicalEffectAdmission() throws Exception {
+        Map<String, Object> physical = graphCell("cell:physical",
+            map("altitude", "physical", "kind", "physical", "primitiveProfileId", "primitive:test", "terminal", true));
+        Map<String, Object> source = graph("physical", physical, List.of(physical), List.of(), map());
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"), "physical admission");
+        List<Map<String, Object>> effects = new ArrayList<>();
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:physical", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(
+            context.invokePhysicalEffect("primitive:test", input, () -> map("effected", true))));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.builder(providers).effectSink(effects::add).build()).execute(map());
+        equal("completed", result.get("disposition"), "physical effect disposition");
+        equal(1, effects.size(), "physical effect testimony");
+        check(effects.get(0).get("cellExecutionId") != null && effects.get(0).get("providerProfileId") != null,
+            "physical effect carries execution and provider testimony");
+
+        Map<String, SemanticExecutionGraphScheduler.Provider> wrong = new LinkedHashMap<>();
+        wrong.put("provider:cell:physical", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(
+            context.invokePhysicalEffect("primitive:other", input, () -> map("effected", false))));
+        Map<String, Object> failed = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(wrong)).execute(map());
+        equal("failed", failed.get("disposition"), "undeclared physical effect fails");
+        check(string(object(failed.get("outcome")).get("message")).contains("UNDECLARED_PHYSICAL_EFFECT"),
+            "undeclared physical effect code");
+    }
+
+    private static void expectFailureContains(String code, CheckedRunnable action) throws Exception {
+        try {
+            action.run();
+        } catch (Exception error) {
+            String message = error.getMessage() != null ? error.getMessage() : String.valueOf(error);
+            check(message.contains(code), "expected " + code + " but observed " + message);
+            return;
+        }
+        throw new AssertionError("expected failure " + code);
     }
 
     private static void run(String name, CheckedRunnable test) throws Exception {
