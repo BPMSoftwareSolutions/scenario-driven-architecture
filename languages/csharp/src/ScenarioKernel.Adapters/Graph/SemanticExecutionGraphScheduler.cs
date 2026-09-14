@@ -30,7 +30,8 @@ public sealed record GraphExecutionContext(
     JsonObject? Configuration,
     string? PrimitiveProfileId,
     JsonNode? DecompositionInput,
-    int? FoldIndex = null)
+    int? FoldIndex = null,
+    JsonNode? RootInput = null)
 {
     public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
         string requestedPrimitiveProfileId,
@@ -65,6 +66,7 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly Dictionary<string, JsonObject> groups = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> recurrences = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> decompositions = new(StringComparer.Ordinal);
+    private JsonNode? rootInput;
 
     public SemanticExecutionGraphScheduler(
         JsonObject plan,
@@ -103,6 +105,7 @@ public sealed class SemanticExecutionGraphScheduler
     {
         var rootExecutionId = string.IsNullOrWhiteSpace(suppliedRootExecutionId)
             ? $"execution:{graph["graphId"]!.GetValue<string>()}" : suppliedRootExecutionId;
+        rootInput = input;
         var queue = new Queue<Token>();
         queue.Enqueue(new Token(graph["rootCellId"]!.GetValue<string>(), input?.DeepClone(), null));
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -312,7 +315,7 @@ public sealed class SemanticExecutionGraphScheduler
         var raw = await provider(input?.DeepClone(), new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-            decompositionInput?.DeepClone()), cancellationToken);
+            decompositionInput?.DeepClone(), RootInput: rootInput?.DeepClone()), cancellationToken);
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
@@ -346,7 +349,7 @@ public sealed class SemanticExecutionGraphScheduler
         {
             var context = new GraphExecutionContext(
                 Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index);
+                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, rootInput?.DeepClone());
             var raw = await provider(array[index]?.DeepClone(), context, cancellationToken);
             results.Add(raw.OutcomeValue?.DeepClone());
         }

@@ -759,6 +759,21 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
 });
 
+test("pure mechanic provider evaluates scheduler-shaped cells", async () => {
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-mechanic-provider.mjs");
+  const { createMechanicProvider } = await import(pathToFileURL(providerPath).href);
+  const provider = createMechanicProvider();
+  const read = provider({ carrier: { value: 7 } }, { cellId: "cell:path", authorityId: "mechanic:path.v1", configuration: { op: "path", from: "input", path: "carrier.value" } });
+  assert.equal(read.outcomeValue, 7);
+  const built = provider({ value: 2 }, {
+    cellId: "cell:object", authorityId: "mechanic:object.v1", decompositionInput: { value: 2 }, rootInput: { value: 2 },
+    configuration: { op: "object", fields: { doubled: { op: "path", from: "input", path: "value" } } }
+  });
+  assert.deepEqual(built.outcomeValue, { doubled: 2 });
+  const identity = provider({ kept: true }, { cellId: "cell:identity", authorityId: "mechanic:identity.v1" });
+  assert.deepEqual(identity.outcomeValue, { kept: true });
+});
+
 test("compilation provider accepts a declared authority document", async () => {
   const query = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "examples/generic-capability/projected/query/conformance-query.json"), "utf8"));
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs");

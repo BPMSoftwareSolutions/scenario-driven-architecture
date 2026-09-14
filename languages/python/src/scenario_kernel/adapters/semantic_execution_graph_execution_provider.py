@@ -68,12 +68,16 @@ def _resolve_providers(
         sda_root = context.get("sdaRoot") if isinstance(context, Mapping) else None
         if not isinstance(sda_root, str) or sda_root == "":
             raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_SDA_ROOT_MISSING")
-        return {
-            str(cast(Mapping[str, Any], entry)["providerProfileId"]): _load_provider(
-                str(cast(Mapping[str, Any], entry)["module"]), str(cast(Mapping[str, Any], entry)["export"]), sda_root
-            )
-            for entry in declared
-        }
+        providers: dict[str, Provider] = {}
+        for raw in declared:
+            entry = cast(Mapping[str, Any], raw)
+            provider = _load_provider(str(entry["module"]), str(entry["export"]), sda_root)
+            # A factory export builds one provider per invocation, which keeps
+            # collection-recurrence occurrence state from leaking between runs.
+            if entry.get("factory") is True:
+                provider = cast(Provider, cast(Any, provider)())
+            providers[str(entry["providerProfileId"])] = provider
+        return providers
     resolver = context.get("resolve_provider") if isinstance(context, Mapping) else None
     if callable(resolver):
         bindings = (plan.get("realizationOverlay") or {}).get("providerBindings") or []

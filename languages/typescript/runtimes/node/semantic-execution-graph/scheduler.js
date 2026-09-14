@@ -47,6 +47,7 @@ export class GraphTokenScheduler {
     #cellById;
     #outgoing;
     #bindingBySlot;
+    #rootInput = null;
     constructor(graph, overlay, options) {
         const admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
         if (admission.disposition !== "ADMITTED")
@@ -70,6 +71,7 @@ export class GraphTokenScheduler {
         const canonicalDigest = canonicalGraphDigest(this.#graph);
         const realizedDigest = realizedGraphDigest(this.#graph, this.#overlay);
         const rootExecutionId = this.#options.rootExecutionId ?? `execution:${this.#graph.graphId}`;
+        this.#rootInput = input;
         const queue = [{ cellId: this.#graph.rootCellId, input, parentCellExecutionId: null }];
         const cellTestimony = [];
         const edgeTestimony = [];
@@ -240,6 +242,7 @@ export class GraphTokenScheduler {
             throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${cell.cellId}'.`);
         const context = Object.freeze({
             graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
+            rootInput: this.#rootInput,
             authorityId: cell.execution.authorityId,
             ...(token.decompositionInputs?.length > 0 ? { decompositionInput: token.decompositionInputs.at(-1) } : {}),
             ...(binding ? { providerProfileId: binding.providerProfileId } : {}), ...(token.iterationId ? { iterationId: token.iterationId } : {}),

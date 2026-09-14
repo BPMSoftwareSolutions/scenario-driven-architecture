@@ -32,7 +32,9 @@ async function resolveDeclaredProviders(plan, configuration, context) {
       if (typeof providerExport !== "function") {
         throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${entry.export}'`);
       }
-      return [entry.providerProfileId, providerExport];
+      // A factory export builds one provider per invocation, which keeps
+      // collection-recurrence occurrence state from leaking between runs.
+      return [entry.providerProfileId, entry.factory === true ? providerExport() : providerExport];
     }));
     return Object.fromEntries(resolved);
   }

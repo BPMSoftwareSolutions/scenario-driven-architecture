@@ -36,6 +36,7 @@ class GraphExecutionContext:
     configuration: Mapping[str, JsonValue] | None
     decomposition_input: JsonValue | None = None
     fold_index: int | None = None
+    root_input: JsonValue | None = None
 
     def invoke_physical_effect(
         self,
@@ -69,6 +70,7 @@ class SemanticExecutionGraphScheduler:
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         self._providers = providers
         self._project_binding = project_binding
+        self._root_input: JsonValue | None = None
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
         self._edges: dict[str, list[dict[str, Any]]] = {}
         for item in cast(list[dict[str, Any]], self._graph["edges"]):
@@ -82,6 +84,7 @@ class SemanticExecutionGraphScheduler:
 
     def execute(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
         root_id = root_execution_id or f"execution:{self._graph['graphId']}"
+        self._root_input = input_value
         queue: list[dict[str, Any]] = [{"cellId": self._graph["rootCellId"], "input": input_value, "parent": None}]
         occurrences: dict[str, int] = {}
         recurrence_counts: dict[str, int] = {}
@@ -256,6 +259,7 @@ class SemanticExecutionGraphScheduler:
             root_execution_id=root_id, provider_profile_id=profile,
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
             decomposition_input=decomposition_input,
+            root_input=self._root_input,
         )
         raw = provider(input_value, context)
         if isinstance(raw, Mapping) and "outcomeValue" in raw:
@@ -302,6 +306,7 @@ class SemanticExecutionGraphScheduler:
                 root_execution_id=root_id, provider_profile_id=profile,
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
                 fold_index=index,
+                root_input=self._root_input,
             )
             raw = provider(element, context)
             results.append(cast(JsonValue, raw["outcomeValue"]) if isinstance(raw, Mapping) and "outcomeValue" in raw else cast(JsonValue, raw))

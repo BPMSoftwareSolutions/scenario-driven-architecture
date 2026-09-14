@@ -73,6 +73,13 @@ public static class SemanticExecutionGraphExecutionProvider
             ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_TYPE_MISSING: '{typeName}'");
         var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
             ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
+        // A factory export builds one provider per invocation, which keeps
+        // collection-recurrence occurrence state from leaking between runs.
+        if (entry["factory"] is JsonValue factoryFlag && factoryFlag.GetValue<bool>())
+        {
+            if (method.Invoke(null, null) is GraphProvider factoryProvider) return factoryProvider;
+            throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID: '{methodName}'");
+        }
         var parameters = method.GetParameters();
         return (input, graphContext, token) => InvokeProvider(method, parameters, input, graphContext, token);
     }

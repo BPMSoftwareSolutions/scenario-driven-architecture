@@ -79,6 +79,15 @@
       "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
     }
   ],
+  "schedulerProviders": [
+    {
+      "providerProfileId": "sda-semantic-value-graph-provider.v1",
+      "effectClassification": "pure",
+      "providerModule": "semantic-execution-graph-mechanic-provider.mjs",
+      "providerExport": "createMechanicProvider",
+      "factory": true
+    }
+  ],
   "contractAdmissions": [
     {
       "platformCapabilityId": "sda-fixture-contract-validator.v1",

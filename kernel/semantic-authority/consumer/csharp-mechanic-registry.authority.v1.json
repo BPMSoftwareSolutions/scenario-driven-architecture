@@ -43,6 +43,15 @@
       "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
     }
   ],
+  "schedulerProviders": [
+    {
+      "providerProfileId": "sda-semantic-value-graph-provider.v1",
+      "effectClassification": "pure",
+      "providerModule": "Graph/SemanticExecutionGraphMechanicProvider.cs",
+      "providerExport": "CreateMechanicProvider",
+      "factory": true
+    }
+  ],
   "contractAdmissions": [],
   "eventPorts": [
     {

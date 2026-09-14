@@ -15,6 +15,7 @@ from .filesystem_artifact_store_provider import store_artifact
 from .load_memory_scenario import load_memory_scenario
 from .semantic_execution_graph_compilation_provider import compile_semantic_execution_graph
 from .semantic_execution_graph_execution_provider import execute_semantic_execution_graph
+from .semantic_execution_graph_mechanic_provider import create_mechanic_provider
 from .semantic_execution_graph_compiler import (
     SemanticExecutionGraphCompiler,
     SemanticExecutionGraphValidator,
@@ -37,6 +38,7 @@ __all__ = [
     "canonical_graph_digest",
     "normalize_graph",
     "compile_semantic_execution_graph",
+    "create_mechanic_provider",
     "execute_semantic_execution_graph",
     "load_memory_scenario",
     "store_artifact",

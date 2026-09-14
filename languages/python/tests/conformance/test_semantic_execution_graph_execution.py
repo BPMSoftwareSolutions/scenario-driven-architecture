@@ -3,7 +3,28 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scenario_kernel.adapters import execute_semantic_execution_graph
+from scenario_kernel.adapters import create_mechanic_provider, execute_semantic_execution_graph
+from scenario_kernel.platform.execution_graph import GraphExecutionContext
+
+
+def test_pure_mechanic_provider_evaluates_scheduler_shaped_cells() -> None:
+    provider = create_mechanic_provider()
+    read = provider(
+        {"carrier": {"value": 7}},
+        GraphExecutionContext("g", "cell:path", "e", "re", None, {"op": "path", "from": "input", "path": "carrier.value"}),
+    )
+    assert read["outcomeValue"] == 7  # type: ignore[index]
+    built = provider(
+        {"value": 2},
+        GraphExecutionContext(
+            "g", "cell:object", "e", "re", None,
+            {"op": "object", "fields": {"doubled": {"op": "path", "from": "input", "path": "value"}}},
+            decomposition_input={"value": 2}, root_input={"value": 2},
+        ),
+    )
+    assert built["outcomeValue"] == {"doubled": 2}  # type: ignore[index]
+    identity = provider({"kept": True}, GraphExecutionContext("g", "cell:identity", "e", "re", None, None))
+    assert identity["outcomeValue"] == {"kept": True}  # type: ignore[index]
 
 
 def test_carrier_callable_entry_executes_a_declared_graph() -> None:

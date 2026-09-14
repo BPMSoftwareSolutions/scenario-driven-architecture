@@ -51,6 +51,15 @@
       "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
     }
   ],
+  "schedulerProviders": [
+    {
+      "providerProfileId": "sda-semantic-value-graph-provider.v1",
+      "effectClassification": "pure",
+      "providerModule": "adapters/semantic_execution_graph_mechanic_provider.py",
+      "providerExport": "create_mechanic_provider",
+      "factory": true
+    }
+  ],
   "contractAdmissions": [],
   "eventPorts": [
     {
