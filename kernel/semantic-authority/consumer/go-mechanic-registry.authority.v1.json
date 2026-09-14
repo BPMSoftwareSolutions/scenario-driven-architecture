@@ -1,0 +1,103 @@
+{
+  "registryType": "go-mechanic-registry-authority.v1",
+  "authorityId": "go-mechanic-registry-authority.v1",
+  "authorityVersion": "1.0.0",
+  "language": "go",
+  "providerModuleRoot": "languages/go",
+  "graphProviderProfiles": [
+    {
+      "profileId": "go-deterministic-semantic-value-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/semantic-value-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877",
+      "providerModule": "platform/platform.go",
+      "providerExport": "SemanticTransformationEngine",
+      "effectClassification": "pure",
+      "testimonyRequired": true
+    },
+    {
+      "profileId": "go-profile-bound-physical-provider.v1",
+      "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
+      "mechanicAuthorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+      "providerModule": "platform/execution_graph.go",
+      "providerExport": "NewSemanticExecutionGraphScheduler",
+      "effectClassification": "effect",
+      "testimonyRequired": true
+    }
+  ],
+  "runtimeSupportImports": [
+    {
+      "name": "SemanticTransformationEngine",
+      "providerModule": "platform/platform.go"
+    },
+    {
+      "name": "AdmittedConsumerPlatform",
+      "providerModule": "platform/platform.go"
+    }
+  ],
+  "admittedExternalDependencies": [],
+  "nativeExecutionOperations": [
+    {
+      "operationKind": "for-each",
+      "cellAuthorityId": "operation:for-each",
+      "implementation": "kernel-scheduler",
+      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+    }
+  ],
+  "schedulerProviders": [
+    {
+      "providerProfileId": "sda-semantic-value-graph-provider.v1",
+      "effectClassification": "pure",
+      "providerModule": "platform/graph_mechanic_provider.go",
+      "providerExport": "CreateMechanicProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-read-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/graph_declared_read_provider.go",
+      "providerExport": "CreateDeclaredReadProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "sda-platform-effect-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "platform/graph_effect_provider.go",
+      "providerExport": "CreatePlatformEffectProvider",
+      "factory": true
+    }
+  ],
+  "contractAdmissions": [],
+  "eventPorts": [
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-compilation-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_compilation_provider.go",
+      "providerExport": "CompileSemanticExecutionGraph",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-execution-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_execution_provider.go",
+      "providerExport": "ExecuteSemanticExecutionGraph",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_overlay_provider.go",
+      "providerExport": "BuildSemanticExecutionGraphOverlay",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-filesystem-artifact-store.v1",
+      "kind": "direct",
+      "providerModule": "platform/graph_artifact_store_provider.go",
+      "providerExport": "StoreArtifact",
+      "invocation": "configuration"
+    }
+  ],
+  "stateProjections": [],
+  "evidenceEvaluators": [],
+  "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
+}
