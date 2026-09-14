@@ -1,0 +1,102 @@
+package platform
+
+import "fmt"
+
+func CompilationSources(input any) (map[string]any, error) {
+	inputObject, ok := input.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID")
+	}
+	capability := objectValue(inputObject["capability"])
+	if capability != nil {
+		if _, declared := capability["capabilityId"].(string); declared {
+			if _, scenarios := inputObject["scenarios"].([]any); scenarios {
+				return inputObject, nil
+			}
+		}
+	}
+	graph := inputObject
+	if authorityGraph := objectValue(inputObject["authorityGraph"]); authorityGraph != nil {
+		graph = authorityGraph
+	}
+	var capabilityID any
+	if capability != nil {
+		capabilityID = capability["capabilityId"]
+	} else {
+		capabilityID = inputObject["capabilityId"]
+	}
+	capabilityIDText, declaredCapability := capabilityID.(string)
+	rootScenarioID, declaredRoot := graph["rootScenarioId"].(string)
+	_, declaredScenarios := graph["scenarios"].([]any)
+	if !declaredCapability || !declaredRoot || !declaredScenarios {
+		return nil, fmt.Errorf("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID")
+	}
+	sources := map[string]any{
+		"capability":           map[string]any{"capabilityId": capabilityIDText, "rootScenarioId": rootScenarioID},
+		"scenarios":            graph["scenarios"],
+		"transitions":          compilationValueOrEmpty(graph["transitions"]),
+		"executionAuthorities": compilationValueOrEmpty(graph["executionAuthorities"]),
+		"interfaceAuthority":   graph["interfaceAuthority"],
+	}
+	for _, key := range []string{"scenarioOutcomes", "edgeGroups", "recurrenceAuthorities"} {
+		if value := graph[key]; value != nil {
+			sources[key] = value
+		}
+	}
+	transformations := graph["semanticTransformations"]
+	if transformations == nil {
+		transformations = inputObject["semanticTransformations"]
+	}
+	if transformations != nil {
+		sources["semanticTransformations"] = transformations
+	}
+	sourceRefs := graph["sourceRefs"]
+	if sourceRefs == nil {
+		sourceRefs = inputObject["sourceRefs"]
+	}
+	if sourceRefs != nil {
+		sources["sourceRefs"] = sourceRefs
+	}
+	if authorityDigest := inputObject["authorityDigest"]; authorityDigest != nil {
+		sources["authorityDigest"] = authorityDigest
+	}
+	return sources, nil
+}
+
+func CompileSemanticExecutionGraph(_ any, input any) (map[string]any, error) {
+	sources, err := CompilationSources(input)
+	if err != nil {
+		return nil, err
+	}
+	compiled, err := (SemanticExecutionGraphCompiler{}).Compile(sources)
+	if err != nil {
+		return nil, err
+	}
+	graph := objectValue(compiled["graph"])
+	digest, err := CanonicalGraphDigest(graph)
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]any{}
+	for key, value := range compiled {
+		result[key] = value
+	}
+	result["canonicalGraph"] = graph
+	result["canonicalGraphDigest"] = digest
+	if inputObject, ok := input.(map[string]any); ok {
+		if value, present := inputObject["input"]; present {
+			result["input"] = value
+		}
+	}
+	return result, nil
+}
+
+func compilationValueOrEmpty(value any) any {
+	if value == nil {
+		return []any{}
+	}
+	if list, ok := value.([]any); ok && len(list) == 0 {
+		return []any{}
+	}
+	return value
+}

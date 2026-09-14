@@ -173,7 +173,11 @@ func (o executionObserver) Observe(value execution.ExecutionStepObservation) {
 type SemanticTransformationEngine struct{}
 
 func (SemanticTransformationEngine) Transform(expression map[string]any, input any) (any, error) {
-	return transform(expression, map[string]any{"input": input})
+	return transform(expression, map[string]any{"input": input, "root": input})
+}
+
+func (SemanticTransformationEngine) TransformScoped(expression map[string]any, input any, root any) (any, error) {
+	return transform(expression, map[string]any{"input": input, "root": root})
 }
 
 func transform(expression map[string]any, scope map[string]any) (any, error) {
@@ -183,17 +187,27 @@ func transform(expression map[string]any, scope map[string]any) (any, error) {
 		return expression["value"], nil
 	case "path":
 		from, _ := expression["from"].(string)
-		value := scope[from]
-		if path, _ := expression["path"].(string); path != "" {
-			for _, part := range splitPath(path) {
-				object, ok := value.(map[string]any)
-				if !ok {
-					return nil, fmt.Errorf("path %s is not an object", part)
-				}
-				value = object[part]
-			}
+		if from == "" {
+			from = "input"
 		}
-		return value, nil
+		path, _ := expression["path"].(string)
+		return graphValueAtPath(scope[from], path), nil
+	case "object":
+		fields, _ := expression["fields"].(map[string]any)
+		result := make(map[string]any, len(fields))
+		for key, value := range fields {
+			child, ok := value.(map[string]any)
+			if !ok {
+				result[key] = value
+				continue
+			}
+			evaluated, err := transform(child, scope)
+			if err != nil {
+				return nil, err
+			}
+			result[key] = evaluated
+		}
+		return result, nil
 	case "map":
 		from, _ := expression["from"].(map[string]any)
 		collection, err := transform(from, scope)

@@ -1,0 +1,81 @@
+package platform
+
+import "fmt"
+
+func CreateMechanicProvider(_ any) GraphProvider {
+	occurrences := map[string]int{}
+	return func(input any, context GraphExecutionContext) (GraphProviderOutcome, error) {
+		expression := context.Configuration
+		if binding := objectValue(context.Configuration["binding"]); binding != nil {
+			if bindingConfiguration := objectValue(binding["configuration"]); bindingConfiguration != nil {
+				if nested := objectValue(bindingConfiguration["expression"]); nested != nil {
+					expression = nested
+				}
+			}
+		}
+		op, isExpression := expression["op"].(string)
+		if !isExpression {
+			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
+		}
+		transformationInput := input
+		if context.DecompositionInput != nil {
+			transformationInput = context.DecompositionInput
+		}
+		root := transformationInput
+		if context.RootInput != nil {
+			root = context.RootInput
+		}
+		outcome, err := safeTransformScoped(expression, transformationInput, root)
+		if err != nil {
+			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: "VALUE"}, nil
+		}
+		if outcome == nil {
+			pathScope := ""
+			if op == "path" {
+				pathScope, _ = expression["from"].(string)
+			}
+			if pathScope == "input" || pathScope == "root" {
+				return GraphProviderOutcome{OutcomeValue: false, OutcomeVariant: "FALSE"}, nil
+			}
+			return GraphProviderOutcome{}, fmt.Errorf("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+		}
+		if graphCollectionOperators[op] {
+			count := occurrences[context.CellID]
+			occurrences[context.CellID] = count + 1
+			iterations := 0
+			if from, present := expression["from"]; present && from != nil {
+				source, sourceErr := safeTransformScopedValue(from, transformationInput, root)
+				if sourceErr != nil {
+					return GraphProviderOutcome{}, sourceErr
+				}
+				if list, ok := source.([]any); ok {
+					iterations = len(list)
+				}
+			}
+			variant := "STOP"
+			if count < iterations {
+				variant = "CONTINUE"
+			}
+			return GraphProviderOutcome{OutcomeValue: outcome, OutcomeVariant: variant}, nil
+		}
+		return GraphProviderOutcome{OutcomeValue: outcome}, nil
+	}
+}
+
+func safeTransformScoped(expression map[string]any, input any, root any) (any, error) {
+	return safeTransformScopedValue(expression, input, root)
+}
+
+func safeTransformScopedValue(value any, input any, root any) (outcome any, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			outcome = nil
+			err = fmt.Errorf("%v", recovered)
+		}
+	}()
+	expression, ok := value.(map[string]any)
+	if !ok {
+		return value, nil
+	}
+	return (SemanticTransformationEngine{}).TransformScoped(expression, input, root)
+}

@@ -16,6 +16,20 @@ public final class SemanticTransformationEngine {
         return evaluate(expression, Map.of("input", input, "root", input));
     }
 
+    public Object transform(Map<String, Object> expression, Object input, Object root) {
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("input", input);
+        scope.put("root", root);
+        return evaluate(expression, scope);
+    }
+
+    public Object evaluateExpression(Object expression, Object input, Object root) {
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("input", input);
+        scope.put("root", root);
+        return evaluate(expression, scope);
+    }
+
     private Object evaluate(Object expression, Map<String, Object> scope) {
         if (!(expression instanceof Map<?, ?> raw) || !raw.containsKey("op")) return expression;
         Map<String, Object> authority = object(raw);
@@ -27,7 +41,7 @@ public final class SemanticTransformationEngine {
             case "object" -> evaluateObject(object(require(authority, "fields")), scope);
             case "array" -> array(require(authority, "items")).stream().map(item -> evaluate(item, scope)).toList();
             case "merge" -> evaluateMerge(array(require(authority, "values")), scope);
-            case "map", "filter", "find", "some", "every" -> evaluateSequence(authority, scope, operation);
+            case "map", "flat-map", "filter", "find", "some", "every" -> evaluateSequence(authority, scope, operation);
             case "includes" -> includes(
                 evaluate(authority.get("in"), scope), evaluate(authority.get("value"), scope));
             case "intersects" -> array(evaluate(authority.get("left"), scope)).stream()
@@ -71,7 +85,11 @@ public final class SemanticTransformationEngine {
             next.put(variable, source.get(index));
             next.put(variable + "Index", index);
             if (operation.equals("map")) result.add(evaluate(require(authority, "value"), next));
-            else {
+            else if (operation.equals("flat-map")) {
+                Object mapped = evaluate(require(authority, "value"), next);
+                if (mapped instanceof List<?> items) result.addAll(items);
+                else result.add(mapped);
+            } else {
                 boolean matches = bool(evaluate(require(authority, "where"), next));
                 if (operation.equals("filter") && matches) result.add(source.get(index));
                 if (operation.equals("find") && matches) return source.get(index);
