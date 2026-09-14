@@ -1002,6 +1002,60 @@ test("platform effect provider dispatches the declared effect port", async () =>
   );
 });
 
+test("composite transformation re-entry is scoped to its incoming sequence input", async () => {
+  const expression = { op: "path", from: "input", path: "value" };
+  const sources = {
+    capability: { capabilityId: "composite-scope", rootScenarioId: "root" },
+    scenarios: [{
+      scenarioId: "root",
+      input: { inputId: "in", contract: { contractId: "in.v1" } },
+      event: { eventId: "event", executionAuthorityId: "root.v1" },
+      outcome: { outcomeId: "out", contract: { contractId: "out.v1" }, terminal: true }
+    }],
+    transitions: [],
+    executionAuthorities: [{
+      id: "root.v1",
+      owningScenarioId: "root",
+      operations: [
+        { kind: "invoke-port", operationId: "root.value", cellId: "cell:mechanic:root.value", portId: "value-port", providerSlotId: "slot:root.value" },
+        { kind: "invoke-port", operationId: "root.transform", cellId: "cell:mechanic:root.transform", portId: "transform-port", providerSlotId: "slot:root.transform" }
+      ]
+    }],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      portBindings: [
+        { portId: "value-port", platformCapabilityId: "sda-declarative-value-port.v1", configuration: {} },
+        { portId: "transform-port", platformCapabilityId: "sda-authority-transformation-port.v1", configuration: { expression } }
+      ]
+    }
+  };
+  const rule = [
+    { mechanicId: "sda-declarative-value-port.v1", providerProfileId: "provider:value" },
+    { mechanicId: "sda-authority-transformation-port.v1", providerProfileId: "provider:pure" },
+    { mechanicId: "path", providerProfileId: "provider:pure" }
+  ].map((entry) => ({ ...entry, providerProfileDigest: `sha256:${"0".repeat(64)}`, implementationRef: "fixture" }));
+
+  const { SemanticExecutionGraphCompiler, canonicalGraphDigest } = await api();
+  const compiled = new SemanticExecutionGraphCompiler().compile(sources);
+  const overlayPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs");
+  const { buildSemanticExecutionGraphOverlay } = await import(pathToFileURL(overlayPath).href);
+  const executionPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(executionPath).href);
+  const mechanicPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-mechanic-provider.mjs");
+  const { createMechanicProvider } = await import(pathToFileURL(mechanicPath).href);
+  const overlay = buildSemanticExecutionGraphOverlay(
+    { targetId: "node", bindings: rule },
+    { canonicalGraph: compiled.graph, canonicalGraphDigest: canonicalGraphDigest(compiled.graph) });
+
+  const result = await executeSemanticExecutionGraph(
+    { overlayBindings: rule, rootExecutionId: "execution:composite-scope" },
+    { canonicalGraph: compiled.graph, realizationOverlay: overlay, input: { root: 1 } },
+    { providers: { "provider:value": () => ({ outcomeValue: { value: 42 } }), "provider:pure": createMechanicProvider() } });
+
+  assert.equal(result.disposition, "completed");
+  assert.equal(result.outcome, 42);
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

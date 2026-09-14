@@ -135,8 +135,15 @@ export class GraphTokenScheduler {
             if (routeCancellation)
                 completed = Object.freeze({ value: token.input, variant: "CANCELLED", disposition: "cancelled" });
             else if (token.resumeCellExecutionId && cell.execution.authorityId === "operation:sda-authority-transformation-port.v1") {
+                // A composite transformation is re-entered on its own incoming sequence
+                // input. The return path dropped that input from `decompositionInputs`,
+                // so append it back or the provider resolves `from: "input"` against the
+                // ancestor scope instead of the cell's input.
                 const enteringInput = token.resumeInput ?? token.input;
-                completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, { ...token, input: enteringInput });
+                completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, {
+                    ...token, input: enteringInput,
+                    decompositionInputs: [...(token.decompositionInputs ?? []), enteringInput]
+                });
             }
             else if (token.resumeCellExecutionId)
                 completed = Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
