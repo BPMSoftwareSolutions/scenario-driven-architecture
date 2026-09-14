@@ -50,6 +50,13 @@
       "providerModule": "Graph/SemanticExecutionGraphMechanicProvider.cs",
       "providerExport": "CreateMechanicProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-read-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "Graph/SemanticExecutionGraphDeclaredReadProvider.cs",
+      "providerExport": "CreateDeclaredReadProvider",
+      "factory": true
     }
   ],
   "contractAdmissions": [],

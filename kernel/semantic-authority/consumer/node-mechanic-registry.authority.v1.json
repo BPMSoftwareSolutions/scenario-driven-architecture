@@ -86,6 +86,13 @@
       "providerModule": "semantic-execution-graph-mechanic-provider.mjs",
       "providerExport": "createMechanicProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "sda-declared-read-graph-provider.v1",
+      "effectClassification": "effect",
+      "providerModule": "semantic-execution-graph-declared-read-provider.mjs",
+      "providerExport": "createDeclaredReadProvider",
+      "factory": true
     }
   ],
   "contractAdmissions": [

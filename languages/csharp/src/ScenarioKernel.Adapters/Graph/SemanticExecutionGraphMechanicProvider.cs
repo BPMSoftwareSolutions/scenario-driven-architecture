@@ -15,7 +15,7 @@ public static class SemanticExecutionGraphMechanicProvider
         "map", "flat-map", "filter", "find", "some", "every"
     };
 
-    public static GraphProvider CreateMechanicProvider()
+    public static GraphProvider CreateMechanicProvider(JsonObject? host = null)
     {
         var occurrenceByCell = new Dictionary<string, int>(StringComparer.Ordinal);
         return (input, context, cancellationToken) =>

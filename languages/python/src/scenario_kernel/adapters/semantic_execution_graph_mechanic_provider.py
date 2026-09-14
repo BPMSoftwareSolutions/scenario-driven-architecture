@@ -15,7 +15,7 @@ from .semantic_transformation_evaluator import evaluate
 _COLLECTION_OPERATORS = {"map", "flat-map", "filter", "find", "some", "every"}
 
 
-def create_mechanic_provider() -> Provider:
+def create_mechanic_provider(_host: object = None) -> Provider:
     occurrence: dict[str, int] = {}
 
     def evaluate_mechanic(input_value: JsonValue, context: GraphExecutionContext) -> JsonValue | Mapping[str, Any]:

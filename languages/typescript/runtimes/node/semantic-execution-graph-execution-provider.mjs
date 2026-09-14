@@ -47,8 +47,10 @@ async function resolveDeclaredProviders(plan, configuration, context) {
         throw new Error(`SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '${entry.export}'`);
       }
       // A factory export builds one provider per invocation, which keeps
-      // collection-recurrence occurrence state from leaking between runs.
-      return [entry.providerProfileId, entry.factory === true ? providerExport() : providerExport];
+      // collection-recurrence occurrence state from leaking between runs. The
+      // host context (query runner, roots) is passed so a generic declared-read
+      // provider can execute its statement without importing a domain resolver.
+      return [entry.providerProfileId, entry.factory === true ? providerExport(context) : providerExport];
     }));
     return Object.fromEntries(resolved);
   }

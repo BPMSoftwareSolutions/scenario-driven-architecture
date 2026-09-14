@@ -204,6 +204,34 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
+    public async Task Declared_read_provider_executes_a_statement_declared_in_the_cell_binding()
+    {
+        var provider = SemanticExecutionGraphDeclaredReadProvider.CreateDeclaredReadProvider(
+            (statement, _) => new DeclaredReadResult(false, new[]
+            {
+                (IReadOnlyList<JsonObject>)new[] { new JsonObject { ["graph_source"] = """{"answer":42}""" } }
+            }));
+        var configuration = new JsonObject
+        {
+            ["kind"] = "invoke-port",
+            ["portId"] = "p",
+            ["binding"] = new JsonObject
+            {
+                ["configuration"] = new JsonObject { ["statement"] = "SELECT graph_source", ["resultColumn"] = "graph_source" }
+            }
+        };
+
+        var outcome = await provider(
+            new JsonObject { ["payload"] = new JsonObject() },
+            new GraphExecutionContext("g", "cell:read", "e", "re", null, configuration, null, null),
+            CancellationToken.None);
+
+        Assert.Equal(42, outcome.OutcomeValue!["answer"]!.GetValue<int>());
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await provider(
+            new JsonObject(), new GraphExecutionContext("g", "cell:empty", "e", "re", null, new JsonObject(), null, null), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Pure_mechanic_provider_evaluates_scheduler_shaped_cells()
     {
         var provider = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider();

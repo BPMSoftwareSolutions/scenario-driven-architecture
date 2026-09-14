@@ -87,9 +87,11 @@ def _resolve_providers(
             entry = cast(Mapping[str, Any], raw)
             provider = _load_provider(str(entry["module"]), str(entry["export"]), sda_root)
             # A factory export builds one provider per invocation, which keeps
-            # collection-recurrence occurrence state from leaking between runs.
+            # collection-recurrence occurrence state from leaking between runs. The
+            # host context is passed so a generic declared-read provider can execute
+            # its statement without importing a domain resolver.
             if entry.get("factory") is True:
-                provider = cast(Provider, cast(Any, provider)())
+                provider = cast(Provider, cast(Any, provider)(context))
             providers[str(entry["providerProfileId"])] = provider
         return providers
     resolver = context.get("resolve_provider") if isinstance(context, Mapping) else None

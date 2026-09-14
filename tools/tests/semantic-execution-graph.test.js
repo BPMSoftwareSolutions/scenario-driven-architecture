@@ -943,6 +943,49 @@ test("execute entry builds the overlay from the declared binding rule", async ()
   assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
 });
 
+test("declared-read provider executes a statement declared in the cell binding", async () => {
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-declared-read-provider.mjs");
+  const { createDeclaredReadProvider } = await import(pathToFileURL(providerPath).href);
+  const provider = createDeclaredReadProvider({
+    readQuery: async (statement) => {
+      assert.equal(statement, "SELECT graph_source FROM analysis.v_capability_graph_source");
+      return { truncated: false, recordsets: [[{ graph_source: '{"answer":42}' }]] };
+    }
+  });
+  const outcome = await provider({ payload: { name: "alpha" } }, {
+    configuration: { kind: "invoke-port", portId: "p", binding: { configuration: { statement: "SELECT graph_source FROM analysis.v_capability_graph_source", resultColumn: "graph_source" } } }
+  });
+  assert.deepEqual(outcome.outcomeValue, { answer: 42 });
+  await assert.rejects(() => provider({}, { configuration: {} }), /DECLARED_READ_STATEMENT_MISSING/);
+});
+
+test("carrier-callable entry resolves a declared-read factory with the host context", async () => {
+  const read = cell("cell:read", { authorityId: "operation:sda-embodiment-plan-port.v1", inputContract: "in.v1", outcomeContract: "out.v1", terminal: true });
+  read.execution.configuration = {
+    kind: "invoke-port", portId: "read-port",
+    binding: { platformCapabilityId: "sda-embodiment-plan-port.v1", configuration: { statement: "SELECT graph_source", resultColumn: "graph_source" } }
+  };
+  const source = graph("declared-read", read, [read], []);
+  source.requiredProviderSlots = source.requiredProviderSlots.map((slot) => ({ ...slot, mechanicId: "sda-embodiment-plan-port.v1" }));
+  const overlay = await overlayFor(source, { [read.cellId]: "sda-declared-read-graph-provider.v1" });
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const configuration = {
+    providers: [{
+      providerProfileId: "sda-declared-read-graph-provider.v1",
+      module: "languages/typescript/runtimes/node/semantic-execution-graph-declared-read-provider.mjs",
+      export: "createDeclaredReadProvider",
+      factory: true
+    }]
+  };
+  const result = await executeSemanticExecutionGraph(
+    configuration,
+    { canonicalGraph: source, realizationOverlay: overlay },
+    { sdaRoot: REPO_ROOT, readQuery: async () => ({ truncated: false, recordsets: [[{ graph_source: '{"answer":42}' }]] }) }
+  );
+  assert.deepEqual(result.outcome, { answer: 42 });
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

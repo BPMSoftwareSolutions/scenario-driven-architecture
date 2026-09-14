@@ -57,12 +57,12 @@ public static class SemanticExecutionGraphExecutionProvider
             var entry = node!.AsObject();
             var profileId = entry["providerProfileId"]?.GetValue<string>()
                 ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
-            dictionary[profileId] = ResolveProvider(entry, sdaRoot);
+            dictionary[profileId] = ResolveProvider(entry, sdaRoot, context);
         }
         return dictionary;
     }
 
-    private static GraphProvider ResolveProvider(JsonObject entry, string? sdaRoot)
+    private static GraphProvider ResolveProvider(JsonObject entry, string? sdaRoot, JsonObject? context)
     {
         var typeName = entry["type"]?.GetValue<string>()
             ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
@@ -74,15 +74,22 @@ public static class SemanticExecutionGraphExecutionProvider
             : LoadAssembly(assemblyRef, sdaRoot);
         var type = assembly?.GetType(typeName)
             ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_TYPE_MISSING: '{typeName}'");
-        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
-            ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
+        var isFactory = entry["factory"] is JsonValue factoryFlag && factoryFlag.GetValue<bool>();
+        var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(item => item.Name == methodName).ToList();
         // A factory export builds one provider per invocation, which keeps
-        // collection-recurrence occurrence state from leaking between runs.
-        if (entry["factory"] is JsonValue factoryFlag && factoryFlag.GetValue<bool>())
+        // collection-recurrence occurrence state from leaking between runs. The
+        // host context is passed so a generic declared-read provider can be built.
+        if (isFactory)
         {
-            if (method.Invoke(null, null) is GraphProvider factoryProvider) return factoryProvider;
+            var factoryMethod = methods.FirstOrDefault(item => item.GetParameters().Length == 0
+                || (item.GetParameters().Length == 1 && item.GetParameters()[0].ParameterType == typeof(JsonObject)))
+                ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
+            var created = factoryMethod.GetParameters().Length == 0 ? factoryMethod.Invoke(null, null) : factoryMethod.Invoke(null, new object?[] { context });
+            if (created is GraphProvider factoryProvider) return factoryProvider;
             throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID: '{methodName}'");
         }
+        var method = methods.FirstOrDefault()
+            ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
         var parameters = method.GetParameters();
         return (input, graphContext, token) => InvokeProvider(method, parameters, input, graphContext, token);
     }

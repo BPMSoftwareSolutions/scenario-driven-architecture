@@ -6,6 +6,7 @@ from pathlib import Path
 
 from scenario_kernel.adapters import (
     build_semantic_execution_graph_overlay,
+    create_declared_read_provider,
     create_mechanic_provider,
     execute_semantic_execution_graph,
 )
@@ -99,6 +100,26 @@ def test_execute_entry_backfills_a_missing_overlay_digest() -> None:
 
     assert result["disposition"] == "completed"
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_declared_read_provider_executes_a_statement_declared_in_the_cell_binding() -> None:
+    provider = create_declared_read_provider({
+        "readQuery": lambda statement, options: {"truncated": False, "recordsets": [[{"graph_source": '{"answer":42}'}]]}
+    })
+    outcome = provider(
+        {"payload": {"name": "alpha"}},
+        GraphExecutionContext(
+            "g", "cell:read", "e", "re", None,
+            {"kind": "invoke-port", "portId": "p", "binding": {"configuration": {"statement": "SELECT graph_source", "resultColumn": "graph_source"}}},
+        ),
+    )
+    assert outcome["outcomeValue"] == {"answer": 42}  # type: ignore[index]
+
+    try:
+        provider({}, GraphExecutionContext("g", "cell:empty", "e", "re", None, {}))
+        raise AssertionError("expected DECLARED_READ_STATEMENT_MISSING")
+    except RuntimeError as error:
+        assert "DECLARED_READ_STATEMENT_MISSING" in str(error)
 
 
 def test_overlay_builder_materializes_one_binding_per_required_slot() -> None:
