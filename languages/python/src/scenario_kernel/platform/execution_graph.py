@@ -35,6 +35,7 @@ class GraphExecutionContext:
     provider_profile_id: str | None
     configuration: Mapping[str, JsonValue] | None
     decomposition_input: JsonValue | None = None
+    fold_index: int | None = None
 
     def invoke_physical_effect(
         self,
@@ -238,6 +239,8 @@ class SemanticExecutionGraphScheduler:
         decomposition_input: JsonValue | None,
     ) -> tuple[JsonValue, str, Disposition, str | None]:
         execution = cast(Mapping[str, Any], cell["execution"])
+        if execution.get("authorityId") == "operation:for-each":
+            return self._execute_fold(cell, input_value, execution_id, root_id)
         slot = execution.get("providerSlotId")
         if slot is None and execution.get("kind") == "junction":
             return input_value, self._variant(input_value, cell), "completed", None
@@ -262,6 +265,47 @@ class SemanticExecutionGraphScheduler:
             return outcome, variant, disposition, profile
         outcome = cast(JsonValue, raw)
         return outcome, self._variant(outcome, cell), "completed", profile
+
+    def _execute_fold(
+        self,
+        cell: Mapping[str, Any],
+        input_value: JsonValue,
+        execution_id: str,
+        root_id: str,
+    ) -> tuple[JsonValue, str, Disposition, str | None]:
+        """Kernel-native `for-each`: the scheduler owns iteration, ordering and bound."""
+        execution = cast(Mapping[str, Any], cell["execution"])
+        configuration = cast(Mapping[str, Any], execution.get("configuration") or {})
+        collection = self._at_path(input_value, str(configuration.get("collectionValuePath", "")))
+        if not isinstance(collection, list):
+            return (
+                {"code": "FOR_EACH_COLLECTION_REJECTED", "path": configuration.get("collectionValuePath")},
+                "FAILURE",
+                "failed",
+                None,
+            )
+        maximum = configuration.get("maximumIterations")
+        if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1 or len(collection) > maximum:
+            raise RuntimeError(f"FOR_EACH_BOUND_EXCEEDED: '{cell['cellId']}'")
+        slot = execution.get("providerSlotId")
+        binding = self._bindings.get(str(slot))
+        if binding is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+        profile = str(binding["providerProfileId"])
+        provider = self._providers.get(profile)
+        if provider is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
+        results: list[JsonValue] = []
+        for index, element in enumerate(collection):
+            context = GraphExecutionContext(
+                graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
+                root_execution_id=root_id, provider_profile_id=profile,
+                configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+                fold_index=index,
+            )
+            raw = provider(element, context)
+            results.append(cast(JsonValue, raw["outcomeValue"]) if isinstance(raw, Mapping) and "outcomeValue" in raw else cast(JsonValue, raw))
+        return cast(JsonValue, results), "SUCCESS", "completed", profile
 
     def _variant(self, value: JsonValue, cell: Mapping[str, Any]) -> str:
         if isinstance(value, bool):

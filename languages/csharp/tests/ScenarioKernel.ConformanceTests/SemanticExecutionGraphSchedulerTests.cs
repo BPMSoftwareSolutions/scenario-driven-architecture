@@ -96,4 +96,172 @@ public sealed class SemanticExecutionGraphSchedulerTests
                 .Where(item => item!["edgeId"]!.GetValue<string>().StartsWith("edge:scope-join:", StringComparison.Ordinal))
                 .Select(item => item!["admissionDisposition"]!.GetValue<string>()));
     }
+
+    [Fact]
+    public async Task For_each_folds_a_dynamic_collection_through_one_bound_body_provider()
+    {
+        const string digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var fold = new JsonObject
+        {
+            ["cellId"] = "cell:for-each",
+            ["semanticAddress"] = "fixture/cell:for-each",
+            ["altitude"] = "mechanic",
+            ["parentCellId"] = null,
+            ["input"] = new JsonObject { ["portId"] = "cell:for-each:input", ["contractId"] = "request.v1" },
+            ["execution"] = new JsonObject
+            {
+                ["kind"] = "mechanic",
+                ["authorityId"] = "operation:for-each",
+                ["authorityDigest"] = digest,
+                ["protocolRef"] = "cell-execution-protocol.v1",
+                ["providerSlotId"] = "slot:fold:body",
+                ["configuration"] = new JsonObject
+                {
+                    ["collectionContractId"] = "cases.v1",
+                    ["collectionValuePath"] = "/cases",
+                    ["elementContractId"] = "case.v1",
+                    ["bodyCapabilityId"] = "sda-memory-scenario-loader.v1",
+                    ["maximumIterations"] = 10
+                }
+            },
+            ["outcome"] = new JsonObject
+            {
+                ["portId"] = "cell:for-each:outcome",
+                ["contractId"] = "results.v1",
+                ["variants"] = new JsonArray { "SUCCESS", "FAILURE" }
+            },
+            ["sourcePointers"] = new JsonArray { "fixture.json#/cell:for-each" },
+            ["sourceAuthorityDigests"] = new JsonArray { digest },
+            ["terminal"] = true
+        };
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphId"] = "graph:for-each",
+            ["graphVersion"] = "1.0.0",
+            ["rootCellId"] = "cell:for-each",
+            ["authority"] = new JsonObject { ["capabilityId"] = "for-each", ["authorityDigest"] = digest, ["sourceRefs"] = new JsonArray { "fixture.json" } },
+            ["cells"] = new JsonArray { fold },
+            ["edges"] = new JsonArray(),
+            ["decompositions"] = new JsonArray(),
+            ["edgeGroups"] = new JsonArray(),
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["slotId"] = "slot:fold:body",
+                    ["cellId"] = "cell:for-each",
+                    ["mechanicId"] = "sda-memory-scenario-loader.v1",
+                    ["profileConstraints"] = new JsonArray { "deterministic" }
+                }
+            }
+        };
+        var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph,
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:for-each:csharp",
+                ["graphId"] = "graph:for-each",
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["slotId"] = "slot:fold:body",
+                        ["cellId"] = "cell:for-each",
+                        ["mechanicId"] = "sda-memory-scenario-loader.v1",
+                        ["providerProfileId"] = "provider:fold-body",
+                        ["providerProfileDigest"] = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        ["implementationRef"] = "fixture-provider"
+                    }
+                },
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        var indices = new List<int?>();
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:fold-body"] = (element, context, _) =>
+                {
+                    indices.Add(context.FoldIndex);
+                    return ValueTask.FromResult(new GraphProviderOutcome(
+                        new JsonObject { ["doubled"] = element!["value"]!.GetValue<int>() * 2 }, "SUCCESS"));
+                }
+            });
+
+        var result = await scheduler.ExecuteAsync(new JsonObject
+        {
+            ["cases"] = new JsonArray
+            {
+                new JsonObject { ["value"] = 1 },
+                new JsonObject { ["value"] = 2 },
+                new JsonObject { ["value"] = 3 }
+            }
+        });
+
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        Assert.Equal("[{\"doubled\":2},{\"doubled\":4},{\"doubled\":6}]", result["outcome"]!.ToJsonString());
+        Assert.Equal([0, 1, 2], indices);
+
+        var overBound = new JsonObject
+        {
+            ["cases"] = new JsonArray(Enumerable.Range(0, 11).Select(_ => (JsonNode)new JsonObject { ["value"] = 1 }).ToArray())
+        };
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await scheduler.ExecuteAsync(overBound));
+
+        var rejected = await scheduler.ExecuteAsync(new JsonObject { ["cases"] = "not-an-array" });
+        Assert.Equal("failed", rejected["disposition"]!.GetValue<string>());
+        Assert.Equal("FOR_EACH_COLLECTION_REJECTED", rejected["outcome"]!["code"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task For_each_parity_fixture_folds_the_case_set_with_cross_target_path_parity()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "conformance",
+            "execution-graph",
+            "fixtures",
+            "for-each-parity.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var scheduler = new SemanticExecutionGraphScheduler(
+            fixture["plan"]!.AsObject(),
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:parity.fold:body"] = (element, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+                {
+                    ["caseId"] = element!["caseId"]!.DeepClone(),
+                    ["actual"] = element["actual"]!.DeepClone(),
+                    ["expected"] = element["expected"]!.DeepClone()
+                })),
+                ["provider:parity.compare"] = (results, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+                {
+                    ["passed"] = results!.AsArray().All(item => JsonNode.DeepEquals(item!["actual"], item["expected"])),
+                    ["cases"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item!["caseId"]!.GetValue<string>())).ToArray())
+                }))
+            });
+
+        var result = await scheduler.ExecuteAsync(fixture["input"], fixture["rootExecutionId"]!.GetValue<string>());
+        var expected = fixture["expected"]!.AsObject();
+
+        Assert.Equal(expected["disposition"]!.GetValue<string>(), result["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(expected["outcome"], result["outcome"]));
+        Assert.Equal(expected["observedPathDigest"]!.GetValue<string>(), result["observedPathDigest"]!.GetValue<string>());
+        Assert.Equal(
+            expected["selectedCellIds"]!.AsArray().Select(item => item!.GetValue<string>()),
+            result["cellTestimony"]!.AsArray().Select(item => item!["cellId"]!.GetValue<string>()));
+        Assert.Equal(
+            expected["selectedEdgeIds"]!.AsArray().Select(item => item!.GetValue<string>()),
+            result["edgeTestimony"]!.AsArray().Select(item => item!["edgeId"]!.GetValue<string>()));
+    }
 }

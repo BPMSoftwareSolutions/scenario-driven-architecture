@@ -685,6 +685,71 @@ test("recurrence consumes a declared input budget and admits every declared cont
   assert.ok(findingCodes.includes("RECURRENCE_CONTINUATION_VARIANT_MISMATCH"));
 });
 
+test("for-each folds a dynamic collection through one bound body provider", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const fold = cell("cell:for-each", {
+    authorityId: "operation:for-each",
+    variants: ["SUCCESS", "FAILURE"],
+    inputContract: "request.v1",
+    outcomeContract: "results.v1"
+  });
+  fold.execution.configuration = {
+    collectionContractId: "cases.v1",
+    collectionValuePath: "/cases",
+    elementContractId: "case.v1",
+    bodyCapabilityId: "sda-memory-scenario-loader.v1",
+    maximumIterations: 10
+  };
+  const done = cell("cell:for-each:done", { terminal: true, inputContract: "results.v1", outcomeContract: "results.v1" });
+  const source = graph("for-each", fold, [fold, done], [
+    edge("edge:for-each:done", "sequence", fold, done, { selectsVariant: "SUCCESS" })
+  ]);
+  source.requiredProviderSlots = source.requiredProviderSlots.map((slot) =>
+    slot.cellId === fold.cellId ? { ...slot, mechanicId: "sda-memory-scenario-loader.v1" } : slot);
+  const overlay = await overlayFor(source, { [fold.cellId]: "provider:fold-body" });
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+
+  const calls = [];
+  const providers = {
+    "provider:fold-body": async (element, context) => {
+      calls.push({ element, index: context.foldIndex });
+      return { outcomeValue: { doubled: element.value * 2 } };
+    },
+    "provider:cell:for-each:done": (input) => input
+  };
+  const result = await new GraphTokenScheduler(source, overlay, { providers }).execute({ cases: [{ value: 1 }, { value: 2 }, { value: 3 }] });
+  assert.equal(result.disposition, "completed");
+  assert.deepEqual(result.outcome, [{ doubled: 2 }, { doubled: 4 }, { doubled: 6 }]);
+  assert.deepEqual(calls.map((call) => call.index), [0, 1, 2]);
+
+  await assert.rejects(
+    () => new GraphTokenScheduler(source, overlay, { providers }).execute({ cases: new Array(11).fill({ value: 1 }) }),
+    /FOR_EACH_BOUND_EXCEEDED/
+  );
+  const rejected = await new GraphTokenScheduler(source, overlay, { providers }).execute({ cases: "not-an-array" });
+  assert.equal(rejected.disposition, "failed");
+  assert.equal(rejected.outcome.code, "FOR_EACH_COLLECTION_REJECTED");
+});
+
+test("for-each parity fixture folds the case set with cross-target observed path parity", async () => {
+  const { GraphTokenScheduler } = await api();
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const providers = {
+    "provider:parity.fold:body": (element) => ({ outcomeValue: { caseId: element.caseId, actual: element.actual, expected: element.expected } }),
+    "provider:parity.compare": (results) => ({
+      outcomeValue: { passed: results.every((item) => JSON.stringify(item.actual) === JSON.stringify(item.expected)), cases: results.map((item) => item.caseId) }
+    })
+  };
+  const result = await new GraphTokenScheduler(fixture.plan.canonicalGraph, fixture.plan.realizationOverlay, {
+    providers, rootExecutionId: fixture.rootExecutionId
+  }).execute(fixture.input);
+  assert.equal(result.disposition, fixture.expected.disposition);
+  assert.deepEqual(result.outcome, fixture.expected.outcome);
+  assert.equal(result.observedPathDigest, fixture.expected.observedPathDigest);
+  assert.deepEqual(result.cellTestimony.map((item) => item.cellId), fixture.expected.selectedCellIds);
+  assert.deepEqual(result.edgeTestimony.map((item) => item.edgeId), fixture.expected.selectedEdgeIds);
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

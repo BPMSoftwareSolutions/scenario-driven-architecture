@@ -227,6 +227,11 @@ export class GraphTokenScheduler {
         return this.#options.admitContract?.(contractId, value, direction, cellId) ?? true;
     }
     async executeCell(cell, cellExecutionId, rootExecutionId, token) {
+        // A declared `for-each` fold is kernel-native. The scheduler owns the
+        // collection read, per-element admission, accumulation, ordering and the
+        // declared bound; the one bound provider is the per-element body.
+        if (cell.execution.authorityId === "operation:for-each")
+            return this.executeFold(cell, cellExecutionId, rootExecutionId, token);
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
         const provider = binding ? this.#options.providers[binding.providerProfileId] : undefined;
         if (cell.execution.providerSlotId && (!binding || !provider))
@@ -258,6 +263,34 @@ export class GraphTokenScheduler {
             const message = error instanceof Error ? error.message : String(error);
             return Object.freeze({ value: { code: "CELL_EXECUTION_FAILED", message }, variant: "FAILURE", disposition: "failed" });
         }
+    }
+    async executeFold(cell, cellExecutionId, rootExecutionId, token) {
+        const configuration = cell.execution.configuration ?? {};
+        const collection = valueAtPath(token.input, String(configuration.collectionValuePath ?? ""));
+        if (!Array.isArray(collection))
+            return Object.freeze({ value: { code: "FOR_EACH_COLLECTION_REJECTED", path: configuration.collectionValuePath }, variant: "FAILURE", disposition: "failed" });
+        if (!this.admit(configuration.collectionContractId, collection, "input", cell.cellId))
+            return Object.freeze({ value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" });
+        const maximum = configuration.maximumIterations;
+        if (!Number.isInteger(maximum) || maximum < 1 || collection.length > maximum)
+            throw new Error(`FOR_EACH_BOUND_EXCEEDED: '${cell.cellId}'.`);
+        const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
+        const provider = binding ? this.#options.providers[binding.providerProfileId] : undefined;
+        if (!binding || !provider)
+            throw new Error(`PROVIDER_BINDING_DIVERGENCE: '${String(cell.execution.providerSlotId)}'.`);
+        const results = [];
+        for (let index = 0; index < collection.length; index += 1) {
+            if (!this.admit(configuration.elementContractId, collection[index], "input", cell.cellId))
+                return Object.freeze({ value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" });
+            const context = Object.freeze({
+                graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
+                authorityId: cell.execution.authorityId, providerProfileId: binding.providerProfileId,
+                configuration: cell.execution.configuration, foldIndex: index
+            });
+            const outcome = providerOutcome(await provider(collection[index], context), cell);
+            results.push(outcome.value);
+        }
+        return Object.freeze({ value: results, variant: "SUCCESS", disposition: "completed" });
     }
     selectEdges(cell, completed, recurrenceCount, recurrenceLimit) {
         const all = this.#outgoing.get(cell.cellId) ?? [];

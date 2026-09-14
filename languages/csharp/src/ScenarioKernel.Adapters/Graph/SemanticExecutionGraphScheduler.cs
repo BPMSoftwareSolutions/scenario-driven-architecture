@@ -29,7 +29,8 @@ public sealed record GraphExecutionContext(
     string? ProviderProfileId,
     JsonObject? Configuration,
     string? PrimitiveProfileId,
-    JsonNode? DecompositionInput)
+    JsonNode? DecompositionInput,
+    int? FoldIndex = null)
 {
     public async ValueTask<JsonNode?> InvokePhysicalEffectAsync(
         string requestedPrimitiveProfileId,
@@ -299,6 +300,9 @@ public sealed class SemanticExecutionGraphScheduler
         CancellationToken cancellationToken)
     {
         var execution = cell["execution"]!.AsObject();
+        // Kernel-native `for-each` fold: the scheduler owns iteration, ordering and bound.
+        if (Text(execution, "authorityId") == "operation:for-each")
+            return await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, cancellationToken);
         var slot = execution["providerSlotId"]?.GetValue<string>();
         if (slot is null && Text(execution, "kind") == "junction")
             return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
@@ -310,6 +314,43 @@ public sealed class SemanticExecutionGraphScheduler
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
             decompositionInput?.DeepClone()), cancellationToken);
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
+    }
+
+    private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteFoldAsync(
+        JsonObject cell,
+        JsonNode? input,
+        string executionId,
+        string rootExecutionId,
+        CancellationToken cancellationToken)
+    {
+        var execution = cell["execution"]!.AsObject();
+        var configuration = execution["configuration"] as JsonObject;
+        var collection = AtDeclaredPath(input, configuration?["collectionValuePath"]?.GetValue<string>() ?? string.Empty);
+        if (collection is not JsonArray array)
+            return (new GraphProviderOutcome(new JsonObject
+            {
+                ["code"] = "FOR_EACH_COLLECTION_REJECTED",
+                ["path"] = configuration?["collectionValuePath"]?.DeepClone()
+            }, "FAILURE", "failed"), null);
+        var maximum = configuration?["maximumIterations"]?.GetValue<int>() ?? 0;
+        if (maximum < 1 || array.Count > maximum)
+            throw new InvalidOperationException($"FOR_EACH_BOUND_EXCEEDED: '{Text(cell, "cellId")}'.");
+        var slot = execution["providerSlotId"]?.GetValue<string>();
+        if (slot is null || !bindings.TryGetValue(slot, out var binding))
+            throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
+        var profile = Text(binding, "providerProfileId");
+        if (!providers.TryGetValue(profile, out var provider))
+            throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{profile}'");
+        var results = new JsonArray();
+        for (var index = 0; index < array.Count; index++)
+        {
+            var context = new GraphExecutionContext(
+                Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
+                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index);
+            var raw = await provider(array[index]?.DeepClone(), context, cancellationToken);
+            results.Add(raw.OutcomeValue?.DeepClone());
+        }
+        return (new GraphProviderOutcome(results, "SUCCESS", "completed"), profile);
     }
 
     private List<JsonObject> SelectEdges(
@@ -370,6 +411,8 @@ public sealed class SemanticExecutionGraphScheduler
         }
         return current;
     }
+
+    public static string CanonicalGraphDigest(JsonNode graph) => Digest(graph);
 
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
 

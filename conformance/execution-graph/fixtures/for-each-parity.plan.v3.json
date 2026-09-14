@@ -1,0 +1,268 @@
+{
+  "fixtureType": "sda-semantic-execution-graph-fixture.v1",
+  "fixtureId": "for-each-parity",
+  "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+  "plan": {
+    "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+    "target": "csharp",
+    "capabilityId": "for-each-parity",
+    "canonicalGraph": {
+      "graphType": "sda-semantic-execution-graph.v1",
+      "graphId": "graph:for-each-parity",
+      "graphVersion": "1.0.0",
+      "rootCellId": "cell:scenario:parity",
+      "authority": {
+        "capabilityId": "for-each-parity",
+        "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sourceRefs": [
+          "parity.authority.json"
+        ]
+      },
+      "cells": [
+        {
+          "cellId": "cell:mechanic:parity.compare",
+          "semanticAddress": "for-each-parity/scenario/parity/operation/parity.compare",
+          "altitude": "mechanic",
+          "parentCellId": "cell:scenario:parity",
+          "input": {
+            "portId": "cell:mechanic:parity.compare:input",
+            "contractId": "parity-body-results.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "operation:parity-compare",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:parity.compare"
+          },
+          "outcome": {
+            "portId": "cell:mechanic:parity.compare:outcome",
+            "contractId": "parity-summary.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "parity.authority.json#/scenario/parity/operation/parity.compare"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:mechanic:parity.fold",
+          "semanticAddress": "for-each-parity/scenario/parity/operation/parity.fold",
+          "altitude": "mechanic",
+          "parentCellId": "cell:scenario:parity",
+          "input": {
+            "portId": "cell:mechanic:parity.fold:input",
+            "contractId": "parity-request.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "operation:for-each",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:parity.fold:body",
+            "configuration": {
+              "collectionContractId": "parity-cases.v1",
+              "collectionValuePath": "/cases",
+              "elementContractId": "parity-case.v1",
+              "bodyCapabilityId": "sda-memory-scenario-loader.v1",
+              "maximumIterations": 64
+            }
+          },
+          "outcome": {
+            "portId": "cell:mechanic:parity.fold:outcome",
+            "contractId": "parity-body-results.v1",
+            "variants": [
+              "FAILURE",
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "parity.authority.json#/scenario/parity/operation/parity.fold"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scenario:parity",
+          "semanticAddress": "for-each-parity/scenario/parity",
+          "altitude": "scenario",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scenario:parity:input",
+            "contractId": "parity-request.v1"
+          },
+          "execution": {
+            "kind": "scenario",
+            "authorityId": "authority:parity",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1"
+          },
+          "outcome": {
+            "portId": "cell:scenario:parity:outcome",
+            "contractId": "parity-summary.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "parity.authority.json#/scenario/parity"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "edgeId": "edge:parity:return",
+          "kind": "return",
+          "from": {
+            "cellId": "cell:mechanic:parity.compare",
+            "portId": "cell:mechanic:parity.compare:outcome"
+          },
+          "to": {
+            "cellId": "cell:scenario:parity",
+            "portId": "cell:scenario:parity:outcome"
+          },
+          "edgeContractId": "parity-summary.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "parity.authority.json#/scenario/parity"
+          ]
+        },
+        {
+          "edgeId": "edge:parity:sequence",
+          "kind": "sequence",
+          "from": {
+            "cellId": "cell:mechanic:parity.fold",
+            "portId": "cell:mechanic:parity.fold:outcome"
+          },
+          "to": {
+            "cellId": "cell:mechanic:parity.compare",
+            "portId": "cell:mechanic:parity.compare:input"
+          },
+          "edgeContractId": "parity-body-results.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "parity.authority.json#/scenario/parity/operation/parity.compare"
+          ]
+        }
+      ],
+      "decompositions": [
+        {
+          "parentCellId": "cell:scenario:parity",
+          "entryCellIds": [
+            "cell:mechanic:parity.fold"
+          ],
+          "exitCellIds": [
+            "cell:mechanic:parity.compare"
+          ],
+          "returnBindingAuthorityId": "binding:return:parity"
+        }
+      ],
+      "edgeGroups": [],
+      "recurrenceAuthorities": [],
+      "requiredProviderSlots": [
+        {
+          "slotId": "slot:parity.compare",
+          "cellId": "cell:mechanic:parity.compare",
+          "mechanicId": "parity-compare",
+          "profileConstraints": [
+            "profile-bound"
+          ]
+        },
+        {
+          "slotId": "slot:parity.fold:body",
+          "cellId": "cell:mechanic:parity.fold",
+          "mechanicId": "sda-memory-scenario-loader.v1",
+          "profileConstraints": [
+            "profile-bound"
+          ]
+        }
+      ]
+    },
+    "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+    "realizationOverlay": {
+      "overlayType": "execution-graph-realization-overlay.v1",
+      "overlayId": "overlay:graph:for-each-parity:csharp",
+      "graphId": "graph:for-each-parity",
+      "canonicalGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+      "targetId": "csharp",
+      "providerBindings": [
+        {
+          "slotId": "slot:parity.fold:body",
+          "cellId": "cell:mechanic:parity.fold",
+          "mechanicId": "sda-memory-scenario-loader.v1",
+          "providerProfileId": "provider:parity.fold:body",
+          "providerProfileDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+          "implementationRef": "fixture-provider"
+        },
+        {
+          "slotId": "slot:parity.compare",
+          "cellId": "cell:mechanic:parity.compare",
+          "mechanicId": "parity-compare",
+          "providerProfileId": "provider:parity.compare",
+          "providerProfileDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+          "implementationRef": "fixture-provider"
+        }
+      ],
+      "physicalCells": [],
+      "physicalEdges": []
+    },
+    "realizedGraphDigest": "sha256:6f291daf20bb2e309a8e545b90dcca72116b9d010a88a1b18359d43c8e1b1f40",
+    "sourceMap": {},
+    "contractCatalog": {
+      "authorityType": "consumer-contract-authorities.v1",
+      "contracts": {}
+    },
+    "bindingAuthorities": [],
+    "cellProtocolVersion": "cell-execution-protocol.v1",
+    "conformanceClosures": []
+  },
+  "input": {
+    "cases": [
+      {
+        "caseId": "alpha",
+        "actual": 1,
+        "expected": 1
+      },
+      {
+        "caseId": "beta",
+        "actual": 2,
+        "expected": 2
+      },
+      {
+        "caseId": "gamma",
+        "actual": 3,
+        "expected": 3
+      }
+    ]
+  },
+  "rootExecutionId": "execution:for-each-parity",
+  "expected": {
+    "disposition": "completed",
+    "outcome": {
+      "passed": true,
+      "cases": [
+        "alpha",
+        "beta",
+        "gamma"
+      ]
+    },
+    "selectedCellIds": [
+      "cell:mechanic:parity.fold",
+      "cell:mechanic:parity.compare",
+      "cell:scenario:parity"
+    ],
+    "selectedEdgeIds": [
+      "edge:parity:sequence",
+      "edge:parity:return"
+    ],
+    "observedPathDigest": "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+  }
+}

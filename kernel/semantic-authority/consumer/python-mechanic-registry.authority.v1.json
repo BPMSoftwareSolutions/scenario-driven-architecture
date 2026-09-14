@@ -43,6 +43,14 @@
     }
   ],
   "admittedExternalDependencies": [],
+  "nativeExecutionOperations": [
+    {
+      "operationKind": "for-each",
+      "cellAuthorityId": "operation:for-each",
+      "implementation": "kernel-scheduler",
+      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+    }
+  ],
   "contractAdmissions": [],
   "eventPorts": [],
   "stateProjections": [],

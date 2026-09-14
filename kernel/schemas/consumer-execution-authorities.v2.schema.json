@@ -32,7 +32,7 @@
       "properties": {
         "operationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-        "kind": { "type": "string", "enum": ["invoke-port", "invoke-scenario", "project-state"] },
+        "kind": { "type": "string", "enum": ["invoke-port", "invoke-scenario", "project-state", "for-each"] },
         "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "projectionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
@@ -40,12 +40,23 @@
         "inputContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "outcomeContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "dependsOnOperationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
-        "sourcePointer": { "type": "string", "minLength": 1 }
+        "sourcePointer": { "type": "string", "minLength": 1 },
+        "collectionContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "collectionValuePath": { "type": "string", "minLength": 1 },
+        "elementContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "bodyCapabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "bodyProviderSlotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "bodyConfiguration": { "type": "object" },
+        "maximumIterations": { "type": "integer", "minimum": 1 }
       },
       "allOf": [
         { "if": { "properties": { "kind": { "const": "invoke-port" } } }, "then": { "required": ["portId", "providerSlotId"] } },
         { "if": { "properties": { "kind": { "const": "invoke-scenario" } } }, "then": { "required": ["scenarioId"] } },
-        { "if": { "properties": { "kind": { "const": "project-state" } } }, "then": { "required": ["projectionId", "providerSlotId"] } }
+        { "if": { "properties": { "kind": { "const": "project-state" } } }, "then": { "required": ["projectionId", "providerSlotId"] } },
+        {
+          "if": { "properties": { "kind": { "const": "for-each" } } },
+          "then": { "required": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"] }
+        }
       ]
     }
   }

@@ -100,13 +100,26 @@ export class SemanticExecutionGraphCompiler {
                 const kind = text(operation.kind, "OPERATION_KIND");
                 const portId = optionalText(operation.portId);
                 const binding = portId ? bindingByPort.get(portId) : undefined;
-                const mechanicId = kind === "invoke-port" ? text(binding?.platformCapabilityId, "PLATFORM_CAPABILITY_ID") : kind;
-                const providerSlotId = optionalText(operation.providerSlotId) ?? `slot:${operationCellId}`;
+                // `for-each` is a kernel-native fold: the cell has no provider of its
+                // own, and the per-element body is the one bound provider slot. The
+                // scheduler owns iteration, element admission, accumulation and the
+                // declared bound; only the element invocation crosses a provider.
+                const isForEach = kind === "for-each";
+                const bodyProviderSlotId = isForEach ? (optionalText(operation.bodyProviderSlotId) ?? `slot:${operationCellId}:body`) : undefined;
+                const mechanicId = isForEach
+                    ? text(operation.bodyCapabilityId, "FOR_EACH_BODY_CAPABILITY_ID")
+                    : kind === "invoke-port" ? text(binding?.platformCapabilityId, "PLATFORM_CAPABILITY_ID") : kind;
+                // The fold cell's one provider slot is the per-element body. The cell is
+                // still kernel-native: the scheduler owns iteration and only calls the
+                // bound body once per admitted element.
+                const providerSlotId = isForEach ? bodyProviderSlotId : (optionalText(operation.providerSlotId) ?? `slot:${operationCellId}`);
                 const operationInputContract = optionalText(operation.inputContractId) ?? (operationIndex === 0
                     ? text(inputContract.contractId, "INPUT_CONTRACT_ID") : "semantic-value.v1");
                 const operationOutcomeContract = optionalText(operation.outcomeContractId) ?? (operationIndex === operations.length - 1
                     ? text(outcomeContract.contractId, "OUTCOME_CONTRACT_ID") : "semantic-value.v1");
-                const configuration = Object.freeze({ ...operation, ...(binding ? { binding } : {}) });
+                const configuration = isForEach
+                    ? Object.freeze({ ...operation, bodyProviderSlotId })
+                    : Object.freeze({ ...operation, ...(binding ? { binding } : {}) });
                 cells.push(Object.freeze({
                     cellId: operationCellId,
                     semanticAddress: `${capabilityId}/scenario/${scenarioId}/operation/${operationId}`,
@@ -118,7 +131,7 @@ export class SemanticExecutionGraphCompiler {
                         authorityId: `operation:${mechanicId}`,
                         authorityDigest: sha256(operation),
                         protocolRef: "cell-execution-protocol.v1",
-                        providerSlotId,
+                        ...(providerSlotId ? { providerSlotId } : {}),
                         configuration
                     }),
                     outcome: Object.freeze({ portId: `${operationCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),

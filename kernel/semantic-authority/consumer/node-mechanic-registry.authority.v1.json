@@ -71,6 +71,14 @@
       "specifier": "ajv/dist/2020"
     }
   ],
+  "nativeExecutionOperations": [
+    {
+      "operationKind": "for-each",
+      "cellAuthorityId": "operation:for-each",
+      "implementation": "kernel-scheduler",
+      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+    }
+  ],
   "contractAdmissions": [
     {
       "platformCapabilityId": "sda-fixture-contract-validator.v1",
