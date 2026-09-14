@@ -53,4 +53,13 @@ def compile_semantic_execution_graph(_configuration: object, input_value: object
     compiled = _COMPILER.compile(compilation_sources(input_value))
     # The realization overlay must carry the canonical graph digest, so the
     # compile boundary returns the digest the data side binds into the overlay.
-    return {**compiled, "canonicalGraphDigest": canonical_graph_digest(compiled["graph"])}
+    # It also names the graph ``canonicalGraph`` and passes the invocation input
+    # through, so a read -> compile -> execute chain threads one carrier value.
+    result: dict[str, Any] = {
+        **compiled,
+        "canonicalGraph": compiled["graph"],
+        "canonicalGraphDigest": canonical_graph_digest(compiled["graph"]),
+    }
+    if isinstance(input_value, Mapping) and "input" in input_value:
+        result["input"] = input_value["input"]
+    return result

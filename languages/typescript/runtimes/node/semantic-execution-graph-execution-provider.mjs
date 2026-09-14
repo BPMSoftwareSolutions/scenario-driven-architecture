@@ -15,8 +15,8 @@ const isObject = value => value !== null && typeof value === "object" && !Array.
 // digest is bound from the canonical graph bytes.
 function resolvePlan(input, configuration) {
   const carrier = isObject(input?.plan) ? input.plan : input;
-  if (!isObject(carrier) || !isObject(carrier.canonicalGraph)) throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
-  const graph = carrier.canonicalGraph;
+  const graph = isObject(carrier) ? (carrier.canonicalGraph ?? carrier.graph) : undefined;
+  if (!isObject(graph)) throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
   const digest = carrier.canonicalGraphDigest ?? canonicalGraphDigest(graph);
   let overlay = carrier.realizationOverlay;
   if (!isObject(overlay)) {
@@ -64,7 +64,9 @@ async function resolveDeclaredProviders(plan, configuration, context) {
 export async function executeSemanticExecutionGraph(configuration, input, context = {}) {
   const plan = resolvePlan(input, configuration);
   const providers = await resolveDeclaredProviders(plan, configuration, context);
-  const caseInput = Object.hasOwn(input, "input") ? input.input : input;
+  const caseInput = Object.hasOwn(input, "input") ? input.input
+    : context.rootInput !== undefined ? context.rootInput
+      : input;
   // The run identity may be declared by the database Port configuration, since
   // the estate carrier supplies only `configuration`.
   const rootExecutionId = context.rootExecutionId ?? configuration?.rootExecutionId;

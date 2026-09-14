@@ -148,6 +148,37 @@ def test_execute_entry_builds_the_overlay_from_the_declared_binding_rule() -> No
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
 
 
+def test_execute_entry_accepts_a_compile_result_and_threads_the_case_input() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ).read_text())
+    configuration = {
+        "rootExecutionId": fixture["rootExecutionId"],
+        "overlayBindings": _PARITY_OVERLAY_RULE,
+        "providers": [
+            {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
+            {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},
+        ],
+    }
+    compile_result = {
+        "graph": fixture["plan"]["canonicalGraph"],
+        "canonicalGraph": fixture["plan"]["canonicalGraph"],
+        "canonicalGraphDigest": fixture["plan"]["canonicalGraphDigest"],
+        "sourceMap": {},
+        "input": fixture["input"],
+    }
+
+    carried = execute_semantic_execution_graph(configuration, compile_result, {"sdaRoot": str(repository_root)})
+    assert carried["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+    without_input = {key: value for key, value in compile_result.items() if key != "input"}
+    from_context = execute_semantic_execution_graph(
+        configuration, without_input, {"sdaRoot": str(repository_root), "rootInput": fixture["input"]}
+    )
+    assert from_context["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
 def test_carrier_callable_entry_resolves_providers_declared_in_the_configuration() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     fixture = json.loads((

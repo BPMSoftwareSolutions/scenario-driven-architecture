@@ -25,9 +25,12 @@ def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
     carrier: object = input_value
     if isinstance(input_value, Mapping) and isinstance(input_value.get("plan"), Mapping):
         carrier = input_value.get("plan")
-    if not isinstance(carrier, Mapping) or not isinstance(carrier.get("canonicalGraph"), Mapping):
+    if not isinstance(carrier, Mapping):
         raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING")
-    graph = cast(Mapping[str, Any], carrier["canonicalGraph"])
+    graph_value = carrier.get("canonicalGraph") if carrier.get("canonicalGraph") is not None else carrier.get("graph")
+    if not isinstance(graph_value, Mapping):
+        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING")
+    graph = cast(Mapping[str, Any], graph_value)
     digest_value = carrier.get("canonicalGraphDigest")
     digest = digest_value if isinstance(digest_value, str) else canonical_graph_digest(graph)
     overlay = carrier.get("realizationOverlay")
@@ -101,7 +104,12 @@ def execute_semantic_execution_graph(
 ) -> dict[str, Any]:
     plan = _plan_from(input_value, configuration)
     providers = _resolve_providers(plan, configuration, context)
-    case_input = input_value["input"] if isinstance(input_value, Mapping) and "input" in input_value else input_value
+    if isinstance(input_value, Mapping) and "input" in input_value:
+        case_input = input_value["input"]
+    elif isinstance(context, Mapping) and context.get("rootInput") is not None:
+        case_input = context["rootInput"]
+    else:
+        case_input = input_value
     project_binding = cast(BindingProjector | None, context.get("project_binding") if isinstance(context, Mapping) else None)
     # The run identity may be declared by the database Port configuration, since
     # the estate carrier supplies only `configuration`.

@@ -99,7 +99,8 @@ public sealed class SemanticExecutionGraphCompilerTests
         var declared = new JsonObject
         {
             ["capabilityId"] = query["capabilityId"]!.DeepClone(),
-            ["authorityGraph"] = query["authorityGraph"]!.DeepClone()
+            ["authorityGraph"] = query["authorityGraph"]!.DeepClone(),
+            ["input"] = new JsonObject { ["case"] = "alpha" }
         };
 
         var compiled = SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph(null, declared);
@@ -110,6 +111,8 @@ public sealed class SemanticExecutionGraphCompilerTests
         Assert.Equal(
             "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb",
             compiled["canonicalGraphDigest"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(compiled["graph"], compiled["canonicalGraph"]));
+        Assert.True(JsonNode.DeepEquals(compiled["input"], new JsonObject { ["case"] = "alpha" }));
     }
 
     private static async Task<JsonObject> LoadFixtureAsync()

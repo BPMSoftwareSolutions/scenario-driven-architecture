@@ -37,5 +37,12 @@ export async function compileSemanticExecutionGraph(_configuration, input) {
   const compiled = compiler.compile(compilationSources(input));
   // The realization overlay must carry the canonical graph digest, so the
   // compile boundary returns the digest the data side binds into the overlay.
-  return { ...compiled, canonicalGraphDigest: canonicalGraphDigest(compiled.graph) };
+  // It also names the graph `canonicalGraph` and passes the invocation input
+  // through, so a read -> compile -> execute chain threads one carrier value.
+  return {
+    ...compiled,
+    canonicalGraph: compiled.graph,
+    canonicalGraphDigest: canonicalGraphDigest(compiled.graph),
+    ...(isObject(input) && Object.hasOwn(input, "input") ? { input: input.input } : {})
+  };
 }

@@ -779,9 +779,36 @@ test("compilation provider accepts a declared authority document", async () => {
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs");
   const { compileSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
   const { canonicalGraphDigest } = await api();
-  const compiled = await compileSemanticExecutionGraph({}, { capabilityId: query.capabilityId, authorityGraph: query.authorityGraph });
+  const compiled = await compileSemanticExecutionGraph({}, { capabilityId: query.capabilityId, authorityGraph: query.authorityGraph, input: { case: "alpha" } });
   assert.equal(canonicalGraphDigest(compiled.graph), "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
   assert.equal(compiled.canonicalGraphDigest, "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
+  assert.deepEqual(compiled.canonicalGraph, compiled.graph);
+  assert.deepEqual(compiled.input, { case: "alpha" });
+});
+
+test("execute entry accepts a compile result and threads the case input", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const providers = [
+    { providerProfileId: "provider:parity.fold:body", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "foldBody" },
+    { providerProfileId: "provider:parity.compare", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "compare" }
+  ];
+  const configuration = { rootExecutionId: fixture.rootExecutionId, overlayBindings: parityOverlayRule, providers };
+  const compileResult = {
+    graph: fixture.plan.canonicalGraph,
+    canonicalGraph: fixture.plan.canonicalGraph,
+    canonicalGraphDigest: fixture.plan.canonicalGraphDigest,
+    sourceMap: {},
+    input: fixture.input
+  };
+  const carried = await executeSemanticExecutionGraph(configuration, compileResult, { sdaRoot: REPO_ROOT });
+  assert.equal(carried.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
+
+  const withoutInput = { ...compileResult };
+  delete withoutInput.input;
+  const fromContext = await executeSemanticExecutionGraph(configuration, withoutInput, { sdaRoot: REPO_ROOT, rootInput: fixture.input });
+  assert.equal(fromContext.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
 });
 
 test("compiler inlines a referenced transformation into the operation cell", async () => {

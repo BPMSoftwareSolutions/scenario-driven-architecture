@@ -28,6 +28,7 @@ public static class SemanticExecutionGraphExecutionProvider
             // The run identity may be declared by the database Port configuration,
             // since the estate carrier supplies only `configuration`.
             rootExecutionId: context?["rootExecutionId"]?.GetValue<string>() ?? configuration["rootExecutionId"]?.GetValue<string>(),
+            rootInput: context?["rootInput"],
             cancellationToken: cancellationToken);
 
     public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
@@ -36,10 +37,12 @@ public static class SemanticExecutionGraphExecutionProvider
         IReadOnlyDictionary<string, GraphProvider> providers,
         GraphBindingProjector? projectBinding = null,
         string? rootExecutionId = null,
+        JsonNode? rootInput = null,
         CancellationToken cancellationToken = default)
     {
         var plan = ResolvePlan(input, configuration);
-        var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"] : input;
+        var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"]
+            : rootInput ?? input;
         var scheduler = new SemanticExecutionGraphScheduler(plan, providers, projectBinding);
         return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
     }
@@ -123,9 +126,9 @@ public static class SemanticExecutionGraphExecutionProvider
     {
         var carrier = input is JsonObject source && source["plan"] is JsonObject plan
             ? (JsonObject)plan.DeepClone() : input as JsonObject;
-        if (carrier?["canonicalGraph"] is not JsonObject graph)
-            throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
-        var digest = carrier["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
+        var graph = carrier?["canonicalGraph"] as JsonObject ?? carrier?["graph"] as JsonObject
+            ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
+        var digest = carrier!["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
         var overlay = carrier["realizationOverlay"] as JsonObject;
         if (overlay is null)
         {

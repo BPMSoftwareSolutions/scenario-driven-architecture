@@ -127,6 +127,59 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
+    public async Task Execute_entry_accepts_a_compile_result_and_threads_the_case_input()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "for-each-parity.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var configuration = new JsonObject
+        {
+            ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone(),
+            ["overlayBindings"] = new JsonArray
+            {
+                new JsonObject { ["mechanicId"] = "sda-memory-scenario-loader.v1", ["providerProfileId"] = "provider:parity.fold:body", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" },
+                new JsonObject { ["mechanicId"] = "parity-compare", ["providerProfileId"] = "provider:parity.compare", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" }
+            }
+        };
+        var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+        {
+            ["provider:parity.fold:body"] = (element, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+            {
+                ["caseId"] = element!["caseId"]!.DeepClone(),
+                ["actual"] = element["actual"]!.DeepClone(),
+                ["expected"] = element["expected"]!.DeepClone()
+            })),
+            ["provider:parity.compare"] = (results, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+            {
+                ["passed"] = results!.AsArray().All(item => JsonNode.DeepEquals(item!["actual"], item["expected"])),
+                ["cases"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item!["caseId"]!.GetValue<string>())).ToArray())
+            }))
+        };
+        var compileResult = new JsonObject
+        {
+            ["graph"] = fixture["plan"]!["canonicalGraph"]!.DeepClone(),
+            ["canonicalGraph"] = fixture["plan"]!["canonicalGraph"]!.DeepClone(),
+            ["canonicalGraphDigest"] = fixture["plan"]!["canonicalGraphDigest"]!.DeepClone(),
+            ["sourceMap"] = new JsonObject(),
+            ["input"] = fixture["input"]!.DeepClone()
+        };
+
+        var carried = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration, compileResult, providers, rootExecutionId: fixture["rootExecutionId"]!.GetValue<string>());
+        Assert.Equal(
+            "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c",
+            carried["observedPathDigest"]!.GetValue<string>());
+
+        compileResult.Remove("input");
+        var fromContext = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration, compileResult, providers, rootExecutionId: fixture["rootExecutionId"]!.GetValue<string>(),
+            rootInput: fixture["input"]!.DeepClone());
+        Assert.Equal(
+            "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c",
+            fromContext["observedPathDigest"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Overlay_builder_materializes_one_binding_per_required_slot()
     {
         var fixturePath = Path.Combine(

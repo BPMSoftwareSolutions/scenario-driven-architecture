@@ -71,8 +71,10 @@ def test_compilation_provider_accepts_a_declared_authority_document() -> None:
     ).read_text())
 
     compiled = compile_semantic_execution_graph(
-        {}, {"capabilityId": query["capabilityId"], "authorityGraph": query["authorityGraph"]}
+        {}, {"capabilityId": query["capabilityId"], "authorityGraph": query["authorityGraph"], "input": {"case": "alpha"}}
     )
 
     assert canonical_graph_digest(compiled["graph"]) == "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb"
     assert compiled["canonicalGraphDigest"] == "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb"
+    assert compiled["canonicalGraph"] == compiled["graph"]
+    assert compiled["input"] == {"case": "alpha"}

@@ -47,7 +47,11 @@ public static class SemanticExecutionGraphCompilationProvider
         var compiled = Compiler.Compile(CompilationSources(input));
         // The realization overlay must carry the canonical graph digest, so the
         // compile boundary returns the digest the data side binds into the overlay.
+        // It also names the graph `canonicalGraph` and passes the invocation input
+        // through, so a read -> compile -> execute chain threads one carrier value.
+        compiled["canonicalGraph"] = compiled["graph"]!.DeepClone();
         compiled["canonicalGraphDigest"] = SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject());
+        if (input["input"] is not null) compiled["input"] = input["input"]!.DeepClone();
         return compiled;
     }
 }
