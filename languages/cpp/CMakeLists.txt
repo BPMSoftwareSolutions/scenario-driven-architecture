@@ -25,6 +25,7 @@ target_link_libraries(scenario_kernel_cpp_platform PUBLIC scenario_kernel_cpp)
 add_library(scenario_kernel_cpp_graph STATIC
   graph/ordered_json.cpp
   graph/transformation_evaluator.cpp
+  graph/execution_graph_scheduler.cpp
   platform/sha256.cpp
 )
 target_include_directories(scenario_kernel_cpp_graph PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -33,6 +34,17 @@ add_executable(scenario_kernel_cpp_mechanic_vector_host
   conformance/mechanic_vector_host.cpp
 )
 target_link_libraries(scenario_kernel_cpp_mechanic_vector_host PRIVATE scenario_kernel_cpp_graph)
+
+add_executable(scenario_kernel_cpp_execution_graph_test
+  conformance/execution_graph_test.cpp
+)
+target_link_libraries(scenario_kernel_cpp_execution_graph_test PRIVATE scenario_kernel_cpp_graph)
+target_include_directories(scenario_kernel_cpp_execution_graph_test PRIVATE conformance)
+get_filename_component(SDA_CPP_REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+add_test(
+  NAME scenario-kernel-cpp-execution-graph
+  COMMAND scenario_kernel_cpp_execution_graph_test "${SDA_CPP_REPOSITORY_ROOT}"
+)
 
 if(APPLE)
   find_library(COCOA_FRAMEWORK Cocoa REQUIRED)
