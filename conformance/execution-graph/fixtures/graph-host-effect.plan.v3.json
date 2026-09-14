@@ -1,0 +1,237 @@
+{
+  "fixtureType": "sda-semantic-execution-graph-fixture.v1",
+  "fixtureId": "graph-host-effect",
+  "canonicalGraphDigest": "sha256:0f69169d4b2b2211e62fae5407111a4d25c6f97850e9fb7b90d9072b10a0ef9a",
+  "plan": {
+    "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+    "target": "java",
+    "capabilityId": "graph-host-effect",
+    "canonicalGraph": {
+      "graphType": "sda-semantic-execution-graph.v1",
+      "graphId": "graph:graph-host-effect",
+      "graphVersion": "1.0.0",
+      "rootCellId": "cell:scenario:graph-host-effect",
+      "authority": {
+        "capabilityId": "graph-host-effect",
+        "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sourceRefs": [
+          "graph-host-effect.authority.json"
+        ]
+      },
+      "cells": [
+        {
+          "cellId": "cell:operation:invoke-effect",
+          "semanticAddress": "graph-host-effect/scenario/graph-host-effect/operation/invoke-effect",
+          "altitude": "mechanic",
+          "parentCellId": "cell:scenario:graph-host-effect",
+          "input": {
+            "portId": "cell:operation:invoke-effect:input",
+            "contractId": "graph-host-effect-request.v1"
+          },
+          "execution": {
+            "kind": "mechanic",
+            "authorityId": "operation:invoke-effect",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:invoke-effect",
+            "configuration": {
+              "kind": "invoke-port",
+              "portId": "port:invoke-effect",
+              "binding": {
+                "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+                "configuration": {
+                  "exchangeMethod": "GET",
+                  "exchangePath": "/graph-host-effect"
+                }
+              }
+            }
+          },
+          "outcome": {
+            "portId": "cell:operation:invoke-effect:outcome",
+            "contractId": "semantic-value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "graph-host-effect.authority.json#/scenario/graph-host-effect/operation/invoke-effect"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        },
+        {
+          "cellId": "cell:scenario:graph-host-effect",
+          "semanticAddress": "graph-host-effect/scenario/graph-host-effect",
+          "altitude": "scenario",
+          "parentCellId": null,
+          "input": {
+            "portId": "cell:scenario:graph-host-effect:input",
+            "contractId": "graph-host-effect-request.v1"
+          },
+          "execution": {
+            "kind": "scenario",
+            "authorityId": "authority:graph-host-effect",
+            "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "protocolRef": "cell-execution-protocol.v1"
+          },
+          "outcome": {
+            "portId": "cell:scenario:graph-host-effect:outcome",
+            "contractId": "semantic-value.v1",
+            "variants": [
+              "SUCCESS"
+            ]
+          },
+          "sourcePointers": [
+            "graph-host-effect.authority.json#/scenario/graph-host-effect"
+          ],
+          "sourceAuthorityDigests": [
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "edgeId": "edge:effect:return",
+          "kind": "return",
+          "from": {
+            "cellId": "cell:operation:invoke-effect",
+            "portId": "cell:operation:invoke-effect:outcome"
+          },
+          "to": {
+            "cellId": "cell:scenario:graph-host-effect",
+            "portId": "cell:scenario:graph-host-effect:outcome"
+          },
+          "edgeContractId": "semantic-value.v1",
+          "authorityDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sourcePointers": [
+            "graph-host-effect.authority.json#/scenario/graph-host-effect"
+          ]
+        }
+      ],
+      "decompositions": [
+        {
+          "parentCellId": "cell:scenario:graph-host-effect",
+          "entryCellIds": [
+            "cell:operation:invoke-effect"
+          ],
+          "exitCellIds": [
+            "cell:operation:invoke-effect"
+          ],
+          "returnBindingAuthorityId": "binding:effect:return"
+        }
+      ],
+      "edgeGroups": [],
+      "recurrenceAuthorities": [],
+      "requiredProviderSlots": [
+        {
+          "slotId": "slot:invoke-effect",
+          "cellId": "cell:operation:invoke-effect",
+          "mechanicId": "operation:invoke-effect",
+          "profileConstraints": [
+            "profile-bound"
+          ]
+        }
+      ]
+    },
+    "canonicalGraphDigest": "sha256:0f69169d4b2b2211e62fae5407111a4d25c6f97850e9fb7b90d9072b10a0ef9a",
+    "realizationOverlay": {
+      "overlayType": "execution-graph-realization-overlay.v1",
+      "overlayId": "overlay:graph:graph-host-effect:java",
+      "graphId": "graph:graph-host-effect",
+      "canonicalGraphDigest": "sha256:0f69169d4b2b2211e62fae5407111a4d25c6f97850e9fb7b90d9072b10a0ef9a",
+      "targetId": "java",
+      "providerBindings": [
+        {
+          "slotId": "slot:invoke-effect",
+          "cellId": "cell:operation:invoke-effect",
+          "mechanicId": "operation:invoke-effect",
+          "providerProfileId": "host:effect-provider",
+          "providerProfileDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "implementationRef": "host-registered-effect"
+        }
+      ],
+      "physicalCells": [],
+      "physicalEdges": []
+    },
+    "realizedGraphDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sourceMap": {},
+    "contractCatalog": {
+      "authorityType": "consumer-contract-authorities.v1",
+      "contracts": {
+        "graph-host-effect-request.v1": {
+          "schemaRef": "graph-host-effect-request.v1.schema.json",
+          "schemaId": "https://schemas.scenario-driven.dev/fixtures/graph-host-effect-request.v1.schema.json",
+          "schemaDigest": "9812bee548394082bf8118553f24cf75c51ce6dece6bdafabbcb70e3f7e2d2fa",
+          "schema": {
+            "type": "object",
+            "required": [
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "semantic-value.v1": {
+          "schemaRef": "sda-platform:semantic-value.v1",
+          "schemaId": "https://schemas.scenario-driven.dev/kernel/semantic-value.v1.schema.json",
+          "schemaDigest": "a909e465ff409dc7f60866a7584309300d485391d39d06dcbf9134762bf2e0f1",
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "https://schemas.scenario-driven.dev/kernel/semantic-value.v1.schema.json",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "array"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "bindingAuthorities": [],
+    "cellProtocolVersion": "cell-execution-protocol.v1",
+    "conformanceClosures": [
+      "graph-admission",
+      "provider-slot-coverage",
+      "planned-observed-topology",
+      "canonical-path-parity",
+      "effect-lineage"
+    ]
+  },
+  "input": {
+    "value": "graph-host-effect"
+  },
+  "rootExecutionId": "graph-host-effect.execution",
+  "expected": {
+    "disposition": "terminated",
+    "scenarioSequence": [
+      "graph-host-effect"
+    ],
+    "outcome": {
+      "observedExchange": {
+        "value": "graph-host-effect"
+      }
+    },
+    "observedPathDigest": "sha256:04b89190a3de4aa0f626322a6b00c644792191499b2da686df7f6cff6fe97250"
+  }
+}

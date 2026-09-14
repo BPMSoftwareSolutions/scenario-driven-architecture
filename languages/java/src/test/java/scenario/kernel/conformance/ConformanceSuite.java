@@ -44,6 +44,7 @@ import scenario.kernel.platform.LoadMemoryScenario;
 import scenario.kernel.platform.SemanticExecutionGraphArtifactStoreProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompilationProvider;
 import scenario.kernel.platform.SemanticExecutionGraphCompiler;
+import scenario.kernel.platform.SemanticExecutionGraphConsumerHost;
 import scenario.kernel.platform.SemanticExecutionGraphDeclaredReadProvider;
 import scenario.kernel.platform.SemanticExecutionGraphEffectProvider;
 import scenario.kernel.platform.SemanticExecutionGraphExecutionProvider;
@@ -139,6 +140,7 @@ public final class ConformanceSuite {
                 run("semantic execution graph compilation provider", ConformanceSuite::semanticExecutionGraphCompilationProvider);
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
                 run("load memory scenario graph loader", ConformanceSuite::loadMemoryScenarioGraphLoader);
+                run("projected consumer graph host", ConformanceSuite::projectedConsumerGraphHost);
                 summary = "JAVA CONSUMER CONFORMANCE";
             }
             case "kernel-mechanics" -> {
@@ -445,6 +447,79 @@ public final class ConformanceSuite {
         ((List<Object>) unresolvable.get("files")).add(memoryFile(MEMORY_BODY + "/pom.xml", MEMORY_POM));
         unresolvable.put("admittedExternalDependencies", List.of(Map.of("name", "org.example:demo")));
         expectMemoryFailure("MEMORY_EXTERNAL_DEPENDENCY_VERSION_MISMATCH:org.example:demo", unresolvable);
+    }
+
+    private static void projectedConsumerGraphHost() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")));
+        Map<String, Object> plan = object(fixture.get("plan"));
+        Map<String, Object> expected = object(fixture.get("expected"));
+        String rootExecutionId = string(fixture.get("rootExecutionId"));
+        List<Map<String, Object>> dispatched = new ArrayList<>();
+        Map<String, SemanticExecutionGraphConsumerHost.EventPort> eventPorts = new LinkedHashMap<>();
+        eventPorts.put("observeGovernedHttpExchange", (binding, input, context) -> {
+            Map<String, Object> record = new LinkedHashMap<>();
+            record.put("capability", binding.get("providerCapabilityId"));
+            record.put("input", input);
+            record.put("rootExecutionId", context.get("rootExecutionId"));
+            record.put("rootInput", context.get("rootInput"));
+            dispatched.add(record);
+            Map<String, Object> outcome = new LinkedHashMap<>();
+            outcome.put("observedExchange", input);
+            return outcome;
+        });
+        SemanticExecutionGraphConsumerHost host = new SemanticExecutionGraphConsumerHost(eventPorts, Map.of());
+
+        Map<String, Object> result = host.executeGraphPlan(
+            Map.of("plan", plan), fixture.get("input"), Map.of("rootExecutionId", rootExecutionId));
+        equal(expected.get("disposition"), result.get("disposition"), "graph host effect disposition");
+        equal(expected.get("outcome"), result.get("outcome"), "graph host effect outcome");
+        equal(expected.get("observedPathDigest"), object(result.get("graphExecution")).get("observedPathDigest"),
+            "graph host effect observed path digest");
+        equal(1, dispatched.size(), "graph host dispatches the declared effect exactly once");
+        equal("sda-governed-http-exchange-port.v1", dispatched.get(0).get("capability"),
+            "graph host effect capability");
+        equal(fixture.get("input"), dispatched.get(0).get("input"), "graph host effect input");
+        equal(rootExecutionId, dispatched.get(0).get("rootExecutionId"), "graph host effect root execution");
+        equal(fixture.get("input"), dispatched.get(0).get("rootInput"), "graph host effect root input");
+
+        List<Map<String, Object>> rejectedDispatches = new ArrayList<>();
+        Map<String, SemanticExecutionGraphConsumerHost.EventPort> rejectingPorts = new LinkedHashMap<>();
+        rejectingPorts.put("observeGovernedHttpExchange", (binding, input, context) -> {
+            rejectedDispatches.add(Map.of("input", input));
+            return Map.of();
+        });
+        SemanticExecutionGraphConsumerHost rejectingHost =
+            new SemanticExecutionGraphConsumerHost(rejectingPorts, Map.of());
+        Map<String, Object> rejected = rejectingHost.executeGraphPlan(
+            Map.of("plan", plan), Map.of("value", 42L), Map.of("rootExecutionId", rootExecutionId));
+        equal("rejected", rejected.get("disposition"), "graph host rejects a wrong input contract");
+        equal("INPUT_REJECTED", object(rejected.get("graphExecution")).get("outcomeVariant"),
+            "graph host rejected input variant");
+        check(rejectedDispatches.isEmpty(), "a rejected input contract must not dispatch the effect");
+
+        Map<String, Object> undeclaredGraph = object(JsonDocuments.parse(
+            JsonDocuments.canonicalize(plan.get("canonicalGraph"))));
+        for (Object rawCell : objects(undeclaredGraph.get("cells"))) {
+            Map<String, Object> execution = object(object(rawCell).get("execution"));
+            if (execution.get("configuration") instanceof Map<?, ?> configuration
+                && configuration.get("binding") instanceof Map<?, ?> binding) {
+                object(binding).put("platformCapabilityId", "sda-undeclared-effect-port.v1");
+            }
+        }
+        String undeclaredDigest = GraphNormalizer.canonicalGraphDigest(undeclaredGraph);
+        Map<String, Object> undeclaredOverlay = new LinkedHashMap<>(object(plan.get("realizationOverlay")));
+        undeclaredOverlay.put("canonicalGraphDigest", undeclaredDigest);
+        Map<String, Object> undeclaredPlan = new LinkedHashMap<>(plan);
+        undeclaredPlan.put("canonicalGraph", undeclaredGraph);
+        undeclaredPlan.put("canonicalGraphDigest", undeclaredDigest);
+        undeclaredPlan.put("realizationOverlay", undeclaredOverlay);
+        Map<String, Object> undeclaredResult = host.executeGraphPlan(
+            Map.of("plan", undeclaredPlan), fixture.get("input"), Map.of("rootExecutionId", rootExecutionId));
+        equal("failed", undeclaredResult.get("disposition"), "an undeclared port fails the graph");
+        Map<String, Object> failure = object(undeclaredResult.get("outcome"));
+        check(string(failure.get("message")).contains("MISSING_SDA_PLATFORM_CAPABILITY"),
+            "an undeclared port reports MISSING_SDA_PLATFORM_CAPABILITY");
     }
 
     private static void expectMemoryFailure(String code, Map<String, Object> plan) {
