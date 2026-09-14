@@ -1,20 +1,14 @@
 package scenario.kernel.platform;
 
 import java.io.IOException;
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import scenario.kernel.adapters.JsonDocuments;
-import scenario.kernel.adapters.JsonSchemaContractValidator;
 import scenario.kernel.adapters.SemanticTransformationEngine;
-import scenario.kernel.execution.ContractAdmissionException;
 
 /**
  * Projected-consumer graph host for the Java target ("Runtime A"). It executes a
@@ -30,7 +24,6 @@ import scenario.kernel.execution.ContractAdmissionException;
 public final class SemanticExecutionGraphConsumerHost {
     public static final String REGISTRY_RESOURCE =
         "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json";
-    private static final String SEMANTIC_VALUE_CONTRACT_ID = "semantic-value.v1";
     private static final Set<String> COLLECTION_OPERATORS =
         Set.of("map", "flat-map", "filter", "find", "some", "every");
     private static final SemanticTransformationEngine ENGINE = new SemanticTransformationEngine();
@@ -178,43 +171,8 @@ public final class SemanticExecutionGraphConsumerHost {
     public static SemanticExecutionGraphScheduler.ContractAdmission createSynchronousSchemaAdmission(
         Map<String, Object> contractCatalog
     ) {
-        Map<String, Object> catalog = contractCatalog;
-        if (catalog == null || !(catalog.get("contracts") instanceof Map<?, ?> rawContracts)) {
-            throw new IllegalStateException("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.");
-        }
-        Map<String, Map<String, Object>> schemas = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : rawContracts.entrySet()) {
-            String contractId = text(entry.getKey());
-            if (!(entry.getValue() instanceof Map<?, ?> rawEntry)) {
-                throw new IllegalStateException("CONTRACT_AUTHORITY_INVALID: '" + contractId + "'.");
-            }
-            Map<String, Object> contractEntry = cast(rawEntry);
-            if (!(contractEntry.get("schema") instanceof Map<?, ?> rawSchema)) {
-                throw new IllegalStateException("CONTRACT_AUTHORITY_INVALID: '" + contractId + "'.");
-            }
-            Map<String, Object> schema = cast(rawSchema);
-            verifySchemaDigest(contractEntry, schema, contractId);
-            schemas.put(contractId, schema);
-        }
-        if (!schemas.containsKey(SEMANTIC_VALUE_CONTRACT_ID)) {
-            schemas.put(SEMANTIC_VALUE_CONTRACT_ID, semanticValueSchema());
-        }
-        JsonSchemaContractValidator validator = new JsonSchemaContractValidator(schemas);
-        return (contractId, value, direction, cellId) -> {
-            if (SEMANTIC_VALUE_CONTRACT_ID.equals(contractId)) {
-                return true;
-            }
-            if (contractId == null || !schemas.containsKey(contractId)) {
-                throw new ContractAdmissionException(
-                    "MISSING_SDA_PLATFORM_CAPABILITY: schema '" + contractId + "' is unavailable.");
-            }
-            try {
-                validator.admitSchema(schemas.get(contractId), value);
-                return true;
-            } catch (ContractAdmissionException rejected) {
-                return false;
-            }
-        };
+        SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(contractCatalog);
+        return (contractId, value, direction, cellId) -> admission.admits(contractId, value);
     }
 
     private SemanticExecutionGraphScheduler.Provider provider(
@@ -542,102 +500,6 @@ public final class SemanticExecutionGraphConsumerHost {
             result.put(entry.getKey(), resolveFixtureGraphValue(entry.getValue(), catalog, stack));
         }
         return result;
-    }
-
-    private static void verifySchemaDigest(Map<String, Object> entry, Map<String, Object> schema, String contractId) {
-        if (!(entry.get("schemaDigest") instanceof String declared) || declared.isBlank()) return;
-        String observed = sha256Hex(jsonStringify(schema));
-        String normalized = declared.startsWith("sha256:") ? declared.substring("sha256:".length()) : declared;
-        if (!observed.equalsIgnoreCase(normalized)) {
-            String subject = entry.get("schemaId") instanceof String schemaId ? schemaId : contractId;
-            throw new IllegalStateException("CONTRACT_AUTHORITY_DIGEST_MISMATCH: '" + subject + "'.");
-        }
-    }
-
-    private static Map<String, Object> semanticValueSchema() {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("$id", "https://schemas.scenario-driven.dev/kernel/semantic-value.v1.schema.json");
-        List<Object> oneOf = new ArrayList<>();
-        for (String type : List.of("null", "boolean", "number", "string", "array", "object")) {
-            Map<String, Object> member = new LinkedHashMap<>();
-            member.put("type", type);
-            oneOf.add(member);
-        }
-        schema.put("oneOf", oneOf);
-        return schema;
-    }
-
-    private static String jsonStringify(Object value) {
-        StringBuilder output = new StringBuilder();
-        writeJson(value, output);
-        return output.toString();
-    }
-
-    private static void writeJson(Object value, StringBuilder output) {
-        if (value == null) {
-            output.append("null");
-        } else if (value instanceof String text) {
-            writeJsonString(text, output);
-        } else if (value instanceof Boolean booleanValue) {
-            output.append(booleanValue ? "true" : "false");
-        } else if (value instanceof BigDecimal decimal) {
-            output.append(decimal.stripTrailingZeros().toPlainString());
-        } else if (value instanceof Number) {
-            output.append(value);
-        } else if (value instanceof List<?> items) {
-            output.append('[');
-            for (int index = 0; index < items.size(); index++) {
-                if (index > 0) output.append(',');
-                writeJson(items.get(index), output);
-            }
-            output.append(']');
-        } else if (value instanceof Map<?, ?> map) {
-            output.append('{');
-            boolean first = true;
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (!first) output.append(',');
-                first = false;
-                writeJsonString(text(entry.getKey()), output);
-                output.append(':');
-                writeJson(entry.getValue(), output);
-            }
-            output.append('}');
-        } else {
-            throw new IllegalStateException("CONTRACT_AUTHORITY_INVALID: unsupported schema value.");
-        }
-    }
-
-    private static void writeJsonString(String value, StringBuilder output) {
-        output.append('"');
-        for (int index = 0; index < value.length(); index++) {
-            char character = value.charAt(index);
-            switch (character) {
-                case '"' -> output.append("\\\"");
-                case '\\' -> output.append("\\\\");
-                case '\b' -> output.append("\\b");
-                case '\f' -> output.append("\\f");
-                case '\n' -> output.append("\\n");
-                case '\r' -> output.append("\\r");
-                case '\t' -> output.append("\\t");
-                default -> {
-                    if (character < 0x20) output.append(String.format("\\u%04x", (int) character));
-                    else output.append(character);
-                }
-            }
-        }
-        output.append('"');
-    }
-
-    private static String sha256Hex(String value) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder result = new StringBuilder();
-            for (byte item : digest) result.append(String.format("%02x", item));
-            return result.toString();
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException(impossible);
-        }
     }
 
     private static Object deepCopy(Object value) {

@@ -1,8 +1,6 @@
 package platform
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -103,13 +101,13 @@ func (h *GraphConsumerHost) ExecuteGraphPlan(application map[string]any, input a
 		providers[textValue(binding["providerProfileId"])] = provider
 	}
 
-	admission, err := hostContractAdmission(plan["contractCatalog"])
+	admission, err := h.contractAdmission(plan, options)
 	if err != nil {
 		return nil, err
 	}
 	var admissionFailure error
 	admitContract := func(contractID string, value any, _ string, _ string) bool {
-		admitted, admitErr := admission(contractID, value)
+		admitted, admitErr := admission.Admits(contractID, value)
 		if admitErr != nil {
 			if admissionFailure == nil {
 				admissionFailure = admitErr
@@ -485,68 +483,18 @@ func (h *GraphConsumerHost) resolveStateProjection(platformCapabilityID string) 
 // CreateSynchronousSchemaAdmission builds a synchronous contract admission
 // function from a plan contract catalog.
 func CreateSynchronousSchemaAdmission(contractCatalog any) (func(contractID string, value any) (bool, error), error) {
-	return hostContractAdmission(contractCatalog)
-}
-
-func hostContractAdmission(contractCatalog any) (func(contractID string, value any) (bool, error), error) {
-	contracts := hostObjectMap(hostField(contractCatalog, "contracts"))
-	if contracts == nil {
-		return nil, fmt.Errorf("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.")
-	}
-	schemas := map[string]map[string]any{}
-	for contractID, rawEntry := range contracts {
-		schemaRaw := hostField(rawEntry, "schema")
-		if schemaRaw == nil {
-			return nil, fmt.Errorf("CONTRACT_AUTHORITY_INVALID: '%s'.", contractID)
-		}
-		if err := hostVerifySchemaDigest(rawEntry, schemaRaw, contractID); err != nil {
-			return nil, err
-		}
-		normalized := hostObjectMap(denormalizeValue(schemaRaw))
-		if normalized == nil {
-			normalized = map[string]any{}
-		}
-		schemas[contractID] = normalized
-	}
-	if _, present := schemas["semantic-value.v1"]; !present {
-		schemas["semantic-value.v1"] = hostSemanticValueSchema()
-	}
-	platform := &AdmittedConsumerPlatform{}
-	return func(contractID string, value any) (bool, error) {
-		if contractID == "semantic-value.v1" {
-			return true, nil
-		}
-		schema, present := schemas[contractID]
-		if !present {
-			return false, fmt.Errorf("MISSING_SDA_PLATFORM_CAPABILITY: schema '%s' is unavailable.", contractID)
-		}
-		if _, err := platform.AdmitSchema(schema, value); err != nil {
-			return false, nil
-		}
-		return true, nil
-	}, nil
-}
-
-func hostVerifySchemaDigest(entry any, schema any, contractID string) error {
-	declared := textValue(hostField(entry, "schemaDigest"))
-	if declared == "" {
-		return nil
-	}
-	encoded, err := json.Marshal(schema)
+	admission, err := NewSemanticContractCatalogAdmission(contractCatalog)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	digest := sha256.Sum256(encoded)
-	observed := hex.EncodeToString(digest[:])
-	normalized := strings.TrimPrefix(declared, "sha256:")
-	if !strings.EqualFold(observed, normalized) {
-		subject := textValue(hostField(entry, "schemaId"))
-		if subject == "" {
-			subject = contractID
-		}
-		return fmt.Errorf("CONTRACT_AUTHORITY_DIGEST_MISMATCH: '%s'.", subject)
+	return admission.Admits, nil
+}
+
+func (h *GraphConsumerHost) contractAdmission(plan map[string]any, options map[string]any) (GraphContractAdmission, error) {
+	if injected, ok := options["contractAdmission"].(GraphContractAdmission); ok && injected != nil {
+		return injected, nil
 	}
-	return nil
+	return NewSemanticContractCatalogAdmission(plan["contractCatalog"])
 }
 
 func hostSemanticValueSchema() map[string]any {
