@@ -38,7 +38,7 @@ public static class SemanticExecutionGraphExecutionProvider
         string? rootExecutionId = null,
         CancellationToken cancellationToken = default)
     {
-        var plan = PlanFrom(input);
+        var plan = ResolvePlan(input, configuration);
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"] : input;
         var scheduler = new SemanticExecutionGraphScheduler(plan, providers, projectBinding);
         return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
@@ -116,36 +116,38 @@ public static class SemanticExecutionGraphExecutionProvider
         };
     }
 
-    private static JsonObject BindOverlayDigest(JsonObject carrier)
+    // Resolve the plan from the carrier. When the overlay is absent it is built
+    // from the declared `configuration.overlayBindings` rule; a missing overlay
+    // digest is bound from the canonical graph bytes.
+    private static JsonObject ResolvePlan(JsonNode? input, JsonObject configuration)
     {
-        if (carrier["canonicalGraph"] is not JsonObject graph
-            || carrier["realizationOverlay"] is not JsonObject overlay
-            || overlay["canonicalGraphDigest"] is not null) return carrier;
+        var carrier = input is JsonObject source && source["plan"] is JsonObject plan
+            ? (JsonObject)plan.DeepClone() : input as JsonObject;
+        if (carrier?["canonicalGraph"] is not JsonObject graph)
+            throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
         var digest = carrier["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
-        carrier["canonicalGraphDigest"] = digest;
-        overlay["canonicalGraphDigest"] = digest;
-        return carrier;
-    }
-
-    private static JsonObject PlanFrom(JsonNode? input)
-    {
-        if (input is JsonObject source && source["plan"] is JsonObject plan) return BindOverlayDigest((JsonObject)plan.DeepClone());
-        if (input is JsonObject carrier
-            && carrier["canonicalGraph"] is JsonObject graph
-            && carrier["realizationOverlay"] is JsonObject overlay)
+        var overlay = carrier["realizationOverlay"] as JsonObject;
+        if (overlay is null)
         {
-            var digest = carrier["canonicalGraphDigest"]?.GetValue<string>() ?? GraphCanonical.CanonicalDigest(graph);
-            var mergedOverlay = (JsonObject)overlay.DeepClone();
-            mergedOverlay["canonicalGraphDigest"] = overlay["canonicalGraphDigest"]?.GetValue<string>() ?? digest;
-            return new JsonObject
-            {
-                ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
-                ["target"] = carrier["target"]?.GetValue<string>() ?? "node",
-                ["canonicalGraph"] = graph.DeepClone(),
-                ["canonicalGraphDigest"] = digest,
-                ["realizationOverlay"] = mergedOverlay
-            };
+            if (configuration["overlayBindings"] is not JsonArray bindings)
+                throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
+            overlay = SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
+                new JsonObject
+                {
+                    ["targetId"] = configuration["targetId"]?.DeepClone(),
+                    ["overlayId"] = configuration["overlayId"]?.DeepClone(),
+                    ["bindings"] = bindings.DeepClone()
+                },
+                new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = digest });
         }
-        throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
+        if (overlay["canonicalGraphDigest"] is null) overlay["canonicalGraphDigest"] = digest;
+        return new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["target"] = carrier["target"]?.GetValue<string>() ?? "node",
+            ["canonicalGraph"] = graph.DeepClone(),
+            ["canonicalGraphDigest"] = digest,
+            ["realizationOverlay"] = overlay.DeepClone()
+        };
     }
 }

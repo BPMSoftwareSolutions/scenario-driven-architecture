@@ -231,6 +231,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "direct",
+      "providerModule": "semantic-execution-graph-overlay-provider.mjs",
+      "providerExport": "buildSemanticExecutionGraphOverlay",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-governed-tooling-binding-transaction-port.v1",
       "kind": "direct",
       "providerModule": "governed-tooling-binding-transaction-provider.mjs",

@@ -4,8 +4,25 @@ import copy
 import json
 from pathlib import Path
 
-from scenario_kernel.adapters import create_mechanic_provider, execute_semantic_execution_graph
+from scenario_kernel.adapters import (
+    build_semantic_execution_graph_overlay,
+    create_mechanic_provider,
+    execute_semantic_execution_graph,
+)
 from scenario_kernel.platform.execution_graph import GraphExecutionContext
+
+_PARITY_OVERLAY_RULE = [
+    {
+        "mechanicId": mechanic_id,
+        "providerProfileId": profile_id,
+        "providerProfileDigest": "sha256:" + "0" * 64,
+        "implementationRef": "fixture",
+    }
+    for mechanic_id, profile_id in [
+        ("sda-memory-scenario-loader.v1", "provider:parity.fold:body"),
+        ("parity-compare", "provider:parity.compare"),
+    ]
+]
 
 
 def test_pure_mechanic_provider_evaluates_scheduler_shaped_cells() -> None:
@@ -70,6 +87,53 @@ def test_execute_entry_backfills_a_missing_overlay_digest() -> None:
     del plan["realizationOverlay"]["canonicalGraphDigest"]
     configuration = {
         "rootExecutionId": fixture["rootExecutionId"],
+        "providers": [
+            {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
+            {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},
+        ],
+    }
+
+    result = execute_semantic_execution_graph(
+        configuration, {"plan": plan, "input": fixture["input"]}, {"sdaRoot": str(repository_root)}
+    )
+
+    assert result["disposition"] == "completed"
+    assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_overlay_builder_materializes_one_binding_per_required_slot() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ).read_text())
+
+    overlay = build_semantic_execution_graph_overlay(
+        {"targetId": "python", "bindings": _PARITY_OVERLAY_RULE},
+        {"canonicalGraph": fixture["plan"]["canonicalGraph"], "canonicalGraphDigest": fixture["plan"]["canonicalGraphDigest"]},
+    )
+
+    assert overlay["canonicalGraphDigest"] == fixture["plan"]["canonicalGraphDigest"]
+    assert [
+        (binding["slotId"], binding["cellId"], binding["mechanicId"]) for binding in overlay["providerBindings"]
+    ] == [
+        (slot["slotId"], slot["cellId"], slot["mechanicId"]) for slot in fixture["plan"]["canonicalGraph"]["requiredProviderSlots"]
+    ]
+    assert sorted(binding["providerProfileId"] for binding in overlay["providerBindings"]) == [
+        "provider:parity.compare",
+        "provider:parity.fold:body",
+    ]
+
+
+def test_execute_entry_builds_the_overlay_from_the_declared_binding_rule() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ).read_text())
+    plan = copy.deepcopy(fixture["plan"])
+    del plan["realizationOverlay"]
+    configuration = {
+        "rootExecutionId": fixture["rootExecutionId"],
+        "overlayBindings": _PARITY_OVERLAY_RULE,
         "providers": [
             {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
             {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},

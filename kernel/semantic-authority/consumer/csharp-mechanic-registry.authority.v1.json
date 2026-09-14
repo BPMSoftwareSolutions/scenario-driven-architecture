@@ -69,6 +69,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "direct",
+      "providerModule": "Graph/SemanticExecutionGraphOverlayProvider.cs",
+      "providerExport": "BuildSemanticExecutionGraphOverlay",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "direct",
       "providerModule": "Consumer/FilesystemArtifactStoreProvider.cs",

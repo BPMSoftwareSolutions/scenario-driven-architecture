@@ -85,6 +85,72 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
     }
 
     [Fact]
+    public async Task Execute_entry_builds_the_overlay_from_the_declared_binding_rule()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "for-each-parity.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var plan = (JsonObject)fixture["plan"]!.DeepClone();
+        plan.Remove("realizationOverlay");
+        var configuration = new JsonObject
+        {
+            ["rootExecutionId"] = fixture["rootExecutionId"]!.DeepClone(),
+            ["overlayBindings"] = new JsonArray
+            {
+                new JsonObject { ["mechanicId"] = "sda-memory-scenario-loader.v1", ["providerProfileId"] = "provider:parity.fold:body", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" },
+                new JsonObject { ["mechanicId"] = "parity-compare", ["providerProfileId"] = "provider:parity.compare", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" }
+            }
+        };
+        var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+        {
+            ["provider:parity.fold:body"] = (element, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+            {
+                ["caseId"] = element!["caseId"]!.DeepClone(),
+                ["actual"] = element["actual"]!.DeepClone(),
+                ["expected"] = element["expected"]!.DeepClone()
+            })),
+            ["provider:parity.compare"] = (results, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+            {
+                ["passed"] = results!.AsArray().All(item => JsonNode.DeepEquals(item!["actual"], item["expected"])),
+                ["cases"] = new JsonArray(results.AsArray().Select(item => JsonValue.Create(item!["caseId"]!.GetValue<string>())).ToArray())
+            }))
+        };
+        var input = new JsonObject { ["plan"] = plan, ["input"] = fixture["input"]!.DeepClone() };
+
+        var result = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration, input, providers, rootExecutionId: fixture["rootExecutionId"]!.GetValue<string>());
+
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        Assert.Equal(
+            "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c",
+            result["observedPathDigest"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Overlay_builder_materializes_one_binding_per_required_slot()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot, "conformance", "execution-graph", "fixtures", "for-each-parity.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var rule = new JsonArray
+        {
+            new JsonObject { ["mechanicId"] = "sda-memory-scenario-loader.v1", ["providerProfileId"] = "provider:parity.fold:body", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" },
+            new JsonObject { ["mechanicId"] = "parity-compare", ["providerProfileId"] = "provider:parity.compare", ["providerProfileDigest"] = "sha256:" + new string('0', 64), ["implementationRef"] = "fixture" }
+        };
+
+        var overlay = SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
+            new JsonObject { ["targetId"] = "csharp", ["bindings"] = rule },
+            new JsonObject
+            {
+                ["canonicalGraph"] = fixture["plan"]!["canonicalGraph"]!.DeepClone(),
+                ["canonicalGraphDigest"] = fixture["plan"]!["canonicalGraphDigest"]!.DeepClone()
+            });
+
+        Assert.Equal(fixture["plan"]!["canonicalGraphDigest"]!.GetValue<string>(), overlay["canonicalGraphDigest"]!.GetValue<string>());
+        Assert.Equal(fixture["plan"]!["canonicalGraph"]!["requiredProviderSlots"]!.AsArray().Count, overlay["providerBindings"]!.AsArray().Count);
+    }
+
+    [Fact]
     public async Task Pure_mechanic_provider_evaluates_scheduler_shaped_cells()
     {
         var provider = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider();

@@ -876,6 +876,46 @@ test("carrier-callable entry resolves providers declared in the configuration", 
   assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
 });
 
+const parityOverlayRule = [
+  { mechanicId: "sda-memory-scenario-loader.v1", providerProfileId: "provider:parity.fold:body" },
+  { mechanicId: "parity-compare", providerProfileId: "provider:parity.compare" }
+].map((entry) => ({ ...entry, providerProfileDigest: `sha256:${"0".repeat(64)}`, implementationRef: "fixture" }));
+
+test("overlay builder materializes one binding per required provider slot", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const overlayPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs");
+  const { buildSemanticExecutionGraphOverlay } = await import(pathToFileURL(overlayPath).href);
+  const overlay = buildSemanticExecutionGraphOverlay(
+    { targetId: "node", bindings: parityOverlayRule },
+    { canonicalGraph: fixture.plan.canonicalGraph, canonicalGraphDigest: fixture.plan.canonicalGraphDigest }
+  );
+  assert.equal(overlay.canonicalGraphDigest, fixture.plan.canonicalGraphDigest);
+  assert.deepEqual(
+    overlay.providerBindings.map((binding) => [binding.slotId, binding.cellId, binding.mechanicId]),
+    fixture.plan.canonicalGraph.requiredProviderSlots.map((slot) => [slot.slotId, slot.cellId, slot.mechanicId])
+  );
+  assert.deepEqual([...overlay.providerBindings.map((binding) => binding.providerProfileId)].sort(), ["provider:parity.compare", "provider:parity.fold:body"]);
+});
+
+test("execute entry builds the overlay from the declared binding rule", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const plan = structuredClone(fixture.plan);
+  delete plan.realizationOverlay;
+  const configuration = {
+    rootExecutionId: fixture.rootExecutionId,
+    overlayBindings: parityOverlayRule,
+    providers: [
+      { providerProfileId: "provider:parity.fold:body", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "foldBody" },
+      { providerProfileId: "provider:parity.compare", module: "conformance/execution-graph/providers/parity-providers.node.mjs", export: "compare" }
+    ]
+  };
+  const result = await executeSemanticExecutionGraph(configuration, { plan, input: fixture.input }, { sdaRoot: REPO_ROOT });
+  assert.equal(result.disposition, "completed");
+  assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
+});
+
 test("route-cancelled recurrence follows its declared cancellation edge at the iteration boundary", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const loop = cell("cell:cancel-loop", { variants: ["CONTINUE", "STOP"] });

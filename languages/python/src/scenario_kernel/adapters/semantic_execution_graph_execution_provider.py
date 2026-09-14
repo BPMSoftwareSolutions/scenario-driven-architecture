@@ -18,35 +18,37 @@ from typing import Any, cast
 
 from ..platform.execution_graph import BindingProjector, JsonValue, Provider, SemanticExecutionGraphScheduler
 from .semantic_execution_graph_compiler import canonical_graph_digest
+from .semantic_execution_graph_overlay_provider import build_semantic_execution_graph_overlay
 
 
-def _bind_overlay_digest(carrier: Mapping[str, Any]) -> Mapping[str, Any]:
-    graph = carrier.get("canonicalGraph")
+def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
+    carrier: object = input_value
+    if isinstance(input_value, Mapping) and isinstance(input_value.get("plan"), Mapping):
+        carrier = input_value.get("plan")
+    if not isinstance(carrier, Mapping) or not isinstance(carrier.get("canonicalGraph"), Mapping):
+        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING")
+    graph = cast(Mapping[str, Any], carrier["canonicalGraph"])
+    digest_value = carrier.get("canonicalGraphDigest")
+    digest = digest_value if isinstance(digest_value, str) else canonical_graph_digest(graph)
     overlay = carrier.get("realizationOverlay")
-    if not isinstance(graph, Mapping) or not isinstance(overlay, Mapping) or overlay.get("canonicalGraphDigest") is not None:
-        return carrier
-    digest = carrier.get("canonicalGraphDigest") or canonical_graph_digest(graph)
-    return {**carrier, "canonicalGraphDigest": digest, "realizationOverlay": {**overlay, "canonicalGraphDigest": digest}}
-
-
-def _plan_from(input_value: object) -> Mapping[str, Any]:
-    if isinstance(input_value, Mapping):
-        plan = input_value.get("plan")
-        if isinstance(plan, Mapping):
-            return _bind_overlay_digest(cast(Mapping[str, Any], plan))
-        graph = input_value.get("canonicalGraph")
-        overlay = input_value.get("realizationOverlay")
-        if isinstance(graph, Mapping) and isinstance(overlay, Mapping):
-            digest = input_value.get("canonicalGraphDigest") or canonical_graph_digest(graph)
-            merged_overlay = {**overlay, "canonicalGraphDigest": overlay.get("canonicalGraphDigest") or digest}
-            return {
-                "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
-                "target": str(input_value.get("target") or "node"),
-                "canonicalGraph": graph,
-                "canonicalGraphDigest": digest,
-                "realizationOverlay": merged_overlay,
-            }
-    raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING")
+    if not isinstance(overlay, Mapping):
+        bindings = configuration.get("overlayBindings") if isinstance(configuration, Mapping) else None
+        if not isinstance(bindings, list):
+            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING")
+        declared_target = configuration.get("targetId") if isinstance(configuration, Mapping) else None
+        declared_overlay_id = configuration.get("overlayId") if isinstance(configuration, Mapping) else None
+        overlay = build_semantic_execution_graph_overlay(
+            {"targetId": declared_target, "overlayId": declared_overlay_id, "bindings": bindings},
+            {"canonicalGraph": graph, "canonicalGraphDigest": digest},
+        )
+    merged_overlay = {**overlay, "canonicalGraphDigest": overlay.get("canonicalGraphDigest") or digest}
+    return {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": str(carrier.get("target") or "node"),
+        "canonicalGraph": graph,
+        "canonicalGraphDigest": digest,
+        "realizationOverlay": merged_overlay,
+    }
 
 
 def _load_provider(module_ref: str, export: str, sda_root: str) -> Provider:
@@ -97,7 +99,7 @@ def _resolve_providers(
 def execute_semantic_execution_graph(
     configuration: object, input_value: object, context: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
-    plan = _plan_from(input_value)
+    plan = _plan_from(input_value, configuration)
     providers = _resolve_providers(plan, configuration, context)
     case_input = input_value["input"] if isinstance(input_value, Mapping) and "input" in input_value else input_value
     project_binding = cast(BindingProjector | None, context.get("project_binding") if isinstance(context, Mapping) else None)

@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { GraphTokenScheduler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
+import { buildSemanticExecutionGraphOverlay } from "./semantic-execution-graph-overlay-provider.mjs";
 
 // Carrier-callable entry for DB-driven kernel invocation. The scheduler is a
 // class bound to a file-loaded plan; this adapts the declared graph plus the
@@ -9,21 +10,23 @@ import { GraphTokenScheduler, canonicalGraphDigest } from "@sda/semantic-executi
 // `configuration.providers` are imported under `context.sdaRoot`.
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
-// Bind the canonical graph digest into the realization overlay when the
-// data side did not supply it. The scheduler requires the overlay to name the
-// exact canonical graph bytes, and only the digest computation can name them.
-function bindOverlayDigest(carrier) {
+// Resolve the plan from the carrier. When the overlay is absent it is built
+// from the declared `configuration.overlayBindings` rule; a missing overlay
+// digest is bound from the canonical graph bytes.
+function resolvePlan(input, configuration) {
+  const carrier = isObject(input?.plan) ? input.plan : input;
+  if (!isObject(carrier) || !isObject(carrier.canonicalGraph)) throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
   const graph = carrier.canonicalGraph;
-  const overlay = carrier.realizationOverlay;
-  if (!isObject(graph) || !isObject(overlay) || overlay.canonicalGraphDigest !== undefined) return carrier;
   const digest = carrier.canonicalGraphDigest ?? canonicalGraphDigest(graph);
-  return { ...carrier, canonicalGraphDigest: digest, realizationOverlay: { ...overlay, canonicalGraphDigest: digest } };
-}
-
-function planFrom(input) {
-  if (isObject(input?.plan)) return bindOverlayDigest(input.plan);
-  if (isObject(input?.canonicalGraph) && isObject(input?.realizationOverlay)) return bindOverlayDigest(input);
-  throw new Error("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING");
+  let overlay = carrier.realizationOverlay;
+  if (!isObject(overlay)) {
+    if (!Array.isArray(configuration?.overlayBindings)) throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
+    overlay = buildSemanticExecutionGraphOverlay(
+      { targetId: configuration.targetId, overlayId: configuration.overlayId, bindings: configuration.overlayBindings },
+      { canonicalGraph: graph, canonicalGraphDigest: digest });
+  }
+  if (overlay.canonicalGraphDigest === undefined) overlay = { ...overlay, canonicalGraphDigest: digest };
+  return { canonicalGraph: graph, canonicalGraphDigest: digest, realizationOverlay: overlay };
 }
 
 async function resolveDeclaredProviders(plan, configuration, context) {
@@ -59,7 +62,7 @@ async function resolveDeclaredProviders(plan, configuration, context) {
 }
 
 export async function executeSemanticExecutionGraph(configuration, input, context = {}) {
-  const plan = planFrom(input);
+  const plan = resolvePlan(input, configuration);
   const providers = await resolveDeclaredProviders(plan, configuration, context);
   const caseInput = Object.hasOwn(input, "input") ? input.input : input;
   // The run identity may be declared by the database Port configuration, since

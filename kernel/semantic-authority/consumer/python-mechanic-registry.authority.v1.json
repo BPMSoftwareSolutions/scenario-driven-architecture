@@ -77,6 +77,13 @@
       "invocation": "configuration"
     },
     {
+      "platformCapabilityId": "sda-semantic-execution-graph-overlay-port.v1",
+      "kind": "direct",
+      "providerModule": "adapters/semantic_execution_graph_overlay_provider.py",
+      "providerExport": "build_semantic_execution_graph_overlay",
+      "invocation": "configuration"
+    },
+    {
       "platformCapabilityId": "sda-filesystem-artifact-store.v1",
       "kind": "direct",
       "providerModule": "adapters/filesystem_artifact_store_provider.py",
