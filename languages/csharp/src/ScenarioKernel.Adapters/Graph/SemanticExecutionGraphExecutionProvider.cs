@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Adapters.Graph;
@@ -5,12 +7,27 @@ namespace ScenarioKernel.Adapters.Graph;
 /// <summary>
 /// Carrier-callable entry for sda-semantic-execution-graph-execution-port.v1.
 /// The scheduler is a class bound to a loaded plan; this adapts the declared
-/// graph plus the carrier-resolved providers into that class, so the estate
-/// carrier can invoke a capability's graph by function rather than by
-/// materialized plan file.
+/// graph plus the declared or carrier-resolved providers into that class, so
+/// the estate carrier can invoke a capability's graph by function rather than
+/// by materialized plan file. The carrier passes <c>configuration</c> through
+/// untouched; provider types declared in <c>configuration.providers</c> are
+/// resolved by reflection under <c>context.sdaRoot</c>.
 /// </summary>
 public static class SemanticExecutionGraphExecutionProvider
 {
+    public static ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
+        JsonObject configuration,
+        JsonNode? input,
+        JsonObject? context = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteSemanticExecutionGraph(
+            configuration,
+            input,
+            ResolveDeclaredProviders(configuration, context),
+            projectBinding: null,
+            rootExecutionId: context?["rootExecutionId"]?.GetValue<string>(),
+            cancellationToken: cancellationToken);
+
     public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
         JsonObject configuration,
         JsonNode? input,
@@ -23,6 +40,71 @@ public static class SemanticExecutionGraphExecutionProvider
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"] : input;
         var scheduler = new SemanticExecutionGraphScheduler(plan, providers, projectBinding);
         return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
+    }
+
+    private static IReadOnlyDictionary<string, GraphProvider> ResolveDeclaredProviders(JsonObject configuration, JsonObject? context)
+    {
+        var dictionary = new Dictionary<string, GraphProvider>(StringComparer.Ordinal);
+        if (configuration["providers"] is not JsonArray declared) return dictionary;
+        var sdaRoot = context?["sdaRoot"]?.GetValue<string>();
+        foreach (var node in declared)
+        {
+            var entry = node!.AsObject();
+            var profileId = entry["providerProfileId"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
+            dictionary[profileId] = ResolveProvider(entry, sdaRoot);
+        }
+        return dictionary;
+    }
+
+    private static GraphProvider ResolveProvider(JsonObject entry, string? sdaRoot)
+    {
+        var typeName = entry["type"]?.GetValue<string>()
+            ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
+        var methodName = entry["method"]?.GetValue<string>()
+            ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
+        var assemblyRef = entry["assembly"]?.GetValue<string>();
+        var assembly = assemblyRef is null
+            ? AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(loaded => loaded.GetType(typeName) is not null)
+            : LoadAssembly(assemblyRef, sdaRoot);
+        var type = assembly?.GetType(typeName)
+            ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_TYPE_MISSING: '{typeName}'");
+        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Static)
+            ?? throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING: '{methodName}'");
+        var parameters = method.GetParameters();
+        return (input, graphContext, token) => InvokeProvider(method, parameters, input, graphContext, token);
+    }
+
+    private static Assembly? LoadAssembly(string reference, string? sdaRoot)
+    {
+        var assemblyPath = Path.IsPathRooted(reference) || sdaRoot is null
+            ? reference
+            : Path.Combine(sdaRoot, reference);
+        if (File.Exists(assemblyPath)) return AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+        return Assembly.Load(reference);
+    }
+
+    private static async ValueTask<GraphProviderOutcome> InvokeProvider(
+        MethodInfo method, ParameterInfo[] parameters, JsonNode? input, GraphExecutionContext context, CancellationToken token)
+    {
+        var arguments = new object?[parameters.Length];
+        for (var index = 0; index < parameters.Length; index++)
+        {
+            var parameterType = parameters[index].ParameterType;
+            arguments[index] = parameterType == typeof(CancellationToken) ? token
+                : parameterType == typeof(GraphExecutionContext) ? context
+                : input?.DeepClone();
+        }
+        var raw = method.Invoke(null, arguments);
+        return raw switch
+        {
+            ValueTask<GraphProviderOutcome> valueTask => await valueTask,
+            Task<GraphProviderOutcome> task => await task,
+            GraphProviderOutcome outcome => outcome,
+            JsonNode node => new GraphProviderOutcome(node),
+            null => new GraphProviderOutcome(null),
+            _ => throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESULT_INVALID")
+        };
     }
 
     private static JsonObject PlanFrom(JsonNode? input)

@@ -1,13 +1,19 @@
 """Carrier-callable entry for sda-semantic-execution-graph-execution-port.v1.
 
 The scheduler is a class bound to a loaded plan; this adapts the declared graph
-plus the carrier-resolved providers into that class, so the estate carrier can
-invoke a capability's graph by function rather than by materialized plan file.
+plus the declared or carrier-resolved providers into that class, so the estate
+carrier can invoke a capability's graph by function rather than by materialized
+plan file. The carrier passes ``configuration`` through untouched; provider
+modules declared in ``configuration["providers"]`` are imported under
+``context["sdaRoot"]``.
 """
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, cast
 
 from ..platform.execution_graph import BindingProjector, JsonValue, Provider, SemanticExecutionGraphScheduler
@@ -34,16 +40,45 @@ def _plan_from(input_value: object) -> Mapping[str, Any]:
     raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_INPUT_MISSING")
 
 
+def _load_provider(module_ref: str, export: str, sda_root: str) -> Provider:
+    provider: Any = None
+    candidate = Path(sda_root) / module_ref
+    if candidate.is_file():
+        spec = importlib.util.spec_from_file_location(f"_sda_provider_{abs(hash((module_ref, sda_root)))}", candidate)
+        if spec is None or spec.loader is None:
+            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_MODULE_MISSING:" + module_ref)
+        provider_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(provider_module)
+        provider = getattr(provider_module, export, None)
+    if provider is None:
+        dotted = module_ref[:-3].replace("/", ".") if module_ref.endswith(".py") else module_ref
+        provider = getattr(importlib.import_module(dotted), export, None)
+    if not callable(provider):
+        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING:" + export)
+    return cast(Provider, provider)
+
+
 def _resolve_providers(
     plan: Mapping[str, Any], configuration: object, context: Mapping[str, Any] | None
 ) -> dict[str, Provider]:
     if isinstance(context, Mapping) and context.get("providers") is not None:
         return cast(dict[str, Provider], context["providers"])
-    bindings = (plan.get("realizationOverlay") or {}).get("providerBindings") or []
+    declared = configuration.get("providers") if isinstance(configuration, Mapping) else None
+    if isinstance(declared, list):
+        sda_root = context.get("sdaRoot") if isinstance(context, Mapping) else None
+        if not isinstance(sda_root, str) or sda_root == "":
+            raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_SDA_ROOT_MISSING")
+        return {
+            str(cast(Mapping[str, Any], entry)["providerProfileId"]): _load_provider(
+                str(cast(Mapping[str, Any], entry)["module"]), str(cast(Mapping[str, Any], entry)["export"]), sda_root
+            )
+            for entry in declared
+        }
     resolver = context.get("resolve_provider") if isinstance(context, Mapping) else None
-    if not callable(resolver):
-        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
-    return {str(binding["providerProfileId"]): cast(Provider, resolver(binding, configuration)) for binding in bindings}
+    if callable(resolver):
+        bindings = (plan.get("realizationOverlay") or {}).get("providerBindings") or []
+        return {str(binding["providerProfileId"]): cast(Provider, resolver(binding, configuration)) for binding in bindings}
+    raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
 
 
 def execute_semantic_execution_graph(

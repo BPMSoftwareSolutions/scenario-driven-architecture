@@ -37,3 +37,26 @@ def test_carrier_callable_entry_executes_a_declared_graph() -> None:
     assert result["disposition"] == "completed"
     assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_carrier_callable_entry_resolves_providers_declared_in_the_configuration() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"
+    ).read_text())
+    configuration = {
+        "providers": [
+            {"providerProfileId": "provider:parity.fold:body", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "fold_body"},
+            {"providerProfileId": "provider:parity.compare", "module": "conformance/execution-graph/providers/parity_providers.py", "export": "compare"},
+        ]
+    }
+
+    result = execute_semantic_execution_graph(
+        configuration,
+        {"plan": fixture["plan"], "input": fixture["input"]},
+        {"sdaRoot": str(repository_root), "rootExecutionId": fixture["rootExecutionId"]},
+    )
+
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
+    assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
