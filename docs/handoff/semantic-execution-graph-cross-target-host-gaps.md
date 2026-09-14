@@ -6,6 +6,10 @@ Scope: record the verified gaps between the Node reference consumer host and the
 Python/C# consumer hosts for a graph-native (`consumer-execution-embodiment-plan.v3`)
 plan, and the exact in-repo changes required to close them.
 
+Guarantee scope: the cross-target guarantee is per-target and test-proven, never
+assumed uniform. Node is the reference host; Python and C# currently lack the
+admission hook and the effect-dispatch wiring (G1-G5 below).
+
 This document is the single source of truth for this work. It replaces the
 informal change-request summary; where that summary and this document disagree,
 this document is correct.
@@ -87,26 +91,26 @@ The real gaps are in host wiring, described below.
 
 ## Gaps
 
-### G1 — Python projected-consumer graph host: no effect dispatch
+### G1 — Python projected-consumer graph host: no effect dispatch — ADDRESSED
 
 `_graph_providers` treats an `invoke-port` binding as a transformation or
 pass-through, so effect mechanics never execute.
 
-### G2 — Python projected-consumer graph host: no input-contract admission
+### G2 — Python projected-consumer graph host: no input-contract admission — ADDRESSED
 
 `_execute_graph` never admits against `plan.contractCatalog`. Note this is not a
 C#-only gap: Python's graph path is equally unguarded.
 
-### G3 — C# projected-consumer graph host: no effect dispatch
+### G3 — C# projected-consumer graph host: no effect dispatch — ADDRESSED
 
 `Provider` has no branch for effect mechanics; `SemanticExecutionGraphEffectProvider`
 is never invoked from the host (its `dispatch` overload is test-only).
 
-### G4 — C# projected-consumer graph host: no input-contract admission
+### G4 — C# projected-consumer graph host: no input-contract admission — ADDRESSED
 
 `ExecuteGraphApplicationAsync` never admits against `plan.contractCatalog`.
 
-### G5 — Python/C# schedulers have no admission hook
+### G5 — Python/C# schedulers have no admission hook — ADDRESSED
 
 `SemanticExecutionGraphScheduler` in both languages accepts only
 `(plan, providers, projectBinding)` and exposes no `admitContract` equivalent.
@@ -115,7 +119,7 @@ Node's scheduler has `admit(contractId, value, direction, cellId)`
 admission therefore requires extending the Python and C# schedulers, not just
 the hosts.
 
-### G6 — Python/C# effect factories require host injection; no built-in port map
+### G6 — Python/C# effect factories require host injection; no built-in port map — PARTIAL
 
 Node's effect factory ships a built-in `PLATFORM_EFFECT_PORTS` map. Python's
 factory requires an injected `effects` map or `invokePlatformEffect` dispatcher;
@@ -123,7 +127,7 @@ C#'s requires an injected `dispatch` delegate. As written, the carrier path
 (`execute_semantic_execution_graph` / `ExecuteSemanticExecutionGraph`) would
 raise `MISSING_SDA_PLATFORM_CAPABILITY` for both effect ports.
 
-### G7 — Python/C# mechanic registries omit the effect ports
+### G7 — Python/C# mechanic registries omit the effect ports — OPEN
 
 `kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json`
 and `...csharp-mechanic-registry.authority.v1.json` declare
@@ -133,7 +137,7 @@ Also note Python and C# have **no mechanic-registry loader at all** (only
 `node-mechanic-registry-loader.mjs` exists); the Python/C# hosts are hard-coded,
 so their registry authorities are not currently consumed by the runtime.
 
-### G8 — Regeneration data: `contractAuthorities` may be absent from the graph source (estate boundary)
+### G8 — Regeneration data: `contractAuthorities` may be absent from the graph source (estate boundary) — OPEN
 
 The compiler reads `query.authorityGraph.contractAuthorities`. The reported
 estate regeneration source (`analysis.v_capability_graph_source`, assembled by
@@ -145,6 +149,46 @@ data (Lane B/E), not kernel.
 Caveat: the in-repo reader reads only `contract-catalog.json` plus
 `contracts/*.schema.json`; it does not read `fixtures.authority.json`. Treat
 that part of the original summary as unconfirmed.
+
+## Implementation status (2026-09-14)
+
+The Python and C# projected-consumer graph hosts now close G1-G5, plus a
+contract-admission parity defect that surfaced while implementing them:
+
+- Python `_graph_providers` dispatches the two governed effect ports through
+  `create_platform_effect_provider` and `platform/governed_effect_ports.py`
+  (G1).
+- Python `SemanticExecutionGraphScheduler` accepts `admit_contract` and admits
+  at Node's points: recurrence budget contract, decomposition entry input, cell
+  input, cell outcome, and fold collection/element. `_execute_graph` builds the
+  admission from `plan.contractCatalog` (G2, G5).
+- C# `AdmittedConsumerPlatform.Provider` dispatches the effect ports;
+  `SemanticExecutionGraphScheduler` admits at the same points;
+  `SemanticContractCatalogAdmission` validates `plan.contractCatalog` (G3, G4,
+  G5).
+- **Contract-admission parity defect (fixed).** The new admission initially
+  rejected contracts Node admits, because the hand-rolled Python/C# validators
+  did not implement local `$ref`/`$defs`, `uniqueItems`, `contains`, or `not`
+  (and Python lacked `allOf`/`oneOf`/`if`), and rejected annotation keywords
+  Ajv ignores. `languages/python/src/scenario_kernel/adapters/core.py` and
+  `languages/csharp/src/ScenarioKernel.Adapters/Schema/JsonSchemaContractValidator.cs`
+  now implement these constructs, so Node, Python, and C# admit the same
+  checked-in ref-bearing catalog identically. A circular import in
+  `consumer.py` introduced with the same change was also fixed.
+
+Residuals, none required by the checked-in corpus:
+
+- G6: the carrier entry points still require host-injected `effects`/`dispatch`;
+  only the projected-consumer host path is wired.
+- G7: Python/C# mechanic registries still omit the effect ports.
+- G8: estate regeneration data.
+- Non-local `$ref` (a `$ref` to another contract rather than `#/...`) fails
+  closed in the graph path; no checked-in v3 plan uses one. Node resolves such
+  refs through `$id`/`schemaRef` registration.
+- The hand-rolled validators cover the contract vocabulary in use, not the full
+  JSON Schema 2020-12 keyword set. There is no shared cross-language admission
+  conformance corpus yet; adding one is the durable way to catch future
+  vocabulary drift.
 
 ## Required changes (in-repo)
 
@@ -162,7 +206,11 @@ that part of the original summary as unconfirmed.
 | 10 | csharp | `kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json` | If the registry path is adopted, declare the two effect ports and contract admissions. |
 | 11 | data (estate) | `assemble-capability-graph-source.sql` / `analysis.v_capability_graph_source` | Expose `contractAuthorities` resolved from the declared contract catalog and schemas. Not an in-repo change; tracked here for boundary clarity. |
 
-## Seam decision required before coding
+## Seam decision (resolved: Runtime A)
+
+The fix targets Runtime A (the projected consumer host) and adds the scheduler
+admission hook to both languages; Runtime B (the carrier execution port) remains
+on the injected-factory contract and is tracked under G6.
 
 Two distinct runtimes exist, and the two node implementations wire effects
 differently. Pick the one that produced the reference result before defining the

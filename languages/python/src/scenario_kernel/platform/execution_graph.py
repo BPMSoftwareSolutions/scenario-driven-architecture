@@ -57,6 +57,7 @@ class SemanticExecutionGraphScheduler:
         plan: Mapping[str, Any],
         providers: Mapping[str, Provider],
         project_binding: BindingProjector | None = None,
+        admit_contract: Callable[[str, object], bool] | None = None,
     ) -> None:
         if plan.get("executionEmbodimentPlanType") != "consumer-execution-embodiment-plan.v3":
             raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
@@ -70,6 +71,7 @@ class SemanticExecutionGraphScheduler:
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         self._providers = providers
         self._project_binding = project_binding
+        self._admit_contract = admit_contract
         self._root_input: JsonValue | None = None
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
         self._edges: dict[str, list[dict[str, Any]]] = {}
@@ -82,6 +84,11 @@ class SemanticExecutionGraphScheduler:
         self._decompositions = {str(item["parentCellId"]): item for item in cast(list[dict[str, Any]], self._graph["decompositions"])}
         self._bindings = {str(item["slotId"]): item for item in cast(list[dict[str, Any]], self._overlay["providerBindings"])}
 
+    def _admit(self, contract_id: str, value: JsonValue) -> bool:
+        if self._admit_contract is None:
+            return True
+        return self._admit_contract(contract_id, value)
+
     def execute(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
         root_id = root_execution_id or f"execution:{self._graph['graphId']}"
         self._root_input = input_value
@@ -93,6 +100,8 @@ class SemanticExecutionGraphScheduler:
             limit = int(authority["maximumIterations"])
             budget_path = authority.get("budgetValuePath")
             if authority.get("budgetContractId") and isinstance(budget_path, str):
+                if not self._admit(str(authority["budgetContractId"]), input_value):
+                    raise RuntimeError(f"RECURRENCE_BUDGET_CONTRACT_REJECTED: '{authority_id}'")
                 declared = self._at_path(input_value, budget_path)
                 if not isinstance(declared, int) or isinstance(declared, bool) or declared < 1:
                     raise RuntimeError(f"RECURRENCE_BUDGET_VALUE_REJECTED: '{authority_id}' at '{budget_path}'")
@@ -112,6 +121,19 @@ class SemanticExecutionGraphScheduler:
             execution_id = str(token.get("resume") or f"{root_id}:{cell_id}:{occurrences[cell_id]}")
             decomposition = self._decompositions.get(cell_id)
             if decomposition is not None and "resume" not in token:
+                if not self._admit(str(cell["input"]["contractId"]), token["input"]):
+                    cell_testimony.append({
+                        "cellId": cell_id,
+                        "cellExecutionId": execution_id,
+                        "occurrenceId": execution_id,
+                        "outcomeVariant": "INPUT_REJECTED",
+                        "disposition": "rejected",
+                        "providerProfileId": None,
+                        "logicalOrder": logical_order,
+                    })
+                    logical_order += 1
+                    final = ("rejected", token["input"], "INPUT_REJECTED")
+                    continue
                 for entry in sorted(cast(list[str], decomposition["entryCellIds"])):
                     queue.append({
                         "cellId": entry, "input": token["input"], "parent": execution_id,
@@ -137,6 +159,8 @@ class SemanticExecutionGraphScheduler:
             elif "resume" in token:
                 outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
                 profile = None
+            elif not self._admit(str(cell["input"]["contractId"]), token["input"]):
+                outcome, variant, disposition, profile = token["input"], "INPUT_REJECTED", "rejected", None
             else:
                 outcome, variant, disposition, profile = self._execute_cell(
                     cell,
@@ -145,6 +169,8 @@ class SemanticExecutionGraphScheduler:
                     root_id,
                     token.get("decompositionInputs", [None])[-1],
                 )
+            if not self._admit(str(cell["outcome"]["contractId"]), outcome) and disposition == "completed":
+                variant, disposition = "OUTCOME_REJECTED", "rejected"
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
             cell_testimony.append({
                 "cellId": cell_id,
@@ -288,6 +314,9 @@ class SemanticExecutionGraphScheduler:
                 "failed",
                 None,
             )
+        collection_contract = configuration.get("collectionContractId")
+        if isinstance(collection_contract, str) and not self._admit(collection_contract, collection):
+            return input_value, "INPUT_REJECTED", "rejected", None
         maximum = configuration.get("maximumIterations")
         if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1 or len(collection) > maximum:
             raise RuntimeError(f"FOR_EACH_BOUND_EXCEEDED: '{cell['cellId']}'")
@@ -300,7 +329,10 @@ class SemanticExecutionGraphScheduler:
         if provider is None:
             raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
         results: list[JsonValue] = []
+        element_contract = configuration.get("elementContractId")
         for index, element in enumerate(collection):
+            if isinstance(element_contract, str) and not self._admit(element_contract, element):
+                return input_value, "INPUT_REJECTED", "rejected", None
             context = GraphExecutionContext(
                 graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
                 root_execution_id=root_id, provider_profile_id=profile,

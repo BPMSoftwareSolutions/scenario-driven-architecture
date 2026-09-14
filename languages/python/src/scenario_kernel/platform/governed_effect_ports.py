@@ -1,0 +1,440 @@
+"""Governed platform-effect ports for the Python consumer host.
+
+Python equivalents of the two declared effect ports the node runtime executes:
+``sda-external-credential-reference-binding-port.v1`` binds a one-use external
+credential reference into a governed effect context, and
+``sda-governed-http-exchange-port.v1`` performs one bounded governed HTTPS
+exchange using that binding. The credential value is read from the process
+environment; no domain resolver is imported.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import http.client
+import os
+import socket
+import ssl
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+CREDENTIAL_HEADER_NAMES = {"authorization", "proxy-authorization", "x-api-key", "x-goog-api-key"}
+DEFAULT_CREDENTIAL_LIFETIME_MILLISECONDS = 120000
+
+
+@dataclass
+class GovernedEffectContext:
+    credential_bindings: dict[str, dict[str, Any]] = field(default_factory=dict)
+    credential_reader: Callable[[str], str | None] = field(
+        default=lambda reference_name: os.environ.get(reference_name)
+    )
+    random_id: Callable[[], str] = field(default=lambda: str(uuid.uuid4()))
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    allow_loopback_http_for_conformance: bool = False
+
+
+@dataclass(frozen=True)
+class _ExchangeResponse:
+    status: int
+    headers: dict[str, str]
+    body: bytes
+    oversized: bool
+
+
+def create_governed_effect_context(overrides: Mapping[str, Any] | None = None) -> GovernedEffectContext:
+    resolved = dict(overrides or {})
+    context = GovernedEffectContext(allow_loopback_http_for_conformance=resolved.get("allowLoopbackHttpForConformance") is True)
+    if callable(resolved.get("credentialReader")):
+        context.credential_reader = cast(Callable[[str], str | None], resolved["credentialReader"])
+    if callable(resolved.get("randomId")):
+        context.random_id = cast(Callable[[], str], resolved["randomId"])
+    if callable(resolved.get("now")):
+        context.now = cast(Callable[[], datetime], resolved["now"])
+    if isinstance(resolved.get("credentialBindings"), dict):
+        context.credential_bindings = cast(dict[str, dict[str, Any]], resolved["credentialBindings"])
+    return context
+
+
+def _effect_now(context: GovernedEffectContext) -> datetime:
+    value = context.now()
+    return value if isinstance(value, datetime) else datetime.fromtimestamp(float(value), tz=timezone.utc)
+
+
+def _error_code(contract_id: str) -> str:
+    return contract_id.upper().replace("-", "_")
+
+
+def unwrap_effect_payload(input_value: object, contract_id: str) -> Mapping[str, Any]:
+    if not isinstance(input_value, Mapping):
+        raise RuntimeError(f"{_error_code(contract_id)}_REQUEST_REQUIRED")
+    if input_value.get("contractId") == contract_id:
+        payload = input_value.get("payload")
+        if not isinstance(payload, Mapping):
+            raise RuntimeError(f"{_error_code(contract_id)}_PAYLOAD_REQUIRED")
+        return cast(Mapping[str, Any], payload)
+    return cast(Mapping[str, Any], input_value)
+
+
+def _root_execution_id(options: object) -> str:
+    if isinstance(options, Mapping) and isinstance(options.get("rootExecutionId"), str):
+        return str(options["rootExecutionId"])
+    return "platform-effect.execution"
+
+
+def _effect_lineage(payload: Mapping[str, Any], root_execution_id: str) -> list[object]:
+    declared = payload.get("effectLineage")
+    lineage = list(declared) if isinstance(declared, list) else []
+    lineage.append(root_execution_id)
+    return lineage
+
+
+def _credential_binding_evidence(
+    payload: Mapping[str, Any], root_execution_id: str, disposition: str, details: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    resolved = details or {}
+    return {
+        "contractId": "external-credential-binding-evidence.v1",
+        "disposition": disposition,
+        "opaqueBindingId": resolved.get("opaqueBindingId", "none"),
+        "referenceName": payload.get("credentialReference", "unavailable"),
+        "invocationIdentity": payload.get("invocationIdentity", "unavailable"),
+        "requestingCapabilityId": payload.get("requestingCapabilityId", "unavailable"),
+        "endpointAuthorityDigest": payload.get("endpointAuthorityDigest"),
+        "credentialInjectionRuleId": resolved.get("credentialInjectionRuleId", "none"),
+        "nonDisclosureVerified": True,
+        "detail": resolved.get("detail", disposition),
+        "effectLineage": _effect_lineage(payload, root_execution_id),
+    }
+
+
+def bind_external_credential_reference(
+    configuration: object,
+    input_value: object,
+    options: object,
+    effect_context: GovernedEffectContext | None = None,
+) -> dict[str, Any]:
+    context = effect_context or create_governed_effect_context()
+    root_execution_id = _root_execution_id(options)
+    payload = unwrap_effect_payload(input_value, "bind-external-credential-reference-input.v1")
+    required = ("credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope")
+    if any(not isinstance(payload.get(field), str) or payload.get(field) == "" for field in required):
+        return _credential_binding_evidence(
+            payload, root_execution_id, "CREDENTIAL_NOT_AVAILABLE", {"detail": "required binding authority is absent"}
+        )
+    authorities = configuration.get("credentialAuthorities") if isinstance(configuration, Mapping) else None
+    authority = next(
+        (entry for entry in (authorities or []) if isinstance(entry, Mapping) and entry.get("referenceName") == payload.get("credentialReference")),
+        None,
+    )
+    if authority is None:
+        return _credential_binding_evidence(payload, root_execution_id, "UNAUTHORIZED_REFERENCE")
+    admitted_capabilities = authority.get("requestingCapabilityIds") or []
+    admitted_digests = authority.get("endpointAuthorityDigests") or []
+    admitted_scopes = authority.get("effectScopes") or []
+    if (
+        payload.get("requestingCapabilityId") not in admitted_capabilities
+        or payload.get("endpointAuthorityDigest") not in admitted_digests
+        or payload.get("effectScope") not in admitted_scopes
+    ):
+        return _credential_binding_evidence(payload, root_execution_id, "IDENTITY_MISMATCH")
+    injection_rule = authority.get("injectionRule")
+    if (
+        authority.get("source") != "environment"
+        or not isinstance(injection_rule, Mapping)
+        or not isinstance(injection_rule.get("id"), str)
+        or not isinstance(injection_rule.get("headerName"), str)
+    ):
+        return _credential_binding_evidence(payload, root_execution_id, "UNAUTHORIZED_REFERENCE")
+    credential = context.credential_reader(str(authority.get("referenceName")))
+    if not isinstance(credential, str) or credential == "":
+        return _credential_binding_evidence(payload, root_execution_id, "CREDENTIAL_NOT_AVAILABLE")
+    opaque_binding_id = f"opaque-credential-binding:{context.random_id()}"
+    lifetime = authority.get("lifetimeMilliseconds")
+    lifetime_milliseconds = lifetime if isinstance(lifetime, int) and not isinstance(lifetime, bool) and lifetime > 0 else DEFAULT_CREDENTIAL_LIFETIME_MILLISECONDS
+    created_at = _effect_now(context).timestamp() * 1000
+    context.credential_bindings[opaque_binding_id] = {
+        "credential": credential,
+        "invocationIdentity": payload.get("invocationIdentity"),
+        "requestingCapabilityId": payload.get("requestingCapabilityId"),
+        "endpointAuthorityDigest": payload.get("endpointAuthorityDigest"),
+        "effectScope": payload.get("effectScope"),
+        "credentialInjectionRuleId": injection_rule.get("id"),
+        "headerName": str(injection_rule.get("headerName")).lower(),
+        "expiresAt": created_at + lifetime_milliseconds,
+    }
+    return _credential_binding_evidence(
+        payload,
+        root_execution_id,
+        "BOUND",
+        {
+            "opaqueBindingId": opaque_binding_id,
+            "credentialInjectionRuleId": injection_rule.get("id"),
+            "detail": "one-use external credential reference bound",
+        },
+    )
+
+
+def _sha256_bytes(value: bytes) -> str:
+    return f"sha256:{hashlib.sha256(value).hexdigest()}"
+
+
+def _http_exchange_evidence(
+    payload: Mapping[str, Any], root_execution_id: str, context: GovernedEffectContext, values: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    resolved = values or {}
+    started_at = resolved.get("startedAt") or _effect_now(context)
+    completed_at = resolved.get("completedAt") or _effect_now(context)
+    return {
+        "contractId": "governed-http-exchange-evidence.v1",
+        "disposition": resolved.get("disposition", "transport-failed"),
+        "exchangeKind": payload.get("exchangeKind", "transport-failure"),
+        "transportDisposition": resolved.get("transportDisposition", "denied"),
+        "httpStatus": resolved.get("httpStatus", 0),
+        "allowedResponseHeaders": resolved.get("allowedResponseHeaders", {}),
+        "boundedBytes": resolved.get("boundedBytes", 0),
+        "requestBodyHash": resolved.get("requestBodyHash"),
+        "responseBodyHash": resolved.get("responseBodyHash"),
+        "responseBodyBytes": resolved.get("responseBodyBytes"),
+        "reachedStage": resolved.get("reachedStage", "admission"),
+        "exchangeCount": resolved.get("exchangeCount", 0),
+        "timing": {
+            "startedAt": started_at.isoformat(),
+            "completedAt": completed_at.isoformat(),
+            "durationMilliseconds": max(0, int((completed_at - started_at).total_seconds() * 1000)),
+        },
+        "redactionVerified": True,
+        "lineageId": payload.get("lineageId", "unavailable"),
+        "effectLineage": _effect_lineage(payload, root_execution_id),
+    }
+
+
+def _consume_credential_binding(
+    context: GovernedEffectContext, payload: Mapping[str, Any], rule: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    opaque = payload.get("opaqueCredentialBinding")
+    binding_id = opaque.get("bindingId") if isinstance(opaque, Mapping) else None
+    if not isinstance(binding_id, str) or binding_id == "":
+        return None
+    binding = context.credential_bindings.get(binding_id)
+    if binding is None:
+        return None
+    del context.credential_bindings[binding_id]
+    now_milliseconds = _effect_now(context).timestamp() * 1000
+    if (
+        binding.get("expiresAt", 0) < now_milliseconds
+        or binding.get("invocationIdentity") != payload.get("invocationIdentity")
+        or binding.get("endpointAuthorityDigest") != payload.get("endpointAuthorityDigest")
+        or binding.get("credentialInjectionRuleId") != payload.get("credentialInjectionRuleId")
+        or (isinstance(opaque, Mapping) and opaque.get("credentialInjectionRuleId") != payload.get("credentialInjectionRuleId"))
+        or binding.get("headerName") != str(rule.get("headerName", "")).lower()
+    ):
+        return None
+    return binding
+
+
+def _governed_fetch(url: str, method: str, headers: Mapping[str, str], body: bytes, timeout_seconds: float, max_bytes: int) -> _ExchangeResponse:
+    parts = urlsplit(url)
+    host = parts.hostname
+    if host is None:
+        raise ValueError("request url has no host")
+    if parts.scheme == "https":
+        connection: http.client.HTTPConnection = http.client.HTTPSConnection(
+            host, parts.port or 443, timeout=timeout_seconds, context=ssl.create_default_context()
+        )
+    else:
+        connection = http.client.HTTPConnection(host, parts.port or 80, timeout=timeout_seconds)
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    try:
+        connection.request(method, path, body=body if body else None, headers=dict(headers))
+        response = connection.getresponse()
+        raw = response.read(max_bytes + 1)
+        response_headers = {name.lower(): value for name, value in response.getheaders()}
+        return _ExchangeResponse(response.status, response_headers, raw[:max_bytes], len(raw) > max_bytes)
+    finally:
+        connection.close()
+
+
+def _transport_disposition_for(error: BaseException, reached_stage: str) -> str:
+    if isinstance(error, (TimeoutError, socket.timeout)):
+        return "timed-out"
+    if isinstance(error, socket.gaierror):
+        return "dns-failed"
+    if isinstance(error, ssl.SSLError):
+        return "tls-failed"
+    if isinstance(error, (ConnectionRefusedError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+        return "connect-failed"
+    return "read-failed" if reached_stage == "reading-response" else "transmission-failed"
+
+
+def observe_governed_http_exchange(
+    configuration: object,
+    input_value: object,
+    options: object,
+    effect_context: GovernedEffectContext | None = None,
+) -> dict[str, Any]:
+    context = effect_context or create_governed_effect_context()
+    root_execution_id = _root_execution_id(options)
+    payload = unwrap_effect_payload(input_value, "observe-governed-http-exchange-input.v1")
+    started_at = _effect_now(context)
+    request_url = payload.get("requestUrl")
+    try:
+        parsed = urlsplit(str(request_url))
+        valid_url = bool(parsed.scheme) and bool(parsed.hostname)
+    except (TypeError, ValueError):
+        valid_url = False
+    if not valid_url:
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "rejected-endpoint", "reachedStage": "endpoint-admission", "startedAt": started_at,
+        })
+    loopback_conformance = (
+        context.allow_loopback_http_for_conformance
+        and parsed.scheme == "http"
+        and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    )
+    if parsed.scheme != "https" and not loopback_conformance:
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "rejected-endpoint", "reachedStage": "endpoint-admission", "startedAt": started_at,
+        })
+    declared_endpoints = configuration.get("endpointAuthorities") if isinstance(configuration, Mapping) else None
+    endpoint = next(
+        (
+            entry
+            for entry in (declared_endpoints or [])
+            if isinstance(entry, Mapping)
+            and entry.get("endpointAuthorityDigest") == payload.get("endpointAuthorityDigest")
+            and any(str(request_url).startswith(str(prefix)) for prefix in (entry.get("urlPrefixes") or []))
+            and payload.get("method") in (entry.get("methods") or [])
+        ),
+        None,
+    )
+    if endpoint is None:
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "rejected-endpoint", "reachedStage": "endpoint-admission", "startedAt": started_at,
+        })
+    request_body_text = payload.get("requestBodyText")
+    timeout_milliseconds = payload.get("timeoutMilliseconds")
+    max_response_bytes = payload.get("maxResponseBytes")
+    if (
+        not isinstance(request_body_text, str)
+        or not isinstance(timeout_milliseconds, int)
+        or isinstance(timeout_milliseconds, bool)
+        or timeout_milliseconds < 1
+        or not isinstance(max_response_bytes, int)
+        or isinstance(max_response_bytes, bool)
+        or max_response_bytes < 1
+    ):
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "transport-failed", "reachedStage": "request-admission", "startedAt": started_at,
+        })
+    safe_headers = payload.get("safeHeaders")
+    if not isinstance(safe_headers, Mapping):
+        safe_headers = {}
+    allowed_request_headers = {str(name).lower() for name in (endpoint.get("allowedRequestHeaders") or [])}
+    for name, value in safe_headers.items():
+        normalized = str(name).lower()
+        if (
+            normalized not in allowed_request_headers
+            or normalized in CREDENTIAL_HEADER_NAMES
+            or not isinstance(value, str)
+            or "\r" in value
+            or "\n" in value
+        ):
+            return _http_exchange_evidence(payload, root_execution_id, context, {
+                "disposition": "rejected-credential", "reachedStage": "request-header-admission", "startedAt": started_at,
+            })
+    allowed_response_headers = {str(name).lower() for name in (endpoint.get("allowedResponseHeaders") or [])}
+    declared_response_headers = payload.get("allowedResponseHeaders")
+    if not isinstance(declared_response_headers, list) or any(
+        str(name).lower() not in allowed_response_headers for name in declared_response_headers
+    ):
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "transport-failed", "reachedStage": "response-header-admission", "startedAt": started_at,
+        })
+    declared_rules = configuration.get("credentialInjectionRules") if isinstance(configuration, Mapping) else None
+    rule = next(
+        (entry for entry in (declared_rules or []) if isinstance(entry, Mapping) and entry.get("id") == payload.get("credentialInjectionRuleId")),
+        None,
+    )
+    if rule is not None:
+        prefix = rule.get("valuePrefix", "")
+        if not isinstance(prefix, str) or "\r" in prefix or "\n" in prefix:
+            return _http_exchange_evidence(payload, root_execution_id, context, {
+                "disposition": "rejected-credential", "reachedStage": "credential-rule-admission", "startedAt": started_at,
+            })
+    binding = _consume_credential_binding(context, payload, rule) if rule is not None else None
+    if not binding:
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "rejected-credential", "reachedStage": "credential-binding", "startedAt": started_at,
+        })
+    request_body = request_body_text.encode("utf-8")
+    request_body_hash = _sha256_bytes(request_body)
+    request_headers = {str(name): str(value) for name, value in safe_headers.items()}
+    header_name = str(rule.get("headerName", "")).lower() if rule is not None else ""
+    request_headers[header_name] = f"{rule.get('valuePrefix', '') if rule is not None else ''}{binding['credential']}"
+    try:
+        response = _governed_fetch(
+            str(request_url),
+            str(payload.get("method")),
+            request_headers,
+            request_body,
+            timeout_milliseconds / 1000,
+            max_response_bytes,
+        )
+    except Exception as error:
+        transport_disposition = _transport_disposition_for(error, "request-transmission")
+        disposition = (
+            "timed-out" if transport_disposition == "timed-out"
+            else "cancelled" if transport_disposition == "cancelled"
+            else "transport-failed"
+        )
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": disposition,
+            "transportDisposition": transport_disposition,
+            "requestBodyHash": request_body_hash,
+            "reachedStage": "request-transmission",
+            "exchangeCount": 1,
+            "startedAt": started_at,
+        })
+    if response.oversized:
+        return _http_exchange_evidence(payload, root_execution_id, context, {
+            "disposition": "oversized-response-rejected",
+            "transportDisposition": "oversized",
+            "httpStatus": response.status,
+            "boundedBytes": max_response_bytes,
+            "requestBodyHash": request_body_hash,
+            "reachedStage": "response-bound",
+            "exchangeCount": 1,
+            "startedAt": started_at,
+        })
+    retained_headers = {}
+    for name in declared_response_headers:
+        value = response.headers.get(str(name).lower())
+        if value is not None:
+            retained_headers[str(name).lower()] = value
+    redirected = 300 <= response.status < 400
+    return _http_exchange_evidence(payload, root_execution_id, context, {
+        "disposition": "transport-failed" if redirected else ("completed" if 200 <= response.status < 300 else "retained-non-success"),
+        "transportDisposition": "redirection-limited" if redirected else "completed",
+        "httpStatus": response.status,
+        "allowedResponseHeaders": retained_headers,
+        "boundedBytes": len(response.body),
+        "requestBodyHash": request_body_hash,
+        "responseBodyHash": _sha256_bytes(response.body),
+        "responseBodyBytes": base64.b64encode(response.body).decode("ascii"),
+        "reachedStage": "redirect-policy" if redirected else "response-complete",
+        "exchangeCount": 1,
+        "startedAt": started_at,
+    })
+
+
+PLATFORM_EFFECT_PORTS: dict[str, Callable[..., dict[str, Any]]] = {
+    "sda-external-credential-reference-binding-port.v1": bind_external_credential_reference,
+    "sda-governed-http-exchange-port.v1": observe_governed_http_exchange,
+}

@@ -85,6 +85,67 @@ def test_python_schema_admission_fails_closed_for_unsupported_mechanics() -> Non
         asyncio.run(validator.admit(ContractReference("value.v1"), {}))
 
 
+def test_python_schema_admission_matches_node_for_refs_defs_and_keywords() -> None:
+    validator = JsonSchemaContractValidator({
+        "probe.v1": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["tags", "reference", "formatField"],
+            "properties": {
+                "tags": {"type": "array", "uniqueItems": True, "contains": {"const": "required"}},
+                "reference": {"$ref": "#/$defs/digest"},
+                "formatField": {"type": "string", "format": "date-time", "contentEncoding": "base64"},
+                "forbidden": {"not": {"const": "blocked"}},
+            },
+            "$defs": {"digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}},
+        }
+    })
+    valid = {
+        "tags": ["required", "extra"],
+        "reference": "sha256:" + "a" * 64,
+        "formatField": "anything",
+        "forbidden": "allowed",
+    }
+    assert asyncio.run(validator.admit(ContractReference("probe.v1"), valid)) is valid
+
+    for invalid in (
+        {**valid, "tags": ["required", "required"]},
+        {**valid, "tags": ["extra"]},
+        {**valid, "reference": "not-a-digest"},
+        {**valid, "forbidden": "blocked"},
+    ):
+        with pytest.raises(ContractAdmissionError):
+            asyncio.run(validator.admit(ContractReference("probe.v1"), invalid))
+
+
+def test_python_plan_contract_admission_handles_a_ref_bearing_catalog() -> None:
+    import json
+
+    from scenario_kernel.platform.consumer import _plan_contract_admission
+
+    repository_root = Path(__file__).resolve().parents[4]
+    plan = json.loads((
+        repository_root
+        / "capabilities/sda-platform/semantic-corpus-artifact-repository/projected/execution-plans/consumer-execution-plan.node.v3.json"
+    ).read_text())
+    admits = _plan_contract_admission(plan)
+    contract_id = "semantic-corpus-artifact-publication-request.v1"
+    valid = {
+        "contractId": contract_id,
+        "repositoryAuthorityRef": "x",
+        "repositoryAuthorityDigest": "sha256:" + "a" * 64,
+        "artifactKind": "SOURCE_MANIFEST",
+        "artifactBytesBase64": "YQ==",
+        "byteLength": 1,
+        "expectedDigest": "sha256:" + "b" * 64,
+        "canonicalizationAuthorityId": "jcs.v1",
+        "canonicalizationAuthorityDigest": "sha256:" + "c" * 64,
+    }
+    assert admits(contract_id, valid) is True
+    assert admits(contract_id, {**valid, "expectedDigest": "not-a-digest"}) is False
+    assert admits(contract_id, {key: value for key, value in valid.items() if key != "expectedDigest"}) is False
+
+
 def test_python_authority_transformation_is_input_dependent_and_fail_closed() -> None:
     engine = SemanticTransformationEngine()
     expression: dict[str, object] = {

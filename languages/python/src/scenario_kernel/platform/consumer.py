@@ -19,10 +19,12 @@ from ..adapters import (
     PredicateContractValidator,
     SemanticTransformationEngine,
 )
+from ..adapters.core import _matches_schema
 from ..contracts import ContractReference, Scenario, ScenarioEvent, ScenarioInput, ScenarioOutcome
 from ..execution import ContractValidator
 from ..kernel import DispositionResolver, ExecuteOptions, ScenarioKernel
 from .execution_graph import GraphExecutionContext, JsonValue, Provider, SemanticExecutionGraphScheduler
+from .governed_effect_ports import PLATFORM_EFFECT_PORTS, create_governed_effect_context
 
 ConsumerHandler = Callable[[object], object]
 
@@ -118,6 +120,34 @@ def _resolve_fixture_graph_value(
     }
 
 
+_PLATFORM_SEMANTIC_VALUE_CONTRACT_ID = "semantic-value.v1"
+
+
+def _plan_contract_admission(plan: Mapping[str, object]) -> Callable[[str, object], bool] | None:
+    catalog = plan.get("contractCatalog")
+    contracts = catalog.get("contracts") if isinstance(catalog, dict) else None
+    if not isinstance(contracts, dict):
+        raise RuntimeError("MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.")
+    schemas = {
+        str(contract_id): entry["schema"]
+        for contract_id, entry in contracts.items()
+        if isinstance(entry, dict) and isinstance(entry.get("schema"), dict)
+    }
+
+    def admits(contract_id: str, value: object) -> bool:
+        if contract_id == _PLATFORM_SEMANTIC_VALUE_CONTRACT_ID:
+            return True
+        schema = schemas.get(contract_id)
+        if schema is None:
+            raise RuntimeError(f"MISSING_SDA_PLATFORM_CAPABILITY: schema '{contract_id}' is unavailable")
+        try:
+            return _matches_schema(schema, value)
+        except NotImplementedError:
+            return False
+
+    return admits
+
+
 def _graph_providers(
     plan: Mapping[str, object], root_input: JsonValue, graph_outcomes: object,
     graph_outcome_catalog: Mapping[str, object], port_outcomes: object,
@@ -134,10 +164,20 @@ def _graph_providers(
     cells = {str(item["cellId"]): item for item in cells_value if isinstance(item, dict)}
     scenario_occurrences: dict[str, int] = {}
     collection_occurrences: dict[str, int] = {}
+    # Imported lazily: the adapter package reaches the platform package through
+    # the graph execution provider, so a top-level import here is circular.
+    from ..adapters.semantic_execution_graph_effect_provider import create_platform_effect_provider
+
+    effect_context = create_governed_effect_context()
+    effect_provider = create_platform_effect_provider({
+        "effects": dict(PLATFORM_EFFECT_PORTS),
+        "effectContext": effect_context,
+        "options": {"rootExecutionId": f"execution:{graph['graphId']}"},
+    })
 
     def provider(input_value: JsonValue, context: GraphExecutionContext) -> JsonValue | Mapping[str, Any]:
-        scenario_id = terminals.get(context.cell_id)
         cell = cells[context.cell_id]
+        scenario_id = terminals.get(context.cell_id)
         semantic_address = str(cell.get("semanticAddress", ""))
         configuration = context.configuration
         port_id = (
@@ -179,6 +219,10 @@ def _graph_providers(
                 **({"outcomeVariant": selected["outcomeVariant"]} if selected.get("outcomeVariant") else {}),
                 **({"disposition": selected["disposition"]} if selected.get("disposition") else {}),
             }
+        effect_binding = configuration.get("binding") if isinstance(configuration, dict) else None
+        mechanic_id = effect_binding.get("platformCapabilityId") if isinstance(effect_binding, dict) else None
+        if isinstance(mechanic_id, str) and mechanic_id in PLATFORM_EFFECT_PORTS:
+            return effect_provider(input_value, context)
         expression: object = configuration
         if isinstance(configuration, dict):
             binding = configuration.get("binding")
@@ -218,6 +262,7 @@ def _execute_graph(
     if not isinstance(graph, dict):
         raise TypeError("Projected graph plan is invalid")
     json_input = cast(JsonValue, input_value)
+    admit = _plan_contract_admission(plan)
     binding_authorities = {
         str(item["id"]): item
         for item in cast(list[dict[str, Any]], plan.get("bindingAuthorities", []))
@@ -241,6 +286,7 @@ def _execute_graph(
         plan,
         _graph_providers(plan, json_input, graph_outcomes, graph_outcome_catalog or {}, port_outcomes),
         project_binding,
+        admit,
     ).execute(copy.deepcopy(json_input))
     executions: list[dict[str, object]] = []
     for testimony in result["cellTestimony"]:

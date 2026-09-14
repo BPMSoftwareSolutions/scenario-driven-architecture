@@ -41,27 +41,104 @@ class JsonDocumentMechanics:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
-    supported = {
-        "$schema", "$id", "title", "description", "default", "examples",
-        "type", "const", "enum", "minLength", "maxLength", "pattern",
-        "minimum", "maximum", "minItems", "maxItems", "items",
-        "required", "properties", "additionalProperties", "anyOf",
-    }
-    unsupported = set(schema) - supported
+_SUPPORTED_SCHEMA_KEYWORDS = {
+    # Identity and annotation keywords are admitted but not validated, matching
+    # the permissive JSON Schema 2020-12 behavior Node gets from ajv.
+    "$schema", "$id", "title", "description", "default", "examples",
+    "$comment", "$defs", "$anchor", "$dynamicAnchor", "$vocabulary",
+    "format", "contentEncoding", "contentMediaType", "contentSchema",
+    "deprecated", "readOnly", "writeOnly",
+    # Validation keywords.
+    "type", "const", "enum", "minLength", "maxLength", "pattern",
+    "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "items",
+    "contains", "required", "properties", "additionalProperties",
+    "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "$ref",
+}
+
+
+def _resolve_schema_reference(reference: object, root: Mapping[str, object]) -> Mapping[str, object]:
+    if not isinstance(reference, str) or not reference.startswith("#"):
+        raise NotImplementedError(
+            f"MISSING_SDA_PLATFORM_CAPABILITY: external schema reference '{reference}' is unresolved"
+        )
+    target: object = root
+    for raw_segment in reference[1:].split("/"):
+        if raw_segment == "":
+            continue
+        segment = raw_segment.replace("~1", "/").replace("~0", "~")
+        if isinstance(target, list):
+            index = int(segment)
+            target = target[index] if 0 <= index < len(target) else None
+        elif isinstance(target, Mapping):
+            target = target.get(segment)
+        else:
+            target = None
+        if target is None:
+            raise NotImplementedError(
+                f"MISSING_SDA_PLATFORM_CAPABILITY: schema reference '{reference}' is unresolved"
+            )
+    if not isinstance(target, Mapping):
+        raise NotImplementedError(
+            f"MISSING_SDA_PLATFORM_CAPABILITY: schema reference '{reference}' is unresolved"
+        )
+    return target
+
+
+def _matches_schema(
+    schema: Mapping[str, object],
+    value: object,
+    root: Mapping[str, object] | None = None,
+    seen: frozenset[str] = frozenset(),
+) -> bool:
+    resolved_root = schema if root is None else root
+    unsupported = set(schema) - _SUPPORTED_SCHEMA_KEYWORDS
     if unsupported:
         raise NotImplementedError(
             f"MISSING_SDA_PLATFORM_CAPABILITY: unsupported schema mechanics {sorted(unsupported)}"
         )
+    reference = schema.get("$ref")
+    if isinstance(reference, str) and reference not in seen:
+        target = _resolve_schema_reference(reference, resolved_root)
+        if not _matches_schema(target, value, resolved_root, seen | {reference}):
+            return False
     if "const" in schema and value != schema["const"]:
         return False
     if "enum" in schema and isinstance(schema["enum"], list) and value not in schema["enum"]:
         return False
+    if "allOf" in schema:
+        conjuncts = schema["allOf"]
+        if not isinstance(conjuncts, list) or not all(
+            isinstance(conjunct, dict) and _matches_schema(conjunct, value, resolved_root, seen)
+            for conjunct in conjuncts
+        ):
+            return False
     if "anyOf" in schema:
         branches = schema["anyOf"]
         if not isinstance(branches, list) or not any(
-            isinstance(branch, dict) and _matches_schema(branch, value) for branch in branches
+            isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen)
+            for branch in branches
         ):
+            return False
+    if "oneOf" in schema:
+        branches = schema["oneOf"]
+        if not isinstance(branches, list):
+            return False
+        matched = sum(
+            1
+            for branch in branches
+            if isinstance(branch, dict) and _matches_schema(branch, value, resolved_root, seen)
+        )
+        if matched != 1:
+            return False
+    if "not" in schema:
+        negated = schema["not"]
+        if isinstance(negated, dict) and _matches_schema(negated, value, resolved_root, seen):
+            return False
+    if "if" in schema:
+        condition = schema["if"]
+        satisfied = isinstance(condition, dict) and _matches_schema(condition, value, resolved_root, seen)
+        branch = schema.get("then") if satisfied else schema.get("else")
+        if isinstance(branch, dict) and not _matches_schema(branch, value, resolved_root, seen):
             return False
     expected_type = schema.get("type")
     type_matches = {
@@ -107,8 +184,21 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
             maximum_items = schema["maxItems"]
             if not isinstance(maximum_items, int) or isinstance(maximum_items, bool) or len(value) > maximum_items:
                 return False
+        if schema.get("uniqueItems") is True and any(
+            value[index] == value[other]
+            for index in range(len(value))
+            for other in range(index + 1, len(value))
+        ):
+            return False
         item_schema = schema.get("items")
-        if isinstance(item_schema, dict) and not all(_matches_schema(item_schema, item) for item in value):
+        if isinstance(item_schema, dict) and not all(
+            _matches_schema(item_schema, item, resolved_root, seen) for item in value
+        ):
+            return False
+        contains_schema = schema.get("contains")
+        if isinstance(contains_schema, dict) and not any(
+            _matches_schema(contains_schema, item, resolved_root, seen) for item in value
+        ):
             return False
     if isinstance(value, dict):
         required = schema.get("required", [])
@@ -120,7 +210,9 @@ def _matches_schema(schema: Mapping[str, object], value: object) -> bool:
         if schema.get("additionalProperties") is False and any(key not in properties for key in value):
             return False
         for key, child_schema in properties.items():
-            if key in value and isinstance(child_schema, dict) and not _matches_schema(child_schema, value[key]):
+            if key in value and isinstance(child_schema, dict) and not _matches_schema(
+                child_schema, value[key], resolved_root, seen
+            ):
                 return False
     return True
 

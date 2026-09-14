@@ -60,6 +60,7 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly JsonObject graph;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
     private readonly GraphBindingProjector? projectBinding;
+    private readonly Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract;
     private readonly Dictionary<string, JsonObject> cells = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<JsonObject>> outgoing = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> bindings = new(StringComparer.Ordinal);
@@ -71,7 +72,8 @@ public sealed class SemanticExecutionGraphScheduler
     public SemanticExecutionGraphScheduler(
         JsonObject plan,
         IReadOnlyDictionary<string, GraphProvider> providers,
-        GraphBindingProjector? projectBinding = null)
+        GraphBindingProjector? projectBinding = null,
+        Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract = null)
     {
         if (plan["executionEmbodimentPlanType"]?.GetValue<string>() != "consumer-execution-embodiment-plan.v3")
             throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
@@ -84,6 +86,7 @@ public sealed class SemanticExecutionGraphScheduler
             throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
         this.providers = providers;
         this.projectBinding = projectBinding;
+        this.admitContract = admitContract;
         foreach (var cell in graph["cells"]!.AsArray().Select(item => item!.AsObject())) cells.Add(Text(cell, "cellId"), cell);
         foreach (var edge in graph["edges"]!.AsArray().Select(item => item!.AsObject()))
         {
@@ -116,6 +119,8 @@ public sealed class SemanticExecutionGraphScheduler
             var limit = authority["maximumIterations"]!.GetValue<int>();
             if (authority["budgetContractId"] is not null && authority["budgetValuePath"] is JsonValue pathValue)
             {
+                if (!await Admit(authority["budgetContractId"]!.GetValue<string>(), input, cancellationToken))
+                    throw new InvalidOperationException($"RECURRENCE_BUDGET_CONTRACT_REJECTED: '{authorityId}'.");
                 var declared = AtDeclaredPath(input, pathValue.GetValue<string>());
                 if (declared is not JsonValue budgetValue || !budgetValue.TryGetValue<int>(out var budget) || budget < 1)
                     throw new InvalidOperationException($"RECURRENCE_BUDGET_VALUE_REJECTED: '{authorityId}'.");
@@ -138,6 +143,22 @@ public sealed class SemanticExecutionGraphScheduler
             var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
             if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
             {
+                if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
+                {
+                    var rejected = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
+                    cellTestimony.Add(new JsonObject
+                    {
+                        ["cellId"] = token.CellId,
+                        ["cellExecutionId"] = executionId,
+                        ["occurrenceId"] = executionId,
+                        ["outcomeVariant"] = rejected.OutcomeVariant,
+                        ["disposition"] = rejected.Disposition,
+                        ["providerProfileId"] = null,
+                        ["logicalOrder"] = logicalOrder++
+                    });
+                    terminal = rejected;
+                    continue;
+                }
                 foreach (var entry in decomposition["entryCellIds"]!.AsArray().Select(item => item!.GetValue<string>()).Order())
                     queue.Enqueue(new Token(
                         entry,
@@ -166,6 +187,8 @@ public sealed class SemanticExecutionGraphScheduler
             }
             else if (token.ReturnExecutionId is not null)
                 outcome = new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
+            else if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
+                outcome = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
             else
             {
                 (outcome, profile) = await ExecuteCellAsync(
@@ -176,6 +199,9 @@ public sealed class SemanticExecutionGraphScheduler
                     rootExecutionId!,
                     cancellationToken);
             }
+            if (string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal) &&
+                !await Admit(Text(cell["outcome"]!.AsObject(), "contractId"), outcome.OutcomeValue, cancellationToken))
+                outcome = new GraphProviderOutcome(outcome.OutcomeValue?.DeepClone(), "OUTCOME_REJECTED", "rejected");
             var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
             cellTestimony.Add(new JsonObject
             {
@@ -319,6 +345,12 @@ public sealed class SemanticExecutionGraphScheduler
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
+    private async ValueTask<bool> Admit(string contractId, JsonNode? value, CancellationToken cancellationToken)
+    {
+        if (admitContract is null) return true;
+        return await admitContract(contractId, value, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteFoldAsync(
         JsonObject cell,
         JsonNode? input,
@@ -335,6 +367,9 @@ public sealed class SemanticExecutionGraphScheduler
                 ["code"] = "FOR_EACH_COLLECTION_REJECTED",
                 ["path"] = configuration?["collectionValuePath"]?.DeepClone()
             }, "FAILURE", "failed"), null);
+        if (configuration?["collectionContractId"] is JsonValue collectionContract &&
+            !await Admit(collectionContract.GetValue<string>(), collection, cancellationToken))
+            return (new GraphProviderOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected"), null);
         var maximum = configuration?["maximumIterations"]?.GetValue<int>() ?? 0;
         if (maximum < 1 || array.Count > maximum)
             throw new InvalidOperationException($"FOR_EACH_BOUND_EXCEEDED: '{Text(cell, "cellId")}'.");
@@ -347,6 +382,9 @@ public sealed class SemanticExecutionGraphScheduler
         var results = new JsonArray();
         for (var index = 0; index < array.Count; index++)
         {
+            if (configuration?["elementContractId"] is JsonValue elementContract &&
+                !await Admit(elementContract.GetValue<string>(), array[index], cancellationToken))
+                return (new GraphProviderOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected"), null);
             var context = new GraphExecutionContext(
                 Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
                 configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, rootInput?.DeepClone());

@@ -199,6 +199,12 @@ public static class AdmittedConsumerPlatform
         var scenarioOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
         var collectionOccurrences = new Dictionary<string, int>(StringComparer.Ordinal);
 
+        var governedEffectContext = new GovernedEffectContext();
+        var platformEffectProvider = SemanticExecutionGraphEffectProvider.CreatePlatformEffectProvider(
+            (mechanicId, configuration, effectInput, effectContext, host, token) =>
+                GovernedEffectPorts.DispatchAsync(
+                    mechanicId, configuration, effectInput, effectContext, host, token, governedEffectContext));
+
         async ValueTask<GraphProviderOutcome> Provider(JsonNode? admittedInput, GraphExecutionContext context, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -238,6 +244,9 @@ public static class AdmittedConsumerPlatform
                     selected["outcomeVariant"]?.GetValue<string>(),
                     selected["disposition"]?.GetValue<string>() ?? "completed");
             }
+            var declaredMechanicId = (context.Configuration?["binding"] as JsonObject)?["platformCapabilityId"]?.GetValue<string>();
+            if (declaredMechanicId is not null && GovernedEffectPorts.IsEffectPort(declaredMechanicId))
+                return await platformEffectProvider(admittedInput, context, token);
             JsonObject? expression = context.Configuration;
             if (context.Configuration?["binding"]?["configuration"]?["expression"] is JsonObject nestedExpression)
                 expression = nestedExpression;
@@ -289,7 +298,8 @@ public static class AdmittedConsumerPlatform
                 throw new InvalidOperationException($"EDGE_BINDING_EXECUTION_FAILED: '{bindingAuthorityId}': {error.Message}", error);
             }
         }
-        var graphResult = await new SemanticExecutionGraphScheduler(plan, providers, ProjectBinding)
+        using var contractAdmission = new SemanticContractCatalogAdmission(plan["contractCatalog"]!.AsObject());
+        var graphResult = await new SemanticExecutionGraphScheduler(plan, providers, ProjectBinding, contractAdmission.AdmitsAsync)
             .ExecuteAsync(input.DeepClone(), cancellationToken: cancellationToken);
         var executions = new JsonArray();
         foreach (var testimony in graphResult["cellTestimony"]!.AsArray().Select(node => node!.AsObject()))

@@ -1,0 +1,422 @@
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace ScenarioKernel.Adapters.Graph;
+
+/// <summary>
+/// Per-execution governed effect context. Credential bindings are minted and
+/// consumed within one graph execution; the reader, clock, identifier and
+/// network boundary are injectable so the ports are testable without a real
+/// environment or socket.
+/// </summary>
+public sealed class GovernedEffectContext
+{
+    public Dictionary<string, CredentialBinding> CredentialBindings { get; } = new(StringComparer.Ordinal);
+
+    public Func<string, string?> CredentialReader { get; init; } = Environment.GetEnvironmentVariable;
+
+    public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.UtcNow;
+
+    public Func<string> RandomId { get; init; } = () => Guid.NewGuid().ToString();
+}
+
+public sealed record CredentialBinding(
+    string Credential,
+    string InvocationIdentity,
+    string RequestingCapabilityId,
+    string EndpointAuthorityDigest,
+    string EffectScope,
+    string CredentialInjectionRuleId,
+    string HeaderName,
+    long ExpiresAtMilliseconds);
+
+/// <summary>
+/// C# embodiment of the declared platform effect ports. The credential
+/// reference binding mints a one-use opaque binding; the governed HTTPS
+/// exchange consumes it exactly once. This mirrors the node port providers so
+/// the scheduler-shaped effect seam can dispatch them without a new primitive.
+/// </summary>
+public static class GovernedEffectPorts
+{
+    public const string ExternalCredentialReferenceBindingPort = "sda-external-credential-reference-binding-port.v1";
+    public const string GovernedHttpExchangePort = "sda-governed-http-exchange-port.v1";
+
+    private static readonly IReadOnlySet<string> Ports = new HashSet<string>(StringComparer.Ordinal)
+    {
+        ExternalCredentialReferenceBindingPort,
+        GovernedHttpExchangePort
+    };
+
+    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = Timeout.InfiniteTimeSpan
+    };
+
+    public static bool IsEffectPort(string mechanicId) => Ports.Contains(mechanicId);
+
+    public static async ValueTask<JsonNode?> DispatchAsync(
+        string mechanicId,
+        JsonObject configuration,
+        JsonNode? input,
+        GraphExecutionContext context,
+        JsonObject? host,
+        CancellationToken cancellationToken,
+        GovernedEffectContext effectContext)
+    {
+        _ = host;
+        switch (mechanicId)
+        {
+            case ExternalCredentialReferenceBindingPort:
+                return BindExternalCredentialReference(configuration, input, context, effectContext);
+            case GovernedHttpExchangePort:
+                return await ObserveGovernedHttpExchange(configuration, input, context, effectContext, cancellationToken)
+                    .ConfigureAwait(false);
+            default:
+                throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{mechanicId}'");
+        }
+    }
+
+    public static JsonObject BindExternalCredentialReference(
+        JsonObject configuration,
+        JsonNode? input,
+        GraphExecutionContext context,
+        GovernedEffectContext effectContext)
+    {
+        var payload = UnwrapEffectPayload(input, "bind-external-credential-reference-input.v1");
+        var required = new[]
+        {
+            "credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope"
+        };
+        if (required.Any(field => string.IsNullOrEmpty(GetString(payload, field))))
+            return CredentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE", "required binding authority is absent");
+
+        var referenceName = GetString(payload, "credentialReference")!;
+        var authority = (configuration["credentialAuthorities"] as JsonArray)?
+            .Select(item => item as JsonObject)
+            .FirstOrDefault(item => string.Equals(GetString(item, "referenceName"), referenceName, StringComparison.Ordinal));
+        if (authority is null)
+            return CredentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+
+        if (!StringArray(authority["requestingCapabilityIds"]).Contains(GetString(payload, "requestingCapabilityId")!, StringComparer.Ordinal) ||
+            !StringArray(authority["endpointAuthorityDigests"]).Contains(GetString(payload, "endpointAuthorityDigest")!, StringComparer.Ordinal) ||
+            !StringArray(authority["effectScopes"]).Contains(GetString(payload, "effectScope")!, StringComparer.Ordinal))
+            return CredentialBindingEvidence(payload, context, "IDENTITY_MISMATCH");
+
+        var rule = authority["injectionRule"] as JsonObject;
+        if (!string.Equals(GetString(authority, "source"), "environment", StringComparison.Ordinal) ||
+            string.IsNullOrEmpty(GetString(rule, "id")) || string.IsNullOrEmpty(GetString(rule, "headerName")))
+            return CredentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+
+        var credential = effectContext.CredentialReader(referenceName);
+        if (string.IsNullOrEmpty(credential))
+            return CredentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE");
+
+        var opaqueBindingId = $"opaque-credential-binding:{effectContext.RandomId()}";
+        var lifetime = authority["lifetimeMilliseconds"] is JsonValue lifetimeValue &&
+                       lifetimeValue.TryGetValue<long>(out var milliseconds) && milliseconds > 0
+            ? milliseconds
+            : 120000;
+        var createdAt = effectContext.Now().ToUnixTimeMilliseconds();
+        effectContext.CredentialBindings[opaqueBindingId] = new CredentialBinding(
+            credential,
+            GetString(payload, "invocationIdentity")!,
+            GetString(payload, "requestingCapabilityId")!,
+            GetString(payload, "endpointAuthorityDigest")!,
+            GetString(payload, "effectScope")!,
+            GetString(rule, "id")!,
+            GetString(rule, "headerName")!.ToLowerInvariant(),
+            createdAt + lifetime);
+
+        var evidence = CredentialBindingEvidence(payload, context, "BOUND", "one-use external credential reference bound");
+        evidence["opaqueBindingId"] = opaqueBindingId;
+        evidence["credentialInjectionRuleId"] = GetString(rule, "id")!;
+        return evidence;
+    }
+
+    public static async ValueTask<JsonObject> ObserveGovernedHttpExchange(
+        JsonObject configuration,
+        JsonNode? input,
+        GraphExecutionContext context,
+        GovernedEffectContext effectContext,
+        CancellationToken cancellationToken)
+    {
+        var payload = UnwrapEffectPayload(input, "observe-governed-http-exchange-input.v1");
+        var startedAt = effectContext.Now();
+
+        JsonObject Evidence(
+            string disposition = "transport-failed",
+            string transportDisposition = "denied",
+            int httpStatus = 0,
+            JsonObject? allowedResponseHeaders = null,
+            long boundedBytes = 0,
+            string? requestBodyHash = null,
+            string? responseBodyHash = null,
+            string? responseBodyBytes = null,
+            string reachedStage = "admission",
+            int exchangeCount = 0)
+        {
+            var completedAt = effectContext.Now();
+            return new JsonObject
+            {
+                ["contractId"] = "governed-http-exchange-evidence.v1",
+                ["disposition"] = disposition,
+                ["exchangeKind"] = GetString(payload, "exchangeKind") ?? "transport-failure",
+                ["transportDisposition"] = transportDisposition,
+                ["httpStatus"] = httpStatus,
+                ["allowedResponseHeaders"] = allowedResponseHeaders?.DeepClone() ?? new JsonObject(),
+                ["boundedBytes"] = boundedBytes,
+                ["requestBodyHash"] = requestBodyHash,
+                ["responseBodyHash"] = responseBodyHash,
+                ["responseBodyBytes"] = responseBodyBytes,
+                ["reachedStage"] = reachedStage,
+                ["exchangeCount"] = exchangeCount,
+                ["timing"] = new JsonObject
+                {
+                    ["startedAt"] = startedAt.ToUniversalTime().ToString("o"),
+                    ["completedAt"] = completedAt.ToUniversalTime().ToString("o"),
+                    ["durationMilliseconds"] = Math.Max(0, (long)(completedAt - startedAt).TotalMilliseconds)
+                },
+                ["redactionVerified"] = true,
+                ["lineageId"] = GetString(payload, "lineageId") ?? "unavailable",
+                ["effectLineage"] = EffectLineage(payload, context.RootExecutionId)
+            };
+        }
+
+        var requestUrlText = GetString(payload, "requestUrl");
+        if (requestUrlText is null || !Uri.TryCreate(requestUrlText, UriKind.Absolute, out var requestUrl))
+            return Evidence("rejected-endpoint", reachedStage: "endpoint-admission");
+        if (!string.Equals(requestUrl.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+            return Evidence("rejected-endpoint", reachedStage: "endpoint-admission");
+
+        var endpoint = (configuration["endpointAuthorities"] as JsonArray)?
+            .Select(item => item as JsonObject)
+            .FirstOrDefault(item => item is not null &&
+                string.Equals(GetString(item, "endpointAuthorityDigest"), GetString(payload, "endpointAuthorityDigest"), StringComparison.Ordinal) &&
+                StringArray(item["urlPrefixes"]).Any(prefix => requestUrlText.StartsWith(prefix, StringComparison.Ordinal)) &&
+                StringArray(item["methods"]).Contains(GetString(payload, "method") ?? "", StringComparer.Ordinal));
+        if (endpoint is null)
+            return Evidence("rejected-endpoint", reachedStage: "endpoint-admission");
+
+        if (GetString(payload, "requestBodyText") is null ||
+            GetInt(payload, "timeoutMilliseconds") is not int timeout || timeout < 1 ||
+            GetInt(payload, "maxResponseBytes") is not int maxResponseBytes || maxResponseBytes < 1)
+            return Evidence("transport-failed", reachedStage: "request-admission");
+
+        var safeHeaders = payload["safeHeaders"] as JsonObject ?? new JsonObject();
+        var allowedRequestHeaders = new HashSet<string>(StringArray(endpoint["allowedRequestHeaders"]), StringComparer.OrdinalIgnoreCase);
+        var credentialHeaderNames = new HashSet<string>(
+            new[] { "authorization", "proxy-authorization", "x-api-key", "x-goog-api-key" }, StringComparer.OrdinalIgnoreCase);
+        foreach (var header in safeHeaders)
+        {
+            var value = GetString(header.Value);
+            if (!allowedRequestHeaders.Contains(header.Key) || credentialHeaderNames.Contains(header.Key) ||
+                value is null || value.Contains('\r') || value.Contains('\n'))
+                return Evidence("rejected-credential", reachedStage: "request-header-admission");
+        }
+
+        var allowedResponseHeaders = new HashSet<string>(StringArray(endpoint["allowedResponseHeaders"]), StringComparer.OrdinalIgnoreCase);
+        if (payload["allowedResponseHeaders"] is not JsonArray declaredResponseHeaders ||
+            declaredResponseHeaders.Any(item => !allowedResponseHeaders.Contains(GetString(item) ?? "")))
+            return Evidence("transport-failed", reachedStage: "response-header-admission");
+
+        var rule = (configuration["credentialInjectionRules"] as JsonArray)?
+            .Select(item => item as JsonObject)
+            .FirstOrDefault(item => string.Equals(GetString(item, "id"), GetString(payload, "credentialInjectionRuleId"), StringComparison.Ordinal));
+        if (rule is not null)
+        {
+            var prefix = GetString(rule, "valuePrefix") ?? "";
+            if (prefix.Contains('\r') || prefix.Contains('\n'))
+                return Evidence("rejected-credential", reachedStage: "credential-rule-admission");
+        }
+        var binding = rule is null ? null : ConsumeCredentialBinding(effectContext, payload, rule);
+        if (binding is null)
+            return Evidence("rejected-credential", reachedStage: "credential-binding");
+
+        var requestBody = Encoding.UTF8.GetBytes(GetString(payload, "requestBodyText")!);
+        var requestBodyHash = Sha256Bytes(requestBody);
+        if (cancellationToken.IsCancellationRequested)
+            return Evidence("cancelled", "cancelled", requestBodyHash: requestBodyHash, reachedStage: "pre-exchange-cancellation");
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        linked.CancelAfter(timeout);
+        var stage = "request-transmission";
+        try
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(GetString(payload, "method") ?? "GET"), requestUrlText);
+            foreach (var header in safeHeaders)
+                request.Headers.TryAddWithoutValidation(header.Key, GetString(header.Value) ?? "");
+            request.Headers.TryAddWithoutValidation(
+                GetString(rule!, "headerName")!.ToLowerInvariant(),
+                (GetString(rule, "valuePrefix") ?? "") + binding.Credential);
+            if (requestBody.Length > 0) request.Content = new ByteArrayContent(requestBody);
+
+            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token)
+                .ConfigureAwait(false);
+            stage = "reading-response";
+            var (body, oversized) = await ReadBoundedAsync(response, maxResponseBytes, linked.Token).ConfigureAwait(false);
+            if (oversized)
+                return Evidence(
+                    "oversized-response-rejected",
+                    "oversized",
+                    (int)response.StatusCode,
+                    boundedBytes: maxResponseBytes,
+                    requestBodyHash: requestBodyHash,
+                    reachedStage: "response-bound",
+                    exchangeCount: 1);
+
+            var retained = new JsonObject();
+            foreach (var name in StringArray(payload["allowedResponseHeaders"]))
+            {
+                var value = ResponseHeader(response, name);
+                if (value is not null) retained[name.ToLowerInvariant()] = value;
+            }
+            var status = (int)response.StatusCode;
+            var redirected = status is >= 300 and < 400;
+            return Evidence(
+                redirected ? "transport-failed" : status is >= 200 and < 300 ? "completed" : "retained-non-success",
+                redirected ? "redirection-limited" : "completed",
+                status,
+                retained,
+                body.Length,
+                requestBodyHash,
+                Sha256Bytes(body),
+                Convert.ToBase64String(body),
+                redirected ? "redirect-policy" : "response-complete",
+                1);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return Evidence("cancelled", "cancelled", requestBodyHash: requestBodyHash, reachedStage: stage, exchangeCount: 1);
+        }
+        catch (OperationCanceledException)
+        {
+            return Evidence("timed-out", "timed-out", requestBodyHash: requestBodyHash, reachedStage: stage, exchangeCount: 1);
+        }
+        catch (HttpRequestException error)
+        {
+            return Evidence("transport-failed", TransportDispositionFor(error), requestBodyHash: requestBodyHash, reachedStage: stage, exchangeCount: 1);
+        }
+    }
+
+    private static CredentialBinding? ConsumeCredentialBinding(
+        GovernedEffectContext effectContext,
+        JsonObject payload,
+        JsonObject rule)
+    {
+        var carrier = payload["opaqueCredentialBinding"] as JsonObject;
+        var bindingId = GetString(carrier, "bindingId");
+        if (string.IsNullOrEmpty(bindingId)) return null;
+        if (!effectContext.CredentialBindings.TryGetValue(bindingId, out var binding)) return null;
+        effectContext.CredentialBindings.Remove(bindingId);
+        var ruleId = GetString(payload, "credentialInjectionRuleId");
+        if (binding.ExpiresAtMilliseconds < effectContext.Now().ToUnixTimeMilliseconds() ||
+            !string.Equals(binding.InvocationIdentity, GetString(payload, "invocationIdentity"), StringComparison.Ordinal) ||
+            !string.Equals(binding.EndpointAuthorityDigest, GetString(payload, "endpointAuthorityDigest"), StringComparison.Ordinal) ||
+            !string.Equals(binding.CredentialInjectionRuleId, ruleId, StringComparison.Ordinal) ||
+            !string.Equals(GetString(carrier, "credentialInjectionRuleId"), ruleId, StringComparison.Ordinal) ||
+            !string.Equals(binding.HeaderName, (GetString(rule, "headerName") ?? "").ToLowerInvariant(), StringComparison.Ordinal))
+            return null;
+        return binding;
+    }
+
+    private static JsonObject CredentialBindingEvidence(
+        JsonObject payload,
+        GraphExecutionContext context,
+        string disposition,
+        string? detail = null) => new()
+    {
+        ["contractId"] = "external-credential-binding-evidence.v1",
+        ["disposition"] = disposition,
+        ["opaqueBindingId"] = "none",
+        ["referenceName"] = GetString(payload, "credentialReference") ?? "unavailable",
+        ["invocationIdentity"] = GetString(payload, "invocationIdentity") ?? "unavailable",
+        ["requestingCapabilityId"] = GetString(payload, "requestingCapabilityId") ?? "unavailable",
+        ["endpointAuthorityDigest"] = payload["endpointAuthorityDigest"]?.DeepClone(),
+        ["credentialInjectionRuleId"] = "none",
+        ["nonDisclosureVerified"] = true,
+        ["detail"] = detail ?? disposition,
+        ["effectLineage"] = EffectLineage(payload, context.RootExecutionId)
+    };
+
+    private static JsonObject UnwrapEffectPayload(JsonNode? input, string contractId)
+    {
+        if (input is not JsonObject obj)
+            throw new InvalidOperationException($"{ErrorName(contractId)}_REQUEST_REQUIRED");
+        if (string.Equals(GetString(obj, "contractId"), contractId, StringComparison.Ordinal))
+            return obj["payload"] as JsonObject
+                ?? throw new InvalidOperationException($"{ErrorName(contractId)}_PAYLOAD_REQUIRED");
+        return obj;
+    }
+
+    private static string ErrorName(string contractId) =>
+        contractId.ToUpperInvariant().Replace('-', '_').Replace('.', '_');
+
+    private static JsonArray EffectLineage(JsonObject payload, string rootExecutionId)
+    {
+        var lineage = new JsonArray();
+        if (payload["effectLineage"] is JsonArray existing)
+            foreach (var item in existing) lineage.Add(item?.DeepClone());
+        lineage.Add(rootExecutionId);
+        return lineage;
+    }
+
+    private static async Task<(byte[] Body, bool Oversized)> ReadBoundedAsync(
+        HttpResponseMessage response,
+        int maximum,
+        CancellationToken cancellationToken)
+    {
+        if (response.Content is null) return (Array.Empty<byte>(), false);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await stream.ReadAsync(chunk.AsMemory(0, chunk.Length), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > maximum) return (buffer.ToArray(), true);
+            buffer.Write(chunk, 0, read);
+        }
+        return (buffer.ToArray(), false);
+    }
+
+    private static string? ResponseHeader(HttpResponseMessage response, string name)
+    {
+        if (response.Headers.TryGetValues(name, out var values)) return string.Join(", ", values);
+        if (response.Content is not null && response.Content.Headers.TryGetValues(name, out var contentValues))
+            return string.Join(", ", contentValues);
+        return null;
+    }
+
+    private static string Sha256Bytes(byte[] bytes) =>
+        $"sha256:{Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()}";
+
+    private static string TransportDispositionFor(HttpRequestException error) => error.InnerException switch
+    {
+        System.Net.Sockets.SocketException socket => socket.SocketErrorCode switch
+        {
+            System.Net.Sockets.SocketError.HostNotFound => "dns-failed",
+            System.Net.Sockets.SocketError.TryAgain => "dns-failed",
+            System.Net.Sockets.SocketError.ConnectionRefused => "connect-failed",
+            System.Net.Sockets.SocketError.ConnectionReset => "connect-failed",
+            System.Net.Sockets.SocketError.HostUnreachable => "connect-failed",
+            System.Net.Sockets.SocketError.NetworkUnreachable => "connect-failed",
+            _ => "transmission-failed"
+        },
+        System.Security.Authentication.AuthenticationException => "tls-failed",
+        _ => "transmission-failed"
+    };
+
+    private static string? GetString(JsonObject? obj, string key) =>
+        obj?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static string? GetString(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static int? GetInt(JsonObject? obj, string key) =>
+        obj?[key] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+
+    private static string[] StringArray(JsonNode? node) => node is JsonArray array
+        ? array.Select(GetString).Where(item => item is not null).Select(item => item!).ToArray()
+        : Array.Empty<string>();
+}
