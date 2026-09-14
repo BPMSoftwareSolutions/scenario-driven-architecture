@@ -759,6 +759,15 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
 });
 
+test("compilation provider accepts a declared authority document", async () => {
+  const query = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "examples/generic-capability/projected/query/conformance-query.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs");
+  const { compileSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const { canonicalGraphDigest } = await api();
+  const compiled = await compileSemanticExecutionGraph({}, { capabilityId: query.capabilityId, authorityGraph: query.authorityGraph });
+  assert.equal(canonicalGraphDigest(compiled.graph), "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb");
+});
+
 test("carrier-callable entry executes a declared graph from database-shaped input", async () => {
   const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/for-each-parity.plan.v3.json"), "utf8"));
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");

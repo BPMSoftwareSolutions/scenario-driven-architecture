@@ -1,14 +1,53 @@
-"""Admitted provider boundary for sda-semantic-execution-graph-compilation-port.v1."""
+"""Admitted provider boundary for sda-semantic-execution-graph-compilation-port.v1.
+
+The compiler consumes a ``sources`` document. The estate declares authority in
+its semantic-definition shape (capability + authorityGraph); this adapter maps
+that shape to sources so the database stays the single source and no bespoke
+sources document has to be authored.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from .semantic_execution_graph_compiler import SemanticExecutionGraphCompiler
 
 _COMPILER = SemanticExecutionGraphCompiler()
 
 
-def compile_semantic_execution_graph(_configuration: object, input_value: Mapping[str, Any]) -> dict[str, Any]:
-    return _COMPILER.compile(input_value)
+def compilation_sources(input_value: object) -> Mapping[str, Any]:
+    if not isinstance(input_value, Mapping):
+        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID")
+    capability = input_value.get("capability")
+    if isinstance(capability, Mapping) and isinstance(capability.get("capabilityId"), str) and isinstance(input_value.get("scenarios"), list):
+        return cast(Mapping[str, Any], input_value)
+    graph_value = input_value.get("authorityGraph")
+    graph = cast(Mapping[str, Any], graph_value) if isinstance(graph_value, Mapping) else cast(Mapping[str, Any], input_value)
+    capability_id = capability.get("capabilityId") if isinstance(capability, Mapping) else input_value.get("capabilityId")
+    root_scenario_id = graph.get("rootScenarioId")
+    if not isinstance(capability_id, str) or not isinstance(root_scenario_id, str) or not isinstance(graph.get("scenarios"), list):
+        raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID")
+    sources: dict[str, Any] = {
+        "capability": {"capabilityId": capability_id, "rootScenarioId": root_scenario_id},
+        "scenarios": graph["scenarios"],
+        "transitions": graph.get("transitions") or [],
+        "executionAuthorities": graph.get("executionAuthorities") or [],
+        "interfaceAuthority": graph.get("interfaceAuthority"),
+    }
+    for key in ("scenarioOutcomes", "edgeGroups", "recurrenceAuthorities"):
+        if graph.get(key) is not None:
+            sources[key] = graph[key]
+    transformations = graph.get("semanticTransformations") if graph.get("semanticTransformations") is not None else input_value.get("semanticTransformations")
+    if transformations is not None:
+        sources["semanticTransformations"] = transformations
+    source_refs = graph.get("sourceRefs") if graph.get("sourceRefs") is not None else input_value.get("sourceRefs")
+    if source_refs is not None:
+        sources["sourceRefs"] = source_refs
+    if input_value.get("authorityDigest") is not None:
+        sources["authorityDigest"] = input_value["authorityDigest"]
+    return sources
+
+
+def compile_semantic_execution_graph(_configuration: object, input_value: object) -> dict[str, Any]:
+    return _COMPILER.compile(compilation_sources(input_value))

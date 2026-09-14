@@ -2,10 +2,46 @@ using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Adapters.Graph;
 
-/// <summary>Provider boundary for sda-semantic-execution-graph-compilation-port.v1.</summary>
+/// <summary>
+/// Provider boundary for sda-semantic-execution-graph-compilation-port.v1. The
+/// compiler consumes a <c>sources</c> document; the estate declares authority
+/// in its semantic-definition shape (capability + authorityGraph), so this
+/// adapter maps that shape to sources and keeps the database the single source.
+/// </summary>
 public static class SemanticExecutionGraphCompilationProvider
 {
     private static readonly SemanticExecutionGraphCompiler Compiler = new();
 
-    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input) => Compiler.Compile(input);
+    public static JsonObject CompilationSources(JsonObject input)
+    {
+        if (input["capability"] is JsonObject capability
+            && capability["capabilityId"]?.GetValue<string>() is { Length: > 0 }
+            && input["scenarios"] is JsonArray)
+            return input;
+        var graph = input["authorityGraph"] as JsonObject ?? input;
+        var capabilityId = (input["capability"] as JsonObject)?["capabilityId"]?.GetValue<string>()
+            ?? input["capabilityId"]?.GetValue<string>();
+        var rootScenarioId = graph["rootScenarioId"]?.GetValue<string>();
+        if (capabilityId is null || rootScenarioId is null || graph["scenarios"] is not JsonArray scenarios)
+            throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID");
+        var sources = new JsonObject
+        {
+            ["capability"] = new JsonObject { ["capabilityId"] = capabilityId, ["rootScenarioId"] = rootScenarioId },
+            ["scenarios"] = scenarios.DeepClone(),
+            ["transitions"] = (graph["transitions"] as JsonArray)?.DeepClone() ?? new JsonArray(),
+            ["executionAuthorities"] = (graph["executionAuthorities"] as JsonArray)?.DeepClone() ?? new JsonArray(),
+            ["interfaceAuthority"] = graph["interfaceAuthority"]?.DeepClone()
+        };
+        foreach (var key in new[] { "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities" })
+            if (graph[key] is not null) sources[key] = graph[key]!.DeepClone();
+        var transformations = graph["semanticTransformations"] ?? input["semanticTransformations"];
+        if (transformations is not null) sources["semanticTransformations"] = transformations.DeepClone();
+        var sourceRefs = graph["sourceRefs"] ?? input["sourceRefs"];
+        if (sourceRefs is not null) sources["sourceRefs"] = sourceRefs.DeepClone();
+        if (input["authorityDigest"] is not null) sources["authorityDigest"] = input["authorityDigest"]!.DeepClone();
+        return sources;
+    }
+
+    public static JsonObject CompileSemanticExecutionGraph(object? configuration, JsonObject input) =>
+        Compiler.Compile(CompilationSources(input));
 }

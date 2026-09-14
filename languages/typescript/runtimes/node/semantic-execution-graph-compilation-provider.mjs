@@ -1,7 +1,38 @@
 import { SemanticExecutionGraphCompiler } from "@sda/semantic-execution-graph-resolver";
 
 const compiler = new SemanticExecutionGraphCompiler();
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// The compiler consumes a `sources` document. The estate declares authority in
+// its semantic-definition shape (capability + authorityGraph); this adapter
+// maps that shape to sources so the database stays the single source and no
+// bespoke sources document has to be authored.
+export function compilationSources(input) {
+  if (isObject(input?.capability) && typeof input.capability.capabilityId === "string" && Array.isArray(input.scenarios)) {
+    return input;
+  }
+  const graph = isObject(input?.authorityGraph) ? input.authorityGraph : input;
+  const capabilityId = isObject(input?.capability) ? input.capability.capabilityId : input?.capabilityId;
+  const rootScenarioId = isObject(graph) ? graph.rootScenarioId : undefined;
+  if (typeof capabilityId !== "string" || typeof rootScenarioId !== "string" || !Array.isArray(graph?.scenarios)) {
+    throw new Error("SEMANTIC_EXECUTION_GRAPH_COMPILATION_INPUT_INVALID");
+  }
+  return {
+    capability: { capabilityId, rootScenarioId },
+    scenarios: graph.scenarios,
+    transitions: graph.transitions ?? [],
+    executionAuthorities: graph.executionAuthorities ?? [],
+    interfaceAuthority: graph.interfaceAuthority,
+    ...(graph.semanticTransformations ?? input.semanticTransformations
+      ? { semanticTransformations: graph.semanticTransformations ?? input.semanticTransformations } : {}),
+    ...(graph.scenarioOutcomes ? { scenarioOutcomes: graph.scenarioOutcomes } : {}),
+    ...(graph.edgeGroups ? { edgeGroups: graph.edgeGroups } : {}),
+    ...(graph.recurrenceAuthorities ? { recurrenceAuthorities: graph.recurrenceAuthorities } : {}),
+    ...(graph.sourceRefs ?? input.sourceRefs ? { sourceRefs: graph.sourceRefs ?? input.sourceRefs } : {}),
+    ...(input.authorityDigest !== undefined ? { authorityDigest: input.authorityDigest } : {})
+  };
+}
 
 export async function compileSemanticExecutionGraph(_configuration, input) {
-  return compiler.compile(input);
+  return compiler.compile(compilationSources(input));
 }

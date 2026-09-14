@@ -31,6 +31,30 @@ public sealed class SemanticExecutionGraphCompilerTests
             SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject()));
     }
 
+    [Fact]
+    public async Task Compilation_provider_accepts_a_declared_authority_document()
+    {
+        var queryPath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "examples",
+            "generic-capability",
+            "projected",
+            "query",
+            "conformance-query.json");
+        var query = JsonNode.Parse(await File.ReadAllTextAsync(queryPath))!.AsObject();
+        var declared = new JsonObject
+        {
+            ["capabilityId"] = query["capabilityId"]!.DeepClone(),
+            ["authorityGraph"] = query["authorityGraph"]!.DeepClone()
+        };
+
+        var compiled = SemanticExecutionGraphCompilationProvider.CompileSemanticExecutionGraph(null, declared);
+
+        Assert.Equal(
+            "sha256:4f287c3031480d042f18e4d26abcdecde5aa63234a9aa46681057cb892649feb",
+            SemanticExecutionGraphCompiler.CanonicalGraphDigest(compiled["graph"]!.AsObject()));
+    }
+
     private static async Task<JsonObject> LoadFixtureAsync()
     {
         var fixturePath = Path.Combine(
