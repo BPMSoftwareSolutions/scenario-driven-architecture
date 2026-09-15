@@ -233,6 +233,24 @@ def test_join_buffers_required_slots_and_steps_the_join_cell_with_the_sorted_buf
     assert result == _outcome({"joined": {"a": 1, "b": 2}})
 
 
+def test_join_steps_the_join_cell_with_walker_buffered_slot_values() -> None:
+    context = _FakeContext({"cell:join": lambda value, _: _outcome({"joined": value})})
+    instance = _pattern(
+        "join",
+        participantCellIds=[],
+        join={
+            "policy": "all-required",
+            "requiredSlotIds": ["a", "b"],
+            "joinCellId": "cell:join",
+            "slotValues": {"b": 2, "a": 1},
+        },
+    )
+    result = execute_join.execute(instance, {"a": 1, "b": 2}, context)
+    assert [call["cellId"] for call in context.calls] == ["cell:join"]
+    assert context.calls[0]["input"] == {"a": 1, "b": 2}
+    assert result == _outcome({"joined": {"a": 1, "b": 2}})
+
+
 def test_join_refuses_when_the_instance_declares_no_join() -> None:
     context = _FakeContext({"cell:leg": lambda value, _: _outcome(7)})
     instance = _pattern("join", participantCellIds=["cell:leg"])

@@ -732,6 +732,80 @@ public sealed class ExecutionPatternResolversTests
         Assert.Contains("UNDECLARED_EXECUTION_PATTERN", error.Message);
     }
 
+    [Fact]
+    public async Task Broadcast_join_and_failure_resolvers_compose_over_one_topology_graph()
+    {
+        var executions = new List<string>();
+        PatternOutcome Step(string cellId, JsonNode? input)
+        {
+            executions.Add(cellId);
+            return cellId switch
+            {
+                "cell:left" => new PatternOutcome(JsonValue.Create(1), "SUCCESS"),
+                "cell:right" => new PatternOutcome(JsonValue.Create(2), "SUCCESS"),
+                "cell:merge" => new PatternOutcome(
+                    new JsonObject { ["merged"] = input?.DeepClone() },
+                    "FAILURE",
+                    "failed",
+                    ["route:merge-failed"]),
+                _ => throw new InvalidOperationException($"UNEXPECTED_STEP: '{cellId}'.")
+            };
+        }
+
+        var broadcast = Pattern("broadcast", ["cell:left", "cell:right"]);
+        var broadcastContext = new ExecutionPatternContext(
+            (cellId, input, _) => ValueTask.FromResult(Step(cellId, input)),
+            null,
+            null);
+        var broadcastOutcome = await ExecutionPatternResolvers.ExecuteBroadcast(
+            broadcast,
+            JsonValue.Create("seed"),
+            broadcastContext);
+
+        Assert.Equal(new[] { "cell:left", "cell:right" }, executions);
+        Assert.Equal("[1,2]", broadcastOutcome.Value!.ToJsonString());
+
+        var join = Pattern(
+            "join",
+            ["cell:left", "cell:right"],
+            join: new ExecutionPatternJoin("all-required", ["left", "right"], "cell:merge"));
+        var buffered = new Queue<PatternOutcome>(broadcastOutcome.Value!.AsArray()
+            .Select(item => new PatternOutcome(item?.DeepClone())));
+        var joinContext = new ExecutionPatternContext(
+            (cellId, input, _) => string.Equals(cellId, "cell:merge", StringComparison.Ordinal)
+                ? ValueTask.FromResult(Step(cellId, input))
+                : ValueTask.FromResult(buffered.Dequeue()),
+            null,
+            null);
+        var joinOutcome = await ExecutionPatternResolvers.ExecuteJoin(
+            join,
+            JsonValue.Create("seed"),
+            joinContext);
+
+        Assert.Equal(new[] { "cell:left", "cell:right", "cell:merge" }, executions);
+        Assert.Equal("failed", joinOutcome.Disposition);
+        Assert.Equal("FAILURE", joinOutcome.Variant);
+        Assert.Equal("{\"merged\":{\"left\":1,\"right\":2}}", joinOutcome.Value!.ToJsonString());
+
+        var failure = Pattern("failure", ["cell:merge"]);
+        var resolved = new JsonObject
+        {
+            ["value"] = joinOutcome.Value?.DeepClone(),
+            ["variant"] = joinOutcome.Variant,
+            ["disposition"] = joinOutcome.Disposition,
+            ["routes"] = new JsonArray("route:merge-failed")
+        };
+        var failureOutcome = await ExecutionPatternResolvers.ExecuteFailure(
+            failure,
+            resolved,
+            new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>()).Context);
+
+        Assert.Equal("failed", failureOutcome.Disposition);
+        Assert.Equal("FAILURE", failureOutcome.Variant);
+        Assert.Equal(new[] { "route:merge-failed" }, failureOutcome.Routes);
+        Assert.Equal(1, failureOutcome.Value!["merged"]!["left"]!.GetValue<int>());
+    }
+
     private static ExecutionPattern Pattern(
         string patternType,
         string[] participants,

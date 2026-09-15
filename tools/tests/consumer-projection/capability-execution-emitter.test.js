@@ -522,7 +522,7 @@ async function csharpRepresentative() {
     interfaceAuthority: sources.interfaceAuthority,
     sourcePointers: ["consumer-workspace.authority.json"]
   });
-  cachedCsharp = { plan, files, registry };
+  cachedCsharp = { plan, files, registry, sources };
   return cachedCsharp;
 }
 
@@ -543,6 +543,8 @@ test("the csharp emitted body realizes every slot without a compatibility provid
     "csharp/ProjectedConsumerCli.generated.csproj",
     "csharp/ProjectedConsumerTest.generated.csproj",
     "csharp/capability-carrier.json",
+    "csharp/capability-contracts.json",
+    "csharp/capability-bindings.json",
     "csharp/execution-patterns.json",
     "csharp/execution-operations.json",
     "csharp/capability-fixtures.json"
@@ -559,10 +561,22 @@ test("the csharp emitted body realizes every slot without a compatibility provid
   assert.equal(body.includes("AdmittedConsumerPlatform"), false);
   assert.equal(body.includes("SemanticTransformationEngine("), false);
   assert.equal(body.includes("SemanticExecutionGraphScheduler"), false);
-  for (const referenced of ["capability-carrier.json", "execution-patterns.json", "execution-operations.json", "capability-fixtures.json"]) {
+  for (const referenced of [
+    "capability-carrier.json",
+    "capability-contracts.json",
+    "capability-bindings.json",
+    "execution-patterns.json",
+    "execution-operations.json",
+    "capability-fixtures.json"
+  ]) {
     assert.ok(body.includes(referenced), referenced);
   }
   assert.ok(body.includes("ExecutionPatternResolvers.Execute"));
+  assert.ok(body.includes("ExecutionPatternResolvers.ExecuteJoin("));
+  assert.ok(body.includes("ProjectedEdgeBindings.Project("));
+  assert.ok(body.includes("SemanticContractCatalogAdmission"));
+  assert.ok(body.includes("INPUT_REJECTED"));
+  assert.ok(body.includes("OUTCOME_REJECTED"));
   assert.ok(body.includes("CapabilityOperations.Invoke("));
   assert.ok(body.includes("GovernedEffectPorts.DispatchAsync("));
   const operations = files.find((file) => file.relativePath === "csharp/CapabilityOperations.generated.cs").content;
@@ -571,6 +585,11 @@ test("the csharp emitted body realizes every slot without a compatibility provid
   const carrier = JSON.parse(files.find((file) => file.relativePath === "csharp/capability-carrier.json").content);
   assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
   assert.equal(carrier.capabilityId, "representative-capability");
+  const contracts = JSON.parse(files.find((file) => file.relativePath === "csharp/capability-contracts.json").content);
+  assert.equal(contracts.authorityType, "consumer-contract-authorities.v1");
+  assert.ok(contracts.contracts["intent.v1"] && contracts.contracts["resolved.v1"]);
+  const bindings = JSON.parse(files.find((file) => file.relativePath === "csharp/capability-bindings.json").content);
+  assert.deepEqual(bindings, []);
   const patternDocument = JSON.parse(files.find((file) => file.relativePath === "csharp/execution-patterns.json").content);
   assert.equal(patternDocument.catalogType, "execution-pattern-catalog.v1");
   assert.ok(patternDocument.resolvers.some((resolver) => resolver.patternType === "selection" && resolver.mode === "execute"));
@@ -580,6 +599,8 @@ test("the csharp emitted body realizes every slot without a compatibility provid
   assert.ok(operationDocument.operations.length > 0);
   assert.ok(operationDocument.operations.some((operation) => typeof operation.expression === "object" && operation.expression !== null));
   assert.ok(operationDocument.operations.some((operation) => operation.configuration !== null && operation.expression === null));
+  assert.ok(operationDocument.operations.some((operation) => operation.inputContractId === "intent.v1"));
+  assert.ok(operationDocument.operations.some((operation) => operation.outcomeContractId === "resolved.v1"));
 });
 
 test("the csharp registry refuses unresolved mechanics", async () => {
@@ -624,6 +645,438 @@ test("the csharp emitted body runs the representative fixtures offline", async (
   assert.equal(graphOutcome.result.disposition, "terminated");
   assert.equal(graphOutcome.result.outcomeVariant, "EQUITY_RESOLVED");
   assert.equal(graphOutcome.result.outcome.evidence, "graph-outcome");
+});
+
+const TOPOLOGY_DIGEST = `sha256:${"a".repeat(64)}`;
+
+function topologyFixtures() {
+  const input = { symbol: "QQQ", amounts: [21, 4], tags: [] };
+  return {
+    fixtureType: "consumer-capability-fixtures.v1",
+    portOutcomes: {},
+    fixtures: [
+      {
+        fixtureId: "topology-broadcast-join",
+        input,
+        expected: { disposition: "terminated", outcomeVariant: "TERMINAL" }
+      },
+      {
+        fixtureId: "topology-failure-route",
+        input,
+        graphOutcomes: {
+          "cell:mechanic:after": { disposition: "failed", outcomeVariant: "FAILURE", outcomeValue: { code: "AFTER_FAILED" } }
+        },
+        expected: { disposition: "terminated", outcomeVariant: "TERMINAL" }
+      },
+      {
+        fixtureId: "topology-cancellation-route",
+        input,
+        graphOutcomes: {
+          "cell:mechanic:after": { disposition: "cancelled", outcomeVariant: "CANCELLED", outcomeValue: { code: "CANCELLED" } }
+        },
+        expected: { disposition: "terminated", outcomeVariant: "TERMINAL" }
+      },
+      {
+        fixtureId: "topology-input-rejected",
+        input: {},
+        expected: { disposition: "terminated", outcomeVariant: "INPUT_REJECTED" }
+      },
+      {
+        fixtureId: "topology-outcome-rejected",
+        input,
+        graphOutcomes: {
+          "cell:mechanic:audit": { outcomeVariant: "SUCCESS", outcomeValue: { nope: true } }
+        },
+        expected: { disposition: "terminated", outcomeVariant: "OUTCOME_REJECTED" }
+      }
+    ]
+  };
+}
+
+function topologyCell(scenarioCell, cellId, configuration, options = {}) {
+  return {
+    cellId,
+    semanticAddress: `representative-capability/scenario/resolve/operation/${cellId}`,
+    altitude: "mechanic",
+    parentCellId: scenarioCell.cellId,
+    input: { portId: `${cellId}:input`, contractId: options.inputContract ?? "semantic-value.v1" },
+    execution: {
+      kind: "mechanic",
+      authorityId: "mechanic:literal.v1",
+      authorityDigest: TOPOLOGY_DIGEST,
+      protocolRef: "cell-execution-protocol.v1",
+      providerSlotId: `slot:${cellId}`,
+      configuration
+    },
+    outcome: {
+      portId: `${cellId}:outcome`,
+      contractId: options.outcomeContract ?? "semantic-value.v1",
+      variants: options.variants ?? ["SUCCESS"]
+    },
+    sourcePointers: [`topology.authority.json#/${cellId}`],
+    sourceAuthorityDigests: [TOPOLOGY_DIGEST]
+  };
+}
+
+function topologyEdge(edgeId, kind, from, to, options = {}) {
+  return {
+    edgeId,
+    kind,
+    from: { cellId: from.cellId, portId: from.outcome.portId },
+    to: { cellId: to.cellId, portId: to.input.portId },
+    edgeContractId: to.input.contractId,
+    authorityDigest: TOPOLOGY_DIGEST,
+    sourcePointers: [`topology.authority.json#/edges/${edgeId}`],
+    ...options
+  };
+}
+
+function topologyGraph(scenarioCell) {
+  const fanout = topologyCell(scenarioCell, "cell:mechanic:fanout", { op: "literal", value: { broadcast: true } }, { inputContract: "intent.v1" });
+  const left = topologyCell(scenarioCell, "cell:mechanic:fan.a", { op: "literal", value: 1 });
+  const right = topologyCell(scenarioCell, "cell:mechanic:fan.b", { op: "literal", value: 2 });
+  const merge = topologyCell(scenarioCell, "cell:mechanic:merge", {
+    op: "object",
+    fields: { joinedA: { op: "path", from: "input", path: "a" }, joinedB: { op: "path", from: "input", path: "b" } }
+  });
+  const after = topologyCell(scenarioCell, "cell:mechanic:after", {
+    op: "object",
+    fields: {
+      joinedA: { op: "path", from: "input", path: "joinedA" },
+      joinedB: { op: "path", from: "input", path: "joinedB" }
+    }
+  });
+  const recovered = topologyCell(scenarioCell, "cell:mechanic:recovered", {
+    op: "object",
+    fields: { recovered: { op: "literal", value: true }, projected: { op: "path", from: "input", path: "projected" } }
+  });
+  const cancelled = topologyCell(scenarioCell, "cell:mechanic:cancelled", {
+    op: "object",
+    fields: { cancelled: { op: "literal", value: true }, detail: { op: "path", from: "input", path: "code" } }
+  });
+  const audit = topologyCell(scenarioCell, "cell:mechanic:audit", {
+    op: "object",
+    fields: {
+      symbol: { op: "path", from: "root", path: "symbol" },
+      amounts: { op: "path", from: "root", path: "amounts" },
+      joinedA: { op: "path", from: "input", path: "joinedA" },
+      joinedB: { op: "path", from: "input", path: "joinedB" }
+    }
+  }, { outcomeContract: "intent.v1" });
+  const cells = [fanout, left, right, merge, after, recovered, cancelled, audit];
+  const broadcastA = topologyEdge("edge:broadcast:a", "broadcast", fanout, left, { groupId: "group:fan" });
+  const broadcastB = topologyEdge("edge:broadcast:b", "broadcast", fanout, right, { groupId: "group:fan" });
+  const joinA = topologyEdge("edge:join:a", "join", left, merge, { groupId: "group:merge", joinSlotId: "a" });
+  const joinB = topologyEdge("edge:join:b", "join", right, merge, { groupId: "group:merge", joinSlotId: "b" });
+  const mergeToAfter = topologyEdge("edge:sequence:merge-after", "sequence", merge, after);
+  const afterToRecovered = topologyEdge("edge:failure:after", "failure", after, recovered, { bindingAuthorityId: "binding:recovery" });
+  const afterToCancelled = topologyEdge("edge:cancellation:after", "cancellation", after, cancelled);
+  const afterToAudit = topologyEdge("edge:sequence:after-audit", "sequence", after, audit);
+  return {
+    cells,
+    edges: [broadcastA, broadcastB, joinA, joinB, mergeToAfter, afterToRecovered, afterToCancelled, afterToAudit],
+    decompositions: [{
+      parentCellId: scenarioCell.cellId,
+      entryCellIds: [fanout.cellId],
+      exitCellIds: [audit.cellId],
+      returnBindingAuthorityId: "binding:return:resolve"
+    }],
+    edgeGroups: [
+      { groupId: "group:fan", kind: "broadcast", edgeIds: [broadcastA.edgeId, broadcastB.edgeId], policy: "all" },
+      {
+        groupId: "group:merge",
+        kind: "join",
+        edgeIds: [joinA.edgeId, joinB.edgeId],
+        policy: "all-required",
+        joinCellId: merge.cellId,
+        requiredSlotIds: ["a", "b"]
+      }
+    ]
+  };
+}
+
+let cachedCsharpTopology;
+
+async function csharpTopologyRepresentative() {
+  if (cachedCsharpTopology) return cachedCsharpTopology;
+  const { plan, registry, sources } = await csharpRepresentative();
+  const { CsharpCapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/csharp/capability-execution-emitter.js");
+  const graph = structuredClone(plan.canonicalGraph);
+  const scenarioCell = graph.cells.find((cell) => cell.altitude === "scenario");
+  const topology = topologyGraph(scenarioCell);
+  graph.cells = [scenarioCell, ...topology.cells];
+  graph.edges = topology.edges;
+  graph.decompositions = topology.decompositions;
+  graph.edgeGroups = topology.edgeGroups;
+  graph.recurrenceAuthorities = [];
+  graph.requiredProviderSlots = topology.cells.map((cell) => ({
+    slotId: cell.execution.providerSlotId,
+    cellId: cell.cellId,
+    mechanicId: "literal",
+    profileConstraints: ["deterministic"]
+  }));
+  const craftedPlan = {
+    ...plan,
+    canonicalGraph: graph,
+    bindingAuthorities: [{
+      id: "binding:recovery",
+      inputContract: { contractId: "semantic-value.v1" },
+      outputContract: { contractId: "semantic-value.v1" },
+      binding: {
+        projectionId: "binding:recovery",
+        platformCapabilityId: "sda-declarative-state-projection.v1",
+        configuration: { output: { recovered: true, projected: true } }
+      }
+    }]
+  };
+  const files = new CsharpCapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan: craftedPlan,
+    registry,
+    fixtures: topologyFixtures(),
+    interfaceAuthority: sources.interfaceAuthority,
+    sourcePointers: ["consumer-workspace.authority.json"]
+  });
+  cachedCsharpTopology = { plan: craftedPlan, files };
+  return cachedCsharpTopology;
+}
+
+test("the csharp carrier walker resolves broadcast, join and disposition topology", async () => {
+  const { plan, files } = await csharpTopologyRepresentative();
+  const bindings = JSON.parse(fileContent(files, "csharp/capability-bindings.json"));
+  assert.equal(bindings.length, 1);
+  assert.equal(bindings[0].id, "binding:recovery");
+  const carrier = JSON.parse(fileContent(files, "csharp/capability-carrier.json"));
+  const projection = carrier.eventExecutionProjections[0];
+  const route = (fromCellId, toCellId) => {
+    const found = projection.routes.find((item) => item.fromCellId === fromCellId && item.toCellId === toCellId);
+    assert.ok(found, `${fromCellId} -> ${toCellId}`);
+    return found;
+  };
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:fan.a").groupId, "group:fan");
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:fan.a").edgeKind, "broadcast");
+  assert.equal(route("cell:mechanic:fan.a", "cell:mechanic:merge").joinSlotId, "a");
+  assert.equal(route("cell:mechanic:after", "cell:mechanic:recovered").bindingAuthorityId, "binding:recovery");
+  assert.equal(route("cell:mechanic:after", "cell:mechanic:recovered").edgeKind, "failure");
+  const patterns = JSON.parse(fileContent(files, "csharp/execution-patterns.json"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "broadcast"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "join" && pattern.join.joinCellId === "cell:mechanic:merge"));
+  const csproj = fileContent(files, "csharp/ProjectedConsumerTest.generated.csproj");
+  assert.ok(csproj.includes("capability-contracts.json"));
+  assert.ok(csproj.includes("capability-bindings.json"));
+
+  const projected = path.join(TEST_WORKSPACE, "topology-projected");
+  for (const file of files) {
+    const destination = path.join(projected, ...file.relativePath.split("/"));
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, file.content, "utf8");
+  }
+  const run = spawnSync("dotnet", [
+    "run", "--project", path.join(projected, "csharp", "ProjectedConsumerTest.generated.csproj")
+  ], { cwd: REPO_ROOT, encoding: "utf8", timeout: 600_000 });
+  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+  const results = run.stdout.split(/\r?\n/)
+    .filter((line) => line.trim().length > 0)
+    .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+    .filter((value) => value && value.fixtureId);
+  assert.equal(results.length, 5);
+  const byFixture = Object.fromEntries(results.map((entry) => [entry.fixtureId, entry.result]));
+
+  const happy = byFixture["topology-broadcast-join"];
+  assert.equal(happy.disposition, "terminated");
+  assert.equal(happy.outcomeVariant, "TERMINAL");
+  assert.equal(happy.outcome.symbol, "QQQ");
+  assert.deepEqual(happy.outcome.amounts, [21, 4]);
+  assert.equal(happy.outcome.joinedA, 1);
+  assert.equal(happy.outcome.joinedB, 2);
+  assert.deepEqual(
+    happy.graphExecution.cellTestimony.map((cell) => cell.cellId),
+    ["cell:mechanic:fanout", "cell:mechanic:fan.a", "cell:mechanic:fan.b", "cell:mechanic:merge", "cell:mechanic:after", "cell:mechanic:audit"]
+  );
+  assert.equal(happy.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:merge").disposition, "completed");
+  assert.deepEqual(
+    happy.graphExecution.edgeTestimony.map((edge) => edge.edgeId),
+    [
+      "route:cell:mechanic:fanout->cell:mechanic:fan.a",
+      "route:cell:mechanic:fan.a->cell:mechanic:merge",
+      "route:cell:mechanic:fanout->cell:mechanic:fan.b",
+      "route:cell:mechanic:fan.b->cell:mechanic:merge",
+      "route:cell:mechanic:merge->cell:mechanic:after"
+    ]
+  );
+
+  const failure = byFixture["topology-failure-route"];
+  assert.equal(failure.disposition, "terminated");
+  assert.deepEqual(failure.outcome, { recovered: true, projected: true });
+  assert.ok(failure.graphExecution.cellTestimony.some((cell) => cell.cellId === "cell:mechanic:recovered"));
+  assert.ok(!failure.graphExecution.cellTestimony.some((cell) => cell.cellId === "cell:mechanic:audit"));
+  assert.ok(failure.graphExecution.edgeTestimony.some((edge) =>
+    edge.edgeId === "route:cell:mechanic:after->cell:mechanic:recovered" && edge.admissionDisposition === "admitted"));
+
+  const cancelled = byFixture["topology-cancellation-route"];
+  assert.equal(cancelled.disposition, "terminated");
+  assert.deepEqual(cancelled.outcome, { cancelled: true, detail: "CANCELLED" });
+  assert.ok(cancelled.graphExecution.edgeTestimony.some((edge) =>
+    edge.edgeId === "route:cell:mechanic:after->cell:mechanic:cancelled" && edge.admissionDisposition === "admitted"));
+
+  const inputRejected = byFixture["topology-input-rejected"];
+  assert.equal(inputRejected.outcomeVariant, "INPUT_REJECTED");
+  const rejectedInput = inputRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:fanout");
+  assert.equal(rejectedInput.disposition, "rejected");
+  assert.equal(rejectedInput.outcomeVariant, "INPUT_REJECTED");
+
+  const outcomeRejected = byFixture["topology-outcome-rejected"];
+  assert.equal(outcomeRejected.outcomeVariant, "OUTCOME_REJECTED");
+  const rejectedOutcome = outcomeRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:audit");
+  assert.equal(rejectedOutcome.disposition, "rejected");
+  assert.equal(rejectedOutcome.outcomeVariant, "OUTCOME_REJECTED");
+});
+
+let cachedNodeTopology;
+
+async function nodeTopologyRepresentative() {
+  if (cachedNodeTopology) return cachedNodeTopology;
+  const { plan, registry } = await representative();
+  const { CapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/node/capability-execution-emitter.js");
+  const graph = structuredClone(plan.canonicalGraph);
+  const scenarioCell = graph.cells.find((cell) => cell.altitude === "scenario");
+  const topology = topologyGraph(scenarioCell);
+  graph.cells = [scenarioCell, ...topology.cells];
+  graph.edges = topology.edges;
+  graph.decompositions = topology.decompositions;
+  graph.edgeGroups = topology.edgeGroups;
+  graph.recurrenceAuthorities = [];
+  graph.requiredProviderSlots = topology.cells.map((cell) => ({
+    slotId: cell.execution.providerSlotId,
+    cellId: cell.cellId,
+    mechanicId: "literal",
+    profileConstraints: ["deterministic"]
+  }));
+  const craftedPlan = {
+    ...plan,
+    canonicalGraph: graph,
+    bindingAuthorities: [{
+      id: "binding:recovery",
+      inputContract: { contractId: "semantic-value.v1" },
+      outputContract: { contractId: "semantic-value.v1" },
+      binding: {
+        projectionId: "binding:recovery",
+        platformCapabilityId: "sda-declarative-state-projection.v1",
+        configuration: { output: { recovered: true, projected: true } }
+      }
+    }]
+  };
+  const files = new CapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan: craftedPlan,
+    registry,
+    fixtures: topologyFixtures(),
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      contractValidatorCapabilityId: "sda-schema-contract-admission.v1",
+      interfaces: [],
+      portBindings: [],
+      projectionBindings: []
+    },
+    sourcePointers: ["consumer-workspace.authority.json"]
+  });
+  cachedNodeTopology = { plan: craftedPlan, files };
+  return cachedNodeTopology;
+}
+
+test("the node carrier walker resolves broadcast, join and disposition topology", async () => {
+  const { files } = await nodeTopologyRepresentative();
+  const carrier = JSON.parse(fileContent(files, "node/capability-carrier.json"));
+  const projection = carrier.eventExecutionProjections[0];
+  const route = (fromCellId, toCellId) => {
+    const found = projection.routes.find((item) => item.fromCellId === fromCellId && item.toCellId === toCellId);
+    assert.ok(found, `${fromCellId} -> ${toCellId}`);
+    return found;
+  };
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:fan.a").edgeKind, "broadcast");
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:fan.a").groupId, "group:fan");
+  assert.equal(route("cell:mechanic:fan.a", "cell:mechanic:merge").edgeKind, "join");
+  assert.equal(route("cell:mechanic:fan.a", "cell:mechanic:merge").groupId, "group:merge");
+  assert.equal(route("cell:mechanic:fan.a", "cell:mechanic:merge").joinSlotId, "a");
+  assert.equal(route("cell:mechanic:after", "cell:mechanic:recovered").edgeKind, "failure");
+  assert.equal(route("cell:mechanic:after", "cell:mechanic:recovered").bindingAuthorityId, "binding:recovery");
+  const contracts = JSON.parse(fileContent(files, "node/capability-contracts.json"));
+  assert.equal(contracts.authorityType, "consumer-contract-authorities.v1");
+  assert.ok(contracts.contracts["intent.v1"] && contracts.contracts["resolved.v1"]);
+  const bindings = JSON.parse(fileContent(files, "node/capability-bindings.json"));
+  assert.equal(bindings.length, 1);
+  assert.equal(bindings[0].id, "binding:recovery");
+  const body = fileContent(files, "node/capability-execution.generated.mjs");
+  assert.ok(body.includes("capability-contracts.json"));
+  assert.ok(body.includes("capability-bindings.json"));
+  assert.ok(body.includes("INPUT_REJECTED"));
+  assert.ok(body.includes("OUTCOME_REJECTED"));
+
+  const projected = path.join(TEST_WORKSPACE, "node-topology-projected");
+  for (const file of files) {
+    const destination = path.join(projected, ...file.relativePath.split("/"));
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, file.content, "utf8");
+  }
+  fs.mkdirSync(path.join(projected, "fixtures"), { recursive: true });
+  fs.writeFileSync(path.join(projected, "fixtures", "fixtures.json"), JSON.stringify(topologyFixtures(), null, 2), "utf8");
+  const runtime = await import(pathToFileURL(path.join(projected, "node", "capability-runtime.generated.mjs")).href);
+
+  const happy = await runtime.runFixture("topology-broadcast-join");
+  assert.equal(happy.disposition, "terminated", JSON.stringify(happy.graphExecution && happy.graphExecution.outcome));
+  assert.equal(happy.graphExecution.outcomeVariant, "TERMINAL");
+  assert.equal(happy.outcome.symbol, "QQQ");
+  assert.deepEqual(happy.outcome.amounts, [21, 4]);
+  assert.equal(happy.outcome.joinedA, 1);
+  assert.equal(happy.outcome.joinedB, 2);
+  const happyResolvers = happy.graphExecution.resolverTestimony.map((item) => item.patternType);
+  assert.ok(happyResolvers.includes("broadcast"), JSON.stringify(happyResolvers));
+  assert.ok(happyResolvers.includes("join"), JSON.stringify(happyResolvers));
+  const happyCells = happy.graphExecution.cellTestimony.map((cell) => cell.cellId);
+  for (const expected of [
+    "cell:mechanic:fanout", "cell:mechanic:fan.a", "cell:mechanic:fan.b",
+    "cell:mechanic:merge", "cell:mechanic:after", "cell:mechanic:audit"
+  ]) assert.ok(happyCells.includes(expected), expected);
+  const happyEdges = happy.graphExecution.edgeTestimony.map((edge) => edge.edgeId);
+  for (const expected of [
+    "cell:mechanic:fanout->cell:mechanic:fan.a",
+    "cell:mechanic:fan.a->cell:mechanic:merge",
+    "cell:mechanic:fanout->cell:mechanic:fan.b",
+    "cell:mechanic:fan.b->cell:mechanic:merge",
+    "cell:mechanic:merge->cell:mechanic:after",
+    "cell:mechanic:after->cell:mechanic:audit"
+  ]) assert.ok(happyEdges.includes(expected), expected);
+  assert.equal(runtime.conformance(happy).admissionDisposition, "ADMITTED");
+
+  const failure = await runtime.runFixture("topology-failure-route");
+  assert.equal(failure.disposition, "terminated");
+  assert.deepEqual(failure.outcome, { recovered: true, projected: true });
+  assert.ok(failure.graphExecution.resolverTestimony.some((item) => item.patternType === "failure"));
+  assert.ok(failure.graphExecution.cellTestimony.some((cell) => cell.cellId === "cell:mechanic:recovered"));
+  assert.ok(!failure.graphExecution.cellTestimony.some((cell) => cell.cellId === "cell:mechanic:audit"));
+  const failureEdge = failure.graphExecution.edgeTestimony.find((edge) =>
+    edge.edgeId === "cell:mechanic:after->cell:mechanic:recovered");
+  assert.equal(failureEdge.bindingAuthorityId, "binding:recovery");
+  assert.equal(failureEdge.admissionDisposition, "admitted");
+
+  const cancelled = await runtime.runFixture("topology-cancellation-route");
+  assert.equal(cancelled.disposition, "terminated");
+  assert.deepEqual(cancelled.outcome, { cancelled: true, detail: "CANCELLED" });
+  assert.ok(cancelled.graphExecution.resolverTestimony.some((item) => item.patternType === "cancellation"));
+
+  const inputRejected = await runtime.runFixture("topology-input-rejected");
+  assert.equal(inputRejected.outcomeVariant, "INPUT_REJECTED");
+  const rejectedInput = inputRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:fanout");
+  assert.equal(rejectedInput.disposition, "rejected");
+  assert.equal(rejectedInput.outcomeVariant, "INPUT_REJECTED");
+
+  const outcomeRejected = await runtime.runFixture("topology-outcome-rejected");
+  assert.equal(outcomeRejected.outcomeVariant, "OUTCOME_REJECTED");
+  const rejectedOutcome = outcomeRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:audit");
+  assert.equal(rejectedOutcome.disposition, "rejected");
+  assert.equal(rejectedOutcome.outcomeVariant, "OUTCOME_REJECTED");
 });
 
 test("the csharp estate plan builds and executes the emitted body end-to-end", {
@@ -858,6 +1311,300 @@ test("the python emitted seam runs the representative fixtures offline", async (
   assert.equal(graphResult.disposition, "terminated");
   assert.equal(graphResult.graphExecution.outcomeVariant, "EQUITY_RESOLVED");
   assert.equal(graphResult.outcome.evidence, "graph-outcome");
+});
+
+function pythonRoutingCell(id, options = {}) {
+  const altitude = options.altitude ?? "mechanic";
+  return {
+    cellId: id,
+    semanticAddress: `fixture/${id}`,
+    altitude,
+    parentCellId: options.parentCellId ?? null,
+    input: { portId: `${id}:input`, contractId: options.inputContract ?? "semantic-value.v1" },
+    execution: {
+      kind: options.kind ?? (altitude === "scenario" ? "scenario" : "mechanic"),
+      authorityId: options.authorityId ?? `authority:${id}`,
+      authorityDigest: `sha256:${"c".repeat(64)}`,
+      protocolRef: "cell-execution-protocol.v1",
+      ...(options.slot === false ? {} : { providerSlotId: `slot:${id}` }),
+      ...(options.configuration ? { configuration: options.configuration } : {})
+    },
+    outcome: {
+      portId: `${id}:outcome`,
+      contractId: options.outcomeContract ?? "semantic-value.v1",
+      variants: options.variants ?? ["SUCCESS"]
+    },
+    sourcePointers: [`fixture.json#/${id}`],
+    sourceAuthorityDigests: [`sha256:${"c".repeat(64)}`]
+  };
+}
+
+function pythonRoutingEdge(edgeId, kind, from, to, options = {}) {
+  return {
+    edgeId,
+    kind,
+    from: { cellId: from.cellId, portId: `${from.cellId}:outcome` },
+    to: { cellId: to.cellId, portId: kind === "return" ? `${to.cellId}:outcome` : `${to.cellId}:input` },
+    edgeContractId: options.edgeContractId ?? to.input.contractId,
+    authorityDigest: `sha256:${"c".repeat(64)}`,
+    sourcePointers: [`fixture.json#/edges/${edgeId}`],
+    ...(options.groupId ? { groupId: options.groupId } : {}),
+    ...(options.joinSlotId ? { joinSlotId: options.joinSlotId } : {}),
+    ...(options.selectsVariant ? { selectsVariant: options.selectsVariant } : {}),
+    ...(options.bindingAuthorityId ? { bindingAuthorityId: options.bindingAuthorityId } : {})
+  };
+}
+
+function pythonRoutingFixtures() {
+  return {
+    fixtureType: "consumer-capability-fixtures.v1",
+    fixtures: [
+      {
+        fixtureId: "routing-broadcast-join",
+        input: { ticket: "T-1" },
+        expected: {
+          disposition: "terminated",
+          scenarioSequence: ["fanout"],
+          outcomeVariant: "TERMINAL",
+          outcomeAssertions: [
+            { path: "selected", operator: "equals", value: "accepted" },
+            { path: "carried.ok", operator: "equals", value: true },
+            { path: "carried.buffer.left.wrapped.leg", operator: "equals", value: "left" },
+            { path: "carried.buffer.right.leg", operator: "equals", value: "right" }
+          ]
+        }
+      },
+      {
+        fixtureId: "routing-failure",
+        input: { ticket: "T-2" },
+        portOutcomes: { "fault-port": { status: "FAILURE", error: { code: "ROUTED_FAULT" } } },
+        expected: {
+          disposition: "rejected",
+          scenarioSequence: ["fanout"],
+          outcomeVariant: "OUTCOME_REJECTED",
+          outcomeAssertions: [{ path: "handled", operator: "equals", value: true }]
+        }
+      },
+      {
+        fixtureId: "routing-input-rejected",
+        input: { other: true },
+        expected: { disposition: "rejected", scenarioSequence: ["fanout"], outcomeVariant: "INPUT_REJECTED" }
+      }
+    ]
+  };
+}
+
+function pythonRoutingPlan() {
+  const D = `sha256:${"c".repeat(64)}`;
+  const scenario = pythonRoutingCell("cell:scenario:fanout", {
+    altitude: "scenario", slot: false, inputContract: "request.v1", outcomeContract: "result.v1", variants: ["TERMINAL"]
+  });
+  const parent = scenario.cellId;
+  const fanout = pythonRoutingCell("cell:mechanic:fanout", { parentCellId: parent, configuration: { op: "path", from: "input", path: "" } });
+  const left = pythonRoutingCell("cell:mechanic:left", { parentCellId: parent, configuration: { op: "literal", value: { leg: "left" } } });
+  const right = pythonRoutingCell("cell:mechanic:right", { parentCellId: parent, configuration: { op: "literal", value: { leg: "right" } } });
+  const fault = pythonRoutingCell("cell:mechanic:fault", { parentCellId: parent, configuration: { op: "literal", value: { leg: "fault" }, portId: "fault-port" } });
+  const joined = pythonRoutingCell("cell:mechanic:joined", {
+    parentCellId: parent,
+    outcomeContract: "joined.v1",
+    configuration: {
+      op: "object",
+      fields: {
+        ok: { op: "literal", value: true },
+        outcomeVariant: { op: "literal", value: "accept" },
+        buffer: { op: "path", from: "input", path: "" }
+      }
+    }
+  });
+  const accepted = pythonRoutingCell("cell:mechanic:accepted", {
+    parentCellId: parent,
+    configuration: { op: "object", fields: { selected: { op: "literal", value: "accepted" }, carried: { op: "path", from: "input", path: "" } } }
+  });
+  const fallback = pythonRoutingCell("cell:mechanic:fallback", {
+    parentCellId: parent,
+    configuration: { op: "object", fields: { selected: { op: "literal", value: "fallback" }, carried: { op: "path", from: "input", path: "" } } }
+  });
+  const handled = pythonRoutingCell("cell:mechanic:handled", {
+    parentCellId: parent,
+    outcomeContract: "joined.v1",
+    configuration: { op: "literal", value: { handled: true } }
+  });
+  const broadcastEdges = [left, right, fault].map((target) =>
+    pythonRoutingEdge(`edge:broadcast:${target.cellId}`, "broadcast", fanout, target, { groupId: "group:fanout" }));
+  const joinLeft = pythonRoutingEdge("edge:join:left", "join", left, joined, { groupId: "group:join", joinSlotId: "left", bindingAuthorityId: "binding:left" });
+  const joinRight = pythonRoutingEdge("edge:join:right", "join", right, joined, { groupId: "group:join", joinSlotId: "right" });
+  const failureEdge = pythonRoutingEdge("edge:failure:fault", "failure", fault, handled, { groupId: "group:fault" });
+  const acceptEdge = pythonRoutingEdge("edge:selection:accept", "selection", joined, accepted, { groupId: "group:decide", selectsVariant: "ACCEPT" });
+  const declineEdge = pythonRoutingEdge("edge:selection:decline", "selection", joined, fallback, { groupId: "group:decide", selectsVariant: "DECLINE" });
+  const cells = [scenario, fanout, left, right, fault, joined, accepted, fallback, handled];
+  return {
+    executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v3",
+    target: "python",
+    capabilityId: "pattern-routing-capability",
+    canonicalGraph: {
+      graphType: "sda-semantic-execution-graph.v1",
+      graphId: "graph:pattern-routing",
+      graphVersion: "1.0.0",
+      rootCellId: scenario.cellId,
+      authority: { capabilityId: "pattern-routing-capability", authorityDigest: D, sourceRefs: ["fixture.json"] },
+      cells,
+      edges: [...broadcastEdges, joinLeft, joinRight, failureEdge, acceptEdge, declineEdge],
+      decompositions: [{
+        parentCellId: scenario.cellId,
+        entryCellIds: [fanout.cellId],
+        exitCellIds: [accepted.cellId],
+        returnBindingAuthorityId: "binding:return:fanout"
+      }],
+      edgeGroups: [
+        { groupId: "group:fanout", kind: "broadcast", edgeIds: broadcastEdges.map((item) => item.edgeId), policy: "all" },
+        {
+          groupId: "group:join", kind: "join", edgeIds: [joinLeft.edgeId, joinRight.edgeId],
+          policy: "all-required", joinCellId: joined.cellId, requiredSlotIds: ["left", "right"]
+        },
+        { groupId: "group:fault", kind: "failure", edgeIds: [failureEdge.edgeId] },
+        {
+          groupId: "group:decide", kind: "selection", edgeIds: [acceptEdge.edgeId, declineEdge.edgeId],
+          policy: "exactly-one", exhaustive: true, exclusive: true, defaultEdgeId: declineEdge.edgeId
+        }
+      ],
+      recurrenceAuthorities: [],
+      requiredProviderSlots: cells
+        .filter((item) => item.altitude !== "scenario")
+        .map((item) => ({ slotId: item.execution.providerSlotId, cellId: item.cellId, mechanicId: "literal", profileConstraints: ["deterministic"] }))
+    },
+    canonicalGraphDigest: D,
+    realizationOverlay: {
+      overlayType: "execution-graph-realization-overlay.v1",
+      overlayId: "overlay:pattern-routing",
+      graphId: "graph:pattern-routing",
+      canonicalGraphDigest: D,
+      targetId: "python",
+      providerBindings: [],
+      physicalCells: [],
+      physicalEdges: []
+    },
+    realizedGraphDigest: D,
+    sourceMap: Object.fromEntries(cells.map((item) => [item.cellId, ["fixture.json"]])),
+    contractCatalog: {
+      authorityType: "consumer-contract-authorities.v1",
+      contracts: {
+        "request.v1": {
+          schemaRef: "request.v1.schema.json",
+          schema: {
+            $id: "https://schemas.scenario-driven.dev/fixture/request.v1.schema.json",
+            type: "object", required: ["ticket"], properties: { ticket: { type: "string" } }
+          }
+        },
+        "result.v1": {
+          schemaRef: "result.v1.schema.json",
+          schema: { $id: "https://schemas.scenario-driven.dev/fixture/result.v1.schema.json", type: "object" }
+        },
+        "joined.v1": {
+          schemaRef: "joined.v1.schema.json",
+          schema: {
+            $id: "https://schemas.scenario-driven.dev/fixture/joined.v1.schema.json",
+            type: "object", required: ["ok"], properties: { ok: { type: "boolean" }, buffer: { type: "object" } }
+          }
+        }
+      }
+    },
+    bindingAuthorities: [{
+      id: "binding:left",
+      inputContract: { contractId: "semantic-value.v1" },
+      outputContract: { contractId: "semantic-value.v1" },
+      kind: "binding",
+      binding: {
+        projectionId: "binding:left",
+        platformCapabilityId: "sda-authority-state-projection.v1",
+        configuration: { expression: { op: "object", fields: { wrapped: { op: "path", from: "input", path: "" } } } }
+      }
+    }]
+  };
+}
+
+test("the python carrier walker resolves broadcast, join and disposition topology", async (t) => {
+  const executable = pythonExecutable();
+  if (!executable) return t.skip("required Python toolchain is not available");
+  const { PythonCapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/python/capability-execution-emitter.js");
+  const { MechanicRegistry } = await loadModule("consumer-projection/projection/mechanic-registry.js");
+  const registry = MechanicRegistry.load(REPO_ROOT, "python");
+  const plan = pythonRoutingPlan();
+  const fixtures = pythonRoutingFixtures();
+  const files = new PythonCapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan,
+    registry,
+    fixtures,
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      interfaces: [],
+      portBindings: [],
+      projectionBindings: []
+    },
+    sourcePointers: ["consumer-workspace.authority.json"]
+  });
+
+  const contracts = JSON.parse(fileContent(files, "python/capability-contracts.json"));
+  assert.ok(contracts.contracts["request.v1"] && contracts.contracts["joined.v1"]);
+  const bindings = JSON.parse(fileContent(files, "python/capability-bindings.json"));
+  assert.equal(bindings.length, 1);
+  assert.equal(bindings[0].id, "binding:left");
+
+  const carrier = JSON.parse(fileContent(files, "python/capability-carrier.json"));
+  const projection = carrier.eventExecutionProjections[0];
+  const route = (fromCellId, toCellId) => {
+    const found = projection.routes.find((item) => item.fromCellId === fromCellId && item.toCellId === toCellId);
+    assert.ok(found, `${fromCellId} -> ${toCellId}`);
+    return found;
+  };
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:left").edgeKind, "broadcast");
+  assert.equal(route("cell:mechanic:fanout", "cell:mechanic:left").groupId, "group:fanout");
+  assert.equal(route("cell:mechanic:left", "cell:mechanic:joined").edgeKind, "join");
+  assert.equal(route("cell:mechanic:left", "cell:mechanic:joined").joinSlotId, "left");
+  assert.equal(route("cell:mechanic:left", "cell:mechanic:joined").bindingAuthorityId, "binding:left");
+  assert.equal(route("cell:mechanic:fault", "cell:mechanic:handled").edgeKind, "failure");
+  assert.equal(route("cell:mechanic:joined", "cell:mechanic:accepted").edgeKind, "selection");
+  assert.equal(route("cell:mechanic:joined", "cell:mechanic:accepted").selectsVariant, "accept");
+  const patterns = JSON.parse(fileContent(files, "python/execution-patterns.json"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "broadcast"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "join" && pattern.join.joinCellId === "cell:mechanic:joined"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "failure"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "selection"));
+
+  const body = fileContent(files, "python/consumer-execution.generated.py");
+  assert.ok(body.includes("_plan_contract_admission"));
+  assert.ok(body.includes("PATTERN_RESOLVERS.get(\"join\")"));
+  assert.ok(body.includes("slotValues"));
+  assert.ok(body.includes("INPUT_REJECTED"));
+  assert.ok(body.includes("OUTCOME_REJECTED"));
+
+  const projected = path.join(TEST_WORKSPACE, "projected-routing");
+  writeProjection(projected, files, fixtures);
+  const seam = path.join(projected, "python", "consumer.generated.py");
+  const run = spawnSync(executable, [seam, "--test"], {
+    cwd: path.dirname(seam),
+    encoding: "utf8",
+    env: pythonEnvironment(),
+    timeout: 120000
+  });
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const proof = JSON.parse(run.stdout.trim().split(/\r?\n/).at(-1));
+  assert.equal(proof.disposition, "ADMITTED", JSON.stringify(proof.fixtures));
+  for (const fixture of proof.fixtures) {
+    assert.equal(fixture.disposition, "PASS", `${fixture.fixtureId}: ${JSON.stringify(fixture.findings)}`);
+  }
+  const broadcastJoin = proof.fixtures.find((fixture) => fixture.fixtureId === "routing-broadcast-join");
+  assert.deepEqual(broadcastJoin.actualOutcome.carried.buffer, {
+    left: { wrapped: { leg: "left" } },
+    right: { leg: "right" }
+  });
+  const failure = proof.fixtures.find((fixture) => fixture.fixtureId === "routing-failure");
+  assert.equal(failure.actualDisposition, "rejected");
+  assert.deepEqual(failure.actualOutcome, { handled: true });
+  const rejected = proof.fixtures.find((fixture) => fixture.fixtureId === "routing-input-rejected");
+  assert.equal(rejected.actualDisposition, "rejected");
+  assert.deepEqual(rejected.actualOutcome, { other: true });
 });
 
 test("the estate equity plan executes the python emitted body end-to-end", {

@@ -164,6 +164,22 @@ IN_MEMORY_VECTORS: list[dict[str, Any]] = [
         "expected": {"refused": "JOIN_INPUT_UNSATISFIED"},
     },
     {
+        "vectorId": "join-steps-the-join-cell-with-walker-buffered-slots",
+        "pattern": _pattern(
+            "join",
+            participantCellIds=[],
+            join={
+                "policy": "all-required",
+                "requiredSlotIds": ["a", "b"],
+                "joinCellId": "cell:join",
+                "slotValues": {"b": 2, "a": 1},
+            },
+        ),
+        "input": {"a": 1, "b": 2},
+        "stepsByCell": {"cell:join": [{"value": {"joined": True}}]},
+        "expected": {"value": {"joined": True}, "disposition": "completed", "routes": []},
+    },
+    {
         "vectorId": "recurrence-loops-until-the-stop-variant",
         "pattern": _pattern(
             "recurrence",

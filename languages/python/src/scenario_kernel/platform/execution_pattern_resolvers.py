@@ -9,7 +9,9 @@ the model declares: `selection.defaultDecisionId`, `join.policy`,
 `forEach.collectionValuePath`, `forEach.maximumIterations`,
 `forEach.bodyCellId`. Selection `decisions` pair a route `field` with the
 `values` that select it and an optional `default: true` route. The fold body is
-`forEach.bodyCellId`; a recurrence body is every participant in order.
+`forEach.bodyCellId`; a recurrence body is every participant in order. A join
+whose legs are buffered by the carrier walker supplies the admitted slot values
+as `join.slotValues`; the resolver then only steps the declared join cell.
 """
 
 from __future__ import annotations
@@ -169,6 +171,10 @@ def _execute_join(instance: Instance, input_value: Any, context: Context) -> Out
     join_cell_id = declared.get("joinCellId")
     if join_cell_id is None:
         raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
+    supplied = declared.get("slotValues")
+    if isinstance(supplied, Mapping):
+        buffered = {str(slot): value for slot, value in supplied.items()}
+        return _step(context, str(join_cell_id), dict(sorted(buffered.items())))
     participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
     legs = [cell_id for cell_id in participants if cell_id != str(join_cell_id)]
     required = declared.get("requiredSlotIds")

@@ -50,6 +50,8 @@ interface RuntimeOperation {
   readonly portId: string | null;
   readonly providerSlotId: string | null;
   readonly resultVariants: readonly string[];
+  readonly inputContractId: string | null;
+  readonly outcomeContractId: string | null;
   readonly expression: unknown;
   readonly configuration: unknown;
 }
@@ -138,6 +140,7 @@ export class CsharpCapabilityExecutionEmitter {
     }
 
     const compiled: { readonly index: number; readonly expression: string }[] = [];
+    const canonicalCellById = new Map(graph.cells.map((cell) => [cell.cellId, cell as unknown as JsonRecord] as const));
     const operations: RuntimeOperation[] = bound.operations.map((operation) => {
       const expression = expressionOf(operation);
       let operationIndex: number | null = null;
@@ -145,6 +148,11 @@ export class CsharpCapabilityExecutionEmitter {
         operationIndex = compiled.length;
         compiled.push({ index: operationIndex, expression: emitCsharpExpression(expression).expression });
       }
+      const cell = canonicalCellById.get(operation.cellId);
+      const cellInput = cell ? classify(cell.input) : null;
+      const cellOutcome = cell ? classify(cell.outcome) : null;
+      const inputContractId = cellInput && typeof cellInput.contractId === "string" ? cellInput.contractId : null;
+      const outcomeContractId = cellOutcome && typeof cellOutcome.contractId === "string" ? cellOutcome.contractId : null;
       return Object.freeze({
         operationIndex,
         operationId: operation.operationId,
@@ -162,6 +170,8 @@ export class CsharpCapabilityExecutionEmitter {
         portId: operation.portId ?? null,
         providerSlotId: operation.providerSlotId ?? null,
         resultVariants: operation.resultVariants ?? [],
+        inputContractId,
+        outcomeContractId,
         expression: expression ?? null,
         configuration: expression ? null : dispatchConfiguration(operation)
       });
@@ -195,6 +205,8 @@ export class CsharpCapabilityExecutionEmitter {
 
     return Object.freeze([
       entry("csharp/capability-carrier.json", json(bound.carrier), executionPointers),
+      entry("csharp/capability-contracts.json", json(plan.contractCatalog ?? {}), executionPointers),
+      entry("csharp/capability-bindings.json", json(plan.bindingAuthorities ?? []), executionPointers),
       entry("csharp/execution-patterns.json", json(patternDocument), executionPointers),
       entry("csharp/execution-operations.json", json(operationDocument), executionPointers),
       entry("csharp/capability-fixtures.json", json(input.fixtures), executionPointers),
@@ -262,10 +274,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
+using ScenarioKernel.Adapters.Schema;
 
 namespace Sda.ProjectedConsumer;
 
@@ -288,6 +303,8 @@ public static class ProjectedCapabilityExecution
     private static readonly JsonObject Carrier = LoadDocument("capability-carrier.json");
     private static readonly JsonObject PatternDocument = LoadDocument("execution-patterns.json");
     private static readonly JsonObject OperationDocument = LoadDocument("execution-operations.json");
+    private static readonly JsonObject ContractDocument = LoadDocument("capability-contracts.json");
+    private static readonly JsonArray BindingDocument = LoadArray("capability-bindings.json");
     public static readonly JsonObject Fixtures = LoadDocument("capability-fixtures.json");
     public static readonly string CapabilityId = OperationDocument["capabilityId"]!.GetValue<string>();
     public static readonly string CanonicalGraphDigest = OperationDocument["canonicalGraphDigest"]!.GetValue<string>();
@@ -296,14 +313,24 @@ public static class ProjectedCapabilityExecution
     private static readonly string ProjectionScenarioId = Projection["parentScenarioId"]!.GetValue<string>();
     private static readonly Dictionary<string, JsonObject> ProjectionCells = BuildProjectionCells();
     private static readonly Dictionary<string, JsonObject> OperationsByCell = BuildOperationsByCell();
+    private static readonly HashSet<string> GroupPatternTypes = new(StringComparer.Ordinal)
+    {
+        "selection", "broadcast", "join", "recurrence", "failure", "cancellation"
+    };
     private static readonly Dictionary<string, JsonObject> PatternsByEntry = BuildPatternsByEntry();
+    private static readonly Dictionary<string, JsonObject> PatternsByGroupId = BuildPatternsByGroupId();
+    private static readonly Dictionary<string, JsonObject> BindingsByAuthority = BuildBindingsByAuthority();
     private static readonly Dictionary<string, List<JsonObject>> RoutesByFrom = BuildRoutes();
+    private static readonly Dictionary<string, Dictionary<string, List<JsonObject>>> GroupsByFrom = BuildRouteGroups();
     private static readonly Dictionary<string, IReadOnlyList<string>> ScenarioVariants = BuildScenarioVariants();
     private static readonly JsonArray ConformanceClosures = OperationDocument["conformanceClosures"] as JsonArray ?? new JsonArray();
     private static readonly string? TerminalCellId = ComputeTerminalCellId();
 
     private static JsonObject LoadDocument(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)))!.AsObject();
+
+    private static JsonArray LoadArray(string name) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name))) as JsonArray ?? new JsonArray();
 
     private static JsonObject SelectProjection()
     {
@@ -349,10 +376,35 @@ public static class ProjectedCapabilityExecution
         foreach (var node in PatternDocument["patterns"]!.AsArray())
         {
             var pattern = node!.AsObject();
+            if (GroupPatternTypes.Contains(pattern["patternType"]?.GetValue<string>() ?? string.Empty)) continue;
             var participants = pattern["participantCellIds"]!.AsArray();
             if (participants.Count == 0) continue;
             var entry = participants[0]!.GetValue<string>();
             if (!map.ContainsKey(entry)) map[entry] = pattern;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, JsonObject> BuildPatternsByGroupId()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in PatternDocument["patterns"]!.AsArray())
+        {
+            var pattern = node!.AsObject();
+            var patternId = pattern["patternId"]?.GetValue<string>();
+            if (!string.IsNullOrEmpty(patternId)) map[patternId!] = pattern;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, JsonObject> BuildBindingsByAuthority()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in BindingDocument)
+        {
+            if (node is not JsonObject authority) continue;
+            var authorityId = authority["id"]?.GetValue<string>();
+            if (!string.IsNullOrEmpty(authorityId)) map[SemanticId(authorityId!)] = authority;
         }
         return map;
     }
@@ -367,7 +419,60 @@ public static class ProjectedCapabilityExecution
             if (!map.TryGetValue(from, out var routes)) map[from] = routes = [];
             routes.Add(route);
         }
+        foreach (var routes in map.Values)
+            routes.Sort((left, right) => string.CompareOrdinal(RouteSortKey(left), RouteSortKey(right)));
         return map;
+    }
+
+    private static Dictionary<string, Dictionary<string, List<JsonObject>>> BuildRouteGroups()
+    {
+        var map = new Dictionary<string, Dictionary<string, List<JsonObject>>>(StringComparer.Ordinal);
+        foreach (var entry in RoutesByFrom)
+        {
+            foreach (var route in entry.Value)
+            {
+                var groupId = RouteText(route, "groupId");
+                if (groupId is null) continue;
+                if (!map.TryGetValue(entry.Key, out var groups))
+                    map[entry.Key] = groups = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
+                if (!groups.TryGetValue(groupId, out var members)) groups[groupId] = members = [];
+                members.Add(route);
+            }
+        }
+        return map;
+    }
+
+    private static string RouteSortKey(JsonObject route) =>
+        (RouteText(route, "toCellId") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "edgeKind") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "joinSlotId") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "selectsVariant") ?? string.Empty);
+
+    private static string? RouteText(JsonObject route, string property) =>
+        route[property] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
+
+    private static string SemanticId(string value)
+    {
+        var builder = new StringBuilder();
+        var previousSeparator = false;
+        foreach (var character in value.ToLowerInvariant())
+        {
+            var accepted = character is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '_' or ':' or '-';
+            var symbol = accepted ? character : '.';
+            if (symbol == '.')
+            {
+                if (previousSeparator) continue;
+                previousSeparator = true;
+            }
+            else
+            {
+                previousSeparator = false;
+            }
+            builder.Append(symbol);
+        }
+        var normalized = builder.ToString().Trim('.', '_', ':', '-');
+        if (normalized.Length == 0) return "value";
+        return normalized.Length > 200 ? normalized[..200] : normalized;
     }
 
     private static Dictionary<string, IReadOnlyList<string>> BuildScenarioVariants()
@@ -400,7 +505,8 @@ public static class ProjectedCapabilityExecution
     public static async Task<JsonObject> ExecuteAsync(JsonNode? input, ExecuteOptions? options = null)
     {
         options ??= new ExecuteOptions();
-        return await new ExecutionEngine(options).RunAsync(input).ConfigureAwait(false);
+        using var engine = new ExecutionEngine(options);
+        return await engine.RunAsync(input).ConfigureAwait(false);
     }
 
     public static Task<JsonObject> RunFixtureAsync(string fixtureId, ExecuteOptions? options = null)
@@ -509,17 +615,23 @@ ${patternCases}
         };
     }
 
-    private sealed class ExecutionEngine
+    private sealed class ExecutionEngine : IDisposable
     {
         private readonly ExecuteOptions _options;
         private readonly GovernedEffectContext _effectContext;
+        private readonly SemanticContractCatalogAdmission? _admission;
         private readonly string _rootExecutionId;
         private readonly JsonArray _cellTestimony = new();
         private readonly JsonArray _edgeTestimony = new();
         private readonly Dictionary<string, int> _fixtureOccurrence = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _occurrenceByCell = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, JsonObject> _joinBuffers = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Dictionary<string, string>> _joinSlotByLeg = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HashSet<string>> _completedJoins = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _recurrenceCounts = new(StringComparer.Ordinal);
         private JsonNode? _rootInput;
         private int _logicalOrder;
+        private int _cellSteps;
 
         public ExecutionEngine(ExecuteOptions options)
         {
@@ -527,7 +639,12 @@ ${patternCases}
             _effectContext = options.EffectContext ?? new GovernedEffectContext();
             _rootExecutionId = string.IsNullOrWhiteSpace(options.RootExecutionId)
                 ? "execution:" + CapabilityId : options.RootExecutionId!;
+            _admission = ContractDocument["contracts"] is JsonObject contracts && contracts.Count > 0
+                ? new SemanticContractCatalogAdmission(ContractDocument)
+                : null;
         }
+
+        public void Dispose() => _admission?.Dispose();
 
         public async Task<JsonObject> RunAsync(JsonNode? input)
         {
@@ -540,6 +657,7 @@ ${patternCases}
             {
                 if (++guard > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
                 var pattern = PatternsByEntry.TryGetValue(cursor, out var foundPattern) ? foundPattern : null;
+                RoutedOutcome routed;
                 if (pattern is not null && !HasDeclaredFixtureOutcome(cursor, value))
                 {
                     var outcome = await ResolvePatternAsync(
@@ -549,26 +667,286 @@ ${patternCases}
                             (cellId, stepInput, iterationId) => StepCellAsync(cellId, stepInput, iterationId),
                             null,
                             () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
-                    value = outcome.Value;
                     if (outcome.Variant is not null) declaredVariant = outcome.Variant;
-                    cursor = Advance(ContinuationCell(pattern, outcome));
+                    routed = await RouteAsync(ContinuationCell(pattern, outcome), outcome, declaredVariant).ConfigureAwait(false);
                 }
                 else
                 {
                     var outcome = await StepCellAsync(cursor, value, null).ConfigureAwait(false);
-                    value = outcome.Value;
                     if (outcome.Variant is not null) declaredVariant = outcome.Variant;
-                    cursor = Advance(cursor);
+                    routed = await RouteAsync(cursor, outcome, declaredVariant).ConfigureAwait(false);
                 }
+                value = routed.Value;
+                cursor = routed.Cursor;
+                declaredVariant = routed.Variant;
             }
             var variant = declaredVariant ?? ResolveVariant(value, ScenarioVariantsFor(ProjectionScenarioId));
             return Compose(value, variant);
         }
 
+        private sealed record RoutedOutcome(JsonNode? Value, string? Cursor, string? Variant);
+
+        private async Task<RoutedOutcome> RouteAsync(string? fromCellId, PatternOutcome outcome, string? declaredVariant)
+        {
+            if (fromCellId is null || !ProjectionCells.ContainsKey(fromCellId))
+                return new RoutedOutcome(outcome.Value, null, declaredVariant);
+            var routes = SelectRoutes(fromCellId, outcome);
+            if (routes.Count == 0)
+                return new RoutedOutcome(outcome.Value, null, declaredVariant);
+            var grouped = routes.Where(route => RouteText(route, "groupId") is not null).ToList();
+            if (grouped.Count == 0)
+                return await TraverseRouteAsync(routes[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false);
+            var groupId = RouteText(grouped[0], "groupId")!;
+            var edgeKind = RouteText(grouped[0], "edgeKind") ?? "sequence";
+            return edgeKind switch
+            {
+                "selection" => await TraverseRouteAsync(
+                    SelectBranch(groupId, grouped, outcome.Variant), fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
+                "recurrence" => await TraverseRouteAsync(
+                    SelectRecurrence(groupId, grouped, outcome.Variant), fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
+                "broadcast" => await BroadcastAsync(fromCellId, grouped, outcome.Value, declaredVariant).ConfigureAwait(false),
+                "join" => await JoinAsync(fromCellId, grouped, outcome, declaredVariant).ConfigureAwait(false),
+                "failure" or "cancellation" => await TraverseRouteAsync(
+                    grouped[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
+                _ => await TraverseRouteAsync(grouped[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false)
+            };
+        }
+
+        private async Task<RoutedOutcome> TraverseRouteAsync(JsonObject route, string fromCellId, JsonNode? value, string? declaredVariant)
+        {
+            var toCellId = RouteText(route, "toCellId")!;
+            var bound = ProjectRoute(route, value);
+            var edgeKind = RouteText(route, "edgeKind");
+            var handoff = string.Equals(edgeKind, "failure", StringComparison.Ordinal)
+                || string.Equals(edgeKind, "cancellation", StringComparison.Ordinal);
+            if (!ProjectionCells.ContainsKey(toCellId))
+                return new RoutedOutcome(bound, null, handoff ? null : declaredVariant);
+            RecordEdge(fromCellId, toCellId, "admitted");
+            return new RoutedOutcome(bound, toCellId, handoff ? null : declaredVariant);
+        }
+
+        private List<JsonObject> SelectRoutes(string cellId, PatternOutcome outcome)
+        {
+            var selected = new List<JsonObject>();
+            if (!RoutesByFrom.TryGetValue(cellId, out var routes)) return selected;
+            var failed = string.Equals(outcome.Disposition, "failed", StringComparison.Ordinal)
+                || string.Equals(outcome.Disposition, "rejected", StringComparison.Ordinal);
+            var cancelled = string.Equals(outcome.Disposition, "cancelled", StringComparison.Ordinal);
+            foreach (var route in routes)
+            {
+                var kind = RouteText(route, "edgeKind") ?? "sequence";
+                if (failed)
+                {
+                    if (string.Equals(kind, "failure", StringComparison.Ordinal)
+                        || (string.Equals(kind, "selection", StringComparison.Ordinal)
+                            && string.Equals(RouteText(route, "selectsVariant"), outcome.Variant, StringComparison.OrdinalIgnoreCase)))
+                        selected.Add(route);
+                }
+                else if (cancelled)
+                {
+                    if (string.Equals(kind, "cancellation", StringComparison.Ordinal)) selected.Add(route);
+                }
+                else if (!string.Equals(kind, "failure", StringComparison.Ordinal)
+                    && !string.Equals(kind, "cancellation", StringComparison.Ordinal))
+                {
+                    selected.Add(route);
+                }
+            }
+            return selected;
+        }
+
+        private static JsonObject SelectBranch(string groupId, List<JsonObject> routes, string? variant)
+        {
+            if (!string.IsNullOrEmpty(variant))
+                foreach (var route in routes)
+                    if (string.Equals(RouteText(route, "selectsVariant"), variant, StringComparison.OrdinalIgnoreCase))
+                        return route;
+            if (PatternsByGroupId.TryGetValue(groupId, out var pattern))
+            {
+                var defaultCellId = pattern["selection"]?["defaultDecisionId"]?.GetValue<string>();
+                if (string.IsNullOrEmpty(defaultCellId))
+                {
+                    var defaultDecision = (pattern["decisions"] as JsonArray)?
+                        .Select(item => item as JsonObject)
+                        .FirstOrDefault(item => item?["default"] is JsonValue flag
+                            && flag.TryGetValue<bool>(out var declared) && declared);
+                    defaultCellId = defaultDecision?["field"]?.GetValue<string>();
+                }
+                if (!string.IsNullOrEmpty(defaultCellId))
+                {
+                    var declaredDefault = routes.FirstOrDefault(route =>
+                        string.Equals(RouteText(route, "toCellId"), defaultCellId, StringComparison.Ordinal));
+                    if (declaredDefault is not null) return declaredDefault;
+                }
+            }
+            var wildcard = routes.FirstOrDefault(route => RouteText(route, "selectsVariant") is null);
+            return wildcard ?? routes[0];
+        }
+
+        private JsonObject SelectRecurrence(string groupId, List<JsonObject> routes, string? variant)
+        {
+            var bound = PatternsByGroupId.TryGetValue(groupId, out var pattern)
+                ? pattern["recurrence"]?["maximumIterations"]?.GetValue<int>() ?? 100000
+                : 100000;
+            var count = _recurrenceCounts.TryGetValue(groupId, out var current) ? current + 1 : 1;
+            if (count > bound) throw new InvalidOperationException("RECURRENCE_BOUND_EXCEEDED: '" + groupId + "'.");
+            _recurrenceCounts[groupId] = count;
+            foreach (var route in routes)
+                if (string.Equals(RouteText(route, "selectsVariant"), variant, StringComparison.OrdinalIgnoreCase))
+                    return route;
+            return routes[0];
+        }
+
+        private async Task<RoutedOutcome> BroadcastAsync(string fromCellId, List<JsonObject> legs, JsonNode? value, string? declaredVariant)
+        {
+            var continuation = new RoutedOutcome(value, null, declaredVariant);
+            foreach (var route in legs)
+            {
+                var toCellId = RouteText(route, "toCellId")!;
+                if (!ProjectionCells.ContainsKey(toCellId)) continue;
+                var bound = ProjectRoute(route, value);
+                RecordEdge(fromCellId, toCellId, "admitted");
+                var legOutcome = await StepCellAsync(toCellId, bound, null).ConfigureAwait(false);
+                var routed = await RouteAsync(toCellId, legOutcome, legOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
+                if (routed.Cursor is not null) continuation = routed;
+            }
+            return continuation;
+        }
+
+        private async Task<RoutedOutcome> JoinAsync(string fromCellId, List<JsonObject> legs, PatternOutcome outcome, string? declaredVariant)
+        {
+            var groupId = RouteText(legs[0], "groupId")!;
+            var joinCellId = RouteText(legs[0], "toCellId")!;
+            if (_completedJoins.TryGetValue(groupId, out var completed) && completed.Contains(joinCellId))
+            {
+                RecordEdge(fromCellId, joinCellId, "cancelled");
+                return new RoutedOutcome(outcome.Value, null, declaredVariant);
+            }
+            var slotId = RouteText(legs[0], "joinSlotId") ?? "0";
+            if (!_joinBuffers.TryGetValue(groupId, out var buffer)) _joinBuffers[groupId] = buffer = new JsonObject();
+            if (!_joinSlotByLeg.TryGetValue(groupId, out var slotByLeg))
+                _joinSlotByLeg[groupId] = slotByLeg = new Dictionary<string, string>(StringComparer.Ordinal);
+            buffer[slotId] = ProjectRoute(legs[0], outcome.Value)?.DeepClone();
+            slotByLeg[fromCellId] = slotId;
+            var patternNode = JoinPattern(groupId, joinCellId, legs);
+            var pattern = ExecutionPatternJson.Read(patternNode);
+            var required = pattern.Join?.RequiredSlotIds ?? Array.Empty<string>();
+            var firstAdmitted = string.Equals(pattern.Join?.Policy, "first-admitted", StringComparison.Ordinal);
+            var ready = firstAdmitted ? buffer.Count > 0 : required.All(slot => buffer.ContainsKey(slot));
+            if (!ready)
+            {
+                RecordEdge(fromCellId, joinCellId, "buffered");
+                return new RoutedOutcome(outcome.Value, null, declaredVariant);
+            }
+            RecordEdge(fromCellId, joinCellId, "admitted");
+            var joinOutcome = await ExecutionPatternResolvers.ExecuteJoin(
+                pattern,
+                buffer.DeepClone(),
+                new ExecutionPatternContext(
+                    (cellId, stepInput, iterationId) => BufferedJoinStepAsync(
+                        cellId, stepInput, iterationId, buffer, slotByLeg, joinCellId),
+                    null,
+                    () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
+            _joinBuffers.Remove(groupId);
+            _joinSlotByLeg.Remove(groupId);
+            if (!_completedJoins.TryGetValue(groupId, out completed))
+                _completedJoins[groupId] = completed = new HashSet<string>(StringComparer.Ordinal);
+            completed.Add(joinCellId);
+            return await RouteAsync(joinCellId, joinOutcome, joinOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
+        }
+
+        private async ValueTask<PatternOutcome> BufferedJoinStepAsync(
+            string cellId,
+            JsonNode? input,
+            string? iterationId,
+            JsonObject buffer,
+            Dictionary<string, string> slotByLeg,
+            string joinCellId)
+        {
+            if (!string.Equals(cellId, joinCellId, StringComparison.Ordinal)
+                && slotByLeg.TryGetValue(cellId, out var slotId)
+                && buffer.TryGetPropertyValue(slotId, out var buffered))
+                return new PatternOutcome(buffered?.DeepClone());
+            return await StepCellAsync(cellId, input, iterationId).ConfigureAwait(false);
+        }
+
+        private static JsonObject JoinPattern(string groupId, string joinCellId, List<JsonObject> legs)
+        {
+            if (PatternsByGroupId.TryGetValue(groupId, out var declared) && declared["join"] is JsonObject)
+                return declared;
+            var participants = new JsonArray();
+            foreach (var cellId in legs
+                .Select(route => RouteText(route, "toCellId"))
+                .Where(cellId => cellId is not null)
+                .Select(cellId => cellId!)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(cellId => cellId, StringComparer.Ordinal))
+                participants.Add(cellId);
+            if (!participants.Any(item => string.Equals(item?.GetValue<string>(), joinCellId, StringComparison.Ordinal)))
+                participants.Add(joinCellId);
+            var slots = new JsonArray();
+            foreach (var slotId in legs
+                .Select(route => RouteText(route, "joinSlotId"))
+                .Where(slotId => slotId is not null)
+                .Select(slotId => slotId!)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(slotId => slotId, StringComparer.Ordinal))
+                slots.Add(slotId);
+            return new JsonObject
+            {
+                ["patternId"] = groupId,
+                ["patternType"] = "join",
+                ["participantCellIds"] = participants,
+                ["inputContractId"] = string.Empty,
+                ["outputContractId"] = string.Empty,
+                ["decisions"] = new JsonArray(),
+                ["invariants"] = new JsonArray(),
+                ["dataRefs"] = new JsonArray(),
+                ["join"] = new JsonObject
+                {
+                    ["policy"] = "all-required",
+                    ["requiredSlotIds"] = slots,
+                    ["joinCellId"] = joinCellId
+                }
+            };
+        }
+
+        private JsonNode? ProjectRoute(JsonObject route, JsonNode? value)
+        {
+            var bindingAuthorityId = RouteText(route, "bindingAuthorityId");
+            return bindingAuthorityId is null ? value : ProjectBinding(bindingAuthorityId, value);
+        }
+
+        private JsonNode? ProjectBinding(string bindingAuthorityId, JsonNode? value)
+        {
+            if (!BindingsByAuthority.TryGetValue(SemanticId(bindingAuthorityId), out var authority))
+                throw new InvalidOperationException("UNDECLARED_EDGE_BINDING_MECHANIC: '" + bindingAuthorityId + "'");
+            return ProjectedEdgeBindings.Project(authority, value, _rootInput);
+        }
+
+        private void RecordEdge(string fromCellId, string toCellId, string admissionDisposition)
+        {
+            _edgeTestimony.Add(new JsonObject
+            {
+                ["edgeId"] = RouteKey(fromCellId, toCellId),
+                ["admissionDisposition"] = admissionDisposition,
+                ["logicalOrder"] = _logicalOrder++
+            });
+        }
+
         private async ValueTask<PatternOutcome> StepCellAsync(string cellId, JsonNode? input, string? iterationId)
         {
+            if (++_cellSteps > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
             if (!OperationsByCell.TryGetValue(cellId, out var operation))
                 throw new InvalidOperationException("UNEXPECTED_CELL_EXECUTED: '" + cellId + "'.");
+            var inputContractId = RouteText(operation, "inputContractId");
+            if (inputContractId is not null && _admission is not null
+                && !await _admission.AdmitsAsync(inputContractId, input, _options.CancellationToken).ConfigureAwait(false))
+            {
+                var rejected = new PatternOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected");
+                RecordCell(cellId, operation, rejected);
+                return rejected;
+            }
             var fixture = TryResolveFixtureOutcome(cellId, input);
             PatternOutcome outcome;
             if (fixture is not null) outcome = fixture;
@@ -591,6 +969,13 @@ ${patternCases}
                 outcome = new PatternOutcome(result?.DeepClone());
             }
             else outcome = await InvokeNonExpressionAsync(cellId, operation, input).ConfigureAwait(false);
+            var outcomeContractId = RouteText(operation, "outcomeContractId");
+            if (string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal)
+                && outcomeContractId is not null && _admission is not null
+                && !await _admission.AdmitsAsync(outcomeContractId, outcome.Value, _options.CancellationToken).ConfigureAwait(false))
+            {
+                outcome = new PatternOutcome(outcome.Value?.DeepClone(), "OUTCOME_REJECTED", "rejected");
+            }
             RecordCell(cellId, operation, outcome);
             return outcome;
         }
@@ -640,24 +1025,6 @@ ${patternCases}
                 null,
                 null);
 
-        private string? Advance(string? fromCellId)
-        {
-            if (fromCellId is null || !RoutesByFrom.TryGetValue(fromCellId, out var routes)) return null;
-            foreach (var route in routes)
-            {
-                var toCellId = route["toCellId"]!.GetValue<string>();
-                if (!ProjectionCells.ContainsKey(toCellId)) continue;
-                _edgeTestimony.Add(new JsonObject
-                {
-                    ["edgeId"] = RouteKey(fromCellId, toCellId),
-                    ["admissionDisposition"] = "admitted",
-                    ["logicalOrder"] = _logicalOrder++
-                });
-                return toCellId;
-            }
-            return null;
-        }
-
         private static string? ContinuationCell(JsonObject pattern, PatternOutcome outcome)
         {
             var participants = pattern["participantCellIds"]!.AsArray()
@@ -678,6 +1045,7 @@ ${patternCases}
                 ? portValue.GetValue<string>() : null;
             var scenarioId = string.Equals(cellId, TerminalCellId, StringComparison.Ordinal) ? ProjectionScenarioId : null;
             return (scenarioId is not null && _options.GraphOutcomes?[scenarioId] is not null)
+                || _options.GraphOutcomes?[cellId] is not null
                 || (portId is not null && _options.PortOutcomes?[portId] is not null);
         }
 
@@ -689,6 +1057,8 @@ ${patternCases}
             JsonNode? declared = null;
             if (scenarioId is not null && _options.GraphOutcomes is not null && _options.GraphOutcomes[scenarioId] is JsonNode graphDeclared)
                 declared = graphDeclared;
+            else if (_options.GraphOutcomes is not null && _options.GraphOutcomes[cellId] is JsonNode cellDeclared)
+                declared = cellDeclared;
             else if (portId is not null && _options.PortOutcomes is not null && _options.PortOutcomes[portId] is JsonNode portDeclared)
                 declared = new JsonObject { ["outcomeValue"] = FixturePortOutput(portId, portDeclared, input) };
             if (declared is null) return null;
@@ -967,6 +1337,8 @@ ${patternCases}
     return [
       "  <ItemGroup>",
       "    <Content Include=\"capability-carrier.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "    <Content Include=\"capability-contracts.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "    <Content Include=\"capability-bindings.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
       "    <Content Include=\"execution-patterns.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
       "    <Content Include=\"execution-operations.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
       "    <Content Include=\"capability-fixtures.json\" CopyToOutputDirectory=\"PreserveNewest\" />",

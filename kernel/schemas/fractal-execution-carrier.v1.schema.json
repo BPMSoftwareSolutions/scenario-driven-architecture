@@ -53,7 +53,12 @@
         "routeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "targetScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "productId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" }
+        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" },
+        "edgeKind": { "$ref": "scenario-transition.v2.schema.json#/properties/topologyKind" },
+        "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "joinSlotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "selectsVariant": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "bindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
       }
     },
     "responsibility": {
@@ -154,7 +159,12 @@
         "fromCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "toCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "product": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" }
+        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" },
+        "edgeKind": { "$ref": "scenario-transition.v2.schema.json#/properties/topologyKind" },
+        "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "joinSlotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "selectsVariant": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "bindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
       }
     },
     "eventExecutionProjection": {

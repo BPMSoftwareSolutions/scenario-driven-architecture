@@ -141,7 +141,9 @@ function patternGraph() {
       maximumIterations: 64
     }
   });
-  const sequenceEdge = edge("edge:sequence:full:1", "sequence", op1, op2);
+  const sequenceEdge = edge("edge:sequence:full:1", "sequence", op1, op2, {
+    bindingAuthorityId: "binding:sequence:full"
+  });
   const selectionLeft = edge("edge:selection:left", "selection", op2, left, { selectsVariant: "TRUE", groupId: "group:pick" });
   const selectionRight = edge("edge:selection:right", "selection", op2, right, { selectsVariant: "FALSE", groupId: "group:pick" });
   const broadcastA = edge("edge:broadcast:a", "broadcast", fanout, fanA, { groupId: "group:fanout" });
@@ -231,7 +233,8 @@ test("binding the same graph twice is byte-identical and schema-valid", async ()
     fromCellId: "cell:mechanic:first",
     toCellId: "cell:mechanic:second",
     product: "semantic-value.v1",
-    semanticProgress: "narrowing"
+    semanticProgress: "narrowing",
+    edgeKind: "sequence"
   }]);
   assert.equal(JSON.stringify(first.carrier).includes("expanding"), false);
 });
@@ -307,6 +310,82 @@ test("every graph pattern lowers to one instance of the correct type", async () 
   assert.equal(fold.dataRefs.includes("slot:fold:body"), false);
 });
 
+test("carrier routes carry the topology, group, slot, variant and binding data walkers need", async () => {
+  const { bindCapabilityExecution } = await loadBinder();
+  const bound = bindCapabilityExecution(patternGraph());
+  valid(bound.carrier, "fractal-execution-carrier.v1.schema.json");
+  const routes = bound.carrier.eventExecutionProjections[0].routes;
+  for (const route of routes) {
+    assert.equal(typeof route.edgeKind, "string", `${route.fromCellId} -> ${route.toCellId}`);
+  }
+  const route = (fromCellId, toCellId) => {
+    const found = routes.find((item) => item.fromCellId === fromCellId && item.toCellId === toCellId);
+    assert.ok(found, `${fromCellId} -> ${toCellId}`);
+    return found;
+  };
+  const joinA = route("cell:mechanic:leg.a", "cell:mechanic:join");
+  assert.equal(joinA.edgeKind, "join");
+  assert.equal(joinA.groupId, "group:join");
+  assert.equal(joinA.joinSlotId, "a");
+  const joinB = route("cell:mechanic:leg.b", "cell:mechanic:join");
+  assert.equal(joinB.edgeKind, "join");
+  assert.equal(joinB.groupId, "group:join");
+  assert.equal(joinB.joinSlotId, "b");
+  const selectionLeft = route("cell:mechanic:op2", "cell:mechanic:capture.left");
+  assert.equal(selectionLeft.edgeKind, "selection");
+  assert.equal(selectionLeft.groupId, "group:pick");
+  assert.equal(selectionLeft.selectsVariant, "true");
+  const selectionRight = route("cell:mechanic:op2", "cell:mechanic:capture.right");
+  assert.equal(selectionRight.edgeKind, "selection");
+  assert.equal(selectionRight.groupId, "group:pick");
+  assert.equal(selectionRight.selectsVariant, "false");
+  const broadcast = route("cell:mechanic:fanout", "cell:mechanic:fan.a");
+  assert.equal(broadcast.edgeKind, "broadcast");
+  assert.equal(broadcast.groupId, "group:fanout");
+  assert.equal(broadcast.joinSlotId, undefined);
+  assert.equal(broadcast.selectsVariant, undefined);
+  const sequence = route("cell:mechanic:op1", "cell:mechanic:op2");
+  assert.equal(sequence.edgeKind, "sequence");
+  assert.equal(sequence.bindingAuthorityId, "binding:sequence:full");
+  assert.equal(sequence.groupId, undefined);
+});
+
+test("scenario routes carry the same edge topology data", async () => {
+  const { bindCapabilityExecution } = await loadBinder();
+  const root = scenarioRoot();
+  const first = cell("cell:mechanic:first", { parentCellId: root.cellId });
+  const terminal = cell("cell:scenario:terminal", {
+    altitude: "scenario",
+    slot: false,
+    inputContract: "request.v1",
+    outcomeContract: "result.v1",
+    variants: ["TERMINAL"],
+    terminal: true
+  });
+  const terminalChild = cell("cell:mechanic:terminal.first", { parentCellId: terminal.cellId });
+  const transition = edge("edge:selection:terminal", "selection", root, terminal, {
+    selectsVariant: "TERMINAL",
+    groupId: "group:terminal",
+    edgeContractId: "result.v1"
+  });
+  const source = graph("scenario-routes", root, [root, first, terminal, terminalChild], [transition], {
+    edgeGroups: [{
+      groupId: "group:terminal", kind: "selection", edgeIds: [transition.edgeId], policy: "exactly-one"
+    }]
+  });
+  const bound = bindCapabilityExecution(source);
+  valid(bound.carrier, "fractal-execution-carrier.v1.schema.json");
+  assert.deepEqual(bound.carrier.scenarioCells.find((item) => item.scenarioId === "root").routes, [{
+    routeId: "edge:selection:terminal",
+    targetScenarioId: "terminal",
+    productId: "result.v1",
+    semanticProgress: "expanding",
+    edgeKind: "selection",
+    groupId: "group:terminal",
+    selectsVariant: "terminal"
+  }]);
+});
+
 test("operations cover every required slot or the registry refuses explicitly", async () => {
   const { bindCapabilityExecution } = await loadBinder();
   const source = minimalGraph();
@@ -354,6 +433,24 @@ test("the estate equity graph binds with the compiled topology counts", {
   assert.equal(JSON.stringify(bound), JSON.stringify(bindCapabilityExecution(plan)));
   valid(bound.carrier, "fractal-execution-carrier.v1.schema.json");
   valid(bound.patternCatalog, "execution-pattern.v1.schema.json");
+
+  const carrierRoutes = [
+    ...bound.carrier.scenarioCells.flatMap((cell) => cell.routes),
+    ...bound.carrier.features.flatMap((feature) => feature.scenarios.flatMap((scenario) => scenario.routes)),
+    ...bound.carrier.eventExecutionProjections.flatMap((projection) => projection.routes),
+    ...bound.carrier.mechanicCircuits.flatMap((circuit) => circuit.routes),
+    ...bound.carrier.providerCircuits.flatMap((circuit) => circuit.routes)
+  ];
+  assert.ok(carrierRoutes.length > 0);
+  for (const route of carrierRoutes) {
+    assert.equal(typeof route.edgeKind, "string", JSON.stringify(route));
+  }
+  const estateSelections = carrierRoutes.filter((route) => route.edgeKind === "selection");
+  assert.equal(estateSelections.length, 22);
+  for (const route of estateSelections) {
+    assert.equal(typeof route.groupId, "string");
+    assert.equal(typeof route.selectsVariant, "string");
+  }
 
   assert.equal(bound.carrier.capabilityId, "resolve-equity-market-price-evidence");
   assert.equal(bound.carrier.features.length, 1);

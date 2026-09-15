@@ -121,6 +121,32 @@ function edgeProgress(edge: JsonRecord): string {
   return progressOf(text(edge.kind, "EDGE_KIND"));
 }
 
+function groupIdByEdge(edgeGroups: readonly JsonRecord[]): ReadonlyMap<string, string> {
+  const byEdge = new Map<string, string>();
+  for (const group of edgeGroups) {
+    const groupId = optionalText(group.groupId);
+    if (groupId === undefined) continue;
+    for (const edgeId of strings(group.edgeIds)) {
+      if (!byEdge.has(edgeId)) byEdge.set(edgeId, groupId);
+    }
+  }
+  return byEdge;
+}
+
+function edgeRouteTopology(edge: JsonRecord, groupIdByEdgeId: ReadonlyMap<string, string>): JsonRecord {
+  const groupId = optionalText(edge.groupId) ?? groupIdByEdgeId.get(text(edge.edgeId, "EDGE_ID"));
+  const joinSlotId = optionalText(edge.joinSlotId);
+  const selectsVariant = optionalText(edge.selectsVariant);
+  const bindingAuthorityId = optionalText(edge.bindingAuthorityId);
+  return Object.freeze({
+    edgeKind: text(edge.kind, "EDGE_KIND"),
+    ...(groupId !== undefined ? { groupId: semanticId(groupId) } : {}),
+    ...(joinSlotId !== undefined ? { joinSlotId: semanticId(joinSlotId) } : {}),
+    ...(selectsVariant !== undefined ? { selectsVariant: semanticId(selectsVariant) } : {}),
+    ...(bindingAuthorityId !== undefined ? { bindingAuthorityId: semanticId(bindingAuthorityId) } : {})
+  });
+}
+
 function edgeFrom(edge: JsonRecord): string {
   return text(record(edge.from, "EDGE_FROM").cellId, "FROM_CELL_ID");
 }
@@ -129,12 +155,13 @@ function edgeTo(edge: JsonRecord): string {
   return text(record(edge.to, "EDGE_TO").cellId, "TO_CELL_ID");
 }
 
-function localRoute(edge: JsonRecord): JsonRecord {
+function localRoute(edge: JsonRecord, view: GraphView): JsonRecord {
   return Object.freeze({
     fromCellId: cellRef(edgeFrom(edge)),
     toCellId: cellRef(edgeTo(edge)),
     product: semanticId(text(edge.edgeContractId, "EDGE_CONTRACT_ID")),
-    semanticProgress: edgeProgress(edge)
+    semanticProgress: edgeProgress(edge),
+    ...edgeRouteTopology(edge, view.groupIdByEdgeId)
   });
 }
 
@@ -153,11 +180,13 @@ interface GraphView {
   readonly edgeGroups: readonly JsonRecord[];
   readonly recurrenceAuthorities: readonly JsonRecord[];
   readonly requiredProviderSlots: readonly JsonRecord[];
+  readonly groupIdByEdgeId: ReadonlyMap<string, string>;
 }
 
 function graphView(graph: JsonRecord): GraphView {
   const canonical = optionalRecord(graph.canonicalGraph) ?? graph;
   const authority = optionalRecord(canonical.authority);
+  const edgeGroups = optionalRecords(canonical.edgeGroups);
   return Object.freeze({
     capabilityId: semanticId(text(
       authority?.capabilityId ?? canonical.capabilityId ?? graph.capabilityId,
@@ -166,9 +195,10 @@ function graphView(graph: JsonRecord): GraphView {
     cells: records(canonical.cells, "CELLS"),
     edges: optionalRecords(canonical.edges),
     decompositions: optionalRecords(canonical.decompositions),
-    edgeGroups: optionalRecords(canonical.edgeGroups),
+    edgeGroups,
     recurrenceAuthorities: optionalRecords(canonical.recurrenceAuthorities),
-    requiredProviderSlots: optionalRecords(canonical.requiredProviderSlots)
+    requiredProviderSlots: optionalRecords(canonical.requiredProviderSlots),
+    groupIdByEdgeId: groupIdByEdge(edgeGroups)
   });
 }
 
@@ -223,7 +253,7 @@ function scenarioIdOf(cell: JsonRecord): string {
   return semanticId(id.startsWith(SCENARIO_CELL_PREFIX) ? id.slice(SCENARIO_CELL_PREFIX.length) : id);
 }
 
-function scenarioRoute(edge: JsonRecord): JsonRecord {
+function scenarioRoute(edge: JsonRecord, view: GraphView): JsonRecord {
   const targetCellId = edgeTo(edge);
   const targetScenarioId = targetCellId.startsWith(SCENARIO_CELL_PREFIX)
     ? semanticId(targetCellId.slice(SCENARIO_CELL_PREFIX.length)) : undefined;
@@ -231,7 +261,8 @@ function scenarioRoute(edge: JsonRecord): JsonRecord {
     routeId: semanticId(text(edge.edgeId, "EDGE_ID")),
     ...(targetScenarioId !== undefined ? { targetScenarioId } : {}),
     productId: semanticId(text(edge.edgeContractId, "EDGE_CONTRACT_ID")),
-    semanticProgress: edgeProgress(edge)
+    semanticProgress: edgeProgress(edge),
+    ...edgeRouteTopology(edge, view.groupIdByEdgeId)
   });
 }
 
@@ -273,7 +304,7 @@ function buildCircuits(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     const routes = view.edges
       .filter((edge) => fragmentCellIds.has(edgeFrom(edge)) &&
         (fragmentCellIds.has(edgeTo(edge)) || edgeTo(edge) === parentCellId))
-      .map(localRoute)
+      .map((edge) => localRoute(edge, view))
       .sort(compareRoutes);
     mechanicByParent.set(parentCellId, projectionId);
     mechanicCircuits.push(Object.freeze({
@@ -303,7 +334,7 @@ function buildCircuits(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
       authorityId ?? id;
     const routes = view.edges
       .filter((edge) => edgeFrom(edge) === id || edgeTo(edge) === id)
-      .map(localRoute)
+      .map((edge) => localRoute(edge, view))
       .sort(compareRoutes);
     providerByCell.set(id, projectionId);
     providerCircuits.push(Object.freeze({
@@ -386,7 +417,7 @@ function buildScenarios(view: GraphView, cellById: ReadonlyMap<string, JsonRecor
     });
     const routes = Object.freeze(view.edges
       .filter((edge) => edgeFrom(edge) === scenarioCellId)
-      .map(scenarioRoute)
+      .map((edge) => scenarioRoute(edge, view))
       .sort((left, right) => compare(text(left.routeId, "ROUTE_ID"), text(right.routeId, "ROUTE_ID"))));
     const scenario = Object.freeze({
       scenarioId,
@@ -403,7 +434,7 @@ function buildScenarios(view: GraphView, cellById: ReadonlyMap<string, JsonRecor
     const projectionRoutes = Object.freeze(view.edges
       .filter((edge) => childCellIds.has(edgeFrom(edge)) &&
         (childCellIds.has(edgeTo(edge)) || edgeTo(edge) === scenarioCellId))
-      .map(localRoute)
+      .map((edge) => localRoute(edge, view))
       .sort(compareRoutes));
     const scenarioDecomposition = view.decompositions.find((decomposition) =>
       optionalText(decomposition.parentCellId) === scenarioCellId);
