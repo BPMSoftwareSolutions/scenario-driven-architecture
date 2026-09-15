@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from scenario_kernel.platform.execution_pattern_resolvers import (
     EXECUTION_PATTERN_RESOLVERS,
+    codegen_execution_pattern_resolvers,
+    codegen_recurrence,
+    codegen_selection,
+    codegen_sequence,
     execute_broadcast,
     execute_cancellation,
     execute_decomposition,
@@ -688,3 +692,246 @@ def test_execute_pattern_dispatches_and_refuses_undeclared_pattern_types() -> No
     assert result == _outcome(2)
     with pytest.raises(RuntimeError, match="UNDECLARED_EXECUTION_PATTERN"):
         execute_pattern(_pattern("teleport", participantCellIds=["cell:a"]), 2, context)
+
+
+def _codegen_ref(cell_id: str) -> str:
+    return "operations[%r]" % (cell_id,)
+
+
+def _compile_emitted(emitted: str) -> Callable[..., dict[str, Any]]:
+    namespace: dict[str, Any] = {}
+    exec(emitted, namespace)
+    return cast(Callable[..., dict[str, Any]], namespace["run_pattern"])
+
+
+def test_registers_one_codegen_resolver_for_sequence_selection_and_recurrence() -> None:
+    assert [resolver.pattern_type for resolver in codegen_execution_pattern_resolvers] == [
+        "sequence",
+        "selection",
+        "recurrence",
+    ]
+    for resolver in codegen_execution_pattern_resolvers:
+        assert resolver.mode == "codegen"
+        assert callable(resolver.emit)
+
+
+def test_sequence_codegen_emits_a_chain_that_runs_to_the_execute_outcome() -> None:
+    instance = _pattern("sequence", participantCellIds=["cell:first", "cell:second"])
+    emitted = codegen_sequence.emit(instance, {"language": "python", "operationRef": _codegen_ref})
+    assert 'outcome = operations[\'cell:first\'](current)' in emitted
+    assert 'outcome = operations[\'cell:second\'](current)' in emitted
+    executed = execute_sequence.execute(
+        instance,
+        1,
+        _FakeContext(
+            {
+                "cell:first": lambda value, _: _outcome(value + 1, "NEXT", "completed", ["route:first"]),
+                "cell:second": lambda value, _: _outcome(value * 2, "NEXT"),
+            }
+        ),
+    )
+    compiled = _compile_emitted(emitted)(
+        1,
+        {
+            "cell:first": lambda value: _outcome(value + 1, "NEXT", "completed", ["route:first"]),
+            "cell:second": lambda value: _outcome(value * 2, "NEXT"),
+        },
+    )
+    assert compiled == executed == _outcome(4, "NEXT")
+
+
+def test_selection_codegen_emits_a_switch_with_the_declared_default_and_matches_execute() -> None:
+    instance = _pattern(
+        "selection",
+        participantCellIds=["cell:route", "cell:admit", "cell:hold"],
+        decisions=[
+            {"field": "cell:admit", "values": ["ADMIT"]},
+            {"field": "cell:hold", "values": ["HOLD"]},
+        ],
+        selection={"defaultDecisionId": "cell:hold"},
+    )
+    emitted = codegen_selection.emit(instance, {"language": "python", "operationRef": _codegen_ref})
+    assert 'if routed.get("variant") == \'ADMIT\':' in emitted
+    assert "else:" in emitted
+    executed = execute_selection.execute(
+        instance,
+        {"request": "x"},
+        _FakeContext(
+            {
+                "cell:route": lambda value, _: _outcome(value, "ADMIT"),
+                "cell:admit": lambda value, _: _outcome({"admitted": True}, "SUCCESS"),
+                "cell:hold": lambda value, _: _outcome({"held": True}, "SUCCESS"),
+            }
+        ),
+    )
+    compiled = _compile_emitted(emitted)(
+        {"request": "x"},
+        {
+            "cell:route": lambda value: _outcome(value, "ADMIT"),
+            "cell:admit": lambda value: _outcome({"admitted": True}, "SUCCESS"),
+            "cell:hold": lambda value: _outcome({"held": True}, "SUCCESS"),
+        },
+    )
+    assert compiled == executed == _outcome({"admitted": True}, "SUCCESS", "completed", ["cell:admit"])
+
+    defaulted = _compile_emitted(emitted)(
+        {"request": "x"},
+        {
+            "cell:route": lambda value: _outcome(value, "OTHER"),
+            "cell:hold": lambda value: _outcome({"held": True}, "SUCCESS"),
+        },
+    )
+    executed_default = execute_selection.execute(
+        instance,
+        {"request": "x"},
+        _FakeContext(
+            {
+                "cell:route": lambda value, _: _outcome(value, "OTHER"),
+                "cell:hold": lambda value, _: _outcome({"held": True}, "SUCCESS"),
+            }
+        ),
+    )
+    assert defaulted == executed_default == _outcome({"held": True}, "SUCCESS", "completed", ["cell:hold"])
+
+
+def test_selection_codegen_routes_a_non_participant_decision_to_the_routed_outcome() -> None:
+    instance = _pattern(
+        "selection",
+        participantCellIds=["cell:route"],
+        decisions=[{"field": "route:right", "values": ["RIGHT"], "default": True}],
+    )
+    emitted = codegen_selection.emit(instance, {"language": "python", "operationRef": _codegen_ref})
+    compiled = _compile_emitted(emitted)({}, {"cell:route": lambda value: _outcome({}, "OTHER")})
+    executed = execute_selection.execute(
+        instance,
+        {},
+        _FakeContext({"cell:route": lambda value, _: _outcome({}, "OTHER")}),
+    )
+    assert compiled == executed == _outcome({}, "OTHER", "completed", ["route:right"])
+
+
+def test_selection_codegen_refuses_emit_without_a_routing_participant_and_raises_without_a_default() -> None:
+    with pytest.raises(RuntimeError, match="SELECTION_BRANCH_UNMATCHED"):
+        codegen_selection.emit(
+            _pattern("selection", participantCellIds=[]),
+            {"language": "python", "operationRef": _codegen_ref},
+        )
+    instance = _pattern(
+        "selection",
+        participantCellIds=["cell:route"],
+        decisions=[{"field": "cell:admit", "values": ["ADMIT"]}],
+    )
+    emitted = codegen_selection.emit(instance, {"language": "python", "operationRef": _codegen_ref})
+    with pytest.raises(RuntimeError, match="SELECTION_BRANCH_UNMATCHED"):
+        _compile_emitted(emitted)({}, {"cell:route": lambda value: _outcome({}, "OTHER")})
+
+
+def test_recurrence_codegen_emits_a_bounded_loop_and_matches_execute() -> None:
+    instance = _pattern(
+        "recurrence",
+        participantCellIds=["cell:loop"],
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
+    )
+    emitted = codegen_recurrence.emit(instance, {"language": "python", "operationRef": _codegen_ref})
+    assert "while True:" in emitted
+    assert "RECURRENCE_BOUND_EXCEEDED" in emitted
+
+    def loop(value: Any, _: Any) -> dict[str, Any]:
+        return _outcome({"count": value["count"] + 1}, "CONTINUE" if value["count"] < 2 else "STOP")
+
+    executed = execute_recurrence.execute(instance, {"count": 0}, _FakeContext({"cell:loop": loop}))
+    compiled = _compile_emitted(emitted)({"count": 0}, {"cell:loop": lambda value: loop(value, None)})
+    assert compiled == executed == _outcome({"count": 3}, "STOP")
+
+    unbounded = _pattern(
+        "recurrence",
+        participantCellIds=["cell:loop"],
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
+    )
+    bound_run = _compile_emitted(codegen_recurrence.emit(unbounded, {"language": "python", "operationRef": _codegen_ref}))
+    with pytest.raises(RuntimeError, match="RECURRENCE_BOUND_EXCEEDED"):
+        bound_run(
+            {"count": 0},
+            {"cell:loop": lambda value: _outcome({"count": value["count"] + 1}, "CONTINUE")},
+        )
+
+
+def test_recurrence_codegen_honours_immediate_and_complete_current_cancellation() -> None:
+    instance = _pattern(
+        "recurrence",
+        participantCellIds=["cell:loop"],
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
+    )
+    executed_state = {"cancelled": False}
+
+    def executed_step(value: Any, _: Any) -> dict[str, Any]:
+        executed_state["cancelled"] = True
+        return _outcome({"count": 1}, "CONTINUE")
+
+    executed = execute_recurrence.execute(
+        instance,
+        {"count": 0},
+        _FakeContext({"cell:loop": executed_step}, cancelled=lambda: executed_state["cancelled"]),
+    )
+    compiled_state = {"cancelled": False}
+
+    def compiled_step(value: Any) -> dict[str, Any]:
+        compiled_state["cancelled"] = True
+        return _outcome({"count": 1}, "CONTINUE")
+
+    compiled = _compile_emitted(codegen_recurrence.emit(instance, {"language": "python", "operationRef": _codegen_ref}))(
+        {"count": 0},
+        {"cell:loop": compiled_step},
+        lambda: compiled_state["cancelled"],
+    )
+    assert compiled == executed == _outcome({"count": 1}, "CANCELLED", "cancelled")
+
+    current = _pattern(
+        "recurrence",
+        participantCellIds=["cell:loop"],
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "complete-current",
+        },
+    )
+    executed_current = execute_recurrence.execute(
+        current,
+        {"count": 0},
+        _FakeContext({"cell:loop": lambda value, _: _outcome({"count": 9}, "STOP")}, cancelled=lambda: True),
+    )
+    compiled_current = _compile_emitted(codegen_recurrence.emit(current, {"language": "python", "operationRef": _codegen_ref}))(
+        {"count": 0},
+        {"cell:loop": lambda value: _outcome({"count": 9}, "STOP")},
+        lambda: True,
+    )
+    assert compiled_current == executed_current == _outcome({"count": 9}, "CANCELLED", "cancelled")
+
+
+def test_codegen_refuses_malformed_instances_and_unresolved_operation_references() -> None:
+    with pytest.raises(RuntimeError, match="RECURRENCE_BOUND_EXCEEDED"):
+        codegen_recurrence.emit(
+            _pattern("recurrence", participantCellIds=["cell:loop"]),
+            {"language": "python", "operationRef": _codegen_ref},
+        )
+    with pytest.raises(RuntimeError, match="CODEGEN_OPERATION_REFERENCE_MISSING"):
+        codegen_sequence.emit(
+            _pattern("sequence", participantCellIds=["cell:first"]),
+            {"language": "python", "operationRef": lambda cell_id: ""},
+        )

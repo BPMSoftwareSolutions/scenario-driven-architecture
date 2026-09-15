@@ -326,3 +326,207 @@ def execute_pattern(instance: Instance, input_value: Any, context: Context) -> O
     if resolver is None:
         raise RuntimeError(f"UNDECLARED_EXECUTION_PATTERN: '{instance.get('patternType')}'")
     return resolver(instance, input_value, context)
+
+
+Emit = Callable[[Instance, Mapping[str, Any]], str]
+
+
+class CodegenPatternResolver:
+    pattern_type: str
+    mode: str
+    emit: Emit
+
+    def __init__(self, pattern_type: str, emit: Emit) -> None:
+        self.pattern_type = pattern_type
+        self.mode = "codegen"
+        self.emit = emit
+
+    def __call__(self, instance: Instance, context: Mapping[str, Any]) -> str:
+        return self.emit(instance, context)
+
+
+def _codegen_reference(context: Mapping[str, Any], cell_id: str) -> str:
+    operation_ref = context.get("operationRef")
+    if not callable(operation_ref):
+        raise RuntimeError("CODEGEN_OPERATION_REFERENCE_MISSING")
+    reference = operation_ref(cell_id)
+    if not isinstance(reference, str) or not reference:
+        raise RuntimeError(f"CODEGEN_OPERATION_REFERENCE_MISSING: '{cell_id}'")
+    return reference
+
+
+def _codegen_outcome_lines() -> list[str]:
+    return [
+        "    def pattern_outcome(value, variant=None, disposition=\"completed\", routes=()):",
+        "        outcome = {\"value\": value, \"disposition\": disposition, \"routes\": list(routes)}",
+        "        if variant is not None:",
+        "            outcome[\"variant\"] = variant",
+        "        return outcome",
+    ]
+
+
+def _codegen_branch_lines(
+    participants: Sequence[Any],
+    decision: Mapping[str, Any],
+    context: Mapping[str, Any],
+    indent: str,
+) -> list[str]:
+    field = decision.get("field")
+    lines = [f"{indent}branch_field = {field!r}"]
+    if field in participants:
+        lines.append(f"{indent}branch = {_codegen_reference(context, str(field))}(routed.get(\"value\"))")
+    else:
+        lines.append(f"{indent}branch = routed")
+    return lines
+
+
+def _codegen_default_decision(
+    instance: Instance,
+    decisions: Sequence[Mapping[str, Any]],
+) -> Mapping[str, Any] | None:
+    for decision in decisions:
+        if decision.get("default") is True:
+            return decision
+    selection = instance.get("selection")
+    default_decision_id = selection.get("defaultDecisionId") if isinstance(selection, Mapping) else None
+    if isinstance(default_decision_id, str):
+        for decision in decisions:
+            if decision.get("field") == default_decision_id:
+                return decision
+    return None
+
+
+def _emit_sequence_code(instance: Instance, context: Mapping[str, Any]) -> str:
+    lines = [
+        "def run_pattern(input_value, operations, cancelled=None):",
+        *_codegen_outcome_lines(),
+        "    current = input_value",
+        "    outcome = pattern_outcome(input_value)",
+    ]
+    for cell_id in instance.get("participantCellIds") or []:
+        lines.extend(
+            [
+                f"    outcome = {_codegen_reference(context, str(cell_id))}(current)",
+                "    if outcome.get(\"disposition\") != \"completed\":",
+                "        return outcome",
+                "    current = outcome.get(\"value\")",
+            ]
+        )
+    lines.append("    return outcome")
+    return "\n".join(lines)
+
+
+def _emit_selection_code(instance: Instance, context: Mapping[str, Any]) -> str:
+    participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
+    pattern_id = instance.get("patternId")
+    if not participants:
+        raise RuntimeError(f"SELECTION_BRANCH_UNMATCHED: '{pattern_id}'")
+    decisions = [decision for decision in instance.get("decisions") or []]
+    lines = [
+        "def run_pattern(input_value, operations, cancelled=None):",
+        *_codegen_outcome_lines(),
+        f"    routed = {_codegen_reference(context, participants[0])}(input_value)",
+        "    if routed.get(\"disposition\") != \"completed\":",
+        "        return routed",
+    ]
+    arms: list[tuple[Any, Mapping[str, Any]]] = []
+    seen: set[str] = set()
+    for decision in decisions:
+        values = decision.get("values")
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            continue
+        for value in values:
+            key = repr(value)
+            if key in seen:
+                continue
+            seen.add(key)
+            arms.append((value, decision))
+    if arms:
+        for index, (value, decision) in enumerate(arms):
+            keyword = "if" if index == 0 else "elif"
+            lines.append(f"    {keyword} routed.get(\"variant\") == {value!r}:")
+            lines.extend(_codegen_branch_lines(participants, decision, context, "        "))
+        lines.append("    else:")
+        branch_indent = "        "
+    else:
+        branch_indent = "    "
+    default_decision = _codegen_default_decision(instance, decisions)
+    if default_decision is None:
+        message = f"SELECTION_BRANCH_UNMATCHED: '{pattern_id}'"
+        lines.append(f"{branch_indent}raise RuntimeError({message!r})")
+    else:
+        lines.extend(_codegen_branch_lines(participants, default_decision, context, branch_indent))
+    lines.append(
+        "    return pattern_outcome(branch.get(\"value\"), branch.get(\"variant\"), "
+        "str(branch.get(\"disposition\") or \"completed\"), "
+        "[branch_field, *(branch.get(\"routes\") or [])])"
+    )
+    return "\n".join(lines)
+
+
+def _emit_recurrence_code(instance: Instance, context: Mapping[str, Any]) -> str:
+    recurrence = instance.get("recurrence")
+    pattern_id = instance.get("patternId")
+    continuations = recurrence.get("continuationVariants") if isinstance(recurrence, Mapping) else None
+    maximum = recurrence.get("maximumIterations") if isinstance(recurrence, Mapping) else None
+    if (
+        not isinstance(recurrence, Mapping)
+        or not isinstance(continuations, list)
+        or not continuations
+        or not isinstance(recurrence.get("stopVariant"), str)
+        or not isinstance(maximum, int)
+        or isinstance(maximum, bool)
+        or maximum < 1
+        or recurrence.get("cancellationPolicy") not in ("immediate", "route-cancelled", "complete-current")
+    ):
+        raise RuntimeError(f"RECURRENCE_BOUND_EXCEEDED: '{pattern_id}'")
+    participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
+    operations = ", ".join(_codegen_reference(context, cell_id) for cell_id in participants)
+    bound_message = f"RECURRENCE_BOUND_EXCEEDED: '{pattern_id}'"
+    lines = [
+        "def run_pattern(input_value, operations, cancelled=None):",
+        *_codegen_outcome_lines(),
+        f"    participant_operations = [{operations}]",
+        "    def step_through(start):",
+        "        value = start",
+        "        result = pattern_outcome(start)",
+        "        for operation in participant_operations:",
+        "            result = operation(value)",
+        "            if result.get(\"disposition\") != \"completed\":",
+        "                return result",
+        "            value = result.get(\"value\")",
+        "        return result",
+        f"    continuations = {list(continuations)!r}",
+        f"    stop_variant = {recurrence.get('stopVariant')!r}",
+        f"    maximum_iterations = {maximum}",
+        f"    cancellation_policy = {recurrence.get('cancellationPolicy')!r}",
+        "    current = input_value",
+        "    iterations = 0",
+        "    while True:",
+        "        if callable(cancelled) and cancelled():",
+        "            if cancellation_policy == \"complete-current\":",
+        "                completed = step_through(current)",
+        "                return pattern_outcome(completed.get(\"value\"), \"CANCELLED\", \"cancelled\")",
+        "            return pattern_outcome(current, \"CANCELLED\", \"cancelled\")",
+        "        outcome = step_through(current)",
+        "        if outcome.get(\"disposition\") != \"completed\" or outcome.get(\"variant\") == stop_variant:",
+        "            return outcome",
+        "        if outcome.get(\"variant\") not in continuations:",
+        "            return outcome",
+        "        if iterations >= maximum_iterations:",
+        f"            raise RuntimeError({bound_message!r})",
+        "        iterations += 1",
+        "        current = outcome.get(\"value\")",
+    ]
+    return "\n".join(lines)
+
+
+codegen_sequence = CodegenPatternResolver("sequence", _emit_sequence_code)
+codegen_selection = CodegenPatternResolver("selection", _emit_selection_code)
+codegen_recurrence = CodegenPatternResolver("recurrence", _emit_recurrence_code)
+
+codegen_execution_pattern_resolvers = (
+    codegen_sequence,
+    codegen_selection,
+    codegen_recurrence,
+)

@@ -14,7 +14,11 @@ import {
   executeCancellation,
   executeDecomposition,
   executeForEach,
-  executionPatternResolvers
+  executionPatternResolvers,
+  codegenSequence,
+  codegenSelection,
+  codegenRecurrence,
+  codegenExecutionPatternResolvers
 } from "./execution-pattern-resolvers.mjs";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -599,6 +603,223 @@ async function runCorpusVector(vector) {
   if (Object.hasOwn(vector.expected, "disposition")) assert.equal(result.disposition, vector.expected.disposition);
   if (Object.hasOwn(vector.expected, "routes")) assert.deepEqual([...result.routes], vector.expected.routes);
 }
+
+function compileEmitted(source) {
+  return new Function(`return (${source});`)();
+}
+
+function codegenReference(cellId) {
+  return `operations[${JSON.stringify(cellId)}]`;
+}
+
+test("registers one frozen codegen-mode resolver for sequence, selection and recurrence", () => {
+  assert.deepEqual(codegenExecutionPatternResolvers.map((resolver) => resolver.patternType), [
+    "sequence", "selection", "recurrence"
+  ]);
+  for (const resolver of codegenExecutionPatternResolvers) {
+    assert.equal(resolver.mode, "codegen");
+    assert.equal(typeof resolver.emit, "function");
+    assert.ok(Object.isFrozen(resolver));
+  }
+});
+
+test("sequence codegen emits an awaited chain that runs to the execute outcome", async () => {
+  const instance = pattern("sequence", { participantCellIds: ["cell:first", "cell:second"] });
+  const emitted = codegenSequence.emit(instance, { language: "javascript", operationRef: codegenReference });
+  assert.match(emitted, /outcome = await operations\["cell:first"\]\(current\);/);
+  assert.match(emitted, /outcome = await operations\["cell:second"\]\(current\);/);
+  const operations = {
+    "cell:first": async (input) => outcome(input + 1, "NEXT", "completed", ["route:first"]),
+    "cell:second": async (input) => outcome(input * 2, "NEXT")
+  };
+  const executed = await executeSequence.execute(instance, 1, contextWith({
+    "cell:first": (input) => outcome(input + 1, "NEXT", "completed", ["route:first"]),
+    "cell:second": (input) => outcome(input * 2, "NEXT")
+  }));
+  const compiled = await compileEmitted(emitted)(1, operations, null);
+  assert.deepEqual(compiled, executed);
+  assert.deepEqual(compiled, outcome(4, "NEXT"));
+});
+
+test("selection codegen emits a switch with the declared default and runs to the execute outcome", async () => {
+  const instance = pattern("selection", {
+    participantCellIds: ["cell:route", "cell:admit", "cell:hold"],
+    decisions: [
+      { field: "cell:admit", values: ["ADMIT"] },
+      { field: "cell:hold", values: ["HOLD"] }
+    ],
+    selection: { defaultDecisionId: "cell:hold" }
+  });
+  const emitted = codegenSelection.emit(instance, { language: "javascript", operationRef: codegenReference });
+  assert.match(emitted, /switch \(routed\.variant\)/);
+  assert.match(emitted, /case "ADMIT":/);
+  assert.match(emitted, /default:/);
+  const handlers = {
+    "cell:route": (input) => outcome(input, "ADMIT"),
+    "cell:admit": () => outcome({ admitted: true }, "SUCCESS"),
+    "cell:hold": () => outcome({ held: true }, "SUCCESS")
+  };
+  const operations = Object.fromEntries(Object.entries(handlers).map(([cellId, handler]) => [cellId, async (input) => handler(input)]));
+  const executed = await executeSelection.execute(instance, { request: "x" }, contextWith(handlers));
+  const compiled = await compileEmitted(emitted)({ request: "x" }, operations, null);
+  assert.deepEqual(compiled, executed);
+  assert.deepEqual(compiled, outcome({ admitted: true }, "SUCCESS", "completed", ["cell:admit"]));
+
+  const defaulted = pattern("selection", {
+    participantCellIds: ["cell:route", "cell:admit", "cell:hold"],
+    decisions: [
+      { field: "cell:admit", values: ["ADMIT"] },
+      { field: "cell:hold", values: ["HOLD"] }
+    ],
+    selection: { defaultDecisionId: "cell:hold" }
+  });
+  const routed = {
+    "cell:route": () => outcome({ request: "x" }, "OTHER"),
+    "cell:hold": () => outcome({ held: true }, "SUCCESS")
+  };
+  const executedDefault = await executeSelection.execute(defaulted, { request: "x" }, contextWith(routed));
+  const compiledDefault = await compileEmitted(codegenSelection.emit(defaulted, {
+    language: "javascript", operationRef: codegenReference
+  }))({ request: "x" }, { "cell:route": async () => routed["cell:route"](), "cell:hold": async () => routed["cell:hold"]() }, null);
+  assert.deepEqual(compiledDefault, executedDefault);
+  assert.deepEqual(compiledDefault, outcome({ held: true }, "SUCCESS", "completed", ["cell:hold"]));
+});
+
+test("selection codegen routes a non-participant decision to the routed outcome with the declared route", async () => {
+  const instance = pattern("selection", {
+    participantCellIds: ["cell:route"],
+    decisions: [{ field: "route:right", values: ["RIGHT"], default: true }]
+  });
+  const emitted = codegenSelection.emit(instance, { language: "javascript", operationRef: codegenReference });
+  const executed = await executeSelection.execute(instance, {}, contextWith({
+    "cell:route": () => outcome({}, "OTHER")
+  }));
+  const compiled = await compileEmitted(emitted)({}, { "cell:route": async () => outcome({}, "OTHER") }, null);
+  assert.deepEqual(compiled, executed);
+  assert.deepEqual(compiled, outcome({}, "OTHER", "completed", ["route:right"]));
+});
+
+test("selection codegen refuses a pattern without a routing participant", () => {
+  const instance = pattern("selection", { participantCellIds: [] });
+  assert.throws(
+    () => codegenSelection.emit(instance, { language: "javascript", operationRef: codegenReference }),
+    /SELECTION_BRANCH_UNMATCHED/
+  );
+});
+
+test("selection codegen throws at runtime when no decision matches and no default is declared", async () => {
+  const instance = pattern("selection", {
+    participantCellIds: ["cell:route"],
+    decisions: [{ field: "cell:admit", values: ["ADMIT"] }]
+  });
+  const emitted = codegenSelection.emit(instance, { language: "javascript", operationRef: codegenReference });
+  const compiled = compileEmitted(emitted);
+  await assert.rejects(
+    () => compiled({}, { "cell:route": async () => outcome({}, "OTHER") }, null),
+    /SELECTION_BRANCH_UNMATCHED/
+  );
+});
+
+test("recurrence codegen emits a bounded loop over the continuation and stop variants", async () => {
+  const instance = pattern("recurrence", {
+    participantCellIds: ["cell:loop"],
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
+  });
+  const emitted = codegenRecurrence.emit(instance, { language: "javascript", operationRef: codegenReference });
+  assert.match(emitted, /for \(let iterations = 0; ; iterations \+= 1\)/);
+  assert.match(emitted, /RECURRENCE_BOUND_EXCEEDED/);
+  const handler = (input) => input.count < 2
+    ? outcome({ count: input.count + 1 }, "CONTINUE")
+    : outcome({ count: input.count + 1 }, "STOP");
+  const executed = await executeRecurrence.execute(instance, { count: 0 }, contextWith({ "cell:loop": handler }));
+  const compiled = await compileEmitted(emitted)({ count: 0 }, { "cell:loop": async (input) => handler(input) }, null);
+  assert.deepEqual(compiled, executed);
+  assert.deepEqual(compiled, outcome({ count: 3 }, "STOP"));
+
+  const bound = pattern("recurrence", {
+    participantCellIds: ["cell:loop"],
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
+  });
+  const unbounded = (input) => outcome({ count: input.count + 1 }, "CONTINUE");
+  const boundEmitted = compileEmitted(codegenRecurrence.emit(bound, {
+    language: "javascript", operationRef: codegenReference
+  }));
+  await assert.rejects(() => boundEmitted({ count: 0 }, { "cell:loop": async (input) => unbounded(input) }, null),
+    /RECURRENCE_BOUND_EXCEEDED/);
+});
+
+test("recurrence codegen honours immediate and complete-current cancellation", async () => {
+  const instance = pattern("recurrence", {
+    participantCellIds: ["cell:loop"],
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
+  });
+  let executedCancelled = false;
+  const executed = await executeRecurrence.execute(instance, { count: 0 }, contextWith({
+    "cell:loop": () => {
+      executedCancelled = true;
+      return outcome({ count: 1 }, "CONTINUE");
+    }
+  }, { cancelled: () => executedCancelled }));
+  let compiledCancelled = false;
+  const compiled = await compileEmitted(codegenRecurrence.emit(instance, {
+    language: "javascript", operationRef: codegenReference
+  }))({ count: 0 }, {
+    "cell:loop": async () => {
+      compiledCancelled = true;
+      return outcome({ count: 1 }, "CONTINUE");
+    }
+  }, () => compiledCancelled);
+  assert.deepEqual(compiled, executed);
+  assert.deepEqual(compiled, outcome({ count: 1 }, "CANCELLED", "cancelled"));
+
+  const current = pattern("recurrence", {
+    participantCellIds: ["cell:loop"],
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "complete-current"
+    }
+  });
+  const stopped = () => outcome({ count: 9 }, "STOP");
+  const executedCurrent = await executeRecurrence.execute(current, { count: 0 }, contextWith({ "cell:loop": stopped }, { cancelled: () => true }));
+  const compiledCurrent = await compileEmitted(codegenRecurrence.emit(current, {
+    language: "javascript", operationRef: codegenReference
+  }))({ count: 0 }, { "cell:loop": async () => stopped() }, () => true);
+  assert.deepEqual(compiledCurrent, executedCurrent);
+  assert.deepEqual(compiledCurrent, outcome({ count: 9 }, "CANCELLED", "cancelled"));
+});
+
+test("recurrence codegen refuses a pattern without a recurrence declaration", () => {
+  const instance = pattern("recurrence", { participantCellIds: ["cell:loop"] });
+  assert.throws(
+    () => codegenRecurrence.emit(instance, { language: "javascript", operationRef: codegenReference }),
+    /RECURRENCE_BOUND_EXCEEDED/
+  );
+});
+
+test("codegen refuses an operation reference that does not resolve to a callable name", () => {
+  const instance = pattern("sequence", { participantCellIds: ["cell:first"] });
+  assert.throws(
+    () => codegenSequence.emit(instance, { language: "javascript", operationRef: () => "" }),
+    /CODEGEN_OPERATION_REFERENCE_MISSING/
+  );
+});
 
 test("the shared corpus declares a vector for every registered pattern type", () => {
   assert.equal(CORPUS.corpusType, "execution-pattern-vectors.v1");

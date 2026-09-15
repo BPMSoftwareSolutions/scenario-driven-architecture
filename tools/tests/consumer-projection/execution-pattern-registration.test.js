@@ -11,10 +11,16 @@ const REPO_ROOT = path.resolve(__dirname, "../../..");
 const REGISTRY_ROOT = path.join(REPO_ROOT, "kernel", "semantic-authority", "consumer");
 const SCHEMA_PATH = path.join(REPO_ROOT, "kernel", "schemas", "execution-pattern.v1.schema.json");
 const TARGETS = ["node", "python", "csharp"];
+const PATTERN_MODES = Object.freeze(["execute", "codegen"]);
 const PENDING_DECOMPOSITION_EXPORTS = Object.freeze({
   node: "executeDecomposition",
   python: "execute_decomposition",
   csharp: "ExecuteDecomposition"
+});
+const CODEGEN_EXPORTS = Object.freeze({
+  node: { providerModule: "execution-pattern-resolvers.mjs", providerExport: "codegenSelection" },
+  python: { providerModule: "platform/execution_pattern_resolvers.py", providerExport: "codegen_selection" },
+  csharp: { providerModule: "Graph/ExecutionPatternResolvers.cs", providerExport: "EmitSelection" }
 });
 
 const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf8"));
@@ -40,9 +46,11 @@ async function unresolvedReason(target, registry, entry) {
   if (!fs.existsSync(modulePath)) return `module '${entry.providerModule}' does not exist`;
   if (target === "node") {
     const module = await import(pathToFileURL(modulePath).href);
-    return module[entry.providerExport] !== undefined
-      ? undefined
-      : `module does not export '${entry.providerExport}'`;
+    const exported = module[entry.providerExport];
+    if (exported === undefined) return `module does not export '${entry.providerExport}'`;
+    const entryPoint = entry.mode === "codegen" ? exported.emit : exported.execute;
+    if (typeof exported === "function" || typeof entryPoint === "function") return undefined;
+    return `export '${entry.providerExport}' does not expose ${entry.mode}`;
   }
   const source = fs.readFileSync(modulePath, "utf8");
   return EXPORT_DECLARATIONS[target](entry.providerExport).test(source)
@@ -57,12 +65,29 @@ for (const target of TARGETS) {
     for (const entry of registry.executionPatterns) {
       assert.equal(validateRegistration(entry), true,
         `${target} ${entry.patternType}: ${JSON.stringify(validateRegistration.errors)}`);
-      assert.equal(entry.mode, "execute", `${target} ${entry.patternType} mode`);
+      assert.ok(PATTERN_MODES.includes(entry.mode), `${target} ${entry.patternType} mode '${entry.mode}'`);
       assert.equal(entry.effectClassification, "pure", `${target} ${entry.patternType} effectClassification`);
     }
     const declared = registry.executionPatterns.map((entry) => entry.patternType).sort();
     assert.deepEqual(declared, [...PATTERN_TYPES], `${target} pattern coverage`);
     assert.equal(new Set(declared).size, declared.length, `${target} duplicate patternType`);
+    const modesByPatternType = new Map(registry.executionPatterns.map((entry) => [entry.patternType, entry.mode]));
+    assert.equal(modesByPatternType.size, registry.executionPatterns.length,
+      `${target} declares exactly one mode per pattern`);
+  });
+
+  test(`${target} admits a codegen-mode registration whose export resolves and is callable`, async () => {
+    const registry = loadRegistry(target);
+    const entry = Object.freeze({
+      patternType: "selection",
+      ...CODEGEN_EXPORTS[target],
+      mode: "codegen",
+      effectClassification: "pure"
+    });
+    assert.equal(validateRegistration(entry), true,
+      `${target} codegen registration: ${JSON.stringify(validateRegistration.errors)}`);
+    const reason = await unresolvedReason(target, registry, entry);
+    assert.equal(reason, undefined, `${target} codegen export '${entry.providerExport}': ${reason}`);
   });
 
   test(`${target} execution-pattern provider modules and exports resolve on disk`, async (t) => {

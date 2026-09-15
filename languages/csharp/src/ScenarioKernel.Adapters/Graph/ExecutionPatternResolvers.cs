@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Adapters.Graph;
@@ -401,5 +402,231 @@ public static class ExecutionPatternResolvers
             };
         }
         return current;
+    }
+}
+
+public sealed record CodegenPatternContext(string Language, Func<string, string> OperationRef);
+
+public sealed record CodegenPatternResolver(
+    string PatternType,
+    string Mode,
+    Func<ExecutionPattern, CodegenPatternContext, string> Emit);
+
+public static class ExecutionPatternCodegenResolvers
+{
+    public static readonly CodegenPatternResolver Sequence = new("sequence", "codegen", EmitSequence);
+
+    public static readonly CodegenPatternResolver Selection = new("selection", "codegen", EmitSelection);
+
+    public static readonly CodegenPatternResolver Recurrence = new("recurrence", "codegen", EmitRecurrence);
+
+    public static IReadOnlyList<CodegenPatternResolver> All { get; } = [Sequence, Selection, Recurrence];
+
+    public static string Emit(ExecutionPattern pattern, string language, Func<string, string> operationRef) =>
+        pattern.PatternType switch
+        {
+            "sequence" => EmitSequence(pattern, new CodegenPatternContext(language, operationRef)),
+            "selection" => EmitSelection(pattern, new CodegenPatternContext(language, operationRef)),
+            "recurrence" => EmitRecurrence(pattern, new CodegenPatternContext(language, operationRef)),
+            _ => throw new InvalidOperationException($"CODEGEN_PATTERN_UNSUPPORTED: '{pattern.PatternType}'.")
+        };
+
+    public static string EmitSequence(ExecutionPattern pattern, CodegenPatternContext context)
+    {
+        var lines = new List<string>(Header());
+        foreach (var cellId in pattern.ParticipantCellIds)
+        {
+            lines.Add($"    outcome = await {Reference(context, cellId)}(current).ConfigureAwait(false);");
+            lines.Add("    if (!string.Equals(outcome.Disposition, \"completed\", StringComparison.Ordinal)) return outcome;");
+            lines.Add("    current = outcome.Value;");
+        }
+        lines.Add("    return outcome;");
+        lines.Add("}");
+        return string.Join("\n", lines);
+    }
+
+    public static string EmitSelection(ExecutionPattern pattern, CodegenPatternContext context)
+    {
+        if (pattern.ParticipantCellIds.Count == 0)
+            throw new InvalidOperationException($"SELECTION_BRANCH_UNMATCHED: '{pattern.PatternId}'.");
+        var participants = pattern.ParticipantCellIds;
+        var decisions = pattern.Decisions ?? [];
+        var lines = new List<string>
+        {
+            "public static async ValueTask<PatternOutcome> RunPattern(",
+            "    JsonNode? input,",
+            "    IReadOnlyDictionary<string, Func<JsonNode?, ValueTask<PatternOutcome>>> operations,",
+            "    Func<bool>? cancelled = null)",
+            "{",
+            $"    var routed = await {Reference(context, participants[0])}(input).ConfigureAwait(false);",
+            "    if (!string.Equals(routed.Disposition, \"completed\", StringComparison.Ordinal)) return routed;",
+            "    PatternOutcome branch;",
+            "    string branchField;",
+            "    switch (routed.Variant)",
+            "    {"
+        };
+        var claimed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var decision in decisions)
+        {
+            foreach (var value in decision.Values ?? [])
+            {
+                var text = Text(value);
+                if (text is null || !claimed.Add(text)) continue;
+                lines.Add($"        case {Literal(text)}:");
+                lines.AddRange(BranchLines(participants, decision, context, "            "));
+                lines.Add("            break;");
+            }
+        }
+        var defaultDecision = DefaultDecision(pattern, decisions);
+        lines.Add("        default:");
+        if (defaultDecision is null)
+        {
+            lines.Add($"            throw new InvalidOperationException({Literal($"SELECTION_BRANCH_UNMATCHED: '{pattern.PatternId}'.")});");
+        }
+        else
+        {
+            lines.AddRange(BranchLines(participants, defaultDecision, context, "            "));
+            lines.Add("            break;");
+        }
+        lines.Add("    }");
+        lines.Add("    var routes = new List<string> { branchField };");
+        lines.Add("    if (branch.Routes is not null) routes.AddRange(branch.Routes);");
+        lines.Add("    return new PatternOutcome(branch.Value, branch.Variant, branch.Disposition, routes);");
+        lines.Add("}");
+        return string.Join("\n", lines);
+    }
+
+    public static string EmitRecurrence(ExecutionPattern pattern, CodegenPatternContext context)
+    {
+        var recurrence = pattern.Recurrence;
+        if (recurrence is null || recurrence.ContinuationVariants.Count == 0 || recurrence.MaximumIterations < 1)
+            throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{pattern.PatternId}'.");
+        var operations = string.Join(", ", pattern.ParticipantCellIds.Select(cellId => Reference(context, cellId)));
+        var continuations = string.Join(", ", recurrence.ContinuationVariants.Select(Literal));
+        var boundMessage = Literal($"RECURRENCE_BOUND_EXCEEDED: '{pattern.PatternId}'.");
+        var lines = new List<string>
+        {
+            "public static async ValueTask<PatternOutcome> RunPattern(",
+            "    JsonNode? input,",
+            "    IReadOnlyDictionary<string, Func<JsonNode?, ValueTask<PatternOutcome>>> operations,",
+            "    Func<bool>? cancelled = null)",
+            "{",
+            "    static async ValueTask<PatternOutcome> StepThrough(",
+            "        IReadOnlyList<Func<JsonNode?, ValueTask<PatternOutcome>>> stepOperations,",
+            "        JsonNode? start)",
+            "    {",
+            "        var value = start;",
+            "        var result = new PatternOutcome(start);",
+            "        foreach (var step in stepOperations)",
+            "        {",
+            "            result = await step(value).ConfigureAwait(false);",
+            "            if (!string.Equals(result.Disposition, \"completed\", StringComparison.Ordinal)) return result;",
+            "            value = result.Value;",
+            "        }",
+            "        return result;",
+            "    }",
+            $"    var participantOperations = new Func<JsonNode?, ValueTask<PatternOutcome>>[] {{ {operations} }};",
+            $"    var continuations = new HashSet<string>(new[] {{ {continuations} }}, StringComparer.Ordinal);",
+            $"    const string stopVariant = {Literal(recurrence.StopVariant)};",
+            $"    const int maximumIterations = {recurrence.MaximumIterations.ToString(CultureInfo.InvariantCulture)};",
+            $"    const string cancellationPolicy = {Literal(recurrence.CancellationPolicy)};",
+            "    var current = input;",
+            "    var iterations = 0;",
+            "    while (true)",
+            "    {",
+            "        if (cancelled is not null && cancelled())",
+            "        {",
+            "            if (string.Equals(cancellationPolicy, \"complete-current\", StringComparison.Ordinal))",
+            "            {",
+            "                var completed = await StepThrough(participantOperations, current).ConfigureAwait(false);",
+            "                return new PatternOutcome(completed.Value, \"CANCELLED\", \"cancelled\");",
+            "            }",
+            "            return new PatternOutcome(current, \"CANCELLED\", \"cancelled\");",
+            "        }",
+            "        var outcome = await StepThrough(participantOperations, current).ConfigureAwait(false);",
+            "        if (!string.Equals(outcome.Disposition, \"completed\", StringComparison.Ordinal) ||",
+            "            string.Equals(outcome.Variant, stopVariant, StringComparison.Ordinal)) return outcome;",
+            "        if (outcome.Variant is null || !continuations.Contains(outcome.Variant)) return outcome;",
+            "        if (iterations >= maximumIterations)",
+            $"            throw new InvalidOperationException({boundMessage});",
+            "        iterations++;",
+            "        current = outcome.Value;",
+            "    }",
+            "}"
+        };
+        return string.Join("\n", lines);
+    }
+
+    private static IEnumerable<string> Header() =>
+    [
+        "public static async ValueTask<PatternOutcome> RunPattern(",
+        "    JsonNode? input,",
+        "    IReadOnlyDictionary<string, Func<JsonNode?, ValueTask<PatternOutcome>>> operations,",
+        "    Func<bool>? cancelled = null)",
+        "{",
+        "    var current = input;",
+        "    var outcome = new PatternOutcome(input);"
+    ];
+
+    private static IEnumerable<string> BranchLines(
+        IReadOnlyList<string> participants,
+        ExecutionPatternDecision decision,
+        CodegenPatternContext context,
+        string indent)
+    {
+        yield return $"{indent}branchField = {Literal(decision.Field)};";
+        yield return participants.Any(cellId => string.Equals(cellId, decision.Field, StringComparison.Ordinal))
+            ? $"{indent}branch = await {Reference(context, decision.Field)}(routed.Value).ConfigureAwait(false);"
+            : $"{indent}branch = routed;";
+    }
+
+    private static ExecutionPatternDecision? DefaultDecision(
+        ExecutionPattern pattern,
+        IReadOnlyList<ExecutionPatternDecision> decisions)
+    {
+        foreach (var decision in decisions)
+            if (decision.Default is JsonValue value && value.TryGetValue<bool>(out var flagged) && flagged)
+                return decision;
+        if (pattern.Selection?.DefaultDecisionId is { Length: > 0 } decisionId)
+            foreach (var decision in decisions)
+                if (string.Equals(decision.Field, decisionId, StringComparison.Ordinal))
+                    return decision;
+        return null;
+    }
+
+    private static string Reference(CodegenPatternContext context, string cellId)
+    {
+        var reference = context.OperationRef(cellId);
+        if (string.IsNullOrEmpty(reference))
+            throw new InvalidOperationException($"CODEGEN_OPERATION_REFERENCE_MISSING: '{cellId}'.");
+        return reference;
+    }
+
+    private static string? Text(JsonNode? value) =>
+        value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : null;
+
+    private static string Literal(string value)
+    {
+        var builder = new StringBuilder(value.Length + 2);
+        builder.Append('"');
+        foreach (var character in value)
+        {
+            switch (character)
+            {
+                case '"': builder.Append("\\\""); break;
+                case '\\': builder.Append("\\\\"); break;
+                case '\n': builder.Append("\\n"); break;
+                case '\r': builder.Append("\\r"); break;
+                case '\t': builder.Append("\\t"); break;
+                default:
+                    if (character < ' ')
+                        builder.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
+                    else
+                        builder.Append(character);
+                    break;
+            }
+        }
+        builder.Append('"');
+        return builder.ToString();
     }
 }

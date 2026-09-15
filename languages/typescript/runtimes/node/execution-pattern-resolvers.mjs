@@ -258,3 +258,182 @@ export const executionPatternResolvers = Object.freeze([
   executeDecomposition,
   executeForEach
 ]);
+
+function codegenReference(context, cellId) {
+  if (context === null || typeof context !== "object" || typeof context.operationRef !== "function") {
+    throw new Error("CODEGEN_OPERATION_REFERENCE_MISSING");
+  }
+  const reference = context.operationRef(cellId);
+  if (typeof reference !== "string" || reference.length === 0) {
+    throw new Error(`CODEGEN_OPERATION_REFERENCE_MISSING: '${cellId}'.`);
+  }
+  return reference;
+}
+
+function codegenOutcomeLines() {
+  return [
+    "  const patternOutcome = (value, variant, disposition = \"completed\", routes = []) => ({",
+    "    value,",
+    "    ...(variant === undefined ? {} : { variant }),",
+    "    disposition,",
+    "    routes: [...routes]",
+    "  });"
+  ];
+}
+
+function codegenBranchLines(participants, decision, context, indent) {
+  const field = typeof decision.field === "string" ? decision.field : String(decision.field);
+  const lines = [`${indent}branchField = ${JSON.stringify(field)};`];
+  lines.push(participants.includes(decision.field)
+    ? `${indent}branch = await ${codegenReference(context, field)}(routed.value);`
+    : `${indent}branch = routed;`);
+  return lines;
+}
+
+function emitSequenceCode(instance, context) {
+  const lines = [
+    "async function (input, operations, cancelled) {",
+    ...codegenOutcomeLines(),
+    "  let current = input;",
+    "  let outcome = patternOutcome(input);"
+  ];
+  for (const cellId of instance.participantCellIds ?? []) {
+    lines.push(
+      `  outcome = await ${codegenReference(context, cellId)}(current);`,
+      "  if (outcome.disposition !== \"completed\") return outcome;",
+      "  current = outcome.value;"
+    );
+  }
+  lines.push("  return outcome;", "}");
+  return lines.join("\n");
+}
+
+function emitSelectionCode(instance, context) {
+  const participants = instance.participantCellIds ?? [];
+  if (participants.length === 0) {
+    throw new Error(`SELECTION_BRANCH_UNMATCHED: '${instance.patternId}'.`);
+  }
+  const decisions = Array.isArray(instance.decisions) ? instance.decisions : [];
+  const lines = [
+    "async function (input, operations, cancelled) {",
+    ...codegenOutcomeLines(),
+    `  const routed = await ${codegenReference(context, participants[0])}(input);`,
+    "  if (routed.disposition !== \"completed\") return routed;",
+    "  let branch;",
+    "  let branchField;",
+    "  switch (routed.variant) {"
+  ];
+  const claimed = new Set();
+  for (const decision of decisions) {
+    const values = Array.isArray(decision.values) ? decision.values : [];
+    const unclaimed = values.filter((value) => !claimed.has(JSON.stringify(value)));
+    if (unclaimed.length === 0) continue;
+    for (const value of unclaimed) claimed.add(JSON.stringify(value));
+    for (const value of unclaimed) {
+      lines.push(`    case ${JSON.stringify(value)}:`);
+      lines.push(...codegenBranchLines(participants, decision, context, "      "));
+      lines.push("      break;");
+    }
+  }
+  const defaultDecisionId = instance.selection?.defaultDecisionId;
+  const defaultDecision = typeof defaultDecisionId === "string"
+    ? decisions.find((decision) => decision.field === defaultDecisionId)
+    : decisions.find((decision) => decision.default === true);
+  lines.push("    default:");
+  if (defaultDecision === undefined) {
+    lines.push(`      throw new Error(${JSON.stringify(`SELECTION_BRANCH_UNMATCHED: '${instance.patternId}'.`)});`);
+  } else {
+    lines.push(...codegenBranchLines(participants, defaultDecision, context, "      "));
+    lines.push("      break;");
+  }
+  lines.push(
+    "  }",
+    "  return patternOutcome(branch.value, branch.variant, branch.disposition, [branchField, ...(branch.routes ?? [])]);",
+    "}"
+  );
+  return lines.join("\n");
+}
+
+function emitRecurrenceCode(instance, context) {
+  const recurrence = instance.recurrence;
+  const continuations = Array.isArray(recurrence?.continuationVariants) ? recurrence.continuationVariants : [];
+  if (recurrence === null || typeof recurrence !== "object" || continuations.length === 0 ||
+      typeof recurrence.stopVariant !== "string" ||
+      !Number.isInteger(recurrence.maximumIterations) || recurrence.maximumIterations < 1 ||
+      !["immediate", "route-cancelled", "complete-current"].includes(recurrence.cancellationPolicy)) {
+    throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${instance.patternId}'.`);
+  }
+  const participantOperations = (instance.participantCellIds ?? [])
+    .map((cellId) => codegenReference(context, cellId));
+  const lines = [
+    "async function (input, operations, cancelled) {",
+    ...codegenOutcomeLines(),
+    "  const normalizeVariant = (value) => {",
+    "    if (typeof value !== \"string\") return value;",
+    "    const normalized = value.toLowerCase()",
+    "      .replace(/[^a-z0-9._:-]+/g, \".\")",
+    "      .replace(/^[._:-]+/, \"\")",
+    "      .replace(/[._:-]+$/, \"\");",
+    "    return normalized.length > 0 ? normalized : undefined;",
+    "  };",
+    `  const participantOperations = [${participantOperations.join(", ")}];`,
+    "  const stepThrough = async (start) => {",
+    "    let value = start;",
+    "    let result = patternOutcome(start);",
+    "    for (const operation of participantOperations) {",
+    "      result = await operation(value);",
+    "      if (result.disposition !== \"completed\") return result;",
+    "      value = result.value;",
+    "    }",
+    "    return result;",
+    "  };",
+    `  const continuations = new Set(${JSON.stringify(continuations)});`,
+    `  const stopVariant = ${JSON.stringify(recurrence.stopVariant)};`,
+    `  const maximumIterations = ${recurrence.maximumIterations};`,
+    `  const cancellationPolicy = ${JSON.stringify(recurrence.cancellationPolicy)};`,
+    "  let current = input;",
+    "  for (let iterations = 0; ; iterations += 1) {",
+    "    if (typeof cancelled === \"function\" && cancelled() === true) {",
+    "      if (cancellationPolicy === \"complete-current\") {",
+    "        const completed = await stepThrough(current);",
+    "        return patternOutcome(completed.value, \"CANCELLED\", \"cancelled\");",
+    "      }",
+    "      return patternOutcome(current, \"CANCELLED\", \"cancelled\");",
+    "    }",
+    "    const outcome = await stepThrough(current);",
+    "    const variant = normalizeVariant(outcome.variant);",
+    "    if (outcome.disposition !== \"completed\" || variant === stopVariant) return outcome;",
+    "    if (!continuations.has(variant)) return outcome;",
+    "    if (iterations >= maximumIterations) {",
+    `      throw new Error(${JSON.stringify(`RECURRENCE_BOUND_EXCEEDED: '${instance.patternId}'.`)});`,
+    "    }",
+    "    current = outcome.value;",
+    "  }",
+    "}"
+  ];
+  return lines.join("\n");
+}
+
+export const codegenSequence = Object.freeze({
+  patternType: "sequence",
+  mode: "codegen",
+  emit: emitSequenceCode
+});
+
+export const codegenSelection = Object.freeze({
+  patternType: "selection",
+  mode: "codegen",
+  emit: emitSelectionCode
+});
+
+export const codegenRecurrence = Object.freeze({
+  patternType: "recurrence",
+  mode: "codegen",
+  emit: emitRecurrenceCode
+});
+
+export const codegenExecutionPatternResolvers = Object.freeze([
+  codegenSequence,
+  codegenSelection,
+  codegenRecurrence
+]);

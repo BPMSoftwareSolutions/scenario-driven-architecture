@@ -95,16 +95,76 @@ function rawVariants(cell: JsonRecord): readonly string[] {
   return Object.freeze([...variants]);
 }
 
-function scenarioIdOf(cell: JsonRecord): string {
-  const semanticAddress = typeof cell.semanticAddress === "string" ? cell.semanticAddress : "";
-  const segments = semanticAddress.split("/scenario/");
-  const raw = segments.length > 1 ? segments[segments.length - 1]! : String(cell.cellId ?? "");
-  const normalized = raw
+function enrichCarrier(carrier: unknown, edges: readonly JsonRecord[]): unknown {
+  const carrierRecord = classify(carrier);
+  if (carrierRecord === null) return carrier;
+  const edgeByRoute = new Map<string, JsonRecord>();
+  for (const edge of edges) {
+    const from = classify(edge.from);
+    const to = classify(edge.to);
+    if (!from || !to || typeof from.cellId !== "string" || typeof to.cellId !== "string") continue;
+    const key = `${normalizeScenarioId(from.cellId)}\u0000${normalizeScenarioId(to.cellId)}`;
+    if (!edgeByRoute.has(key)) edgeByRoute.set(key, edge);
+  }
+  const enrichRoute = (value: unknown, defaultFrom?: string): unknown => {
+    const route = classify(value);
+    if (route === null) return value;
+    const from = typeof route.fromCellId === "string" ? route.fromCellId : defaultFrom;
+    const to = typeof route.toCellId === "string"
+      ? route.toCellId
+      : typeof route.targetScenarioId === "string" ? `cell:scenario:${route.targetScenarioId}` : undefined;
+    const edge = from !== undefined && to !== undefined
+      ? edgeByRoute.get(`${normalizeScenarioId(from)}\u0000${normalizeScenarioId(to)}`)
+      : undefined;
+    return Object.freeze({
+      ...route,
+      ...(route.fromCellId === undefined && from !== undefined ? { fromCellId: from } : {}),
+      ...(route.toCellId === undefined && to !== undefined ? { toCellId: to } : {}),
+      ...(edge !== undefined && route.edgeKind === undefined && typeof edge.kind === "string" ? { edgeKind: edge.kind } : {}),
+      ...(edge !== undefined && route.groupId === undefined && typeof edge.groupId === "string" ? { groupId: edge.groupId } : {}),
+      ...(edge !== undefined && route.joinSlotId === undefined && typeof edge.joinSlotId === "string" ? { joinSlotId: edge.joinSlotId } : {}),
+      ...(edge !== undefined && route.selectsVariant === undefined && typeof edge.selectsVariant === "string" ? { selectsVariant: edge.selectsVariant } : {}),
+      ...(edge !== undefined && route.bindingAuthorityId === undefined && typeof edge.bindingAuthorityId === "string" ? { bindingAuthorityId: edge.bindingAuthorityId } : {})
+    });
+  };
+  const enrichScope = (value: unknown, defaultFrom?: string): JsonRecord => {
+    const scope = classify(value) ?? {};
+    const routes = Array.isArray(scope.routes) ? scope.routes.map((route) => enrichRoute(route, defaultFrom)) : [];
+    return Object.freeze({ ...scope, routes: Object.freeze(routes) });
+  };
+  const scopes = (value: unknown): readonly JsonRecord[] =>
+    Array.isArray(value) ? value.map((item) => classify(item)).filter((item): item is JsonRecord => item !== null) : [];
+  return Object.freeze({
+    ...carrierRecord,
+    scenarioCells: Object.freeze(scopes(carrierRecord.scenarioCells).map((scenario) =>
+      enrichScope(scenario, typeof scenario.scenarioId === "string" ? `cell:scenario:${scenario.scenarioId}` : undefined))),
+    eventExecutionProjections: Object.freeze(scopes(carrierRecord.eventExecutionProjections).map((projection) => enrichScope(projection))),
+    mechanicCircuits: Object.freeze(scopes(carrierRecord.mechanicCircuits).map((circuit) => enrichScope(circuit))),
+    providerCircuits: Object.freeze(scopes(carrierRecord.providerCircuits).map((circuit) => enrichScope(circuit)))
+  });
+}
+
+function normalizeScenarioId(value: string): string {
+  const normalized = value
     .toLowerCase()
     .replace(/[^a-z0-9._:-]+/g, ".")
     .replace(/^[._:-]+/, "")
     .replace(/[._:-]+$/, "");
   return (normalized.length > 0 ? normalized : "value").slice(0, 200);
+}
+
+function scenarioIdOf(cell: JsonRecord): string {
+  const semanticAddress = typeof cell.semanticAddress === "string" ? cell.semanticAddress : "";
+  const segments = semanticAddress.split("/scenario/");
+  const raw = segments.length > 1 ? segments[segments.length - 1]! : String(cell.cellId ?? "");
+  return normalizeScenarioId(raw);
+}
+
+function carrierScenarioIdOf(cell: JsonRecord): string {
+  const cellId = typeof cell.cellId === "string" ? cell.cellId : "";
+  return cellId.startsWith("cell:scenario:")
+    ? normalizeScenarioId(cellId.slice("cell:scenario:".length))
+    : scenarioIdOf(cell);
 }
 
 export class CsharpCapabilityExecutionEmitter {
@@ -178,10 +238,32 @@ export class CsharpCapabilityExecutionEmitter {
     });
 
     const scenarioVariants: Record<string, readonly string[]> = {};
+    const scenarios: JsonRecord[] = [];
     for (const cell of graph.cells) {
       if (cell.altitude !== "scenario") continue;
-      scenarioVariants[scenarioIdOf(cell as unknown as JsonRecord)] = rawVariants(cell as unknown as JsonRecord);
+      const scenarioCell = cell as unknown as JsonRecord;
+      scenarioVariants[scenarioIdOf(scenarioCell)] = rawVariants(scenarioCell);
+      const cellInput = classify(scenarioCell.input);
+      const cellOutcome = classify(scenarioCell.outcome);
+      const decomposition = graph.decompositions.find((candidate) =>
+        (candidate as unknown as JsonRecord).parentCellId === scenarioCell.cellId);
+      const exitCellIds = decomposition && Array.isArray((decomposition as unknown as JsonRecord).exitCellIds)
+        ? ((decomposition as unknown as JsonRecord).exitCellIds as unknown[]).filter((item): item is string => typeof item === "string")
+        : [];
+      scenarios.push(Object.freeze({
+        scenarioId: carrierScenarioIdOf(scenarioCell),
+        scenarioCellId: typeof scenarioCell.cellId === "string" ? scenarioCell.cellId : "",
+        exitCellId: exitCellIds.length > 0 ? exitCellIds[exitCellIds.length - 1]! : (typeof scenarioCell.cellId === "string" ? scenarioCell.cellId : ""),
+        inputContractId: cellInput && typeof cellInput.contractId === "string" ? cellInput.contractId : "",
+        outcomeContractId: cellOutcome && typeof cellOutcome.contractId === "string" ? cellOutcome.contractId : "",
+        outcomeVariants: rawVariants(scenarioCell)
+      }));
     }
+    scenarios.sort((left, right) => String(left.scenarioId).localeCompare(String(right.scenarioId)));
+    const rootCellId = typeof graph.rootCellId === "string" ? graph.rootCellId : "";
+    const rootScenarioId = rootCellId.startsWith("cell:scenario:")
+      ? normalizeScenarioId(rootCellId.slice("cell:scenario:".length))
+      : undefined;
 
     const operationDocument = {
       operationCatalogType: "execution-operation-catalog.v1",
@@ -189,6 +271,8 @@ export class CsharpCapabilityExecutionEmitter {
       canonicalGraphDigest: plan.canonicalGraphDigest,
       realizedGraphDigest: plan.realizedGraphDigest,
       scenarioVariants,
+      scenarios,
+      ...(rootScenarioId !== undefined ? { rootScenarioId } : {}),
       conformanceClosures: plan.conformanceClosures,
       operations
     };
@@ -204,7 +288,7 @@ export class CsharpCapabilityExecutionEmitter {
     ).replaceAll("/", "\\");
 
     return Object.freeze([
-      entry("csharp/capability-carrier.json", json(bound.carrier), executionPointers),
+      entry("csharp/capability-carrier.json", json(enrichCarrier(bound.carrier, graph.edges as unknown as readonly JsonRecord[])), executionPointers),
       entry("csharp/capability-contracts.json", json(plan.contractCatalog ?? {}), executionPointers),
       entry("csharp/capability-bindings.json", json(plan.bindingAuthorities ?? []), executionPointers),
       entry("csharp/execution-patterns.json", json(patternDocument), executionPointers),
@@ -274,6 +358,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -309,9 +394,6 @@ public static class ProjectedCapabilityExecution
     public static readonly string CapabilityId = OperationDocument["capabilityId"]!.GetValue<string>();
     public static readonly string CanonicalGraphDigest = OperationDocument["canonicalGraphDigest"]!.GetValue<string>();
     public static readonly string RealizedGraphDigest = OperationDocument["realizedGraphDigest"]!.GetValue<string>();
-    private static readonly JsonObject Projection = SelectProjection();
-    private static readonly string ProjectionScenarioId = Projection["parentScenarioId"]!.GetValue<string>();
-    private static readonly Dictionary<string, JsonObject> ProjectionCells = BuildProjectionCells();
     private static readonly Dictionary<string, JsonObject> OperationsByCell = BuildOperationsByCell();
     private static readonly HashSet<string> GroupPatternTypes = new(StringComparer.Ordinal)
     {
@@ -320,11 +402,13 @@ public static class ProjectedCapabilityExecution
     private static readonly Dictionary<string, JsonObject> PatternsByEntry = BuildPatternsByEntry();
     private static readonly Dictionary<string, JsonObject> PatternsByGroupId = BuildPatternsByGroupId();
     private static readonly Dictionary<string, JsonObject> BindingsByAuthority = BuildBindingsByAuthority();
-    private static readonly Dictionary<string, List<JsonObject>> RoutesByFrom = BuildRoutes();
-    private static readonly Dictionary<string, Dictionary<string, List<JsonObject>>> GroupsByFrom = BuildRouteGroups();
     private static readonly Dictionary<string, IReadOnlyList<string>> ScenarioVariants = BuildScenarioVariants();
     private static readonly JsonArray ConformanceClosures = OperationDocument["conformanceClosures"] as JsonArray ?? new JsonArray();
-    private static readonly string? TerminalCellId = ComputeTerminalCellId();
+    private static readonly Dictionary<string, JsonObject> ScenarioCellsById = BuildScenarioCells();
+    private static readonly Dictionary<string, List<JsonObject>> ScenarioRoutesById = BuildScenarioRoutes();
+    private static readonly Dictionary<string, JsonObject> ScenarioDescriptors = BuildScenarioDescriptors();
+    private static readonly Dictionary<string, ScenarioProgram> ScenarioPrograms = BuildScenarioPrograms();
+    private static readonly string? RootScenarioId = ResolveRootScenarioId();
 
     private static JsonObject LoadDocument(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)))!.AsObject();
@@ -332,29 +416,146 @@ public static class ProjectedCapabilityExecution
     private static JsonArray LoadArray(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name))) as JsonArray ?? new JsonArray();
 
-    private static JsonObject SelectProjection()
-    {
-        var projections = Carrier["eventExecutionProjections"]!.AsArray();
-        var scenarioCells = Carrier["scenarioCells"] as JsonArray;
-        var scenarioId = scenarioCells is { Count: > 0 } ? scenarioCells[0]!["scenarioId"]!.GetValue<string>() : null;
-        foreach (var node in projections)
-        {
-            var projection = node!.AsObject();
-            if (scenarioId is null || string.Equals(projection["parentScenarioId"]!.GetValue<string>(), scenarioId, StringComparison.Ordinal))
-                return projection;
-        }
-        throw new InvalidOperationException("PROJECTED_CAPABILITY_PROJECTION_MISSING");
-    }
-
-    private static Dictionary<string, JsonObject> BuildProjectionCells()
+    private static Dictionary<string, JsonObject> BuildProjectionCells(JsonObject projection)
     {
         var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-        foreach (var node in Projection["cells"]!.AsArray())
+        foreach (var node in projection["cells"]!.AsArray())
         {
             var cell = node!.AsObject();
             map[cell["cellId"]!.GetValue<string>()] = cell;
         }
         return map;
+    }
+
+    private sealed class ScenarioProgram
+    {
+        public string ScenarioId { get; init; } = string.Empty;
+        public JsonObject Projection { get; init; } = new();
+        public string RootCellId { get; init; } = string.Empty;
+        public string? TerminalCellId { get; init; }
+        public string? InputContractId { get; init; }
+        public string? OutcomeContractId { get; init; }
+        public IReadOnlyList<string> OutcomeVariants { get; init; } = Array.Empty<string>();
+        public Dictionary<string, JsonObject> Cells { get; init; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<JsonObject>> RoutesByFrom { get; init; } = new(StringComparer.Ordinal);
+        public Dictionary<string, Dictionary<string, List<JsonObject>>> GroupsByFrom { get; init; } = new(StringComparer.Ordinal);
+    }
+
+    private static Dictionary<string, JsonObject> BuildScenarioCells()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        if (Carrier["scenarioCells"] is not JsonArray cells) return map;
+        foreach (var node in cells)
+        {
+            if (node is not JsonObject cell) continue;
+            var scenarioId = cell["scenarioId"]?.GetValue<string>();
+            if (!string.IsNullOrEmpty(scenarioId)) map[scenarioId!] = cell;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, List<JsonObject>> BuildScenarioRoutes()
+    {
+        var map = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
+        foreach (var entry in ScenarioCellsById)
+        {
+            var routes = new List<JsonObject>();
+            if (entry.Value["routes"] is JsonArray declared)
+                foreach (var node in declared)
+                    if (node is JsonObject route) routes.Add(route);
+            routes.Sort((left, right) => string.CompareOrdinal(ScenarioRouteSortKey(left), ScenarioRouteSortKey(right)));
+            map[entry.Key] = routes;
+        }
+        return map;
+    }
+
+    private static string ScenarioRouteSortKey(JsonObject route) =>
+        (RouteText(route, "routeId") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "targetScenarioId") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "edgeKind") ?? string.Empty) + "\u0000"
+        + (RouteText(route, "selectsVariant") ?? string.Empty);
+
+    private static Dictionary<string, JsonObject> BuildScenarioDescriptors()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        if (OperationDocument["scenarios"] is not JsonArray declared) return map;
+        foreach (var node in declared)
+        {
+            if (node is not JsonObject descriptor) continue;
+            var scenarioId = descriptor["scenarioId"]?.GetValue<string>();
+            if (!string.IsNullOrEmpty(scenarioId)) map[scenarioId!] = descriptor;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, ScenarioProgram> BuildScenarioPrograms()
+    {
+        var map = new Dictionary<string, ScenarioProgram>(StringComparer.Ordinal);
+        if (Carrier["eventExecutionProjections"] is not JsonArray projections) return map;
+        foreach (var node in projections)
+        {
+            if (node is not JsonObject projection) continue;
+            var scenarioId = projection["parentScenarioId"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(scenarioId)) continue;
+            var cells = BuildProjectionCells(projection);
+            var routesByFrom = BuildRoutes(projection);
+            var descriptor = ScenarioDescriptors.TryGetValue(scenarioId!, out var declaredDescriptor) ? declaredDescriptor : null;
+            var outcomeVariants = descriptor?["outcomeVariants"] is JsonArray variantArray
+                ? variantArray.Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToArray()
+                : Array.Empty<string>();
+            map[scenarioId!] = new ScenarioProgram
+            {
+                ScenarioId = scenarioId!,
+                Projection = projection,
+                RootCellId = RouteText(projection, "rootCellId")
+                    ?? throw new InvalidOperationException("PROJECTED_CAPABILITY_PROJECTION_MISSING: '" + scenarioId + "'."),
+                TerminalCellId = ComputeTerminalCellId(projection, cells, routesByFrom),
+                InputContractId = descriptor is null ? null : RouteText(descriptor, "inputContractId"),
+                OutcomeContractId = descriptor is null ? null : RouteText(descriptor, "outcomeContractId"),
+                OutcomeVariants = outcomeVariants,
+                Cells = cells,
+                RoutesByFrom = routesByFrom,
+                GroupsByFrom = BuildRouteGroups(routesByFrom)
+            };
+        }
+        return map;
+    }
+
+    private static string? ResolveRootScenarioId()
+    {
+        if (OperationDocument["rootScenarioId"] is JsonValue declared
+            && declared.TryGetValue<string>(out var rootScenarioId) && rootScenarioId.Length > 0)
+            return rootScenarioId;
+        var incoming = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var routes in ScenarioRoutesById.Values)
+            foreach (var route in routes)
+            {
+                var target = ScenarioRouteTarget(route);
+                if (target is not null) incoming.Add(target);
+            }
+        string? fallback = null;
+        foreach (var scenario in ScenarioCellsById.Values
+            .OrderBy(item => item["sequence"] is JsonValue value && value.TryGetValue<int>(out var sequence) ? sequence : int.MaxValue)
+            .ThenBy(item => item["scenarioId"]?.GetValue<string>() ?? string.Empty, StringComparer.Ordinal))
+        {
+            var scenarioId = scenario["scenarioId"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(scenarioId)) continue;
+            fallback ??= scenarioId;
+            if (!incoming.Contains(scenarioId!)) return scenarioId;
+        }
+        return fallback;
+    }
+
+    private static string? ScenarioRouteTarget(JsonObject route)
+    {
+        if (string.Equals(RouteText(route, "semanticProgress"), "terminating", StringComparison.Ordinal)) return null;
+        var declared = RouteText(route, "targetScenarioId");
+        if (declared is not null) return declared;
+        var toCellId = RouteText(route, "toCellId");
+        const string prefix = "cell:scenario:";
+        return toCellId is not null && toCellId.StartsWith(prefix, StringComparison.Ordinal)
+            ? SemanticId(toCellId.Substring(prefix.Length))
+            : null;
     }
 
     private static Dictionary<string, JsonObject> BuildOperationsByCell()
@@ -409,10 +610,10 @@ public static class ProjectedCapabilityExecution
         return map;
     }
 
-    private static Dictionary<string, List<JsonObject>> BuildRoutes()
+    private static Dictionary<string, List<JsonObject>> BuildRoutes(JsonObject projection)
     {
         var map = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
-        foreach (var node in Projection["routes"]!.AsArray())
+        foreach (var node in projection["routes"]!.AsArray())
         {
             var route = node!.AsObject();
             var from = route["fromCellId"]!.GetValue<string>();
@@ -424,10 +625,11 @@ public static class ProjectedCapabilityExecution
         return map;
     }
 
-    private static Dictionary<string, Dictionary<string, List<JsonObject>>> BuildRouteGroups()
+    private static Dictionary<string, Dictionary<string, List<JsonObject>>> BuildRouteGroups(
+        Dictionary<string, List<JsonObject>> routesByFrom)
     {
         var map = new Dictionary<string, Dictionary<string, List<JsonObject>>>(StringComparer.Ordinal);
-        foreach (var entry in RoutesByFrom)
+        foreach (var entry in routesByFrom)
         {
             foreach (var route in entry.Value)
             {
@@ -489,13 +691,14 @@ public static class ProjectedCapabilityExecution
         return map;
     }
 
-    private static string? ComputeTerminalCellId()
+    private static string? ComputeTerminalCellId(JsonObject projection,
+        Dictionary<string, JsonObject> cells, Dictionary<string, List<JsonObject>> routesByFrom)
     {
-        foreach (var node in Projection["cells"]!.AsArray())
+        foreach (var node in projection["cells"]!.AsArray())
         {
             var cellId = node!["cellId"]!.GetValue<string>();
-            if (!RoutesByFrom.TryGetValue(cellId, out var routes)) return cellId;
-            if (routes.All(route => !ProjectionCells.ContainsKey(route["toCellId"]!.GetValue<string>()))) return cellId;
+            if (!routesByFrom.TryGetValue(cellId, out var routes)) return cellId;
+            if (routes.All(route => !cells.ContainsKey(route["toCellId"]!.GetValue<string>()))) return cellId;
         }
         return null;
     }
@@ -648,8 +851,54 @@ ${patternCases}
 
         public async Task<JsonObject> RunAsync(JsonNode? input)
         {
+            if (RootScenarioId is null) throw new InvalidOperationException("CAPABILITY_CARRIER_HAS_NO_SCENARIOS");
             _rootInput = input?.DeepClone();
-            var cursor = Projection["rootCellId"]?.GetValue<string>();
+            var executions = new JsonArray();
+            var occurrenceByScenario = new Dictionary<string, int>(StringComparer.Ordinal);
+            var pending = new List<KeyValuePair<string, JsonNode?>> { new(RootScenarioId, input?.DeepClone()) };
+            PatternOutcome? final = null;
+            var guard = 0;
+            while (pending.Count > 0)
+            {
+                if (++guard > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
+                var token = pending[0];
+                pending.RemoveAt(0);
+                if (!ScenarioPrograms.TryGetValue(token.Key, out var program))
+                    throw new InvalidOperationException("CAPABILITY_CARRIER_PROJECTION_MISSING: '" + token.Key + "'.");
+                var outcome = await ExecuteScenarioAsync(program, token.Value).ConfigureAwait(false);
+                final = outcome;
+                var occurrence = occurrenceByScenario.TryGetValue(token.Key, out var currentOccurrence) ? currentOccurrence : 0;
+                occurrenceByScenario[token.Key] = occurrence + 1;
+                executions.Add(new JsonObject
+                {
+                    ["executionId"] = _rootExecutionId + ":" + token.Key + (occurrence > 0 ? ":" + occurrence : string.Empty),
+                    ["rootExecutionId"] = _rootExecutionId,
+                    ["parentExecutionId"] = null,
+                    ["scenarioId"] = token.Key,
+                    ["disposition"] = outcome.Disposition,
+                    ["outcome"] = null
+                });
+                foreach (var continuation in RouteScenario(token.Key, outcome)) pending.Add(continuation);
+            }
+            if (final is null) throw new InvalidOperationException("CAPABILITY_CARRIER_NO_TERMINAL_OUTCOME");
+            return Compose(executions, final);
+        }
+
+        private async Task<PatternOutcome> ExecuteScenarioAsync(ScenarioProgram program, JsonNode? input)
+        {
+            if (program.InputContractId is not null && _admission is not null
+                && !await _admission.AdmitsAsync(program.InputContractId, input, _options.CancellationToken).ConfigureAwait(false))
+                return new PatternOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected");
+            var walked = await WalkAsync(program, input).ConfigureAwait(false);
+            if (program.OutcomeContractId is not null && _admission is not null
+                && !await _admission.AdmitsAsync(program.OutcomeContractId, walked.Value, _options.CancellationToken).ConfigureAwait(false))
+                return new PatternOutcome(walked.Value?.DeepClone(), "OUTCOME_REJECTED", "rejected");
+            return walked;
+        }
+
+        private async Task<PatternOutcome> WalkAsync(ScenarioProgram program, JsonNode? input)
+        {
+            var cursor = program.RootCellId;
             JsonNode? value = input?.DeepClone();
             string? declaredVariant = null;
             var guard = 0;
@@ -658,77 +907,124 @@ ${patternCases}
                 if (++guard > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
                 var pattern = PatternsByEntry.TryGetValue(cursor, out var foundPattern) ? foundPattern : null;
                 RoutedOutcome routed;
-                if (pattern is not null && !HasDeclaredFixtureOutcome(cursor, value))
+                if (pattern is not null && !HasDeclaredFixtureOutcome(program, cursor, value))
                 {
                     var outcome = await ResolvePatternAsync(
                         pattern,
                         value,
                         new ExecutionPatternContext(
-                            (cellId, stepInput, iterationId) => StepCellAsync(cellId, stepInput, iterationId),
+                            (cellId, stepInput, iterationId) => StepCellAsync(program, cellId, stepInput, iterationId),
                             null,
                             () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
                     if (outcome.Variant is not null) declaredVariant = outcome.Variant;
-                    routed = await RouteAsync(ContinuationCell(pattern, outcome), outcome, declaredVariant).ConfigureAwait(false);
+                    routed = await RouteAsync(program, ContinuationCell(pattern, outcome), outcome, declaredVariant).ConfigureAwait(false);
                 }
                 else
                 {
-                    var outcome = await StepCellAsync(cursor, value, null).ConfigureAwait(false);
+                    var outcome = await StepCellAsync(program, cursor, value, null).ConfigureAwait(false);
                     if (outcome.Variant is not null) declaredVariant = outcome.Variant;
-                    routed = await RouteAsync(cursor, outcome, declaredVariant).ConfigureAwait(false);
+                    routed = await RouteAsync(program, cursor, outcome, declaredVariant).ConfigureAwait(false);
                 }
                 value = routed.Value;
                 cursor = routed.Cursor;
                 declaredVariant = routed.Variant;
             }
-            var variant = declaredVariant ?? ResolveVariant(value, ScenarioVariantsFor(ProjectionScenarioId));
-            return Compose(value, variant);
+            var variant = declaredVariant ?? ResolveVariant(value, program.OutcomeVariants.Count > 0
+                ? program.OutcomeVariants
+                : ScenarioVariantsFor(program.ScenarioId));
+            return new PatternOutcome(value, variant, "completed");
+        }
+
+        private List<KeyValuePair<string, JsonNode?>> RouteScenario(string scenarioId, PatternOutcome outcome)
+        {
+            var continuations = new List<KeyValuePair<string, JsonNode?>>();
+            if (!ScenarioRoutesById.TryGetValue(scenarioId, out var routes) || routes.Count == 0) return continuations;
+            var selected = SelectRoutes(routes, outcome);
+            if (selected.Count == 0) return continuations;
+            foreach (var route in selected.Where(route => RouteText(route, "groupId") is null))
+                AddScenarioContinuation(continuations, scenarioId, route, outcome.Value);
+            foreach (var group in selected
+                .Where(route => RouteText(route, "groupId") is not null)
+                .GroupBy(route => RouteText(route, "groupId")!)
+                .OrderBy(group => group.Key, StringComparer.Ordinal))
+            {
+                var members = group.ToList();
+                var kind = ScenarioGroupKind(group.Key, members);
+                if (string.Equals(kind, "selection", StringComparison.Ordinal))
+                    AddScenarioContinuation(continuations, scenarioId, SelectBranch(group.Key, members, outcome.Variant), outcome.Value);
+                else if (string.Equals(kind, "recurrence", StringComparison.Ordinal))
+                    AddScenarioContinuation(continuations, scenarioId, SelectRecurrence(group.Key, members, outcome.Variant), outcome.Value);
+                else
+                    foreach (var route in members) AddScenarioContinuation(continuations, scenarioId, route, outcome.Value);
+            }
+            return continuations;
+        }
+
+        private static string ScenarioGroupKind(string groupId, List<JsonObject> members)
+        {
+            var edgeKind = RouteText(members[0], "edgeKind");
+            if (!string.IsNullOrEmpty(edgeKind)) return edgeKind!;
+            return PatternsByGroupId.TryGetValue(groupId, out var pattern)
+                ? pattern["patternType"]?.GetValue<string>() ?? "sequence"
+                : "sequence";
+        }
+
+        private void AddScenarioContinuation(List<KeyValuePair<string, JsonNode?>> continuations,
+            string scenarioId, JsonObject route, JsonNode? value)
+        {
+            var target = ScenarioRouteTarget(route);
+            if (target is null) return;
+            var fromCellId = RouteText(route, "fromCellId") ?? "cell:scenario:" + scenarioId;
+            var toCellId = RouteText(route, "toCellId") ?? "cell:scenario:" + target;
+            RecordEdge(fromCellId, toCellId, "admitted");
+            continuations.Add(new KeyValuePair<string, JsonNode?>(target, ProjectRoute(route, value)));
         }
 
         private sealed record RoutedOutcome(JsonNode? Value, string? Cursor, string? Variant);
 
-        private async Task<RoutedOutcome> RouteAsync(string? fromCellId, PatternOutcome outcome, string? declaredVariant)
+        private async Task<RoutedOutcome> RouteAsync(ScenarioProgram program, string? fromCellId, PatternOutcome outcome, string? declaredVariant)
         {
-            if (fromCellId is null || !ProjectionCells.ContainsKey(fromCellId))
+            if (fromCellId is null || !program.Cells.ContainsKey(fromCellId))
                 return new RoutedOutcome(outcome.Value, null, declaredVariant);
-            var routes = SelectRoutes(fromCellId, outcome);
-            if (routes.Count == 0)
+            var routes = program.RoutesByFrom.TryGetValue(fromCellId, out var declaredRoutes) ? declaredRoutes : null;
+            var selected = SelectRoutes(routes, outcome);
+            if (selected.Count == 0)
                 return new RoutedOutcome(outcome.Value, null, declaredVariant);
-            var grouped = routes.Where(route => RouteText(route, "groupId") is not null).ToList();
+            var grouped = selected.Where(route => RouteText(route, "groupId") is not null).ToList();
             if (grouped.Count == 0)
-                return await TraverseRouteAsync(routes[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false);
+                return await TraverseRouteAsync(program, selected[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false);
             var groupId = RouteText(grouped[0], "groupId")!;
             var edgeKind = RouteText(grouped[0], "edgeKind") ?? "sequence";
             return edgeKind switch
             {
-                "selection" => await TraverseRouteAsync(
+                "selection" => await TraverseRouteAsync(program,
                     SelectBranch(groupId, grouped, outcome.Variant), fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
-                "recurrence" => await TraverseRouteAsync(
+                "recurrence" => await TraverseRouteAsync(program,
                     SelectRecurrence(groupId, grouped, outcome.Variant), fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
-                "broadcast" => await BroadcastAsync(fromCellId, grouped, outcome.Value, declaredVariant).ConfigureAwait(false),
-                "join" => await JoinAsync(fromCellId, grouped, outcome, declaredVariant).ConfigureAwait(false),
-                "failure" or "cancellation" => await TraverseRouteAsync(
-                    grouped[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false),
-                _ => await TraverseRouteAsync(grouped[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false)
+                "broadcast" => await BroadcastAsync(program, fromCellId, grouped, outcome.Value, declaredVariant).ConfigureAwait(false),
+                "join" => await JoinAsync(program, fromCellId, grouped, outcome, declaredVariant).ConfigureAwait(false),
+                _ => await TraverseRouteAsync(program, grouped[0], fromCellId, outcome.Value, declaredVariant).ConfigureAwait(false)
             };
         }
 
-        private async Task<RoutedOutcome> TraverseRouteAsync(JsonObject route, string fromCellId, JsonNode? value, string? declaredVariant)
+        private async Task<RoutedOutcome> TraverseRouteAsync(ScenarioProgram program, JsonObject route,
+            string fromCellId, JsonNode? value, string? declaredVariant)
         {
             var toCellId = RouteText(route, "toCellId")!;
             var bound = ProjectRoute(route, value);
             var edgeKind = RouteText(route, "edgeKind");
             var handoff = string.Equals(edgeKind, "failure", StringComparison.Ordinal)
                 || string.Equals(edgeKind, "cancellation", StringComparison.Ordinal);
-            if (!ProjectionCells.ContainsKey(toCellId))
+            if (!program.Cells.ContainsKey(toCellId))
                 return new RoutedOutcome(bound, null, handoff ? null : declaredVariant);
             RecordEdge(fromCellId, toCellId, "admitted");
             return new RoutedOutcome(bound, toCellId, handoff ? null : declaredVariant);
         }
 
-        private List<JsonObject> SelectRoutes(string cellId, PatternOutcome outcome)
+        private static List<JsonObject> SelectRoutes(List<JsonObject>? routes, PatternOutcome outcome)
         {
             var selected = new List<JsonObject>();
-            if (!RoutesByFrom.TryGetValue(cellId, out var routes)) return selected;
+            if (routes is null) return selected;
             var failed = string.Equals(outcome.Disposition, "failed", StringComparison.Ordinal)
                 || string.Equals(outcome.Disposition, "rejected", StringComparison.Ordinal);
             var cancelled = string.Equals(outcome.Disposition, "cancelled", StringComparison.Ordinal);
@@ -797,23 +1093,23 @@ ${patternCases}
             return routes[0];
         }
 
-        private async Task<RoutedOutcome> BroadcastAsync(string fromCellId, List<JsonObject> legs, JsonNode? value, string? declaredVariant)
+        private async Task<RoutedOutcome> BroadcastAsync(ScenarioProgram program, string fromCellId, List<JsonObject> legs, JsonNode? value, string? declaredVariant)
         {
             var continuation = new RoutedOutcome(value, null, declaredVariant);
             foreach (var route in legs)
             {
                 var toCellId = RouteText(route, "toCellId")!;
-                if (!ProjectionCells.ContainsKey(toCellId)) continue;
+                if (!program.Cells.ContainsKey(toCellId)) continue;
                 var bound = ProjectRoute(route, value);
                 RecordEdge(fromCellId, toCellId, "admitted");
-                var legOutcome = await StepCellAsync(toCellId, bound, null).ConfigureAwait(false);
-                var routed = await RouteAsync(toCellId, legOutcome, legOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
+                var legOutcome = await StepCellAsync(program, toCellId, bound, null).ConfigureAwait(false);
+                var routed = await RouteAsync(program, toCellId, legOutcome, legOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
                 if (routed.Cursor is not null) continuation = routed;
             }
             return continuation;
         }
 
-        private async Task<RoutedOutcome> JoinAsync(string fromCellId, List<JsonObject> legs, PatternOutcome outcome, string? declaredVariant)
+        private async Task<RoutedOutcome> JoinAsync(ScenarioProgram program, string fromCellId, List<JsonObject> legs, PatternOutcome outcome, string? declaredVariant)
         {
             var groupId = RouteText(legs[0], "groupId")!;
             var joinCellId = RouteText(legs[0], "toCellId")!;
@@ -844,7 +1140,7 @@ ${patternCases}
                 buffer.DeepClone(),
                 new ExecutionPatternContext(
                     (cellId, stepInput, iterationId) => BufferedJoinStepAsync(
-                        cellId, stepInput, iterationId, buffer, slotByLeg, joinCellId),
+                        program, cellId, stepInput, iterationId, buffer, slotByLeg, joinCellId),
                     null,
                     () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
             _joinBuffers.Remove(groupId);
@@ -852,10 +1148,11 @@ ${patternCases}
             if (!_completedJoins.TryGetValue(groupId, out completed))
                 _completedJoins[groupId] = completed = new HashSet<string>(StringComparer.Ordinal);
             completed.Add(joinCellId);
-            return await RouteAsync(joinCellId, joinOutcome, joinOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
+            return await RouteAsync(program, joinCellId, joinOutcome, joinOutcome.Variant ?? declaredVariant).ConfigureAwait(false);
         }
 
         private async ValueTask<PatternOutcome> BufferedJoinStepAsync(
+            ScenarioProgram program,
             string cellId,
             JsonNode? input,
             string? iterationId,
@@ -867,7 +1164,7 @@ ${patternCases}
                 && slotByLeg.TryGetValue(cellId, out var slotId)
                 && buffer.TryGetPropertyValue(slotId, out var buffered))
                 return new PatternOutcome(buffered?.DeepClone());
-            return await StepCellAsync(cellId, input, iterationId).ConfigureAwait(false);
+            return await StepCellAsync(program, cellId, input, iterationId).ConfigureAwait(false);
         }
 
         private static JsonObject JoinPattern(string groupId, string joinCellId, List<JsonObject> legs)
@@ -934,7 +1231,7 @@ ${patternCases}
             });
         }
 
-        private async ValueTask<PatternOutcome> StepCellAsync(string cellId, JsonNode? input, string? iterationId)
+        private async ValueTask<PatternOutcome> StepCellAsync(ScenarioProgram program, string cellId, JsonNode? input, string? iterationId)
         {
             if (++_cellSteps > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
             if (!OperationsByCell.TryGetValue(cellId, out var operation))
@@ -947,7 +1244,7 @@ ${patternCases}
                 RecordCell(cellId, operation, rejected);
                 return rejected;
             }
-            var fixture = TryResolveFixtureOutcome(cellId, input);
+            var fixture = TryResolveFixtureOutcome(program, cellId, input);
             PatternOutcome outcome;
             if (fixture is not null) outcome = fixture;
             else if (operation["operationIndex"] is JsonValue indexValue && indexValue.TryGetValue<int>(out var operationIndex))
@@ -1039,21 +1336,21 @@ ${patternCases}
             return pattern["patternType"]?.GetValue<string>() == "sequence" ? participants[^1] : participants[0];
         }
 
-        private bool HasDeclaredFixtureOutcome(string cellId, JsonNode? input)
+        private bool HasDeclaredFixtureOutcome(ScenarioProgram program, string cellId, JsonNode? input)
         {
             var portId = OperationsByCell.TryGetValue(cellId, out var operation) && operation["portId"] is JsonValue portValue
                 ? portValue.GetValue<string>() : null;
-            var scenarioId = string.Equals(cellId, TerminalCellId, StringComparison.Ordinal) ? ProjectionScenarioId : null;
+            var scenarioId = string.Equals(cellId, program.TerminalCellId, StringComparison.Ordinal) ? program.ScenarioId : null;
             return (scenarioId is not null && _options.GraphOutcomes?[scenarioId] is not null)
                 || _options.GraphOutcomes?[cellId] is not null
                 || (portId is not null && _options.PortOutcomes?[portId] is not null);
         }
 
-        private PatternOutcome? TryResolveFixtureOutcome(string cellId, JsonNode? input)
+        private PatternOutcome? TryResolveFixtureOutcome(ScenarioProgram program, string cellId, JsonNode? input)
         {
             var portId = OperationsByCell.TryGetValue(cellId, out var operation) && operation["portId"] is JsonValue portValue
                 ? portValue.GetValue<string>() : null;
-            var scenarioId = string.Equals(cellId, TerminalCellId, StringComparison.Ordinal) ? ProjectionScenarioId : null;
+            var scenarioId = string.Equals(cellId, program.TerminalCellId, StringComparison.Ordinal) ? program.ScenarioId : null;
             JsonNode? declared = null;
             if (scenarioId is not null && _options.GraphOutcomes is not null && _options.GraphOutcomes[scenarioId] is JsonNode graphDeclared)
                 declared = graphDeclared;
@@ -1099,38 +1396,72 @@ ${patternCases}
                 ["cellExecutionId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
                 ["occurrenceId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
                 ["outcomeVariant"] = outcome.Variant,
+                ["outcomeDigest"] = CanonicalDigest(outcome.Value),
                 ["disposition"] = outcome.Disposition,
                 ["providerProfileId"] = operation["providerProfileId"]?.DeepClone(),
                 ["logicalOrder"] = _logicalOrder++
             });
         }
 
-        private JsonObject Compose(JsonNode? outcome, string variant)
+        private static string CanonicalDigest(JsonNode? value)
         {
-            var executions = new JsonArray
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
             {
-                new JsonObject
-                {
-                    ["executionId"] = _rootExecutionId + ":" + ProjectionScenarioId,
-                    ["rootExecutionId"] = _rootExecutionId,
-                    ["parentExecutionId"] = null,
-                    ["scenarioId"] = ProjectionScenarioId,
-                    ["disposition"] = "completed",
-                    ["outcome"] = null
-                }
-            };
+                Indented = false,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            }))
+            {
+                WriteCanonical(writer, value);
+            }
+            return "sha256:" + Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
+        }
+
+        private static void WriteCanonical(Utf8JsonWriter writer, JsonNode? value)
+        {
+            switch (value)
+            {
+                case null:
+                    writer.WriteNullValue();
+                    break;
+                case JsonObject source:
+                    writer.WriteStartObject();
+                    foreach (var field in source.OrderBy(item => item.Key, StringComparer.Ordinal))
+                    {
+                        writer.WritePropertyName(field.Key);
+                        WriteCanonical(writer, field.Value);
+                    }
+                    writer.WriteEndObject();
+                    break;
+                case JsonArray array:
+                    writer.WriteStartArray();
+                    foreach (var item in array) WriteCanonical(writer, item);
+                    writer.WriteEndArray();
+                    break;
+                case JsonValue scalar:
+                    scalar.WriteTo(writer);
+                    break;
+                default:
+                    writer.WriteNullValue();
+                    break;
+            }
+        }
+
+        private JsonObject Compose(JsonArray executions, PatternOutcome final)
+        {
+            var disposition = string.Equals(final.Disposition, "completed", StringComparison.Ordinal) ? "terminated" : final.Disposition;
             return new JsonObject
             {
-                ["disposition"] = "terminated",
-                ["outcome"] = outcome?.DeepClone(),
-                ["outcomeVariant"] = variant,
+                ["disposition"] = disposition,
+                ["outcome"] = final.Value?.DeepClone(),
+                ["outcomeVariant"] = final.Variant,
                 ["executions"] = executions,
                 ["observations"] = new JsonArray(),
                 ["graphExecution"] = new JsonObject
                 {
-                    ["disposition"] = "completed",
-                    ["outcome"] = outcome?.DeepClone(),
-                    ["outcomeVariant"] = variant,
+                    ["disposition"] = final.Disposition,
+                    ["outcome"] = final.Value?.DeepClone(),
+                    ["outcomeVariant"] = final.Variant,
                     ["cellTestimony"] = _cellTestimony,
                     ["edgeTestimony"] = _edgeTestimony
                 }
@@ -1184,11 +1515,19 @@ ${patternCases}
             && graphExecution["edgeTestimony"] is JsonArray edgeTestimony)
         {
             var declaredRoutes = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var node in Projection["routes"]!.AsArray())
-            {
-                var route = node!.AsObject();
-                declaredRoutes.Add(RouteKey(route["fromCellId"]!.GetValue<string>(), route["toCellId"]!.GetValue<string>()));
-            }
+            foreach (var program in ScenarioPrograms.Values)
+                foreach (var node in program.Projection["routes"]!.AsArray())
+                {
+                    var route = node!.AsObject();
+                    declaredRoutes.Add(RouteKey(route["fromCellId"]!.GetValue<string>(), route["toCellId"]!.GetValue<string>()));
+                }
+            foreach (var routes in ScenarioRoutesById.Values)
+                foreach (var route in routes)
+                {
+                    var fromCellId = RouteText(route, "fromCellId");
+                    var toCellId = RouteText(route, "toCellId");
+                    if (fromCellId is not null && toCellId is not null) declaredRoutes.Add(RouteKey(fromCellId, toCellId));
+                }
             foreach (var item in cellTestimony)
             {
                 var cellId = item?["cellId"]?.GetValue<string>() ?? "";

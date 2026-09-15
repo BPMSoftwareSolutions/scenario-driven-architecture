@@ -42,6 +42,8 @@ interface ScenarioDescriptor {
   readonly scenarioId: string;
   readonly scenarioCellId: string;
   readonly exitCellId: string;
+  readonly inputContractId: string;
+  readonly outcomeContractId: string;
   readonly outcomeVariants: readonly string[];
 }
 
@@ -127,6 +129,9 @@ export class CapabilityExecutionEmitter {
       .map((operation) => this.describeOperation(operation, cellsById, registry, moduleReference))
       .sort((left, right) => compare(text(left.operationId, "OPERATION_ID"), text(right.operationId, "OPERATION_ID")));
     const scenarios = this.describeScenarios(graph, bound.carrier);
+    const rootScenarioId = typeof graph.rootCellId === "string" && graph.rootCellId.startsWith(SCENARIO_CELL_PREFIX)
+      ? semanticId(graph.rootCellId.slice(SCENARIO_CELL_PREFIX.length))
+      : undefined;
     const bindingDescriptors = this.describeBindings(plan.bindingAuthorities ?? [], registry, moduleReference);
     const cellContracts = Object.freeze(Object.fromEntries(graph.cells.map((cell) => [cell.cellId, Object.freeze({
       inputContractId: cell.input.contractId,
@@ -152,6 +157,7 @@ export class CapabilityExecutionEmitter {
         : plan.capabilityId,
       operations: descriptors,
       scenarios,
+      ...(rootScenarioId !== undefined ? { rootScenarioId } : {}),
       cellContracts,
       conformanceClosures: [...(plan.conformanceClosures ?? [])]
     });
@@ -239,6 +245,8 @@ export class CapabilityExecutionEmitter {
         scenarioId,
         scenarioCellId,
         exitCellId,
+        inputContractId: graphScenarioCell?.input.contractId ?? "",
+        outcomeContractId: graphScenarioCell?.outcome.contractId ?? "",
         outcomeVariants: Object.freeze([...(graphScenarioCell?.outcome.variants ?? [])])
       });
     }).sort((left, right) => compare(left.scenarioId, right.scenarioId)));
@@ -288,16 +296,18 @@ export class CapabilityExecutionEmitter {
       const to = typeof route.toCellId === "string"
         ? route.toCellId
         : typeof route.targetScenarioId === "string" ? `${SCENARIO_CELL_PREFIX}${route.targetScenarioId}` : undefined;
-      if (from === undefined || to === undefined) return route;
-      const edge = edgeByRoute.get(`${from}\u0000${to}`);
-      if (edge === undefined) return route;
+      const edge = from !== undefined && to !== undefined
+        ? edgeByRoute.get(`${semanticId(from)}\u0000${semanticId(to)}`)
+        : undefined;
       return Object.freeze({
         ...route,
-        ...(route.edgeKind === undefined && typeof edge.kind === "string" ? { edgeKind: edge.kind } : {}),
-        ...(route.groupId === undefined && typeof edge.groupId === "string" ? { groupId: edge.groupId } : {}),
-        ...(route.joinSlotId === undefined && typeof edge.joinSlotId === "string" ? { joinSlotId: edge.joinSlotId } : {}),
-        ...(route.selectsVariant === undefined && typeof edge.selectsVariant === "string" ? { selectsVariant: edge.selectsVariant } : {}),
-        ...(route.bindingAuthorityId === undefined && typeof edge.bindingAuthorityId === "string" ? { bindingAuthorityId: edge.bindingAuthorityId } : {})
+        ...(route.fromCellId === undefined && from !== undefined ? { fromCellId: from } : {}),
+        ...(route.toCellId === undefined && to !== undefined ? { toCellId: to } : {}),
+        ...(edge !== undefined && route.edgeKind === undefined && typeof edge.kind === "string" ? { edgeKind: edge.kind } : {}),
+        ...(edge !== undefined && route.groupId === undefined && typeof edge.groupId === "string" ? { groupId: edge.groupId } : {}),
+        ...(edge !== undefined && route.joinSlotId === undefined && typeof edge.joinSlotId === "string" ? { joinSlotId: edge.joinSlotId } : {}),
+        ...(edge !== undefined && route.selectsVariant === undefined && typeof edge.selectsVariant === "string" ? { selectsVariant: edge.selectsVariant } : {}),
+        ...(edge !== undefined && route.bindingAuthorityId === undefined && typeof edge.bindingAuthorityId === "string" ? { bindingAuthorityId: edge.bindingAuthorityId } : {})
       });
     };
     const enrichScope = (scopeValue: unknown, defaultFrom?: string): JsonRecord => {
@@ -385,9 +395,10 @@ export class CapabilityExecutionEmitter {
       "const operationDescriptorByCellId = Object.freeze(Object.fromEntries(descriptors.map((descriptor) => [descriptor.cellId, descriptor])));",
       "const scenarioByScenarioId = Object.freeze(Object.fromEntries((descriptorDocument.scenarios ?? []).map((scenario) => [scenario.scenarioId, scenario])));",
       "const scenarioByExitCellId = Object.freeze(Object.fromEntries((descriptorDocument.scenarios ?? []).map((scenario) => [scenario.exitCellId, scenario])));",
+      "const rootScenarioId = typeof descriptorDocument.rootScenarioId === \"string\" ? descriptorDocument.rootScenarioId : undefined;",
       "const conformanceClosures = Object.freeze([...(descriptorDocument.conformanceClosures ?? [])]);",
       "",
-      "export { conformanceClosures, operationDescriptorByCellId, scenarioByExitCellId, scenarioByScenarioId };",
+      "export { conformanceClosures, operationDescriptorByCellId, rootScenarioId, scenarioByExitCellId, scenarioByScenarioId };",
       ""
     ];
     const implementationNames: string[] = [];
@@ -477,6 +488,7 @@ import {
   conformanceClosures,
   operationDescriptorByCellId,
   operationFunctions,
+  rootScenarioId,
   scenarioByExitCellId,
   scenarioByScenarioId
 } from "./capability-operations.generated.mjs";
@@ -511,6 +523,25 @@ function semanticId(value) {
     .replace(/^[._:-]+/, "")
     .replace(/[._:-]+$/, "");
   return (normalized.length > 0 ? normalized : "value").slice(0, 200);
+}
+
+const SCENARIO_CELL_PREFIX = "cell:scenario:";
+
+function compareText(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value !== null && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function valueDigest(value) {
+  const encoded = canonicalJson(value) ?? "null";
+  return "sha256:" + crypto.createHash("sha256").update(encoded).digest("hex");
 }
 
 function patternOutcome(value, variant, disposition = "completed", routes = []) {
@@ -596,6 +627,14 @@ function admitContract(cellId, value, direction) {
   return contractAdmission.admits(contractId, value) === true;
 }
 
+function admitScenarioContract(scenario, value, direction) {
+  const contractId = scenario && typeof scenario[direction] === "string" ? scenario[direction] : "";
+  if (contractId.length === 0) return true;
+  const contracts = contractsDocument.contracts;
+  if (!contracts || typeof contracts !== "object" || !Object.hasOwn(contracts, contractId)) return true;
+  return contractAdmission.admits(contractId, value) === true;
+}
+
 const GROUP_PATTERN_TYPES = new Set(["selection", "broadcast", "join", "recurrence", "failure", "cancellation", "decomposition", "for-each"]);
 const STRUCTURAL_PATTERN_TYPES = new Set(["selection", "broadcast", "join", "failure", "cancellation"]);
 const STEP_BOUND = 100000;
@@ -626,10 +665,20 @@ const carrierCellIds = new Set();
 const carrierRouteKeys = new Set();
 for (const projection of carrier.eventExecutionProjections ?? []) {
   for (const cell of projection.cells ?? []) carrierCellIds.add(cell.cellId);
-  for (const route of projection.routes ?? []) carrierRouteKeys.add(route.fromCellId + "->" + route.toCellId);
+  for (const route of projection.routes ?? []) carrierRouteKeys.add("route:" + route.fromCellId + "->" + route.toCellId);
 }
 for (const circuit of [...(carrier.mechanicCircuits ?? []), ...(carrier.providerCircuits ?? [])]) {
   for (const cell of circuit.cells ?? []) carrierCellIds.add(cell.cellId);
+}
+for (const scenario of carrier.scenarioCells ?? []) {
+  const scenarioCellId = typeof scenario.scenarioCellId === "string" ? scenario.scenarioCellId : SCENARIO_CELL_PREFIX + scenario.scenarioId;
+  for (const route of scenario.routes ?? []) {
+    const fromCellId = typeof route.fromCellId === "string" ? route.fromCellId : scenarioCellId;
+    const toCellId = typeof route.toCellId === "string"
+      ? route.toCellId
+      : typeof route.targetScenarioId === "string" ? SCENARIO_CELL_PREFIX + route.targetScenarioId : undefined;
+    if (toCellId !== undefined) carrierRouteKeys.add("route:" + fromCellId + "->" + toCellId);
+  }
 }
 
 function routeKind(route) {
@@ -688,6 +737,7 @@ function recordCellTestimony(cellId, outcome, runtime) {
     providerProfileId: descriptor && typeof descriptor.providerProfileId === "string" ? descriptor.providerProfileId : null,
     outcomeVariant: outcome.variant ?? null,
     disposition: outcome.disposition,
+    outcomeDigest: valueDigest(outcome.value),
     logicalOrder: runtime.testimony.order++
   }));
 }
@@ -695,7 +745,7 @@ function recordCellTestimony(cellId, outcome, runtime) {
 function recordEdgeTestimony(runtime, route, admissionDisposition = "admitted") {
   runtime.testimony.edges.push(Object.freeze({
     testimonyType: "edge-execution-testimony.v1",
-    edgeId: route.fromCellId + "->" + route.toCellId,
+    edgeId: "route:" + route.fromCellId + "->" + route.toCellId,
     sourceCellId: route.fromCellId,
     destinationCellId: route.toCellId,
     ...(typeof route.edgeKind === "string" ? { edgeKind: route.edgeKind } : {}),
@@ -1041,26 +1091,38 @@ async function runProjection(projection, input, runtime) {
   return walk.final;
 }
 
-function scenarioExecutionOrder() {
-  const scenarios = carrier.scenarioCells ?? [];
-  const scenarioById = new Map(scenarios.map((scenario) => [scenario.scenarioId, scenario]));
+function scenarioRouteTarget(route) {
+  if (route === null || typeof route !== "object" || Array.isArray(route)) return undefined;
+  if (route.semanticProgress === "terminating") return undefined;
+  if (typeof route.targetScenarioId === "string" && route.targetScenarioId.length > 0) return route.targetScenarioId;
+  const toCellId = typeof route.toCellId === "string" ? route.toCellId : "";
+  if (toCellId.startsWith(SCENARIO_CELL_PREFIX)) return semanticId(toCellId.slice(SCENARIO_CELL_PREFIX.length));
+  return undefined;
+}
+
+function selectedScenarioRoutes(routes, outcome) {
+  const candidates = candidateRoutes(routes ?? [], outcome);
+  const selectionCandidates = candidates.filter((route) => routeKind(route) === "selection");
+  if (selectionCandidates.length === 0) return candidates;
+  const matched = selectionCandidates.filter((route) => route.selectsVariant === outcome.variant);
+  if (matched.length > 0) return matched;
+  return [];
+}
+
+function scenarioExecutionStart(scenarioCells, scenarioById) {
   const incoming = new Set();
-  for (const scenario of scenarios) {
-    for (const route of scenario.routes ?? []) if (route.targetScenarioId) incoming.add(route.targetScenarioId);
-  }
-  const queue = scenarios.map((scenario) => scenario.scenarioId).filter((scenarioId) => !incoming.has(scenarioId)).sort();
-  const order = [];
-  while (queue.length > 0) {
-    const scenarioId = queue.shift();
-    if (order.includes(scenarioId)) continue;
-    order.push(scenarioId);
-    const scenario = scenarioById.get(scenarioId);
-    for (const route of scenario ? scenario.routes ?? [] : []) {
-      if (route.targetScenarioId && !order.includes(route.targetScenarioId)) queue.push(route.targetScenarioId);
+  for (const scenario of scenarioCells) {
+    for (const route of scenario.routes ?? []) {
+      const target = scenarioRouteTarget(route);
+      if (target !== undefined) incoming.add(target);
     }
   }
-  if (order.length === 0) return scenarios.map((scenario) => scenario.scenarioId).sort();
-  return order;
+  if (typeof rootScenarioId === "string" && scenarioById.has(rootScenarioId)) return rootScenarioId;
+  const ordered = [...scenarioCells].sort((left, right) =>
+    ((Number(left.sequence) || 0) - (Number(right.sequence) || 0)) ||
+    compareText(String(left.scenarioId), String(right.scenarioId)));
+  const root = ordered.find((scenario) => !incoming.has(scenario.scenarioId));
+  return (root ?? ordered[0]).scenarioId;
 }
 
 function verifyObservedCarrier(graphExecution) {
@@ -1096,28 +1158,71 @@ export async function executeCapability(input, options = {}) {
     occurrences: new Map(),
     testimony: { cells: [], edges: [], patterns: [], order: 0 }
   };
+  const scenarioCells = Array.isArray(carrier.scenarioCells) ? carrier.scenarioCells : [];
+  if (scenarioCells.length === 0) throw new Error("CAPABILITY_CARRIER_HAS_NO_SCENARIOS");
+  const scenarioById = new Map(scenarioCells.map((scenario) => [scenario.scenarioId, scenario]));
+  const projectionByScenarioId = new Map((carrier.eventExecutionProjections ?? [])
+    .map((projection) => [projection.parentScenarioId, projection]));
   const executions = [];
+  const scenarioOccurrences = new Map();
+  const queue = [{ scenarioId: scenarioExecutionStart(scenarioCells, scenarioById), input }];
   let final = null;
-  for (const scenarioId of scenarioExecutionOrder()) {
-    const projection = (carrier.eventExecutionProjections ?? []).find((candidate) => candidate.parentScenarioId === scenarioId);
-    if (projection === undefined) continue;
-    const projectionInput = final === null ? input : final.value;
-    const walked = await runProjection(projection, projectionInput, runtime);
-    const scenarioMeta = scenarioByScenarioId[scenarioId];
-    const result = walked.disposition === "completed" && scenarioMeta !== undefined
-      ? patternOutcome(walked.value, inferVariant(walked.value, scenarioMeta), "completed")
-      : walked;
-    final = result;
+  let visited = 0;
+  while (queue.length > 0) {
+    visited += 1;
+    if (visited > STEP_BOUND) throw new Error("CAPABILITY_CARRIER_STEP_BOUND_EXCEEDED");
+    const token = queue.shift();
+    const scenarioId = String(token.scenarioId);
+    const scenario = scenarioById.get(scenarioId);
+    const projection = projectionByScenarioId.get(scenarioId);
+    if (scenario === undefined || projection === undefined) {
+      throw new Error("CAPABILITY_CARRIER_PROJECTION_MISSING: '" + scenarioId + "'.");
+    }
+    const descriptor = scenarioByScenarioId[scenarioId];
+    let result;
+    if (!admitScenarioContract(descriptor, token.input, "inputContractId")) {
+      result = patternOutcome(token.input, "INPUT_REJECTED", "rejected");
+    } else {
+      result = await runProjection(projection, token.input, runtime);
+      if (result.disposition === "completed") {
+        result = patternOutcome(result.value, inferVariant(result.value, descriptor), "completed");
+        if (!admitScenarioContract(descriptor, result.value, "outcomeContractId")) {
+          result = patternOutcome(result.value, "OUTCOME_REJECTED", "rejected");
+        }
+      }
+    }
+    const occurrence = scenarioOccurrences.get(scenarioId) ?? 0;
+    scenarioOccurrences.set(scenarioId, occurrence + 1);
     executions.push({
-      executionId: rootExecutionId + ":" + scenarioId,
+      executionId: rootExecutionId + ":" + scenarioId + (occurrence > 0 ? ":" + occurrence : ""),
       rootExecutionId,
       parentExecutionId: null,
       scenarioId,
       disposition: result.disposition,
       outcome: null
     });
-    if (result.disposition !== "completed") break;
+    final = result;
+    let routed = 0;
+    for (const route of selectedScenarioRoutes(scenario.routes, result)) {
+      const targetScenarioId = scenarioRouteTarget(route);
+      const fromCellId = typeof route.fromCellId === "string" ? route.fromCellId : SCENARIO_CELL_PREFIX + scenarioId;
+      const toCellId = typeof route.toCellId === "string"
+        ? route.toCellId
+        : targetScenarioId !== undefined ? SCENARIO_CELL_PREFIX + targetScenarioId : undefined;
+      if (toCellId !== undefined) recordEdgeTestimony(runtime, { ...route, fromCellId, toCellId });
+      if (targetScenarioId === undefined) continue;
+      if (!scenarioById.has(targetScenarioId)) {
+        throw new Error("CAPABILITY_CARRIER_PROJECTION_MISSING: '" + targetScenarioId + "'.");
+      }
+      const projected = typeof route.bindingAuthorityId === "string"
+        ? await projectBindingValue(route.bindingAuthorityId, result.value, runtime)
+        : result.value;
+      queue.push({ scenarioId: targetScenarioId, input: projected });
+      routed += 1;
+    }
+    if (routed === 0) break;
   }
+  if (final === null) throw new Error("CAPABILITY_CARRIER_NO_TERMINAL_OUTCOME");
   const graphExecution = Object.freeze({
     disposition: final === null ? "failed" : final.disposition,
     outcome: final === null ? null : final.value,
