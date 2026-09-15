@@ -1,12 +1,15 @@
 """Execute-mode resolvers for the lowered execution-pattern catalog.
 
-Instances carry the frozen ExecutionPattern core plus the topological fields the
-scheduler already names: `exhaustive`, `defaultDecisionId`, `joinCellId`,
-`requiredSlotIds`, `policy`, `continuationVariant`, `continuationVariants`,
-`stopVariant`, `maximumIterations`, `cancellationPolicy`,
-`collectionValuePath`. Selection `decisions` pair a route `field` with the
+Instances carry the frozen ExecutionPattern core plus the structured topology
+the model declares: `selection.defaultDecisionId`, `join.policy`,
+`join.requiredSlotIds`, `join.joinCellId`, `recurrence.continuationVariants`,
+`recurrence.stopVariant`, `recurrence.maximumIterations`,
+`recurrence.cancellationPolicy`, `decomposition.entryCellIds`,
+`decomposition.exitCellIds`, `decomposition.returnBindingAuthorityId`,
+`forEach.collectionValuePath`, `forEach.maximumIterations`,
+`forEach.bodyCellId`. Selection `decisions` pair a route `field` with the
 `values` that select it and an optional `default: true` route. The fold body is
-`participantCellIds[0]`; a recurrence body is every participant in order.
+`forEach.bodyCellId`; a recurrence body is every participant in order.
 """
 
 from __future__ import annotations
@@ -104,6 +107,11 @@ def _cancelled(context: Context) -> bool:
     return bool(probe()) if callable(probe) else False
 
 
+def _declared(instance: Instance, key: str) -> Mapping[str, Any]:
+    value = instance.get(key)
+    return value if isinstance(value, Mapping) else {}
+
+
 def _select_decision(instance: Instance, variant: Any) -> Mapping[str, Any] | None:
     decisions = [decision for decision in instance.get("decisions") or []]
     for decision in decisions:
@@ -113,22 +121,12 @@ def _select_decision(instance: Instance, variant: Any) -> Mapping[str, Any] | No
     for decision in decisions:
         if decision.get("default") is True:
             return cast(Mapping[str, Any], decision)
-    default_decision_id = instance.get("defaultDecisionId")
+    default_decision_id = _declared(instance, "selection").get("defaultDecisionId")
     if isinstance(default_decision_id, str):
         for decision in decisions:
             if decision.get("field") == default_decision_id:
                 return cast(Mapping[str, Any], decision)
     return None
-
-
-def _continuation_variants(instance: Instance) -> set[Any]:
-    variants: set[Any] = set()
-    single = instance.get("continuationVariant")
-    if single is not None:
-        variants.add(single)
-    for variant in instance.get("continuationVariants") or []:
-        variants.add(variant)
-    return variants
 
 
 def _execute_sequence(instance: Instance, input_value: Any, context: Context) -> Outcome:
@@ -138,14 +136,12 @@ def _execute_sequence(instance: Instance, input_value: Any, context: Context) ->
 def _execute_selection(instance: Instance, input_value: Any, context: Context) -> Outcome:
     participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
     routed = _step(context, participants[0], input_value)
+    if routed.get("disposition") != _COMPLETED:
+        return routed
     decision = _select_decision(instance, routed.get("variant"))
     if decision is None:
-        if instance.get("exhaustive") is True:
-            raise RuntimeError(f"SELECTION_BRANCH_UNMATCHED: '{instance['patternId']}'")
-        return routed
-    branch_cell_id = decision.get("branchCellId")
-    if branch_cell_id is None and decision.get("field") in participants:
-        branch_cell_id = decision.get("field")
+        raise RuntimeError(f"SELECTION_BRANCH_UNMATCHED: '{instance['patternId']}'")
+    branch_cell_id = decision.get("field") if decision.get("field") in participants else None
     branch = routed if branch_cell_id is None else _step(context, str(branch_cell_id), routed.get("value"))
     return _with_routes(branch, [str(decision.get("field")), *list(branch.get("routes") or [])])
 
@@ -167,20 +163,24 @@ def _execute_broadcast(instance: Instance, input_value: Any, context: Context) -
 
 
 def _execute_join(instance: Instance, input_value: Any, context: Context) -> Outcome:
+    declared = instance.get("join")
+    if not isinstance(declared, Mapping):
+        raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
+    join_cell_id = declared.get("joinCellId")
+    if join_cell_id is None:
+        raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
     participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
-    declared_join = instance.get("joinCellId")
-    join_cell_id = declared_join if declared_join is not None else (participants[-1] if participants else None)
-    legs = participants if declared_join is not None else participants[:-1]
-    required = instance.get("requiredSlotIds")
+    legs = [cell_id for cell_id in participants if cell_id != str(join_cell_id)]
+    required = declared.get("requiredSlotIds")
     slot_ids = [str(slot) for slot in required] if required else [str(index) for index in range(len(legs))]
-    if instance.get("policy") == "first-admitted":
-        for index, cell_id in enumerate(legs):
-            winner = _step(context, cell_id, input_value)
-            if winner.get("disposition") != _COMPLETED:
-                return winner
-            if join_cell_id is None:
-                break
-            return _step(context, str(join_cell_id), {slot_ids[index]: winner.get("value")})
+    if declared.get("policy") == "first-admitted":
+        if not legs:
+            return _step(context, str(join_cell_id), {})
+        winner = _step(context, legs[0], input_value)
+        if winner.get("disposition") != _COMPLETED:
+            return winner
+        slot_id = slot_ids[0] if slot_ids else "0"
+        return _step(context, str(join_cell_id), {slot_id: winner.get("value")})
     step_many = context.get("stepMany")
     if callable(step_many):
         outcomes = [cast(Outcome, outcome) for outcome in step_many(legs, input_value)]
@@ -194,16 +194,17 @@ def _execute_join(instance: Instance, input_value: Any, context: Context) -> Out
             buffer[slot_ids[index]] = outcome.get("value")
     if any(slot not in buffer for slot in slot_ids):
         raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
-    if join_cell_id is None:
-        raise RuntimeError(f"JOIN_INPUT_UNSATISFIED: '{instance['patternId']}'")
     return _step(context, str(join_cell_id), dict(sorted(buffer.items())))
 
 
 def _execute_recurrence(instance: Instance, input_value: Any, context: Context) -> Outcome:
+    declared = instance.get("recurrence")
+    if not isinstance(declared, Mapping):
+        raise RuntimeError(f"RECURRENCE_BOUND_EXCEEDED: '{instance['patternId']}'")
     participants = [str(cell_id) for cell_id in instance.get("participantCellIds") or []]
-    policy = instance.get("cancellationPolicy") or "immediate"
-    continuations = _continuation_variants(instance)
-    maximum = instance.get("maximumIterations")
+    policy = declared.get("cancellationPolicy") or "immediate"
+    continuations = set(declared.get("continuationVariants") or [])
+    maximum = declared.get("maximumIterations")
     current = input_value
     iterations = 0
     while True:
@@ -213,7 +214,7 @@ def _execute_recurrence(instance: Instance, input_value: Any, context: Context) 
                 return _outcome(completed.get("value"), "CANCELLED", "cancelled")
             return _outcome(current, "CANCELLED", "cancelled")
         outcome = _step_through(participants, current, context)
-        if outcome.get("disposition") != _COMPLETED or outcome.get("variant") == instance.get("stopVariant"):
+        if outcome.get("disposition") != _COMPLETED or outcome.get("variant") == declared.get("stopVariant"):
             return outcome
         if outcome.get("variant") not in continuations:
             return outcome
@@ -249,19 +250,35 @@ def _execute_cancellation(instance: Instance, input_value: Any, context: Context
     return _outcome(source.get("value"), "CANCELLED", "cancelled", source.get("routes") or [])
 
 
+def _execute_decomposition(instance: Instance, input_value: Any, context: Context) -> Outcome:
+    declared = instance.get("decomposition")
+    if not isinstance(declared, Mapping):
+        raise RuntimeError(f"DECOMPOSITION_BINDING_MISSING: '{instance['patternId']}'")
+    source = (
+        input_value
+        if _is_outcome(input_value)
+        else _step_through([str(cell_id) for cell_id in declared.get("exitCellIds") or []], input_value, context)
+    )
+    return _outcome(
+        source.get("value"),
+        source.get("variant"),
+        str(source.get("disposition") or _COMPLETED),
+        source.get("routes") or [],
+    )
+
+
 def _execute_for_each(instance: Instance, input_value: Any, context: Context) -> Outcome:
-    path = instance.get("collectionValuePath")
-    if path is None:
-        data_refs = instance.get("dataRefs") or []
-        path = data_refs[0] if data_refs else ""
-    collection = _value_at(input_value, str(path))
+    declared = instance.get("forEach")
+    if not isinstance(declared, Mapping):
+        raise RuntimeError(f"FOR_EACH_BOUND_EXCEEDED: '{instance['patternId']}'")
+    path = str(declared.get("collectionValuePath") or "")
+    collection = _value_at(input_value, path)
     if not isinstance(collection, list):
         return _outcome({"code": "FOR_EACH_COLLECTION_REJECTED", "path": path}, "FAILURE", "failed")
-    maximum = instance.get("maximumIterations")
+    maximum = declared.get("maximumIterations")
     if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1 or len(collection) > maximum:
         raise RuntimeError(f"FOR_EACH_BOUND_EXCEEDED: '{instance['patternId']}'")
-    participants = instance.get("participantCellIds") or []
-    body_cell_id = str(participants[0])
+    body_cell_id = str(declared.get("bodyCellId") or "")
     results: list[Any] = []
     for index, element in enumerate(collection):
         outcome = _step(context, body_cell_id, element, {"iterationId": f"fold:{index}"})
@@ -277,6 +294,7 @@ execute_recurrence = ExecutionPatternResolver("recurrence", _execute_recurrence)
 execute_return = ExecutionPatternResolver("return", _execute_return)
 execute_failure = ExecutionPatternResolver("failure", _execute_failure)
 execute_cancellation = ExecutionPatternResolver("cancellation", _execute_cancellation)
+execute_decomposition = ExecutionPatternResolver("decomposition", _execute_decomposition)
 execute_for_each = ExecutionPatternResolver("for-each", _execute_for_each)
 
 execution_pattern_resolvers = (
@@ -288,6 +306,7 @@ execution_pattern_resolvers = (
     execute_return,
     execute_failure,
     execute_cancellation,
+    execute_decomposition,
     execute_for_each,
 )
 

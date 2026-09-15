@@ -1,11 +1,10 @@
 // Execute-mode resolvers for the lowered execution-pattern catalog. Instances
-// carry the frozen ExecutionPattern core plus the topological fields the
-// scheduler already names: `exhaustive`, `defaultDecisionId`, `joinCellId`,
-// `requiredSlotIds`, `policy`, `continuationVariant`, `continuationVariants`,
-// `stopVariant`, `maximumIterations`, `cancellationPolicy`,
-// `collectionValuePath`. Selection `decisions` pair a route `field` with the
-// `values` that select it and an optional `default: true` route. The fold body
-// is `participantCellIds[0]`; a recurrence body is every participant in order.
+// carry the frozen ExecutionPattern core plus the declared structured topology:
+// `selection.defaultDecisionId`, `join`, `recurrence`, `decomposition`, and
+// `forEach`. Selection decisions pair a branch `field` with the routed outcome
+// `values` that select it; the routing cell is `participantCellIds[0]`. A
+// recurrence body is every participant in order; a decomposition returns
+// through its exit cells; a fold steps `forEach.bodyCellId` per element.
 
 const COMPLETED = "completed";
 const DISPOSITIONS = new Set([COMPLETED, "failed", "rejected", "cancelled"]);
@@ -40,6 +39,15 @@ function valueAtPath(value, declaredPath) {
   return current;
 }
 
+function semanticVariant(value) {
+  if (typeof value !== "string") return value;
+  const normalized = value.toLowerCase()
+    .replace(/[^a-z0-9._:-]+/g, ".")
+    .replace(/^[._:-]+/, "")
+    .replace(/[._:-]+$/, "");
+  return normalized.length > 0 ? normalized : undefined;
+}
+
 async function stepThrough(cellIds, input, context) {
   let current = input;
   let outcome = patternOutcome(input);
@@ -56,19 +64,11 @@ function selectDecision(instance, variant) {
   for (const decision of decisions) {
     if (Array.isArray(decision.values) && decision.values.includes(variant)) return decision;
   }
-  const flagged = decisions.find((decision) => decision.default === true);
-  if (flagged) return flagged;
-  if (typeof instance.defaultDecisionId === "string") {
-    return decisions.find((decision) => decision.field === instance.defaultDecisionId);
+  const defaultDecisionId = instance.selection?.defaultDecisionId;
+  if (typeof defaultDecisionId === "string") {
+    return decisions.find((decision) => decision.field === defaultDecisionId);
   }
-  return undefined;
-}
-
-function continuationVariants(instance) {
-  const variants = new Set();
-  if (instance.continuationVariant !== undefined) variants.add(instance.continuationVariant);
-  for (const variant of instance.continuationVariants ?? []) variants.add(variant);
-  return variants;
+  return decisions.find((decision) => decision.default === true);
 }
 
 export const executeSequence = Object.freeze({
@@ -88,15 +88,11 @@ export const executeSelection = Object.freeze({
     if (routed.disposition !== COMPLETED) return routed;
     const decision = selectDecision(instance, routed.variant);
     if (!decision) {
-      if (instance.exhaustive === true) {
-        throw new Error(`SELECTION_BRANCH_UNMATCHED: '${instance.patternId}'.`);
-      }
-      return routed;
+      throw new Error(`SELECTION_BRANCH_UNMATCHED: '${instance.patternId}'.`);
     }
-    const branchCellId = decision.branchCellId ?? (participants.includes(decision.field) ? decision.field : undefined);
+    const branchCellId = participants.includes(decision.field) ? decision.field : undefined;
     const branch = branchCellId === undefined ? routed : await context.step(branchCellId, routed.value);
-    const routes = decision.field === undefined ? [] : [decision.field];
-    return withRoutes(branch, [...routes, ...(branch.routes ?? [])]);
+    return withRoutes(branch, [decision.field, ...(branch.routes ?? [])]);
   }
 });
 
@@ -115,17 +111,22 @@ export const executeJoin = Object.freeze({
   mode: "execute",
   async execute(instance, input, context) {
     const participants = instance.participantCellIds ?? [];
-    const joinCellId = instance.joinCellId ?? participants.at(-1);
-    const legs = instance.joinCellId === undefined ? participants.slice(0, -1) : participants;
-    const slotIds = instance.requiredSlotIds ?? legs.map((_cellId, index) => String(index));
-    if (instance.policy === "first-admitted") {
-      if (legs.length === 0) return context.step(joinCellId, {});
-      const pending = legs.map((cellId, index) =>
-        Promise.resolve().then(() => context.step(cellId, input)).then((outcome) => ({ index, outcome })));
-      const winner = await Promise.race(pending);
-      for (const promise of pending) promise.catch(() => undefined);
-      if (winner.outcome.disposition !== COMPLETED) return winner.outcome;
-      return context.step(joinCellId, { [slotIds[winner.index]]: winner.outcome.value });
+    const join = instance.join ?? {};
+    const declaredJoin = typeof join.joinCellId === "string" ? join.joinCellId : undefined;
+    const joinCellId = declaredJoin ?? participants.at(-1);
+    const legs = (declaredJoin === undefined ? participants.slice(0, -1) : participants)
+      .filter((cellId) => cellId !== joinCellId);
+    const slotIds = Array.isArray(join.requiredSlotIds)
+      ? join.requiredSlotIds
+      : legs.map((_cellId, index) => String(index));
+    if (join.policy === "first-admitted") {
+      for (let index = 0; index < legs.length; index += 1) {
+        const winner = await context.step(legs[index], input);
+        if (winner.disposition !== COMPLETED) return winner;
+        if (joinCellId === undefined) return winner;
+        return context.step(joinCellId, { [slotIds[index] ?? String(index)]: winner.value });
+      }
+      return joinCellId === undefined ? patternOutcome(input) : context.step(joinCellId, {});
     }
     const outcomes = typeof context.stepMany === "function"
       ? await context.stepMany(legs, input)
@@ -136,7 +137,7 @@ export const executeJoin = Object.freeze({
       if (outcome.disposition !== COMPLETED) return outcome;
       if (slotIds[index] !== undefined) buffer.set(slotIds[index], outcome.value);
     }
-    if (slotIds.some((slotId) => !buffer.has(slotId))) {
+    if (joinCellId === undefined || slotIds.some((slotId) => !buffer.has(slotId))) {
       throw new Error(`JOIN_INPUT_UNSATISFIED: '${instance.patternId}'.`);
     }
     const joined = Object.fromEntries([...buffer.entries()].sort(([left], [right]) => left.localeCompare(right)));
@@ -149,8 +150,9 @@ export const executeRecurrence = Object.freeze({
   mode: "execute",
   async execute(instance, input, context) {
     const participants = instance.participantCellIds ?? [];
-    const policy = instance.cancellationPolicy ?? "immediate";
-    const continuations = continuationVariants(instance);
+    const recurrence = instance.recurrence ?? {};
+    const policy = recurrence.cancellationPolicy ?? "immediate";
+    const continuations = new Set(Array.isArray(recurrence.continuationVariants) ? recurrence.continuationVariants : []);
     let current = input;
     let iterations = 0;
     for (;;) {
@@ -162,9 +164,10 @@ export const executeRecurrence = Object.freeze({
         return patternOutcome(current, "CANCELLED", "cancelled");
       }
       const outcome = await stepThrough(participants, current, context);
-      if (outcome.disposition !== COMPLETED || outcome.variant === instance.stopVariant) return outcome;
-      if (!continuations.has(outcome.variant)) return outcome;
-      if (!Number.isInteger(instance.maximumIterations) || iterations >= instance.maximumIterations) {
+      const variant = semanticVariant(outcome.variant);
+      if (outcome.disposition !== COMPLETED || variant === recurrence.stopVariant) return outcome;
+      if (!continuations.has(variant)) return outcome;
+      if (!Number.isInteger(recurrence.maximumIterations) || iterations >= recurrence.maximumIterations) {
         throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${instance.patternId}'.`);
       }
       iterations += 1;
@@ -206,23 +209,37 @@ export const executeCancellation = Object.freeze({
   }
 });
 
+export const executeDecomposition = Object.freeze({
+  patternType: "decomposition",
+  mode: "execute",
+  async execute(instance, input, context) {
+    const exitCellIds = Array.isArray(instance.decomposition?.exitCellIds)
+      ? instance.decomposition.exitCellIds
+      : instance.participantCellIds ?? [];
+    const outcome = isPatternOutcome(input)
+      ? input
+      : await stepThrough(exitCellIds, input, context);
+    return patternOutcome(outcome.value, outcome.variant, outcome.disposition, outcome.routes ?? []);
+  }
+});
+
 export const executeForEach = Object.freeze({
   patternType: "for-each",
   mode: "execute",
   async execute(instance, input, context) {
-    const path = instance.collectionValuePath ?? (instance.dataRefs ?? [])[0] ?? "";
+    const forEach = instance.forEach ?? {};
+    const path = forEach.collectionValuePath ?? "";
     const collection = valueAtPath(input, path);
     if (!Array.isArray(collection)) {
       return patternOutcome({ code: "FOR_EACH_COLLECTION_REJECTED", path }, "FAILURE", "failed");
     }
-    if (!Number.isInteger(instance.maximumIterations) || instance.maximumIterations < 1 ||
-        collection.length > instance.maximumIterations) {
+    if (!Number.isInteger(forEach.maximumIterations) || forEach.maximumIterations < 1 ||
+        collection.length > forEach.maximumIterations) {
       throw new Error(`FOR_EACH_BOUND_EXCEEDED: '${instance.patternId}'.`);
     }
-    const bodyCellId = (instance.participantCellIds ?? [])[0];
     const results = [];
     for (let index = 0; index < collection.length; index += 1) {
-      const outcome = await context.step(bodyCellId, collection[index], { iterationId: `fold:${index}` });
+      const outcome = await context.step(forEach.bodyCellId, collection[index], { iterationId: `fold:${index}` });
       results.push(outcome.value);
     }
     return patternOutcome(results, "SUCCESS", COMPLETED);
@@ -238,5 +255,6 @@ export const executionPatternResolvers = Object.freeze([
   executeReturn,
   executeFailure,
   executeCancellation,
+  executeDecomposition,
   executeForEach
 ]);

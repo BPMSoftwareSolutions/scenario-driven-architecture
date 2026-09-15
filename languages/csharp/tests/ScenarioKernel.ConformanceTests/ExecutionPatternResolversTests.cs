@@ -64,8 +64,7 @@ public sealed class ExecutionPatternResolversTests
             [
                 Decision("cell:admit", ["ADMIT"]),
                 Decision("cell:hold", ["HOLD"], isDefault: true)
-            ],
-            exhaustive: true);
+            ]);
 
         var result = await ExecutionPatternResolvers.ExecuteSelection(
             pattern,
@@ -96,8 +95,7 @@ public sealed class ExecutionPatternResolversTests
             [
                 Decision("cell:admit", ["ADMIT"]),
                 Decision("cell:hold", ["HOLD"], isDefault: true)
-            ],
-            exhaustive: true);
+            ]);
 
         var result = await ExecutionPatternResolvers.ExecuteSelection(
             pattern,
@@ -124,7 +122,6 @@ public sealed class ExecutionPatternResolversTests
                 Decision("route:left", ["LEFT"]),
                 Decision("route:right", ["RIGHT"])
             ],
-            exhaustive: true,
             defaultDecisionId: "route:right");
 
         var result = await ExecutionPatternResolvers.ExecuteSelection(pattern, new JsonObject(), fake.Context);
@@ -136,7 +133,7 @@ public sealed class ExecutionPatternResolversTests
     }
 
     [Fact]
-    public async Task Selection_refuses_an_unmatched_exhaustive_decision()
+    public async Task Selection_refuses_an_unmatched_variant_without_a_declared_default()
     {
         var fake = new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>
         {
@@ -145,8 +142,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "selection",
             ["cell:route"],
-            decisions: [Decision("cell:admit", ["ADMIT"])],
-            exhaustive: true);
+            decisions: [Decision("cell:admit", ["ADMIT"])]);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await ExecutionPatternResolvers.ExecuteSelection(pattern, new JsonObject(), fake.Context));
@@ -155,9 +151,9 @@ public sealed class ExecutionPatternResolversTests
     }
 
     [Fact]
-    public async Task Selection_returns_the_routed_outcome_when_a_non_exhaustive_decision_does_not_match()
+    public async Task Selection_carries_the_decision_field_as_a_route_when_it_is_not_a_participant()
     {
-        var routed = new PatternOutcome(new JsonObject(), "OTHER");
+        var routed = new PatternOutcome(new JsonObject { ["request"] = "x" }, "ADMIT");
         var fake = new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>
         {
             ["cell:route"] = (_, _) => routed
@@ -165,13 +161,13 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "selection",
             ["cell:route"],
-            decisions: [Decision("cell:admit", ["ADMIT"])],
-            exhaustive: false);
+            decisions: [Decision("selectsVariant", ["ADMIT"])]);
 
         var result = await ExecutionPatternResolvers.ExecuteSelection(pattern, new JsonObject(), fake.Context);
 
-        Assert.Equal("OTHER", result.Variant);
+        Assert.Equal("ADMIT", result.Variant);
         Assert.Equal("completed", result.Disposition);
+        Assert.Equal(new[] { "selectsVariant" }, result.Routes);
         Assert.Single(fake.Calls);
     }
 
@@ -186,8 +182,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "selection",
             ["cell:route", "cell:admit"],
-            decisions: [Decision("cell:admit", ["ADMIT"])],
-            exhaustive: true);
+            decisions: [Decision("cell:admit", ["ADMIT"])]);
 
         var result = await ExecutionPatternResolvers.ExecuteSelection(pattern, new JsonObject(), fake.Context);
 
@@ -239,9 +234,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:leg-b", "cell:leg-a"],
-            joinCellId: "cell:join",
-            requiredSlotIds: ["b", "a"],
-            policy: "all-required");
+            join: new ExecutionPatternJoin("all-required", ["b", "a"], "cell:join"));
 
         var result = await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context);
 
@@ -251,7 +244,7 @@ public sealed class ExecutionPatternResolversTests
     }
 
     [Fact]
-    public async Task Join_uses_the_last_participant_as_the_join_cell_when_none_is_declared()
+    public async Task Join_excludes_the_join_cell_from_its_legs()
     {
         var fake = new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>
         {
@@ -261,12 +254,12 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:leg", "cell:join"],
-            requiredSlotIds: ["value"],
-            policy: "all-required");
+            join: new ExecutionPatternJoin("all-required", ["value"], "cell:join"));
 
         var result = await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context);
 
         Assert.Equal("{\"value\":7}", result.Value!.ToJsonString());
+        Assert.Equal(new[] { "cell:leg", "cell:join" }, fake.Calls.Select(call => call.CellId));
     }
 
     [Fact]
@@ -281,9 +274,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:first", "cell:second"],
-            joinCellId: "cell:join",
-            requiredSlotIds: ["first", "second"],
-            policy: "first-admitted");
+            join: new ExecutionPatternJoin("first-admitted", ["first", "second"], "cell:join"));
 
         var result = await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context);
 
@@ -304,9 +295,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:first", "cell:second"],
-            joinCellId: "cell:join",
-            requiredSlotIds: ["first", "second"],
-            policy: "first-admitted");
+            join: new ExecutionPatternJoin("first-admitted", ["first", "second"], "cell:join"));
 
         var result = await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context);
 
@@ -326,9 +315,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:leg"],
-            joinCellId: "cell:join",
-            requiredSlotIds: ["a", "b"],
-            policy: "all-required");
+            join: new ExecutionPatternJoin("all-required", ["a", "b"], "cell:join"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context));
@@ -349,9 +336,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "join",
             ["cell:leg"],
-            joinCellId: "cell:join",
-            requiredSlotIds: ["a"],
-            policy: "all-required");
+            join: new ExecutionPatternJoin("all-required", ["a"], "cell:join"));
 
         var result = await ExecutionPatternResolvers.ExecuteJoin(pattern, JsonValue.Create("input"), fake.Context);
 
@@ -375,10 +360,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "CONTINUE",
-            stopVariant: "STOP",
-            maximumIterations: 3,
-            cancellationPolicy: "immediate");
+            recurrence: new ExecutionPatternRecurrence(["CONTINUE"], "STOP", 3, "immediate"));
 
         var result = await ExecutionPatternResolvers.ExecuteRecurrence(
             pattern,
@@ -405,11 +387,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "RETRY",
-            continuationVariants: ["RETRY", "REGENERATE"],
-            stopVariant: "STOP",
-            maximumIterations: 5,
-            cancellationPolicy: "immediate");
+            recurrence: new ExecutionPatternRecurrence(["RETRY", "REGENERATE"], "STOP", 5, "immediate"));
 
         var result = await ExecutionPatternResolvers.ExecuteRecurrence(
             pattern,
@@ -433,10 +411,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "CONTINUE",
-            stopVariant: "STOP",
-            maximumIterations: 3,
-            cancellationPolicy: "immediate");
+            recurrence: new ExecutionPatternRecurrence(["CONTINUE"], "STOP", 3, "immediate"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await ExecutionPatternResolvers.ExecuteRecurrence(
@@ -463,10 +438,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "CONTINUE",
-            stopVariant: "STOP",
-            maximumIterations: 3,
-            cancellationPolicy: "immediate");
+            recurrence: new ExecutionPatternRecurrence(["CONTINUE"], "STOP", 3, "immediate"));
 
         var result = await ExecutionPatternResolvers.ExecuteRecurrence(
             pattern,
@@ -494,10 +466,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "CONTINUE",
-            stopVariant: "STOP",
-            maximumIterations: 3,
-            cancellationPolicy: "route-cancelled");
+            recurrence: new ExecutionPatternRecurrence(["CONTINUE"], "STOP", 3, "route-cancelled"));
 
         var result = await ExecutionPatternResolvers.ExecuteRecurrence(
             pattern,
@@ -519,10 +488,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "recurrence",
             ["cell:loop"],
-            continuationVariant: "CONTINUE",
-            stopVariant: "STOP",
-            maximumIterations: 3,
-            cancellationPolicy: "complete-current");
+            recurrence: new ExecutionPatternRecurrence(["CONTINUE"], "STOP", 3, "complete-current"));
 
         var result = await ExecutionPatternResolvers.ExecuteRecurrence(
             pattern,
@@ -622,7 +588,7 @@ public sealed class ExecutionPatternResolversTests
     }
 
     [Fact]
-    public async Task For_each_folds_a_data_refs_collection_with_its_fold_index_per_element()
+    public async Task For_each_folds_the_declared_collection_with_its_fold_index_per_element()
     {
         var fake = new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>
         {
@@ -635,8 +601,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "for-each",
             ["cell:body"],
-            dataRefs: ["/nested/cases"],
-            maximumIterations: 4);
+            forEach: new ExecutionPatternForEach("/nested/cases", "case.v1", 4, "cell:body"));
 
         var result = await ExecutionPatternResolvers.ExecuteForEach(pattern, new JsonObject
         {
@@ -657,7 +622,7 @@ public sealed class ExecutionPatternResolversTests
     }
 
     [Fact]
-    public async Task For_each_prefers_the_declared_collection_value_path_over_data_refs()
+    public async Task For_each_steps_the_declared_body_cell_instead_of_the_first_participant()
     {
         var fake = new FakeContext(new Dictionary<string, Func<JsonNode?, string?, PatternOutcome>>
         {
@@ -665,18 +630,16 @@ public sealed class ExecutionPatternResolversTests
         });
         var pattern = Pattern(
             "for-each",
-            ["cell:body"],
-            dataRefs: ["/other"],
-            maximumIterations: 2,
-            collectionValuePath: "/cases");
+            ["cell:each"],
+            forEach: new ExecutionPatternForEach("/cases", "case.v1", 2, "cell:body"));
 
         var result = await ExecutionPatternResolvers.ExecuteForEach(pattern, new JsonObject
         {
-            ["cases"] = new JsonArray(1, 2),
-            ["other"] = new JsonArray(9)
+            ["cases"] = new JsonArray(1, 2)
         }, fake.Context);
 
         Assert.Equal("[2,4]", result.Value!.ToJsonString());
+        Assert.Equal(new[] { "cell:body", "cell:body" }, fake.Calls.Select(call => call.CellId));
     }
 
     [Fact]
@@ -689,8 +652,7 @@ public sealed class ExecutionPatternResolversTests
         var pattern = Pattern(
             "for-each",
             ["cell:body"],
-            dataRefs: ["/a~1b/cases"],
-            maximumIterations: 2);
+            forEach: new ExecutionPatternForEach("/a~1b/cases", "case.v1", 2, "cell:body"));
 
         var result = await ExecutionPatternResolvers.ExecuteForEach(pattern, new JsonObject
         {
@@ -707,7 +669,10 @@ public sealed class ExecutionPatternResolversTests
         {
             ["cell:body"] = (_, _) => new PatternOutcome(JsonValue.Create("unreached"))
         });
-        var pattern = Pattern("for-each", ["cell:body"], dataRefs: ["/cases"], maximumIterations: 4);
+        var pattern = Pattern(
+            "for-each",
+            ["cell:body"],
+            forEach: new ExecutionPatternForEach("/cases", "case.v1", 4, "cell:body"));
 
         var result = await ExecutionPatternResolvers.ExecuteForEach(
             pattern,
@@ -728,7 +693,10 @@ public sealed class ExecutionPatternResolversTests
         {
             ["cell:body"] = (_, _) => new PatternOutcome(JsonValue.Create("unreached"))
         });
-        var pattern = Pattern("for-each", ["cell:body"], dataRefs: ["/cases"], maximumIterations: 2);
+        var pattern = Pattern(
+            "for-each",
+            ["cell:body"],
+            forEach: new ExecutionPatternForEach("/cases", "case.v1", 2, "cell:body"));
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await ExecutionPatternResolvers.ExecuteForEach(pattern, new JsonObject
@@ -768,17 +736,11 @@ public sealed class ExecutionPatternResolversTests
         string patternType,
         string[] participants,
         ExecutionPatternDecision[]? decisions = null,
-        bool exhaustive = false,
         string? defaultDecisionId = null,
-        string? joinCellId = null,
-        string[]? requiredSlotIds = null,
-        string? policy = null,
-        string? continuationVariant = null,
-        string[]? continuationVariants = null,
-        string? stopVariant = null,
-        int? maximumIterations = null,
-        string? cancellationPolicy = null,
-        string? collectionValuePath = null,
+        ExecutionPatternJoin? join = null,
+        ExecutionPatternRecurrence? recurrence = null,
+        ExecutionPatternDecomposition? decomposition = null,
+        ExecutionPatternForEach? forEach = null,
         string[]? dataRefs = null) =>
         new(
             PatternId: $"pattern:{patternType}",
@@ -789,24 +751,17 @@ public sealed class ExecutionPatternResolversTests
             Decisions: decisions ?? [],
             Invariants: [],
             DataRefs: dataRefs ?? [],
-            Exhaustive: exhaustive,
-            DefaultDecisionId: defaultDecisionId,
-            JoinCellId: joinCellId,
-            RequiredSlotIds: requiredSlotIds,
-            Policy: policy,
-            ContinuationVariant: continuationVariant,
-            ContinuationVariants: continuationVariants,
-            StopVariant: stopVariant,
-            MaximumIterations: maximumIterations,
-            CancellationPolicy: cancellationPolicy,
-            CollectionValuePath: collectionValuePath);
+            Selection: defaultDecisionId is null ? null : new ExecutionPatternSelection(defaultDecisionId),
+            Join: join,
+            Recurrence: recurrence,
+            Decomposition: decomposition,
+            ForEach: forEach);
 
     private static ExecutionPatternDecision Decision(
         string field,
         string[]? values = null,
-        bool isDefault = false,
-        string? branchCellId = null) =>
-        new(field, values?.Select(value => (JsonNode?)value).ToArray(), isDefault, branchCellId);
+        bool isDefault = false) =>
+        new(field, values?.Select(value => (JsonNode?)value).ToArray(), isDefault ? true : null);
 
     private sealed record StepCall(string CellId, JsonNode? Input, string? IterationId);
 

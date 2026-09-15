@@ -66,6 +66,78 @@
       "factory": true
     }
   ],
+  "executionPatterns": [
+    {
+      "patternType": "sequence",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteSequence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "selection",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteSelection",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "broadcast",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteBroadcast",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "join",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteJoin",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "recurrence",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteRecurrence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "return",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteReturn",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "failure",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteFailure",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "cancellation",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteCancellation",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "decomposition",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteDecomposition",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "for-each",
+      "providerModule": "Graph/ExecutionPatternResolvers.cs",
+      "providerExport": "ExecuteForEach",
+      "mode": "execute",
+      "effectClassification": "pure"
+    }
+  ],
   "contractAdmissions": [],
   "eventPorts": [
     {

@@ -197,10 +197,12 @@ function valid(instance, schema) {
 }
 
 function assertSorted(pattern) {
-  assert.deepEqual(pattern.participantCellIds, [...pattern.participantCellIds].sort(), pattern.patternId);
   assert.deepEqual(pattern.dataRefs, [...pattern.dataRefs].sort(), pattern.patternId);
   const fields = pattern.decisions.map((item) => item.field);
   assert.deepEqual(fields, [...fields].sort(), pattern.patternId);
+  if (pattern.patternType !== "selection") {
+    assert.deepEqual(pattern.participantCellIds, [...pattern.participantCellIds].sort(), pattern.patternId);
+  }
 }
 
 test("binding the same graph twice is byte-identical and schema-valid", async () => {
@@ -247,36 +249,57 @@ test("every graph pattern lowers to one instance of the correct type", async () 
   assert.equal(byType("broadcast").length, 1);
   assert.equal(byType("join").length, 1);
   assert.equal(byType("recurrence").length, 1);
-  assert.equal(byType("return").length, 1);
+  assert.equal(byType("decomposition").length, 1);
   assert.equal(byType("for-each").length, 1);
   assert.deepEqual(patterns.map((item) => item.patternId), [...patterns.map((item) => item.patternId)].sort());
   for (const pattern of patterns) assertSorted(pattern);
-  assert.equal(byType("return")[0].patternId, "decomposition:cell:mechanic:transform");
+  assert.equal(byType("decomposition")[0].patternId, "decomposition:cell:mechanic:transform");
 
   const selection = byType("selection")[0];
-  assert.deepEqual(selection.decisions.map((item) => item.field).sort(), ["defaultEdgeId", "selectsVariant"]);
-  assert.deepEqual([...selection.decisions.find((item) => item.field === "selectsVariant").values].sort(), ["FALSE", "TRUE"]);
-  assert.equal(selection.decisions.find((item) => item.field === "defaultEdgeId").default, "edge:selection:right");
+  assert.deepEqual(selection.participantCellIds[0], "cell:mechanic:op2");
+  assert.deepEqual(selection.decisions, [
+    { field: "cell:mechanic:capture.left", values: ["TRUE"] },
+    { field: "cell:mechanic:capture.right", values: ["FALSE"], default: true }
+  ]);
+  assert.deepEqual(selection.selection, { defaultDecisionId: "cell:mechanic:capture.right" });
   assert.ok(selection.dataRefs.includes("group:pick"));
   assert.ok(selection.dataRefs.includes("edge:selection:left"));
 
   const join = byType("join")[0];
-  assert.deepEqual(join.decisions.map((item) => item.field).sort(), ["policy", "requiredSlotIds"]);
-  assert.deepEqual(join.decisions.find((item) => item.field === "policy").values, ["all-required"]);
-  assert.deepEqual(join.decisions.find((item) => item.field === "requiredSlotIds").values, ["a", "b"]);
+  assert.deepEqual(join.decisions, []);
+  assert.deepEqual(join.join, {
+    policy: "all-required",
+    requiredSlotIds: ["a", "b"],
+    joinCellId: "cell:mechanic:join"
+  });
   assert.ok(join.dataRefs.includes("cell:mechanic:join"));
 
   const recurrence = byType("recurrence")[0];
-  assert.deepEqual(recurrence.decisions.find((item) => item.field === "continuationVariants").values, ["REGENERATE", "RETRY"]);
-  assert.deepEqual(recurrence.decisions.find((item) => item.field === "stopVariant").values, ["STOP"]);
-  assert.deepEqual(recurrence.decisions.find((item) => item.field === "maximumIterations").values, [7]);
-  assert.deepEqual(recurrence.decisions.find((item) => item.field === "cancellationPolicy").values, ["immediate"]);
+  assert.deepEqual(recurrence.decisions, []);
+  assert.deepEqual(recurrence.recurrence, {
+    continuationVariants: ["regenerate", "retry"],
+    stopVariant: "stop",
+    maximumIterations: 7,
+    cancellationPolicy: "immediate"
+  });
   assert.ok(recurrence.dataRefs.includes("recurrence:loop"));
 
+  const decomposition = byType("decomposition")[0];
+  assert.deepEqual(decomposition.decisions, []);
+  assert.deepEqual(decomposition.decomposition, {
+    entryCellIds: ["cell:mechanic:transform:expression.fields.value"],
+    exitCellIds: ["cell:mechanic:transform:expression.fields.value"],
+    returnBindingAuthorityId: "binding:return:transform"
+  });
+
   const fold = byType("for-each")[0];
-  assert.deepEqual(fold.decisions.map((item) => item.field).sort(), ["elementContractId", "maximumIterations"]);
-  assert.deepEqual(fold.decisions.find((item) => item.field === "elementContractId").values, ["case.v1"]);
-  assert.deepEqual(fold.decisions.find((item) => item.field === "maximumIterations").values, [64]);
+  assert.deepEqual(fold.decisions, []);
+  assert.deepEqual(fold.forEach, {
+    collectionValuePath: "/cases",
+    elementContractId: "case.v1",
+    maximumIterations: 64,
+    bodyCellId: "slot:fold:body"
+  });
   assert.ok(fold.dataRefs.includes("cases.v1"));
   assert.ok(fold.dataRefs.includes("body:slot:fold:body"));
   assert.equal(fold.dataRefs.some((ref) => ref.includes("collection-path")), true);
@@ -358,9 +381,20 @@ test("the estate equity graph binds with the compiled topology counts", {
   for (const pattern of bound.patternCatalog.patterns) {
     patternCounts[pattern.patternType] = (patternCounts[pattern.patternType] ?? 0) + 1;
   }
-  // The four decompositions lower to `return`; the frozen pattern enum has no decomposition type.
-  assert.deepEqual(patternCounts, { selection: 11, recurrence: 1, sequence: 4, return: 4 });
+  assert.deepEqual(patternCounts, { selection: 11, recurrence: 1, sequence: 4, decomposition: 4 });
   assert.equal(bound.patternCatalog.patterns.length, 20);
+  for (const selection of bound.patternCatalog.patterns.filter((item) => item.patternType === "selection")) {
+    assert.equal(typeof selection.selection.defaultDecisionId, "string");
+    const defaultDecision = selection.decisions.find((item) => item.field === selection.selection.defaultDecisionId);
+    assert.equal(defaultDecision.default, true);
+  }
+  const estateRecurrence = bound.patternCatalog.patterns.find((item) => item.patternType === "recurrence");
+  assert.deepEqual(estateRecurrence.recurrence, {
+    continuationVariants: ["continue"],
+    stopVariant: "stop",
+    maximumIterations: 10000,
+    cancellationPolicy: "immediate"
+  });
 
   assert.equal(bound.operations.length, source.requiredProviderSlots.length);
   for (const operation of bound.operations) {

@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   executeSequence,
   executeSelection,
@@ -9,9 +12,16 @@ import {
   executeReturn,
   executeFailure,
   executeCancellation,
+  executeDecomposition,
   executeForEach,
   executionPatternResolvers
 } from "./execution-pattern-resolvers.mjs";
+
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+const CORPUS = JSON.parse(readFileSync(
+  path.join(REPOSITORY_ROOT, "conformance", "execution-patterns", "vectors.v1.json"),
+  "utf8"
+));
 
 function outcome(value, variant, disposition = "completed", routes = []) {
   return Object.freeze({
@@ -58,7 +68,8 @@ function contextWith(handlers, options = {}) {
 
 test("registers one frozen execute-mode resolver per pattern type", () => {
   assert.deepEqual(executionPatternResolvers.map((resolver) => resolver.patternType), [
-    "sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation", "for-each"
+    "sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation",
+    "decomposition", "for-each"
   ]);
   for (const resolver of executionPatternResolvers) {
     assert.equal(resolver.mode, "execute");
@@ -93,7 +104,7 @@ for (const disposition of ["failed", "rejected", "cancelled"]) {
   });
 }
 
-test("selection dispatches on the routed variant and carries the selected route id", async () => {
+test("selection dispatches on the routed variant and carries the selected branch route", async () => {
   const context = contextWith({
     "cell:route": () => outcome({ request: "x" }, "ADMIT"),
     "cell:admit": () => outcome({ admitted: true }, "SUCCESS")
@@ -102,9 +113,9 @@ test("selection dispatches on the routed variant and carries the selected route 
     participantCellIds: ["cell:route", "cell:admit", "cell:hold"],
     decisions: [
       { field: "cell:admit", values: ["ADMIT"] },
-      { field: "cell:hold", values: ["HOLD"], default: true }
+      { field: "cell:hold", values: ["HOLD"] }
     ],
-    exhaustive: true
+    selection: { defaultDecisionId: "cell:hold" }
   });
   const result = await executeSelection.execute(instance, { request: "x" }, context);
   assert.deepEqual(result, outcome({ admitted: true }, "SUCCESS", "completed", ["cell:admit"]));
@@ -112,7 +123,7 @@ test("selection dispatches on the routed variant and carries the selected route 
   assert.deepEqual(context.calls[1].input, { request: "x" });
 });
 
-test("selection uses the declared default when no variant matches", async () => {
+test("selection uses the declared default decision when no variant matches", async () => {
   const context = contextWith({
     "cell:route": () => outcome({ request: "x" }, "OTHER"),
     "cell:hold": () => outcome({ held: true }, "SUCCESS")
@@ -121,36 +132,36 @@ test("selection uses the declared default when no variant matches", async () => 
     participantCellIds: ["cell:route", "cell:admit", "cell:hold"],
     decisions: [
       { field: "cell:admit", values: ["ADMIT"] },
-      { field: "cell:hold", values: ["HOLD"], default: true }
+      { field: "cell:hold", values: ["HOLD"] }
     ],
-    exhaustive: true
+    selection: { defaultDecisionId: "cell:hold" }
   });
   const result = await executeSelection.execute(instance, { request: "x" }, context);
   assert.deepEqual(result, outcome({ held: true }, "SUCCESS", "completed", ["cell:hold"]));
   assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:route", "cell:hold"]);
 });
 
-test("selection refuses an unmatched exhaustive decision", async () => {
+test("selection uses a decision flagged default when no default decision id is declared", async () => {
   const context = contextWith({ "cell:route": () => outcome({}, "OTHER") });
   const instance = pattern("selection", {
     participantCellIds: ["cell:route"],
-    decisions: [{ field: "cell:admit", values: ["ADMIT"] }],
-    exhaustive: true
-  });
-  await assert.rejects(() => executeSelection.execute(instance, {}, context), /SELECTION_BRANCH_UNMATCHED/);
-});
-
-test("selection returns the routed outcome when a non-exhaustive decision does not match", async () => {
-  const routed = outcome({}, "OTHER");
-  const context = contextWith({ "cell:route": () => routed });
-  const instance = pattern("selection", {
-    participantCellIds: ["cell:route"],
-    decisions: [{ field: "cell:admit", values: ["ADMIT"] }],
-    exhaustive: false
+    decisions: [
+      { field: "route:left", values: ["LEFT"] },
+      { field: "route:right", values: ["RIGHT"], default: true }
+    ]
   });
   const result = await executeSelection.execute(instance, {}, context);
-  assert.equal(result, routed);
+  assert.deepEqual(result, outcome({}, "OTHER", "completed", ["route:right"]));
   assert.equal(context.calls.length, 1);
+});
+
+test("selection refuses an unmatched decision with no declared default", async () => {
+  const context = contextWith({ "cell:route": () => outcome({}, "OTHER") });
+  const instance = pattern("selection", {
+    participantCellIds: ["cell:route"],
+    decisions: [{ field: "cell:admit", values: ["ADMIT"] }]
+  });
+  await assert.rejects(() => executeSelection.execute(instance, {}, context), /SELECTION_BRANCH_UNMATCHED/);
 });
 
 test("selection returns a non-completed selector outcome without dispatching", async () => {
@@ -160,8 +171,7 @@ test("selection returns a non-completed selector outcome without dispatching", a
   });
   const instance = pattern("selection", {
     participantCellIds: ["cell:route", "cell:admit"],
-    decisions: [{ field: "cell:admit", values: ["ADMIT"] }],
-    exhaustive: true
+    decisions: [{ field: "cell:admit", values: ["ADMIT"] }]
   });
   const result = await executeSelection.execute(instance, {}, context);
   assert.deepEqual(result, outcome({ code: "NO" }, "INPUT_REJECTED", "rejected"));
@@ -186,15 +196,28 @@ test("join buffers required slots and steps the join cell with the sorted buffer
     "cell:join": (input) => outcome({ joined: input })
   });
   const instance = pattern("join", {
-    participantCellIds: ["cell:leg-b", "cell:leg-a"],
-    joinCellId: "cell:join",
-    requiredSlotIds: ["b", "a"],
-    policy: "all-required"
+    participantCellIds: ["cell:leg-b", "cell:leg-a", "cell:join"],
+    join: { policy: "all-required", requiredSlotIds: ["b", "a"], joinCellId: "cell:join" }
   });
   const result = await executeJoin.execute(instance, "input", context);
   assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:leg-b", "cell:leg-a", "cell:join"]);
   assert.deepEqual(context.calls[2].input, { a: 1, b: 2 });
   assert.deepEqual(result, outcome({ joined: { a: 1, b: 2 } }));
+});
+
+test("join excludes the declared join cell from its legs", async () => {
+  const context = contextWith({
+    "cell:leg-a": () => outcome("a"),
+    "cell:leg-b": () => outcome("b"),
+    "cell:join": (input) => outcome(input)
+  });
+  const instance = pattern("join", {
+    participantCellIds: ["cell:join", "cell:leg-a", "cell:leg-b"],
+    join: { policy: "all-required", requiredSlotIds: ["a", "b"], joinCellId: "cell:join" }
+  });
+  const result = await executeJoin.execute(instance, "input", context);
+  assert.deepEqual(result, outcome({ a: "a", b: "b" }));
+  assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:leg-a", "cell:leg-b", "cell:join"]);
 });
 
 test("join uses the last participant as the join cell when none is declared", async () => {
@@ -204,34 +227,41 @@ test("join uses the last participant as the join cell when none is declared", as
   });
   const instance = pattern("join", {
     participantCellIds: ["cell:leg", "cell:join"],
-    requiredSlotIds: ["value"],
-    policy: "all-required"
+    join: { policy: "all-required", requiredSlotIds: ["value"] }
   });
   const result = await executeJoin.execute(instance, "input", context);
   assert.deepEqual(result, outcome({ value: 7 }));
 });
 
-test("join first-admitted admits the first arrival and ignores later legs", async () => {
+test("join first-admitted admits the first declared leg and never steps later legs", async () => {
   const context = contextWith({
-    "cell:slow": async () => {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-      return outcome("slow");
-    },
-    "cell:fast": () => outcome("fast"),
+    "cell:first": () => outcome("first"),
+    "cell:second": () => outcome("second"),
     "cell:join": (input) => outcome(input)
   });
   const instance = pattern("join", {
-    participantCellIds: ["cell:slow", "cell:fast"],
-    joinCellId: "cell:join",
-    requiredSlotIds: ["slow", "fast"],
-    policy: "first-admitted"
+    participantCellIds: ["cell:first", "cell:second", "cell:join"],
+    join: { policy: "first-admitted", requiredSlotIds: ["first", "second"], joinCellId: "cell:join" }
   });
   const result = await executeJoin.execute(instance, "input", context);
-  assert.deepEqual(result, outcome({ fast: "fast" }));
-  const joinCalls = context.calls.filter((call) => call.cellId === "cell:join");
-  assert.equal(joinCalls.length, 1);
-  assert.deepEqual(joinCalls[0].input, { fast: "fast" });
-  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.deepEqual(result, outcome({ first: "first" }));
+  assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:first", "cell:join"]);
+});
+
+test("join first-admitted returns a non-completed first admitted leg", async () => {
+  const rejected = outcome({ code: "NO" }, "INPUT_REJECTED", "rejected");
+  const context = contextWith({
+    "cell:first": () => rejected,
+    "cell:second": () => outcome("second"),
+    "cell:join": () => outcome("unreached")
+  });
+  const instance = pattern("join", {
+    participantCellIds: ["cell:first", "cell:second", "cell:join"],
+    join: { policy: "first-admitted", requiredSlotIds: ["first", "second"], joinCellId: "cell:join" }
+  });
+  const result = await executeJoin.execute(instance, "input", context);
+  assert.equal(result, rejected);
+  assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:first"]);
 });
 
 test("join refuses a required slot that no leg delivers", async () => {
@@ -240,10 +270,8 @@ test("join refuses a required slot that no leg delivers", async () => {
     "cell:join": () => outcome("unreached")
   });
   const instance = pattern("join", {
-    participantCellIds: ["cell:leg"],
-    joinCellId: "cell:join",
-    requiredSlotIds: ["a", "b"],
-    policy: "all-required"
+    participantCellIds: ["cell:leg", "cell:join"],
+    join: { policy: "all-required", requiredSlotIds: ["a", "b"], joinCellId: "cell:join" }
   });
   await assert.rejects(() => executeJoin.execute(instance, "input", context), /JOIN_INPUT_UNSATISFIED/);
   assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:leg"]);
@@ -252,19 +280,41 @@ test("join refuses a required slot that no leg delivers", async () => {
 test("recurrence loops on the continuation variant until the stop variant", async () => {
   const context = contextWith({
     "cell:loop": (input) => input.count < 2
-      ? outcome({ count: input.count + 1 }, "CONTINUE")
-      : outcome({ count: input.count + 1 }, "STOP")
+      ? outcome({ count: input.count + 1 }, "continue")
+      : outcome({ count: input.count + 1 }, "stop")
   });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "CONTINUE",
-    stopVariant: "STOP",
-    maximumIterations: 3,
-    cancellationPolicy: "immediate"
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
   });
   const result = await executeRecurrence.execute(instance, { count: 0 }, context);
-  assert.deepEqual(result, outcome({ count: 3 }, "STOP"));
+  assert.deepEqual(result, outcome({ count: 3 }, "stop"));
   assert.deepEqual(context.calls.map((call) => call.input.count), [0, 1, 2]);
+});
+
+test("recurrence matches continuation and stop variants declared as semantic ids", async () => {
+  const context = contextWith({
+    "cell:loop": (input) => input.step < 1
+      ? outcome({ step: input.step + 1 }, "CONTINUE")
+      : outcome({ step: input.step + 1 }, "STOP")
+  });
+  const instance = pattern("recurrence", {
+    participantCellIds: ["cell:loop"],
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
+  });
+  const result = await executeRecurrence.execute(instance, { step: 0 }, context);
+  assert.deepEqual(result, outcome({ step: 2 }, "STOP"));
+  assert.equal(context.calls.length, 2);
 });
 
 test("recurrence continues on every declared continuation variant", async () => {
@@ -274,11 +324,12 @@ test("recurrence continues on every declared continuation variant", async () => 
   });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "RETRY",
-    continuationVariants: ["RETRY", "REGENERATE"],
-    stopVariant: "STOP",
-    maximumIterations: 5,
-    cancellationPolicy: "immediate"
+    recurrence: {
+      continuationVariants: ["retry", "regenerate"],
+      stopVariant: "stop",
+      maximumIterations: 5,
+      cancellationPolicy: "immediate"
+    }
   });
   const result = await executeRecurrence.execute(instance, { step: 0 }, context);
   assert.deepEqual(result, outcome({ step: 3 }, "STOP"));
@@ -287,14 +338,16 @@ test("recurrence continues on every declared continuation variant", async () => 
 
 test("recurrence throws RECURRENCE_BOUND_EXCEEDED past the declared maximum", async () => {
   const context = contextWith({
-    "cell:loop": (input) => outcome({ count: input.count + 1 }, "CONTINUE")
+    "cell:loop": (input) => outcome({ count: input.count + 1 }, "continue")
   });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "CONTINUE",
-    stopVariant: "STOP",
-    maximumIterations: 3,
-    cancellationPolicy: "immediate"
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
   });
   await assert.rejects(() => executeRecurrence.execute(instance, { count: 0 }, context), /RECURRENCE_BOUND_EXCEEDED/);
   assert.equal(context.calls.length, 4);
@@ -305,15 +358,17 @@ test("recurrence immediate cancellation returns the carried value without a furt
   const context = contextWith({
     "cell:loop": () => {
       cancelled = true;
-      return outcome({ count: 1 }, "CONTINUE");
+      return outcome({ count: 1 }, "continue");
     }
   }, { cancelled: () => cancelled });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "CONTINUE",
-    stopVariant: "STOP",
-    maximumIterations: 3,
-    cancellationPolicy: "immediate"
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "immediate"
+    }
   });
   const result = await executeRecurrence.execute(instance, { count: 0 }, context);
   assert.deepEqual(result, outcome({ count: 1 }, "CANCELLED", "cancelled"));
@@ -325,15 +380,17 @@ test("recurrence route-cancelled cancellation stops at the iteration boundary", 
   const context = contextWith({
     "cell:loop": () => {
       cancelled = true;
-      return outcome({ count: 1 }, "CONTINUE");
+      return outcome({ count: 1 }, "continue");
     }
   }, { cancelled: () => cancelled });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "CONTINUE",
-    stopVariant: "STOP",
-    maximumIterations: 3,
-    cancellationPolicy: "route-cancelled"
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "route-cancelled"
+    }
   });
   const result = await executeRecurrence.execute(instance, { count: 0 }, context);
   assert.deepEqual(result, outcome({ count: 1 }, "CANCELLED", "cancelled"));
@@ -342,14 +399,16 @@ test("recurrence route-cancelled cancellation stops at the iteration boundary", 
 
 test("recurrence complete-current finishes the current iteration before cancelling", async () => {
   const context = contextWith({
-    "cell:loop": () => outcome({ count: 9 }, "STOP")
+    "cell:loop": () => outcome({ count: 9 }, "stop")
   }, { cancelled: () => true });
   const instance = pattern("recurrence", {
     participantCellIds: ["cell:loop"],
-    continuationVariant: "CONTINUE",
-    stopVariant: "STOP",
-    maximumIterations: 3,
-    cancellationPolicy: "complete-current"
+    recurrence: {
+      continuationVariants: ["continue"],
+      stopVariant: "stop",
+      maximumIterations: 3,
+      cancellationPolicy: "complete-current"
+    }
   });
   const result = await executeRecurrence.execute(instance, { count: 0 }, context);
   assert.deepEqual(result, outcome({ count: 9 }, "CANCELLED", "cancelled"));
@@ -392,14 +451,50 @@ test("cancellation produces a cancelled outcome carrying the source value", asyn
   assert.deepEqual(result, outcome({ work: "stopped" }, "CANCELLED", "cancelled", ["route:cancel"]));
 });
 
-test("for-each folds a dataRefs collection with its fold index per element", async () => {
+test("decomposition passes the exit outcome through to the parent scope", async () => {
+  const context = contextWith({
+    "cell:exit": () => outcome({ done: true }, "STOP", "completed", ["route:exit"])
+  });
+  const instance = pattern("decomposition", {
+    participantCellIds: ["cell:exit"],
+    decomposition: {
+      entryCellIds: ["cell:entry"],
+      exitCellIds: ["cell:exit"],
+      returnBindingAuthorityId: "binding:return:child"
+    }
+  });
+  const result = await executeDecomposition.execute(instance, "child", context);
+  assert.deepEqual(result, outcome({ done: true }, "STOP", "completed", ["route:exit"]));
+  assert.deepEqual(context.calls.map((call) => call.cellId), ["cell:exit"]);
+});
+
+test("decomposition passes an already-resolved outcome through without stepping", async () => {
+  const context = contextWith({});
+  const instance = pattern("decomposition", {
+    participantCellIds: ["cell:exit"],
+    decomposition: {
+      entryCellIds: ["cell:entry"],
+      exitCellIds: ["cell:exit"],
+      returnBindingAuthorityId: "binding:return:child"
+    }
+  });
+  const result = await executeDecomposition.execute(instance, outcome({ done: true }, "STOP", "completed", []), context);
+  assert.deepEqual(result, outcome({ done: true }, "STOP", "completed", []));
+  assert.equal(context.calls.length, 0);
+});
+
+test("for-each folds the declared collection with its fold index per element", async () => {
   const context = contextWith({
     "cell:body": (element, options) => outcome({ doubled: element.value * 2, step: options.iterationId })
   });
   const instance = pattern("for-each", {
     participantCellIds: ["cell:body"],
-    dataRefs: ["/nested/cases"],
-    maximumIterations: 4
+    forEach: {
+      collectionValuePath: "/nested/cases",
+      elementContractId: "case.v1",
+      maximumIterations: 4,
+      bodyCellId: "cell:body"
+    }
   });
   const result = await executeForEach.execute(instance, { nested: { cases: [{ value: 1 }, { value: 2 }] } }, context);
   assert.deepEqual(result, outcome([
@@ -414,8 +509,12 @@ test("for-each reads escaped JSON pointer segments like the scheduler", async ()
   const context = contextWith({ "cell:body": (element) => outcome(element * 10) });
   const instance = pattern("for-each", {
     participantCellIds: ["cell:body"],
-    dataRefs: ["/a~1b/cases"],
-    maximumIterations: 2
+    forEach: {
+      collectionValuePath: "/a~1b/cases",
+      elementContractId: "case.v1",
+      maximumIterations: 2,
+      bodyCellId: "cell:body"
+    }
   });
   const result = await executeForEach.execute(instance, { "a/b": { cases: [1, 2] } }, context);
   assert.deepEqual(result, outcome([10, 20], "SUCCESS"));
@@ -425,8 +524,12 @@ test("for-each refuses a collection that is not an array", async () => {
   const context = contextWith({ "cell:body": () => outcome("unreached") });
   const instance = pattern("for-each", {
     participantCellIds: ["cell:body"],
-    dataRefs: ["/cases"],
-    maximumIterations: 4
+    forEach: {
+      collectionValuePath: "/cases",
+      elementContractId: "case.v1",
+      maximumIterations: 4,
+      bodyCellId: "cell:body"
+    }
   });
   const result = await executeForEach.execute(instance, { cases: "not-an-array" }, context);
   assert.deepEqual(result, outcome({ code: "FOR_EACH_COLLECTION_REJECTED", path: "/cases" }, "FAILURE", "failed"));
@@ -437,8 +540,12 @@ test("for-each throws FOR_EACH_BOUND_EXCEEDED when the collection exceeds the de
   const context = contextWith({ "cell:body": () => outcome("unreached") });
   const instance = pattern("for-each", {
     participantCellIds: ["cell:body"],
-    dataRefs: ["/cases"],
-    maximumIterations: 2
+    forEach: {
+      collectionValuePath: "/cases",
+      elementContractId: "case.v1",
+      maximumIterations: 2,
+      bodyCellId: "cell:body"
+    }
   });
   await assert.rejects(
     () => executeForEach.execute(instance, { cases: [1, 2, 3] }, context),
@@ -446,3 +553,63 @@ test("for-each throws FOR_EACH_BOUND_EXCEEDED when the collection exceeds the de
   );
   assert.equal(context.calls.length, 0);
 });
+
+// The corpus encodes the external cancellation probe as a boolean `cancelled`
+// on the vector input.
+function corpusContext(vector) {
+  const pending = new Map(Object.entries(vector.stepsByCell ?? {})
+    .map(([cellId, steps]) => [cellId, [...steps]]));
+  const cancelled = vector.input !== null && typeof vector.input === "object" && !Array.isArray(vector.input) &&
+    vector.input.cancelled === true;
+  const context = {
+    async step(cellId, input, options) {
+      const queue = pending.get(cellId);
+      if (queue === undefined || queue.length === 0) {
+        throw new Error(`VECTOR_UNDECLARED_STEP: '${vector.vectorId}' '${cellId}'.`);
+      }
+      const step = queue.shift();
+      return outcome(step.value, step.variant, step.disposition ?? "completed");
+    },
+    async stepMany(cellIds, input) {
+      const outcomes = [];
+      for (const cellId of cellIds) outcomes.push(await context.step(cellId, input));
+      return outcomes;
+    },
+    cancelled: () => cancelled
+  };
+  return context;
+}
+
+async function runCorpusVector(vector) {
+  const resolver = executionPatternResolvers.find((item) => item.patternType === vector.pattern.patternType);
+  assert.ok(resolver, `no resolver for '${vector.pattern.patternType}'`);
+  let result;
+  try {
+    result = await resolver.execute(vector.pattern, vector.input, corpusContext(vector));
+  } catch (error) {
+    if (vector.expected.refused !== undefined) {
+      assert.match(String(error?.message), new RegExp(vector.expected.refused));
+      return;
+    }
+    throw error;
+  }
+  assert.equal(vector.expected.refused, undefined, `expected refusal '${vector.expected.refused}'`);
+  if (Object.hasOwn(vector.expected, "value")) assert.deepEqual(result.value, vector.expected.value);
+  if (Object.hasOwn(vector.expected, "variant")) assert.equal(result.variant, vector.expected.variant);
+  if (Object.hasOwn(vector.expected, "disposition")) assert.equal(result.disposition, vector.expected.disposition);
+  if (Object.hasOwn(vector.expected, "routes")) assert.deepEqual([...result.routes], vector.expected.routes);
+}
+
+test("the shared corpus declares a vector for every registered pattern type", () => {
+  assert.equal(CORPUS.corpusType, "execution-pattern-vectors.v1");
+  assert.deepEqual(
+    [...new Set(CORPUS.vectors.map((vector) => vector.pattern.patternType))].sort(),
+    executionPatternResolvers.map((resolver) => resolver.patternType).sort()
+  );
+});
+
+for (const vector of CORPUS.vectors) {
+  test(`corpus vector '${vector.vectorId}' reaches its declared parity expectation`, async () => {
+    await runCorpusVector(vector);
+  });
+}

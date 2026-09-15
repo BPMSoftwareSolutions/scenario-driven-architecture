@@ -102,6 +102,78 @@
       "factory": true
     }
   ],
+  "executionPatterns": [
+    {
+      "patternType": "sequence",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeSequence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "selection",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeSelection",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "broadcast",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeBroadcast",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "join",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeJoin",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "recurrence",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeRecurrence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "return",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeReturn",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "failure",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeFailure",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "cancellation",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeCancellation",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "decomposition",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeDecomposition",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "for-each",
+      "providerModule": "execution-pattern-resolvers.mjs",
+      "providerExport": "executeForEach",
+      "mode": "execute",
+      "effectClassification": "pure"
+    }
+  ],
   "contractAdmissions": [
     {
       "platformCapabilityId": "sda-fixture-contract-validator.v1",

@@ -454,17 +454,41 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     const toIds = sorted(groupEdges.map(edgeTo));
     const joinCellId = optionalText(group.joinCellId);
     const participants = sorted([...fromIds, ...toIds, ...(joinCellId ? [joinCellId] : [])]);
+    const firstFromId = fromIds[0];
+    const orderedParticipants = kind === "selection" && firstFromId !== undefined
+      ? [firstFromId, ...participants.filter((cellId) => cellId !== firstFromId)]
+      : participants;
     const decisions: ExecutionPatternDecision[] = [];
     const dataRefs = [groupId, ...groupEdgeIds, ...(joinCellId ? [joinCellId] : [])];
     const policy = optionalText(group.policy);
     if (policy) dataRefs.push(policy);
+    let selection: ExecutionPattern["selection"];
+    let join: ExecutionPattern["join"];
+    let recurrence: ExecutionPattern["recurrence"];
     if (kind === "selection") {
-      decisions.push(decision("selectsVariant", sorted(groupEdges.map((edge) => text(edge.selectsVariant, "SELECTS_VARIANT")))));
-      decisions.push(decision("defaultEdgeId", sorted(groupEdgeIds), optionalText(group.defaultEdgeId)));
+      const variantsByBranch = new Map<string, string[]>();
+      for (const edge of groupEdges) {
+        const branchCellId = cellRef(edgeTo(edge));
+        const variants = variantsByBranch.get(branchCellId) ?? [];
+        variants.push(text(edge.selectsVariant, "SELECTS_VARIANT"));
+        variantsByBranch.set(branchCellId, variants);
+      }
+      const defaultEdgeId = optionalText(group.defaultEdgeId);
+      const defaultEdge = defaultEdgeId !== undefined ? edgesById.get(defaultEdgeId) : undefined;
+      const defaultDecisionId = defaultEdge !== undefined ? cellRef(edgeTo(defaultEdge)) : undefined;
+      for (const [branchCellId, variants] of [...variantsByBranch.entries()].sort(([left], [right]) => compare(left, right))) {
+        decisions.push(decision(branchCellId, sorted(variants), branchCellId === defaultDecisionId ? true : undefined));
+      }
+      if (defaultDecisionId !== undefined) selection = Object.freeze({ defaultDecisionId });
     } else if (kind === "join") {
-      if (policy) decisions.push(decision("policy", [policy]));
-      const requiredSlotIds = sorted(strings(group.requiredSlotIds));
-      if (requiredSlotIds.length > 0) decisions.push(decision("requiredSlotIds", requiredSlotIds));
+      const requiredSlotIds = sorted(strings(group.requiredSlotIds).map(semanticId));
+      if (joinCellId !== undefined && (policy === "all-required" || policy === "first-admitted") && requiredSlotIds.length > 0) {
+        join = Object.freeze({
+          policy,
+          requiredSlotIds: Object.freeze(requiredSlotIds),
+          joinCellId: cellRef(joinCellId)
+        });
+      }
     } else if (kind === "recurrence") {
       let recurrenceAuthorityId: string | undefined;
       for (const edge of groupEdges) {
@@ -474,15 +498,23 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
       const authority = recurrenceAuthorityId ? recurrenceById.get(recurrenceAuthorityId) : undefined;
       if (recurrenceAuthorityId) dataRefs.push(recurrenceAuthorityId);
       if (authority) {
-        const continuationVariants = sorted(strings(authority.continuationVariants));
-        const continuationVariant = optionalText(authority.continuationVariant);
-        decisions.push(decision("continuationVariants",
-          continuationVariants.length > 0 ? continuationVariants : continuationVariant ? [continuationVariant] : []));
+        const declared = strings(authority.continuationVariants).map(semanticId);
+        const single = optionalText(authority.continuationVariant);
+        const continuationVariants = sorted(declared.length > 0 ? declared : single !== undefined ? [semanticId(single)] : []);
         const stopVariant = optionalText(authority.stopVariant);
-        if (stopVariant) decisions.push(decision("stopVariant", [stopVariant]));
-        if (typeof authority.maximumIterations === "number") decisions.push(decision("maximumIterations", [authority.maximumIterations]));
+        const maximumIterations = typeof authority.maximumIterations === "number" && Number.isInteger(authority.maximumIterations)
+          ? authority.maximumIterations : undefined;
         const cancellationPolicy = optionalText(authority.cancellationPolicy);
-        if (cancellationPolicy) decisions.push(decision("cancellationPolicy", [cancellationPolicy]));
+        if (continuationVariants.length > 0 && stopVariant !== undefined && maximumIterations !== undefined &&
+            maximumIterations >= 1 &&
+            (cancellationPolicy === "immediate" || cancellationPolicy === "route-cancelled" || cancellationPolicy === "complete-current")) {
+          recurrence = Object.freeze({
+            continuationVariants: Object.freeze(continuationVariants),
+            stopVariant: semanticId(stopVariant),
+            maximumIterations,
+            cancellationPolicy
+          });
+        }
       }
     }
     const firstFrom = cellById.get(fromIds[0] ?? "");
@@ -493,12 +525,15 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     patterns.push(Object.freeze({
       patternId: semanticId(groupId),
       patternType: kind as ExecutionPattern["patternType"],
-      participantCellIds: Object.freeze(participants.map(cellRef)),
+      participantCellIds: Object.freeze(orderedParticipants.map(cellRef)),
       inputContractId: inputContract,
       outputContractId: outputContract,
       decisions: Object.freeze(decisions.sort(byField)),
       invariants: Object.freeze([]),
-      dataRefs: Object.freeze(sorted(dataRefs.map(semanticId)))
+      dataRefs: Object.freeze(sorted(dataRefs.map(semanticId))),
+      ...(selection !== undefined ? { selection } : {}),
+      ...(join !== undefined ? { join } : {}),
+      ...(recurrence !== undefined ? { recurrence } : {})
     }));
   }
   for (const edge of view.edges) {
@@ -518,22 +553,27 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
       dataRefs: Object.freeze([semanticId(edgeId)])
     }));
   }
-  // A decomposition is bound to its parent by exactly one return binding. The
-  // frozen execution-pattern enum has no `decomposition`, so each lowers to the
-  // return topology with its exit cells as the returning participants.
   for (const decomposition of view.decompositions) {
     const parentCellId = text(decomposition.parentCellId, "PARENT_CELL_ID");
+    const entryCellIds = strings(decomposition.entryCellIds);
     const exitCellIds = strings(decomposition.exitCellIds);
-    const returnBindingAuthorityId = optionalText(decomposition.returnBindingAuthorityId);
+    const returnBindingAuthorityId = text(decomposition.returnBindingAuthorityId, "RETURN_BINDING_AUTHORITY_ID");
+    const resolvedEntries = entryCellIds.length > 0 ? entryCellIds : [parentCellId];
+    const resolvedExits = exitCellIds.length > 0 ? exitCellIds : [parentCellId];
     patterns.push(Object.freeze({
       patternId: semanticId(`decomposition:${parentCellId}`),
-      patternType: "return",
-      participantCellIds: Object.freeze(sorted([...(exitCellIds.length > 0 ? exitCellIds : [parentCellId])]).map(cellRef)),
+      patternType: "decomposition",
+      participantCellIds: Object.freeze(sorted(resolvedExits.map(cellRef))),
       inputContractId: inputContractId(cellById.get(parentCellId)),
       outputContractId: outcomeContractId(cellById.get(parentCellId)),
       decisions: Object.freeze([]),
       invariants: Object.freeze([]),
-      dataRefs: Object.freeze(sorted(returnBindingAuthorityId ? [semanticId(returnBindingAuthorityId)] : []))
+      dataRefs: Object.freeze(sorted([semanticId(returnBindingAuthorityId)])),
+      decomposition: Object.freeze({
+        entryCellIds: Object.freeze(resolvedEntries.map(semanticId)),
+        exitCellIds: Object.freeze(resolvedExits.map(semanticId)),
+        returnBindingAuthorityId: semanticId(returnBindingAuthorityId)
+      })
     }));
   }
   for (const cell of view.cells) {
@@ -541,28 +581,34 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     const configuration = optionalRecord(execution.configuration);
     const authorityId = optionalText(execution.authorityId);
     if (authorityId !== "operation:for-each" && optionalText(configuration?.kind) !== "for-each") continue;
-    const decisions: ExecutionPatternDecision[] = [];
-    const elementContractId = optionalText(configuration?.elementContractId);
-    if (elementContractId) decisions.push(decision("elementContractId", [semanticId(elementContractId)]));
-    if (typeof configuration?.maximumIterations === "number") {
-      decisions.push(decision("maximumIterations", [configuration.maximumIterations]));
-    }
     const collectionContractId = optionalText(configuration?.collectionContractId);
     const collectionValuePath = optionalText(configuration?.collectionValuePath);
+    const elementContractId = optionalText(configuration?.elementContractId);
     const body = optionalText(configuration?.bodyProviderSlotId) ?? optionalText(configuration?.bodyCapabilityId);
+    const maximumIterations = typeof configuration?.maximumIterations === "number" ? configuration.maximumIterations : undefined;
+    const forEach = collectionValuePath !== undefined && elementContractId !== undefined && body !== undefined &&
+      maximumIterations !== undefined && Number.isInteger(maximumIterations) && maximumIterations >= 1
+      ? Object.freeze({
+          collectionValuePath,
+          elementContractId: semanticId(elementContractId),
+          maximumIterations,
+          bodyCellId: semanticId(body)
+        })
+      : undefined;
     patterns.push(Object.freeze({
       patternId: cellRef(cellIdOf(cell)),
       patternType: "for-each",
       participantCellIds: Object.freeze([cellRef(cellIdOf(cell))]),
       inputContractId: inputContractId(cell),
       outputContractId: outcomeContractId(cell),
-      decisions: Object.freeze(decisions.sort(byField)),
+      decisions: Object.freeze([]),
       invariants: Object.freeze([]),
       dataRefs: Object.freeze(sorted([
         ...(collectionContractId ? [semanticId(collectionContractId)] : []),
         ...(collectionValuePath ? [semanticId(`collection-path:${collectionValuePath}`)] : []),
         ...(body ? [semanticId(`body:${body}`)] : [])
-      ]))
+      ])),
+      ...(forEach !== undefined ? { forEach } : {})
     }));
   }
   return patterns;

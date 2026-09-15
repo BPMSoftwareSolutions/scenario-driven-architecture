@@ -74,6 +74,78 @@
       "factory": true
     }
   ],
+  "executionPatterns": [
+    {
+      "patternType": "sequence",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_sequence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "selection",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_selection",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "broadcast",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_broadcast",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "join",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_join",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "recurrence",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_recurrence",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "return",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_return",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "failure",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_failure",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "cancellation",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_cancellation",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "decomposition",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_decomposition",
+      "mode": "execute",
+      "effectClassification": "pure"
+    },
+    {
+      "patternType": "for-each",
+      "providerModule": "platform/execution_pattern_resolvers.py",
+      "providerExport": "execute_for_each",
+      "mode": "execute",
+      "effectClassification": "pure"
+    }
+  ],
   "contractAdmissions": [],
   "eventPorts": [
     {

@@ -6,8 +6,31 @@ namespace ScenarioKernel.Adapters.Graph;
 public sealed record ExecutionPatternDecision(
     string Field,
     IReadOnlyList<JsonNode?>? Values = null,
-    bool Default = false,
-    string? BranchCellId = null);
+    JsonNode? Default = null);
+
+public sealed record ExecutionPatternSelection(string? DefaultDecisionId = null);
+
+public sealed record ExecutionPatternJoin(
+    string Policy,
+    IReadOnlyList<string> RequiredSlotIds,
+    string JoinCellId);
+
+public sealed record ExecutionPatternRecurrence(
+    IReadOnlyList<string> ContinuationVariants,
+    string StopVariant,
+    int MaximumIterations,
+    string CancellationPolicy);
+
+public sealed record ExecutionPatternDecomposition(
+    IReadOnlyList<string> EntryCellIds,
+    IReadOnlyList<string> ExitCellIds,
+    string ReturnBindingAuthorityId);
+
+public sealed record ExecutionPatternForEach(
+    string CollectionValuePath,
+    string ElementContractId,
+    int MaximumIterations,
+    string BodyCellId);
 
 public sealed record ExecutionPattern(
     string PatternId,
@@ -18,17 +41,11 @@ public sealed record ExecutionPattern(
     IReadOnlyList<ExecutionPatternDecision>? Decisions = null,
     IReadOnlyList<string>? Invariants = null,
     IReadOnlyList<string>? DataRefs = null,
-    bool Exhaustive = false,
-    string? DefaultDecisionId = null,
-    string? JoinCellId = null,
-    IReadOnlyList<string>? RequiredSlotIds = null,
-    string? Policy = null,
-    string? ContinuationVariant = null,
-    IReadOnlyList<string>? ContinuationVariants = null,
-    string? StopVariant = null,
-    int? MaximumIterations = null,
-    string? CancellationPolicy = null,
-    string? CollectionValuePath = null);
+    ExecutionPatternSelection? Selection = null,
+    ExecutionPatternJoin? Join = null,
+    ExecutionPatternRecurrence? Recurrence = null,
+    ExecutionPatternDecomposition? Decomposition = null,
+    ExecutionPatternForEach? ForEach = null);
 
 public sealed record PatternOutcome(
     JsonNode? Value,
@@ -90,6 +107,7 @@ public static class ExecutionPatternResolvers
             "return" => ExecuteReturn(pattern, input, context),
             "failure" => ExecuteFailure(pattern, input, context),
             "cancellation" => ExecuteCancellation(pattern, input, context),
+            "decomposition" => ExecuteDecomposition(pattern, input, context),
             "for-each" => ExecuteForEach(pattern, input, context),
             _ => throw new InvalidOperationException($"UNDECLARED_EXECUTION_PATTERN: '{pattern.PatternType}'.")
         };
@@ -108,17 +126,12 @@ public static class ExecutionPatternResolvers
         var participants = pattern.ParticipantCellIds;
         var routed = await context.Step(participants[0], input);
         if (!IsCompleted(routed)) return routed;
-        var decision = SelectDecision(pattern, routed.Variant);
-        if (decision is null)
-        {
-            if (pattern.Exhaustive)
-                throw new InvalidOperationException($"SELECTION_BRANCH_UNMATCHED: '{pattern.PatternId}'.");
-            return routed;
-        }
-        var branchCellId = decision.BranchCellId
-            ?? (participants.Any(participant => string.Equals(participant, decision.Field, StringComparison.Ordinal))
-                ? decision.Field
-                : null);
+        var decision = SelectDecision(pattern, routed.Variant)
+            ?? throw new InvalidOperationException($"SELECTION_BRANCH_UNMATCHED: '{pattern.PatternId}'.");
+        var branchCellId = participants.Any(participant =>
+            string.Equals(participant, decision.Field, StringComparison.Ordinal))
+            ? decision.Field
+            : null;
         var branch = branchCellId is null ? routed : await context.Step(branchCellId, routed.Value);
         var routes = new List<string> { decision.Field };
         if (branch.Routes is not null) routes.AddRange(branch.Routes);
@@ -146,23 +159,24 @@ public static class ExecutionPatternResolvers
         JsonNode? input,
         ExecutionPatternContext context)
     {
-        var participants = pattern.ParticipantCellIds;
-        var joinCellId = pattern.JoinCellId ?? (participants.Count > 0 ? participants[^1] : null);
-        var legs = pattern.JoinCellId is null && participants.Count > 0
-            ? participants.Take(participants.Count - 1).ToArray()
-            : participants;
-        var slotIds = pattern.RequiredSlotIds
-            ?? legs.Select((_, index) => index.ToString(CultureInfo.InvariantCulture)).ToArray();
-        if (string.Equals(pattern.Policy, "first-admitted", StringComparison.Ordinal))
+        if (pattern.Join is not { } join || join.JoinCellId.Length == 0)
+            throw new InvalidOperationException($"JOIN_INPUT_UNSATISFIED: '{pattern.PatternId}'.");
+        var legs = pattern.ParticipantCellIds
+            .Where(cellId => !string.Equals(cellId, join.JoinCellId, StringComparison.Ordinal))
+            .ToArray();
+        var slotIds = join.RequiredSlotIds.Count > 0
+            ? join.RequiredSlotIds
+            : legs.Select((_, index) => index.ToString(CultureInfo.InvariantCulture)).ToArray();
+        if (string.Equals(join.Policy, "first-admitted", StringComparison.Ordinal))
         {
-            if (legs.Count == 0)
-                return joinCellId is null
-                    ? new PatternOutcome(input)
-                    : await context.Step(joinCellId, new JsonObject());
-            var winner = await context.Step(legs[0], input);
-            if (!IsCompleted(winner) || joinCellId is null) return winner;
+            if (legs.Length == 0)
+                return await context.Step(join.JoinCellId, new JsonObject());
+            var admitted = await context.Step(legs[0], input);
+            if (!IsCompleted(admitted)) return admitted;
             var slotId = slotIds.Count > 0 ? slotIds[0] : "0";
-            return await context.Step(joinCellId, new JsonObject { [slotId] = winner.Value?.DeepClone() });
+            return await context.Step(
+                join.JoinCellId,
+                new JsonObject { [slotId] = admitted.Value?.DeepClone() });
         }
         var outcomes = await StepManyAsync(context, legs, input);
         var buffer = new JsonObject();
@@ -172,12 +186,12 @@ public static class ExecutionPatternResolvers
             if (!IsCompleted(outcome)) return outcome;
             if (index < slotIds.Count) buffer[slotIds[index]] = outcome.Value?.DeepClone();
         }
-        if (slotIds.Any(slot => !buffer.ContainsKey(slot)) || joinCellId is null)
+        if (slotIds.Any(slot => !buffer.ContainsKey(slot)))
             throw new InvalidOperationException($"JOIN_INPUT_UNSATISFIED: '{pattern.PatternId}'.");
         var sorted = new JsonObject();
         foreach (var field in buffer.OrderBy(field => field.Key, StringComparer.Ordinal))
             sorted[field.Key] = field.Value?.DeepClone();
-        return await context.Step(joinCellId, sorted);
+        return await context.Step(join.JoinCellId, sorted);
     }
 
     public static async ValueTask<PatternOutcome> ExecuteRecurrence(
@@ -185,11 +199,11 @@ public static class ExecutionPatternResolvers
         JsonNode? input,
         ExecutionPatternContext context)
     {
+        var recurrence = pattern.Recurrence
+            ?? throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{pattern.PatternId}'.");
         var participants = pattern.ParticipantCellIds;
-        var policy = pattern.CancellationPolicy ?? "immediate";
-        var continuations = new HashSet<string>(StringComparer.Ordinal);
-        if (pattern.ContinuationVariant is not null) continuations.Add(pattern.ContinuationVariant);
-        foreach (var variant in pattern.ContinuationVariants ?? []) continuations.Add(variant);
+        var policy = recurrence.CancellationPolicy;
+        var continuations = new HashSet<string>(recurrence.ContinuationVariants, StringComparer.Ordinal);
         var current = input;
         var iterations = 0;
         while (true)
@@ -205,10 +219,10 @@ public static class ExecutionPatternResolvers
             }
             var outcome = await StepThroughAsync(participants, current, context);
             if (!IsCompleted(outcome) ||
-                string.Equals(outcome.Variant, pattern.StopVariant, StringComparison.Ordinal))
+                string.Equals(outcome.Variant, recurrence.StopVariant, StringComparison.Ordinal))
                 return outcome;
             if (outcome.Variant is null || !continuations.Contains(outcome.Variant)) return outcome;
-            if (pattern.MaximumIterations is not { } maximum || iterations >= maximum)
+            if (iterations >= recurrence.MaximumIterations)
                 throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{pattern.PatternId}'.");
             iterations++;
             current = outcome.Value;
@@ -248,27 +262,43 @@ public static class ExecutionPatternResolvers
         return new PatternOutcome(source.Value, "CANCELLED", "cancelled", source.Routes);
     }
 
+    public static async ValueTask<PatternOutcome> ExecuteDecomposition(
+        ExecutionPattern pattern,
+        JsonNode? input,
+        ExecutionPatternContext context)
+    {
+        var decomposition = pattern.Decomposition
+            ?? throw new InvalidOperationException($"DECOMPOSITION_BINDING_MISSING: '{pattern.PatternId}'.");
+        var exitCellIds = decomposition.ExitCellIds.Count > 0
+            ? decomposition.ExitCellIds
+            : pattern.ParticipantCellIds;
+        var outcome = TryReadOutcome(input, out var resolved)
+            ? resolved
+            : await StepThroughAsync(exitCellIds, input, context);
+        return new PatternOutcome(outcome.Value, outcome.Variant, outcome.Disposition, outcome.Routes);
+    }
+
     public static async ValueTask<PatternOutcome> ExecuteForEach(
         ExecutionPattern pattern,
         JsonNode? input,
         ExecutionPatternContext context)
     {
-        var path = pattern.CollectionValuePath
-            ?? (pattern.DataRefs is { Count: > 0 } dataRefs ? dataRefs[0] : string.Empty);
-        var collection = AtPath(input, path);
+        var forEach = pattern.ForEach
+            ?? throw new InvalidOperationException($"FOR_EACH_BOUND_EXCEEDED: '{pattern.PatternId}'.");
+        var collection = AtPath(input, forEach.CollectionValuePath);
         if (collection is not JsonArray array)
             return new PatternOutcome(new JsonObject
             {
                 ["code"] = "FOR_EACH_COLLECTION_REJECTED",
-                ["path"] = path
+                ["path"] = forEach.CollectionValuePath
             }, "FAILURE", "failed");
-        if (pattern.MaximumIterations is not { } maximum || maximum < 1 || array.Count > maximum)
+        if (array.Count > forEach.MaximumIterations)
             throw new InvalidOperationException($"FOR_EACH_BOUND_EXCEEDED: '{pattern.PatternId}'.");
         var results = new JsonArray();
         for (var index = 0; index < array.Count; index++)
         {
             var outcome = await context.Step(
-                pattern.ParticipantCellIds[0],
+                forEach.BodyCellId,
                 array[index]?.DeepClone(),
                 $"fold:{index}");
             results.Add(outcome.Value?.DeepClone());
@@ -311,13 +341,18 @@ public static class ExecutionPatternResolvers
                 if (decision.Values?.Any(value => string.Equals(Text(value), variant, StringComparison.Ordinal)) == true)
                     return decision;
         foreach (var decision in decisions)
-            if (decision.Default) return decision;
-        if (pattern.DefaultDecisionId is { Length: > 0 } decisionId)
+            if (IsDefaultDecision(decision)) return decision;
+        if (pattern.Selection?.DefaultDecisionId is { Length: > 0 } decisionId)
             foreach (var decision in decisions)
                 if (string.Equals(decision.Field, decisionId, StringComparison.Ordinal))
                     return decision;
         return null;
     }
+
+    private static bool IsDefaultDecision(ExecutionPatternDecision decision) =>
+        decision.Default is JsonValue value &&
+        value.TryGetValue<bool>(out var flagged) &&
+        flagged;
 
     private static bool TryReadOutcome(JsonNode? value, out PatternOutcome outcome)
     {

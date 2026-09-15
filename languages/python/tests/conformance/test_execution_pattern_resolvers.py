@@ -9,6 +9,7 @@ from scenario_kernel.platform.execution_pattern_resolvers import (
     EXECUTION_PATTERN_RESOLVERS,
     execute_broadcast,
     execute_cancellation,
+    execute_decomposition,
     execute_failure,
     execute_for_each,
     execute_join,
@@ -76,6 +77,7 @@ def test_registers_one_execute_mode_resolver_per_pattern_type() -> None:
         "return",
         "failure",
         "cancellation",
+        "decomposition",
         "for-each",
     ]
     for resolver in execution_pattern_resolvers:
@@ -127,7 +129,6 @@ def test_selection_dispatches_on_the_routed_variant_and_carries_the_route_id() -
             {"field": "cell:admit", "values": ["ADMIT"]},
             {"field": "cell:hold", "values": ["HOLD"], "default": True},
         ],
-        exhaustive=True,
     )
     result = execute_selection.execute(instance, {"request": "x"}, context)
     assert result == _outcome({"admitted": True}, "SUCCESS", "completed", ["cell:admit"])
@@ -149,7 +150,6 @@ def test_selection_uses_the_declared_default_when_no_variant_matches() -> None:
             {"field": "cell:admit", "values": ["ADMIT"]},
             {"field": "cell:hold", "values": ["HOLD"], "default": True},
         ],
-        exhaustive=True,
     )
     result = execute_selection.execute(instance, {"request": "x"}, context)
     assert result == _outcome({"held": True}, "SUCCESS", "completed", ["cell:hold"])
@@ -165,37 +165,34 @@ def test_selection_uses_the_declared_default_decision_id() -> None:
             {"field": "route:left", "values": ["LEFT"]},
             {"field": "route:right", "values": ["RIGHT"]},
         ],
-        defaultDecisionId="route:right",
-        exhaustive=True,
+        selection={"defaultDecisionId": "route:right"},
     )
     result = execute_selection.execute(instance, {}, context)
     assert result == _outcome({}, "OTHER", "completed", ["route:right"])
     assert len(context.calls) == 1
 
 
-def test_selection_refuses_an_unmatched_exhaustive_decision() -> None:
+def test_selection_refuses_an_unmatched_decision_without_a_declared_default() -> None:
     context = _FakeContext({"cell:route": lambda value, _: _outcome({}, "OTHER")})
     instance = _pattern(
         "selection",
         participantCellIds=["cell:route"],
         decisions=[{"field": "cell:admit", "values": ["ADMIT"]}],
-        exhaustive=True,
     )
     with pytest.raises(RuntimeError, match="SELECTION_BRANCH_UNMATCHED"):
         execute_selection.execute(instance, {}, context)
 
 
-def test_selection_returns_the_routed_outcome_when_a_non_exhaustive_decision_does_not_match() -> None:
-    routed = _outcome({}, "OTHER")
-    context = _FakeContext({"cell:route": lambda value, _: routed})
+def test_selection_returns_a_non_completed_selector_outcome_without_dispatching() -> None:
+    rejected = _outcome({"code": "NO"}, "INPUT_REJECTED", "rejected")
+    context = _FakeContext({"cell:route": lambda value, _: rejected})
     instance = _pattern(
         "selection",
-        participantCellIds=["cell:route"],
+        participantCellIds=["cell:route", "cell:admit"],
         decisions=[{"field": "cell:admit", "values": ["ADMIT"]}],
-        exhaustive=False,
     )
     result = execute_selection.execute(instance, {}, context)
-    assert result is routed
+    assert result is rejected
     assert len(context.calls) == 1
 
 
@@ -228,9 +225,7 @@ def test_join_buffers_required_slots_and_steps_the_join_cell_with_the_sorted_buf
     instance = _pattern(
         "join",
         participantCellIds=["cell:leg-b", "cell:leg-a"],
-        joinCellId="cell:join",
-        requiredSlotIds=["b", "a"],
-        policy="all-required",
+        join={"policy": "all-required", "requiredSlotIds": ["b", "a"], "joinCellId": "cell:join"},
     )
     result = execute_join.execute(instance, "input", context)
     assert [call["cellId"] for call in context.calls] == ["cell:leg-b", "cell:leg-a", "cell:join"]
@@ -238,7 +233,27 @@ def test_join_buffers_required_slots_and_steps_the_join_cell_with_the_sorted_buf
     assert result == _outcome({"joined": {"a": 1, "b": 2}})
 
 
-def test_join_uses_the_last_participant_as_the_join_cell_when_none_is_declared() -> None:
+def test_join_refuses_when_the_instance_declares_no_join() -> None:
+    context = _FakeContext({"cell:leg": lambda value, _: _outcome(7)})
+    instance = _pattern("join", participantCellIds=["cell:leg"])
+    with pytest.raises(RuntimeError, match="JOIN_INPUT_UNSATISFIED"):
+        execute_join.execute(instance, "input", context)
+    assert context.calls == []
+
+
+def test_join_refuses_when_the_declared_join_carries_no_join_cell() -> None:
+    context = _FakeContext({"cell:leg": lambda value, _: _outcome(7)})
+    instance = _pattern(
+        "join",
+        participantCellIds=["cell:leg"],
+        join={"policy": "all-required", "requiredSlotIds": ["value"]},
+    )
+    with pytest.raises(RuntimeError, match="JOIN_INPUT_UNSATISFIED"):
+        execute_join.execute(instance, "input", context)
+    assert context.calls == []
+
+
+def test_join_excludes_the_declared_join_cell_from_its_legs() -> None:
     context = _FakeContext(
         {
             "cell:leg": lambda value, _: _outcome(7),
@@ -248,11 +263,11 @@ def test_join_uses_the_last_participant_as_the_join_cell_when_none_is_declared()
     instance = _pattern(
         "join",
         participantCellIds=["cell:leg", "cell:join"],
-        requiredSlotIds=["value"],
-        policy="all-required",
+        join={"policy": "all-required", "requiredSlotIds": ["value"], "joinCellId": "cell:join"},
     )
     result = execute_join.execute(instance, "input", context)
     assert result == _outcome({"value": 7})
+    assert [call["cellId"] for call in context.calls] == ["cell:leg", "cell:join"]
 
 
 def test_join_first_admitted_admits_the_first_completed_leg_and_ignores_later_legs() -> None:
@@ -266,9 +281,7 @@ def test_join_first_admitted_admits_the_first_completed_leg_and_ignores_later_le
     instance = _pattern(
         "join",
         participantCellIds=["cell:first", "cell:second"],
-        joinCellId="cell:join",
-        requiredSlotIds=["first", "second"],
-        policy="first-admitted",
+        join={"policy": "first-admitted", "requiredSlotIds": ["first", "second"], "joinCellId": "cell:join"},
     )
     result = execute_join.execute(instance, "input", context)
     assert result == _outcome({"first": "first"})
@@ -287,9 +300,7 @@ def test_join_first_admitted_returns_a_non_completed_first_arrival() -> None:
     instance = _pattern(
         "join",
         participantCellIds=["cell:first", "cell:second"],
-        joinCellId="cell:join",
-        requiredSlotIds=["first", "second"],
-        policy="first-admitted",
+        join={"policy": "first-admitted", "requiredSlotIds": ["first", "second"], "joinCellId": "cell:join"},
     )
     result = execute_join.execute(instance, "input", context)
     assert result is rejected
@@ -306,9 +317,7 @@ def test_join_refuses_a_required_slot_that_no_leg_delivers() -> None:
     instance = _pattern(
         "join",
         participantCellIds=["cell:leg"],
-        joinCellId="cell:join",
-        requiredSlotIds=["a", "b"],
-        policy="all-required",
+        join={"policy": "all-required", "requiredSlotIds": ["a", "b"], "joinCellId": "cell:join"},
     )
     with pytest.raises(RuntimeError, match="JOIN_INPUT_UNSATISFIED"):
         execute_join.execute(instance, "input", context)
@@ -326,9 +335,7 @@ def test_join_returns_a_non_completed_leg_outcome() -> None:
     instance = _pattern(
         "join",
         participantCellIds=["cell:leg"],
-        joinCellId="cell:join",
-        requiredSlotIds=["a"],
-        policy="all-required",
+        join={"policy": "all-required", "requiredSlotIds": ["a"], "joinCellId": "cell:join"},
     )
     result = execute_join.execute(instance, "input", context)
     assert result is rejected
@@ -344,10 +351,12 @@ def test_recurrence_loops_on_the_continuation_variant_until_the_stop_variant() -
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="CONTINUE",
-        stopVariant="STOP",
-        maximumIterations=3,
-        cancellationPolicy="immediate",
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
     )
     result = execute_recurrence.execute(instance, {"count": 0}, context)
     assert result == _outcome({"count": 3}, "STOP")
@@ -365,11 +374,12 @@ def test_recurrence_continues_on_every_declared_continuation_variant() -> None:
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="RETRY",
-        continuationVariants=["RETRY", "REGENERATE"],
-        stopVariant="STOP",
-        maximumIterations=5,
-        cancellationPolicy="immediate",
+        recurrence={
+            "continuationVariants": ["RETRY", "REGENERATE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 5,
+            "cancellationPolicy": "immediate",
+        },
     )
     result = execute_recurrence.execute(instance, {"step": 0}, context)
     assert result == _outcome({"step": 3}, "STOP")
@@ -381,10 +391,12 @@ def test_recurrence_throws_recurrence_bound_exceeded_past_the_declared_maximum()
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="CONTINUE",
-        stopVariant="STOP",
-        maximumIterations=3,
-        cancellationPolicy="immediate",
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
     )
     with pytest.raises(RuntimeError, match="RECURRENCE_BOUND_EXCEEDED"):
         execute_recurrence.execute(instance, {"count": 0}, context)
@@ -402,10 +414,12 @@ def test_recurrence_immediate_cancellation_returns_the_carried_value_without_a_f
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="CONTINUE",
-        stopVariant="STOP",
-        maximumIterations=3,
-        cancellationPolicy="immediate",
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "immediate",
+        },
     )
     result = execute_recurrence.execute(instance, {"count": 0}, context)
     assert result == _outcome({"count": 1}, "CANCELLED", "cancelled")
@@ -423,10 +437,12 @@ def test_recurrence_route_cancelled_cancellation_stops_at_the_iteration_boundary
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="CONTINUE",
-        stopVariant="STOP",
-        maximumIterations=3,
-        cancellationPolicy="route-cancelled",
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "route-cancelled",
+        },
     )
     result = execute_recurrence.execute(instance, {"count": 0}, context)
     assert result == _outcome({"count": 1}, "CANCELLED", "cancelled")
@@ -438,10 +454,12 @@ def test_recurrence_complete_current_finishes_the_current_iteration_before_cance
     instance = _pattern(
         "recurrence",
         participantCellIds=["cell:loop"],
-        continuationVariant="CONTINUE",
-        stopVariant="STOP",
-        maximumIterations=3,
-        cancellationPolicy="complete-current",
+        recurrence={
+            "continuationVariants": ["CONTINUE"],
+            "stopVariant": "STOP",
+            "maximumIterations": 3,
+            "cancellationPolicy": "complete-current",
+        },
     )
     result = execute_recurrence.execute(instance, {"count": 0}, context)
     assert result == _outcome({"count": 9}, "CANCELLED", "cancelled")
@@ -483,11 +501,93 @@ def test_cancellation_produces_a_cancelled_outcome_carrying_the_source_value() -
     assert result == _outcome({"work": "stopped"}, "CANCELLED", "cancelled", ["route:cancel"])
 
 
-def test_for_each_folds_a_datarefs_collection_with_its_fold_index_per_element() -> None:
+def test_decomposition_steps_the_exit_cells_and_propagates_the_return_outcome() -> None:
+    context = _FakeContext(
+        {"cell:exit": lambda value, _: _outcome({"done": True}, "STOP", "completed", ["route:exit"])}
+    )
+    instance = _pattern(
+        "decomposition",
+        participantCellIds=["cell:exit"],
+        decomposition={
+            "entryCellIds": ["cell:enter"],
+            "exitCellIds": ["cell:exit"],
+            "returnBindingAuthorityId": "binding:return:parent",
+        },
+    )
+    result = execute_decomposition.execute(instance, "child", context)
+    assert result == _outcome({"done": True}, "STOP", "completed", ["route:exit"])
+    assert [call["cellId"] for call in context.calls] == ["cell:exit"]
+
+
+def test_decomposition_propagates_an_already_resolved_outcome_without_stepping() -> None:
+    context = _FakeContext({})
+    instance = _pattern(
+        "decomposition",
+        participantCellIds=["cell:exit"],
+        decomposition={
+            "entryCellIds": ["cell:enter"],
+            "exitCellIds": ["cell:exit"],
+            "returnBindingAuthorityId": "binding:return:parent",
+        },
+    )
+    source = _outcome({"done": True}, "STOP", "completed", ["route:exit"])
+    result = execute_decomposition.execute(instance, source, context)
+    assert result == _outcome({"done": True}, "STOP", "completed", ["route:exit"])
+    assert context.calls == []
+
+
+def test_decomposition_returns_a_non_completed_exit_outcome() -> None:
+    rejected = _outcome({"code": "NO"}, "INPUT_REJECTED", "rejected")
+    context = _FakeContext({"cell:exit": lambda value, _: rejected})
+    instance = _pattern(
+        "decomposition",
+        participantCellIds=["cell:exit"],
+        decomposition={
+            "entryCellIds": ["cell:enter"],
+            "exitCellIds": ["cell:exit"],
+            "returnBindingAuthorityId": "binding:return:parent",
+        },
+    )
+    result = execute_decomposition.execute(instance, "child", context)
+    assert result == rejected
+    assert [call["cellId"] for call in context.calls] == ["cell:exit"]
+
+
+def test_decomposition_refuses_a_missing_binding() -> None:
+    context = _FakeContext({})
+    with pytest.raises(RuntimeError, match="DECOMPOSITION_BINDING_MISSING"):
+        execute_decomposition.execute(_pattern("decomposition"), "child", context)
+    assert context.calls == []
+
+
+def test_recurrence_refuses_a_missing_recurrence_declaration() -> None:
+    context = _FakeContext({})
+    with pytest.raises(RuntimeError, match="RECURRENCE_BOUND_EXCEEDED"):
+        execute_recurrence.execute(_pattern("recurrence", participantCellIds=["cell:loop"]), "input", context)
+    assert context.calls == []
+
+
+def test_for_each_refuses_a_missing_for_each_declaration() -> None:
+    context = _FakeContext({})
+    with pytest.raises(RuntimeError, match="FOR_EACH_BOUND_EXCEEDED"):
+        execute_for_each.execute(_pattern("for-each", participantCellIds=["cell:body"]), "input", context)
+    assert context.calls == []
+
+
+def test_for_each_folds_a_declared_collection_with_its_fold_index_per_element() -> None:
     context = _FakeContext(
         {"cell:body": lambda element, options: _outcome({"doubled": element["value"] * 2, "step": options["iterationId"]})}
     )
-    instance = _pattern("for-each", participantCellIds=["cell:body"], dataRefs=["/nested/cases"], maximumIterations=4)
+    instance = _pattern(
+        "for-each",
+        participantCellIds=["cell:body"],
+        forEach={
+            "collectionValuePath": "/nested/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body",
+        },
+    )
     result = execute_for_each.execute(instance, {"nested": {"cases": [{"value": 1}, {"value": 2}]}}, context)
     assert result == _outcome(
         [{"doubled": 2, "step": "fold:0"}, {"doubled": 4, "step": "fold:1"}],
@@ -497,14 +597,18 @@ def test_for_each_folds_a_datarefs_collection_with_its_fold_index_per_element() 
     assert [call["options"] for call in context.calls] == [{"iterationId": "fold:0"}, {"iterationId": "fold:1"}]
 
 
-def test_for_each_prefers_the_declared_collection_value_path_over_data_refs() -> None:
+def test_for_each_uses_the_structured_collection_path_over_declared_data_refs() -> None:
     context = _FakeContext({"cell:body": lambda element, _: _outcome(element * 2)})
     instance = _pattern(
         "for-each",
         participantCellIds=["cell:body"],
-        collectionValuePath="/cases",
         dataRefs=["/other"],
-        maximumIterations=2,
+        forEach={
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 2,
+            "bodyCellId": "cell:body",
+        },
     )
     result = execute_for_each.execute(instance, {"cases": [1, 2], "other": [9]}, context)
     assert result == _outcome([2, 4], "SUCCESS")
@@ -512,14 +616,32 @@ def test_for_each_prefers_the_declared_collection_value_path_over_data_refs() ->
 
 def test_for_each_reads_escaped_json_pointer_segments_like_the_scheduler() -> None:
     context = _FakeContext({"cell:body": lambda element, _: _outcome(element * 10)})
-    instance = _pattern("for-each", participantCellIds=["cell:body"], dataRefs=["/a~1b/cases"], maximumIterations=2)
+    instance = _pattern(
+        "for-each",
+        participantCellIds=["cell:body"],
+        forEach={
+            "collectionValuePath": "/a~1b/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 2,
+            "bodyCellId": "cell:body",
+        },
+    )
     result = execute_for_each.execute(instance, {"a/b": {"cases": [1, 2]}}, context)
     assert result == _outcome([10, 20], "SUCCESS")
 
 
 def test_for_each_refuses_a_collection_that_is_not_an_array() -> None:
     context = _FakeContext({"cell:body": lambda element, _: _outcome("unreached")})
-    instance = _pattern("for-each", participantCellIds=["cell:body"], dataRefs=["/cases"], maximumIterations=4)
+    instance = _pattern(
+        "for-each",
+        participantCellIds=["cell:body"],
+        forEach={
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 4,
+            "bodyCellId": "cell:body",
+        },
+    )
     result = execute_for_each.execute(instance, {"cases": "not-an-array"}, context)
     assert result == _outcome({"code": "FOR_EACH_COLLECTION_REJECTED", "path": "/cases"}, "FAILURE", "failed")
     assert len(context.calls) == 0
@@ -527,7 +649,16 @@ def test_for_each_refuses_a_collection_that_is_not_an_array() -> None:
 
 def test_for_each_throws_for_each_bound_exceeded_when_the_collection_exceeds_the_declared_bound() -> None:
     context = _FakeContext({"cell:body": lambda element, _: _outcome("unreached")})
-    instance = _pattern("for-each", participantCellIds=["cell:body"], dataRefs=["/cases"], maximumIterations=2)
+    instance = _pattern(
+        "for-each",
+        participantCellIds=["cell:body"],
+        forEach={
+            "collectionValuePath": "/cases",
+            "elementContractId": "case.v1",
+            "maximumIterations": 2,
+            "bodyCellId": "cell:body",
+        },
+    )
     with pytest.raises(RuntimeError, match="FOR_EACH_BOUND_EXCEEDED"):
         execute_for_each.execute(instance, {"cases": [1, 2, 3]}, context)
     assert len(context.calls) == 0
