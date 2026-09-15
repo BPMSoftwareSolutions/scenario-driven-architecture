@@ -44,6 +44,7 @@ export interface ConsumerCompilationOptions {
   readonly failureInjection?: "before-publish";
   readonly executionId?: string;
   readonly proofProfile?: ConsumerCrossApplyProofProfile;
+  readonly fullMechanics?: boolean;
 }
 
 export interface ConsumerCompilationResult {
@@ -190,7 +191,7 @@ export class ConsumerCapabilityCompiler {
       },
       provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new ConstructConsumerProjectionPlanProvider(this.repositoryRoot, [
         new NodeConsumerApplicationProvider(), new CsharpConsumerApplicationProvider(), new PythonConsumerApplicationProvider()
-      ])),
+      ], options.fullMechanics ? { fullMechanics: true } : {})),
       obligation: new ConstructConsumerProjectionPlanObligation(), executionId: `${rootExecutionId}-plan`, rootExecutionId
     });
     const planEvidence = evidence(planClosure, "Consumer projection planning") as ConsumerProjectionPlanEvidence;

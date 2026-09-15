@@ -6,6 +6,7 @@ import type {
   ConsumerExecutionPlanMechanicBinding
 } from "../model/consumer-execution-embodiment-plan.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
+import type { MechanicRegistry } from "../projection/mechanic-registry.js";
 import {
   SemanticExecutionGraphCompiler,
   createPlanV3,
@@ -246,7 +247,8 @@ function staticFindings(closureId: string, query: JsonRecord): readonly Consumer
 
 export class ConsumerExecutionEmbodimentCompiler {
   compileV3(query: JsonRecord, target: ConsumerProjectionTarget, capabilityAuthority: JsonRecord,
-      providerProfiles?: readonly ProviderProfileProjection[]): ConsumerExecutionEmbodimentPlanV3 {
+      providerProfiles?: readonly ProviderProfileProjection[],
+      options: { readonly registry?: MechanicRegistry } = {}): ConsumerExecutionEmbodimentPlanV3 {
     const authorityGraph = record(query.authorityGraph, "AUTHORITY_GRAPH");
     const interfaceAuthority = record(authorityGraph.interfaceAuthority, "INTERFACE_AUTHORITY");
     const projectionBindings = records(interfaceAuthority.projectionBindings ?? [], "PROJECTION_BINDINGS");
@@ -285,7 +287,10 @@ export class ConsumerExecutionEmbodimentCompiler {
         implementationRef: typeof selected?.implementationRef === "string" ? selected.implementationRef : "graph-v1-compatibility-provider"
       });
     });
-    const overlay = resolveRealizationOverlay(compiled.graph, target, providerProfiles ?? defaults);
+    const profiles = providerProfiles ?? (options.registry
+      ? options.registry.providerProfiles(compiled.graph)
+      : defaults);
+    const overlay = resolveRealizationOverlay(compiled.graph, target, profiles);
     return createPlanV3(
       compiled.graph,
       overlay,

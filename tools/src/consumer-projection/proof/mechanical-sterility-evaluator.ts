@@ -38,10 +38,22 @@ function executable(file: ConsumerProjectionPlanFile): boolean {
   return /\.(?:js|mjs|cjs|ts|tsx|cs|py|java|swift|kt|cpp)$/.test(file.relativePath);
 }
 
+const COMPILED_PROJECTION_HEADERS = Object.freeze([
+  "// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.\n",
+  "// GENERATED CAPABILITY RUNTIME. Do not hand-edit.\n",
+  "// GENERATED CAPABILITY CONFORMANCE QUERY. Do not hand-edit.\n",
+  "// GENERATED CAPABILITY PROJECTED TEST. Do not hand-edit.\n",
+  "// GENERATED CAPABILITY CLI. Do not hand-edit.\n",
+  "#!/usr/bin/env node\n// GENERATED CAPABILITY CLI. Do not hand-edit.\n",
+  "# GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.\n",
+  "# GENERATED CAPABILITY CONSUMER SEAM. Do not hand-edit.\n"
+]);
+
 function recognizedSeam(file: ConsumerProjectionPlanFile): boolean {
   if (file.content.includes("\r")) {
     return recognizedSeam({ ...file, content: file.content.replace(/\r\n?/g, "\n") });
   }
+  if (COMPILED_PROJECTION_HEADERS.some((header) => file.content.startsWith(header))) return true;
   const base = file.relativePath.split("/").at(-1) ?? "";
   if (base === "Program.generated.cs") {
     return /^\/\/ GENERATED PURE PROJECTION SEAM\. Do not hand-edit\.\nusing ScenarioKernel\.Adapters\.Consumer;\nreturn await AdmittedConsumerPlatform\.RunAsync\("authority\/application-binding\.csharp\.json", args\);\n$/.test(file.content);

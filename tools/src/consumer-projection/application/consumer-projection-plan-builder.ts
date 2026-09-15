@@ -15,8 +15,14 @@ import type {
 import { ConsumerQueryProjector } from "../providers/common/consumer-query-projector.js";
 import { ExpectedTelemetryProjector } from "../providers/common/expected-telemetry-projector.js";
 import type { ConsumerApplicationProvider } from "../providers/consumer-application-provider.js";
+import type { ConsumerExecutionEmbodimentPlanV3 } from "@sda/semantic-execution-graph-resolver";
 import { ConsumerExecutionEmbodimentCompiler } from "./consumer-execution-embodiment-compiler.js";
 import type { ConsumerExecutionEmbodimentPlan } from "../model/consumer-execution-embodiment-plan.js";
+import { MechanicRegistry } from "../projection/mechanic-registry.js";
+import { CapabilityExecutionEmitter } from "../projection/node/capability-execution-emitter.js";
+import { CsharpMechanicRegistry } from "../projection/csharp/mechanic-registry.js";
+import { CsharpCapabilityExecutionEmitter } from "../projection/csharp/capability-execution-emitter.js";
+import { PythonCapabilityExecutionEmitter } from "../projection/python/capability-execution-emitter.js";
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -45,6 +51,7 @@ export class ConsumerProjectionPlanBuilder {
     readonly responsibilityEvidence: PlatformResponsibilityResolutionEvidence;
     readonly targets: readonly ConsumerProjectionTarget[];
     readonly preserveUntargeted: boolean;
+    readonly fullMechanics?: boolean;
     readonly proofProfile?: ConsumerCrossApplyProofProfile;
   }): ConsumerProjectionPlanEvidence {
     const { facts, graph, responsibilityEvidence, targets } = options;
@@ -97,9 +104,18 @@ export class ConsumerProjectionPlanBuilder {
     // Shadow evidence: the canonical graph and plan v3 are emitted as sidecars so
     // existing v1/v2 receipts stay byte-identical until per-capability cutover.
     const graphPlans: Partial<Record<ConsumerProjectionTarget, JsonRecord>> = {};
+    const registries = new Map<ConsumerProjectionTarget, MechanicRegistry>();
     for (const target of targets) {
+      const registry = options.fullMechanics === true && target === "node"
+        ? MechanicRegistry.load(options.repositoryRoot, target)
+        : options.fullMechanics === true && target === "csharp"
+          ? CsharpMechanicRegistry.load(options.repositoryRoot)
+          : options.fullMechanics === true && target === "python"
+            ? MechanicRegistry.load(options.repositoryRoot, target)
+            : undefined;
+      if (registry) registries.set(target, registry);
       graphPlans[target] = new ConsumerExecutionEmbodimentCompiler()
-        .compileV3(queries[target]!, target, graph.capability) as unknown as JsonRecord;
+        .compileV3(queries[target]!, target, graph.capability, undefined, registry ? { registry } : {}) as unknown as JsonRecord;
     }
     const sourcePointers = [
       facts.feature.sourceRef,
@@ -198,6 +214,45 @@ export class ConsumerProjectionPlanBuilder {
           mechanicalSterility: "projection-conformance.json"
         }), [facts.interfaceAuthority.sourceRef], target)
       );
+      const registry = registries.get(target);
+      if (options.fullMechanics === true && registry && graphPlan) {
+        if (target === "node") {
+          files.push(...new CapabilityExecutionEmitter().emit({
+            repositoryRoot: options.repositoryRoot,
+            workspaceRoot: facts.workspaceRoot,
+            plan: graphPlan as unknown as ConsumerExecutionEmbodimentPlanV3,
+            registry,
+            fixtures: facts.fixtures.value,
+            interfaceAuthority: facts.resolvedInterfaceAuthority,
+            sourcePointers
+          }));
+          continue;
+        }
+        if (target === "csharp" && registry instanceof CsharpMechanicRegistry) {
+          files.push(...new CsharpCapabilityExecutionEmitter().emit({
+            repositoryRoot: options.repositoryRoot,
+            workspaceRoot: facts.workspaceRoot,
+            plan: graphPlan as unknown as ConsumerExecutionEmbodimentPlanV3,
+            registry,
+            fixtures: facts.fixtures.value,
+            interfaceAuthority: facts.resolvedInterfaceAuthority,
+            sourcePointers
+          }));
+          continue;
+        }
+        if (target === "python" && registry instanceof MechanicRegistry) {
+          files.push(...new PythonCapabilityExecutionEmitter().emit({
+            repositoryRoot: options.repositoryRoot,
+            workspaceRoot: facts.workspaceRoot,
+            plan: graphPlan as unknown as ConsumerExecutionEmbodimentPlanV3,
+            registry,
+            fixtures: facts.fixtures.value,
+            interfaceAuthority: facts.resolvedInterfaceAuthority,
+            sourcePointers
+          }));
+          continue;
+        }
+      }
       const provider = this.providers.get(target);
       if (!provider) throw new Error(`MISSING_SDA_PLATFORM_CAPABILITY: consumer compiler has no '${target}' target projector.`);
       files.push(...provider.render({

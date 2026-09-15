@@ -106,13 +106,21 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
         }
 
         const admittedPlatformCapabilities = [...new Set([...plan.admittedPlatformCapabilityIds, ...priorIds])].sort();
+        const declaredFiles = new Map(plan.files.map((file) => [file.relativePath, file]));
         fs.writeFileSync(path.join(stage, "projection-manifest.json"), `${JSON.stringify({
           projectionManifestType: "consumer-capability-projection-manifest.v1",
           generator: "scenario-driven-architecture/tools/src/consumer-projection",
           authorityRefs: plan.authorityRefs,
           ...(plan.proofProfile ? { proofProfile: plan.proofProfile } : {}),
           admittedPlatformCapabilities,
-          files: manifestFiles(stage)
+          files: manifestFiles(stage).map((file) => {
+            const declared = declaredFiles.get(file.path);
+            return {
+              ...file,
+              digest: declared ? declared.digest : `sha256:${file.sha256}`,
+              sourcePointers: declared ? declared.sourcePointers : []
+            };
+          })
         }, null, 2)}\n`, "utf8");
       },
       plan.workspaceRoot,

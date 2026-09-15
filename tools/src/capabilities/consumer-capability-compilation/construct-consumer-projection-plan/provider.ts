@@ -5,7 +5,11 @@ import type { ConstructConsumerProjectionPlanEvidence, ConstructConsumerProjecti
 
 export class ConstructConsumerProjectionPlanProvider implements ResponsibilityProvider<ConstructConsumerProjectionPlanInput, ConstructConsumerProjectionPlanEvidence> {
   readonly responsibilityId = "construct-complete-in-memory-consumer-file-plan";
-  constructor(private readonly repositoryRoot: string, private readonly targetProviders: readonly ConsumerApplicationProvider[]) {}
+  constructor(
+    private readonly repositoryRoot: string,
+    private readonly targetProviders: readonly ConsumerApplicationProvider[],
+    private readonly options: { readonly fullMechanics?: boolean } = {}
+  ) {}
 
   async execute(input: ConstructConsumerProjectionPlanInput): Promise<ConstructConsumerProjectionPlanEvidence> {
     return new ConsumerProjectionPlanBuilder(this.targetProviders).build({
@@ -15,6 +19,7 @@ export class ConstructConsumerProjectionPlanProvider implements ResponsibilityPr
       responsibilityEvidence: input.responsibilityEvidence,
       targets: input.targets,
       preserveUntargeted: input.preserveUntargeted,
+      ...(this.options.fullMechanics ? { fullMechanics: true } : {}),
       ...(input.proofProfile ? { proofProfile: input.proofProfile } : {})
     });
   }
