@@ -28,7 +28,8 @@ export async function projectConsumerCapability(
     ...(options.projectionTargets ? { projectionTargets: options.projectionTargets } : {}),
     ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}),
     ...(options.executionId ? { executionId: options.executionId } : {}),
-    ...(options.proofProfile ? { proofProfile: options.proofProfile } : {})
+    ...(options.proofProfile ? { proofProfile: options.proofProfile } : {}),
+    ...(options.fullMechanics ? { fullMechanics: true } : {})
   };
   return new ConsumerCapabilityCompiler(repositoryRoot).compile(workspaceRoot, compilerOptions);
 }
@@ -44,9 +45,11 @@ async function main(): Promise<void> {
   const proofProfile = proofProfileOption
     ? JSON.parse(fs.readFileSync(path.resolve(proofProfileOption.slice("--proof-profile=".length)), "utf8")) as ConsumerCompilationOptions["proofProfile"]
     : undefined;
+  const fullMechanics = process.argv.includes("--full-mechanics");
   const result = await projectConsumerCapability(workspaceRoot, {
     ...(projectionTargets ? { projectionTargets } : {}),
-    ...(proofProfile ? { proofProfile } : {})
+    ...(proofProfile ? { proofProfile } : {}),
+    ...(fullMechanics ? { fullMechanics: true } : {})
   });
   process.stdout.write(
     `Projected executable consumer capability '${String(result.capability.capabilityId)}' with ` +
