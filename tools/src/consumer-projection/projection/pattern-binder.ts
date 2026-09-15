@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
@@ -6,7 +7,8 @@ import type {
   CompiledOperation,
   ExecutionPattern,
   ExecutionPatternCatalog,
-  ExecutionPatternDecision
+  ExecutionPatternDecision,
+  PatternRegistration
 } from "../../projection/model/execution-pattern.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
 import { MechanicRegistry } from "./mechanic-registry.js";
@@ -24,6 +26,51 @@ const EFFECT_PORT_MECHANICS = new Set([
 ]);
 const ALTITUDES = new Set<string>(["scenario", "mechanic", "provider", "physical"]);
 const GROUP_PATTERN_TYPES = new Set(["selection", "broadcast", "join", "recurrence", "failure", "cancellation"]);
+
+function patternSegments(patternType: string): readonly string[] {
+  return patternType.split(/[^a-zA-Z0-9]+/).filter((segment) => segment.length > 0);
+}
+
+function derivedCodegenExport(target: ConsumerProjectionTarget, patternType: string): string {
+  const segments = patternSegments(patternType);
+  if (target === "python") return `codegen_${segments.map((segment) => segment.toLowerCase()).join("_")}`;
+  const pascal = segments.map((segment) => segment[0]!.toUpperCase() + segment.slice(1).toLowerCase()).join("");
+  return target === "node" ? `codegen${pascal}` : `Emit${pascal}`;
+}
+
+/**
+ * The registered codegen resolver for one pattern type, located through the
+ * target's mechanic registry. A missing registration, module, or codegen export
+ * is a hard refusal: the caller must never fall back to the runtime resolver.
+ */
+export function resolveCodegenPatternRegistration(
+  repositoryRoot: string,
+  registry: {
+    readonly providerModuleRoot: string;
+    readonly executionPatternRegistrations: readonly PatternRegistration[];
+  },
+  target: ConsumerProjectionTarget,
+  patternType: string
+): PatternRegistration {
+  const rows = registry.executionPatternRegistrations.filter((row) => row.patternType === patternType);
+  const registration = rows.find((row) => row.mode === "codegen") ?? rows[0];
+  if (registration === undefined) {
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${patternType}'`);
+  }
+  const modulePath = path.join(repositoryRoot, registry.providerModuleRoot, registration.providerModule);
+  if (!fs.existsSync(modulePath)) {
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${patternType}'`);
+  }
+  const exportName = registration.mode === "codegen" ? registration.providerExport : derivedCodegenExport(target, patternType);
+  const source = fs.readFileSync(modulePath, "utf8");
+  const declared = target === "python"
+    ? new RegExp(`(?:^|\\n)\\s*(?:def\\s+)?${exportName}\\s*(?:=|\\()`).test(source)
+    : new RegExp(`\\b${exportName}\\b`).test(source);
+  if (!declared) {
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${patternType}'`);
+  }
+  return registration;
+}
 
 // The transition-v2 claim is separate from the executable topology kind, so routes
 // carry the canonical mapping: sequence->narrowing, selection->expanding,
@@ -471,7 +518,7 @@ function buildScenarios(view: GraphView, cellById: ReadonlyMap<string, JsonRecor
 }
 
 function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord>,
-    operationCellIds: ReadonlySet<string>): readonly ExecutionPattern[] {
+    operationCellIds: ReadonlySet<string>, codegenPatternTypes: ReadonlySet<string>): readonly ExecutionPattern[] {
   const edgesById = new Map<string, JsonRecord>(view.edges.map((edge) => [text(edge.edgeId, "EDGE_ID"), edge] as const));
   const recurrenceById = new Map<string, JsonRecord>(view.recurrenceAuthorities.map((authority) =>
     [text(authority.recurrenceAuthorityId, "RECURRENCE_AUTHORITY_ID"), authority] as const));
@@ -560,6 +607,7 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     patterns.push(Object.freeze({
       patternId: semanticId(groupId),
       patternType: kind as ExecutionPattern["patternType"],
+      ...(codegenPatternTypes.has(kind) ? { mode: "codegen" as const } : {}),
       participantCellIds: Object.freeze(orderedParticipants.map(cellRef)),
       inputContractId: inputContract,
       outputContractId: outputContract,
@@ -580,6 +628,7 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     patterns.push(Object.freeze({
       patternId: semanticId(edgeId),
       patternType: "sequence",
+      ...(codegenPatternTypes.has("sequence") ? { mode: "codegen" as const } : {}),
       participantCellIds: Object.freeze(sorted([from, to]).map(cellRef)),
       inputContractId: inputContractId(cellById.get(from)),
       outputContractId: outcomeContractId(cellById.get(to)),
@@ -598,6 +647,7 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     patterns.push(Object.freeze({
       patternId: semanticId(`decomposition:${parentCellId}`),
       patternType: "decomposition",
+      ...(codegenPatternTypes.has("decomposition") ? { mode: "codegen" as const } : {}),
       participantCellIds: Object.freeze(sorted(resolvedExits.map(cellRef))),
       inputContractId: inputContractId(cellById.get(parentCellId)),
       outputContractId: outcomeContractId(cellById.get(parentCellId)),
@@ -633,6 +683,7 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     patterns.push(Object.freeze({
       patternId: cellRef(cellIdOf(cell)),
       patternType: "for-each",
+      ...(codegenPatternTypes.has("for-each") ? { mode: "codegen" as const } : {}),
       participantCellIds: Object.freeze([cellRef(cellIdOf(cell))]),
       inputContractId: inputContractId(cell),
       outputContractId: outcomeContractId(cell),
@@ -705,10 +756,15 @@ function buildOperations(view: GraphView, cellById: ReadonlyMap<string, JsonReco
 }
 
 export function bindCapabilityExecution(graph: JsonRecord,
-    options?: { readonly target?: string; readonly registry?: MechanicRegistry }): BoundCapabilityExecution {
+    options?: {
+      readonly target?: string;
+      readonly registry?: MechanicRegistry;
+      readonly codegenPatterns?: readonly string[];
+    }): BoundCapabilityExecution {
   const view = graphView(graph);
   const target = (options?.target ?? "node") as ConsumerProjectionTarget;
   const registry = options?.registry ?? MechanicRegistry.load(REPOSITORY_ROOT, target);
+  const codegenPatternTypes = new Set(options?.codegenPatterns ?? []);
   const cellById = new Map<string, JsonRecord>(view.cells.map((cell) => [cellIdOf(cell), cell] as const));
   const slotMechanicByCell = new Map<string, string>();
   for (const slot of view.requiredProviderSlots) {
@@ -745,7 +801,7 @@ export function bindCapabilityExecution(graph: JsonRecord,
   });
   const patternCatalog: ExecutionPatternCatalog = Object.freeze({
     catalogType: "execution-pattern-catalog.v1",
-    patterns: Object.freeze([...lowerPatterns(view, cellById, operationCellIds)]
+    patterns: Object.freeze([...lowerPatterns(view, cellById, operationCellIds, codegenPatternTypes)]
       .sort((left, right) => compare(left.patternId, right.patternId)))
   });
   return Object.freeze({

@@ -27,6 +27,7 @@ export interface ExecutionPatternDecision {
 export interface ExecutionPattern {
   readonly patternId: string;
   readonly patternType: ExecutionPatternType;
+  readonly mode?: "execute" | "codegen";
   readonly participantCellIds: readonly string[];
   readonly inputContractId: string;
   readonly outputContractId: string;

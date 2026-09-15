@@ -2,9 +2,9 @@ import type { ConsumerExecutionEmbodimentPlanV3, ExecutionCell, ExecutionEdge } 
 import { sha256 } from "../../../primitives/sha256.js";
 import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection-plan.js";
 import type { ConsumerInterfaceAuthority, JsonRecord } from "../../model/consumer-workspace-facts.js";
-import type { CompiledOperation, ExecutionPatternType } from "../../../projection/model/execution-pattern.js";
+import type { CompiledOperation, ExecutionPattern, ExecutionPatternType } from "../../../projection/model/execution-pattern.js";
 import type { MechanicRegistry } from "../mechanic-registry.js";
-import { bindCapabilityExecution, carrierCellRef } from "../pattern-binder.js";
+import { bindCapabilityExecution, carrierCellRef, resolveCodegenPatternRegistration } from "../pattern-binder.js";
 import { emitPythonExpression, pythonExpressionPrelude } from "./expression-emitter.js";
 
 const COLLECTION_OPERATORS = new Set(["map", "flat-map", "filter", "find", "some", "every"]);
@@ -18,6 +18,7 @@ export interface PythonCapabilityExecutionEmitterInput {
   readonly fixtures: JsonRecord;
   readonly interfaceAuthority: ConsumerInterfaceAuthority;
   readonly sourcePointers: readonly string[];
+  readonly codegenPatterns?: readonly string[];
 }
 
 type DescriptorKind =
@@ -110,17 +111,32 @@ export class PythonCapabilityExecutionEmitter {
   emit(input: PythonCapabilityExecutionEmitterInput): readonly ConsumerProjectionPlanFile[] {
     const { plan, registry } = input;
     const graph = plan.canonicalGraph;
-    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, { target: "python" });
+    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, {
+      target: "python",
+      ...(input.codegenPatterns ? { codegenPatterns: input.codegenPatterns } : {})
+    });
+    const codegenPatterns = bound.patternCatalog.patterns.filter((pattern) => pattern.mode === "codegen");
+    for (const pattern of codegenPatterns) {
+      resolveCodegenPatternRegistration(input.repositoryRoot, registry, "python", pattern.patternType);
+    }
+    const codegenPatternTypes = new Set(codegenPatterns.map((pattern) => pattern.patternType));
+    const executePatternTypes = new Set(bound.patternCatalog.patterns
+      .filter((pattern) => pattern.mode !== "codegen")
+      .map((pattern) => pattern.patternType));
+    const resolverPatternTypes = bound.patternCatalog.patterns
+      .map((pattern) => pattern.patternType)
+      .filter((patternType, index, all) => all.indexOf(patternType) === index)
+      .filter((patternType) => !codegenPatternTypes.has(patternType) || executePatternTypes.has(patternType));
     const cellsById = new Map(graph.cells.map((cell) => [cell.cellId, cell]));
     const descriptors = this.buildDescriptors(plan, registry, bound.operations, cellsById);
     const bindingDescriptors = this.buildBindingDescriptors(plan);
     const carrier = this.enrichCarrier(bound.carrier, graph.edges);
-    const resolverImports = this.buildResolverImports(registry, bound.patternCatalog.patterns.map((pattern) => pattern.patternType));
+    const resolverImports = this.buildResolverImports(registry, resolverPatternTypes);
     const authorityPointers = uniqueSorted([...(graph.authority.sourceRefs ?? []), ...input.sourcePointers]);
     const sourcePointerFallback = authorityPointers.length > 0 ? authorityPointers : [`capability:${plan.capabilityId}`];
     const executionPointers = uniqueSorted([...authorityPointers, ...Object.values(plan.sourceMap).flat()]);
     const operationsModule = this.renderOperationsModule(plan, descriptors, bindingDescriptors);
-    const body = this.renderExecutionBody(plan, descriptors, resolverImports);
+    const body = this.renderExecutionBody(plan, descriptors, resolverImports, codegenPatterns);
     const seam = this.renderSeam(plan);
     return Object.freeze([
       entry("python/capability-carrier.json", json(carrier), executionPointers),
@@ -393,7 +409,8 @@ export class PythonCapabilityExecutionEmitter {
   private renderExecutionBody(
     plan: ConsumerExecutionEmbodimentPlanV3,
     descriptors: readonly OperationDescriptor[],
-    resolverImports: readonly ResolverImport[]
+    resolverImports: readonly ResolverImport[],
+    codegenPatterns: readonly ExecutionPattern[]
   ): string {
     const resolverModuleImports = [...new Map(resolverImports.map((item) => [item.module, item.module])).values()]
       .sort((left, right) => left.localeCompare(right))
@@ -408,7 +425,7 @@ export class PythonCapabilityExecutionEmitter {
     const rootScenarioId = typeof graphRootCellId === "string" && graphRootCellId.startsWith(SCENARIO_CELL_PREFIX)
       ? semanticId(graphRootCellId.slice(SCENARIO_CELL_PREFIX.length))
       : "";
-    return [
+    const body = [
       "# GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.",
       `# canonicalGraphDigest: ${plan.canonicalGraphDigest}`,
       `# realizedGraphDigest: ${plan.realizedGraphDigest}`,
@@ -1239,6 +1256,204 @@ export class PythonCapabilityExecutionEmitter {
       "    return 1 if isinstance(outcome, dict) and outcome.get(\"interfaceExitDisposition\") == \"NONZERO\" else 0",
       ""
     ].join("\n");
+    if (codegenPatterns.length === 0) return body;
+    return this.spliceCodegenPatterns(body, codegenPatterns);
+  }
+
+  private spliceCodegenPatterns(body: string, patterns: readonly ExecutionPattern[]): string {
+    const definitions = patterns
+      .map((pattern, index) => this.emitPythonCodegenPattern(pattern, index))
+      .join("\n\n");
+    const entries = patterns
+      .map((pattern, index) => `    ${JSON.stringify(pattern.patternId)}: _codegen_pattern_${index},`)
+      .join("\n");
+    const codegenBlock = [
+      definitions,
+      "",
+      "CODEGEN_PATTERNS = {",
+      entries,
+      "}",
+      "",
+      "def _codegen_operations(pattern, step):",
+      "    operations = {}",
+      "    cell_ids = [str(cell_id) for cell_id in (pattern.get(\"participantCellIds\") or [])]",
+      "    for decision in pattern.get(\"decisions\") or []:",
+      "        field = decision.get(\"field\") if isinstance(decision, dict) else None",
+      "        if isinstance(field, str) and field not in cell_ids:",
+      "            cell_ids.append(field)",
+      "    for cell_id in cell_ids:",
+      "        operations[cell_id] = (lambda target: (lambda step_value: step(target, step_value)))(cell_id)",
+      "    return operations",
+      "",
+      "def _run_codegen_pattern(pattern, value, context):",
+      "    function = CODEGEN_PATTERNS.get(str(pattern.get(\"patternId\")))",
+      "    if function is None:",
+      "        raise RuntimeError(\"EXECUTION_PATTERN_CODEGEN_MISSING: '\" + str(pattern.get(\"patternId\")) + \"'\")",
+      "    return function(value, _codegen_operations(pattern, context[\"step\"]), context.get(\"cancelled\"))",
+      "",
+      "def _resolve_pattern(pattern, value, context):",
+      "    if str(pattern.get(\"mode\") or \"\") == \"codegen\":",
+      "        return _run_codegen_pattern(pattern, value, context)",
+      "    resolver = PATTERN_RESOLVERS.get(str(pattern.get(\"patternType\")))",
+      "    if resolver is None:",
+      "        raise RuntimeError(\"EXECUTION_PATTERN_RESOLVER_MISSING: '\" + str(pattern.get(\"patternType\")) + \"'\")",
+      "    return resolver(pattern, value, context)",
+      ""
+    ].join("\n");
+    const insertionAnchor = "_RECURRENCE_BY_CELL = {}";
+    const resolverLookup = [
+      "                resolver = PATTERN_RESOLVERS.get(str(pattern.get(\"patternType\")))",
+      "                if resolver is None:",
+      "                    raise RuntimeError(\"EXECUTION_PATTERN_RESOLVER_MISSING: '\" + str(pattern.get(\"patternType\")) + \"'\")",
+      "                outcome = resolver(pattern, value, context)"
+    ].join("\n");
+    if (!body.includes(insertionAnchor) || !body.includes(resolverLookup)) {
+      throw new Error("CAPABILITY_EXECUTION_EMITTER_CODEGEN_ANCHOR_MISSING");
+    }
+    return body
+      .replace(insertionAnchor, `${codegenBlock}\n${insertionAnchor}`)
+      .replace(resolverLookup, "                outcome = _resolve_pattern(pattern, value, context)");
+  }
+
+  private pythonCodegenLiteral(value: unknown): string {
+    const encoded = JSON.stringify(value);
+    return encoded === undefined ? "None" : encoded;
+  }
+
+  private emitPythonCodegenPattern(pattern: ExecutionPattern, index: number): string {
+    const reference = (cellId: string): string => `operations[${JSON.stringify(cellId)}]`;
+    const outcomeLines = [
+      "    def pattern_outcome(value, variant=None, disposition=\"completed\", routes=()):",
+      "        outcome = {\"value\": value, \"disposition\": disposition, \"routes\": list(routes)}",
+      "        if variant is not None:",
+      "            outcome[\"variant\"] = variant",
+      "        return outcome"
+    ];
+    const signature = `def _codegen_pattern_${index}(input_value, operations, cancelled=None):`;
+    if (pattern.patternType === "sequence") {
+      const lines = [
+        signature,
+        ...outcomeLines,
+        "    current = input_value",
+        "    outcome = pattern_outcome(input_value)"
+      ];
+      for (const cellId of pattern.participantCellIds) {
+        lines.push(
+          `    outcome = ${reference(cellId)}(current)`,
+          "    if outcome.get(\"disposition\") != \"completed\":",
+          "        return outcome",
+          "    current = outcome.get(\"value\")"
+        );
+      }
+      lines.push("    return outcome");
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "selection") {
+      const participants = [...pattern.participantCellIds];
+      if (participants.length === 0) throw new Error(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'`);
+      const decisions = pattern.decisions;
+      const lines = [
+        signature,
+        ...outcomeLines,
+        `    routed = ${reference(participants[0]!)}(input_value)`,
+        "    if routed.get(\"disposition\") != \"completed\":",
+        "        return routed"
+      ];
+      const arms: { readonly value: unknown; readonly decision: ExecutionPattern["decisions"][number] }[] = [];
+      const claimed = new Set<string>();
+      for (const decision of decisions) {
+        const values = Array.isArray(decision.values) ? decision.values : [];
+        for (const value of values) {
+          const key = JSON.stringify(value);
+          if (claimed.has(key)) continue;
+          claimed.add(key);
+          arms.push({ value, decision });
+        }
+      }
+      let branchIndent = "    ";
+      if (arms.length > 0) {
+        arms.forEach((arm, armIndex) => {
+          const keyword = armIndex === 0 ? "if" : "elif";
+          lines.push(`    ${keyword} routed.get(\"variant\") == ${this.pythonCodegenLiteral(arm.value)}:`);
+          lines.push(...this.pythonCodegenBranchLines(participants, arm.decision, reference, "        "));
+        });
+        lines.push("    else:");
+        branchIndent = "        ";
+      }
+      const defaultDecisionId = pattern.selection?.defaultDecisionId;
+      const defaultDecision = decisions.find((decision) => decision.default === true) ?? (typeof defaultDecisionId === "string"
+        ? decisions.find((decision) => decision.field === defaultDecisionId)
+        : undefined);
+      if (defaultDecision === undefined) {
+        lines.push(`${branchIndent}raise RuntimeError(${JSON.stringify(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'`)})`);
+      } else {
+        lines.push(...this.pythonCodegenBranchLines(participants, defaultDecision, reference, branchIndent));
+      }
+      lines.push(
+        "    return pattern_outcome(branch.get(\"value\"), branch.get(\"variant\"), " +
+        "str(branch.get(\"disposition\") or \"completed\"), " +
+        "[branch_field, *(branch.get(\"routes\") or [])])"
+      );
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "recurrence") {
+      const recurrence = pattern.recurrence;
+      const continuations = Array.isArray(recurrence?.continuationVariants) ? recurrence.continuationVariants : [];
+      if (recurrence === undefined || continuations.length === 0 ||
+          typeof recurrence.stopVariant !== "string" ||
+          !Number.isInteger(recurrence.maximumIterations) || recurrence.maximumIterations < 1 ||
+          !["immediate", "route-cancelled", "complete-current"].includes(recurrence.cancellationPolicy)) {
+        throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'`);
+      }
+      const operations = pattern.participantCellIds.map((cellId) => reference(cellId)).join(", ");
+      return [
+        signature,
+        ...outcomeLines,
+        `    participant_operations = [${operations}]`,
+        "    def step_through(start):",
+        "        value = start",
+        "        result = pattern_outcome(start)",
+        "        for operation in participant_operations:",
+        "            result = operation(value)",
+        "            if result.get(\"disposition\") != \"completed\":",
+        "                return result",
+        "            value = result.get(\"value\")",
+        "        return result",
+        `    continuations = ${this.pythonCodegenLiteral(continuations)}`,
+        `    stop_variant = ${this.pythonCodegenLiteral(recurrence.stopVariant)}`,
+        `    maximum_iterations = ${recurrence.maximumIterations}`,
+        `    cancellation_policy = ${this.pythonCodegenLiteral(recurrence.cancellationPolicy)}`,
+        "    current = input_value",
+        "    iterations = 0",
+        "    while True:",
+        "        if callable(cancelled) and cancelled():",
+        "            if cancellation_policy == \"complete-current\":",
+        "                completed = step_through(current)",
+        "                return pattern_outcome(completed.get(\"value\"), \"CANCELLED\", \"cancelled\")",
+        "            return pattern_outcome(current, \"CANCELLED\", \"cancelled\")",
+        "        outcome = step_through(current)",
+        "        if outcome.get(\"disposition\") != \"completed\" or outcome.get(\"variant\") == stop_variant:",
+        "            return outcome",
+        "        if outcome.get(\"variant\") not in continuations:",
+        "            return outcome",
+        "        if iterations >= maximum_iterations:",
+        `            raise RuntimeError(${JSON.stringify(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'`)})`,
+        "        iterations += 1",
+        "        current = outcome.get(\"value\")"
+      ].join("\n");
+    }
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${pattern.patternType}'`);
+  }
+
+  private pythonCodegenBranchLines(participants: readonly string[], decision: ExecutionPattern["decisions"][number],
+      reference: (cellId: string) => string, indent: string): readonly string[] {
+    const field = decision.field;
+    return [
+      `${indent}branch_field = ${JSON.stringify(field)}`,
+      participants.includes(field)
+        ? `${indent}branch = ${reference(field)}(routed.get(\"value\"))`
+        : `${indent}branch = routed`
+    ];
   }
 
   private renderSeam(plan: ConsumerExecutionEmbodimentPlanV3): string {

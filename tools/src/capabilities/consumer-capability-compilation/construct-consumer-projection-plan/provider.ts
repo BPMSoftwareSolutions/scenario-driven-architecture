@@ -8,7 +8,7 @@ export class ConstructConsumerProjectionPlanProvider implements ResponsibilityPr
   constructor(
     private readonly repositoryRoot: string,
     private readonly targetProviders: readonly ConsumerApplicationProvider[],
-    private readonly options: { readonly fullMechanics?: boolean } = {}
+    private readonly options: { readonly fullMechanics?: boolean; readonly codegenPatterns?: readonly string[] } = {}
   ) {}
 
   async execute(input: ConstructConsumerProjectionPlanInput): Promise<ConstructConsumerProjectionPlanEvidence> {
@@ -20,6 +20,7 @@ export class ConstructConsumerProjectionPlanProvider implements ResponsibilityPr
       targets: input.targets,
       preserveUntargeted: input.preserveUntargeted,
       ...(this.options.fullMechanics ? { fullMechanics: true } : {}),
+      ...(this.options.codegenPatterns ? { codegenPatterns: this.options.codegenPatterns } : {}),
       ...(input.proofProfile ? { proofProfile: input.proofProfile } : {})
     });
   }

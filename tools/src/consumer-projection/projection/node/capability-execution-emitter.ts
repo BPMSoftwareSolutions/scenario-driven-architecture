@@ -4,10 +4,10 @@ import type { ConsumerExecutionEmbodimentPlanV3, ExecutionCell } from "@sda/sema
 import { sha256 } from "../../../primitives/sha256.js";
 import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection-plan.js";
 import type { ConsumerInterfaceAuthority, JsonRecord } from "../../model/consumer-workspace-facts.js";
-import type { CompiledOperation, PatternRegistration } from "../../../projection/model/execution-pattern.js";
+import type { CompiledOperation, ExecutionPattern, ExecutionPatternDecision, PatternRegistration } from "../../../projection/model/execution-pattern.js";
 import { emitExpression, expressionPrelude } from "../expression-emitter.js";
 import type { MechanicRegistry } from "../mechanic-registry.js";
-import { bindCapabilityExecution } from "../pattern-binder.js";
+import { bindCapabilityExecution, resolveCodegenPatternRegistration } from "../pattern-binder.js";
 
 export interface CapabilityExecutionEmitterInput {
   readonly repositoryRoot: string;
@@ -17,6 +17,7 @@ export interface CapabilityExecutionEmitterInput {
   readonly fixtures: JsonRecord;
   readonly interfaceAuthority: ConsumerInterfaceAuthority;
   readonly sourcePointers: readonly string[];
+  readonly codegenPatterns?: readonly string[];
 }
 
 interface OperationDescriptor {
@@ -115,7 +116,18 @@ export class CapabilityExecutionEmitter {
   emit(input: CapabilityExecutionEmitterInput): readonly ConsumerProjectionPlanFile[] {
     const { plan, registry } = input;
     const graph = plan.canonicalGraph;
-    const bound = bindCapabilityExecution(graph as unknown as JsonRecord, { target: "node" });
+    const bound = bindCapabilityExecution(graph as unknown as JsonRecord, {
+      target: "node",
+      ...(input.codegenPatterns ? { codegenPatterns: input.codegenPatterns } : {})
+    });
+    const codegenPatterns = bound.patternCatalog.patterns.filter((pattern) => pattern.mode === "codegen");
+    for (const pattern of codegenPatterns) {
+      resolveCodegenPatternRegistration(input.repositoryRoot, registry, "node", pattern.patternType);
+    }
+    const codegenPatternTypes = new Set(codegenPatterns.map((pattern) => pattern.patternType));
+    const executePatternTypes = new Set(bound.patternCatalog.patterns
+      .filter((pattern) => pattern.mode !== "codegen")
+      .map((pattern) => pattern.patternType));
     const projectedNodeDir = path.join(input.workspaceRoot, "projected", "node");
     const moduleReference = (repositoryRelative: string): string => {
       const absolute = path.resolve(input.repositoryRoot, repositoryRelative);
@@ -177,7 +189,9 @@ export class CapabilityExecutionEmitter {
     const body = this.renderExecutionBody({
       registry,
       moduleReference,
-      patternResolvers: registry.executionPatternRegistrations,
+      patternResolvers: registry.executionPatternRegistrations.filter((resolver) =>
+        !codegenPatternTypes.has(resolver.patternType) || executePatternTypes.has(resolver.patternType)),
+      codegenPatterns,
       nativePrimitivesReference: moduleReference(`${registry.providerModuleRoot}/native-mechanic-primitives.mjs`)
     });
     const runtime = this.renderRuntime();
@@ -467,6 +481,7 @@ export class CapabilityExecutionEmitter {
     readonly registry: MechanicRegistry;
     readonly moduleReference: (repositoryRelative: string) => string;
     readonly patternResolvers: readonly PatternRegistration[];
+    readonly codegenPatterns: readonly ExecutionPattern[];
     readonly nativePrimitivesReference: string;
   }): string {
     const resolverImportLines = options.patternResolvers
@@ -477,7 +492,7 @@ export class CapabilityExecutionEmitter {
       .join("\n");
     const nativePrimitivesReference = literal(options.nativePrimitivesReference);
     const admissionProviderReference = literal(options.moduleReference(`${options.registry.providerModuleRoot}/schema-contract-admission-provider.mjs`));
-    return String.raw`// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.
+    const body = String.raw`// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { createGovernedEffectContext, valueAt } from ${nativePrimitivesReference};
@@ -1301,6 +1316,193 @@ export async function cli(argv = process.argv.slice(2)) {
 
 export { valueAt };
 `;
+    if (options.codegenPatterns.length === 0) return body;
+    return this.spliceCodegenPatterns(body, options.codegenPatterns);
+  }
+
+  private spliceCodegenPatterns(body: string, patterns: readonly ExecutionPattern[]): string {
+    const entries = patterns
+      .map((pattern) => `  ${JSON.stringify(pattern.patternId)}: ${this.emitCodegenPattern(pattern)},`)
+      .join("\n");
+    const codegenBlock = [
+      "const codegenPatternById = new Map(Object.entries({",
+      entries,
+      "}));",
+      "",
+      "function codegenResolver(pattern) {",
+      "  const codegen = codegenPatternById.get(pattern.patternId);",
+      "  if (codegen === undefined) throw new Error(\"EXECUTION_PATTERN_CODEGEN_MISSING: '\" + pattern.patternId + \"'.\");",
+      "  const cellIds = [...(pattern.participantCellIds ?? [])];",
+      "  for (const decision of pattern.decisions ?? []) {",
+      "    if (typeof decision.field === \"string\" && !cellIds.includes(decision.field)) cellIds.push(decision.field);",
+      "  }",
+      "  return {",
+      "    async execute(instance, input, context) {",
+      "      const operations = {};",
+      "      for (const cellId of cellIds) operations[cellId] = (value) => context.step(cellId, value);",
+      "      return codegen(input, operations, context.cancelled);",
+      "    }",
+      "  };",
+      "}",
+      "",
+      "function patternResolverFor(pattern) {",
+      "  if (pattern !== undefined && pattern.mode === \"codegen\") return codegenResolver(pattern);",
+      "  return patternResolverByType.get(pattern.patternType);",
+      "}"
+    ].join("\n");
+    const insertionAnchor = "]);\n\nfunction loadWorkspaceFixtures() {";
+    const resolverLookup = "const resolver = patternResolverByType.get(pattern.patternType);";
+    if (!body.includes(insertionAnchor) || !body.includes(resolverLookup)) {
+      throw new Error("CAPABILITY_EXECUTION_EMITTER_CODEGEN_ANCHOR_MISSING");
+    }
+    return body
+      .replace(insertionAnchor, `]);\n\n${codegenBlock}\n\nfunction loadWorkspaceFixtures() {`)
+      .replace(resolverLookup, "const resolver = patternResolverFor(pattern);");
+  }
+
+  private codegenOutcomeLines(): readonly string[] {
+    return [
+      "  const patternOutcome = (value, variant, disposition = \"completed\", routes = []) => ({",
+      "    value,",
+      "    ...(variant === undefined ? {} : { variant }),",
+      "    disposition,",
+      "    routes: [...routes]",
+      "  });"
+    ];
+  }
+
+  private codegenNodeBranchLines(participants: readonly string[], decision: ExecutionPatternDecision,
+      reference: (cellId: string) => string): readonly string[] {
+    const field = decision.field;
+    return [
+      `      branchField = ${JSON.stringify(field)};`,
+      participants.includes(field)
+        ? `      branch = await ${reference(field)}(routed.value);`
+        : "      branch = routed;"
+    ];
+  }
+
+  private emitCodegenPattern(pattern: ExecutionPattern): string {
+    const reference = (cellId: string): string => `operations[${JSON.stringify(cellId)}]`;
+    if (pattern.patternType === "sequence") {
+      const lines = [
+        "async function (input, operations, cancelled) {",
+        ...this.codegenOutcomeLines(),
+        "  let current = input;",
+        "  let outcome = patternOutcome(input);"
+      ];
+      for (const cellId of pattern.participantCellIds) {
+        lines.push(
+          `  outcome = await ${reference(cellId)}(current);`,
+          "  if (outcome.disposition !== \"completed\") return outcome;",
+          "  current = outcome.value;"
+        );
+      }
+      lines.push("  return outcome;", "}");
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "selection") {
+      const participants = pattern.participantCellIds;
+      if (participants.length === 0) throw new Error(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'.`);
+      const decisions = pattern.decisions;
+      const lines = [
+        "async function (input, operations, cancelled) {",
+        ...this.codegenOutcomeLines(),
+        `  const routed = await ${reference(participants[0]!)}(input);`,
+        "  if (routed.disposition !== \"completed\") return routed;",
+        "  let branch;",
+        "  let branchField;",
+        "  switch (routed.variant) {"
+      ];
+      const claimed = new Set<string>();
+      for (const decision of decisions) {
+        const values = Array.isArray(decision.values) ? decision.values : [];
+        const unclaimed = values.filter((value) => !claimed.has(JSON.stringify(value)));
+        if (unclaimed.length === 0) continue;
+        for (const value of unclaimed) claimed.add(JSON.stringify(value));
+        for (const value of unclaimed) {
+          lines.push(`    case ${JSON.stringify(value)}:`);
+          lines.push(...this.codegenNodeBranchLines(participants, decision, reference));
+          lines.push("      break;");
+        }
+      }
+      const defaultDecisionId = pattern.selection?.defaultDecisionId;
+      const defaultDecision = typeof defaultDecisionId === "string"
+        ? decisions.find((decision) => decision.field === defaultDecisionId)
+        : decisions.find((decision) => decision.default === true);
+      lines.push("    default:");
+      if (defaultDecision === undefined) {
+        lines.push(`      throw new Error(${JSON.stringify(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'.`)});`);
+      } else {
+        lines.push(...this.codegenNodeBranchLines(participants, defaultDecision, reference));
+        lines.push("      break;");
+      }
+      lines.push(
+        "  }",
+        "  return patternOutcome(branch.value, branch.variant, branch.disposition, [branchField, ...(branch.routes ?? [])]);",
+        "}"
+      );
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "recurrence") {
+      const recurrence = pattern.recurrence;
+      const continuations = Array.isArray(recurrence?.continuationVariants) ? recurrence.continuationVariants : [];
+      if (recurrence === undefined || continuations.length === 0 ||
+          typeof recurrence.stopVariant !== "string" ||
+          !Number.isInteger(recurrence.maximumIterations) || recurrence.maximumIterations < 1 ||
+          !["immediate", "route-cancelled", "complete-current"].includes(recurrence.cancellationPolicy)) {
+        throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'.`);
+      }
+      const participantOperations = pattern.participantCellIds.map((cellId) => reference(cellId));
+      const lines = [
+        "async function (input, operations, cancelled) {",
+        ...this.codegenOutcomeLines(),
+        "  const normalizeVariant = (value) => {",
+        "    if (typeof value !== \"string\") return value;",
+        "    const normalized = value.toLowerCase()",
+        "      .replace(/[^a-z0-9._:-]+/g, \".\")",
+        "      .replace(/^[._:-]+/, \"\")",
+        "      .replace(/[._:-]+$/, \"\");",
+        "    return normalized.length > 0 ? normalized : undefined;",
+        "  };",
+        `  const participantOperations = [${participantOperations.join(", ")}];`,
+        "  const stepThrough = async (start) => {",
+        "    let value = start;",
+        "    let result = patternOutcome(start);",
+        "    for (const operation of participantOperations) {",
+        "      result = await operation(value);",
+        "      if (result.disposition !== \"completed\") return result;",
+        "      value = result.value;",
+        "    }",
+        "    return result;",
+        "  };",
+        `  const continuations = new Set(${JSON.stringify(continuations)});`,
+        `  const stopVariant = ${JSON.stringify(recurrence.stopVariant)};`,
+        `  const maximumIterations = ${recurrence.maximumIterations};`,
+        `  const cancellationPolicy = ${JSON.stringify(recurrence.cancellationPolicy)};`,
+        "  let current = input;",
+        "  for (let iterations = 0; ; iterations += 1) {",
+        "    if (typeof cancelled === \"function\" && cancelled() === true) {",
+        "      if (cancellationPolicy === \"complete-current\") {",
+        "        const completed = await stepThrough(current);",
+        "        return patternOutcome(completed.value, \"CANCELLED\", \"cancelled\");",
+        "      }",
+        "      return patternOutcome(current, \"CANCELLED\", \"cancelled\");",
+        "    }",
+        "    const outcome = await stepThrough(current);",
+        "    const variant = normalizeVariant(outcome.variant);",
+        "    if (outcome.disposition !== \"completed\" || variant === stopVariant) return outcome;",
+        "    if (!continuations.has(variant)) return outcome;",
+        "    if (iterations >= maximumIterations) {",
+        `      throw new Error(${JSON.stringify(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'.`)});`,
+        "    }",
+        "    current = outcome.value;",
+        "  }",
+        "}"
+      ];
+      return lines.join("\n");
+    }
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${pattern.patternType}'`);
   }
 
   private renderRuntime(): string {

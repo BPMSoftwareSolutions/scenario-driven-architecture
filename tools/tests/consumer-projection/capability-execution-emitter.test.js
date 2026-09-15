@@ -366,6 +366,51 @@ test("the emitted body runs the fixture to termination offline", async () => {
   assert.equal(generated.status, 0, `${generated.stdout}\n${generated.stderr}`);
 });
 
+let cachedNodeCodegen;
+
+async function representativeCodegenNode() {
+  if (cachedNodeCodegen) return cachedNodeCodegen;
+  const { plan, registry } = await representative();
+  const { CapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/node/capability-execution-emitter.js");
+  const files = new CapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan,
+    registry,
+    fixtures: representativeFixtures(),
+    interfaceAuthority: representativeSources().interfaceAuthority,
+    sourcePointers: ["consumer-workspace.authority.json"],
+    codegenPatterns: ["sequence", "selection"]
+  });
+  cachedNodeCodegen = { plan, files, registry };
+  return cachedNodeCodegen;
+}
+
+test("a node codegen projection runs to the execute-mode outcome", async () => {
+  const execute = await representative();
+  const codegen = await representativeCodegenNode();
+  const patterns = JSON.parse(fileContent(codegen.files, "node/execution-patterns.json"));
+  const codegenPatterns = patterns.patterns.filter((pattern) => pattern.mode === "codegen");
+  assert.ok(codegenPatterns.some((pattern) => pattern.patternType === "sequence"));
+  assert.ok(codegenPatterns.every((pattern) => pattern.patternType === "sequence" || pattern.patternType === "selection"));
+  const body = fileContent(codegen.files, "node/capability-execution.generated.mjs");
+  assert.ok(body.includes("codegenPatternById"));
+  assert.equal(body.includes("executeSequence"), false);
+  const executeDir = path.join(TEST_WORKSPACE, "codegen-parity-execute-node");
+  const codegenDir = path.join(TEST_WORKSPACE, "codegen-parity-node");
+  writeProjection(executeDir, execute.files, execute.fixtures);
+  writeProjection(codegenDir, codegen.files, execute.fixtures);
+  const executeRuntime = await import(pathToFileURL(path.join(executeDir, "node", "capability-runtime.generated.mjs")).href);
+  const codegenRuntime = await import(pathToFileURL(path.join(codegenDir, "node", "capability-runtime.generated.mjs")).href);
+  assert.deepEqual(codegenRuntime.fixtureIds, executeRuntime.fixtureIds);
+  for (const fixtureId of codegenRuntime.fixtureIds) {
+    const [observed, expected] = [await codegenRuntime.runFixture(fixtureId), await executeRuntime.runFixture(fixtureId)];
+    assert.equal(observed.disposition, expected.disposition, fixtureId);
+    assert.equal(observed.graphExecution.outcomeVariant, expected.graphExecution.outcomeVariant, fixtureId);
+    assert.deepEqual(observed.outcome, expected.outcome, fixtureId);
+  }
+});
+
 test("the published consumer manifest carries per-file digest and sourcePointers", async () => {
   const { NodeConsumerProjectionArtifactStore } = await loadModule("adapters/consumer-projection/node-consumer-projection-artifact-store.js");
   const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projection-manifest-"));
@@ -624,6 +669,60 @@ test("the csharp emitted body runs the representative fixtures offline", async (
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, file.content, "utf8");
   }
+  const run = spawnSync("dotnet", [
+    "run", "--project", path.join(projected, "csharp", "ProjectedConsumerTest.generated.csproj")
+  ], { cwd: REPO_ROOT, encoding: "utf8", timeout: 600_000 });
+  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+  const results = run.stdout.split(/\r?\n/)
+    .filter((line) => line.trim().length > 0)
+    .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+    .filter((value) => value && value.fixtureId);
+  assert.equal(results.length, 2);
+  const compiled = results.find((entry) => entry.fixtureId === "representative-compiled-body");
+  assert.equal(compiled.result.disposition, "terminated");
+  assert.equal(compiled.result.outcomeVariant, "TERMINAL");
+  assert.equal(compiled.result.outcome.symbol, "qqq");
+  assert.deepEqual(compiled.result.outcome.positives, [21, 4]);
+  assert.equal(compiled.result.outcome.count, 3);
+  assert.equal(compiled.result.outcome.message, "evidence:qqq");
+  assert.equal(compiled.result.outcome.exchangeCount, 0);
+  const graphOutcome = results.find((entry) => entry.fixtureId === "representative-graph-outcome");
+  assert.equal(graphOutcome.result.disposition, "terminated");
+  assert.equal(graphOutcome.result.outcomeVariant, "EQUITY_RESOLVED");
+  assert.equal(graphOutcome.result.outcome.evidence, "graph-outcome");
+});
+
+let cachedCsharpCodegen;
+
+async function csharpCodegenRepresentative() {
+  if (cachedCsharpCodegen) return cachedCsharpCodegen;
+  const { plan, registry, sources } = await csharpRepresentative();
+  const { CsharpCapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/csharp/capability-execution-emitter.js");
+  const files = new CsharpCapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan,
+    registry,
+    fixtures: representativeFixtures(),
+    interfaceAuthority: sources.interfaceAuthority,
+    sourcePointers: ["consumer-workspace.authority.json"],
+    codegenPatterns: ["sequence", "selection"]
+  });
+  cachedCsharpCodegen = { plan, files, registry, sources };
+  return cachedCsharpCodegen;
+}
+
+test("a csharp codegen projection runs to the execute-mode outcome", async () => {
+  const { files } = await csharpCodegenRepresentative();
+  const patterns = JSON.parse(fileContent(files, "csharp/execution-patterns.json"));
+  const codegenPatterns = patterns.patterns.filter((pattern) => pattern.mode === "codegen");
+  assert.ok(codegenPatterns.some((pattern) => pattern.patternType === "sequence"));
+  assert.ok(codegenPatterns.every((pattern) => pattern.patternType === "sequence" || pattern.patternType === "selection"));
+  const body = fileContent(files, "csharp/Program.generated.cs");
+  assert.ok(body.includes("ExecutionPatternCodegen"));
+  assert.ok(body.includes("RunPattern0("));
+  const projected = path.join(TEST_WORKSPACE, "codegen-parity-csharp");
+  writeProjection(projected, files, representativeFixtures());
   const run = spawnSync("dotnet", [
     "run", "--project", path.join(projected, "csharp", "ProjectedConsumerTest.generated.csproj")
   ], { cwd: REPO_ROOT, encoding: "utf8", timeout: 600_000 });
@@ -1530,6 +1629,63 @@ test("the python emitted seam runs the representative fixtures offline", async (
   assert.equal(graphResult.disposition, "terminated");
   assert.equal(graphResult.graphExecution.outcomeVariant, "EQUITY_RESOLVED");
   assert.equal(graphResult.outcome.evidence, "graph-outcome");
+});
+
+let cachedPythonCodegen;
+
+async function representativeCodegenPython() {
+  if (cachedPythonCodegen) return cachedPythonCodegen;
+  const { plan, registry } = await representativePython();
+  const { PythonCapabilityExecutionEmitter } = await loadModule("consumer-projection/projection/python/capability-execution-emitter.js");
+  const files = new PythonCapabilityExecutionEmitter().emit({
+    repositoryRoot: REPO_ROOT,
+    workspaceRoot: TEST_WORKSPACE,
+    plan,
+    registry,
+    fixtures: representativeFixtures(),
+    interfaceAuthority: representativeSources().interfaceAuthority,
+    sourcePointers: ["consumer-workspace.authority.json"],
+    codegenPatterns: ["sequence", "selection"]
+  });
+  cachedPythonCodegen = { plan, files, registry };
+  return cachedPythonCodegen;
+}
+
+test("a python codegen projection runs to the execute-mode outcome", async (t) => {
+  const executable = pythonExecutable();
+  if (!executable) return t.skip("required Python toolchain is not available");
+  const execute = await representativePython();
+  const codegen = await representativeCodegenPython();
+  const patterns = JSON.parse(fileContent(codegen.files, "python/execution-patterns.json"));
+  const codegenPatterns = patterns.patterns.filter((pattern) => pattern.mode === "codegen");
+  assert.ok(codegenPatterns.some((pattern) => pattern.patternType === "sequence"));
+  assert.ok(codegenPatterns.every((pattern) => pattern.patternType === "sequence" || pattern.patternType === "selection"));
+  const body = fileContent(codegen.files, "python/consumer-execution.generated.py");
+  assert.ok(body.includes("CODEGEN_PATTERNS"));
+  assert.equal(body.includes("import execute_sequence as"), false);
+  const executeDir = path.join(TEST_WORKSPACE, "codegen-parity-execute-python");
+  const codegenDir = path.join(TEST_WORKSPACE, "codegen-parity-python");
+  writeProjection(executeDir, execute.files, representativeFixtures());
+  writeProjection(codegenDir, codegen.files, representativeFixtures());
+  const run = (directory, fixtureId) => spawnSync(executable, [
+    path.join(directory, "python", "consumer.generated.py"), `--fixture=${fixtureId}`
+  ], {
+    cwd: path.join(directory, "python"),
+    encoding: "utf8",
+    env: pythonEnvironment(),
+    timeout: 120000
+  });
+  for (const fixtureId of ["representative-compiled-body", "representative-graph-outcome"]) {
+    const observed = run(codegenDir, fixtureId);
+    const expected = run(executeDir, fixtureId);
+    assert.equal(observed.status, 0, observed.stderr || observed.stdout);
+    assert.equal(expected.status, 0, expected.stderr || expected.stdout);
+    const observedResult = JSON.parse(observed.stdout.trim().split(/\r?\n/).at(-1));
+    const expectedResult = JSON.parse(expected.stdout.trim().split(/\r?\n/).at(-1));
+    assert.equal(observedResult.disposition, expectedResult.disposition, fixtureId);
+    assert.equal(observedResult.graphExecution.outcomeVariant, expectedResult.graphExecution.outcomeVariant, fixtureId);
+    assert.deepEqual(observedResult.outcome, expectedResult.outcome, fixtureId);
+  }
 });
 
 function pythonRoutingCell(id, options = {}) {

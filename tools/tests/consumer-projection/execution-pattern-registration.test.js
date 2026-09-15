@@ -31,6 +31,23 @@ const validateRegistration = new Ajv2020({ strict: false, allErrors: true }).com
   $defs: schema.$defs
 });
 
+const semanticPrimitives = JSON.parse(fs.readFileSync(
+  path.join(REPO_ROOT, "kernel", "schemas", "semantic-primitives.schema.json"), "utf8"));
+const validateCatalog = new Ajv2020({ strict: false, allErrors: true })
+  .addSchema({ ...semanticPrimitives, $id: "semantic-primitives.schema.json" })
+  .compile({ ...schema, $id: "execution-pattern.v1.schema.json" });
+const BASE_PATTERN = Object.freeze({
+  patternId: "pattern:mode",
+  patternType: "sequence",
+  participantCellIds: ["cell:mechanic:first"],
+  inputContractId: "intent.v1",
+  outputContractId: "resolved.v1",
+  decisions: [],
+  invariants: [],
+  dataRefs: []
+});
+const validatePatterns = (patterns) => validateCatalog({ catalogType: "execution-pattern-catalog.v1", patterns });
+
 const EXPORT_DECLARATIONS = Object.freeze({
   python: (providerExport) => new RegExp(`(?:^|\\n)\\s*(?:def\\s+)?${providerExport}\\s*(?:=|\\()`),
   csharp: (providerExport) => new RegExp(`\\b${providerExport}\\s*\\(`)
@@ -57,6 +74,17 @@ async function unresolvedReason(target, registry, entry) {
     ? undefined
     : `module does not declare '${entry.providerExport}'`;
 }
+
+test("execution-pattern admission accepts declared modes and rejects undeclared modes", () => {
+  for (const mode of ["execute", "codegen"]) {
+    assert.equal(validatePatterns([{ ...BASE_PATTERN, mode }]), true,
+      `mode '${mode}': ${JSON.stringify(validateCatalog.errors)}`);
+  }
+  assert.equal(validatePatterns([BASE_PATTERN]), true,
+    `absent mode: ${JSON.stringify(validateCatalog.errors)}`);
+  assert.equal(validatePatterns([{ ...BASE_PATTERN, mode: "interpreted" }]), false,
+    "undeclared mode must be rejected");
+});
 
 for (const target of TARGETS) {
   test(`${target} execution-pattern registrations are schema-admitted and cover the closed pattern set exactly once`, () => {

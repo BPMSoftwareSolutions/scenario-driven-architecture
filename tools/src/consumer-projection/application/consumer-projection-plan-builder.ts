@@ -52,6 +52,7 @@ export class ConsumerProjectionPlanBuilder {
     readonly targets: readonly ConsumerProjectionTarget[];
     readonly preserveUntargeted: boolean;
     readonly fullMechanics?: boolean;
+    readonly codegenPatterns?: readonly string[];
     readonly proofProfile?: ConsumerCrossApplyProofProfile;
   }): ConsumerProjectionPlanEvidence {
     const { facts, graph, responsibilityEvidence, targets } = options;
@@ -224,7 +225,8 @@ export class ConsumerProjectionPlanBuilder {
             registry,
             fixtures: facts.fixtures.value,
             interfaceAuthority: facts.resolvedInterfaceAuthority,
-            sourcePointers
+            sourcePointers,
+            ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {})
           }));
           continue;
         }
@@ -236,7 +238,8 @@ export class ConsumerProjectionPlanBuilder {
             registry,
             fixtures: facts.fixtures.value,
             interfaceAuthority: facts.resolvedInterfaceAuthority,
-            sourcePointers
+            sourcePointers,
+            ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {})
           }));
           continue;
         }
@@ -248,7 +251,8 @@ export class ConsumerProjectionPlanBuilder {
             registry,
             fixtures: facts.fixtures.value,
             interfaceAuthority: facts.resolvedInterfaceAuthority,
-            sourcePointers
+            sourcePointers,
+            ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {})
           }));
           continue;
         }

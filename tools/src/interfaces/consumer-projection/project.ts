@@ -29,14 +29,15 @@ export async function projectConsumerCapability(
     ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}),
     ...(options.executionId ? { executionId: options.executionId } : {}),
     ...(options.proofProfile ? { proofProfile: options.proofProfile } : {}),
-    ...(options.fullMechanics ? { fullMechanics: true } : {})
+    ...(options.fullMechanics ? { fullMechanics: true } : {}),
+    ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {})
   };
   return new ConsumerCapabilityCompiler(repositoryRoot).compile(workspaceRoot, compilerOptions);
 }
 
 async function main(): Promise<void> {
   const workspaceRoot = process.argv[2];
-  if (!workspaceRoot) throw new Error("Usage: project-consumer-capability <workspace-root> [--targets=node,csharp,python]");
+  if (!workspaceRoot) throw new Error("Usage: project-consumer-capability <workspace-root> [--targets=node,csharp,python] [--codegen-pattern=<patternType>]");
   const targetOption = process.argv.find((argument) => argument.startsWith("--targets="));
   const projectionTargets = targetOption
     ? targetOption.slice("--targets=".length).split(",").filter(Boolean) as ConsumerCompilationOptions["projectionTargets"]
@@ -46,10 +47,15 @@ async function main(): Promise<void> {
     ? JSON.parse(fs.readFileSync(path.resolve(proofProfileOption.slice("--proof-profile=".length)), "utf8")) as ConsumerCompilationOptions["proofProfile"]
     : undefined;
   const fullMechanics = process.argv.includes("--full-mechanics");
+  const codegenPatterns = process.argv
+    .filter((argument) => argument.startsWith("--codegen-pattern="))
+    .map((argument) => argument.slice("--codegen-pattern=".length))
+    .filter((patternType) => patternType.length > 0);
   const result = await projectConsumerCapability(workspaceRoot, {
     ...(projectionTargets ? { projectionTargets } : {}),
     ...(proofProfile ? { proofProfile } : {}),
-    ...(fullMechanics ? { fullMechanics: true } : {})
+    ...(fullMechanics ? { fullMechanics: true } : {}),
+    ...(codegenPatterns.length > 0 ? { codegenPatterns } : {})
   });
   process.stdout.write(
     `Projected executable consumer capability '${String(result.capability.capabilityId)}' with ` +

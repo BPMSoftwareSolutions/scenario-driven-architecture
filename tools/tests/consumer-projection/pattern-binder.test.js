@@ -411,6 +411,38 @@ test("operations cover every required slot or the registry refuses explicitly", 
   );
 });
 
+test("codegenPatterns select each matching instance and omit mode otherwise", async () => {
+  const { bindCapabilityExecution } = await loadBinder();
+  const source = patternGraph();
+  const codegen = bindCapabilityExecution(source, { codegenPatterns: ["sequence", "selection"] });
+  valid(codegen.patternCatalog, "execution-pattern.v1.schema.json");
+  assert.ok(codegen.patternCatalog.patterns.some((pattern) => pattern.patternType === "sequence"));
+  assert.ok(codegen.patternCatalog.patterns.some((pattern) => pattern.patternType === "selection"));
+  for (const pattern of codegen.patternCatalog.patterns) {
+    if (pattern.patternType === "sequence" || pattern.patternType === "selection") {
+      assert.equal(pattern.mode, "codegen", pattern.patternId);
+    } else {
+      assert.equal(Object.hasOwn(pattern, "mode"), false, pattern.patternId);
+    }
+  }
+  const defaults = bindCapabilityExecution(source);
+  assert.ok(defaults.patternCatalog.patterns.every((pattern) => !Object.hasOwn(pattern, "mode")));
+  assert.equal(JSON.stringify(defaults), JSON.stringify(bindCapabilityExecution(source, { codegenPatterns: [] })));
+});
+
+test("a codegen request without a registered codegen export is a hard refusal", async () => {
+  const { resolveCodegenPatternRegistration } = await loadBinder();
+  const { MechanicRegistry } = await import(pathToFileURL(
+    path.join(DIST_ROOT, "consumer-projection", "projection", "mechanic-registry.js")
+  ).href);
+  const registry = MechanicRegistry.load(REPO_ROOT, "node");
+  assert.throws(
+    () => resolveCodegenPatternRegistration(REPO_ROOT, registry, "node", "join"),
+    /CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: 'join'/
+  );
+  assert.equal(resolveCodegenPatternRegistration(REPO_ROOT, registry, "node", "sequence").mode, "execute");
+});
+
 test("the estate equity graph binds with the compiled topology counts", {
   skip: process.env.SFX_EMBODY_ROOT ? false : "SFX_EMBODY_ROOT is not set"
 }, async () => {

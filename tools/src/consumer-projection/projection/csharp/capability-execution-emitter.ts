@@ -4,8 +4,8 @@ import type { ConsumerExecutionEmbodimentPlanV3 } from "@sda/semantic-execution-
 import { sha256 } from "../../../primitives/sha256.js";
 import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection-plan.js";
 import type { ConsumerInterfaceAuthority, JsonRecord } from "../../model/consumer-workspace-facts.js";
-import type { CompiledOperation } from "../../../projection/model/execution-pattern.js";
-import { bindCapabilityExecution } from "../pattern-binder.js";
+import type { CompiledOperation, ExecutionPattern } from "../../../projection/model/execution-pattern.js";
+import { bindCapabilityExecution, resolveCodegenPatternRegistration } from "../pattern-binder.js";
 import { csharpExpressionPrelude, emitCsharpExpression } from "./expression-emitter.js";
 import type { CsharpMechanicRegistry } from "./mechanic-registry.js";
 
@@ -31,6 +31,7 @@ export interface CsharpCapabilityExecutionEmitterInput {
   readonly fixtures: JsonRecord;
   readonly interfaceAuthority: ConsumerInterfaceAuthority;
   readonly sourcePointers: readonly string[];
+  readonly codegenPatterns?: readonly string[];
 }
 
 interface RuntimeOperation {
@@ -170,8 +171,16 @@ function carrierScenarioIdOf(cell: JsonRecord): string {
 export class CsharpCapabilityExecutionEmitter {
   emit(input: CsharpCapabilityExecutionEmitterInput): readonly ConsumerProjectionPlanFile[] {
     const { plan, registry } = input;
-    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, { target: "csharp", registry });
+    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, {
+      target: "csharp",
+      registry,
+      ...(input.codegenPatterns ? { codegenPatterns: input.codegenPatterns } : {})
+    });
     const graph = plan.canonicalGraph;
+    const codegenPatterns = bound.patternCatalog.patterns.filter((pattern) => pattern.mode === "codegen");
+    for (const pattern of codegenPatterns) {
+      resolveCodegenPatternRegistration(input.repositoryRoot, registry, "csharp", pattern.patternType);
+    }
 
     const authorityPointers = uniqueSorted([
       ...(graph.authority.sourceRefs ?? []),
@@ -295,7 +304,7 @@ export class CsharpCapabilityExecutionEmitter {
       entry("csharp/execution-operations.json", json(operationDocument), executionPointers),
       entry("csharp/capability-fixtures.json", json(input.fixtures), executionPointers),
       entry("csharp/CapabilityOperations.generated.cs", this.renderOperations(plan, compiled), executionPointers),
-      entry("csharp/Program.generated.cs", this.renderExecutionBody(plan, registrations), executionPointers),
+      entry("csharp/Program.generated.cs", this.renderExecutionBody(plan, registrations, codegenPatterns), executionPointers),
       entry("csharp/ProjectedConsumerCli.generated.cs", this.renderCli(), sourcePointerFallback),
       entry("csharp/Capability.projected.test.generated.cs", this.renderProjectedTest(), sourcePointerFallback),
       entry("csharp/ProjectedConsumerCli.generated.csproj", this.renderCliProject(adapterProjectRef), sourcePointerFallback),
@@ -345,12 +354,12 @@ export class CsharpCapabilityExecutionEmitter {
   }
 
   private renderExecutionBody(plan: ConsumerExecutionEmbodimentPlanV3,
-      registrations: readonly JsonRecord[]): string {
+      registrations: readonly JsonRecord[], codegenPatterns: readonly ExecutionPattern[] = []): string {
     const patternCases = registrations
       .filter((registration) => registration.mode === "execute")
       .map((registration) => `        ${literal(registration.patternType)} => ExecutionPatternResolvers.${String(registration.providerExport)}(pattern, input, context),`)
       .join("\n");
-    return `// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.
+    const body = `// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.
 // canonicalGraphDigest: ${plan.canonicalGraphDigest}
 // realizedGraphDigest: ${plan.realizedGraphDigest}
 #nullable enable
@@ -1606,6 +1615,189 @@ ${patternCases}
     }
 }
 `;
+    if (codegenPatterns.length === 0) return body;
+    return this.spliceCodegenPatterns(body, codegenPatterns);
+  }
+
+  private spliceCodegenPatterns(body: string, patterns: readonly ExecutionPattern[]): string {
+    const cases = patterns
+      .map((pattern, index) => `            ${literal(pattern.patternId)} => RunPattern${index}(input, operations, context.Cancelled),`)
+      .join("\n");
+    const methods = patterns
+      .map((pattern, index) => this.emitCsharpCodegenPattern(pattern, index))
+      .join("\n\n");
+    const codegenClass = [
+      "internal static class ExecutionPatternCodegen",
+      "{",
+      "    public static ValueTask<PatternOutcome> Run(ExecutionPattern pattern, JsonNode? input, ExecutionPatternContext context)",
+      "    {",
+      "        var operations = new Dictionary<string, Func<JsonNode?, ValueTask<PatternOutcome>>>(StringComparer.Ordinal);",
+      "        foreach (var cellId in pattern.ParticipantCellIds)",
+      "            operations[cellId] = value => context.Step(cellId, value, null);",
+      "        if (pattern.Decisions is not null)",
+      "            foreach (var decision in pattern.Decisions)",
+      "                if (!string.IsNullOrEmpty(decision.Field) && !operations.ContainsKey(decision.Field))",
+      "                    operations[decision.Field] = value => context.Step(decision.Field, value, null);",
+      "        return pattern.PatternId switch",
+      "        {",
+      cases,
+      "            _ => throw new InvalidOperationException(\"EXECUTION_PATTERN_CODEGEN_MISSING: '\" + pattern.PatternId + \"'.\")",
+      "        };",
+      "    }",
+      "",
+      methods,
+      "}",
+      ""
+    ].join("\n");
+    const resolverAnchor = [
+      "        var pattern = ExecutionPatternJson.Read(patternNode);",
+      "        return pattern.PatternType switch"
+    ].join("\n");
+    const replacement = [
+      "        var pattern = ExecutionPatternJson.Read(patternNode);",
+      "        if (string.Equals(patternNode[\"mode\"]?.GetValue<string>(), \"codegen\", StringComparison.Ordinal))",
+      "            return ExecutionPatternCodegen.Run(pattern, input, context);",
+      "        return pattern.PatternType switch"
+    ].join("\n");
+    if (!body.includes(resolverAnchor)) {
+      throw new Error("CAPABILITY_EXECUTION_EMITTER_CODEGEN_ANCHOR_MISSING");
+    }
+    return `${body.replace(resolverAnchor, replacement)}\n${codegenClass}`;
+  }
+
+  private csharpCodegenBranchLines(participants: readonly string[], field: string, indent: string): readonly string[] {
+    return [
+      `${indent}branchField = ${literal(field)};`,
+      participants.includes(field)
+        ? `${indent}branch = await operations[${literal(field)}](routed.Value).ConfigureAwait(false);`
+        : `${indent}branch = routed;`
+    ];
+  }
+
+  private emitCsharpCodegenPattern(pattern: ExecutionPattern, index: number): string {
+    const header = [
+      `    private static async ValueTask<PatternOutcome> RunPattern${index}(`,
+      "        JsonNode? input,",
+      "        IReadOnlyDictionary<string, Func<JsonNode?, ValueTask<PatternOutcome>>> operations,",
+      "        Func<bool>? cancelled = null)",
+      "    {"
+    ];
+    if (pattern.patternType === "sequence") {
+      const lines = [
+        ...header,
+        "        var current = input;",
+        "        var outcome = new PatternOutcome(input);"
+      ];
+      for (const cellId of pattern.participantCellIds) {
+        lines.push(
+          `        outcome = await operations[${literal(cellId)}](current).ConfigureAwait(false);`,
+          "        if (!string.Equals(outcome.Disposition, \"completed\", StringComparison.Ordinal)) return outcome;",
+          "        current = outcome.Value;"
+        );
+      }
+      lines.push("        return outcome;", "    }");
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "selection") {
+      const participants = pattern.participantCellIds;
+      if (participants.length === 0) throw new Error(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'.`);
+      const lines = [
+        ...header,
+        `        var routed = await operations[${literal(participants[0]!)}](input).ConfigureAwait(false);`,
+        "        if (!string.Equals(routed.Disposition, \"completed\", StringComparison.Ordinal)) return routed;",
+        "        PatternOutcome branch;",
+        "        string branchField;",
+        "        switch (routed.Variant)",
+        "        {"
+      ];
+      const claimed = new Set<string>();
+      for (const decision of pattern.decisions) {
+        for (const value of decision.values ?? []) {
+          if (typeof value !== "string" || !claimed.add(value)) continue;
+          lines.push(`            case ${literal(value)}:`);
+          lines.push(...this.csharpCodegenBranchLines(participants, decision.field, "                "));
+          lines.push("                break;");
+        }
+      }
+      const defaultDecisionId = pattern.selection?.defaultDecisionId;
+      const defaultDecision = pattern.decisions.find((decision) => decision.default === true) ?? (typeof defaultDecisionId === "string"
+        ? pattern.decisions.find((decision) => decision.field === defaultDecisionId)
+        : undefined);
+      lines.push("            default:");
+      if (defaultDecision === undefined) {
+        lines.push(`                throw new InvalidOperationException(${literal(`SELECTION_BRANCH_UNMATCHED: '${pattern.patternId}'.`)});`);
+      } else {
+        lines.push(...this.csharpCodegenBranchLines(participants, defaultDecision.field, "                "));
+        lines.push("                break;");
+      }
+      lines.push(
+        "        }",
+        "        var routes = new List<string> { branchField };",
+        "        if (branch.Routes is not null) routes.AddRange(branch.Routes);",
+        "        return new PatternOutcome(branch.Value, branch.Variant, branch.Disposition, routes);",
+        "    }"
+      );
+      return lines.join("\n");
+    }
+    if (pattern.patternType === "recurrence") {
+      const recurrence = pattern.recurrence;
+      const continuations = Array.isArray(recurrence?.continuationVariants) ? recurrence.continuationVariants : [];
+      if (recurrence === undefined || continuations.length === 0 ||
+          typeof recurrence.stopVariant !== "string" ||
+          !Number.isInteger(recurrence.maximumIterations) || recurrence.maximumIterations < 1 ||
+          !["immediate", "route-cancelled", "complete-current"].includes(recurrence.cancellationPolicy)) {
+        throw new Error(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'.`);
+      }
+      const operations = pattern.participantCellIds.map((cellId) => `operations[${literal(cellId)}]`).join(", ");
+      const continuationLiterals = continuations.map((variant) => literal(variant)).join(", ");
+      const boundMessage = literal(`RECURRENCE_BOUND_EXCEEDED: '${pattern.patternId}'.`);
+      return [
+        ...header,
+        "        static async ValueTask<PatternOutcome> StepThrough(",
+        "            IReadOnlyList<Func<JsonNode?, ValueTask<PatternOutcome>>> stepOperations,",
+        "            JsonNode? start)",
+        "        {",
+        "            var value = start;",
+        "            var result = new PatternOutcome(start);",
+        "            foreach (var step in stepOperations)",
+        "            {",
+        "                result = await step(value).ConfigureAwait(false);",
+        "                if (!string.Equals(result.Disposition, \"completed\", StringComparison.Ordinal)) return result;",
+        "                value = result.Value;",
+        "            }",
+        "            return result;",
+        "        }",
+        `        var participantOperations = new Func<JsonNode?, ValueTask<PatternOutcome>>[] { ${operations} };`,
+        `        var continuations = new HashSet<string>(new[] { ${continuationLiterals} }, StringComparer.Ordinal);`,
+        `        const string stopVariant = ${literal(recurrence.stopVariant)};`,
+        `        const int maximumIterations = ${recurrence.maximumIterations};`,
+        `        const string cancellationPolicy = ${literal(recurrence.cancellationPolicy)};`,
+        "        var current = input;",
+        "        var iterations = 0;",
+        "        while (true)",
+        "        {",
+        "            if (cancelled is not null && cancelled())",
+        "            {",
+        "                if (string.Equals(cancellationPolicy, \"complete-current\", StringComparison.Ordinal))",
+        "                {",
+        "                    var completed = await StepThrough(participantOperations, current).ConfigureAwait(false);",
+        "                    return new PatternOutcome(completed.Value, \"CANCELLED\", \"cancelled\");",
+        "                }",
+        "                return new PatternOutcome(current, \"CANCELLED\", \"cancelled\");",
+        "            }",
+        "            var outcome = await StepThrough(participantOperations, current).ConfigureAwait(false);",
+        "            if (!string.Equals(outcome.Disposition, \"completed\", StringComparison.Ordinal) ||",
+        "                string.Equals(outcome.Variant, stopVariant, StringComparison.Ordinal)) return outcome;",
+        "            if (outcome.Variant is null || !continuations.Contains(outcome.Variant)) return outcome;",
+        "            if (iterations >= maximumIterations)",
+        `                throw new InvalidOperationException(${boundMessage});`,
+        "            iterations++;",
+        "            current = outcome.Value;",
+        "        }",
+        "    }"
+      ].join("\n");
+    }
+    throw new Error(`CAPABILITY_PROJECTION_PATTERN_CODEGEN_UNRESOLVED: '${pattern.patternType}'`);
   }
 
   private renderCli(): string {

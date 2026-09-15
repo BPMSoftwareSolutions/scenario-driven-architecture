@@ -33,6 +33,11 @@
       "properties": {
         "patternId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "patternType": { "$ref": "#/$defs/patternType" },
+        "mode": {
+          "type": "string",
+          "description": "Per-capability rendering disposition: codegen splices the registered codegen resolver's emitted target code, execute keeps the runtime resolver call. Absent means the target registration default.",
+          "enum": ["execute", "codegen"]
+        },
         "participantCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
         "inputContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "outputContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
