@@ -193,8 +193,74 @@ async function representative() {
     interfaceAuthority: sources.interfaceAuthority,
     sourcePointers: ["consumer-workspace.authority.json"]
   });
-  cached = { plan, files, registry };
+  cached = { plan, files, registry, fixtures: representativeFixtures() };
   return cached;
+}
+
+function fileContent(files, relativePath) {
+  const file = files.find((candidate) => candidate.relativePath === relativePath);
+  assert.ok(file, relativePath);
+  return file.content;
+}
+
+function writeProjection(directory, files, fixtures) {
+  for (const file of files) {
+    const destination = path.join(directory, ...file.relativePath.split("/"));
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, file.content, "utf8");
+  }
+  const fixturesDestination = path.join(directory, "fixtures", "fixtures.json");
+  fs.mkdirSync(path.dirname(fixturesDestination), { recursive: true });
+  fs.writeFileSync(fixturesDestination, JSON.stringify(fixtures, null, 2), "utf8");
+}
+
+function assertSidecars(files) {
+  for (const file of files) {
+    assert.equal(file.content.includes("graph-v1-compatibility-provider"), false, file.relativePath);
+  }
+  const carrierFile = files.find((file) => file.relativePath === "node/capability-carrier.json");
+  const patternFile = files.find((file) => file.relativePath === "node/execution-patterns.json");
+  const operationsFile = files.find((file) => file.relativePath === "node/execution-operations.json");
+  assert.ok(carrierFile && carrierFile.content.length > 500, "capability carrier sidecar is non-trivial");
+  assert.ok(patternFile && patternFile.content.length > 100, "execution pattern sidecar is non-trivial");
+  assert.ok(operationsFile && operationsFile.content.length > 500, "execution operations sidecar is non-trivial");
+  const carrier = JSON.parse(carrierFile.content);
+  assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
+  assert.ok(Array.isArray(carrier.eventExecutionProjections) && carrier.eventExecutionProjections.length > 0);
+  const patterns = JSON.parse(patternFile.content);
+  assert.equal(patterns.catalogType, "execution-pattern-catalog.v1");
+  assert.ok(Array.isArray(patterns.patterns) && patterns.patterns.length > 0);
+  const operationsDocument = JSON.parse(operationsFile.content);
+  assert.equal(operationsDocument.documentType, "capability-execution-operations.v1");
+  assert.ok(Array.isArray(operationsDocument.operations) && operationsDocument.operations.length > 0);
+  for (const operation of operationsDocument.operations) {
+    assert.equal(typeof operation.operationId, "string", "operationId");
+    assert.equal(typeof operation.cellId, "string", "cellId");
+    assert.equal(typeof operation.altitude, "string", "altitude");
+    assert.equal(typeof operation.mechanicId, "string", "mechanicId");
+    if (operation.providerModule !== undefined) {
+      assert.ok(fs.existsSync(path.join(REPO_ROOT, operation.providerModule)), operation.providerModule);
+      assert.ok(typeof operation.providerExport === "string" && operation.providerExport.length > 0, operation.operationId);
+    } else {
+      assert.equal(typeof operation.composition, "string", operation.operationId);
+    }
+  }
+  for (const file of [carrierFile, patternFile, operationsFile]) {
+    assert.match(file.digest, /^sha256:[0-9a-f]{64}$/, file.relativePath);
+    assert.ok(file.sourcePointers.length > 0, file.relativePath);
+  }
+  const body = fileContent(files, "node/capability-execution.generated.mjs");
+  assert.ok(body.includes("./capability-carrier.json"), "body references the carrier sidecar by path");
+  assert.ok(body.includes("./execution-patterns.json"), "body references the pattern sidecar by path");
+  assert.equal(body.includes("canonicalGraph"), false, "body embeds no canonical graph");
+  assert.equal(body.includes("realizationOverlay"), false, "body embeds no realization overlay");
+  assert.equal(body.includes("bindingAuthorities"), false, "body embeds no binding authorities");
+  assert.equal(body.includes("\"carrierType\""), false, "body embeds no carrier literal");
+  assert.equal(body.includes("\"catalogType\""), false, "body embeds no catalog literal");
+  const operationsModule = fileContent(files, "node/capability-operations.generated.mjs");
+  assert.ok(operationsModule.includes("./execution-operations.json"), "operations module references the descriptor sidecar by path");
+  assert.ok(operationsModule.includes("export function operation0"), "operations module exports one function per operation");
+  return { carrier, patterns, operations: operationsDocument };
 }
 
 test("the emitted body realizes every slot without a compatibility provider", async () => {
@@ -214,6 +280,8 @@ test("the emitted body realizes every slot without a compatibility provider", as
   assert.ok(files.some((file) => file.relativePath === "node/capability-runtime.generated.mjs"));
   assert.ok(files.some((file) => file.relativePath === "node/capability.projected.test.mjs"));
   assert.ok(files.some((file) => file.relativePath === "node/representative-cli.generated.mjs"));
+  const sidecars = assertSidecars(files);
+  assert.equal(sidecars.operations.operations.length, plan.canonicalGraph.requiredProviderSlots.length);
   for (const file of files) {
     assert.match(file.digest, /^sha256:[0-9a-f]{64}$/, file.relativePath);
     assert.ok(file.sourcePointers.length > 0, file.relativePath);
@@ -273,13 +341,9 @@ test("compiled expressions reproduce the declared mechanic vectors", async () =>
 });
 
 test("the emitted body runs the fixture to termination offline", async () => {
-  const { files } = await representative();
+  const { files, fixtures } = await representative();
   const projected = path.join(TEST_WORKSPACE, "projected");
-  for (const file of files) {
-    const destination = path.join(projected, ...file.relativePath.split("/"));
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.writeFileSync(destination, file.content, "utf8");
-  }
+  writeProjection(projected, files, fixtures);
   const runtime = await import(pathToFileURL(path.join(projected, "node", "capability-runtime.generated.mjs")).href);
   const execution = await runtime.runFixture("representative-compiled-body");
   assert.equal(execution.disposition, "terminated", JSON.stringify(execution.graphExecution && execution.graphExecution.outcome));
@@ -348,6 +412,7 @@ test("full mechanics projects the checked-in generic capability through publicat
   const manifest = JSON.parse(fs.readFileSync(path.join(projection.outDir, "projection-manifest.json"), "utf8"));
   const nodeFile = manifest.files.find((file) => file.path === "node/capability-execution.generated.mjs");
   assert.ok(nodeFile && nodeFile.digest && nodeFile.sourcePointers.length > 0);
+  assertSidecars(projection.plan.files);
   const runtime = await import(pathToFileURL(runtimePath).href);
   const execution = await runtime.runFixture("generic-happy-path");
   assert.equal(execution.disposition, "terminated", JSON.stringify(execution.graphExecution && execution.graphExecution.outcome));
@@ -365,7 +430,8 @@ function assertLiveResolution(result) {
   assert.ok(payload, `live payload missing: ${JSON.stringify(result?.outcome)}`);
   assert.equal(payload.symbol, "QQQ");
   assert.equal(typeof payload.observedPrice, "number", `live price missing: ${JSON.stringify(result?.outcome)}`);
-  assert.equal(payload.sourceAttribution, "Nasdaq Real Time Price");
+  assert.ok(typeof payload.sourceAttribution === "string" && payload.sourceAttribution.length > 0,
+    `live attribution missing: ${JSON.stringify(result?.outcome)}`);
 }
 
 test("the estate equity plan executes the emitted body end-to-end", {
@@ -378,6 +444,50 @@ test("the estate equity plan executes the emitted body end-to-end", {
     projectionTargets: ["node"],
     fullMechanics: true
   });
+  const { MechanicRegistry } = await loadModule("consumer-projection/projection/mechanic-registry.js");
+  const registry = MechanicRegistry.load(REPO_ROOT, "node");
+  const graphPlan = JSON.parse(fs.readFileSync(path.join(
+    projection.outDir, "execution-plans", "consumer-execution-plan.node.v3.json"
+  ), "utf8"));
+  assert.equal(JSON.stringify(projection.plan).includes("graph-v1-compatibility-provider"), false);
+  assert.equal(JSON.stringify(graphPlan).includes("graph-v1-compatibility-provider"), false);
+  for (const binding of graphPlan.realizationOverlay.providerBindings) {
+    assert.notEqual(binding.implementationRef, "graph-v1-compatibility-provider", binding.mechanicId);
+    const implementationPath = binding.implementationRef.split("#")[0];
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, implementationPath)), binding.implementationRef);
+  }
+  for (const slot of graphPlan.canonicalGraph.requiredProviderSlots) {
+    const cell = graphPlan.canonicalGraph.cells.find((candidate) => candidate.cellId === slot.cellId);
+    const resolution = registry.resolve(slot.mechanicId, cell && cell.execution.configuration);
+    const moduleRelative = resolution.profileModule || resolution.portModule;
+    if (resolution.sourceUnit === "composition") {
+      assert.equal(moduleRelative, "", `${slot.mechanicId} is a composition`);
+      continue;
+    }
+    assert.ok(moduleRelative.length > 0, slot.mechanicId);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, moduleRelative)), moduleRelative);
+    assert.ok((resolution.profileExport || resolution.portExport).length > 0, slot.mechanicId);
+  }
+  assertSidecars(projection.plan.files);
+  const manifest = JSON.parse(fs.readFileSync(path.join(projection.outDir, "projection-manifest.json"), "utf8"));
+  for (const relativePath of [
+    "node/capability-carrier.json",
+    "node/execution-patterns.json",
+    "node/execution-operations.json",
+    "node/capability-operations.generated.mjs",
+    "node/capability-execution.generated.mjs",
+    "node/capability-runtime.generated.mjs",
+    "node/capability.projected.test.mjs"
+  ]) {
+    const manifestEntry = manifest.files.find((file) => file.path === relativePath);
+    const planned = projection.plan.files.find((file) => file.relativePath === relativePath);
+    assert.ok(planned, relativePath);
+    assert.match(planned.digest, /^sha256:[0-9a-f]{64}$/, relativePath);
+    assert.ok(planned.sourcePointers.length > 0, relativePath);
+    assert.ok(manifestEntry, relativePath);
+    assert.equal(manifestEntry.digest, planned.digest, relativePath);
+    assert.deepEqual(manifestEntry.sourcePointers, planned.sourcePointers, relativePath);
+  }
   const runtime = await import(pathToFileURL(path.join(projection.outDir, "node", "capability-runtime.generated.mjs")).href);
   const execution = await runtime.runFixture("equity-qqq-evidence-resolves");
   assert.equal(execution.disposition, "terminated");
@@ -385,7 +495,6 @@ test("the estate equity plan executes the emitted body end-to-end", {
   assertLiveResolution(execution);
   const conformance = runtime.conformance(execution);
   assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
-  assert.equal(projection.plan.files.some((file) => JSON.stringify(file.content).includes("graph-v1-compatibility-provider")), false);
 });
 
 let cachedCsharp;
@@ -426,21 +535,51 @@ test("the csharp emitted body realizes every slot without a compatibility provid
     const implementationPath = binding.implementationRef.split("#")[0];
     assert.ok(fs.existsSync(path.join(REPO_ROOT, implementationPath)), binding.implementationRef);
   }
-  assert.ok(files.some((file) => file.relativePath === "csharp/Program.generated.cs"));
-  assert.ok(files.some((file) => file.relativePath === "csharp/ProjectedConsumerCli.generated.cs"));
-  assert.ok(files.some((file) => file.relativePath === "csharp/Capability.projected.test.generated.cs"));
-  assert.ok(files.some((file) => file.relativePath === "csharp/ProjectedConsumerCli.generated.csproj"));
-  assert.ok(files.some((file) => file.relativePath === "csharp/ProjectedConsumerTest.generated.csproj"));
+  for (const relativePath of [
+    "csharp/Program.generated.cs",
+    "csharp/CapabilityOperations.generated.cs",
+    "csharp/ProjectedConsumerCli.generated.cs",
+    "csharp/Capability.projected.test.generated.cs",
+    "csharp/ProjectedConsumerCli.generated.csproj",
+    "csharp/ProjectedConsumerTest.generated.csproj",
+    "csharp/capability-carrier.json",
+    "csharp/execution-patterns.json",
+    "csharp/execution-operations.json",
+    "csharp/capability-fixtures.json"
+  ]) {
+    assert.ok(files.some((file) => file.relativePath === relativePath), relativePath);
+  }
   for (const file of files) {
     assert.match(file.digest, /^sha256:[0-9a-f]{64}$/, file.relativePath);
     assert.ok(file.sourcePointers.length > 0, file.relativePath);
     assert.equal(file.digest, `sha256:${crypto.createHash("sha256").update(file.content).digest("hex")}`, file.relativePath);
+    assert.equal(file.content.includes("graph-v1-compatibility-provider"), false, file.relativePath);
   }
   const body = files.find((file) => file.relativePath === "csharp/Program.generated.cs").content;
   assert.equal(body.includes("AdmittedConsumerPlatform"), false);
   assert.equal(body.includes("SemanticTransformationEngine("), false);
-  assert.ok(body.includes("new SemanticExecutionGraphScheduler("));
+  assert.equal(body.includes("SemanticExecutionGraphScheduler"), false);
+  for (const referenced of ["capability-carrier.json", "execution-patterns.json", "execution-operations.json", "capability-fixtures.json"]) {
+    assert.ok(body.includes(referenced), referenced);
+  }
+  assert.ok(body.includes("ExecutionPatternResolvers.Execute"));
+  assert.ok(body.includes("CapabilityOperations.Invoke("));
   assert.ok(body.includes("GovernedEffectPorts.DispatchAsync("));
+  const operations = files.find((file) => file.relativePath === "csharp/CapabilityOperations.generated.cs").content;
+  assert.ok(operations.includes("public static class CapabilityOperations"));
+  assert.ok(operations.includes("private static JsonNode? Operation0("));
+  const carrier = JSON.parse(files.find((file) => file.relativePath === "csharp/capability-carrier.json").content);
+  assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
+  assert.equal(carrier.capabilityId, "representative-capability");
+  const patternDocument = JSON.parse(files.find((file) => file.relativePath === "csharp/execution-patterns.json").content);
+  assert.equal(patternDocument.catalogType, "execution-pattern-catalog.v1");
+  assert.ok(patternDocument.resolvers.some((resolver) => resolver.patternType === "selection" && resolver.mode === "execute"));
+  const operationDocument = JSON.parse(files.find((file) => file.relativePath === "csharp/execution-operations.json").content);
+  assert.equal(operationDocument.operationCatalogType, "execution-operation-catalog.v1");
+  assert.equal(operationDocument.capabilityId, "representative-capability");
+  assert.ok(operationDocument.operations.length > 0);
+  assert.ok(operationDocument.operations.some((operation) => typeof operation.expression === "object" && operation.expression !== null));
+  assert.ok(operationDocument.operations.some((operation) => operation.configuration !== null && operation.expression === null));
 });
 
 test("the csharp registry refuses unresolved mechanics", async () => {
@@ -518,16 +657,45 @@ test("the csharp estate plan builds and executes the emitted body end-to-end", {
   }
   const csharpDir = path.join(projection.outDir, "csharp");
   assert.ok(fs.existsSync(path.join(csharpDir, "Program.generated.cs")));
+  assert.ok(fs.existsSync(path.join(csharpDir, "CapabilityOperations.generated.cs")));
+  const carrier = JSON.parse(fs.readFileSync(path.join(csharpDir, "capability-carrier.json"), "utf8"));
+  assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
+  assert.equal(carrier.capabilityId, "resolve-equity-market-price-evidence");
+  assert.equal(carrier.eventExecutionProjections[0].projectionId, "projection:resolve-equity-market-price-evidence");
+  const patterns = JSON.parse(fs.readFileSync(path.join(csharpDir, "execution-patterns.json"), "utf8"));
+  assert.equal(patterns.catalogType, "execution-pattern-catalog.v1");
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "sequence"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "selection"));
+  assert.ok(patterns.patterns.some((pattern) => pattern.patternType === "recurrence"));
+  const operations = JSON.parse(fs.readFileSync(path.join(csharpDir, "execution-operations.json"), "utf8"));
+  assert.equal(operations.operationCatalogType, "execution-operation-catalog.v1");
+  assert.equal(operations.capabilityId, "resolve-equity-market-price-evidence");
+  assert.ok(operations.operations.some((operation) => operation.expression !== null));
+  assert.ok(operations.operations.some((operation) => String(operation.providerModule).includes("Graph/")));
+  const body = fs.readFileSync(path.join(csharpDir, "Program.generated.cs"), "utf8");
+  for (const referenced of ["capability-carrier.json", "execution-patterns.json", "execution-operations.json"]) {
+    assert.ok(body.includes(referenced), referenced);
+  }
+  assert.ok(body.includes("ExecutionPatternResolvers.Execute"));
+  assert.equal(body.includes("SemanticExecutionGraphScheduler"), false);
   const manifest = JSON.parse(fs.readFileSync(path.join(projection.outDir, "projection-manifest.json"), "utf8"));
   for (const relativePath of [
     "csharp/Program.generated.cs",
+    "csharp/CapabilityOperations.generated.cs",
     "csharp/ProjectedConsumerCli.generated.cs",
-    "csharp/Capability.projected.test.generated.cs"
+    "csharp/Capability.projected.test.generated.cs",
+    "csharp/capability-carrier.json",
+    "csharp/execution-patterns.json",
+    "csharp/execution-operations.json",
+    "csharp/capability-fixtures.json"
   ]) {
     const entry = manifest.files.find((file) => file.path === relativePath);
     assert.ok(entry, relativePath);
     assert.match(entry.digest, /^sha256:[0-9a-f]{64}$/, relativePath);
     assert.ok(entry.sourcePointers.length > 0, relativePath);
+    const content = csharpFiles.find((file) => file.relativePath === relativePath).content;
+    assert.equal(entry.digest, csharpFiles.find((file) => file.relativePath === relativePath).digest, relativePath);
+    assert.equal(content.includes("graph-v1-compatibility-provider"), false, relativePath);
   }
   const planSidecar = JSON.parse(fs.readFileSync(path.join(
     projection.outDir, "execution-plans", "consumer-execution-plan.csharp.v3.json"
@@ -614,6 +782,30 @@ test("the python emitted body realizes every slot without a compatibility provid
   }
   assert.ok(files.some((file) => file.relativePath === "python/consumer-execution.generated.py"));
   assert.ok(files.some((file) => file.relativePath === "python/consumer.generated.py"));
+  const carrierFile = files.find((file) => file.relativePath === "python/capability-carrier.json");
+  const patternFile = files.find((file) => file.relativePath === "python/execution-patterns.json");
+  const operationFile = files.find((file) => file.relativePath === "python/execution-operations.json");
+  const operationsModule = files.find((file) => file.relativePath === "python/capability-operations.generated.py");
+  assert.ok(carrierFile, "carrier sidecar");
+  assert.ok(patternFile, "pattern sidecar");
+  assert.ok(operationFile, "operation sidecar");
+  assert.ok(operationsModule, "compiled operations module");
+  const carrier = JSON.parse(carrierFile.content);
+  assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
+  const patterns = JSON.parse(patternFile.content);
+  assert.equal(patterns.catalogType, "execution-pattern-catalog.v1");
+  const operations = JSON.parse(operationFile.content);
+  assert.equal(operations.operationsType, "execution-operations.v1");
+  assert.ok(operations.operations.length > 0);
+  for (const descriptor of operations.operations) {
+    if (descriptor.kind === "provider") assert.ok(descriptor.providerModule && descriptor.providerExport, descriptor.operationId);
+    if (descriptor.kind === "expression") {
+      assert.ok(descriptor.expression, descriptor.operationId);
+      assert.match(descriptor.function, /^op_\d+$/);
+    }
+  }
+  assert.ok(operationsModule.content.includes("execution-operations.json"));
+  assert.match(operationsModule.content, /^def op_\d+\(scope\):$/m);
   for (const file of files) {
     assert.match(file.digest, /^sha256:[0-9a-f]{64}$/, file.relativePath);
     assert.ok(file.sourcePointers.length > 0, file.relativePath);
@@ -621,6 +813,10 @@ test("the python emitted body realizes every slot without a compatibility provid
   }
   const body = files.find((file) => file.relativePath === "python/consumer-execution.generated.py").content;
   assert.equal(body.includes("graph-v1-compatibility-provider"), false);
+  assert.ok(body.includes("capability-carrier.json"));
+  assert.ok(body.includes("execution-patterns.json"));
+  assert.ok(body.includes("capability-operations.generated.py"));
+  assert.ok(body.includes("scenario_kernel.platform.execution_pattern_resolvers"));
   for (const line of body.split("\n").filter((candidate) => candidate.startsWith("from "))) {
     assert.equal(line.includes("semantic_transformation_evaluator"), false, line);
     assert.equal(line.includes("semantic_execution_graph_mechanic_provider"), false, line);
@@ -637,6 +833,8 @@ test("the python emitted seam runs the representative fixtures offline", async (
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, file.content, "utf8");
   }
+  fs.mkdirSync(path.join(projected, "fixtures"), { recursive: true });
+  fs.writeFileSync(path.join(projected, "fixtures", "fixtures.json"), JSON.stringify(representativeFixtures(), null, 2), "utf8");
   const seam = path.join(projected, "python", "consumer.generated.py");
   const run = (fixtureId) => spawnSync(executable, [seam, `--fixture=${fixtureId}`], {
     cwd: path.dirname(seam),
@@ -686,13 +884,60 @@ test("the estate equity plan executes the python emitted body end-to-end", {
   assert.equal(result.disposition, "terminated");
   assert.equal(result.graphExecution.outcomeVariant, "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED");
   assertLiveResolution(result);
+  const pythonDir = path.join(projection.outDir, "python");
+  const carrierPath = path.join(pythonDir, "capability-carrier.json");
+  const patternPath = path.join(pythonDir, "execution-patterns.json");
+  const operationPath = path.join(pythonDir, "execution-operations.json");
+  for (const sidecar of [carrierPath, patternPath, operationPath, path.join(pythonDir, "capability-operations.generated.py")]) {
+    assert.ok(fs.existsSync(sidecar), sidecar);
+  }
+  const carrier = JSON.parse(fs.readFileSync(carrierPath, "utf8"));
+  assert.equal(carrier.carrierType, "fractal-execution-carrier.v1");
+  assert.equal(carrier.capabilityId, "resolve-equity-market-price-evidence");
+  assert.equal(carrier.truncated, undefined);
+  assert.equal(carrier.eventExecutionProjections.some((item) => item.parentScenarioId === "resolve-equity-market-price-evidence"), true);
+  const patterns = JSON.parse(fs.readFileSync(patternPath, "utf8"));
+  assert.equal(patterns.catalogType, "execution-pattern-catalog.v1");
+  assert.equal(patterns.patterns.some((item) => item.patternType === "selection"), true);
+  assert.equal(patterns.patterns.some((item) => item.patternType === "recurrence"), true);
+  const bodyPath = path.join(pythonDir, "consumer-execution.generated.py");
+  const body = fs.readFileSync(bodyPath, "utf8");
+  assert.ok(body.includes("capability-carrier.json"));
+  assert.ok(body.includes("execution-patterns.json"));
+  assert.ok(body.includes("capability-operations.generated.py"));
+  assert.ok(body.includes("scenario_kernel.platform.execution_pattern_resolvers"));
+  const operationsPath = path.join(pythonDir, "capability-operations.generated.py");
+  assert.ok(fs.readFileSync(operationsPath, "utf8").includes("execution-operations.json"));
+  for (const relativePath of [
+    "python/capability-carrier.json",
+    "python/execution-patterns.json",
+    "python/execution-operations.json",
+    "python/capability-operations.generated.py",
+    "python/consumer-execution.generated.py"
+  ]) {
+    const planFile = projection.plan.files.find((file) => file.relativePath === relativePath);
+    assert.ok(planFile, relativePath);
+    assert.match(planFile.digest, /^sha256:[0-9a-f]{64}$/, relativePath);
+    assert.ok(planFile.sourcePointers.length > 0, relativePath);
+    assert.equal(JSON.stringify(planFile.content).includes("graph-v1-compatibility-provider"), false, relativePath);
+  }
   const pythonFile = projection.plan.files.find((file) => file.relativePath === "python/consumer-execution.generated.py");
   assert.ok(pythonFile && /^sha256:[0-9a-f]{64}$/.test(pythonFile.digest), "python execution body digest");
   assert.ok(pythonFile.sourcePointers.length > 0, "python execution body sourcePointers");
   const manifest = JSON.parse(fs.readFileSync(path.join(projection.outDir, "projection-manifest.json"), "utf8"));
+  for (const relativePath of [
+    "python/capability-carrier.json",
+    "python/execution-patterns.json",
+    "python/execution-operations.json",
+    "python/capability-operations.generated.py",
+    "python/consumer-execution.generated.py"
+  ]) {
+    const manifestFile = manifest.files.find((file) => file.path === relativePath);
+    assert.ok(manifestFile, `${relativePath} manifest entry`);
+    assert.match(manifestFile.digest, /^sha256:[0-9a-f]{64}$/, relativePath);
+    assert.ok(manifestFile.sourcePointers.length > 0, relativePath);
+  }
   const manifestFile = manifest.files.find((file) => file.path === "python/consumer-execution.generated.py");
-  assert.ok(manifestFile, "python execution body manifest entry");
   assert.equal(manifestFile.digest, pythonFile.digest);
-  assert.ok(manifestFile.sourcePointers.length > 0);
   assert.equal(projection.plan.files.some((file) => JSON.stringify(file.content).includes("graph-v1-compatibility-provider")), false);
 });

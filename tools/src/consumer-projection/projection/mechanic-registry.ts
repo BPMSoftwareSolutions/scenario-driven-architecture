@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ExecutionCell, ProviderProfileProjection, SemanticExecutionGraph } from "@sda/semantic-execution-graph-resolver";
+import type { PatternRegistration } from "../../projection/model/execution-pattern.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
 
 export interface MechanicResolution {
@@ -106,6 +107,7 @@ export class MechanicRegistry {
   readonly repositoryRoot: string;
   readonly authorityPath: string;
   readonly providerModuleRoot: string;
+  readonly executionPatternRegistrations: readonly PatternRegistration[];
   private readonly moduleRoot: string;
   private readonly eventPorts: ReadonlyMap<string, JsonRecord>;
   private readonly contractAdmissions: ReadonlyMap<string, JsonRecord>;
@@ -122,6 +124,16 @@ export class MechanicRegistry {
     this.authorityPath = `kernel/semantic-authority/consumer/${target}-mechanic-registry.authority.v1.json`;
     this.moduleRoot = text(registry.providerModuleRoot, "PROVIDER_MODULE_ROOT");
     this.providerModuleRoot = this.moduleRoot;
+    this.executionPatternRegistrations = Object.freeze(
+      (Array.isArray(registry.executionPatterns) ? records(registry.executionPatterns, "EXECUTION_PATTERNS") : [])
+        .map((entry) => Object.freeze({
+          patternType: text(entry.patternType, "PATTERN_TYPE") as PatternRegistration["patternType"],
+          providerModule: text(entry.providerModule, "PROVIDER_MODULE"),
+          providerExport: text(entry.providerExport, "PROVIDER_EXPORT"),
+          mode: text(entry.mode, "MODE") as PatternRegistration["mode"],
+          effectClassification: text(entry.effectClassification, "EFFECT_CLASSIFICATION") as PatternRegistration["effectClassification"]
+        }))
+    );
     const declaredEventPorts = [...records(registry.eventPorts, "EVENT_PORTS")];
     for (const completion of TARGET_EVENT_PORT_COMPLETIONS[target] ?? []) {
       const capabilityId = text(completion.platformCapabilityId, "EVENT_PORT_ID");

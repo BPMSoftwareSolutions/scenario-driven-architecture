@@ -2,11 +2,13 @@ import type { ConsumerExecutionEmbodimentPlanV3, ExecutionCell } from "@sda/sema
 import { sha256 } from "../../../primitives/sha256.js";
 import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection-plan.js";
 import type { ConsumerInterfaceAuthority, JsonRecord } from "../../model/consumer-workspace-facts.js";
-import type { MechanicResolution } from "../mechanic-registry.js";
+import type { CompiledOperation, ExecutionPatternType } from "../../../projection/model/execution-pattern.js";
 import type { MechanicRegistry } from "../mechanic-registry.js";
+import { bindCapabilityExecution, carrierCellRef } from "../pattern-binder.js";
 import { emitPythonExpression, pythonExpressionPrelude } from "./expression-emitter.js";
 
 const COLLECTION_OPERATORS = new Set(["map", "flat-map", "filter", "find", "some", "every"]);
+const SCENARIO_CELL_PREFIX = "cell:scenario:";
 
 export interface PythonCapabilityExecutionEmitterInput {
   readonly repositoryRoot: string;
@@ -18,6 +20,47 @@ export interface PythonCapabilityExecutionEmitterInput {
   readonly sourcePointers: readonly string[];
 }
 
+type DescriptorKind =
+  | "expression"
+  | "identity"
+  | "declared-read"
+  | "declarative-value"
+  | "provider"
+  | "pass-through"
+  | "scenario";
+
+interface OperationDescriptor {
+  readonly operationId: string;
+  readonly cellId: string;
+  readonly carrierCellId: string;
+  readonly scenarioId?: string;
+  readonly altitude: string;
+  readonly mechanicId: string;
+  readonly providerProfileId?: string;
+  readonly providerModule?: string;
+  readonly providerExport?: string;
+  readonly portModule?: string;
+  readonly portExport?: string;
+  readonly invocation: string;
+  readonly sourceUnit: string;
+  readonly composition?: string;
+  readonly kind: DescriptorKind;
+  readonly function?: string;
+  readonly sourceFunction?: string;
+  readonly collection?: boolean;
+  readonly expression?: unknown;
+  readonly configuration?: JsonRecord;
+  readonly portId?: string;
+  readonly variants?: readonly string[];
+}
+
+interface ResolverImport {
+  readonly module: string;
+  readonly exportName: string;
+  readonly alias: string;
+  readonly patternType: string;
+}
+
 function classify(value: unknown): JsonRecord | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : null;
 }
@@ -26,127 +69,51 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function literal(value: unknown): string {
-  if (value === null || value === undefined) return "None";
-  if (value === true) return "True";
-  if (value === false) return "False";
-  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "None";
-  if (typeof value === "string") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => literal(item)).join(", ")}]`;
-  if (typeof value === "object") {
-    return `{${Object.entries(value as JsonRecord)
-      .map(([key, item]) => `${JSON.stringify(key)}: ${literal(item)}`)
-      .join(", ")}}`;
-  }
-  return "None";
+function strings(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function cellExpression(cell: ExecutionCell): JsonRecord | null {
-  const configuration = classify(cell.execution.configuration);
-  if (configuration && typeof configuration.op === "string") return configuration;
-  const binding = classify(configuration?.binding);
-  const bindingConfiguration = classify(binding?.configuration);
-  const expression = classify(bindingConfiguration?.expression);
-  return expression && typeof expression.op === "string" ? expression : null;
+function json(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
 }
 
 function uniqueSorted(values: readonly string[]): readonly string[] {
   return Object.freeze([...new Set(values)].sort((left, right) => left.localeCompare(right)));
 }
 
-interface EdgeBindingRealization {
-  readonly bindingAuthorityId: string;
-  readonly kind: "declarative-output" | "expression";
-  readonly output?: unknown;
-  readonly expression?: string;
-}
-
 function entry(relativePath: string, content: string, sourcePointers: readonly string[]): ConsumerProjectionPlanFile {
   return Object.freeze({ relativePath, content, digest: sha256(content), sourcePointers, target: "python" as const });
+}
+
+function aliasFor(patternType: string): string {
+  return `pattern_${patternType.replace(/[^a-zA-Z0-9]+/g, "_")}`;
 }
 
 export class PythonCapabilityExecutionEmitter {
   emit(input: PythonCapabilityExecutionEmitterInput): readonly ConsumerProjectionPlanFile[] {
     const { plan, registry } = input;
     const graph = plan.canonicalGraph;
-    const cellsById = new Map<string, ExecutionCell>(graph.cells.map((cell) => [cell.cellId, cell]));
-    const slotResolutions = plan.realizationOverlay.providerBindings.map((binding) => {
-      const cell = cellsById.get(binding.cellId);
-      const resolution = registry.resolve(
-        binding.mechanicId,
-        cell?.execution.configuration as JsonRecord | undefined
-      );
-      return Object.freeze({ binding, resolution });
-    });
-
-    const authorityPointers = uniqueSorted([
-      ...(graph.authority.sourceRefs ?? []),
-      ...input.sourcePointers
-    ]);
+    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, { target: "python" });
+    const cellsById = new Map(graph.cells.map((cell) => [cell.cellId, cell]));
+    const descriptors = this.buildDescriptors(plan, registry, bound.operations, cellsById);
+    const resolverImports = this.buildResolverImports(registry, bound.patternCatalog.patterns.map((pattern) => pattern.patternType));
+    const authorityPointers = uniqueSorted([...(graph.authority.sourceRefs ?? []), ...input.sourcePointers]);
     const sourcePointerFallback = authorityPointers.length > 0 ? authorityPointers : [`capability:${plan.capabilityId}`];
-    const executionPointers = uniqueSorted([
-      ...authorityPointers,
-      ...Object.values(plan.sourceMap).flat()
-    ]);
-
-    const compiledCells = graph.cells
-      .map((cell) => ({ cell, expression: cellExpression(cell) }))
-      .filter((candidate): candidate is { readonly cell: ExecutionCell; readonly expression: JsonRecord } => candidate.expression !== null);
-
-    for (const { resolution } of slotResolutions) {
-      if (resolution.sourceUnit === "composition" && resolution.composition !== "declarative-value") {
-        throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${resolution.mechanicId}'`);
-      }
-    }
-    const validatorCapabilityId = text((input.interfaceAuthority as JsonRecord).contractValidatorCapabilityId);
-    const identityContractAdmission = validatorCapabilityId === "sda-fixture-contract-validator.v1";
-    const declaredReads = slotResolutions.filter(({ resolution }) => resolution.sourceUnit === "declared-read");
-    const portResolutions = new Map<string, MechanicResolution>();
-    const portImports: { readonly alias: string; readonly module: string; readonly exportName: string }[] = [];
-    const portAliases = new Map<string, string>();
-    for (const { resolution } of slotResolutions) {
-      if (resolution.portModule.length === 0 || resolution.sourceUnit === "declared-read") continue;
-      const key = `${resolution.portModule}#${resolution.portExport}`;
-      let alias = portAliases.get(key);
-      if (!alias) {
-        alias = `declared_port_${portImports.length}`;
-        portAliases.set(key, alias);
-        portImports.push({ alias, module: resolution.portModule, exportName: resolution.portExport });
-      }
-      portResolutions.set(resolution.mechanicId, resolution);
-    }
-
-    const edgeBindings: EdgeBindingRealization[] = [];
-    for (const authority of plan.bindingAuthorities) {
-      const bindingAuthorityId = typeof authority.id === "string" ? authority.id : "";
-      const binding = classify(authority.binding);
-      if (!bindingAuthorityId || !binding) continue;
-      const platformCapabilityId = text(binding.platformCapabilityId);
-      const configuration = classify(binding.configuration) ?? {};
-      const resolution = registry.resolve(platformCapabilityId, configuration);
-      if (resolution.sourceUnit === "composition" && resolution.composition === "declarative-output") {
-        edgeBindings.push({ bindingAuthorityId, kind: "declarative-output", output: configuration.output });
-        continue;
-      }
-      const expression = classify(configuration.expression);
-      if (expression && (resolution.sourceUnit === "semantic-value" || resolution.sourceUnit === "state-projection")) {
-        edgeBindings.push({ bindingAuthorityId, kind: "expression", expression: emitPythonExpression(expression).expression });
-        continue;
-      }
-      throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${platformCapabilityId}'`);
-    }
-
-    const body = this.renderExecutionBody({
-      ...input,
-      compiledCells,
-      declaredReads,
-      portImports,
-      portResolutions,
-      edgeBindings,
-      identityContractAdmission
-    });
+    const executionPointers = uniqueSorted([...authorityPointers, ...Object.values(plan.sourceMap).flat()]);
+    const operationsModule = this.renderOperationsModule(plan, descriptors);
+    const body = this.renderExecutionBody(plan, descriptors, resolverImports);
     const seam = this.renderSeam(plan);
     return Object.freeze([
+      entry("python/capability-carrier.json", json(bound.carrier), executionPointers),
+      entry("python/execution-patterns.json", json(bound.patternCatalog), executionPointers),
+      entry("python/execution-operations.json", json({
+        operationsType: "execution-operations.v1",
+        capabilityId: plan.capabilityId,
+        canonicalGraphDigest: plan.canonicalGraphDigest,
+        realizedGraphDigest: plan.realizedGraphDigest,
+        operations: descriptors
+      }), executionPointers),
+      entry("python/capability-operations.generated.py", operationsModule, executionPointers),
       entry("python/consumer-execution.generated.py", body, executionPointers),
       entry("python/consumer.generated.py", seam, sourcePointerFallback)
     ].sort((left, right) => left.relativePath.localeCompare(right.relativePath)));
@@ -163,198 +130,280 @@ export class PythonCapabilityExecutionEmitter {
     return [packageName, ...segments].join(".");
   }
 
-  private renderExecutionBody(options: PythonCapabilityExecutionEmitterInput & {
-    readonly compiledCells: readonly { readonly cell: ExecutionCell; readonly expression: JsonRecord }[];
-    readonly declaredReads: readonly { readonly resolution: MechanicResolution }[];
-    readonly portImports: readonly { readonly alias: string; readonly module: string; readonly exportName: string }[];
-    readonly portResolutions: ReadonlyMap<string, MechanicResolution>;
-    readonly edgeBindings: readonly EdgeBindingRealization[];
-    readonly identityContractAdmission: boolean;
-  }): string {
-    const { plan, registry } = options;
-    const graph = plan.canonicalGraph;
+  private effectiveConfiguration(configuration: JsonRecord | null): JsonRecord | undefined {
+    if (configuration === null) return undefined;
+    const binding = classify(configuration.binding);
+    return classify(binding?.configuration) ?? configuration;
+  }
+
+  private buildDescriptors(
+    plan: ConsumerExecutionEmbodimentPlanV3,
+    registry: MechanicRegistry,
+    operations: readonly CompiledOperation[],
+    cellsById: ReadonlyMap<string, ExecutionCell>
+  ): readonly OperationDescriptor[] {
+    const descriptors: OperationDescriptor[] = [];
+    operations.forEach((operation, index) => {
+      const cell = cellsById.get(operation.cellId);
+      const configuration = classify(cell?.execution.configuration);
+      const resolution = registry.resolve(operation.mechanicId, configuration ?? undefined);
+      const expression = classify(operation.expression);
+      const collection = expression !== null && COLLECTION_OPERATORS.has(String(expression.op));
+      let kind: DescriptorKind;
+      if (expression !== null) kind = "expression";
+      else if (resolution.sourceUnit === "identity") kind = "identity";
+      else if (resolution.sourceUnit === "declared-read") kind = "declared-read";
+      else if (resolution.sourceUnit === "composition" && resolution.composition === "declarative-value") kind = "declarative-value";
+      else if (resolution.portModule.length > 0) kind = "provider";
+      else kind = "pass-through";
+      const effective = this.effectiveConfiguration(configuration);
+      const variants = strings(cell?.outcome.variants);
+      const portId = text(configuration?.portId) || text(cell?.semanticAddress).split("#/")[0];
+      descriptors.push(Object.freeze({
+        operationId: operation.operationId,
+        cellId: operation.cellId,
+        carrierCellId: carrierCellRef(operation.cellId),
+        altitude: String(operation.altitude),
+        mechanicId: operation.mechanicId,
+        ...(operation.providerProfileId ? { providerProfileId: operation.providerProfileId } : {}),
+        ...(operation.providerModule ? { providerModule: operation.providerModule } : {}),
+        ...(operation.providerExport ? { providerExport: operation.providerExport } : {}),
+        ...(resolution.portModule.length > 0 ? { portModule: this.pythonModule(registry, resolution.portModule) } : {}),
+        ...(resolution.portExport.length > 0 ? { portExport: resolution.portExport } : {}),
+        invocation: resolution.invocation,
+        sourceUnit: resolution.sourceUnit,
+        ...(resolution.composition ? { composition: resolution.composition } : {}),
+        kind,
+        ...(kind === "expression" ? {
+          function: `op_${index}`,
+          ...(collection ? { sourceFunction: `op_${index}_source` } : {}),
+          collection
+        } : {}),
+        ...(expression ? { expression } : {}),
+        ...(effective ? { configuration: effective } : {}),
+        ...(portId ? { portId } : {}),
+        ...(variants.length > 0 ? { variants } : {})
+      }));
+    });
+    const covered = new Set(operations.map((operation) => operation.cellId));
+    for (const cell of plan.canonicalGraph.cells) {
+      if (covered.has(cell.cellId)) continue;
+      const variants = strings(cell.outcome.variants);
+      if (cell.execution.kind === "junction") {
+        descriptors.push(Object.freeze({
+          operationId: `junction:${cell.cellId}`,
+          cellId: cell.cellId,
+          carrierCellId: carrierCellRef(cell.cellId),
+          altitude: String(cell.altitude),
+          mechanicId: cell.execution.authorityId,
+          invocation: "configuration",
+          sourceUnit: "composition",
+          kind: "pass-through" as const,
+          ...(variants.length > 0 ? { variants } : {})
+        }));
+        continue;
+      }
+      if (cell.altitude === "scenario") {
+        const scenarioId = carrierCellRef(cell.cellId.startsWith(SCENARIO_CELL_PREFIX)
+          ? cell.cellId.slice(SCENARIO_CELL_PREFIX.length)
+          : cell.cellId);
+        descriptors.push(Object.freeze({
+          operationId: `scenario:${cell.cellId}`,
+          cellId: cell.cellId,
+          carrierCellId: carrierCellRef(cell.cellId),
+          scenarioId,
+          altitude: String(cell.altitude),
+          mechanicId: cell.execution.authorityId,
+          invocation: "configuration",
+          sourceUnit: "composition",
+          kind: "scenario" as const,
+          ...(variants.length > 0 ? { variants } : {})
+        }));
+      }
+    }
+    return Object.freeze(descriptors);
+  }
+
+  private buildResolverImports(registry: MechanicRegistry, patternTypes: readonly ExecutionPatternType[]): readonly ResolverImport[] {
+    const registrations = new Map(registry.executionPatternRegistrations.map((registration) => [registration.patternType, registration]));
+    const imports: ResolverImport[] = [];
+    for (const patternType of [...new Set(patternTypes)].sort((left, right) => left.localeCompare(right))) {
+      const registration = registrations.get(patternType);
+      if (!registration) throw new Error(`CAPABILITY_PROJECTION_PATTERN_RESOLVER_UNREGISTERED: '${patternType}'`);
+      if (registration.mode !== "execute") throw new Error(`CAPABILITY_PROJECTION_PATTERN_RESOLVER_MODE: '${patternType}'`);
+      imports.push(Object.freeze({
+        module: this.pythonModule(registry, registration.providerModule),
+        exportName: registration.providerExport,
+        alias: aliasFor(patternType),
+        patternType
+      }));
+    }
+    return Object.freeze(imports);
+  }
+
+  private renderOperationsModule(
+    plan: ConsumerExecutionEmbodimentPlanV3,
+    descriptors: readonly OperationDescriptor[]
+  ): string {
     const lines: string[] = [];
     const push = (...values: string[]): void => { lines.push(...values); };
     push(
-      "# GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.",
+      "# GENERATED CAPABILITY OPERATIONS. Do not hand-edit.",
       `# canonicalGraphDigest: ${plan.canonicalGraphDigest}`,
       `# realizedGraphDigest: ${plan.realizedGraphDigest}`,
       "from __future__ import annotations",
       "",
       "import base64",
-      "import copy",
       "import hashlib",
       "import json",
+      "import pathlib",
+      ""
+    );
+    const compiled = descriptors.filter((descriptor) => descriptor.kind === "expression");
+    if (compiled.length > 0) {
+      push(pythonExpressionPrelude().trimEnd(), "");
+    }
+    for (const descriptor of descriptors) {
+      if (descriptor.kind !== "expression") continue;
+      const expression = descriptor.expression;
+      push(
+        `def ${descriptor.function}(scope):`,
+        `    return (${emitPythonExpression(expression).expression})`,
+        ""
+      );
+      if (!descriptor.sourceFunction) continue;
+      const source = classify(expression)?.from;
+      const sourceExpression = source === undefined ? "None" : emitPythonExpression(source).expression;
+      push(
+        `def ${descriptor.sourceFunction}(scope):`,
+        `    return (${sourceExpression})`,
+        ""
+      );
+    }
+    push(
+      "_DESCRIPTORS_PATH = pathlib.Path(__file__).resolve().with_name(\"execution-operations.json\")",
+      "DESCRIPTORS = json.loads(_DESCRIPTORS_PATH.read_text(encoding=\"utf-8\"))[\"operations\"]",
+      ""
+    );
+    return `${lines.join("\n")}\n`;
+  }
+
+  private renderExecutionBody(
+    plan: ConsumerExecutionEmbodimentPlanV3,
+    descriptors: readonly OperationDescriptor[],
+    resolverImports: readonly ResolverImport[]
+  ): string {
+    const resolverModuleImports = [...new Map(resolverImports.map((item) => [item.module, item.module])).values()]
+      .sort((left, right) => left.localeCompare(right))
+      .flatMap((module) => resolverImports
+        .filter((item) => item.module === module)
+        .sort((left, right) => left.alias.localeCompare(right.alias))
+        .map((item) => `from ${module} import ${item.exportName} as ${item.alias}`));
+    const resolverEntries = [...resolverImports]
+      .sort((left, right) => left.patternType.localeCompare(right.patternType))
+      .map((item) => `    ${JSON.stringify(item.patternType)}: ${item.alias},`);
+    return [
+      "# GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.",
+      `# canonicalGraphDigest: ${plan.canonicalGraphDigest}`,
+      `# realizedGraphDigest: ${plan.realizedGraphDigest}`,
+      "from __future__ import annotations",
+      "",
+      "import copy",
+      "import importlib",
+      "import importlib.util",
+      "import json",
+      "import pathlib",
       "import sys",
       "",
-      "from scenario_kernel.adapters.core import _matches_schema",
-      "from scenario_kernel.platform.execution_graph import SemanticExecutionGraphScheduler",
-      "from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context"
-    );
-    for (const port of [...options.portImports].sort((left, right) => left.alias.localeCompare(right.alias))) {
-      push(`from ${this.pythonModule(registry, port.module)} import ${port.exportName} as ${port.alias}`);
-    }
-    if (options.declaredReads.length > 0) {
-      const declaredRead = options.declaredReads[0]!.resolution;
-      push(`from ${this.pythonModule(registry, declaredRead.portModule)} import ${declaredRead.portExport} as create_declared_read_provider`);
-    }
-    push(
+      "from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context",
+      ...resolverModuleImports,
       "",
-      `CAPABILITY_ID = ${literal(plan.capabilityId)}`,
-      `CANONICAL_GRAPH_DIGEST = ${literal(plan.canonicalGraphDigest)}`,
-      `REALIZED_GRAPH_DIGEST = ${literal(plan.realizedGraphDigest)}`,
-      `CANONICAL_GRAPH = ${literal(graph)}`,
-      `REALIZATION_OVERLAY = ${literal(plan.realizationOverlay)}`,
-      `CONTRACT_CATALOG = ${literal(plan.contractCatalog)}`,
-      `BINDING_AUTHORITIES = ${literal(plan.bindingAuthorities ?? [])}`,
-      `FIXTURES = ${literal(options.fixtures)}`,
-      `CONFORMANCE_CLOSURES = ${literal(plan.conformanceClosures)}`,
-      `PROFILE_IDS = ${literal(uniqueSorted(plan.realizationOverlay.providerBindings.map((binding) => binding.providerProfileId)))}`,
-      `COLLECTION_OPERATORS = set(${literal([...COLLECTION_OPERATORS])})`,
+      "_BASE = pathlib.Path(__file__).resolve().parent",
+      "CARRIER = json.loads((_BASE / \"capability-carrier.json\").read_text(encoding=\"utf-8\"))",
+      "PATTERN_CATALOG = json.loads((_BASE / \"execution-patterns.json\").read_text(encoding=\"utf-8\"))",
+      "_FIXTURES_PATH = _BASE.parent / \"fixtures\" / \"fixtures.json\"",
+      "FIXTURES = json.loads(_FIXTURES_PATH.read_text(encoding=\"utf-8\")) if _FIXTURES_PATH.exists() else {\"fixtures\": []}",
       "",
-      pythonExpressionPrelude().trimEnd(),
-      ""
-    );
-    push(
-      "_CELL_BY_ID = {str(cell[\"cellId\"]): cell for cell in CANONICAL_GRAPH[\"cells\"]}",
-      "_DECOMPOSITION_BY_PARENT = {str(item[\"parentCellId\"]): item for item in CANONICAL_GRAPH[\"decompositions\"]}",
-      ""
-    );
-    push("_PURE_CELLS = {");
-    for (const { cell, expression } of options.compiledCells) {
-      const emitted = emitPythonExpression(expression);
-      const op = String(expression.op);
-      const parts = [`"op": ${literal(op)}`];
-      if (op === "path") parts.push(`"from": ${literal(typeof expression.from === "string" ? expression.from : "input")}`);
-      parts.push(`"evaluate": lambda scope: (${emitted.expression})`);
-      push(`    ${literal(cell.cellId)}: {${parts.join(", ")}},`);
-    }
-    push("}", "");
-    push("_PURE_SOURCES = {");
-    for (const { cell, expression } of options.compiledCells) {
-      const op = String(expression.op);
-      if (!COLLECTION_OPERATORS.has(op) || expression.from === undefined) continue;
-      push(`    ${literal(cell.cellId)}: lambda scope: (${emitPythonExpression(expression.from).expression}),`);
-    }
-    push("}", "");
-    push("_DECLARED_PORTS = {");
-    for (const [mechanicId, resolution] of [...options.portResolutions.entries()].sort(([left], [right]) => left.localeCompare(right))) {
-      const alias = options.portImports.find((port) => port.exportName === resolution.portExport && port.module === resolution.portModule)?.alias
-        ?? "None";
-      push(`    ${literal(mechanicId)}: {"invocation": ${literal(resolution.invocation)}, "invoke": ${alias}},`);
-    }
-    push("}", "");
-    push("_EDGE_BINDINGS = {");
-    for (const edge of [...options.edgeBindings].sort((left, right) => left.bindingAuthorityId.localeCompare(right.bindingAuthorityId))) {
-      push(edge.kind === "declarative-output"
-        ? `    ${literal(edge.bindingAuthorityId)}: {"kind": "declarative-output", "output": ${literal(edge.output)}},`
-        : `    ${literal(edge.bindingAuthorityId)}: {"kind": "expression", "evaluate": lambda scope: (${edge.expression})},`);
-    }
-    push("}", "");
-    push(
+      "_OPERATIONS_PATH = _BASE / \"capability-operations.generated.py\"",
+      "_OPERATIONS_SPEC = importlib.util.spec_from_file_location(\"capability_operations_generated\", _OPERATIONS_PATH)",
+      "OPERATIONS = importlib.util.module_from_spec(_OPERATIONS_SPEC)",
+      "sys.modules[\"capability_operations_generated\"] = OPERATIONS",
+      "_OPERATIONS_SPEC.loader.exec_module(OPERATIONS)",
+      "",
+      "CAPABILITY_ID = str(CARRIER.get(\"capabilityId\") or \"\")",
+      "sfx_value_at = OPERATIONS.sfx_value_at",
+      "_DESCRIPTORS = {str(item.get(\"carrierCellId\")): item for item in OPERATIONS.DESCRIPTORS}",
+      "_SCENARIO_DESCRIPTORS = {str(item.get(\"scenarioId\")): item for item in OPERATIONS.DESCRIPTORS if item.get(\"kind\") == \"scenario\"}",
+      "_MECHANIC_CIRCUITS = {str(circuit.get(\"parentExecutionCellId\")): circuit for circuit in (CARRIER.get(\"mechanicCircuits\") or [])}",
+      "",
+      "PATTERN_RESOLVERS = {",
+      ...resolverEntries,
+      "}",
+      "",
+      "_SELECTION_BY_ROUTER = {}",
+      "_RECURRENCE_BY_CELL = {}",
+      "_FOR_EACH_BY_CELL = {}",
+      "_BROADCAST_BY_PARTICIPANT = {}",
+      "_DECOMPOSITION_BY_PARTICIPANT = {}",
+      "_TERMINAL_PATTERN_BY_CELL = {}",
+      "for _pattern in PATTERN_CATALOG.get(\"patterns\") or []:",
+      "    _pattern_type = str(_pattern.get(\"patternType\") or \"\")",
+      "    _participants = [str(cell_id) for cell_id in _pattern.get(\"participantCellIds\") or []]",
+      "    if _pattern_type == \"selection\" and _participants:",
+      "        _SELECTION_BY_ROUTER[_participants[0]] = _pattern",
+      "    elif _pattern_type == \"recurrence\":",
+      "        for _cell_id in _participants:",
+      "            _RECURRENCE_BY_CELL[_cell_id] = _pattern",
+      "    elif _pattern_type == \"for-each\":",
+      "        for _cell_id in _participants:",
+      "            _FOR_EACH_BY_CELL[_cell_id] = _pattern",
+      "    elif _pattern_type == \"decomposition\":",
+      "        for _cell_id in _participants:",
+      "            _DECOMPOSITION_BY_PARTICIPANT[_cell_id] = _pattern",
+      "    elif _pattern_type in (\"failure\", \"cancellation\"):",
+      "        for _cell_id in _participants:",
+      "            _TERMINAL_PATTERN_BY_CELL.setdefault(_cell_id, _pattern)",
+      "    elif _pattern_type == \"broadcast\":",
+      "        for _cell_id in _participants:",
+      "            _BROADCAST_BY_PARTICIPANT.setdefault(_cell_id, []).append(_pattern)",
+      "",
+      "_TERMINAL_CELLS = {}",
+      "for _projection in CARRIER.get(\"eventExecutionProjections\") or []:",
+      "    _projection_cells = {str(cell.get(\"cellId\")) for cell in _projection.get(\"cells\") or []}",
+      "    _scenario_id = str(_projection.get(\"parentScenarioId\") or \"\")",
+      "    for _route in _projection.get(\"routes\") or []:",
+      "        _destination = str(_route.get(\"toCellId\"))",
+      "        if _destination not in _projection_cells:",
+      "            _TERMINAL_CELLS[str(_route.get(\"fromCellId\"))] = _scenario_id",
+      "",
       "_OPTIONS = {}",
       "_OCCURRENCES = {}",
       "_FIXTURE_OCCURRENCES = {}",
-      ""
-    );
-    if (options.declaredReads.length > 0) {
-      push(`_DECLARED_READ_FACTORY = create_declared_read_provider`, "");
-    } else {
-      push("_DECLARED_READ_FACTORY = None", "");
-    }
-    push(
-      "def _plan():",
-      "    return {",
-      "        \"executionEmbodimentPlanType\": \"consumer-execution-embodiment-plan.v3\",",
-      "        \"target\": \"python\",",
-      "        \"capabilityId\": CAPABILITY_ID,",
-      "        \"canonicalGraph\": CANONICAL_GRAPH,",
-      "        \"canonicalGraphDigest\": CANONICAL_GRAPH_DIGEST,",
-      "        \"realizationOverlay\": REALIZATION_OVERLAY,",
-      "        \"realizedGraphDigest\": REALIZED_GRAPH_DIGEST,",
-      "        \"contractCatalog\": CONTRACT_CATALOG,",
-      "        \"bindingAuthorities\": BINDING_AUTHORITIES,",
-      "    }",
+      "_READ_PROVIDERS = {}",
+      "_STEP_BOUND = 100000",
       "",
-      "def _build_contract_admission(catalog):",
-      options.identityContractAdmission
-        ? "    return lambda contract_id, value: True"
-        : [
-            "    contracts = catalog.get(\"contracts\") if isinstance(catalog, dict) else None",
-            "    if not isinstance(contracts, dict):",
-            "        raise RuntimeError(\"MISSING_SDA_PLATFORM_CAPABILITY: contract schema authority is absent.\")",
-            "    schemas = {}",
-            "    documents = {}",
-            "    for contract_id, entry_value in contracts.items():",
-            "        if not isinstance(entry_value, dict) or not isinstance(entry_value.get(\"schema\"), dict):",
-            "            continue",
-            "        schema = entry_value[\"schema\"]",
-            "        schemas[str(contract_id)] = schema",
-            "        for alias in (entry_value.get(\"schemaRef\"), entry_value.get(\"schemaId\"), schema.get(\"$id\")):",
-            "            if isinstance(alias, str) and alias != \"\":",
-            "                documents.setdefault(alias, schema)",
-            "                name = alias.rsplit(\"/\", 1)[-1]",
-            "                if name != \"\":",
-            "                    documents.setdefault(name, schema)",
-            "",
-            "    def admits(contract_id, value):",
-            "        if contract_id == \"semantic-value.v1\":",
-            "            return True",
-            "        schema = schemas.get(contract_id)",
-            "        if schema is None:",
-            "            raise RuntimeError(\"MISSING_SDA_PLATFORM_CAPABILITY: schema '\" + str(contract_id) + \"' is unavailable\")",
-            "        try:",
-            "            return _matches_schema(schema, value, documents=documents)",
-            "        except NotImplementedError:",
-            "            return False",
-            "",
-            "    return admits"
-          ].join("\n")
-      ,
-      ""
-    );
-    push(
-      "def _scenario_id_for_cell(cell_id):",
-      "    cell = _CELL_BY_ID.get(cell_id)",
-      "    while isinstance(cell, dict) and cell.get(\"altitude\") != \"scenario\":",
-      "        parent = cell.get(\"parentCellId\")",
-      "        cell = _CELL_BY_ID.get(parent) if parent is not None else None",
-      "    if not isinstance(cell, dict):",
-      "        return None",
-      "    return str(cell.get(\"semanticAddress\", \"\")).split(\"/scenario/\")[-1]",
       "",
-      "def _fixture_terminal_cells():",
-      "    result = {}",
-      "    for cell in CANONICAL_GRAPH.get(\"cells\", []):",
-      "        if not isinstance(cell, dict) or cell.get(\"altitude\") != \"scenario\":",
-      "            continue",
-      "        cursor = str(cell[\"cellId\"])",
-      "        decomposition = _DECOMPOSITION_BY_PARENT.get(cursor)",
-      "        if isinstance(decomposition, dict):",
-      "            exits = decomposition.get(\"exitCellIds\")",
-      "            if isinstance(exits, list) and exits:",
-      "                cursor = str(exits[-1])",
-      "        scenario_id = _scenario_id_for_cell(str(cell[\"cellId\"]))",
-      "        if scenario_id is not None:",
-      "            result[cursor] = scenario_id",
-      "    return result",
+      "def _outcome(value, variant=None, disposition=\"completed\", routes=()):",
+      "    outcome = {\"value\": value, \"disposition\": disposition, \"routes\": list(routes)}",
+      "    if variant is not None:",
+      "        outcome[\"variant\"] = variant",
+      "    return outcome",
       "",
-      "_TERMINAL_CELLS = _fixture_terminal_cells()",
       "",
-      "def _resolve_fixture_graph_value(value, catalog, stack=()):",
-      "    if isinstance(value, list):",
-      "        return [_resolve_fixture_graph_value(item, catalog, stack) for item in value]",
-      "    if not isinstance(value, dict):",
-      "        return copy.deepcopy(value)",
-      "    if len(value) == 1 and isinstance(value.get(\"$fixtureRef\"), str):",
-      "        reference = str(value[\"$fixtureRef\"])",
-      "        if reference not in catalog:",
-      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '\" + reference + \"'\")",
-      "        if reference in stack:",
-      "            chain = \" -> \".join((*stack, reference))",
-      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '\" + chain + \"'\")",
-      "        return _resolve_fixture_graph_value(catalog[reference], catalog, (*stack, reference))",
-      "    return {str(key): _resolve_fixture_graph_value(item, catalog, stack) for key, item in value.items()}",
+      "def _variant(value, descriptor):",
+      "    if isinstance(value, bool):",
+      "        return \"TRUE\" if value else \"FALSE\"",
+      "    variants = list((descriptor or {}).get(\"variants\") or [])",
+      "    if isinstance(value, str) and value in variants:",
+      "        return value",
+      "    if isinstance(value, dict):",
+      "        for key in (\"outcomeVariant\", \"variant\", \"route\", \"disposition\", \"status\", \"kind\"):",
+      "            if isinstance(value.get(key), str):",
+      "                return value[key]",
+      "    if len(variants) == 1:",
+      "        return str(variants[0])",
+      "    return \"SUCCESS\"",
+      "",
       "",
       "def _fixture_port_output(port_id, declared, input_value):",
       "    selected = declared",
@@ -373,195 +422,286 @@ export class PythonCapabilityExecutionEmitter {
       "        return copy.deepcopy(selected)",
       "    raise RuntimeError(\"FIXTURE_PORT_OUTPUT_MISSING: '\" + str(port_id) + \"'.\")",
       "",
-      "def _bind_value_at(source, dotted_path, value):",
-      "    segments = [segment for segment in dotted_path.split(\".\") if segment]",
-      "    if not segments:",
-      "        raise RuntimeError(\"PROJECTED_CAPABILITY_RESULT_PATH_MISSING\")",
-      "    if any(segment in (\"__proto__\", \"prototype\", \"constructor\") for segment in segments):",
-      "        raise RuntimeError(\"PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '\" + dotted_path + \"'\")",
-      "    result = copy.deepcopy(source)",
-      "    target = result",
-      "    for segment in segments[:-1]:",
-      "        current = target.get(segment) if isinstance(target, dict) else None",
-      "        if current is None:",
-      "            target[segment] = {}",
-      "        elif not isinstance(current, dict):",
-      "            raise RuntimeError(\"PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '\" + dotted_path + \"'\")",
-      "        target = target[segment]",
-      "    target[segments[-1]] = copy.deepcopy(value)",
-      "    return result",
       "",
-      "def _invoke_declared_port(port, configuration, input_value, context):",
-      "    if \"invocationCondition\" in configuration:",
-      "        condition = configuration.get(\"invocationCondition\")",
-      "        if (not isinstance(condition, dict) or not isinstance(condition.get(\"path\"), str)",
-      "                or \"equals\" not in condition or condition.get(\"whenFalse\") != \"preserve-carrier\"):",
-      "            raise RuntimeError(\"DIRECT_PROVIDER_INVOCATION_CONDITION_INVALID\")",
-      "        if sfx_value_at(input_value, condition[\"path\"]) != condition[\"equals\"]:",
-      "            return copy.deepcopy(input_value)",
-      "    if \"requestPath\" not in configuration and \"resultPath\" not in configuration:",
-      "        if port[\"invocation\"] == \"effects\":",
-      "            return port[\"invoke\"](configuration, input_value, {\"rootExecutionId\": _OPTIONS[\"rootExecutionId\"]}, _OPTIONS[\"effectContext\"])",
-      "        return port[\"invoke\"](configuration, input_value, context)",
-      "    request_path = configuration.get(\"requestPath\")",
-      "    result_path = configuration.get(\"resultPath\")",
-      "    if not isinstance(request_path, str) or not isinstance(result_path, str):",
-      "        raise RuntimeError(\"DIRECT_PROVIDER_CARRIER_BINDING_INVALID\")",
-      "    request = sfx_value_at(input_value, request_path)",
-      "    if request is None:",
-      "        raise RuntimeError(\"DIRECT_PROVIDER_REQUEST_PATH_MISSING: '\" + request_path + \"'\")",
-      "    outcome = port[\"invoke\"](configuration, request, {\"rootExecutionId\": _OPTIONS[\"rootExecutionId\"]}, _OPTIONS[\"effectContext\"])",
-      "    return _bind_value_at(input_value, result_path, outcome)",
+      "def _resolve_fixture_graph_value(value, catalog, stack=()):",
+      "    if isinstance(value, list):",
+      "        return [_resolve_fixture_graph_value(item, catalog, stack) for item in value]",
+      "    if not isinstance(value, dict):",
+      "        return copy.deepcopy(value)",
+      "    if len(value) == 1 and isinstance(value.get(\"$fixtureRef\"), str):",
+      "        reference = str(value[\"$fixtureRef\"])",
+      "        if reference not in catalog:",
+      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '\" + reference + \"'\")",
+      "        if reference in stack:",
+      "            chain = \" -> \".join((*stack, reference))",
+      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '\" + chain + \"'\")",
+      "        return _resolve_fixture_graph_value(catalog[reference], catalog, (*stack, reference))",
+      "    return {str(key): _resolve_fixture_graph_value(item, catalog, stack) for key, item in value.items()}",
       "",
-      "def _evaluate_pure(cell_id, expression, input_value, context):",
-      "    compiled = _PURE_CELLS.get(cell_id)",
-      "    if compiled is None:",
-      "        raise RuntimeError(\"CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '\" + str(expression.get(\"op\")) + \"'\")",
-      "    transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value",
-      "    root = context.root_input if context.root_input is not None else transformation_input",
-      "    scope = {\"input\": transformation_input, \"root\": root}",
-      "    try:",
-      "        outcome = compiled[\"evaluate\"](scope)",
-      "        if outcome is None:",
-      "            path_scope = compiled.get(\"from\", \"input\") if compiled[\"op\"] == \"path\" else None",
-      "            if path_scope in (\"input\", \"root\"):",
-      "                return {\"outcomeValue\": False, \"outcomeVariant\": \"FALSE\"}",
-      "            raise ValueError(\"LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE\")",
-      "        if compiled[\"op\"] in COLLECTION_OPERATORS:",
-      "            occurrence = _OCCURRENCES.get(cell_id, 0)",
-      "            _OCCURRENCES[cell_id] = occurrence + 1",
-      "            source = _PURE_SOURCES[cell_id](scope) if cell_id in _PURE_SOURCES else []",
-      "            iterations = len(source) if isinstance(source, list) else 0",
-      "            return {\"outcomeValue\": outcome, \"outcomeVariant\": \"CONTINUE\" if occurrence < iterations else \"STOP\"}",
-      "        return {\"outcomeValue\": outcome}",
-      "    except Exception:",
-      "        return {\"outcomeValue\": input_value, \"outcomeVariant\": \"VALUE\"}",
       "",
-      "def _invoke(input_value, context):",
-      "    cell = _CELL_BY_ID.get(context.cell_id)",
-      "    scenario_id = _TERMINAL_CELLS.get(context.cell_id)",
-      "    configuration = context.configuration",
-      "    port_id = (",
-      "        str(configuration[\"portId\"])",
-      "        if isinstance(configuration, dict) and configuration.get(\"kind\") == \"invoke-port\" and isinstance(configuration.get(\"portId\"), str)",
-      "        else (str(cell.get(\"semanticAddress\", \"\")).split(\"#/\")[0] if isinstance(cell, dict) else None)",
-      "    )",
+      "def _pattern_context(step):",
+      "    def step_many(cell_ids, input_value):",
+      "        return [step(str(cell_id), input_value) for cell_id in cell_ids]",
+      "    return {\"step\": step, \"stepMany\": step_many, \"cancelled\": lambda: False}",
+      "",
+      "",
+      "def _invoke_declared_port(descriptor, input_value):",
+      "    module = importlib.import_module(str(descriptor.get(\"portModule\")))",
+      "    function = getattr(module, str(descriptor.get(\"portExport\")))",
+      "    configuration = descriptor.get(\"configuration\") or {}",
+      "    if descriptor.get(\"invocation\") == \"effects\":",
+      "        return function(configuration, input_value, {\"rootExecutionId\": _OPTIONS.get(\"rootExecutionId\")}, _OPTIONS.get(\"effectContext\"))",
+      "    return function(configuration, input_value, {\"cellId\": descriptor.get(\"cellId\"), \"rootExecutionId\": _OPTIONS.get(\"rootExecutionId\")})",
+      "",
+      "",
+      "def _read_declared(descriptor, input_value):",
+      "    key = str(descriptor.get(\"portModule\")) + \"#\" + str(descriptor.get(\"portExport\"))",
+      "    provider = _READ_PROVIDERS.get(key)",
+      "    if provider is None:",
+      "        factory = getattr(importlib.import_module(str(descriptor.get(\"portModule\"))), str(descriptor.get(\"portExport\")))",
+      "        provider = factory({\"readQuery\": _OPTIONS.get(\"readQuery\"), \"databaseRoot\": _OPTIONS.get(\"databaseRoot\")})",
+      "        _READ_PROVIDERS[key] = provider",
+      "    return provider(input_value, {\"cellId\": descriptor.get(\"cellId\"), \"configuration\": descriptor.get(\"configuration\") or {}})",
+      "",
+      "",
+      "def _fixture_declared(cell_id, input_value):",
+      "    scenario_id = _TERMINAL_CELLS.get(cell_id)",
+      "    descriptor = _DESCRIPTORS.get(cell_id) or {}",
+      "    port_id = descriptor.get(\"portId\")",
       "    declared = None",
       "    if scenario_id is not None and isinstance(_OPTIONS.get(\"graphOutcomes\"), dict):",
       "        declared = _OPTIONS[\"graphOutcomes\"].get(scenario_id)",
       "    if declared is None and port_id is not None and isinstance(_OPTIONS.get(\"portOutcomes\"), dict) and port_id in _OPTIONS[\"portOutcomes\"]:",
       "        declared = {\"outcomeValue\": _fixture_port_output(port_id, _OPTIONS[\"portOutcomes\"][port_id], input_value)}",
-      "    if declared is not None:",
-      "        occurrence_key = scenario_id if scenario_id is not None else port_id",
-      "        occurrence = _FIXTURE_OCCURRENCES.get(occurrence_key, 0)",
-      "        _FIXTURE_OCCURRENCES[occurrence_key] = occurrence + 1",
-      "        selected = declared[min(occurrence, len(declared) - 1)] if isinstance(declared, list) else declared",
-      "        if not isinstance(selected, dict):",
-      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_INVALID: '\" + str(occurrence_key) + \"'.\")",
-      "        referenced_value = None",
-      "        outcome_reference = selected.get(\"outcomeRef\")",
-      "        if isinstance(outcome_reference, str):",
-      "            catalog = _OPTIONS.get(\"graphOutcomeCatalog\") or {}",
-      "            if outcome_reference not in catalog:",
-      "                raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '\" + outcome_reference + \"'\")",
-      "            referenced_value = catalog[outcome_reference]",
-      "        fixture_value = selected.get(\"outcomeValue\")",
-      "        if fixture_value is None:",
-      "            fixture_value = referenced_value",
-      "        if fixture_value is None:",
-      "            fixture_value = copy.deepcopy(_OPTIONS.get(\"rootInput\"))",
-      "            if isinstance(fixture_value, dict) and isinstance(selected.get(\"outcomeVariant\"), str):",
-      "                fixture_value[\"outcomeVariant\"] = selected[\"outcomeVariant\"]",
-      "            elif fixture_value is None:",
-      "                fixture_value = copy.deepcopy(input_value)",
-      "        fixture_value = _resolve_fixture_graph_value(fixture_value, _OPTIONS.get(\"graphOutcomeCatalog\") or {})",
-      "        return {",
-      "            \"outcomeValue\": copy.deepcopy(fixture_value),",
-      "            **({\"outcomeVariant\": selected[\"outcomeVariant\"]} if selected.get(\"outcomeVariant\") else {}),",
-      "            **({\"disposition\": selected[\"disposition\"]} if selected.get(\"disposition\") else {}),",
-      "        }",
-      "    expression = configuration if isinstance(configuration, dict) and isinstance(configuration.get(\"op\"), str) else None",
-      "    if expression is None and isinstance(configuration, dict):",
-      "        binding = configuration.get(\"binding\")",
-      "        if isinstance(binding, dict) and isinstance(binding.get(\"configuration\"), dict):",
-      "            candidate = binding[\"configuration\"].get(\"expression\")",
-      "            if isinstance(candidate, dict) and isinstance(candidate.get(\"op\"), str):",
-      "                expression = candidate",
-      "    if expression is not None:",
-      "        return _evaluate_pure(context.cell_id, expression, input_value, context)",
-      "    if isinstance(configuration, dict) and configuration.get(\"kind\") == \"invoke-port\" and isinstance(configuration.get(\"binding\"), dict):",
-      "        source_binding = configuration[\"binding\"]",
-      "        platform_capability_id = source_binding.get(\"platformCapabilityId\")",
-      "        source_configuration = source_binding.get(\"configuration\") if isinstance(source_binding.get(\"configuration\"), dict) else {}",
-      "        if platform_capability_id == \"sda-declarative-value-port.v1\":",
-      "            return {\"outcomeValue\": copy.deepcopy(source_configuration.get(\"outcome\"))}",
-      "        read_provider = _OPTIONS.get(\"readProvider\")",
-      "        if isinstance(source_configuration.get(\"statement\"), str) and read_provider is not None:",
-      "            return {\"outcomeValue\": read_provider(input_value, context)}",
-      "        declared_port = _DECLARED_PORTS.get(platform_capability_id)",
-      "        if declared_port is not None:",
-      "            return {\"outcomeValue\": _invoke_declared_port(declared_port, source_configuration, input_value, context)}",
-      "        raise RuntimeError(\"MISSING_SDA_PLATFORM_CAPABILITY: '\" + str(platform_capability_id) + \"'\")",
-      "    if isinstance(cell, dict) and isinstance(cell.get(\"execution\"), dict) and cell[\"execution\"].get(\"authorityId\") == \"mechanic:identity.v1\":",
-      "        return {\"outcomeValue\": input_value, \"outcomeVariant\": \"VALUE\"}",
-      "    raise RuntimeError(\"UNDECLARED_EXECUTION_MECHANIC: '\" + str(context.cell_id) + \"'.\")",
+      "    if declared is None:",
+      "        return None",
+      "    occurrence_key = scenario_id if scenario_id is not None else port_id",
+      "    occurrence = _FIXTURE_OCCURRENCES.get(occurrence_key, 0)",
+      "    _FIXTURE_OCCURRENCES[occurrence_key] = occurrence + 1",
+      "    selected = declared[min(occurrence, len(declared) - 1)] if isinstance(declared, list) else declared",
+      "    if not isinstance(selected, dict):",
+      "        raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_INVALID: '\" + str(occurrence_key) + \"'.\")",
+      "    referenced_value = None",
+      "    outcome_reference = selected.get(\"outcomeRef\")",
+      "    if isinstance(outcome_reference, str):",
+      "        catalog = _OPTIONS.get(\"graphOutcomeCatalog\") or {}",
+      "        if outcome_reference not in catalog:",
+      "            raise RuntimeError(\"FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '\" + outcome_reference + \"'\")",
+      "        referenced_value = catalog[outcome_reference]",
+      "    fixture_value = selected.get(\"outcomeValue\")",
+      "    if fixture_value is None:",
+      "        fixture_value = referenced_value",
+      "    if fixture_value is None:",
+      "        fixture_value = copy.deepcopy(_OPTIONS.get(\"rootInput\"))",
+      "        if isinstance(fixture_value, dict) and isinstance(selected.get(\"outcomeVariant\"), str):",
+      "            fixture_value[\"outcomeVariant\"] = selected[\"outcomeVariant\"]",
+      "        elif fixture_value is None:",
+      "            fixture_value = copy.deepcopy(input_value)",
+      "    fixture_value = _resolve_fixture_graph_value(fixture_value, _OPTIONS.get(\"graphOutcomeCatalog\") or {})",
+      "    return _outcome(copy.deepcopy(fixture_value), selected.get(\"outcomeVariant\"), selected.get(\"disposition\") or \"completed\")",
       "",
-      "def _project_edge_binding(binding_authority_id, edge_input, root_input):",
-      "    edge = _EDGE_BINDINGS.get(binding_authority_id)",
-      "    if edge is None:",
-      "        raise RuntimeError(\"EDGE_BINDING_REALIZATION_MISSING: '\" + str(binding_authority_id) + \"'.\")",
-      "    if edge[\"kind\"] == \"declarative-output\":",
-      "        return copy.deepcopy(edge[\"output\"])",
-      "    return edge[\"evaluate\"]({\"input\": edge_input, \"root\": root_input})",
       "",
-      "def _execution_result(result):",
-      "    executions = []",
-      "    for testimony in result.get(\"cellTestimony\", []):",
-      "        if not isinstance(testimony, dict):",
-      "            continue",
-      "        cell = _CELL_BY_ID.get(str(testimony.get(\"cellId\")))",
-      "        if not isinstance(cell, dict) or cell.get(\"altitude\") != \"scenario\":",
-      "            continue",
-      "        executions.append({",
-      "            \"executionId\": testimony.get(\"cellExecutionId\"),",
-      "            \"rootExecutionId\": testimony.get(\"rootExecutionId\", _OPTIONS.get(\"rootExecutionId\")),",
-      "            \"parentExecutionId\": None,",
-      "            \"scenarioId\": _scenario_id_for_cell(str(testimony.get(\"cellId\"))),",
-      "            \"disposition\": testimony.get(\"disposition\"),",
-      "            \"outcome\": None,",
-      "        })",
-      "    return {",
-      "        \"disposition\": \"terminated\" if result.get(\"disposition\") == \"completed\" else result.get(\"disposition\"),",
-      "        \"outcome\": copy.deepcopy(result.get(\"outcome\")),",
-      "        \"outcomeVariant\": result.get(\"outcomeVariant\"),",
-      "        \"executions\": executions,",
-      "        \"observations\": [],",
-      "        \"graphExecution\": result,",
-      "    }",
+      "def _make_step(scope_input):",
+      "    def step(cell_id, value, options=None):",
+      "        fixture = _fixture_declared(cell_id, value)",
+      "        if fixture is not None:",
+      "            return fixture",
+      "        circuit = _MECHANIC_CIRCUITS.get(cell_id)",
+      "        if circuit is not None:",
+      "            result = _run_scope(",
+      "                {str(cell.get(\"cellId\")): cell for cell in circuit.get(\"cells\") or []},",
+      "                circuit.get(\"routes\") or [],",
+      "                str(circuit.get(\"rootCellId\")),",
+      "                value,",
+      "                value,",
+      "            )",
+      "            return _settle_decomposition(result, step)",
+      "        descriptor = _DESCRIPTORS.get(cell_id)",
+      "        if descriptor is None:",
+      "            return _outcome(value, _variant(value, {}))",
+      "        kind = descriptor.get(\"kind\")",
+      "        if kind == \"expression\":",
+      "            expression_input = scope_input if scope_input is not None else value",
+      "            scope = {\"input\": expression_input, \"root\": _OPTIONS.get(\"rootInput\")}",
+      "            function = getattr(OPERATIONS, str(descriptor.get(\"function\")))",
+      "            try:",
+      "                expression_value = function(scope)",
+      "                if expression_value is None:",
+      "                    expression = descriptor.get(\"expression\") or {}",
+      "                    path_scope = expression.get(\"from\", \"input\") if expression.get(\"op\") == \"path\" else None",
+      "                    if path_scope in (\"input\", \"root\"):",
+      "                        return _outcome(False, \"FALSE\")",
+      "                    raise RuntimeError(\"LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE\")",
+      "                if descriptor.get(\"collection\"):",
+      "                    occurrence = _OCCURRENCES.get(cell_id, 0)",
+      "                    _OCCURRENCES[cell_id] = occurrence + 1",
+      "                    source_function = descriptor.get(\"sourceFunction\")",
+      "                    source = getattr(OPERATIONS, str(source_function))(scope) if source_function else []",
+      "                    iterations = len(source) if isinstance(source, list) else 0",
+      "                    return _outcome(expression_value, \"continue\" if occurrence < iterations else \"stop\")",
+      "                return _outcome(expression_value, _variant(expression_value, descriptor))",
+      "            except Exception:",
+      "                return _outcome(value, \"VALUE\")",
+      "        if kind == \"identity\":",
+      "            return _outcome(value, \"VALUE\")",
+      "        if kind == \"declarative-value\":",
+      "            configuration = descriptor.get(\"configuration\") or {}",
+      "            outcome_value = copy.deepcopy(configuration.get(\"outcome\"))",
+      "            return _outcome(outcome_value, _variant(outcome_value, descriptor))",
+      "        if kind == \"declared-read\":",
+      "            outcome_value = _read_declared(descriptor, value)",
+      "            return _outcome(outcome_value, _variant(outcome_value, descriptor))",
+      "        if kind == \"provider\":",
+      "            outcome_value = _invoke_declared_port(descriptor, value)",
+      "            return _outcome(outcome_value, _variant(outcome_value, descriptor))",
+      "        return _outcome(value, _variant(value, descriptor))",
+      "    return step",
+      "",
+      "",
+      "def _scope_pattern(cell_ids, current):",
+      "    pattern = _SELECTION_BY_ROUTER.get(current)",
+      "    if pattern is not None and all(str(cell_id) in cell_ids for cell_id in pattern.get(\"participantCellIds\") or []):",
+      "        return pattern",
+      "    pattern = _RECURRENCE_BY_CELL.get(current)",
+      "    if pattern is not None and all(str(cell_id) in cell_ids for cell_id in pattern.get(\"participantCellIds\") or []):",
+      "        return pattern",
+      "    pattern = _FOR_EACH_BY_CELL.get(current)",
+      "    if pattern is not None and all(str(cell_id) in cell_ids for cell_id in pattern.get(\"participantCellIds\") or []):",
+      "        return pattern",
+      "    for candidate in _BROADCAST_BY_PARTICIPANT.get(current) or []:",
+      "        if all(str(cell_id) in cell_ids for cell_id in candidate.get(\"participantCellIds\") or []):",
+      "            return candidate",
+      "    return None",
+      "",
+      "",
+      "def _settle_decomposition(result, step):",
+      "    exit_cell = result.get(\"exitCellId\")",
+      "    pattern = _DECOMPOSITION_BY_PARTICIPANT.get(str(exit_cell)) if exit_cell else None",
+      "    resolver = PATTERN_RESOLVERS.get(\"decomposition\")",
+      "    if pattern is None or resolver is None:",
+      "        return result",
+      "    return resolver(pattern, result, _pattern_context(step))",
+      "",
+      "",
+      "def _run_scope(cells, routes, root_cell_id, input_value, scope_input):",
+      "    cell_ids = set(cells)",
+      "    outgoing = {}",
+      "    for route in routes:",
+      "        outgoing.setdefault(str(route.get(\"fromCellId\")), []).append(str(route.get(\"toCellId\")))",
+      "    step = _make_step(scope_input)",
+      "    context = _pattern_context(step)",
+      "    current = str(root_cell_id)",
+      "    value = input_value",
+      "    visited = 0",
+      "    while True:",
+      "        visited += 1",
+      "        if visited > _STEP_BOUND:",
+      "            raise RuntimeError(\"CAPABILITY_CARRIER_STEP_BOUND_EXCEEDED\")",
+      "        pattern = _scope_pattern(cell_ids, current)",
+      "        resolver = PATTERN_RESOLVERS.get(str(pattern.get(\"patternType\"))) if pattern is not None else None",
+      "        if resolver is not None:",
+      "            instance = pattern",
+      "            if pattern.get(\"patternType\") == \"broadcast\":",
+      "                instance = dict(pattern)",
+      "                instance[\"participantCellIds\"] = [",
+      "                    cell_id for cell_id in pattern.get(\"participantCellIds\") or [] if str(cell_id) != current",
+      "                ]",
+      "            resolved = resolver(instance, value, context)",
+      "            value = resolved.get(\"value\")",
+      "            if resolved.get(\"disposition\") != \"completed\":",
+      "                return _outcome(value, resolved.get(\"variant\"), resolved.get(\"disposition\"), resolved.get(\"routes\") or [])",
+      "            branch_cells = [str(cell_id) for cell_id in resolved.get(\"routes\") or [] if str(cell_id) in cell_ids]",
+      "            if branch_cells:",
+      "                current = branch_cells[0]",
+      "        else:",
+      "            resolved = step(current, value)",
+      "            value = resolved.get(\"value\")",
+      "            if resolved.get(\"disposition\") != \"completed\":",
+      "                terminal_pattern = _TERMINAL_PATTERN_BY_CELL.get(current)",
+      "                terminal_resolver = PATTERN_RESOLVERS.get(str(terminal_pattern.get(\"patternType\"))) if terminal_pattern is not None else None",
+      "                if terminal_resolver is not None:",
+      "                    resolved = terminal_resolver(terminal_pattern, resolved, context)",
+      "                    value = resolved.get(\"value\")",
+      "                if resolved.get(\"disposition\") != \"completed\":",
+      "                    return _outcome(value, resolved.get(\"variant\"), resolved.get(\"disposition\"), resolved.get(\"routes\") or [])",
+      "        next_cells = outgoing.get(current) or []",
+      "        internal = [cell_id for cell_id in next_cells if cell_id in cell_ids and cell_id != current]",
+      "        external = [cell_id for cell_id in next_cells if cell_id not in cell_ids]",
+      "        if external or not internal:",
+      "            terminal = _outcome(value, _variant(value, _DESCRIPTORS.get(current) or {}), \"completed\", [])",
+      "            terminal[\"exitCellId\"] = current",
+      "            return terminal",
+      "        current = internal[0]",
+      "",
       "",
       "def execute_capability(input_value, options=None):",
       "    resolved = dict(options or {})",
-      "    effect_context = resolved.get(\"effectContext\") or create_governed_effect_context()",
-      "    root_execution_id = resolved.get(\"rootExecutionId\") or (\"execution:\" + str(CANONICAL_GRAPH[\"graphId\"]))",
       "    _OPTIONS.update({",
       "        \"rootInput\": input_value,",
-      "        \"rootExecutionId\": root_execution_id,",
+      "        \"rootExecutionId\": resolved.get(\"rootExecutionId\") or (\"execution:\" + str(CARRIER.get(\"capabilityId\"))),",
       "        \"portOutcomes\": resolved.get(\"portOutcomes\") or {},",
       "        \"graphOutcomes\": resolved.get(\"graphOutcomes\") or {},",
       "        \"graphOutcomeCatalog\": resolved.get(\"graphOutcomeCatalog\") or {},",
-      "        \"effectContext\": effect_context,",
-      "        \"readProvider\": _DECLARED_READ_FACTORY({\"readQuery\": resolved.get(\"readQuery\")}) if _DECLARED_READ_FACTORY is not None else None,",
+      "        \"effectContext\": resolved.get(\"effectContext\") or create_governed_effect_context(),",
+      "        \"readQuery\": resolved.get(\"readQuery\"),",
+      "        \"databaseRoot\": resolved.get(\"databaseRoot\"),",
       "    })",
       "    _OCCURRENCES.clear()",
       "    _FIXTURE_OCCURRENCES.clear()",
-      "    providers = {profile_id: _invoke for profile_id in PROFILE_IDS}",
-      "    scheduler = SemanticExecutionGraphScheduler(",
-      "        _plan(),",
-      "        providers,",
-      "        lambda binding_authority_id, edge_input: _project_edge_binding(binding_authority_id, edge_input, input_value),",
-      "        _build_contract_admission(CONTRACT_CATALOG),",
-      "    )",
-      "    return _execution_result(scheduler.execute(copy.deepcopy(input_value), root_execution_id))",
+      "    _READ_PROVIDERS.clear()",
+      "    projections = {",
+      "        str(projection.get(\"parentScenarioId\")): projection",
+      "        for projection in CARRIER.get(\"eventExecutionProjections\") or []",
+      "    }",
+      "    scenario_cells = {str(item.get(\"scenarioId\")): item for item in CARRIER.get(\"scenarioCells\") or []}",
+      "    ordered = sorted(scenario_cells.values(), key=lambda item: int(item.get(\"sequence\") or 0))",
+      "    if not ordered:",
+      "        raise RuntimeError(\"CAPABILITY_CARRIER_HAS_NO_SCENARIOS\")",
+      "    scenario_id = str(ordered[0].get(\"scenarioId\"))",
+      "    current_value = copy.deepcopy(input_value)",
+      "    executions = []",
+      "    outcome = None",
+      "    variant = None",
+      "    while scenario_id:",
+      "        projection = projections.get(scenario_id)",
+      "        if projection is None:",
+      "            raise RuntimeError(\"CAPABILITY_CARRIER_PROJECTION_MISSING: '\" + scenario_id + \"'\")",
+      "        cells = {str(cell.get(\"cellId\")): cell for cell in projection.get(\"cells\") or []}",
+      "        result = _run_scope(cells, projection.get(\"routes\") or [], str(projection.get(\"rootCellId\")), current_value, None)",
+      "        outcome = _settle_decomposition(result, _make_step(None))",
+      "        variant = _variant(outcome.get(\"value\"), _SCENARIO_DESCRIPTORS.get(scenario_id) or {})",
+      "        executions.append({",
+      "            \"executionId\": str(_OPTIONS[\"rootExecutionId\"]) + \":\" + scenario_id,",
+      "            \"rootExecutionId\": _OPTIONS[\"rootExecutionId\"],",
+      "            \"parentExecutionId\": None,",
+      "            \"scenarioId\": scenario_id,",
+      "            \"disposition\": outcome.get(\"disposition\"),",
+      "            \"outcome\": None,",
+      "        })",
+      "        current_value = outcome.get(\"value\")",
+      "        next_scenario = None",
+      "        for route in (scenario_cells.get(scenario_id) or {}).get(\"routes\") or []:",
+      "            if route.get(\"targetScenarioId\"):",
+      "                next_scenario = str(route[\"targetScenarioId\"])",
+      "                break",
+      "        scenario_id = next_scenario",
+      "    disposition = outcome.get(\"disposition\") if outcome is not None else \"failed\"",
+      "    return {",
+      "        \"disposition\": \"terminated\" if disposition == \"completed\" else disposition,",
+      "        \"outcome\": copy.deepcopy(outcome.get(\"value\")) if outcome is not None else None,",
+      "        \"outcomeVariant\": variant,",
+      "        \"executions\": executions,",
+      "        \"observations\": [],",
+      "        \"graphExecution\": {",
+      "            \"disposition\": disposition,",
+      "            \"outcome\": copy.deepcopy(outcome.get(\"value\")) if outcome is not None else None,",
+      "            \"outcomeVariant\": variant,",
+      "            \"cellTestimony\": [],",
+      "            \"edgeTestimony\": [],",
+      "            \"observedPathDigest\": None,",
+      "        },",
+      "    }",
+      "",
       "",
       "def run_fixture(fixture_id, options=None):",
       "    fixtures = FIXTURES.get(\"fixtures\") or []",
@@ -677,8 +817,7 @@ export class PythonCapabilityExecutionEmitter {
       "    outcome = result.get(\"outcome\")",
       "    return 1 if isinstance(outcome, dict) and outcome.get(\"interfaceExitDisposition\") == \"NONZERO\" else 0",
       ""
-    );
-    return `${lines.join("\n")}\n`;
+    ].join("\n");
   }
 
   private renderSeam(plan: ConsumerExecutionEmbodimentPlanV3): string {

@@ -119,8 +119,8 @@ export function emitCsharpExpression(ast: unknown): EmittedCsharpExpression {
   return Object.freeze({ expression, bindings: Object.freeze([...bindings].sort()) });
 }
 
-export function csharpExpressionPrelude(): string {
-  return `private static class Sfx
+export function csharpExpressionPrelude(visibility: "private" | "public" = "private"): string {
+  return `${visibility} static class Sfx
 {
     public sealed class Refusal : Exception
     {

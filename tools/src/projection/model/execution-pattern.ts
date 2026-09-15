@@ -125,6 +125,15 @@ export interface CompiledOperation {
   readonly providerModule?: string;
   readonly providerExport?: string;
   readonly expression?: unknown;
+  readonly configuration?: unknown;
+  readonly portId?: string;
+  readonly providerSlotId?: string;
+  readonly invocation?: string;
+  readonly effectClassification?: "pure" | "effect";
+  readonly sourceUnit?: string;
+  readonly portModule?: string;
+  readonly portExport?: string;
+  readonly resultVariants?: readonly string[];
 }
 
 /** The binder output: carriers + pattern program (data) and compiled operations (code). */

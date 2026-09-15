@@ -39,12 +39,14 @@ function executable(file: ConsumerProjectionPlanFile): boolean {
 }
 
 const COMPILED_PROJECTION_HEADERS = Object.freeze([
+  "// GENERATED CAPABILITY OPERATIONS. Do not hand-edit.\n",
   "// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.\n",
   "// GENERATED CAPABILITY RUNTIME. Do not hand-edit.\n",
   "// GENERATED CAPABILITY CONFORMANCE QUERY. Do not hand-edit.\n",
   "// GENERATED CAPABILITY PROJECTED TEST. Do not hand-edit.\n",
   "// GENERATED CAPABILITY CLI. Do not hand-edit.\n",
   "#!/usr/bin/env node\n// GENERATED CAPABILITY CLI. Do not hand-edit.\n",
+  "# GENERATED CAPABILITY OPERATIONS. Do not hand-edit.\n",
   "# GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.\n",
   "# GENERATED CAPABILITY CONSUMER SEAM. Do not hand-edit.\n"
 ]);

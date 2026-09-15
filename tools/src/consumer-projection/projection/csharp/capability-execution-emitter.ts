@@ -1,18 +1,27 @@
+import fs from "node:fs";
 import path from "node:path";
-import type { ConsumerExecutionEmbodimentPlanV3, ExecutionCell } from "@sda/semantic-execution-graph-resolver";
+import type { ConsumerExecutionEmbodimentPlanV3 } from "@sda/semantic-execution-graph-resolver";
 import { sha256 } from "../../../primitives/sha256.js";
 import type { ConsumerProjectionPlanFile } from "../../model/consumer-projection-plan.js";
 import type { ConsumerInterfaceAuthority, JsonRecord } from "../../model/consumer-workspace-facts.js";
+import type { CompiledOperation } from "../../../projection/model/execution-pattern.js";
+import { bindCapabilityExecution } from "../pattern-binder.js";
 import { csharpExpressionPrelude, emitCsharpExpression } from "./expression-emitter.js";
-import {
-  CSHARP_CREDENTIAL_PORT,
-  CSHARP_HTTP_EXCHANGE_PORT,
-  type CsharpMechanicRegistry
-} from "./mechanic-registry.js";
+import type { CsharpMechanicRegistry } from "./mechanic-registry.js";
 
-const SEMANTIC_VALUE_PROFILE = "sda-semantic-value-graph-provider.v1";
-const PLATFORM_EFFECT_PROFILE = "sda-platform-effect-graph-provider.v1";
-const COLLECTION_OPERATORS = Object.freeze(["map", "flat-map", "filter", "find", "some", "every"]);
+const PATTERN_REGISTRATION_MODULE_SUFFIX = "Graph/ExecutionPatternResolvers.cs";
+const CSHARP_REGISTRY_AUTHORITY = "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json";
+
+function loadPatternRegistrations(repositoryRoot: string): readonly JsonRecord[] {
+  const authority = JSON.parse(fs.readFileSync(path.join(repositoryRoot, CSHARP_REGISTRY_AUTHORITY), "utf8")) as JsonRecord;
+  const rows = Array.isArray(authority.executionPatterns) ? authority.executionPatterns : [];
+  return Object.freeze(rows.map((row) => {
+    if (row === null || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error("CAPABILITY_PROJECTION_MECHANIC_REGISTRY_INVALID_EXECUTION_PATTERN");
+    }
+    return row as JsonRecord;
+  }));
+}
 
 export interface CsharpCapabilityExecutionEmitterInput {
   readonly repositoryRoot: string;
@@ -24,15 +33,29 @@ export interface CsharpCapabilityExecutionEmitterInput {
   readonly sourcePointers: readonly string[];
 }
 
-function json(value: unknown): string {
-  return JSON.stringify(value) ?? "null";
+interface RuntimeOperation {
+  readonly operationIndex: number | null;
+  readonly operationId: string;
+  readonly cellId: string;
+  readonly altitude: string;
+  readonly mechanicId: string;
+  readonly providerProfileId: string | null;
+  readonly providerModule: string | null;
+  readonly providerExport: string | null;
+  readonly portModule: string | null;
+  readonly portExport: string | null;
+  readonly invocation: string | null;
+  readonly effectClassification: string | null;
+  readonly sourceUnit: string | null;
+  readonly portId: string | null;
+  readonly providerSlotId: string | null;
+  readonly resultVariants: readonly string[];
+  readonly expression: unknown;
+  readonly configuration: unknown;
 }
 
-function rawString(content: string): string {
-  let quotes = 3;
-  while (content.includes('"'.repeat(quotes))) quotes += 1;
-  const delimiter = '"'.repeat(quotes);
-  return `${delimiter}${content}${delimiter}`;
+function json(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
 }
 
 function literal(value: unknown): string {
@@ -47,49 +70,46 @@ function classify(value: unknown): JsonRecord | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : null;
 }
 
-function cellExpression(cell: ExecutionCell): JsonRecord | null {
-  const configuration = classify(cell.execution.configuration);
-  if (configuration && typeof configuration.op === "string") return configuration;
-  const binding = classify(configuration?.binding);
-  const bindingConfiguration = classify(binding?.configuration);
-  const expression = classify(bindingConfiguration?.expression);
-  return expression && typeof expression.op === "string" ? expression : null;
-}
-
 function uniqueSorted(values: readonly string[]): readonly string[] {
   return Object.freeze([...new Set(values)].sort((left, right) => left.localeCompare(right)));
 }
 
-interface EdgeBindingRealization {
-  readonly bindingAuthorityId: string;
-  readonly kind: "declarative-output" | "expression";
-  readonly output?: unknown;
-  readonly expression?: string;
+function expressionOf(operation: CompiledOperation): JsonRecord | null {
+  const expression = classify(operation.expression);
+  return expression && typeof expression.op === "string" ? expression : null;
 }
 
-function indentBlock(content: string, prefix: string): string {
-  return content.split("\n").map((line) => (line.length === 0 ? line : `${prefix}${line}`)).join("\n");
+function dispatchConfiguration(operation: CompiledOperation): unknown {
+  const configuration = classify(operation.configuration);
+  const binding = classify(configuration?.binding);
+  return classify(binding?.configuration) ?? configuration ?? {};
+}
+
+function rawVariants(cell: JsonRecord): readonly string[] {
+  const outcome = classify(cell.outcome);
+  const variants = outcome && Array.isArray(outcome.variants)
+    ? outcome.variants.filter((item): item is string => typeof item === "string" && item.length > 0)
+    : [];
+  return Object.freeze([...variants]);
+}
+
+function scenarioIdOf(cell: JsonRecord): string {
+  const semanticAddress = typeof cell.semanticAddress === "string" ? cell.semanticAddress : "";
+  const segments = semanticAddress.split("/scenario/");
+  const raw = segments.length > 1 ? segments[segments.length - 1]! : String(cell.cellId ?? "");
+  const normalized = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9._:-]+/g, ".")
+    .replace(/^[._:-]+/, "")
+    .replace(/[._:-]+$/, "");
+  return (normalized.length > 0 ? normalized : "value").slice(0, 200);
 }
 
 export class CsharpCapabilityExecutionEmitter {
   emit(input: CsharpCapabilityExecutionEmitterInput): readonly ConsumerProjectionPlanFile[] {
     const { plan, registry } = input;
+    const bound = bindCapabilityExecution(plan as unknown as JsonRecord, { target: "csharp", registry });
     const graph = plan.canonicalGraph;
-    const projectedCsharpDir = path.join(input.workspaceRoot, "projected", "csharp");
-    const adapterProjectRef = path.relative(
-      projectedCsharpDir,
-      path.join(input.repositoryRoot, "languages", "csharp", "src", "ScenarioKernel.Adapters", "ScenarioKernel.Adapters.csproj")
-    ).replaceAll("/", "\\");
-
-    const cellsById = new Map<string, ExecutionCell>(graph.cells.map((cell) => [cell.cellId, cell]));
-    const slotResolutions = plan.realizationOverlay.providerBindings.map((binding) => {
-      const cell = cellsById.get(binding.cellId);
-      const resolution = registry.resolve(
-        binding.mechanicId,
-        cell?.execution.configuration as JsonRecord | undefined
-      );
-      return Object.freeze({ binding, resolution });
-    });
 
     const authorityPointers = uniqueSorted([
       ...(graph.authority.sourceRefs ?? []),
@@ -101,66 +121,96 @@ export class CsharpCapabilityExecutionEmitter {
       ...Object.values(plan.sourceMap).flat()
     ]);
 
-    const compiledCells: { readonly cell: ExecutionCell; readonly expression: JsonRecord }[] = [];
-    for (const { binding, resolution } of slotResolutions) {
-      if (resolution.profileId === SEMANTIC_VALUE_PROFILE) {
-        const cell = cellsById.get(binding.cellId)!;
-        const expression = cellExpression(cell);
-        if (expression) compiledCells.push({ cell, expression });
-        continue;
+    const registrations = loadPatternRegistrations(input.repositoryRoot);
+    for (const pattern of bound.patternCatalog.patterns) {
+      const registration = registrations.find((candidate) => candidate.patternType === pattern.patternType);
+      if (!registration || registration.mode !== "execute") {
+        throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${pattern.patternType}'`);
       }
-      if (resolution.profileId === PLATFORM_EFFECT_PROFILE) {
-        if (binding.mechanicId !== CSHARP_CREDENTIAL_PORT && binding.mechanicId !== CSHARP_HTTP_EXCHANGE_PORT) {
-          throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${binding.mechanicId}'`);
-        }
-        continue;
+      const providerModule = String(registration.providerModule ?? "");
+      const providerExport = String(registration.providerExport ?? "");
+      if (!providerModule.endsWith(PATTERN_REGISTRATION_MODULE_SUFFIX) || !providerExport.startsWith("Execute")) {
+        throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${pattern.patternType}'`);
       }
-      throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${binding.mechanicId}'`);
+      if (!fs.existsSync(path.join(input.repositoryRoot, registry.providerModuleRoot, providerModule))) {
+        throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${pattern.patternType}'`);
+      }
     }
 
-    const edgeBindings: EdgeBindingRealization[] = [];
-    for (const authority of plan.bindingAuthorities) {
-      const bindingAuthorityId = typeof authority.id === "string" ? authority.id : "";
-      const binding = classify(authority.binding);
-      if (!bindingAuthorityId || !binding) continue;
-      const platformCapabilityId = String(binding.platformCapabilityId ?? "");
-      const configuration = classify(binding.configuration) ?? {};
-      const resolution = registry.resolve(platformCapabilityId, configuration);
-      if (resolution.sourceUnit === "composition" && resolution.composition === "declarative-output") {
-        edgeBindings.push({ bindingAuthorityId, kind: "declarative-output", output: configuration.output });
-        continue;
+    const compiled: { readonly index: number; readonly expression: string }[] = [];
+    const operations: RuntimeOperation[] = bound.operations.map((operation) => {
+      const expression = expressionOf(operation);
+      let operationIndex: number | null = null;
+      if (expression) {
+        operationIndex = compiled.length;
+        compiled.push({ index: operationIndex, expression: emitCsharpExpression(expression).expression });
       }
-      const expression = classify(configuration.expression);
-      if (expression && (resolution.sourceUnit === "semantic-value" || resolution.sourceUnit === "state-projection")) {
-        edgeBindings.push({ bindingAuthorityId, kind: "expression", expression: emitCsharpExpression(expression).expression });
-        continue;
-      }
-      throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${platformCapabilityId}'`);
+      return Object.freeze({
+        operationIndex,
+        operationId: operation.operationId,
+        cellId: operation.cellId,
+        altitude: operation.altitude,
+        mechanicId: operation.mechanicId,
+        providerProfileId: operation.providerProfileId ?? null,
+        providerModule: operation.providerModule ?? null,
+        providerExport: operation.providerExport ?? null,
+        portModule: operation.portModule ?? null,
+        portExport: operation.portExport ?? null,
+        invocation: operation.invocation ?? null,
+        effectClassification: operation.effectClassification ?? null,
+        sourceUnit: operation.sourceUnit ?? null,
+        portId: operation.portId ?? null,
+        providerSlotId: operation.providerSlotId ?? null,
+        resultVariants: operation.resultVariants ?? [],
+        expression: expression ?? null,
+        configuration: expression ? null : dispatchConfiguration(operation)
+      });
+    });
+
+    const scenarioVariants: Record<string, readonly string[]> = {};
+    for (const cell of graph.cells) {
+      if (cell.altitude !== "scenario") continue;
+      scenarioVariants[scenarioIdOf(cell as unknown as JsonRecord)] = rawVariants(cell as unknown as JsonRecord);
     }
 
-    const body = this.renderExecutionBody({ ...input, compiledCells, edgeBindings });
-    const cli = this.renderCli();
-    const projectedTest = this.renderProjectedTest();
-    const cliProject = this.renderCliProject(adapterProjectRef);
-    const testProject = this.renderTestProject(adapterProjectRef);
+    const operationDocument = {
+      operationCatalogType: "execution-operation-catalog.v1",
+      capabilityId: plan.capabilityId,
+      canonicalGraphDigest: plan.canonicalGraphDigest,
+      realizedGraphDigest: plan.realizedGraphDigest,
+      scenarioVariants,
+      conformanceClosures: plan.conformanceClosures,
+      operations
+    };
+    const patternDocument = {
+      catalogType: "execution-pattern-catalog.v1",
+      patterns: bound.patternCatalog.patterns,
+      resolvers: registrations
+    };
+
+    const adapterProjectRef = path.relative(
+      path.join(input.workspaceRoot, "projected", "csharp"),
+      path.join(input.repositoryRoot, "languages", "csharp", "src", "ScenarioKernel.Adapters", "ScenarioKernel.Adapters.csproj")
+    ).replaceAll("/", "\\");
+
     return Object.freeze([
-      entry("csharp/Program.generated.cs", body, executionPointers),
-      entry("csharp/ProjectedConsumerCli.generated.cs", cli, sourcePointerFallback),
-      entry("csharp/Capability.projected.test.generated.cs", projectedTest, sourcePointerFallback),
-      entry("csharp/ProjectedConsumerCli.generated.csproj", cliProject, sourcePointerFallback),
-      entry("csharp/ProjectedConsumerTest.generated.csproj", testProject, sourcePointerFallback)
+      entry("csharp/capability-carrier.json", json(bound.carrier), executionPointers),
+      entry("csharp/execution-patterns.json", json(patternDocument), executionPointers),
+      entry("csharp/execution-operations.json", json(operationDocument), executionPointers),
+      entry("csharp/capability-fixtures.json", json(input.fixtures), executionPointers),
+      entry("csharp/CapabilityOperations.generated.cs", this.renderOperations(plan, compiled), executionPointers),
+      entry("csharp/Program.generated.cs", this.renderExecutionBody(plan, registrations), executionPointers),
+      entry("csharp/ProjectedConsumerCli.generated.cs", this.renderCli(), sourcePointerFallback),
+      entry("csharp/Capability.projected.test.generated.cs", this.renderProjectedTest(), sourcePointerFallback),
+      entry("csharp/ProjectedConsumerCli.generated.csproj", this.renderCliProject(adapterProjectRef), sourcePointerFallback),
+      entry("csharp/ProjectedConsumerTest.generated.csproj", this.renderTestProject(adapterProjectRef), sourcePointerFallback)
     ].sort((left, right) => left.relativePath.localeCompare(right.relativePath)));
   }
 
-  private renderExecutionBody(options: CsharpCapabilityExecutionEmitterInput & {
-    readonly compiledCells: readonly { readonly cell: ExecutionCell; readonly expression: JsonRecord }[];
-    readonly edgeBindings: readonly EdgeBindingRealization[];
-  }): string {
-    const { plan } = options;
-    const lines: string[] = [];
-    const push = (...values: string[]): void => { lines.push(...values); };
-    push(
-      "// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.",
+  private renderOperations(plan: ConsumerExecutionEmbodimentPlanV3,
+      compiled: readonly { readonly index: number; readonly expression: string }[]): string {
+    const lines: string[] = [
+      "// GENERATED CAPABILITY OPERATIONS. Do not hand-edit.",
       `// canonicalGraphDigest: ${plan.canonicalGraphDigest}`,
       `// realizedGraphDigest: ${plan.realizedGraphDigest}`,
       "#nullable enable",
@@ -173,70 +223,53 @@ export class CsharpCapabilityExecutionEmitter {
       "using System.Text.Encodings.Web;",
       "using System.Text.Json;",
       "using System.Text.Json.Nodes;",
-      "using ScenarioKernel.Adapters.Graph;",
-      "using ScenarioKernel.Adapters.Schema;",
       "",
       "namespace Sda.ProjectedConsumer;",
       "",
-      "public static class ProjectedCapabilityExecution",
+      csharpExpressionPrelude("public").trimEnd(),
+      "",
+      "public static class CapabilityOperations",
       "{",
-      `    public const string CapabilityId = ${literal(plan.capabilityId)};`,
-      `    public const string CanonicalGraphDigest = ${literal(plan.canonicalGraphDigest)};`,
-      `    public const string RealizedGraphDigest = ${literal(plan.realizedGraphDigest)};`,
-      `    private const string PlanJson = ${rawString(json(plan))};`,
-      `    private const string FixturesJson = ${rawString(json(options.fixtures))};`,
-      "    public static readonly JsonObject Plan = JsonNode.Parse(PlanJson)!.AsObject();",
-      "    public static readonly JsonObject CanonicalGraph = Plan[\"canonicalGraph\"]!.AsObject();",
-      "    public static readonly JsonObject RealizationOverlay = Plan[\"realizationOverlay\"]!.AsObject();",
-      "    public static readonly JsonObject ContractCatalog = Plan[\"contractCatalog\"] as JsonObject ?? new JsonObject();",
-      "    public static readonly JsonArray BindingAuthorities = Plan[\"bindingAuthorities\"] as JsonArray ?? new JsonArray();",
-      "    public static readonly JsonArray ConformanceClosures = Plan[\"conformanceClosures\"] as JsonArray ?? new JsonArray();",
-      "    public static readonly JsonObject Fixtures = JsonNode.Parse(FixturesJson)!.AsObject();",
-      `    private const string SemanticValueProfileId = ${literal(SEMANTIC_VALUE_PROFILE)};`,
-      `    private const string PlatformEffectProfileId = ${literal(PLATFORM_EFFECT_PROFILE)};`,
-      `    private static readonly HashSet<string> CollectionOperators = new(StringComparer.Ordinal) { ${[...COLLECTION_OPERATORS].map((operator) => literal(operator)).join(", ")} };`,
-      "    private static readonly JsonSerializerOptions RelaxedJson = new()",
-      "    {",
-      "        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping",
+      "    public static JsonNode? Invoke(int operationIndex, Dictionary<string, JsonNode?> scope) => operationIndex switch",
+      "    {"
+    ];
+    for (const operation of compiled) {
+      lines.push(`        ${operation.index} => Operation${operation.index}(scope),`);
+    }
+    lines.push(
+      '        _ => throw new InvalidOperationException("CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: operation index " + operationIndex)',
       "    };",
-      "    private static readonly Dictionary<string, JsonObject> CellsById = BuildCellsById();",
-      "    private static readonly Dictionary<string, string> TerminalCells = FixtureTerminalCells(CanonicalGraph);",
       ""
     );
-    push("    private static readonly Dictionary<string, Func<Dictionary<string, JsonNode?>, JsonNode?>> PureCells = new(StringComparer.Ordinal)");
-    push("    {");
-    for (const { cell, expression } of options.compiledCells) {
-      push(`        [${literal(cell.cellId)}] = scope => ${emitCsharpExpression(expression).expression},`);
+    for (const operation of compiled) {
+      lines.push(`    private static JsonNode? Operation${operation.index}(Dictionary<string, JsonNode?> scope) => ${operation.expression};`, "");
     }
-    push("    };", "");
-    push("    private static readonly Dictionary<string, Func<Dictionary<string, JsonNode?>, JsonNode?>> CollectionSources = new(StringComparer.Ordinal)");
-    push("    {");
-    for (const { cell, expression } of options.compiledCells) {
-      if (!COLLECTION_OPERATORS.includes(String(expression.op)) || expression.from === undefined) continue;
-      push(`        [${literal(cell.cellId)}] = scope => ${emitCsharpExpression(expression.from).expression},`);
-    }
-    push("    };", "");
-    push("    private static readonly Dictionary<string, Func<Dictionary<string, JsonNode?>, JsonNode?>> EdgeExpressions = new(StringComparer.Ordinal)");
-    push("    {");
-    for (const binding of options.edgeBindings.filter((candidate) => candidate.kind === "expression")) {
-      push(`        [${literal(binding.bindingAuthorityId)}] = scope => ${binding.expression},`);
-    }
-    push("    };", "");
-    push("    private static readonly Dictionary<string, JsonNode?> DeclarativeOutputs = new(StringComparer.Ordinal)");
-    push("    {");
-    for (const binding of options.edgeBindings.filter((candidate) => candidate.kind === "declarative-output")) {
-      push(`        [${literal(binding.bindingAuthorityId)}] = Sfx.ParseLiteral(${literal(json(binding.output))}),`);
-    }
-    push("    };", "");
-    push(indentBlock(csharpExpressionPrelude(), "    "));
-    push("");
-    push(indentBlock(this.renderExecutionRuntime(), "    "));
-    push("}");
-    return `${lines.join("\n")}\n`;
+    lines.push("}", "");
+    return lines.join("\n");
   }
 
-  private renderExecutionRuntime(): string {
-    return `public sealed class ExecuteOptions
+  private renderExecutionBody(plan: ConsumerExecutionEmbodimentPlanV3,
+      registrations: readonly JsonRecord[]): string {
+    const patternCases = registrations
+      .filter((registration) => registration.mode === "execute")
+      .map((registration) => `        ${literal(registration.patternType)} => ExecutionPatternResolvers.${String(registration.providerExport)}(pattern, input, context),`)
+      .join("\n");
+    return `// GENERATED CAPABILITY EXECUTION BODY. Do not hand-edit.
+// canonicalGraphDigest: ${plan.canonicalGraphDigest}
+// realizedGraphDigest: ${plan.realizedGraphDigest}
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
+
+namespace Sda.ProjectedConsumer;
+
+public sealed class ExecuteOptions
 {
     public JsonObject? PortOutcomes { get; init; }
     public JsonObject? GraphOutcomes { get; init; }
@@ -246,480 +279,624 @@ export class CsharpCapabilityExecutionEmitter {
     public CancellationToken CancellationToken { get; init; }
 }
 
-public static async Task<JsonObject> ExecuteAsync(JsonNode? input, ExecuteOptions? options = null)
+public static class ProjectedCapabilityExecution
 {
-    options ??= new ExecuteOptions();
-    var effectContext = options.EffectContext ?? new GovernedEffectContext();
-    var occurrenceByCell = new Dictionary<string, int>(StringComparer.Ordinal);
-    var fixtureOccurrence = new Dictionary<string, int>(StringComparer.Ordinal);
-
-    GraphBindingProjector projectBinding = (bindingAuthorityId, value, cancellationToken) =>
+    private static readonly JsonSerializerOptions RelaxedJson = new()
     {
-        if (EdgeExpressions.TryGetValue(bindingAuthorityId, out var evaluate))
-        {
-            var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
-            {
-                ["input"] = value,
-                ["root"] = input
-            };
-            return ValueTask.FromResult(evaluate(scope));
-        }
-        if (DeclarativeOutputs.TryGetValue(bindingAuthorityId, out var output))
-            return ValueTask.FromResult(output?.DeepClone());
-        throw new InvalidOperationException("EDGE_BINDING_REALIZATION_MISSING: '" + bindingAuthorityId + "'.");
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
+    private static readonly JsonObject Carrier = LoadDocument("capability-carrier.json");
+    private static readonly JsonObject PatternDocument = LoadDocument("execution-patterns.json");
+    private static readonly JsonObject OperationDocument = LoadDocument("execution-operations.json");
+    public static readonly JsonObject Fixtures = LoadDocument("capability-fixtures.json");
+    public static readonly string CapabilityId = OperationDocument["capabilityId"]!.GetValue<string>();
+    public static readonly string CanonicalGraphDigest = OperationDocument["canonicalGraphDigest"]!.GetValue<string>();
+    public static readonly string RealizedGraphDigest = OperationDocument["realizedGraphDigest"]!.GetValue<string>();
+    private static readonly JsonObject Projection = SelectProjection();
+    private static readonly string ProjectionScenarioId = Projection["parentScenarioId"]!.GetValue<string>();
+    private static readonly Dictionary<string, JsonObject> ProjectionCells = BuildProjectionCells();
+    private static readonly Dictionary<string, JsonObject> OperationsByCell = BuildOperationsByCell();
+    private static readonly Dictionary<string, JsonObject> PatternsByEntry = BuildPatternsByEntry();
+    private static readonly Dictionary<string, List<JsonObject>> RoutesByFrom = BuildRoutes();
+    private static readonly Dictionary<string, IReadOnlyList<string>> ScenarioVariants = BuildScenarioVariants();
+    private static readonly JsonArray ConformanceClosures = OperationDocument["conformanceClosures"] as JsonArray ?? new JsonArray();
+    private static readonly string? TerminalCellId = ComputeTerminalCellId();
 
-    var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
-    {
-        [SemanticValueProfileId] = (value, context, cancellationToken) =>
-            ValueTask.FromResult(InvokeSemanticValue(value, context, occurrenceByCell, fixtureOccurrence, options)),
-        [PlatformEffectProfileId] = CreateEffectProvider(effectContext, options, fixtureOccurrence)
-    };
+    private static JsonObject LoadDocument(string name) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)))!.AsObject();
 
-    var admission = ContractCatalog["contracts"] is JsonObject contracts && contracts.Count > 0
-        ? new SemanticContractCatalogAdmission(ContractCatalog)
-        : null;
-    try
+    private static JsonObject SelectProjection()
     {
-        var scheduler = new SemanticExecutionGraphScheduler(
-            Plan,
-            providers,
-            projectBinding,
-            admission is null ? null : admission.AdmitsAsync);
-        var graphResult = await scheduler.ExecuteAsync(input, options.RootExecutionId, options.CancellationToken);
-        return ComposeExecution(graphResult);
-    }
-    finally
-    {
-        admission?.Dispose();
-    }
-}
-
-private static GraphProviderOutcome? TryResolveFixtureOutcome(
-    JsonNode? input,
-    GraphExecutionContext context,
-    Dictionary<string, int> fixtureOccurrence,
-    ExecuteOptions options)
-{
-    var scenarioId = TerminalCells.TryGetValue(context.CellId, out var foundScenario) ? foundScenario : null;
-    var configuration = context.Configuration;
-    var cell = CellsById.TryGetValue(context.CellId, out var foundCell) ? foundCell : null;
-    var portId = configuration?["kind"]?.GetValue<string>() == "invoke-port" && configuration["portId"] is JsonValue portValue
-        ? portValue.GetValue<string>()
-        : cell is null ? null : cell["semanticAddress"]!.GetValue<string>().Split("#/")[0];
-    JsonNode? declared = null;
-    if (scenarioId is not null && options.GraphOutcomes is not null && options.GraphOutcomes[scenarioId] is JsonNode graphDeclared)
-    {
-        declared = graphDeclared;
-    }
-    else if (portId is not null && options.PortOutcomes is not null && options.PortOutcomes[portId] is JsonNode portDeclared)
-    {
-        declared = new JsonObject { ["outcomeValue"] = FixturePortOutput(portId, portDeclared, input) };
-    }
-    if (declared is null) return null;
-    var occurrenceKey = scenarioId ?? portId ?? context.CellId;
-    var occurrence = fixtureOccurrence.TryGetValue(occurrenceKey, out var currentOccurrence) ? currentOccurrence : 0;
-    fixtureOccurrence[occurrenceKey] = occurrence + 1;
-    var selected = declared is JsonArray declaredArray
-        ? declaredArray[Math.Min(occurrence, declaredArray.Count - 1)]
-        : declared;
-    if (selected is not JsonObject selectedObject)
-        throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_INVALID: '" + occurrenceKey + "'.");
-    JsonNode? referencedValue = null;
-    if (selectedObject["outcomeRef"] is JsonValue outcomeRefValue)
-    {
-        var outcomeRef = outcomeRefValue.GetValue<string>();
-        referencedValue = options.GraphOutcomeCatalog?[outcomeRef];
-        if (referencedValue is null)
-            throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '" + outcomeRef + "'.");
-    }
-    var outcomeVariant = selectedObject["outcomeVariant"]?.GetValue<string>();
-    var fixtureValue = ResolveFixtureGraphValue(
-        selectedObject["outcomeValue"]?.DeepClone()
-            ?? referencedValue?.DeepClone()
-            ?? WithOutcomeVariant(input, outcomeVariant)?.DeepClone(),
-        options.GraphOutcomeCatalog ?? new JsonObject());
-    var outcomeDisposition = selectedObject["disposition"]?.GetValue<string>() ?? "completed";
-    return new GraphProviderOutcome(fixtureValue?.DeepClone(), outcomeVariant, outcomeDisposition);
-}
-
-private static GraphProviderOutcome InvokeSemanticValue(
-    JsonNode? input,
-    GraphExecutionContext context,
-    Dictionary<string, int> occurrenceByCell,
-    Dictionary<string, int> fixtureOccurrence,
-    ExecuteOptions options)
-{
-    var fixtureOutcome = TryResolveFixtureOutcome(input, context, fixtureOccurrence, options);
-    if (fixtureOutcome is not null) return fixtureOutcome;
-    var configuration = context.Configuration;
-    var cell = CellsById.TryGetValue(context.CellId, out var foundCell) ? foundCell : null;
-    var bindingConfiguration = configuration?["binding"]?["configuration"] as JsonObject;
-    var expression = bindingConfiguration?["expression"] as JsonObject
-        ?? (configuration is not null && configuration["op"] is JsonValue ? configuration : null);
-    if (expression is not null && expression["op"] is JsonValue)
-    {
-        if (!PureCells.TryGetValue(context.CellId, out var evaluate))
-            throw new InvalidOperationException("CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '" + expression["op"]!.GetValue<string>() + "'");
-        var transformationInput = context.DecompositionInput ?? input;
-        var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+        var projections = Carrier["eventExecutionProjections"]!.AsArray();
+        var scenarioCells = Carrier["scenarioCells"] as JsonArray;
+        var scenarioId = scenarioCells is { Count: > 0 } ? scenarioCells[0]!["scenarioId"]!.GetValue<string>() : null;
+        foreach (var node in projections)
         {
-            ["input"] = transformationInput,
-            ["root"] = context.RootInput ?? transformationInput
-        };
-        JsonNode? outcomeValue;
-        try
-        {
-            outcomeValue = evaluate(scope);
+            var projection = node!.AsObject();
+            if (scenarioId is null || string.Equals(projection["parentScenarioId"]!.GetValue<string>(), scenarioId, StringComparison.Ordinal))
+                return projection;
         }
-        catch
+        throw new InvalidOperationException("PROJECTED_CAPABILITY_PROJECTION_MISSING");
+    }
+
+    private static Dictionary<string, JsonObject> BuildProjectionCells()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in Projection["cells"]!.AsArray())
         {
-            return new GraphProviderOutcome(input?.DeepClone(), "VALUE");
+            var cell = node!.AsObject();
+            map[cell["cellId"]!.GetValue<string>()] = cell;
         }
-        if (CollectionOperators.Contains(expression["op"]!.GetValue<string>()))
+        return map;
+    }
+
+    private static Dictionary<string, JsonObject> BuildOperationsByCell()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in OperationDocument["operations"]!.AsArray())
         {
-            var occurrence = occurrenceByCell.TryGetValue(context.CellId, out var currentOccurrence) ? currentOccurrence : 0;
-            occurrenceByCell[context.CellId] = occurrence + 1;
-            JsonNode? source = null;
-            try
-            {
-                if (CollectionSources.TryGetValue(context.CellId, out var sourceEvaluate)) source = sourceEvaluate(scope);
-            }
-            catch
-            {
-                source = null;
-            }
-            var iterations = source is JsonArray sourceArray ? sourceArray.Count : 0;
-            return new GraphProviderOutcome(outcomeValue, occurrence < iterations ? "CONTINUE" : "STOP");
+            var operation = node!.AsObject();
+            var cellId = operation["cellId"]!.GetValue<string>();
+            if (!map.TryGetValue(cellId, out var existing) || existing["expression"] is null)
+                map[cellId] = operation;
         }
-        return new GraphProviderOutcome(outcomeValue);
+        return map;
     }
-    if (configuration?["kind"]?.GetValue<string>() == "invoke-port" && configuration["binding"] is JsonObject sourceBinding)
-    {
-        var platformCapabilityId = sourceBinding["platformCapabilityId"]?.GetValue<string>() ?? "";
-        var sourceConfiguration = sourceBinding["configuration"] as JsonObject ?? new JsonObject();
-        if (platformCapabilityId == "sda-declarative-value-port.v1")
-            return new GraphProviderOutcome(sourceConfiguration["outcome"]?.DeepClone());
-        throw new InvalidOperationException("MISSING_SDA_PLATFORM_CAPABILITY: '" + platformCapabilityId + "'");
-    }
-    if (cell?["execution"]?["authorityId"]?.GetValue<string>() == "mechanic:identity.v1")
-        return new GraphProviderOutcome(input?.DeepClone(), "VALUE");
-    throw new InvalidOperationException("UNDECLARED_EXECUTION_MECHANIC: '" + context.CellId + "'.");
-}
 
-private static GraphProvider CreateEffectProvider(
-    GovernedEffectContext effectContext,
-    ExecuteOptions options,
-    Dictionary<string, int> fixtureOccurrence) =>
-    async (input, context, cancellationToken) =>
+    private static Dictionary<string, JsonObject> BuildPatternsByEntry()
     {
-        var fixtureOutcome = TryResolveFixtureOutcome(input, context, fixtureOccurrence, options);
-        if (fixtureOutcome is not null) return fixtureOutcome;
-        var binding = context.Configuration?["binding"] as JsonObject;
-        var configuration = binding?["configuration"] as JsonObject ?? context.Configuration ?? new JsonObject();
-        var mechanicId = binding?["platformCapabilityId"]?.GetValue<string>() ?? string.Empty;
-        if (configuration["invocationCondition"] is JsonObject condition)
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in PatternDocument["patterns"]!.AsArray())
         {
-            if (condition["path"] is not JsonValue conditionPath
-                || !condition.ContainsKey("equals")
-                || condition["whenFalse"]?.GetValue<string>() != "preserve-carrier")
-                throw new InvalidOperationException("DIRECT_PROVIDER_INVOCATION_CONDITION_INVALID");
-            if (!JsonNode.DeepEquals(Sfx.ValueAt(input, conditionPath.GetValue<string>()), condition["equals"]))
-                return new GraphProviderOutcome(input?.DeepClone());
+            var pattern = node!.AsObject();
+            var participants = pattern["participantCellIds"]!.AsArray();
+            if (participants.Count == 0) continue;
+            var entry = participants[0]!.GetValue<string>();
+            if (!map.ContainsKey(entry)) map[entry] = pattern;
         }
-        if (configuration["requestPath"] is not null || configuration["resultPath"] is not null)
+        return map;
+    }
+
+    private static Dictionary<string, List<JsonObject>> BuildRoutes()
+    {
+        var map = new Dictionary<string, List<JsonObject>>(StringComparer.Ordinal);
+        foreach (var node in Projection["routes"]!.AsArray())
         {
-            if (configuration["requestPath"] is not JsonValue requestPathValue || configuration["resultPath"] is not JsonValue resultPathValue)
-                throw new InvalidOperationException("DIRECT_PROVIDER_CARRIER_BINDING_INVALID");
-            var request = Sfx.ValueAt(input, requestPathValue.GetValue<string>());
-            if (request is null)
-                throw new InvalidOperationException("DIRECT_PROVIDER_REQUEST_PATH_MISSING: '" + requestPathValue.GetValue<string>() + "'");
-            var bound = await GovernedEffectPorts.DispatchAsync(
-                mechanicId, configuration, request, context, null, cancellationToken, effectContext);
-            return new GraphProviderOutcome(BindValueAt(input, resultPathValue.GetValue<string>(), bound));
+            var route = node!.AsObject();
+            var from = route["fromCellId"]!.GetValue<string>();
+            if (!map.TryGetValue(from, out var routes)) map[from] = routes = [];
+            routes.Add(route);
         }
-        var outcome = await GovernedEffectPorts.DispatchAsync(
-            mechanicId, configuration, input, context, null, cancellationToken, effectContext);
-        return new GraphProviderOutcome(outcome);
-    };
+        return map;
+    }
 
-private static JsonNode? BindValueAt(JsonNode? source, string dottedPath, JsonNode? value)
-{
-    var segments = dottedPath.Split('.', StringSplitOptions.RemoveEmptyEntries);
-    if (segments.Length == 0) throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_MISSING");
-    if (segments.Any(segment => segment is "__proto__" or "prototype" or "constructor"))
-        throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '" + dottedPath + "'");
-    var result = source?.DeepClone() ?? new JsonObject();
-    var target = result;
-    foreach (var segment in segments.Take(segments.Length - 1))
+    private static Dictionary<string, IReadOnlyList<string>> BuildScenarioVariants()
     {
-        if (target[segment] is JsonObject existing)
+        var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        if (OperationDocument["scenarioVariants"] is not JsonObject declared) return map;
+        foreach (var field in declared)
         {
-            target = existing;
+            var variants = field.Value is JsonArray array
+                ? array.Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToArray()
+                : [];
+            map[field.Key] = variants;
         }
-        else if (target[segment] is null)
+        return map;
+    }
+
+    private static string? ComputeTerminalCellId()
+    {
+        foreach (var node in Projection["cells"]!.AsArray())
         {
-            var created = new JsonObject();
-            target[segment] = created;
-            target = created;
+            var cellId = node!["cellId"]!.GetValue<string>();
+            if (!RoutesByFrom.TryGetValue(cellId, out var routes)) return cellId;
+            if (routes.All(route => !ProjectionCells.ContainsKey(route["toCellId"]!.GetValue<string>()))) return cellId;
         }
-        else
-        {
-            throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '" + dottedPath + "'");
-        }
+        return null;
     }
-    target[segments[^1]] = value?.DeepClone();
-    return result;
-}
 
-private static JsonNode? FixturePortOutput(string portId, JsonNode declared, JsonNode? input)
-{
-    var selected = declared is JsonObject declaredObject && declaredObject["byCarrierType"] is JsonObject byCarrierType
-        ? (input is JsonObject inputObject && inputObject["carrierType"] is JsonValue carrierValue
-            ? byCarrierType[carrierValue.GetValue<string>()] ?? declared
-            : declared)
-        : declared;
-    if (selected is not JsonObject selectedObject)
-        throw new InvalidOperationException("FIXTURE_PORT_OUTCOME_INVALID: '" + portId + "'.");
-    if (selectedObject["status"]?.GetValue<string>() == "FAILURE")
+    private static string RouteKey(string fromCellId, string toCellId) => "route:" + fromCellId + "->" + toCellId;
+
+    public static async Task<JsonObject> ExecuteAsync(JsonNode? input, ExecuteOptions? options = null)
     {
-        var errorCode = selectedObject["error"]?["code"]?.GetValue<string>();
-        throw new InvalidOperationException(errorCode ?? ("FIXTURE_PORT_FAILURE: '" + portId + "'."));
+        options ??= new ExecuteOptions();
+        return await new ExecutionEngine(options).RunAsync(input).ConfigureAwait(false);
     }
-    if (selectedObject.ContainsKey("output")) return selectedObject["output"]?.DeepClone();
-    if (!selectedObject.ContainsKey("status")) return selectedObject.DeepClone();
-    throw new InvalidOperationException("FIXTURE_PORT_OUTPUT_MISSING: '" + portId + "'.");
-}
 
-private static JsonNode? ResolveFixtureGraphValue(JsonNode? value, JsonObject catalog, List<string>? stack = null)
-{
-    stack ??= new List<string>();
-    if (value is JsonArray array)
+    public static Task<JsonObject> RunFixtureAsync(string fixtureId, ExecuteOptions? options = null)
     {
-        var result = new JsonArray();
-        foreach (var item in array) result.Add(ResolveFixtureGraphValue(item, catalog, stack));
-        return result;
-    }
-    if (value is JsonObject target)
-    {
-        if (target.Count == 1 && target["$fixtureRef"] is JsonValue referenceValue)
-        {
-            var reference = referenceValue.GetValue<string>();
-            if (!catalog.ContainsKey(reference))
-                throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '" + reference + "'.");
-            if (stack.Contains(reference))
-                throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '" + string.Join(" -> ", stack.Append(reference)) + "'.");
-            var next = new List<string>(stack) { reference };
-            return ResolveFixtureGraphValue(catalog[reference]?.DeepClone(), catalog, next);
-        }
-        var resolved = new JsonObject();
-        foreach (var field in target) resolved[field.Key] = ResolveFixtureGraphValue(field.Value, catalog, stack);
-        return resolved;
-    }
-    return value?.DeepClone();
-}
-
-private static JsonNode? WithOutcomeVariant(JsonNode? input, string? outcomeVariant)
-{
-    if (input is not JsonObject source) return input;
-    var clone = source.DeepClone().AsObject();
-    if (outcomeVariant is not null) clone["outcomeVariant"] = outcomeVariant;
-    return clone;
-}
-
-private static JsonObject ComposeExecution(JsonObject graphResult)
-{
-    var executions = new JsonArray();
-    foreach (var item in graphResult["cellTestimony"]!.AsArray())
-    {
-        if (item?["cellAltitude"]?.GetValue<string>() != "scenario") continue;
-        var cellId = item["cellId"]!.GetValue<string>();
-        executions.Add(new JsonObject
-        {
-            ["executionId"] = item["cellExecutionId"]?.DeepClone(),
-            ["rootExecutionId"] = graphResult["rootExecutionId"]?.DeepClone(),
-            ["parentExecutionId"] = null,
-            ["scenarioId"] = ScenarioIdForCell(cellId),
-            ["disposition"] = item["disposition"]?.DeepClone(),
-            ["outcome"] = null
-        });
-    }
-    var disposition = graphResult["disposition"]!.GetValue<string>();
-    return new JsonObject
-    {
-        ["disposition"] = disposition == "completed" ? "terminated" : disposition,
-        ["outcome"] = graphResult["outcome"]?.DeepClone(),
-        ["outcomeVariant"] = graphResult["outcomeVariant"]?.DeepClone(),
-        ["executions"] = executions,
-        ["observations"] = new JsonArray(),
-        ["graphExecution"] = graphResult.DeepClone()
-    };
-}
-
-private static string? ScenarioIdForCell(string cellId)
-{
-    var cell = CellsById.TryGetValue(cellId, out var found) ? found : null;
-    while (cell is not null && cell["altitude"]?.GetValue<string>() != "scenario")
-    {
-        cell = cell["parentCellId"] is JsonValue parentValue && CellsById.TryGetValue(parentValue.GetValue<string>(), out var parent)
-            ? parent : null;
-    }
-    if (cell is null) return null;
-    var segments = cell["semanticAddress"]!.GetValue<string>().Split("/scenario/");
-    return segments[^1];
-}
-
-private static Dictionary<string, JsonObject> BuildCellsById()
-{
-    var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-    foreach (var cell in CanonicalGraph["cells"]!.AsArray())
-        map[cell!["cellId"]!.GetValue<string>()] = cell.AsObject();
-    return map;
-}
-
-private static Dictionary<string, string> FixtureTerminalCells(JsonObject graph)
-{
-    var decompositionByParent = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
-    foreach (var item in graph["decompositions"]!.AsArray())
-        decompositionByParent[item!["parentCellId"]!.GetValue<string>()] = item.AsObject();
-    var result = new Dictionary<string, string>(StringComparer.Ordinal);
-    foreach (var node in graph["cells"]!.AsArray())
-    {
-        var cell = node!.AsObject();
-        if (cell["altitude"]?.GetValue<string>() != "scenario") continue;
-        var cellId = cell["cellId"]!.GetValue<string>();
-        var decomposition = decompositionByParent.TryGetValue(cellId, out var found) ? found : null;
-        var exits = decomposition?["exitCellIds"] as JsonArray;
-        var cursor = exits is not null && exits.Count > 0 ? exits[^1]!.GetValue<string>() : cellId;
-        var scenarioId = ScenarioIdForCell(cellId);
-        if (scenarioId is not null) result[cursor] = scenarioId;
-    }
-    return result;
-}
-
-public static Task<JsonObject> RunFixtureAsync(string fixtureId, ExecuteOptions? options = null)
-{
-    options ??= new ExecuteOptions();
-    var fixture = Fixtures["fixtures"] is JsonArray fixtures
-        ? fixtures.Select(node => node!.AsObject())
-            .FirstOrDefault(candidate => candidate["fixtureId"]?.GetValue<string>() == fixtureId)
-        : null;
-    if (fixture is null) throw new InvalidOperationException("UNKNOWN_PROJECTED_FIXTURE: '" + fixtureId + "'.");
-    var graphOutcomeCatalog = MergeObjects(Fixtures["graphOutcomeCatalog"] as JsonObject, fixture["graphOutcomeCatalog"] as JsonObject);
-    var portOutcomes = MergeObjects(Fixtures["portOutcomes"] as JsonObject, fixture["portOutcomes"] as JsonObject);
-    var input = ResolveFixtureGraphValue(fixture["input"], graphOutcomeCatalog);
-    return ExecuteAsync(input, new ExecuteOptions
-    {
-        PortOutcomes = portOutcomes,
-        GraphOutcomes = fixture["graphOutcomes"] as JsonObject,
-        GraphOutcomeCatalog = graphOutcomeCatalog,
-        EffectContext = options.EffectContext,
-        RootExecutionId = options.RootExecutionId,
-        CancellationToken = options.CancellationToken
-    });
-}
-
-private static JsonObject MergeObjects(JsonObject? first, JsonObject? second)
-{
-    var result = new JsonObject();
-    if (first is not null) foreach (var field in first) result[field.Key] = field.Value?.DeepClone();
-    if (second is not null) foreach (var field in second) result[field.Key] = field.Value?.DeepClone();
-    return result;
-}
-
-public static JsonObject Conformance(JsonObject? observedExecution = null)
-{
-    var findings = new JsonArray();
-    if (observedExecution?["graphExecution"] is JsonObject graphExecution
-        && graphExecution["cellTestimony"] is JsonArray cellTestimony
-        && graphExecution["edgeTestimony"] is JsonArray edgeTestimony)
-    {
-        var cellIds = new HashSet<string>(
-            CanonicalGraph["cells"]!.AsArray().Select(cell => cell!["cellId"]!.GetValue<string>()), StringComparer.Ordinal);
-        var edgeIds = new HashSet<string>(
-            CanonicalGraph["edges"]!.AsArray().Select(edge => edge!["edgeId"]!.GetValue<string>()), StringComparer.Ordinal);
-        foreach (var item in cellTestimony)
-        {
-            var cellId = item?["cellId"]?.GetValue<string>() ?? "";
-            if (!cellIds.Contains(cellId)) findings.Add(Finding("UNEXPECTED_CELL_EXECUTED", cellId));
-            if (CellsById.TryGetValue(cellId, out var cell) && cell["execution"]?["providerSlotId"] is not null
-                && string.IsNullOrEmpty(item?["providerProfileId"]?.GetValue<string>()))
-                findings.Add(Finding("PROVIDER_TESTIMONY_GAP", item?["cellExecutionId"]?.GetValue<string>() ?? ""));
-        }
-        foreach (var item in edgeTestimony)
-        {
-            var edgeId = item?["edgeId"]?.GetValue<string>() ?? "";
-            if (!edgeIds.Contains(edgeId)) findings.Add(Finding("UNEXPECTED_EDGE_TRAVERSED", edgeId));
-        }
-    }
-    else
-    {
-        findings.Add(Finding("EXECUTION_NOT_OBSERVED", "execution"));
-    }
-    var admitted = findings.Count == 0;
-    var closures = new JsonObject();
-    foreach (var closure in ConformanceClosures)
-    {
-        var closureId = closure!.GetValue<string>();
-        closures[closureId] = new JsonObject
-        {
-            ["closureId"] = closureId,
-            ["disposition"] = admitted ? "PASS" : "FAIL",
-            ["findings"] = findings.DeepClone()
-        };
-    }
-    return new JsonObject
-    {
-        ["queryId"] = "semantic-execution-graph-conformance",
-        ["capabilityId"] = CapabilityId,
-        ["closures"] = closures,
-        ["platformMechanics"] = new JsonObject { ["disposition"] = "RESOLVED", ["resolutions"] = new JsonArray() },
-        ["executableOrigin"] = "PROJECTED_ONLY",
-        ["admissionDisposition"] = admitted ? "ADMITTED" : "REJECTED",
-        ["findings"] = findings
-    };
-}
-
-private static JsonObject Finding(string code, string subjectId) => new()
-{
-    ["code"] = code,
-    ["subjectId"] = subjectId
-};
-
-public static async Task<int> RunCliAsync(string[] args)
-{
-    var argument = args.Length > 0 ? args[0] : (Console.IsInputRedirected ? Console.In.ReadToEnd().Trim() : "");
-    if (argument.StartsWith("--fixture=", StringComparison.Ordinal))
-    {
-        var fixtureId = argument.Substring("--fixture=".Length);
-        var result = await RunFixtureAsync(fixtureId);
-        Console.WriteLine(result.ToJsonString(RelaxedJson));
+        options ??= new ExecuteOptions();
         var fixture = Fixtures["fixtures"] is JsonArray fixtures
             ? fixtures.Select(node => node!.AsObject())
                 .FirstOrDefault(candidate => candidate["fixtureId"]?.GetValue<string>() == fixtureId)
             : null;
-        return fixture is not null
-            && result["disposition"]?.GetValue<string>() == fixture["expected"]?["disposition"]?.GetValue<string>() ? 0 : 1;
+        if (fixture is null) throw new InvalidOperationException("UNKNOWN_PROJECTED_FIXTURE: '" + fixtureId + "'.");
+        var graphOutcomeCatalog = MergeObjects(Fixtures["graphOutcomeCatalog"] as JsonObject, fixture["graphOutcomeCatalog"] as JsonObject);
+        var portOutcomes = MergeObjects(Fixtures["portOutcomes"] as JsonObject, fixture["portOutcomes"] as JsonObject);
+        var input = ResolveFixtureGraphValue(fixture["input"], graphOutcomeCatalog);
+        return ExecuteAsync(input, new ExecuteOptions
+        {
+            PortOutcomes = portOutcomes,
+            GraphOutcomes = fixture["graphOutcomes"] as JsonObject,
+            GraphOutcomeCatalog = graphOutcomeCatalog,
+            EffectContext = options.EffectContext,
+            RootExecutionId = options.RootExecutionId,
+            CancellationToken = options.CancellationToken
+        });
     }
-    if (argument.Length == 0) throw new InvalidOperationException("Expected canonical JSON input as one argument or on stdin.");
-    JsonNode? parsed;
-    try
+
+    private static JsonObject MergeObjects(JsonObject? first, JsonObject? second)
     {
-        parsed = JsonNode.Parse(argument);
+        var result = new JsonObject();
+        if (first is not null) foreach (var field in first) result[field.Key] = field.Value?.DeepClone();
+        if (second is not null) foreach (var field in second) result[field.Key] = field.Value?.DeepClone();
+        return result;
     }
-    catch (JsonException)
+
+    private static JsonNode? ResolveFixtureGraphValue(JsonNode? value, JsonObject catalog, List<string>? stack = null)
     {
-        if (argument.StartsWith("{", StringComparison.Ordinal)
-            || argument.StartsWith("[", StringComparison.Ordinal)
-            || argument.StartsWith("\\"", StringComparison.Ordinal)) throw;
-        parsed = JsonValue.Create(argument);
+        stack ??= new List<string>();
+        if (value is JsonArray array)
+        {
+            var result = new JsonArray();
+            foreach (var item in array) result.Add(ResolveFixtureGraphValue(item, catalog, stack));
+            return result;
+        }
+        if (value is JsonObject target)
+        {
+            if (target.Count == 1 && target["$fixtureRef"] is JsonValue referenceValue)
+            {
+                var reference = referenceValue.GetValue<string>();
+                if (!catalog.ContainsKey(reference))
+                    throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '" + reference + "'.");
+                if (stack.Contains(reference))
+                    throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_CYCLE: '" + string.Join(" -> ", stack.Append(reference)) + "'.");
+                var next = new List<string>(stack) { reference };
+                return ResolveFixtureGraphValue(catalog[reference]?.DeepClone(), catalog, next);
+            }
+            var resolved = new JsonObject();
+            foreach (var field in target) resolved[field.Key] = ResolveFixtureGraphValue(field.Value, catalog, stack);
+            return resolved;
+        }
+        return value?.DeepClone();
     }
-    var execution = await ExecuteAsync(parsed);
-    Console.WriteLine(execution.ToJsonString(RelaxedJson));
-    var outcome = execution["outcome"] as JsonObject;
-    var interfaceExit = outcome?["interfaceExitDisposition"]?.GetValue<string>();
-    return execution["disposition"]?.GetValue<string>() != "terminated" || interfaceExit == "NONZERO" ? 1 : 0;
-}`;
+
+    private static JsonNode? WithOutcomeVariant(JsonNode? input, string? outcomeVariant)
+    {
+        if (input is not JsonObject source) return input;
+        var clone = source.DeepClone().AsObject();
+        if (outcomeVariant is not null) clone["outcomeVariant"] = outcomeVariant;
+        return clone;
+    }
+
+    private static JsonNode? FixturePortOutput(string portId, JsonNode declared, JsonNode? input)
+    {
+        var selected = declared is JsonObject declaredObject && declaredObject["byCarrierType"] is JsonObject byCarrierType
+            ? (input is JsonObject inputObject && inputObject["carrierType"] is JsonValue carrierValue
+                ? byCarrierType[carrierValue.GetValue<string>()] ?? declared
+                : declared)
+            : declared;
+        if (selected is not JsonObject selectedObject)
+            throw new InvalidOperationException("FIXTURE_PORT_OUTCOME_INVALID: '" + portId + "'.");
+        if (selectedObject["status"]?.GetValue<string>() == "FAILURE")
+        {
+            var errorCode = selectedObject["error"]?["code"]?.GetValue<string>();
+            throw new InvalidOperationException(errorCode ?? ("FIXTURE_PORT_FAILURE: '" + portId + "'."));
+        }
+        if (selectedObject.ContainsKey("output")) return selectedObject["output"]?.DeepClone();
+        if (!selectedObject.ContainsKey("status")) return selectedObject.DeepClone();
+        throw new InvalidOperationException("FIXTURE_PORT_OUTPUT_MISSING: '" + portId + "'.");
+    }
+
+    private static string ResolveVariant(JsonNode? value, IReadOnlyList<string> variants)
+    {
+        if (value is JsonValue primitive && primitive.TryGetValue<bool>(out var flag)) return flag ? "TRUE" : "FALSE";
+        if (value is JsonValue textValue && textValue.TryGetValue<string>(out var routed)
+            && variants.Contains(routed, StringComparer.Ordinal)) return routed;
+        if (value is JsonObject source)
+            foreach (var key in new[] { "outcomeVariant", "variant", "route", "disposition", "status", "kind" })
+                if (source[key] is JsonValue routedValue && routedValue.TryGetValue<string>(out var text)) return text;
+        return variants.Count == 1 ? variants[0] : "SUCCESS";
+    }
+
+    private static ValueTask<PatternOutcome> ResolvePatternAsync(JsonObject patternNode, JsonNode? input, ExecutionPatternContext context)
+    {
+        var pattern = ExecutionPatternJson.Read(patternNode);
+        return pattern.PatternType switch
+        {
+${patternCases}
+            _ => throw new InvalidOperationException("UNDECLARED_EXECUTION_PATTERN: '" + pattern.PatternType + "'.")
+        };
+    }
+
+    private sealed class ExecutionEngine
+    {
+        private readonly ExecuteOptions _options;
+        private readonly GovernedEffectContext _effectContext;
+        private readonly string _rootExecutionId;
+        private readonly JsonArray _cellTestimony = new();
+        private readonly JsonArray _edgeTestimony = new();
+        private readonly Dictionary<string, int> _fixtureOccurrence = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _occurrenceByCell = new(StringComparer.Ordinal);
+        private JsonNode? _rootInput;
+        private int _logicalOrder;
+
+        public ExecutionEngine(ExecuteOptions options)
+        {
+            _options = options;
+            _effectContext = options.EffectContext ?? new GovernedEffectContext();
+            _rootExecutionId = string.IsNullOrWhiteSpace(options.RootExecutionId)
+                ? "execution:" + CapabilityId : options.RootExecutionId!;
+        }
+
+        public async Task<JsonObject> RunAsync(JsonNode? input)
+        {
+            _rootInput = input?.DeepClone();
+            var cursor = Projection["rootCellId"]?.GetValue<string>();
+            JsonNode? value = input?.DeepClone();
+            string? declaredVariant = null;
+            var guard = 0;
+            while (cursor is not null)
+            {
+                if (++guard > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
+                var pattern = PatternsByEntry.TryGetValue(cursor, out var foundPattern) ? foundPattern : null;
+                if (pattern is not null && !HasDeclaredFixtureOutcome(cursor, value))
+                {
+                    var outcome = await ResolvePatternAsync(
+                        pattern,
+                        value,
+                        new ExecutionPatternContext(
+                            (cellId, stepInput, iterationId) => StepCellAsync(cellId, stepInput, iterationId),
+                            null,
+                            () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
+                    value = outcome.Value;
+                    if (outcome.Variant is not null) declaredVariant = outcome.Variant;
+                    cursor = Advance(ContinuationCell(pattern, outcome));
+                }
+                else
+                {
+                    var outcome = await StepCellAsync(cursor, value, null).ConfigureAwait(false);
+                    value = outcome.Value;
+                    if (outcome.Variant is not null) declaredVariant = outcome.Variant;
+                    cursor = Advance(cursor);
+                }
+            }
+            var variant = declaredVariant ?? ResolveVariant(value, ScenarioVariantsFor(ProjectionScenarioId));
+            return Compose(value, variant);
+        }
+
+        private async ValueTask<PatternOutcome> StepCellAsync(string cellId, JsonNode? input, string? iterationId)
+        {
+            if (!OperationsByCell.TryGetValue(cellId, out var operation))
+                throw new InvalidOperationException("UNEXPECTED_CELL_EXECUTED: '" + cellId + "'.");
+            var fixture = TryResolveFixtureOutcome(cellId, input);
+            PatternOutcome outcome;
+            if (fixture is not null) outcome = fixture;
+            else if (operation["operationIndex"] is JsonValue indexValue && indexValue.TryGetValue<int>(out var operationIndex))
+            {
+                var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+                {
+                    ["input"] = input?.DeepClone(),
+                    ["root"] = _rootInput?.DeepClone()
+                };
+                JsonNode? result;
+                try
+                {
+                    result = CapabilityOperations.Invoke(operationIndex, scope);
+                }
+                catch
+                {
+                    result = input;
+                }
+                outcome = new PatternOutcome(result?.DeepClone());
+            }
+            else outcome = await InvokeNonExpressionAsync(cellId, operation, input).ConfigureAwait(false);
+            RecordCell(cellId, operation, outcome);
+            return outcome;
+        }
+
+        private async ValueTask<PatternOutcome> InvokeNonExpressionAsync(string cellId, JsonObject operation, JsonNode? input)
+        {
+            if (operation["sourceUnit"]?.GetValue<string>() == "identity")
+                return new PatternOutcome(input?.DeepClone());
+            var configuration = operation["configuration"] as JsonObject ?? new JsonObject();
+            var mechanicId = operation["mechanicId"]!.GetValue<string>();
+            if (configuration["invocationCondition"] is JsonObject condition)
+            {
+                if (condition["path"] is not JsonValue conditionPath
+                    || !condition.ContainsKey("equals")
+                    || condition["whenFalse"]?.GetValue<string>() != "preserve-carrier")
+                    throw new InvalidOperationException("DIRECT_PROVIDER_INVOCATION_CONDITION_INVALID");
+                if (!JsonNode.DeepEquals(Sfx.ValueAt(input, conditionPath.GetValue<string>()), condition["equals"]))
+                    return new PatternOutcome(input?.DeepClone());
+            }
+            if (configuration["requestPath"] is not null || configuration["resultPath"] is not null)
+            {
+                if (configuration["requestPath"] is not JsonValue requestPathValue || configuration["resultPath"] is not JsonValue resultPathValue)
+                    throw new InvalidOperationException("DIRECT_PROVIDER_CARRIER_BINDING_INVALID");
+                var request = Sfx.ValueAt(input, requestPathValue.GetValue<string>());
+                if (request is null)
+                    throw new InvalidOperationException("DIRECT_PROVIDER_REQUEST_PATH_MISSING: '" + requestPathValue.GetValue<string>() + "'");
+                var bound = await GovernedEffectPorts.DispatchAsync(
+                    mechanicId, configuration, request, EffectContext(cellId, operation, configuration),
+                    null, _options.CancellationToken, _effectContext).ConfigureAwait(false);
+                return new PatternOutcome(BindValueAt(input, resultPathValue.GetValue<string>(), bound));
+            }
+            var outcome = await GovernedEffectPorts.DispatchAsync(
+                mechanicId, configuration, input, EffectContext(cellId, operation, configuration),
+                null, _options.CancellationToken, _effectContext).ConfigureAwait(false);
+            return new PatternOutcome(outcome);
+        }
+
+        private GraphExecutionContext EffectContext(string cellId, JsonObject operation, JsonObject configuration) =>
+            new(
+                CapabilityId,
+                cellId,
+                _rootExecutionId + ":" + cellId,
+                _rootExecutionId,
+                operation["providerProfileId"]?.GetValue<string>(),
+                configuration,
+                null,
+                null,
+                null);
+
+        private string? Advance(string? fromCellId)
+        {
+            if (fromCellId is null || !RoutesByFrom.TryGetValue(fromCellId, out var routes)) return null;
+            foreach (var route in routes)
+            {
+                var toCellId = route["toCellId"]!.GetValue<string>();
+                if (!ProjectionCells.ContainsKey(toCellId)) continue;
+                _edgeTestimony.Add(new JsonObject
+                {
+                    ["edgeId"] = RouteKey(fromCellId, toCellId),
+                    ["admissionDisposition"] = "admitted",
+                    ["logicalOrder"] = _logicalOrder++
+                });
+                return toCellId;
+            }
+            return null;
+        }
+
+        private static string? ContinuationCell(JsonObject pattern, PatternOutcome outcome)
+        {
+            var participants = pattern["participantCellIds"]!.AsArray()
+                .Select(item => item!.GetValue<string>()).ToArray();
+            if (outcome.Routes is not null)
+                foreach (var route in outcome.Routes)
+                    if (participants.Contains(route, StringComparer.Ordinal)) return route;
+            if (pattern["patternType"]?.GetValue<string>() == "join"
+                && pattern["join"] is JsonObject join && join["joinCellId"] is JsonValue joinValue)
+                return joinValue.GetValue<string>();
+            if (participants.Length == 0) return null;
+            return pattern["patternType"]?.GetValue<string>() == "sequence" ? participants[^1] : participants[0];
+        }
+
+        private bool HasDeclaredFixtureOutcome(string cellId, JsonNode? input)
+        {
+            var portId = OperationsByCell.TryGetValue(cellId, out var operation) && operation["portId"] is JsonValue portValue
+                ? portValue.GetValue<string>() : null;
+            var scenarioId = string.Equals(cellId, TerminalCellId, StringComparison.Ordinal) ? ProjectionScenarioId : null;
+            return (scenarioId is not null && _options.GraphOutcomes?[scenarioId] is not null)
+                || (portId is not null && _options.PortOutcomes?[portId] is not null);
+        }
+
+        private PatternOutcome? TryResolveFixtureOutcome(string cellId, JsonNode? input)
+        {
+            var portId = OperationsByCell.TryGetValue(cellId, out var operation) && operation["portId"] is JsonValue portValue
+                ? portValue.GetValue<string>() : null;
+            var scenarioId = string.Equals(cellId, TerminalCellId, StringComparison.Ordinal) ? ProjectionScenarioId : null;
+            JsonNode? declared = null;
+            if (scenarioId is not null && _options.GraphOutcomes is not null && _options.GraphOutcomes[scenarioId] is JsonNode graphDeclared)
+                declared = graphDeclared;
+            else if (portId is not null && _options.PortOutcomes is not null && _options.PortOutcomes[portId] is JsonNode portDeclared)
+                declared = new JsonObject { ["outcomeValue"] = FixturePortOutput(portId, portDeclared, input) };
+            if (declared is null) return null;
+            var occurrenceKey = scenarioId ?? portId ?? cellId;
+            var occurrence = _fixtureOccurrence.TryGetValue(occurrenceKey, out var currentOccurrence) ? currentOccurrence : 0;
+            _fixtureOccurrence[occurrenceKey] = occurrence + 1;
+            var selected = declared is JsonArray declaredArray
+                ? declaredArray[Math.Min(occurrence, declaredArray.Count - 1)]
+                : declared;
+            if (selected is not JsonObject selectedObject)
+                throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_INVALID: '" + occurrenceKey + "'.");
+            JsonNode? referencedValue = null;
+            if (selectedObject["outcomeRef"] is JsonValue outcomeRefValue)
+            {
+                var outcomeRef = outcomeRefValue.GetValue<string>();
+                referencedValue = _options.GraphOutcomeCatalog?[outcomeRef];
+                if (referencedValue is null)
+                    throw new InvalidOperationException("FIXTURE_GRAPH_OUTCOME_REFERENCE_MISSING: '" + outcomeRef + "'.");
+            }
+            var outcomeVariant = selectedObject["outcomeVariant"]?.GetValue<string>();
+            var fixtureValue = ResolveFixtureGraphValue(
+                selectedObject["outcomeValue"]?.DeepClone()
+                    ?? referencedValue?.DeepClone()
+                    ?? WithOutcomeVariant(input, outcomeVariant)?.DeepClone(),
+                _options.GraphOutcomeCatalog ?? new JsonObject());
+            var outcomeDisposition = selectedObject["disposition"]?.GetValue<string>() ?? "completed";
+            return new PatternOutcome(fixtureValue?.DeepClone(), outcomeVariant, outcomeDisposition);
+        }
+
+        private void RecordCell(string cellId, JsonObject operation, PatternOutcome outcome)
+        {
+            var occurrence = _occurrenceByCell.TryGetValue(cellId, out var current) ? current : 0;
+            _occurrenceByCell[cellId] = occurrence + 1;
+            _cellTestimony.Add(new JsonObject
+            {
+                ["cellId"] = cellId,
+                ["cellAltitude"] = operation["altitude"]?.DeepClone() ?? "mechanic",
+                ["cellExecutionId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
+                ["occurrenceId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
+                ["outcomeVariant"] = outcome.Variant,
+                ["disposition"] = outcome.Disposition,
+                ["providerProfileId"] = operation["providerProfileId"]?.DeepClone(),
+                ["logicalOrder"] = _logicalOrder++
+            });
+        }
+
+        private JsonObject Compose(JsonNode? outcome, string variant)
+        {
+            var executions = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["executionId"] = _rootExecutionId + ":" + ProjectionScenarioId,
+                    ["rootExecutionId"] = _rootExecutionId,
+                    ["parentExecutionId"] = null,
+                    ["scenarioId"] = ProjectionScenarioId,
+                    ["disposition"] = "completed",
+                    ["outcome"] = null
+                }
+            };
+            return new JsonObject
+            {
+                ["disposition"] = "terminated",
+                ["outcome"] = outcome?.DeepClone(),
+                ["outcomeVariant"] = variant,
+                ["executions"] = executions,
+                ["observations"] = new JsonArray(),
+                ["graphExecution"] = new JsonObject
+                {
+                    ["disposition"] = "completed",
+                    ["outcome"] = outcome?.DeepClone(),
+                    ["outcomeVariant"] = variant,
+                    ["cellTestimony"] = _cellTestimony,
+                    ["edgeTestimony"] = _edgeTestimony
+                }
+            };
+        }
+    }
+
+    private static IReadOnlyList<string> ScenarioVariantsFor(string scenarioId) =>
+        ScenarioVariants.TryGetValue(scenarioId, out var variants) ? variants : Array.Empty<string>();
+
+    private static JsonNode? BindValueAt(JsonNode? source, string dottedPath, JsonNode? value)
+    {
+        var segments = dottedPath.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0) throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_MISSING");
+        if (segments.Any(segment => segment is "__proto__" or "prototype" or "constructor"))
+            throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '" + dottedPath + "'");
+        var result = source?.DeepClone() ?? new JsonObject();
+        var target = result;
+        foreach (var segment in segments.Take(segments.Length - 1))
+        {
+            if (target[segment] is JsonObject existing)
+            {
+                target = existing;
+            }
+            else if (target[segment] is null)
+            {
+                var created = new JsonObject();
+                target[segment] = created;
+                target = created;
+            }
+            else
+            {
+                throw new InvalidOperationException("PROJECTED_CAPABILITY_RESULT_PATH_INVALID: '" + dottedPath + "'");
+            }
+        }
+        target[segments[^1]] = value?.DeepClone();
+        return result;
+    }
+
+    private static JsonObject Finding(string code, string subjectId) => new()
+    {
+        ["code"] = code,
+        ["subjectId"] = subjectId
+    };
+
+    public static JsonObject Conformance(JsonObject? observedExecution = null)
+    {
+        var findings = new JsonArray();
+        if (observedExecution?["graphExecution"] is JsonObject graphExecution
+            && graphExecution["cellTestimony"] is JsonArray cellTestimony
+            && graphExecution["edgeTestimony"] is JsonArray edgeTestimony)
+        {
+            var declaredRoutes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var node in Projection["routes"]!.AsArray())
+            {
+                var route = node!.AsObject();
+                declaredRoutes.Add(RouteKey(route["fromCellId"]!.GetValue<string>(), route["toCellId"]!.GetValue<string>()));
+            }
+            foreach (var item in cellTestimony)
+            {
+                var cellId = item?["cellId"]?.GetValue<string>() ?? "";
+                if (!OperationsByCell.ContainsKey(cellId)) findings.Add(Finding("UNEXPECTED_CELL_EXECUTED", cellId));
+                if (OperationsByCell.TryGetValue(cellId, out var operation) && operation["providerProfileId"] is not null
+                    && string.IsNullOrEmpty(item?["providerProfileId"]?.GetValue<string>()))
+                    findings.Add(Finding("PROVIDER_TESTIMONY_GAP", item?["cellExecutionId"]?.GetValue<string>() ?? ""));
+            }
+            foreach (var item in edgeTestimony)
+            {
+                var edgeId = item?["edgeId"]?.GetValue<string>() ?? "";
+                if (!declaredRoutes.Contains(edgeId)) findings.Add(Finding("UNEXPECTED_EDGE_TRAVERSED", edgeId));
+            }
+        }
+        else
+        {
+            findings.Add(Finding("EXECUTION_NOT_OBSERVED", "execution"));
+        }
+        var admitted = findings.Count == 0;
+        var closures = new JsonObject();
+        foreach (var closure in ConformanceClosures)
+        {
+            var closureId = closure!.GetValue<string>();
+            closures[closureId] = new JsonObject
+            {
+                ["closureId"] = closureId,
+                ["disposition"] = admitted ? "PASS" : "FAIL",
+                ["findings"] = findings.DeepClone()
+            };
+        }
+        return new JsonObject
+        {
+            ["queryId"] = "semantic-execution-graph-conformance",
+            ["capabilityId"] = CapabilityId,
+            ["closures"] = closures,
+            ["platformMechanics"] = new JsonObject { ["disposition"] = "RESOLVED", ["resolutions"] = new JsonArray() },
+            ["executableOrigin"] = "PROJECTED_ONLY",
+            ["admissionDisposition"] = admitted ? "ADMITTED" : "REJECTED",
+            ["findings"] = findings
+        };
+    }
+
+    public static async Task<int> RunCliAsync(string[] args)
+    {
+        var argument = args.Length > 0 ? args[0] : (Console.IsInputRedirected ? Console.In.ReadToEnd().Trim() : "");
+        if (argument.StartsWith("--fixture=", StringComparison.Ordinal))
+        {
+            var fixtureId = argument.Substring("--fixture=".Length);
+            var result = await RunFixtureAsync(fixtureId).ConfigureAwait(false);
+            Console.WriteLine(result.ToJsonString(RelaxedJson));
+            var fixture = Fixtures["fixtures"] is JsonArray fixtures
+                ? fixtures.Select(node => node!.AsObject())
+                    .FirstOrDefault(candidate => candidate["fixtureId"]?.GetValue<string>() == fixtureId)
+                : null;
+            return fixture is not null
+                && result["disposition"]?.GetValue<string>() == fixture["expected"]?["disposition"]?.GetValue<string>() ? 0 : 1;
+        }
+        if (argument.Length == 0) throw new InvalidOperationException("Expected canonical JSON input as one argument or on stdin.");
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(argument);
+        }
+        catch (JsonException)
+        {
+            if (argument.StartsWith("{", StringComparison.Ordinal)
+                || argument.StartsWith("[", StringComparison.Ordinal)
+                || argument.StartsWith("\\"", StringComparison.Ordinal)) throw;
+            parsed = JsonValue.Create(argument);
+        }
+        var execution = await ExecuteAsync(parsed).ConfigureAwait(false);
+        Console.WriteLine(execution.ToJsonString(RelaxedJson));
+        var outcome = execution["outcome"] as JsonObject;
+        var interfaceExit = outcome?["interfaceExitDisposition"]?.GetValue<string>();
+        return execution["disposition"]?.GetValue<string>() != "terminated" || interfaceExit == "NONZERO" ? 1 : 0;
+    }
+}
+`;
   }
 
   private renderCli(): string {
@@ -786,6 +963,17 @@ public static async Task<int> RunCliAsync(string[] args)
     ].join("\n");
   }
 
+  private contentItems(): string {
+    return [
+      "  <ItemGroup>",
+      "    <Content Include=\"capability-carrier.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "    <Content Include=\"execution-patterns.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "    <Content Include=\"execution-operations.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "    <Content Include=\"capability-fixtures.json\" CopyToOutputDirectory=\"PreserveNewest\" />",
+      "  </ItemGroup>"
+    ].join("\n");
+  }
+
   private renderCliProject(adapterProjectRef: string): string {
     return [
       "<Project Sdk=\"Microsoft.NET.Sdk\">",
@@ -799,8 +987,10 @@ public static async Task<int> RunCliAsync(string[] args)
       "  </PropertyGroup>",
       "  <ItemGroup>",
       "    <Compile Include=\"Program.generated.cs\" />",
+      "    <Compile Include=\"CapabilityOperations.generated.cs\" />",
       "    <Compile Include=\"ProjectedConsumerCli.generated.cs\" />",
       "  </ItemGroup>",
+      this.contentItems(),
       "  <ItemGroup>",
       `    <ProjectReference Include="${adapterProjectRef}" />`,
       "  </ItemGroup>",
@@ -822,8 +1012,10 @@ public static async Task<int> RunCliAsync(string[] args)
       "  </PropertyGroup>",
       "  <ItemGroup>",
       "    <Compile Include=\"Program.generated.cs\" />",
+      "    <Compile Include=\"CapabilityOperations.generated.cs\" />",
       "    <Compile Include=\"Capability.projected.test.generated.cs\" />",
       "  </ItemGroup>",
+      this.contentItems(),
       "  <ItemGroup>",
       `    <ProjectReference Include="${adapterProjectRef}" />`,
       "  </ItemGroup>",

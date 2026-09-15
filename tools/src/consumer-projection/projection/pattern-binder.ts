@@ -76,6 +76,10 @@ function strings(value: unknown): readonly string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
 }
 
+export function carrierCellRef(value: string): string {
+  return semanticId(value);
+}
+
 function semanticId(value: string): string {
   const normalized = value
     .toLowerCase()
@@ -624,6 +628,14 @@ function cellExpression(configuration: JsonRecord | undefined): unknown {
   return typeof configuration.op === "string" ? configuration : undefined;
 }
 
+function rawOutcomeVariants(cell: JsonRecord): readonly string[] {
+  return Object.freeze([...strings(record(cell.outcome, "OUTCOME").variants)]);
+}
+
+function operationPortId(configuration: JsonRecord | undefined): string | undefined {
+  return optionalText(configuration?.portId) ?? optionalText(optionalRecord(configuration?.binding)?.portId);
+}
+
 function buildOperations(view: GraphView, cellById: ReadonlyMap<string, JsonRecord>,
     registry: MechanicRegistry): readonly CompiledOperation[] {
   const operations = view.requiredProviderSlots.map((slot) => {
@@ -636,6 +648,8 @@ function buildOperations(view: GraphView, cellById: ReadonlyMap<string, JsonReco
     const providerModule = resolution.profileModule.length > 0 ? resolution.profileModule : resolution.portModule;
     const providerExport = resolution.profileExport.length > 0 ? resolution.profileExport : resolution.portExport;
     const expression = cellExpression(configuration);
+    const portId = operationPortId(configuration);
+    const providerSlotId = optionalText(executionOf(cell).providerSlotId);
     return Object.freeze({
       operationId: semanticId(optionalText(configuration?.operationId) ?? text(slot.slotId, "SLOT_ID")),
       cellId,
@@ -644,17 +658,26 @@ function buildOperations(view: GraphView, cellById: ReadonlyMap<string, JsonReco
       providerProfileId: resolution.profileId,
       ...(providerModule.length > 0 ? { providerModule } : {}),
       ...(providerExport.length > 0 ? { providerExport } : {}),
-      ...(expression !== undefined ? { expression } : {})
+      ...(expression !== undefined ? { expression } : {}),
+      ...(configuration !== undefined ? { configuration } : {}),
+      ...(portId !== undefined ? { portId } : {}),
+      ...(providerSlotId !== undefined ? { providerSlotId } : {}),
+      invocation: resolution.invocation,
+      effectClassification: resolution.effectClassification,
+      sourceUnit: resolution.sourceUnit,
+      ...(resolution.portModule.length > 0 ? { portModule: resolution.portModule } : {}),
+      ...(resolution.portExport.length > 0 ? { portExport: resolution.portExport } : {}),
+      resultVariants: rawOutcomeVariants(cell)
     });
   });
   return Object.freeze(operations.sort((left, right) => compare(left.operationId, right.operationId)));
 }
 
 export function bindCapabilityExecution(graph: JsonRecord,
-    options?: { readonly target?: string }): BoundCapabilityExecution {
+    options?: { readonly target?: string; readonly registry?: MechanicRegistry }): BoundCapabilityExecution {
   const view = graphView(graph);
   const target = (options?.target ?? "node") as ConsumerProjectionTarget;
-  const registry = MechanicRegistry.load(REPOSITORY_ROOT, target);
+  const registry = options?.registry ?? MechanicRegistry.load(REPOSITORY_ROOT, target);
   const cellById = new Map<string, JsonRecord>(view.cells.map((cell) => [cellIdOf(cell), cell] as const));
   const slotMechanicByCell = new Map<string, string>();
   for (const slot of view.requiredProviderSlots) {
