@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/fractal-execution-carrier.v1.schema.json",
+  "title": "Fractal execution carrier v1",
+  "description": "The single carrier contract every language projection speaks: Capability -> Feature -> Scenario(Input -> Event{Action} -> Outcome{Experience}). Execution carriers are scenario cells, event execution projections, mechanic circuits and provider circuits. Contract, data and responsibility identities are referenced, never inlined; decisionality is code and configuration is data; semantic progress is the canonical transition-v2 enum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["carrierType", "capabilityId", "features", "scenarioCells", "eventExecutionProjections", "mechanicCircuits", "providerCircuits"],
+  "properties": {
+    "carrierType": { "const": "fractal-execution-carrier.v1" },
+    "capabilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "features": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/feature" } },
+    "scenarioCells": { "type": "array", "items": { "$ref": "#/$defs/scenarioCell" } },
+    "eventExecutionProjections": { "type": "array", "items": { "$ref": "#/$defs/eventExecutionProjection" } },
+    "mechanicCircuits": { "type": "array", "items": { "$ref": "#/$defs/mechanicCircuit" } },
+    "providerCircuits": { "type": "array", "items": { "$ref": "#/$defs/providerCircuit" } }
+  },
+  "$defs": {
+    "altitude": { "type": "string", "enum": ["scenario", "mechanic", "provider", "physical"] },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "valueType": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataType"],
+      "properties": {
+        "dataType": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variantId", "terminal"],
+      "properties": {
+        "variantId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "terminal": { "type": "boolean" }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routeId", "semanticProgress"],
+      "properties": {
+        "routeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "targetScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "productId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" }
+      }
+    },
+    "responsibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["responsibilityId", "statement"],
+      "properties": {
+        "responsibilityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "statement": { "type": "string", "minLength": 1 }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "actionId", "responsibility"],
+      "properties": {
+        "eventId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "actionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "responsibility": { "$ref": "#/$defs/responsibility" },
+        "executionProjectionRef": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcomeId", "experience", "product", "variants"],
+      "properties": {
+        "outcomeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "experience": { "type": "string", "minLength": 1 },
+        "product": { "$ref": "#/$defs/data" },
+        "variants": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/variant" } }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioId", "input", "event", "outcome", "routes"],
+      "properties": {
+        "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "input": { "$ref": "#/$defs/data" },
+        "event": { "$ref": "#/$defs/event" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["featureId", "name", "scenarios"],
+      "properties": {
+        "featureId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "name": { "type": "string", "minLength": 1 },
+        "scenarios": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scenario" } }
+      }
+    },
+    "scenarioCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioCellType", "scenarioId", "sequence", "input", "event", "outcome", "routes"],
+      "properties": {
+        "scenarioCellType": { "const": "scenario-cell.v1" },
+        "scenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "input": { "$ref": "#/$defs/data" },
+        "event": { "$ref": "#/$defs/event" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } }
+      }
+    },
+    "executionCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellId", "altitude", "input", "responsibility", "result", "providerProjectionRefs"],
+      "properties": {
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "altitude": { "$ref": "#/$defs/altitude" },
+        "input": { "$ref": "#/$defs/data" },
+        "responsibility": { "$ref": "#/$defs/responsibility" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dataType", "variants"],
+          "properties": {
+            "dataType": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+            "variants": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } }
+          }
+        },
+        "mechanicProjectionRef": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "providerProjectionRefs": { "type": "array", "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } }
+      }
+    },
+    "localRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fromCellId", "toCellId", "product", "semanticProgress"],
+      "properties": {
+        "fromCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "toCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "product": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "semanticProgress": { "$ref": "scenario-transition.v2.schema.json#/properties/semanticProgress" }
+      }
+    },
+    "eventExecutionProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventExecutionProjectionType", "projectionId", "eventId", "actionId", "parentScenarioId", "input", "result", "rootCellId", "cells", "routes"],
+      "properties": {
+        "eventExecutionProjectionType": { "const": "event-execution-projection.v1" },
+        "projectionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "eventId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "actionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "parentScenarioId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "input": { "$ref": "#/$defs/data" },
+        "result": { "$ref": "#/$defs/data" },
+        "rootCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "cells": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/executionCell" } },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/localRoute" } }
+      }
+    },
+    "mechanicCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellId", "input", "mechanicId", "result"],
+      "properties": {
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "input": { "$ref": "#/$defs/data" },
+        "mechanicId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dataType", "variants"],
+          "properties": {
+            "dataType": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "variants": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } }
+          }
+        }
+      }
+    },
+    "mechanicCircuit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mechanicProjectionType", "projectionId", "parentExecutionCellId", "rootCellId", "cells", "routes"],
+      "properties": {
+        "mechanicProjectionType": { "const": "mechanic-circuit.v1" },
+        "projectionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "parentExecutionCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "rootCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "cells": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/mechanicCell" } },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/localRoute" } }
+      }
+    },
+    "providerCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellId", "physicalInput", "nativeOperation", "physicalResult"],
+      "properties": {
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "physicalInput": { "$ref": "#/$defs/data" },
+        "nativeOperation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId", "boundary", "effect"],
+          "properties": {
+            "operationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "boundary": { "type": "string", "minLength": 1 },
+            "effect": { "type": "string", "minLength": 1 }
+          }
+        },
+        "physicalResult": { "$ref": "#/$defs/data" }
+      }
+    },
+    "providerCircuit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providerCircuitType", "projectionId", "parentExecutionCellId", "rootCellId", "cells", "routes"],
+      "properties": {
+        "providerCircuitType": { "const": "provider-circuit.v1" },
+        "projectionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "parentExecutionCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "rootCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "cells": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/providerCell" } },
+        "routes": { "type": "array", "items": { "$ref": "#/$defs/localRoute" } }
+      }
+    }
+  }
+}

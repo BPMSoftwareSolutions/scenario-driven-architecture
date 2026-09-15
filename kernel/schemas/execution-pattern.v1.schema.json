@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-pattern.v1.schema.json",
+  "title": "Execution pattern catalog v1",
+  "description": "The common data-pattern catalog lowered from a canonical execution graph. Each pattern declares its participants, contract references, the decisional fields a projection may branch on, and its invariants; everything else is data. Language projections register one resolver per patternType in their mechanic registry under executionPatterns (see $defs/registration), so pattern semantics are implemented once per language and reused by every capability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["catalogType", "patterns"],
+  "properties": {
+    "catalogType": { "const": "execution-pattern-catalog.v1" },
+    "patterns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/pattern" } }
+  },
+  "$defs": {
+    "patternType": {
+      "type": "string",
+      "description": "The transition-v2 topology kinds plus the kernel-native fold.",
+      "enum": ["sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation", "for-each"]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "values": { "type": "array", "items": true },
+        "default": true
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["patternId", "patternType", "participantCellIds", "inputContractId", "outputContractId", "decisions", "invariants", "dataRefs"],
+      "properties": {
+        "patternId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "patternType": { "$ref": "#/$defs/patternType" },
+        "participantCellIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+        "inputContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "outputContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "decisions": {
+          "type": "array",
+          "description": "The only fields a projection may branch on. Empty for non-decisional patterns.",
+          "items": { "$ref": "#/$defs/decision" }
+        },
+        "invariants": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "dataRefs": {
+          "type": "array",
+          "description": "Configuration this pattern reads as data; never interpreted as behavior.",
+          "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    },
+    "registration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["patternType", "providerModule", "providerExport", "mode", "effectClassification"],
+      "properties": {
+        "patternType": { "$ref": "#/$defs/patternType" },
+        "providerModule": { "type": "string", "minLength": 1 },
+        "providerExport": { "type": "string", "minLength": 1 },
+        "mode": { "type": "string", "enum": ["execute", "codegen"] },
+        "effectClassification": { "type": "string", "enum": ["pure", "effect"] }
+      }
+    }
+  }
+}
