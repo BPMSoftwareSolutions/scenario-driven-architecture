@@ -356,6 +356,18 @@ test("full mechanics projects the checked-in generic capability through publicat
   assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
 });
 
+// Live outcomes vary by fetch time, but every target must produce the live
+// result when the credential is available: never one target resolving and
+// another falling back to provider-unavailable.
+function assertLiveResolution(result) {
+  if (!process.env.RAPID_API_KEY) return;
+  const payload = result?.outcome?.payload;
+  assert.ok(payload, `live payload missing: ${JSON.stringify(result?.outcome)}`);
+  assert.equal(payload.symbol, "QQQ");
+  assert.equal(typeof payload.observedPrice, "number", `live price missing: ${JSON.stringify(result?.outcome)}`);
+  assert.equal(payload.sourceAttribution, "Nasdaq Real Time Price");
+}
+
 test("the estate equity plan executes the emitted body end-to-end", {
   skip: process.env.SFX_EMBODY_ROOT ? false : "SFX_EMBODY_ROOT is not set"
 }, async () => {
@@ -370,6 +382,7 @@ test("the estate equity plan executes the emitted body end-to-end", {
   const execution = await runtime.runFixture("equity-qqq-evidence-resolves");
   assert.equal(execution.disposition, "terminated");
   assert.equal(execution.graphExecution.outcomeVariant, "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED");
+  assertLiveResolution(execution);
   const conformance = runtime.conformance(execution);
   assert.equal(conformance.admissionDisposition, "ADMITTED", JSON.stringify(conformance.findings));
   assert.equal(projection.plan.files.some((file) => JSON.stringify(file.content).includes("graph-v1-compatibility-provider")), false);
@@ -533,6 +546,7 @@ test("the csharp estate plan builds and executes the emitted body end-to-end", {
   const execution = JSON.parse(lines[lines.length - 1]);
   assert.equal(execution.disposition, "terminated");
   assert.equal(execution.outcomeVariant, "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED");
+  assertLiveResolution(execution);
 });
 
 function pythonExecutable() {
@@ -671,6 +685,7 @@ test("the estate equity plan executes the python emitted body end-to-end", {
   const result = JSON.parse(execution.stdout.trim().split(/\r?\n/).at(-1));
   assert.equal(result.disposition, "terminated");
   assert.equal(result.graphExecution.outcomeVariant, "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED");
+  assertLiveResolution(result);
   const pythonFile = projection.plan.files.find((file) => file.relativePath === "python/consumer-execution.generated.py");
   assert.ok(pythonFile && /^sha256:[0-9a-f]{64}$/.test(pythonFile.digest), "python execution body digest");
   assert.ok(pythonFile.sourcePointers.length > 0, "python execution body sourcePointers");
