@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Graph;
 
@@ -360,6 +364,128 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
             Assert.NotNull(observed[index]["completedAt"]);
             Assert.NotNull(observed[index]["durationMilliseconds"]);
         }
+    }
+
+    [Fact]
+    public async Task Carrier_entry_admits_from_the_plan_catalog_for_the_kernel_native_contract_admission_mechanic()
+    {
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["required"] = new JsonArray("value"),
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["value"] = new JsonObject { ["type"] = "string", ["minLength"] = 1 }
+            }
+        };
+        var schemaJson = schema.ToJsonString(new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        });
+        var schemaDigest = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(schemaJson))).ToLowerInvariant();
+        var admit = new JsonObject
+        {
+            ["cellId"] = "cell:admit",
+            ["semanticAddress"] = "fixture/cell:admit",
+            ["altitude"] = "mechanic",
+            ["parentCellId"] = null,
+            ["input"] = new JsonObject { ["portId"] = "cell:admit:input", ["contractId"] = "input.v1" },
+            ["execution"] = new JsonObject
+            {
+                ["kind"] = "mechanic",
+                ["authorityId"] = "operation:sda-schema-contract-admission.v1",
+                ["authorityDigest"] = "sha256:" + new string('a', 64),
+                ["protocolRef"] = "cell-execution-protocol.v1",
+                ["providerSlotId"] = "slot:cell:admit",
+                ["configuration"] = new JsonObject
+                {
+                    ["kind"] = "invoke-port",
+                    ["portId"] = "admit",
+                    ["binding"] = new JsonObject
+                    {
+                        ["platformCapabilityId"] = "sda-schema-contract-admission.v1",
+                        ["configuration"] = new JsonObject
+                        {
+                            ["expression"] = new JsonObject
+                            {
+                                ["op"] = "literal",
+                                ["value"] = new JsonObject { ["admitted"] = true }
+                            }
+                        }
+                    }
+                }
+            },
+            ["outcome"] = new JsonObject
+            {
+                ["portId"] = "cell:admit:outcome",
+                ["contractId"] = "semantic-value.v1",
+                ["variants"] = new JsonArray("SUCCESS")
+            },
+            ["sourcePointers"] = new JsonArray("fixture.json#/cell:admit"),
+            ["sourceAuthorityDigests"] = new JsonArray("sha256:" + new string('a', 64)),
+            ["terminal"] = true
+        };
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphId"] = "graph:native-admission",
+            ["graphVersion"] = "1.0.0",
+            ["rootCellId"] = "cell:admit",
+            ["authority"] = new JsonObject
+            {
+                ["capabilityId"] = "native-admission",
+                ["authorityDigest"] = "sha256:" + new string('a', 64),
+                ["sourceRefs"] = new JsonArray("fixture.json")
+            },
+            ["cells"] = new JsonArray(admit),
+            ["edges"] = new JsonArray(),
+            ["decompositions"] = new JsonArray(),
+            ["edgeGroups"] = new JsonArray(),
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray(new JsonObject
+            {
+                ["slotId"] = "slot:cell:admit",
+                ["cellId"] = "cell:admit",
+                ["mechanicId"] = "sda-schema-contract-admission.v1",
+                ["profileConstraints"] = new JsonArray("profile-bound")
+            })
+        };
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["target"] = "csharp",
+            ["canonicalGraph"] = graph.DeepClone(),
+            ["canonicalGraphDigest"] = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph),
+            ["contractCatalog"] = new JsonObject
+            {
+                ["contracts"] = new JsonObject
+                {
+                    ["input.v1"] = new JsonObject
+                    {
+                        ["schema"] = schema.DeepClone(),
+                        ["schemaDigest"] = schemaDigest
+                    }
+                }
+            }
+        };
+        var configuration = new JsonObject
+        {
+            ["targetId"] = "csharp",
+            ["overlayBindings"] = new JsonArray()
+        };
+
+        var accepted = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration, new JsonObject { ["plan"] = plan.DeepClone(), ["input"] = new JsonObject { ["value"] = "ok" } });
+        Assert.Equal("completed", accepted["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(new JsonObject { ["admitted"] = true }, accepted["outcome"]));
+
+        var rejected = await SemanticExecutionGraphExecutionProvider.ExecuteSemanticExecutionGraph(
+            configuration, new JsonObject { ["plan"] = plan.DeepClone(), ["input"] = new JsonObject { ["value"] = 7 } });
+        Assert.Equal("rejected", rejected["disposition"]!.GetValue<string>());
+        Assert.Equal("INPUT_REJECTED", rejected["outcomeVariant"]!.GetValue<string>());
     }
 }
 

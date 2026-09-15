@@ -1285,3 +1285,45 @@ test("every admitted language target is observable and no target is silently wai
     }
   }
 });
+
+test("carrier entry admits from the plan catalog for the kernel-native contract-admission mechanic", async () => {
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(path.join(
+    REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs")).href);
+  const { canonicalGraphDigest } = await api();
+  const admit = cell("cell:admit", {
+    authorityId: "operation:sda-schema-contract-admission.v1",
+    inputContract: "input.v1",
+    outcomeContract: "semantic-value.v1",
+    terminal: true
+  });
+  admit.execution.configuration = {
+    kind: "invoke-port",
+    portId: "admit",
+    binding: {
+      platformCapabilityId: "sda-schema-contract-admission.v1",
+      configuration: { expression: { op: "literal", value: { admitted: true } } }
+    }
+  };
+  const source = graph("native-admission", admit, [admit], []);
+  source.requiredProviderSlots = [{
+    slotId: "slot:cell:admit", cellId: "cell:admit",
+    mechanicId: "sda-schema-contract-admission.v1", profileConstraints: ["profile-bound"]
+  }];
+  const schema = { type: "object", required: ["value"], additionalProperties: false,
+    properties: { value: { type: "string", minLength: 1 } } };
+  const plan = {
+    executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v3",
+    target: "node",
+    canonicalGraph: source,
+    canonicalGraphDigest: canonicalGraphDigest(source),
+    contractCatalog: { contracts: { "input.v1": {
+      schema, schemaDigest: crypto.createHash("sha256").update(JSON.stringify(schema)).digest("hex") } } }
+  };
+  const configuration = { targetId: "node", overlayBindings: [] };
+  const accepted = await executeSemanticExecutionGraph(configuration, { plan, input: { value: "ok" } });
+  assert.equal(accepted.disposition, "completed");
+  assert.deepEqual(accepted.outcome, { admitted: true });
+  const rejected = await executeSemanticExecutionGraph(configuration, { plan, input: { value: 7 } });
+  assert.equal(rejected.disposition, "rejected");
+  assert.equal(rejected.outcomeVariant, "INPUT_REJECTED");
+});

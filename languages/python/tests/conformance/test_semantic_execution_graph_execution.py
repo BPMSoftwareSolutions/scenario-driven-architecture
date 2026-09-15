@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 from scenario_kernel.adapters import (
     build_semantic_execution_graph_overlay,
+    canonical_graph_digest,
     create_declared_read_provider,
     create_mechanic_provider,
     create_platform_effect_provider,
@@ -284,3 +287,86 @@ def test_carrier_entry_forwards_the_observation_sink() -> None:
     assert observed[0]["startedAt"] == "2026-09-14T12:00:00.000000+00:00"
     assert observed[0]["durationMilliseconds"] == 0.0
     assert observed[0]["cellAltitude"] == "mechanic"
+
+
+def test_carrier_entry_admits_from_the_plan_catalog_for_the_kernel_native_contract_admission_mechanic() -> None:
+    authority_digest = "sha256:" + "a" * 64
+    admit: dict[str, Any] = {
+        "cellId": "cell:admit",
+        "semanticAddress": "fixture/cell:admit",
+        "altitude": "mechanic",
+        "parentCellId": None,
+        "input": {"portId": "cell:admit:input", "contractId": "input.v1"},
+        "execution": {
+            "kind": "mechanic",
+            "authorityId": "operation:sda-schema-contract-admission.v1",
+            "authorityDigest": authority_digest,
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:admit",
+            "configuration": {
+                "kind": "invoke-port",
+                "portId": "admit",
+                "binding": {
+                    "platformCapabilityId": "sda-schema-contract-admission.v1",
+                    "configuration": {"expression": {"op": "literal", "value": {"admitted": True}}},
+                },
+            },
+        },
+        "outcome": {"portId": "cell:admit:outcome", "contractId": "semantic-value.v1", "variants": ["SUCCESS"]},
+        "sourcePointers": ["fixture.json#/cell:admit"],
+        "sourceAuthorityDigests": [authority_digest],
+        "terminal": True,
+    }
+    source: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v1",
+        "graphId": "graph:native-admission",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:admit",
+        "authority": {
+            "capabilityId": "native-admission",
+            "authorityDigest": authority_digest,
+            "sourceRefs": ["fixture.json"],
+        },
+        "cells": [admit],
+        "edges": [],
+        "decompositions": [],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [{
+            "slotId": "slot:cell:admit",
+            "cellId": "cell:admit",
+            "mechanicId": "sda-schema-contract-admission.v1",
+            "profileConstraints": ["profile-bound"],
+        }],
+    }
+    schema: dict[str, Any] = {
+        "type": "object",
+        "required": ["value"],
+        "additionalProperties": False,
+        "properties": {"value": {"type": "string", "minLength": 1}},
+    }
+    plan: dict[str, Any] = {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": "node",
+        "canonicalGraph": source,
+        "canonicalGraphDigest": canonical_graph_digest(source),
+        "contractCatalog": {
+            "contracts": {
+                "input.v1": {
+                    "schema": schema,
+                    "schemaDigest": hashlib.sha256(
+                        json.dumps(schema, separators=(",", ":")).encode("utf-8")
+                    ).hexdigest(),
+                }
+            }
+        },
+    }
+    configuration = {"targetId": "node", "overlayBindings": []}
+
+    accepted = execute_semantic_execution_graph(configuration, {"plan": plan, "input": {"value": "ok"}})
+    assert accepted["disposition"] == "completed"
+    assert accepted["outcome"] == {"admitted": True}
+
+    rejected = execute_semantic_execution_graph(configuration, {"plan": plan, "input": {"value": 7}})
+    assert rejected["disposition"] == "rejected"
+    assert rejected["outcomeVariant"] == "INPUT_REJECTED"

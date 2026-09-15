@@ -1,10 +1,13 @@
 package scenario.kernel.platform;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class SemanticExecutionGraphExecutionProvider {
+    private static final String NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1";
+
     @FunctionalInterface
     public interface ProviderResolver {
         SemanticExecutionGraphScheduler.Provider resolve(Map<String, Object> binding, Map<String, Object> configuration) throws Exception;
@@ -36,7 +39,26 @@ public final class SemanticExecutionGraphExecutionProvider {
         }
         String rootExecutionId = resolvedContext.get("rootExecutionId") instanceof String contextRoot ? contextRoot
             : resolvedConfiguration.get("rootExecutionId") instanceof String declaredRoot ? declaredRoot : null;
-        return new SemanticExecutionGraphScheduler(plan, providers).execute(caseInput, rootExecutionId);
+        SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options.builder(providers)
+            .admitContract(resolveContractAdmission(plan, resolvedContext))
+            .build();
+        return new SemanticExecutionGraphScheduler(plan, options).execute(caseInput, rootExecutionId);
+    }
+
+    private static SemanticExecutionGraphScheduler.ContractAdmission resolveContractAdmission(
+        Map<String, Object> plan,
+        Map<String, Object> context
+    ) {
+        if (context.get("admitContract") instanceof SemanticExecutionGraphScheduler.ContractAdmission supplied) {
+            return supplied;
+        }
+        if (plan.get("contractCatalog") instanceof Map<?, ?> rawCatalog
+            && rawCatalog.get("contracts") instanceof Map<?, ?> contracts
+            && !contracts.isEmpty()) {
+            SemanticContractCatalogAdmission admission = new SemanticContractCatalogAdmission(cast(rawCatalog));
+            return (contractId, value, direction, cellId) -> admission.admits(contractId, value);
+        }
+        return null;
     }
 
     private static Map<String, Object> resolvePlan(Object input, Map<String, Object> configuration) {
@@ -58,13 +80,30 @@ public final class SemanticExecutionGraphExecutionProvider {
             overlay = cast(rawOverlay);
         } else {
             Object bindingsValue = configuration.get("overlayBindings");
-            if (!(bindingsValue instanceof List<?>)) {
+            if (!(bindingsValue instanceof List<?> declaredBindings)) {
                 throw new IllegalStateException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
+            }
+            List<Object> bindings = new ArrayList<>();
+            boolean nativeDeclared = false;
+            for (Object item : declaredBindings) {
+                bindings.add(item);
+                if (item instanceof Map<?, ?> entry
+                    && NATIVE_CONTRACT_ADMISSION_ID.equals(String.valueOf(entry.get("mechanicId")))) {
+                    nativeDeclared = true;
+                }
+            }
+            if (!nativeDeclared) {
+                Map<String, Object> nativeBinding = new LinkedHashMap<>();
+                nativeBinding.put("mechanicId", NATIVE_CONTRACT_ADMISSION_ID);
+                nativeBinding.put("providerProfileId", NATIVE_CONTRACT_ADMISSION_ID);
+                nativeBinding.put("providerProfileDigest", "sha256:" + "0".repeat(64));
+                nativeBinding.put("implementationRef", "kernel:native-contract-admission");
+                bindings.add(nativeBinding);
             }
             Map<String, Object> rule = new LinkedHashMap<>();
             rule.put("targetId", configuration.get("targetId"));
             rule.put("overlayId", configuration.get("overlayId"));
-            rule.put("bindings", bindingsValue);
+            rule.put("bindings", bindings);
             Map<String, Object> overlayInput = new LinkedHashMap<>();
             overlayInput.put("canonicalGraph", graph);
             overlayInput.put("canonicalGraphDigest", digest);
@@ -78,10 +117,45 @@ public final class SemanticExecutionGraphExecutionProvider {
         plan.put("canonicalGraph", graph);
         plan.put("canonicalGraphDigest", digest);
         plan.put("realizationOverlay", mergedOverlay);
+        if (carrier.get("contractCatalog") instanceof Map<?, ?> contractCatalog) {
+            plan.put("contractCatalog", contractCatalog);
+        }
         return plan;
     }
 
     private static Map<String, SemanticExecutionGraphScheduler.Provider> resolveProviders(
+        Map<String, Object> plan,
+        Map<String, Object> configuration,
+        Map<String, Object> context
+    ) throws Exception {
+        List<Map<String, Object>> bindings = new ArrayList<>();
+        Object bindingsValue = plan.get("realizationOverlay") instanceof Map<?, ?> overlay
+            ? overlay.get("providerBindings") : null;
+        if (bindingsValue instanceof List<?> declared) {
+            for (Object item : declared) bindings.add(cast(item));
+        }
+        boolean nativeRequired = bindings.stream().anyMatch(binding ->
+            NATIVE_CONTRACT_ADMISSION_ID.equals(String.valueOf(binding.get("providerProfileId"))));
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers;
+        try {
+            providers = resolveBaseProviders(plan, configuration, context);
+        } catch (IllegalStateException error) {
+            boolean nativeOnly = !bindings.isEmpty() && bindings.stream().allMatch(binding ->
+                NATIVE_CONTRACT_ADMISSION_ID.equals(String.valueOf(binding.get("providerProfileId"))));
+            if (nativeOnly && String.valueOf(error.getMessage()).contains("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")) {
+                providers = new LinkedHashMap<>();
+            } else {
+                throw error;
+            }
+        }
+        Map<String, SemanticExecutionGraphScheduler.Provider> resolved = new LinkedHashMap<>(providers);
+        if (nativeRequired && resolved.get(NATIVE_CONTRACT_ADMISSION_ID) == null) {
+            resolved.put(NATIVE_CONTRACT_ADMISSION_ID, SemanticExecutionGraphMechanicProvider.createMechanicProvider());
+        }
+        return resolved;
+    }
+
+    private static Map<String, SemanticExecutionGraphScheduler.Provider> resolveBaseProviders(
         Map<String, Object> plan,
         Map<String, Object> configuration,
         Map<String, Object> context

@@ -1,6 +1,11 @@
 package platform
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
+
+const nativeContractAdmissionID = "sda-schema-contract-admission.v1"
 
 func ExecuteSemanticExecutionGraph(configuration map[string]any, input any, context map[string]any) (map[string]any, error) {
 	plan, err := executeGraphPlan(input, configuration)
@@ -8,6 +13,10 @@ func ExecuteSemanticExecutionGraph(configuration map[string]any, input any, cont
 		return nil, err
 	}
 	providers, err := resolveGraphProviders(plan, configuration, context)
+	if err != nil {
+		return nil, err
+	}
+	admitContract, err := resolveContractAdmission(plan, context)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +36,11 @@ func ExecuteSemanticExecutionGraph(configuration map[string]any, input any, cont
 			rootExecutionID = text
 		}
 	}
-	scheduler, err := NewSemanticExecutionGraphScheduler(plan, providers)
+	scheduler, err := NewSemanticExecutionGraphSchedulerWithOptions(plan, GraphSchedulerOptions{
+		Providers:       providers,
+		AdmitContract:   admitContract,
+		RootExecutionID: rootExecutionID,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +77,8 @@ func executeGraphPlan(input any, configuration map[string]any) (map[string]any, 
 			return nil, fmt.Errorf("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING")
 		}
 		built, err := BuildSemanticExecutionGraphOverlay(map[string]any{
-			"targetId": configuration["targetId"], "overlayId": configuration["overlayId"], "bindings": bindings,
+			"targetId": configuration["targetId"], "overlayId": configuration["overlayId"],
+			"bindings": synthesizeNativeContractAdmission(bindings),
 		}, map[string]any{"canonicalGraph": graph, "canonicalGraphDigest": digest})
 		if err != nil {
 			return nil, err
@@ -82,37 +96,101 @@ func executeGraphPlan(input any, configuration map[string]any) (map[string]any, 
 	if target == "" {
 		target = "node"
 	}
-	return map[string]any{
+	result := map[string]any{
 		"executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
 		"target":                      target,
 		"canonicalGraph":              graph,
 		"canonicalGraphDigest":        digest,
 		"realizationOverlay":          mergedOverlay,
-	}, nil
+	}
+	if catalog := hostObjectMap(carrier["contractCatalog"]); catalog != nil {
+		result["contractCatalog"] = carrier["contractCatalog"]
+	}
+	return result, nil
+}
+
+func synthesizeNativeContractAdmission(bindings []any) []any {
+	for _, entry := range bindings {
+		if textValue(objectValue(entry)["mechanicId"]) == nativeContractAdmissionID {
+			return bindings
+		}
+	}
+	return append(bindings, map[string]any{
+		"mechanicId":            nativeContractAdmissionID,
+		"providerProfileId":     nativeContractAdmissionID,
+		"providerProfileDigest": "sha256:" + strings.Repeat("0", 64),
+		"implementationRef":     "kernel:native-contract-admission",
+	})
 }
 
 func resolveGraphProviders(plan map[string]any, configuration map[string]any, context map[string]any) (map[string]GraphProvider, error) {
-	if value, present := context["providers"]; present && value != nil {
-		if providers, ok := value.(map[string]GraphProvider); ok {
-			return providers, nil
+	bindings := objectSlice(objectValue(plan["realizationOverlay"])["providerBindings"])
+	nativeRequired := false
+	for _, binding := range bindings {
+		if textValue(binding["providerProfileId"]) == nativeContractAdmissionID {
+			nativeRequired = true
+			break
 		}
-		if generic, ok := value.(map[string]any); ok {
-			providers := map[string]GraphProvider{}
+	}
+	providers := map[string]GraphProvider{}
+	resolved := false
+	if value, present := context["providers"]; present && value != nil {
+		if typed, ok := value.(map[string]GraphProvider); ok {
+			for key, provider := range typed {
+				providers[key] = provider
+			}
+			resolved = true
+		} else if generic, ok := value.(map[string]any); ok {
 			for key, entry := range generic {
 				if provider, ok := entry.(GraphProvider); ok {
 					providers[key] = provider
 				}
 			}
-			return providers, nil
+			resolved = true
 		}
 	}
-	if resolver, ok := context["resolveProvider"].(func(map[string]any, map[string]any) GraphProvider); ok {
-		bindings := objectSlice(objectValue(plan["realizationOverlay"])["providerBindings"])
-		providers := map[string]GraphProvider{}
+	if !resolved {
+		if resolver, ok := context["resolveProvider"].(func(map[string]any, map[string]any) GraphProvider); ok {
+			for _, binding := range bindings {
+				providers[textValue(binding["providerProfileId"])] = resolver(binding, configuration)
+			}
+			resolved = true
+		}
+	}
+	if !resolved {
+		nativeOnly := len(bindings) > 0
 		for _, binding := range bindings {
-			providers[textValue(binding["providerProfileId"])] = resolver(binding, configuration)
+			if textValue(binding["providerProfileId"]) != nativeContractAdmissionID {
+				nativeOnly = false
+				break
+			}
 		}
-		return providers, nil
+		if !nativeOnly {
+			return nil, fmt.Errorf("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
+		}
 	}
-	return nil, fmt.Errorf("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
+	if nativeRequired {
+		if _, present := providers[nativeContractAdmissionID]; !present {
+			providers[nativeContractAdmissionID] = CreateMechanicProvider(nil)
+		}
+	}
+	return providers, nil
+}
+
+func resolveContractAdmission(plan map[string]any, context map[string]any) (func(string, any, string, string) bool, error) {
+	if admit, ok := context["admitContract"].(func(string, any, string, string) bool); ok && admit != nil {
+		return admit, nil
+	}
+	contracts := hostObjectMap(hostField(plan["contractCatalog"], "contracts"))
+	if len(contracts) == 0 {
+		return nil, nil
+	}
+	admission, err := NewSemanticContractCatalogAdmission(plan["contractCatalog"])
+	if err != nil {
+		return nil, err
+	}
+	return func(contractID string, value any, _ string, _ string) bool {
+		admitted, admitErr := admission.Admits(contractID, value)
+		return admitErr == nil && admitted
+	}, nil
 }

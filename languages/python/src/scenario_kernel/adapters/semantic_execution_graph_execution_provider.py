@@ -12,13 +12,18 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
 from ..platform.execution_graph import BindingProjector, JsonValue, Provider, SemanticExecutionGraphScheduler
 from .semantic_execution_graph_compiler import canonical_graph_digest
+from .semantic_execution_graph_mechanic_provider import create_mechanic_provider
 from .semantic_execution_graph_overlay_provider import build_semantic_execution_graph_overlay
+
+# Contract admission is kernel-native: the scheduler enforces it through
+# `admit_contract`, so the graph must not require a bindable provider for it.
+_NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1"
 
 
 def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
@@ -40,18 +45,38 @@ def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
             raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING")
         declared_target = configuration.get("targetId") if isinstance(configuration, Mapping) else None
         declared_overlay_id = configuration.get("overlayId") if isinstance(configuration, Mapping) else None
+        # Contract admission is scheduler-native. Synthesize its binding so a
+        # compiled graph that declares the mechanic does not fail for want of a
+        # provider row.
+        if not any(
+            isinstance(entry, Mapping) and entry.get("mechanicId") == _NATIVE_CONTRACT_ADMISSION_ID
+            for entry in bindings
+        ):
+            bindings = [
+                *bindings,
+                {
+                    "mechanicId": _NATIVE_CONTRACT_ADMISSION_ID,
+                    "providerProfileId": _NATIVE_CONTRACT_ADMISSION_ID,
+                    "providerProfileDigest": "sha256:" + "0" * 64,
+                    "implementationRef": "kernel:native-contract-admission",
+                },
+            ]
         overlay = build_semantic_execution_graph_overlay(
             {"targetId": declared_target, "overlayId": declared_overlay_id, "bindings": bindings},
             {"canonicalGraph": graph, "canonicalGraphDigest": digest},
         )
     merged_overlay = {**overlay, "canonicalGraphDigest": overlay.get("canonicalGraphDigest") or digest}
-    return {
+    plan: dict[str, Any] = {
         "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
         "target": str(carrier.get("target") or "node"),
         "canonicalGraph": graph,
         "canonicalGraphDigest": digest,
         "realizationOverlay": merged_overlay,
     }
+    contract_catalog = carrier.get("contractCatalog")
+    if isinstance(contract_catalog, Mapping):
+        plan["contractCatalog"] = contract_catalog
+    return plan
 
 
 def _load_provider(module_ref: str, export: str, sda_root: str) -> Provider:
@@ -72,7 +97,7 @@ def _load_provider(module_ref: str, export: str, sda_root: str) -> Provider:
     return cast(Provider, provider)
 
 
-def _resolve_providers(
+def _resolve_base_providers(
     plan: Mapping[str, Any], configuration: object, context: Mapping[str, Any] | None
 ) -> dict[str, Provider]:
     if isinstance(context, Mapping) and context.get("providers") is not None:
@@ -101,6 +126,50 @@ def _resolve_providers(
     raise RuntimeError("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING")
 
 
+def _resolve_providers(
+    plan: Mapping[str, Any], configuration: object, context: Mapping[str, Any] | None
+) -> dict[str, Provider]:
+    bindings = cast(list[Mapping[str, Any]], (plan.get("realizationOverlay") or {}).get("providerBindings") or [])
+    native_required = any(str(binding["providerProfileId"]) == _NATIVE_CONTRACT_ADMISSION_ID for binding in bindings)
+    try:
+        base = _resolve_base_providers(plan, configuration, context)
+    except RuntimeError as error:
+        # A graph whose only provider needs are kernel-native (contract admission)
+        # resolves without a declared provider list.
+        native_only = len(bindings) > 0 and all(
+            str(binding["providerProfileId"]) == _NATIVE_CONTRACT_ADMISSION_ID for binding in bindings
+        )
+        if native_only and "SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING" in str(error):
+            base = {}
+        else:
+            raise
+    providers = dict(base)
+    # A graph that declares the contract-admission mechanic resolves it to the
+    # kernel-native provider; admission itself is enforced through admit_contract.
+    if native_required and _NATIVE_CONTRACT_ADMISSION_ID not in providers:
+        providers[_NATIVE_CONTRACT_ADMISSION_ID] = create_mechanic_provider()
+    return providers
+
+
+def _resolve_contract_admission(
+    plan: Mapping[str, Any], context: Mapping[str, Any] | None
+) -> Callable[[str, object], bool] | None:
+    if isinstance(context, Mapping):
+        for key in ("admit_contract", "admitContract"):
+            candidate = context.get(key)
+            if callable(candidate):
+                return cast(Callable[[str, object], bool], candidate)
+    catalog = plan.get("contractCatalog")
+    contracts = catalog.get("contracts") if isinstance(catalog, Mapping) else None
+    if isinstance(contracts, Mapping) and len(contracts) > 0:
+        # Imported lazily: the adapters package reaches the platform package
+        # through this provider, so a top-level import is circular.
+        from ..platform.consumer import _plan_contract_admission
+
+        return _plan_contract_admission(plan)
+    return None
+
+
 def execute_semantic_execution_graph(
     configuration: object, input_value: object, context: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -122,7 +191,9 @@ def execute_semantic_execution_graph(
     if not isinstance(root_execution_id, str) and isinstance(configuration, Mapping):
         declared_root = configuration.get("rootExecutionId")
         root_execution_id = declared_root if isinstance(declared_root, str) else None
+    admit_contract = _resolve_contract_admission(plan, context)
     return SemanticExecutionGraphScheduler(
         plan, providers, project_binding,
+        admit_contract=admit_contract,
         on_testimony=on_testimony, now=now, monotonic=monotonic,
     ).execute(cast(JsonValue, case_input), root_execution_id)

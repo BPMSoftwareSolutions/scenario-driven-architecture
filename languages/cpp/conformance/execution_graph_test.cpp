@@ -12,13 +12,16 @@
 #include <utility>
 #include <vector>
 
+#include "graph/execution_graph_execution_provider.hpp"
 #include "graph/execution_graph_scheduler.hpp"
 
 namespace {
 
 using sda::graph::BindingContext;
 using sda::graph::canonical_graph_digest;
+using sda::graph::execute_semantic_execution_graph;
 using sda::graph::ExecutionContext;
+using sda::graph::ExecutionProviderContext;
 using sda::graph::GraphProvider;
 using sda::graph::JsonObject;
 using sda::graph::JsonValue;
@@ -953,6 +956,66 @@ void case_exceptional_routes() {
   }
 }
 
+void case_native_contract_admission() {
+  CellOptions admit_options;
+  admit_options.authorityId = "operation:sda-schema-contract-admission.v1";
+  admit_options.inputContract = "input.v1";
+  admit_options.outcomeContract = "semantic-value.v1";
+  admit_options.terminal = true;
+  admit_options.hasConfiguration = true;
+  admit_options.configuration = object(
+      {{"kind", "invoke-port"},
+       {"portId", "admit"},
+       {"binding",
+        object({{"platformCapabilityId", "sda-schema-contract-admission.v1"},
+                {"configuration",
+                 object({{"expression", object({{"op", "literal"},
+                                               {"value", object({{"admitted", true}})}})}})}})}});
+  const JsonValue admit = make_cell("cell:admit", admit_options);
+  JsonValue source = make_graph("native-admission", admit, {admit}, {});
+  source.as_object().set(
+      "requiredProviderSlots",
+      JsonValue(JsonValue::Array{object({{"slotId", "slot:cell:admit"},
+                                         {"cellId", "cell:admit"},
+                                         {"mechanicId", "sda-schema-contract-admission.v1"},
+                                         {"profileConstraints", string_array({"profile-bound"})}})}));
+
+  JsonValue schema = object({{"type", "object"},
+                             {"required", string_array({"value"})},
+                             {"additionalProperties", false},
+                             {"properties",
+                              object({{"value", object({{"type", "string"}, {"minLength", 1}})}})}});
+  JsonObject contracts;
+  contracts.set("input.v1", object({{"schema", schema}}));
+  JsonObject plan;
+  plan.set("executionEmbodimentPlanType", JsonValue("consumer-execution-embodiment-plan.v3"));
+  plan.set("target", JsonValue("cpp"));
+  plan.set("canonicalGraph", source);
+  plan.set("canonicalGraphDigest", JsonValue(canonical_graph_digest(source)));
+  plan.set("contractCatalog", JsonValue(object({{"contracts", JsonValue(std::move(contracts))}})));
+
+  JsonObject configuration;
+  configuration.set("targetId", JsonValue("cpp"));
+  configuration.set("overlayBindings", JsonValue(JsonValue::Array{}));
+
+  ExecutionProviderContext context;
+  const JsonValue accepted = execute_semantic_execution_graph(
+      JsonValue(configuration),
+      object({{"plan", JsonValue(plan)}, {"input", object({{"value", "ok"}})}}), context);
+  check(text_of(accepted, "disposition") == "completed",
+        "native contract admission: accepted disposition");
+  check(*member_ptr(accepted, "outcome") == object({{"admitted", true}}),
+        "native contract admission: accepted outcome");
+
+  const JsonValue rejected = execute_semantic_execution_graph(
+      JsonValue(configuration),
+      object({{"plan", JsonValue(plan)}, {"input", object({{"value", 7}})}}), context);
+  check(text_of(rejected, "disposition") == "rejected",
+        "native contract admission: rejected disposition");
+  check(text_of(rejected, "outcomeVariant") == "INPUT_REJECTED",
+        "native contract admission: rejected variant");
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -985,6 +1048,7 @@ int main(int argc, char* argv[]) {
     case_budgeted_recurrence();
     case_route_cancelled_recurrence();
     case_exceptional_routes();
+    case_native_contract_admission();
 
     std::cout << "CPP EXECUTION GRAPH: tests " << g_checks << ", pass " << (g_checks - g_failures)
               << ", fail " << g_failures << "\n";

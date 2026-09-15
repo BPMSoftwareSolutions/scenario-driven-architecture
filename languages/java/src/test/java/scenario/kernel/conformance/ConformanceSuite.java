@@ -145,6 +145,7 @@ public final class ConformanceSuite {
                 run("semantic execution graph effect provider", ConformanceSuite::semanticExecutionGraphEffectProvider);
                 run("semantic execution graph compilation provider", ConformanceSuite::semanticExecutionGraphCompilationProvider);
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
+                run("native contract admission carrier entry", ConformanceSuite::nativeContractAdmissionCarrierEntry);
                 run("load memory scenario graph loader", ConformanceSuite::loadMemoryScenarioGraphLoader);
                 run("projected consumer graph host", ConformanceSuite::projectedConsumerGraphHost);
                 run("governed credential reference binding", ConformanceSuite::governedCredentialBinding);
@@ -419,6 +420,47 @@ public final class ConformanceSuite {
         equal(expectedOutcome, result.get("outcome"), "execution provider outcome");
         equal("sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c",
             result.get("observedPathDigest"), "execution provider observed path digest");
+    }
+
+    private static void nativeContractAdmissionCarrierEntry() throws Exception {
+        Map<String, Object> configuration = map(
+            "kind", "invoke-port",
+            "portId", "admit",
+            "binding", map(
+                "platformCapabilityId", "sda-schema-contract-admission.v1",
+                "configuration", map("expression", map("op", "literal", "value", map("admitted", true)))));
+        Map<String, Object> admit = graphCell("cell:admit", map(
+            "authorityId", "operation:sda-schema-contract-admission.v1",
+            "inputContract", "input.v1",
+            "outcomeContract", "semantic-value.v1",
+            "terminal", true,
+            "configuration", configuration));
+        Map<String, Object> source = graph("native-admission", admit, List.of(admit), List.of(), map());
+        source.put("requiredProviderSlots", List.of(map(
+            "slotId", "slot:cell:admit",
+            "cellId", "cell:admit",
+            "mechanicId", "sda-schema-contract-admission.v1",
+            "profileConstraints", List.of("profile-bound"))));
+        Map<String, Object> schema = map(
+            "type", "object",
+            "required", List.of("value"),
+            "additionalProperties", false,
+            "properties", map("value", map("type", "string", "minLength", 1)));
+        Map<String, Object> plan = map(
+            "executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v3",
+            "target", "java",
+            "canonicalGraph", source,
+            "canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(source),
+            "contractCatalog", map("contracts", map("input.v1", map("schema", schema))));
+        Map<String, Object> carrierConfiguration = map("targetId", "java", "overlayBindings", List.of());
+        Map<String, Object> accepted = SemanticExecutionGraphExecutionProvider.executeSemanticExecutionGraph(
+            carrierConfiguration, map("plan", plan, "input", map("value", "ok")), map());
+        equal("completed", accepted.get("disposition"), "native admission carrier disposition");
+        equal(map("admitted", true), accepted.get("outcome"), "native admission carrier outcome");
+        Map<String, Object> rejected = SemanticExecutionGraphExecutionProvider.executeSemanticExecutionGraph(
+            carrierConfiguration, map("plan", plan, "input", map("value", 7L)), map());
+        equal("rejected", rejected.get("disposition"), "native admission carrier rejected disposition");
+        equal("INPUT_REJECTED", rejected.get("outcomeVariant"), "native admission carrier rejected variant");
     }
 
     @SuppressWarnings("unchecked")

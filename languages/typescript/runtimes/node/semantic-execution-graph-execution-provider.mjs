@@ -1,6 +1,12 @@
 import { pathToFileURL } from "node:url";
 import { GraphTokenScheduler, canonicalGraphDigest } from "@sda/semantic-execution-graph-resolver";
 import { buildSemanticExecutionGraphOverlay } from "./semantic-execution-graph-overlay-provider.mjs";
+import { createSynchronousSchemaAdmission } from "./schema-contract-admission-provider.mjs";
+import { createMechanicProvider } from "./semantic-execution-graph-mechanic-provider.mjs";
+
+// Contract admission is kernel-native: the scheduler enforces it through
+// `admitContract`, so the graph must not require a bindable provider for it.
+const NATIVE_CONTRACT_ADMISSION_ID = "sda-schema-contract-admission.v1";
 
 // Carrier-callable entry for DB-driven kernel invocation. The scheduler is a
 // class bound to a file-loaded plan; this adapts the declared graph plus the
@@ -21,15 +27,26 @@ function resolvePlan(input, configuration) {
   let overlay = carrier.realizationOverlay;
   if (!isObject(overlay)) {
     if (!Array.isArray(configuration?.overlayBindings)) throw new Error("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
+    // Contract admission is scheduler-native. Synthesize its binding so a compiled
+    // graph that declares the mechanic does not fail for want of a provider row.
+    const bindings = configuration.overlayBindings.some(entry => entry?.mechanicId === NATIVE_CONTRACT_ADMISSION_ID)
+      ? configuration.overlayBindings
+      : [...configuration.overlayBindings, {
+        mechanicId: NATIVE_CONTRACT_ADMISSION_ID,
+        providerProfileId: NATIVE_CONTRACT_ADMISSION_ID,
+        providerProfileDigest: `sha256:${"0".repeat(64)}`,
+        implementationRef: "kernel:native-contract-admission"
+      }];
     overlay = buildSemanticExecutionGraphOverlay(
-      { targetId: configuration.targetId, overlayId: configuration.overlayId, bindings: configuration.overlayBindings },
+      { targetId: configuration.targetId, overlayId: configuration.overlayId, bindings },
       { canonicalGraph: graph, canonicalGraphDigest: digest });
   }
   if (overlay.canonicalGraphDigest === undefined) overlay = { ...overlay, canonicalGraphDigest: digest };
-  return { canonicalGraph: graph, canonicalGraphDigest: digest, realizationOverlay: overlay };
+  return { canonicalGraph: graph, canonicalGraphDigest: digest, realizationOverlay: overlay,
+    ...(isObject(carrier.contractCatalog) ? { contractCatalog: carrier.contractCatalog } : {}) };
 }
 
-async function resolveDeclaredProviders(plan, configuration, context) {
+async function resolveBaseProviders(plan, configuration, context) {
   if (context?.providers) return context.providers;
   if (Array.isArray(configuration?.providers)) {
     const sdaRoot = context?.sdaRoot;
@@ -63,6 +80,38 @@ async function resolveDeclaredProviders(plan, configuration, context) {
   throw new Error("SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING");
 }
 
+async function resolveDeclaredProviders(plan, configuration, context) {
+  const bindings = plan.realizationOverlay?.providerBindings ?? [];
+  const nativeRequired = bindings.some(binding => binding.providerProfileId === NATIVE_CONTRACT_ADMISSION_ID);
+  let base;
+  try {
+    base = await resolveBaseProviders(plan, configuration, context);
+  } catch (error) {
+    // A graph whose only provider needs are kernel-native (contract admission)
+    // resolves without a declared provider list.
+    const nativeOnly = bindings.length > 0 && bindings.every(binding => binding.providerProfileId === NATIVE_CONTRACT_ADMISSION_ID);
+    if (nativeOnly && /SEMANTIC_EXECUTION_GRAPH_PROVIDER_RESOLUTION_MISSING/.test(error?.message ?? "")) base = {};
+    else throw error;
+  }
+  const providers = { ...base };
+  // A graph that declares the contract-admission mechanic resolves it to the
+  // kernel-native provider; admission itself is enforced through admitContract.
+  if (nativeRequired && providers[NATIVE_CONTRACT_ADMISSION_ID] === undefined) {
+    providers[NATIVE_CONTRACT_ADMISSION_ID] = createMechanicProvider();
+  }
+  return providers;
+}
+
+// The scheduler enforces contract admission from the plan's catalog, so the
+// carrier supplies it the same way the consumer-plan host does.
+function resolveContractAdmission(plan, context) {
+  if (typeof context?.admitContract === "function") return context.admitContract;
+  const contracts = plan.contractCatalog?.contracts;
+  return isObject(contracts) && Object.keys(contracts).length > 0
+    ? createSynchronousSchemaAdmission(plan.contractCatalog).admits
+    : undefined;
+}
+
 export async function executeSemanticExecutionGraph(configuration, input, context = {}) {
   const plan = resolvePlan(input, configuration);
   const providers = await resolveDeclaredProviders(plan, configuration, context);
@@ -72,13 +121,14 @@ export async function executeSemanticExecutionGraph(configuration, input, contex
   // The run identity may be declared by the database Port configuration, since
   // the estate carrier supplies only `configuration`.
   const rootExecutionId = context.rootExecutionId ?? configuration?.rootExecutionId;
+  const admitContract = resolveContractAdmission(plan, context);
   const onTestimony = typeof context.onTestimony === "function" ? context.onTestimony
     : typeof configuration?.onTestimony === "function" ? configuration.onTestimony : undefined;
   return new GraphTokenScheduler(plan.canonicalGraph, plan.realizationOverlay, {
     providers,
     ...(rootExecutionId !== undefined ? { rootExecutionId } : {}),
     ...(typeof context.cancelled === "function" ? { cancelled: context.cancelled } : {}),
-    ...(typeof context.admitContract === "function" ? { admitContract: context.admitContract } : {}),
+    ...(admitContract ? { admitContract } : {}),
     ...(typeof context.projectBinding === "function" ? { projectBinding: context.projectBinding } : {}),
     ...(typeof context.now === "function" ? { now: context.now } : {}),
     ...(typeof context.monotonic === "function" ? { monotonic: context.monotonic } : {}),

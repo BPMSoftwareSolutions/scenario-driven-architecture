@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Schema;
 
 namespace ScenarioKernel.Adapters.Graph;
 
@@ -15,6 +16,10 @@ namespace ScenarioKernel.Adapters.Graph;
 /// </summary>
 public static class SemanticExecutionGraphExecutionProvider
 {
+    // Contract admission is kernel-native: the scheduler enforces it through
+    // `admitContract`, so the graph must not require a bindable provider for it.
+    private const string NativeContractAdmissionId = "sda-schema-contract-admission.v1";
+
     public static ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
         JsonObject configuration,
         JsonNode? input,
@@ -43,19 +48,55 @@ public static class SemanticExecutionGraphExecutionProvider
         CancellationToken cancellationToken = default,
         Action<JsonObject>? observationSink = null,
         Func<DateTimeOffset>? wallClock = null,
-        Func<long>? monotonicClock = null)
+        Func<long>? monotonicClock = null,
+        Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract = null)
     {
         var plan = ResolvePlan(input, configuration);
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"]
             : rootInput ?? input;
-        var scheduler = new SemanticExecutionGraphScheduler(
-            plan,
-            providers,
-            projectBinding,
-            observationSink: observationSink,
-            wallClock: wallClock,
-            monotonicClock: monotonicClock);
-        return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
+        var resolvedProviders = ResolveNativeProviders(plan, providers);
+        var catalogAdmission = admitContract is null ? ResolveContractAdmission(plan) : null;
+        try
+        {
+            var scheduler = new SemanticExecutionGraphScheduler(
+                plan,
+                resolvedProviders,
+                projectBinding,
+                admitContract ?? (catalogAdmission is null ? null : catalogAdmission.AdmitsAsync),
+                observationSink: observationSink,
+                wallClock: wallClock,
+                monotonicClock: monotonicClock);
+            return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
+        }
+        finally
+        {
+            catalogAdmission?.Dispose();
+        }
+    }
+
+    // A graph that declares the contract-admission mechanic resolves it to the
+    // kernel-native provider; admission itself is enforced through admitContract.
+    private static IReadOnlyDictionary<string, GraphProvider> ResolveNativeProviders(
+        JsonObject plan, IReadOnlyDictionary<string, GraphProvider> providers)
+    {
+        var bindings = plan["realizationOverlay"]?["providerBindings"] as JsonArray;
+        var nativeRequired = bindings?.Any(binding =>
+            binding?["providerProfileId"]?.GetValue<string>() == NativeContractAdmissionId) == true;
+        if (!nativeRequired || providers.ContainsKey(NativeContractAdmissionId)) return providers;
+        return new Dictionary<string, GraphProvider>(providers, StringComparer.Ordinal)
+        {
+            [NativeContractAdmissionId] = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider()
+        };
+    }
+
+    // The scheduler enforces contract admission from the plan's catalog, so the
+    // carrier supplies it the same way the consumer-plan host does.
+    private static SemanticContractCatalogAdmission? ResolveContractAdmission(JsonObject plan)
+    {
+        if (plan["contractCatalog"] is not JsonObject catalog) return null;
+        return catalog["contracts"] is JsonObject contracts && contracts.Count > 0
+            ? new SemanticContractCatalogAdmission(catalog)
+            : null;
     }
 
     private static IReadOnlyDictionary<string, GraphProvider> ResolveDeclaredProviders(JsonObject configuration, JsonObject? context)
@@ -152,17 +193,35 @@ public static class SemanticExecutionGraphExecutionProvider
         {
             if (configuration["overlayBindings"] is not JsonArray bindings)
                 throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_OVERLAY_MISSING");
+            // Contract admission is scheduler-native. Synthesize its binding so a
+            // compiled graph that declares the mechanic does not fail for want of a
+            // provider row.
+            var rule = new JsonArray();
+            var nativeDeclared = false;
+            foreach (var node in bindings)
+            {
+                rule.Add(node?.DeepClone());
+                if (node?["mechanicId"]?.GetValue<string>() == NativeContractAdmissionId) nativeDeclared = true;
+            }
+            if (!nativeDeclared)
+                rule.Add(new JsonObject
+                {
+                    ["mechanicId"] = NativeContractAdmissionId,
+                    ["providerProfileId"] = NativeContractAdmissionId,
+                    ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+                    ["implementationRef"] = "kernel:native-contract-admission"
+                });
             overlay = SemanticExecutionGraphOverlayProvider.BuildSemanticExecutionGraphOverlay(
                 new JsonObject
                 {
                     ["targetId"] = configuration["targetId"]?.DeepClone(),
                     ["overlayId"] = configuration["overlayId"]?.DeepClone(),
-                    ["bindings"] = bindings.DeepClone()
+                    ["bindings"] = rule
                 },
                 new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = digest });
         }
         if (overlay["canonicalGraphDigest"] is null) overlay["canonicalGraphDigest"] = digest;
-        return new JsonObject
+        var resolvedPlan = new JsonObject
         {
             ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
             ["target"] = carrier["target"]?.GetValue<string>() ?? "node",
@@ -170,5 +229,7 @@ public static class SemanticExecutionGraphExecutionProvider
             ["canonicalGraphDigest"] = digest,
             ["realizationOverlay"] = overlay.DeepClone()
         };
+        if (carrier["contractCatalog"] is JsonObject catalog) resolvedPlan["contractCatalog"] = catalog.DeepClone();
+        return resolvedPlan;
     }
 }
