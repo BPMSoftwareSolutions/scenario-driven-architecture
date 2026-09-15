@@ -13,8 +13,8 @@
   "$defs": {
     "patternType": {
       "type": "string",
-      "description": "The transition-v2 topology kinds plus the kernel-native fold.",
-      "enum": ["sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation", "for-each"]
+      "description": "The transition-v2 topology kinds plus decomposition and the kernel-native fold.",
+      "enum": ["sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation", "decomposition", "for-each"]
     },
     "decision": {
       "type": "object",
@@ -46,6 +46,55 @@
           "type": "array",
           "description": "Configuration this pattern reads as data; never interpreted as behavior.",
           "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "defaultDecisionId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          }
+        },
+        "join": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["policy", "requiredSlotIds", "joinCellId"],
+          "properties": {
+            "policy": { "type": "string", "enum": ["all-required", "first-admitted"] },
+            "requiredSlotIds": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+            "joinCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          }
+        },
+        "recurrence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["continuationVariants", "stopVariant", "maximumIterations", "cancellationPolicy"],
+          "properties": {
+            "continuationVariants": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+            "stopVariant": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "maximumIterations": { "type": "integer", "minimum": 1 },
+            "cancellationPolicy": { "type": "string", "enum": ["immediate", "route-cancelled", "complete-current"] }
+          }
+        },
+        "decomposition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entryCellIds", "exitCellIds", "returnBindingAuthorityId"],
+          "properties": {
+            "entryCellIds": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+            "exitCellIds": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+            "returnBindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          }
+        },
+        "forEach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["collectionValuePath", "elementContractId", "maximumIterations", "bodyCellId"],
+          "properties": {
+            "collectionValuePath": { "type": "string", "minLength": 1 },
+            "elementContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "maximumIterations": { "type": "integer", "minimum": 1 },
+            "bodyCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+          }
         }
       }
     },
