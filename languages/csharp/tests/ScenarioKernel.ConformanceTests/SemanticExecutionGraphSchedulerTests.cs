@@ -264,4 +264,77 @@ public sealed class SemanticExecutionGraphSchedulerTests
             expected["selectedEdgeIds"]!.AsArray().Select(item => item!.GetValue<string>()),
             result["edgeTestimony"]!.AsArray().Select(item => item!["edgeId"]!.GetValue<string>()));
     }
+
+    [Fact]
+    public async Task Injected_clocks_stamp_timing_and_the_sink_observes_each_testimony_in_order()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "conformance",
+            "execution-graph",
+            "fixtures",
+            "cross-target-selection.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var observed = new List<JsonObject>();
+        var wall = new Queue<DateTimeOffset>(Enumerable.Range(0, 6).Select(index =>
+            new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero).AddMilliseconds(index * 100)));
+        var monotonic = new Queue<long>(Enumerable.Range(0, 6).Select(index => 1_000_000L + index * 100_000L));
+        var scheduler = new SemanticExecutionGraphScheduler(
+            fixture["plan"]!.AsObject(),
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["portable:cell:choose"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    input?.DeepClone(),
+                    input!["route"]!.GetValue<string>())),
+                ["portable:cell:left"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+                {
+                    ["selected"] = "LEFT",
+                    ["requestId"] = input!["requestId"]!.GetValue<string>()
+                })),
+                ["portable:cell:right"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(new JsonObject
+                {
+                    ["selected"] = "RIGHT",
+                    ["requestId"] = input!["requestId"]!.GetValue<string>()
+                }))
+            },
+            observationSink: entry => observed.Add(entry),
+            wallClock: () => wall.Dequeue(),
+            monotonicClock: () => monotonic.Dequeue());
+
+        var result = await scheduler.ExecuteAsync(
+            fixture["input"],
+            fixture["rootExecutionId"]!.GetValue<string>());
+
+        var cells = result["cellTestimony"]!.AsArray();
+        var edges = result["edgeTestimony"]!.AsArray();
+        Assert.Equal(2, cells.Count);
+        Assert.Single(edges);
+
+        AssertTiming(cells[0]!.AsObject(), "2026-09-14T12:00:00.0000000Z", "2026-09-14T12:00:00.1000000Z", 10);
+        AssertTiming(edges[0]!.AsObject(), "2026-09-14T12:00:00.2000000Z", "2026-09-14T12:00:00.3000000Z", 10);
+        AssertTiming(cells[1]!.AsObject(), "2026-09-14T12:00:00.4000000Z", "2026-09-14T12:00:00.5000000Z", 10);
+
+        Assert.Equal("mechanic", cells[0]!["cellAltitude"]!.GetValue<string>());
+        Assert.Equal("mechanic", cells[1]!["cellAltitude"]!.GetValue<string>());
+        Assert.Equal("edge:left", edges[0]!["edgeId"]!.GetValue<string>());
+
+        Assert.Equal(3, observed.Count);
+        Assert.Same(cells[0], observed[0]);
+        Assert.Same(edges[0], observed[1]);
+        Assert.Same(cells[1], observed[2]);
+        Assert.Equal("cell:choose", observed[0]["cellId"]!.GetValue<string>());
+        Assert.Equal("edge:left", observed[1]["edgeId"]!.GetValue<string>());
+        Assert.Equal("cell:left", observed[2]["cellId"]!.GetValue<string>());
+
+        Assert.Equal(
+            fixture["expected"]!["observedPathDigest"]!.GetValue<string>(),
+            result["observedPathDigest"]!.GetValue<string>());
+    }
+
+    private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
+    {
+        Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());
+        Assert.Equal(completedAt, testimony["completedAt"]!.GetValue<string>());
+        Assert.Equal(durationMilliseconds, testimony["durationMilliseconds"]!.GetValue<double>(), 6);
+    }
 }

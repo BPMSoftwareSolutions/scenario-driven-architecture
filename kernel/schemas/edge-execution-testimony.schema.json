@@ -20,6 +20,9 @@
     "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "iterationId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "admissionDisposition": { "type": "string", "enum": ["admitted", "rejected", "buffered", "cancelled"] },
-    "logicalOrder": { "type": "integer", "minimum": 0 }
+    "logicalOrder": { "type": "integer", "minimum": 0 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "completedAt": { "type": "string", "format": "date-time" },
+    "durationMilliseconds": { "type": "number", "minimum": 0 }
   }
 }

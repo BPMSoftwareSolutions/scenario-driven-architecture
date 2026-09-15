@@ -304,6 +304,66 @@ test("selection executes one declared branch and records the selected edge", asy
   assert.equal(verifyObservedTopology(source, result.cellTestimony, result.edgeTestimony).disposition, "CONFORMING");
 });
 
+test("EPD timing: cell and edge testimony carry injectable timing and notify an observation sink without changing the observed path", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const root = cell("cell:timed-choose", { altitude: "scenario", variants: ["LEFT", "RIGHT"] });
+  const left = cell("cell:timed-left", { altitude: "provider", terminal: true });
+  const right = cell("cell:timed-right", { terminal: true });
+  const leftEdge = edge("edge:timed:left", "selection", root, left, { selectsVariant: "LEFT", groupId: "group:timed" });
+  const rightEdge = edge("edge:timed:right", "selection", root, right, { selectsVariant: "RIGHT", groupId: "group:timed" });
+  const source = graph("timed-selection", root, [root, left, right], [leftEdge, rightEdge], {
+    edgeGroups: [{ groupId: "group:timed", kind: "selection", edgeIds: [leftEdge.edgeId, rightEdge.edgeId], policy: "exactly-one", exhaustive: true, exclusive: true }]
+  });
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+  const providers = {
+    "provider:cell:timed-choose": () => ({ outcomeValue: { chosen: "left" }, outcomeVariant: "LEFT" }),
+    "provider:cell:timed-left": (input) => ({ outcomeValue: { ...input, result: "left" } }),
+    "provider:cell:timed-right": () => ({ outcomeValue: { result: "right" } })
+  };
+
+  const wall = [
+    "2026-09-14T12:00:00.000Z", "2026-09-14T12:00:01.000Z",
+    "2026-09-14T12:00:02.000Z", "2026-09-14T12:00:03.000Z",
+    "2026-09-14T12:00:04.000Z", "2026-09-14T12:00:05.000Z"
+  ];
+  const mono = [100.1234, 100.4567, 200.0001, 200.9, 300.5, 301.0];
+  let wallIndex = 0;
+  let monoIndex = 0;
+  const observed = [];
+  const timed = await new GraphTokenScheduler(source, overlay, {
+    providers,
+    now: () => wall[wallIndex++],
+    monotonic: () => mono[monoIndex++],
+    onTestimony: (entry) => observed.push(entry)
+  }).execute({ request: true });
+
+  assert.deepEqual(timed.cellTestimony.map((item) => item.cellId), ["cell:timed-choose", "cell:timed-left"]);
+  assert.deepEqual(timed.edgeTestimony.map((item) => item.edgeId), ["edge:timed:left"]);
+
+  assert.equal(timed.cellTestimony[0].startedAt, "2026-09-14T12:00:00.000Z");
+  assert.equal(timed.cellTestimony[0].completedAt, "2026-09-14T12:00:01.000Z");
+  assert.equal(timed.cellTestimony[0].durationMilliseconds, 0.333);
+  assert.equal(timed.edgeTestimony[0].startedAt, "2026-09-14T12:00:02.000Z");
+  assert.equal(timed.edgeTestimony[0].completedAt, "2026-09-14T12:00:03.000Z");
+  assert.equal(timed.edgeTestimony[0].durationMilliseconds, 0.9);
+  assert.equal(timed.cellTestimony[1].startedAt, "2026-09-14T12:00:04.000Z");
+  assert.equal(timed.cellTestimony[1].completedAt, "2026-09-14T12:00:05.000Z");
+  assert.equal(timed.cellTestimony[1].durationMilliseconds, 0.5);
+
+  assert.deepEqual(observed.map((entry) => entry.testimonyType), [
+    "cell-execution-testimony.v1", "edge-execution-testimony.v1", "cell-execution-testimony.v1"
+  ]);
+  assert.deepEqual(observed.map((entry) => entry.cellAltitude ?? entry.edgeId), ["scenario", "edge:timed:left", "provider"]);
+  assert.equal(observed[0], timed.cellTestimony[0]);
+  assert.equal(observed[1], timed.edgeTestimony[0]);
+  assert.equal(observed[2], timed.cellTestimony[1]);
+  for (const entry of observed) assert.equal(Object.isFrozen(entry), true);
+
+  const untimed = await new GraphTokenScheduler(source, overlay, { providers }).execute({ request: true });
+  assert.equal(timed.observedPathDigest, untimed.observedPathDigest);
+});
+
 test("a boolean-selection junction routes a truthy carrier independently of its domain disposition", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const predicate = cell("cell:boolean-object-predicate", {
@@ -880,6 +940,31 @@ test("carrier-callable entry executes a declared graph from database-shaped inpu
   assert.deepEqual(result.outcome, { passed: true, cases: ["alpha", "beta", "gamma"] });
   assert.equal(result.observedPathDigest, "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c");
   assert.deepEqual(calls, ["alpha", "beta", "gamma"]);
+});
+
+test("carrier-callable entry forwards the observation sink and clocks to the scheduler", async () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"), "utf8"));
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const providers = {
+    "portable:cell:choose": (input) => ({ outcomeValue: input, outcomeVariant: input.route }),
+    "portable:cell:left": (input) => ({ outcomeValue: { selected: "LEFT", requestId: input.requestId } }),
+    "portable:cell:right": (input) => ({ outcomeValue: { selected: "RIGHT", requestId: input.requestId } })
+  };
+  const observed = [];
+  const result = await executeSemanticExecutionGraph({}, { plan: fixture.plan, input: fixture.input }, {
+    providers,
+    rootExecutionId: fixture.rootExecutionId,
+    onTestimony: (entry) => observed.push(entry),
+    now: () => "2026-09-14T12:00:00.000Z",
+    monotonic: () => 1.5
+  });
+  assert.equal(result.observedPathDigest, fixture.expected.observedPathDigest);
+  assert.deepEqual(observed.map((entry) => entry.cellId ?? entry.edgeId), ["cell:choose", "edge:left", "cell:left"]);
+  assert.equal(observed[0].startedAt, "2026-09-14T12:00:00.000Z");
+  assert.equal(observed[0].completedAt, "2026-09-14T12:00:00.000Z");
+  assert.equal(observed[0].durationMilliseconds, 0);
+  assert.equal(observed[0].cellAltitude, "mechanic");
 });
 
 test("carrier-callable entry resolves providers declared in the configuration", async () => {

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -61,6 +63,9 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
     private readonly GraphBindingProjector? projectBinding;
     private readonly Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract;
+    private readonly Action<JsonObject>? observationSink;
+    private readonly Func<DateTimeOffset> wallClock;
+    private readonly Func<long> monotonicClock;
     private readonly Dictionary<string, JsonObject> cells = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<JsonObject>> outgoing = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> bindings = new(StringComparer.Ordinal);
@@ -73,7 +78,10 @@ public sealed class SemanticExecutionGraphScheduler
         JsonObject plan,
         IReadOnlyDictionary<string, GraphProvider> providers,
         GraphBindingProjector? projectBinding = null,
-        Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract = null)
+        Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract = null,
+        Action<JsonObject>? observationSink = null,
+        Func<DateTimeOffset>? wallClock = null,
+        Func<long>? monotonicClock = null)
     {
         if (plan["executionEmbodimentPlanType"]?.GetValue<string>() != "consumer-execution-embodiment-plan.v3")
             throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
@@ -87,6 +95,9 @@ public sealed class SemanticExecutionGraphScheduler
         this.providers = providers;
         this.projectBinding = projectBinding;
         this.admitContract = admitContract;
+        this.observationSink = observationSink;
+        this.wallClock = wallClock ?? (() => DateTimeOffset.UtcNow);
+        this.monotonicClock = monotonicClock ?? Stopwatch.GetTimestamp;
         foreach (var cell in graph["cells"]!.AsArray().Select(item => item!.AsObject())) cells.Add(Text(cell, "cellId"), cell);
         foreach (var edge in graph["edges"]!.AsArray().Select(item => item!.AsObject()))
         {
@@ -141,21 +152,27 @@ public sealed class SemanticExecutionGraphScheduler
             if (!cells.TryGetValue(token.CellId, out var cell)) throw new InvalidOperationException($"UNEXPECTED_CELL_EXECUTED: '{token.CellId}'");
             var occurrence = occurrences[token.CellId] = occurrences.GetValueOrDefault(token.CellId) + 1;
             var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
+            var cellStartedAt = wallClock();
+            var cellStartedMono = monotonicClock();
             if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
             {
                 if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
                 {
                     var rejected = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
-                    cellTestimony.Add(new JsonObject
+                    var rejectedEntry = new JsonObject
                     {
                         ["cellId"] = token.CellId,
+                        ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                         ["cellExecutionId"] = executionId,
                         ["occurrenceId"] = executionId,
                         ["outcomeVariant"] = rejected.OutcomeVariant,
                         ["disposition"] = rejected.Disposition,
                         ["providerProfileId"] = null,
                         ["logicalOrder"] = logicalOrder++
-                    });
+                    };
+                    StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
+                    cellTestimony.Add(rejectedEntry);
+                    observationSink?.Invoke(rejectedEntry);
                     terminal = rejected;
                     continue;
                 }
@@ -203,16 +220,20 @@ public sealed class SemanticExecutionGraphScheduler
                 !await Admit(Text(cell["outcome"]!.AsObject(), "contractId"), outcome.OutcomeValue, cancellationToken))
                 outcome = new GraphProviderOutcome(outcome.OutcomeValue?.DeepClone(), "OUTCOME_REJECTED", "rejected");
             var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
-            cellTestimony.Add(new JsonObject
+            var cellEntry = new JsonObject
             {
                 ["cellId"] = token.CellId,
+                ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                 ["cellExecutionId"] = executionId,
                 ["occurrenceId"] = executionId,
                 ["outcomeVariant"] = outcome.OutcomeVariant,
                 ["disposition"] = outcome.Disposition,
                 ["providerProfileId"] = profile,
                 ["logicalOrder"] = logicalOrder++
-            });
+            };
+            StampTiming(cellEntry, cellStartedAt, cellStartedMono);
+            cellTestimony.Add(cellEntry);
+            observationSink?.Invoke(cellEntry);
             if (selected.Count == 0)
             {
                 terminal = outcome;
@@ -220,6 +241,8 @@ public sealed class SemanticExecutionGraphScheduler
             }
             foreach (var edge in selected)
             {
+                var edgeStartedAt = wallClock();
+                var edgeStartedMono = monotonicClock();
                 JsonNode? edgeInput = outcome.OutcomeValue?.DeepClone();
                 if (edge["bindingAuthorityId"] is JsonValue bindingValue)
                 {
@@ -253,13 +276,16 @@ public sealed class SemanticExecutionGraphScheduler
                         else admission = "buffered";
                     }
                 }
-                edgeTestimony.Add(new JsonObject
+                var edgeEntry = new JsonObject
                 {
                     ["edgeId"] = Text(edge, "edgeId"),
                     ["groupId"] = edge["groupId"]?.DeepClone(),
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
-                });
+                };
+                StampTiming(edgeEntry, edgeStartedAt, edgeStartedMono);
+                edgeTestimony.Add(edgeEntry);
+                observationSink?.Invoke(edgeEntry);
                 if (admission != "admitted") continue;
                 var destination = Text(edge["to"]!.AsObject(), "cellId");
                 var returnExecutionId = Text(edge, "kind") == "return"
@@ -350,6 +376,18 @@ public sealed class SemanticExecutionGraphScheduler
         if (admitContract is null) return true;
         return await admitContract(contractId, value, cancellationToken).ConfigureAwait(false);
     }
+
+    private void StampTiming(JsonObject testimony, DateTimeOffset startedAt, long startedMono)
+    {
+        var completedAt = wallClock();
+        var completedMono = monotonicClock();
+        testimony["startedAt"] = FormatTimestamp(startedAt);
+        testimony["completedAt"] = FormatTimestamp(completedAt);
+        testimony["durationMilliseconds"] = (completedMono - startedMono) * 1000.0 / Stopwatch.Frequency;
+    }
+
+    private static string FormatTimestamp(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
 
     private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteFoldAsync(
         JsonObject cell,

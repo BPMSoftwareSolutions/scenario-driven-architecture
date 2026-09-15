@@ -243,3 +243,44 @@ def test_carrier_callable_entry_resolves_providers_declared_in_the_configuration
     assert result["disposition"] == "completed"
     assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_carrier_entry_forwards_the_observation_sink() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"
+    ).read_text())
+
+    def choose(value: object, _context: object) -> dict[str, object]:
+        assert isinstance(value, dict)
+        return {"outcomeValue": value, "outcomeVariant": value["route"]}
+
+    def left(value: object, _context: object) -> dict[str, object]:
+        assert isinstance(value, dict)
+        return {"outcomeValue": {"selected": "LEFT", "requestId": value["requestId"]}}
+
+    def right(value: object, _context: object) -> dict[str, object]:
+        assert isinstance(value, dict)
+        return {"outcomeValue": {"selected": "RIGHT", "requestId": value["requestId"]}}
+
+    providers = {"portable:cell:choose": choose, "portable:cell:left": left, "portable:cell:right": right}
+    observed: list[dict[str, object]] = []
+
+    execute_semantic_execution_graph(
+        {},
+        {"plan": fixture["plan"], "input": fixture["input"]},
+        {
+            "providers": providers,
+            "rootExecutionId": fixture["rootExecutionId"],
+            "on_testimony": observed.append,
+            "now": lambda: "2026-09-14T12:00:00.000000+00:00",
+            "monotonic": lambda: 1.5,
+        },
+    )
+
+    assert [entry.get("cellId") or entry.get("edgeId") for entry in observed] == [
+        "cell:choose", "edge:left", "cell:left",
+    ]
+    assert observed[0]["startedAt"] == "2026-09-14T12:00:00.000000+00:00"
+    assert observed[0]["durationMilliseconds"] == 0.0
+    assert observed[0]["cellAltitude"] == "mechanic"

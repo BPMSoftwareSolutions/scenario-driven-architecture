@@ -113,12 +113,16 @@ def execute_semantic_execution_graph(
     else:
         case_input = input_value
     project_binding = cast(BindingProjector | None, context.get("project_binding") if isinstance(context, Mapping) else None)
+    on_testimony = context.get("on_testimony") if isinstance(context, Mapping) else None
+    now = context.get("now") if isinstance(context, Mapping) else None
+    monotonic = context.get("monotonic") if isinstance(context, Mapping) else None
     # The run identity may be declared by the database Port configuration, since
     # the estate carrier supplies only `configuration`.
     root_execution_id = context.get("rootExecutionId") if isinstance(context, Mapping) else None
     if not isinstance(root_execution_id, str) and isinstance(configuration, Mapping):
         declared_root = configuration.get("rootExecutionId")
         root_execution_id = declared_root if isinstance(declared_root, str) else None
-    return SemanticExecutionGraphScheduler(plan, providers, project_binding).execute(
-        cast(JsonValue, case_input), root_execution_id
-    )
+    return SemanticExecutionGraphScheduler(
+        plan, providers, project_binding,
+        on_testimony=on_testimony, now=now, monotonic=monotonic,
+    ).execute(cast(JsonValue, case_input), root_execution_id)

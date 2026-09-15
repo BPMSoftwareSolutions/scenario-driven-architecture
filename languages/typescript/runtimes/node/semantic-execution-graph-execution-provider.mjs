@@ -72,11 +72,16 @@ export async function executeSemanticExecutionGraph(configuration, input, contex
   // The run identity may be declared by the database Port configuration, since
   // the estate carrier supplies only `configuration`.
   const rootExecutionId = context.rootExecutionId ?? configuration?.rootExecutionId;
+  const onTestimony = typeof context.onTestimony === "function" ? context.onTestimony
+    : typeof configuration?.onTestimony === "function" ? configuration.onTestimony : undefined;
   return new GraphTokenScheduler(plan.canonicalGraph, plan.realizationOverlay, {
     providers,
     ...(rootExecutionId !== undefined ? { rootExecutionId } : {}),
     ...(typeof context.cancelled === "function" ? { cancelled: context.cancelled } : {}),
     ...(typeof context.admitContract === "function" ? { admitContract: context.admitContract } : {}),
-    ...(typeof context.projectBinding === "function" ? { projectBinding: context.projectBinding } : {})
+    ...(typeof context.projectBinding === "function" ? { projectBinding: context.projectBinding } : {}),
+    ...(typeof context.now === "function" ? { now: context.now } : {}),
+    ...(typeof context.monotonic === "function" ? { monotonic: context.monotonic } : {}),
+    ...(onTestimony ? { onTestimony } : {})
   }).execute(caseInput);
 }

@@ -19,7 +19,8 @@ public static class SemanticExecutionGraphExecutionProvider
         JsonObject configuration,
         JsonNode? input,
         JsonObject? context = null,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        Action<JsonObject>? observationSink = null) =>
         ExecuteSemanticExecutionGraph(
             configuration,
             input,
@@ -29,7 +30,8 @@ public static class SemanticExecutionGraphExecutionProvider
             // since the estate carrier supplies only `configuration`.
             rootExecutionId: context?["rootExecutionId"]?.GetValue<string>() ?? configuration["rootExecutionId"]?.GetValue<string>(),
             rootInput: context?["rootInput"],
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            observationSink: observationSink);
 
     public static async ValueTask<JsonObject> ExecuteSemanticExecutionGraph(
         JsonObject configuration,
@@ -38,12 +40,21 @@ public static class SemanticExecutionGraphExecutionProvider
         GraphBindingProjector? projectBinding = null,
         string? rootExecutionId = null,
         JsonNode? rootInput = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<JsonObject>? observationSink = null,
+        Func<DateTimeOffset>? wallClock = null,
+        Func<long>? monotonicClock = null)
     {
         var plan = ResolvePlan(input, configuration);
         var caseInput = input is JsonObject carrier && carrier.ContainsKey("input") ? carrier["input"]
             : rootInput ?? input;
-        var scheduler = new SemanticExecutionGraphScheduler(plan, providers, projectBinding);
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            providers,
+            projectBinding,
+            observationSink: observationSink,
+            wallClock: wallClock,
+            monotonicClock: monotonicClock);
         return await scheduler.ExecuteAsync(caseInput, rootExecutionId, cancellationToken);
     }
 

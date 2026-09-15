@@ -48,6 +48,9 @@ export class GraphTokenScheduler {
     #outgoing;
     #bindingBySlot;
     #rootInput = null;
+    #now;
+    #monotonic;
+    #onTestimony;
     constructor(graph, overlay, options) {
         const admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
         if (admission.disposition !== "ADMITTED")
@@ -55,6 +58,9 @@ export class GraphTokenScheduler {
         this.#graph = graph;
         this.#overlay = overlay;
         this.#options = options;
+        this.#now = typeof options.now === "function" ? options.now : () => new Date().toISOString();
+        this.#monotonic = typeof options.monotonic === "function" ? options.monotonic : () => performance.now();
+        this.#onTestimony = typeof options.onTestimony === "function" ? options.onTestimony : undefined;
         this.#cellById = new Map(graph.cells.map((cell) => [cell.cellId, cell]));
         const outgoing = new Map();
         for (const edge of graph.edges) {
@@ -113,11 +119,12 @@ export class GraphTokenScheduler {
             const occurrence = (occurrenceByCell.get(cell.cellId) ?? 0) + 1;
             occurrenceByCell.set(cell.cellId, occurrence);
             const cellExecutionId = token.resumeCellExecutionId ?? `${rootExecutionId}:${cell.cellId}:${occurrence}`;
+            const cellTiming = { startedAt: this.#now(), startedMono: this.#monotonic() };
             const decomposition = this.#graph.decompositions.find((item) => item.parentCellId === cell.cellId);
             if (decomposition && !token.resumeCellExecutionId && !routeCancellation) {
                 if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId)) {
                     final = { value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" };
-                    await this.complete(cell, cellExecutionId, token, final, [], canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
+                    await this.complete(cell, cellExecutionId, token, final, [], canonicalDigest, realizedDigest, cellTestimony, logicalOrder++, cellTiming);
                     continue;
                 }
                 for (const entryCellId of [...decomposition.entryCellIds].sort())
@@ -154,7 +161,7 @@ export class GraphTokenScheduler {
             if (!this.admit(cell.outcome.contractId, completed.value, "outcome", cell.cellId) && completed.disposition === "completed")
                 completed = Object.freeze({ value: completed.value, variant: "OUTCOME_REJECTED", disposition: "rejected" });
             const selected = this.selectEdges(cell, completed, recurrenceCount, recurrenceLimit);
-            await this.complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
+            await this.complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++, cellTiming);
             if (routeCancellation && selected.length === 0) {
                 throw new Error(`RECURRENCE_CANCELLATION_ROUTE_MISSING: '${recurrenceAuthority.recurrenceAuthorityId}' from '${cell.cellId}'.`);
             }
@@ -165,6 +172,7 @@ export class GraphTokenScheduler {
                 continue;
             }
             for (const edge of selected) {
+                const edgeTiming = { startedAt: this.#now(), startedMono: this.#monotonic() };
                 const target = this.#cellById.get(edge.to.cellId);
                 let edgeInput = completed.value;
                 if (edge.bindingAuthorityId) {
@@ -206,13 +214,17 @@ export class GraphTokenScheduler {
                 const destinationReturnIterationIds = edge.kind === "return" ? returnIterationIds.slice(0, -1) : returnIterationIds;
                 const decompositionInputs = token.decompositionInputs ?? [];
                 const destinationDecompositionInputs = edge.kind === "return" ? decompositionInputs.slice(0, -1) : decompositionInputs;
-                edgeTestimony.push(Object.freeze({
+                const edgeEntry = Object.freeze({
                     testimonyType: "edge-execution-testimony.v1", graphId: this.#graph.graphId, canonicalGraphDigest: canonicalDigest,
                     edgeId: edge.edgeId, edgeAuthorityDigest: edge.authorityDigest, sourceCellExecutionId: cellExecutionId,
                     sourceOutcomeDigest: sha256(completed.value), ...(edge.bindingAuthorityId ? { bindingAuthorityId: edge.bindingAuthorityId, bindingResultDigest: sha256(edgeInput) } : {}),
                     destinationCellId: edge.to.cellId, destinationPortId: edge.to.portId, ...(edge.groupId ? { groupId: edge.groupId } : {}),
-                    ...(iterationId ? { iterationId } : {}), admissionDisposition, logicalOrder: logicalOrder++
-                }));
+                    ...(iterationId ? { iterationId } : {}), admissionDisposition, logicalOrder: logicalOrder++,
+                    startedAt: edgeTiming.startedAt, completedAt: this.#now(),
+                    durationMilliseconds: this.#duration(edgeTiming.startedMono)
+                });
+                edgeTestimony.push(edgeEntry);
+                this.#onTestimony?.(edgeEntry);
                 if (admissionDisposition !== "admitted")
                     continue;
                 queue.push({
@@ -234,6 +246,9 @@ export class GraphTokenScheduler {
     }
     admit(contractId, value, direction, cellId) {
         return this.#options.admitContract?.(contractId, value, direction, cellId) ?? true;
+    }
+    #duration(startedMono) {
+        return Math.round((this.#monotonic() - startedMono) * 1000) / 1000;
     }
     async executeCell(cell, cellExecutionId, rootExecutionId, token) {
         // A declared `for-each` fold is kernel-native. The scheduler owns the
@@ -331,17 +346,20 @@ export class GraphTokenScheduler {
             return Object.freeze([...recurrence].sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
         return Object.freeze(candidates.filter((edge) => edge.kind !== "recurrence" || edge.selectsVariant === completed.variant).sort((left, right) => left.edgeId.localeCompare(right.edgeId)));
     }
-    async complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, sink, logicalOrder) {
+    async complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, sink, logicalOrder, timing) {
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
-        sink.push(Object.freeze({
+        const entry = Object.freeze({
             testimonyType: "cell-execution-testimony.v1", graphId: this.#graph.graphId, canonicalGraphDigest: canonicalDigest, realizedGraphDigest: realizedDigest,
             cellId: cell.cellId, cellAltitude: cell.altitude, cellExecutionId, rootExecutionId: this.#options.rootExecutionId ?? `execution:${this.#graph.graphId}`,
             parentCellExecutionId: token.parentCellExecutionId, ...(token.iterationId ? { iterationId: token.iterationId } : {}),
             occurrenceId: cellExecutionId, inputContractId: cell.input.contractId, inputDigest: sha256(token.input), executionAuthorityId: cell.execution.authorityId,
             authorityDigest: cell.execution.authorityDigest, ...(binding ? { providerProfileId: binding.providerProfileId, providerProfileDigest: binding.providerProfileDigest } : {}),
             outcomeContractId: cell.outcome.contractId, outcomeDigest: sha256(completed.value), outcomeVariant: completed.variant,
-            disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder
-        }));
+            disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder,
+            startedAt: timing.startedAt, completedAt: this.#now(), durationMilliseconds: this.#duration(timing.startedMono)
+        });
+        sink.push(entry);
+        this.#onTestimony?.(entry);
     }
     result(disposition, outcome, outcomeVariant, cellTestimony, edgeTestimony) {
         return Object.freeze({ disposition, outcome, outcomeVariant, cellTestimony: Object.freeze([...cellTestimony]), edgeTestimony: Object.freeze([...edgeTestimony]), observedPathDigest: observedPathDigest(cellTestimony, edgeTestimony) });

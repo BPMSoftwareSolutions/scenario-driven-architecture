@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import time
 from typing import Any, Literal, cast
 
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
@@ -24,6 +26,10 @@ def canonical_json(value: object) -> str:
 
 def digest(value: object) -> str:
     return f"sha256:{sha256(canonical_json(value).encode('utf-8')).hexdigest()}"
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,9 @@ class SemanticExecutionGraphScheduler:
         providers: Mapping[str, Provider],
         project_binding: BindingProjector | None = None,
         admit_contract: Callable[[str, object], bool] | None = None,
+        on_testimony: Callable[[dict[str, Any]], None] | None = None,
+        now: Callable[[], str] | None = None,
+        monotonic: Callable[[], float] | None = None,
     ) -> None:
         if plan.get("executionEmbodimentPlanType") != "consumer-execution-embodiment-plan.v3":
             raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
@@ -72,6 +81,9 @@ class SemanticExecutionGraphScheduler:
         self._providers = providers
         self._project_binding = project_binding
         self._admit_contract = admit_contract
+        self._on_testimony = on_testimony
+        self._now = now if now is not None else _utc_now
+        self._monotonic = monotonic if monotonic is not None else time.perf_counter
         self._root_input: JsonValue | None = None
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
         self._edges: dict[str, list[dict[str, Any]]] = {}
@@ -88,6 +100,10 @@ class SemanticExecutionGraphScheduler:
         if self._admit_contract is None:
             return True
         return self._admit_contract(contract_id, value)
+
+    def _emit(self, entry: dict[str, Any]) -> None:
+        if self._on_testimony is not None:
+            self._on_testimony(entry)
 
     def execute(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
         root_id = root_execution_id or f"execution:{self._graph['graphId']}"
@@ -119,18 +135,25 @@ class SemanticExecutionGraphScheduler:
             cell = self._cells[cell_id]
             occurrences[cell_id] = occurrences.get(cell_id, 0) + 1
             execution_id = str(token.get("resume") or f"{root_id}:{cell_id}:{occurrences[cell_id]}")
+            started_at = self._now()
+            started_mono = self._monotonic()
             decomposition = self._decompositions.get(cell_id)
             if decomposition is not None and "resume" not in token:
                 if not self._admit(str(cell["input"]["contractId"]), token["input"]):
                     cell_testimony.append({
                         "cellId": cell_id,
+                        "cellAltitude": cell.get("altitude"),
                         "cellExecutionId": execution_id,
                         "occurrenceId": execution_id,
                         "outcomeVariant": "INPUT_REJECTED",
                         "disposition": "rejected",
                         "providerProfileId": None,
                         "logicalOrder": logical_order,
+                        "startedAt": started_at,
+                        "completedAt": self._now(),
+                        "durationMilliseconds": self._monotonic() - started_mono,
                     })
+                    self._emit(cell_testimony[-1])
                     logical_order += 1
                     final = ("rejected", token["input"], "INPUT_REJECTED")
                     continue
@@ -174,18 +197,25 @@ class SemanticExecutionGraphScheduler:
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
             cell_testimony.append({
                 "cellId": cell_id,
+                "cellAltitude": cell.get("altitude"),
                 "cellExecutionId": execution_id,
                 "occurrenceId": execution_id,
                 "outcomeVariant": variant,
                 "disposition": disposition,
                 "providerProfileId": profile,
                 "logicalOrder": logical_order,
+                "startedAt": started_at,
+                "completedAt": self._now(),
+                "durationMilliseconds": self._monotonic() - started_mono,
             })
+            self._emit(cell_testimony[-1])
             logical_order += 1
             if not selected:
                 final = (disposition, outcome, variant)
                 continue
             for edge in selected:
+                edge_started_at = self._now()
+                edge_started_mono = self._monotonic()
                 edge_input = outcome
                 binding_authority_id = edge.get("bindingAuthorityId")
                 if isinstance(binding_authority_id, str):
@@ -214,7 +244,11 @@ class SemanticExecutionGraphScheduler:
                     **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
                     "admissionDisposition": admission,
                     "logicalOrder": logical_order,
+                    "startedAt": edge_started_at,
+                    "completedAt": self._now(),
+                    "durationMilliseconds": self._monotonic() - edge_started_mono,
                 })
+                self._emit(edge_testimony[-1])
                 logical_order += 1
                 if admission != "admitted":
                     continue

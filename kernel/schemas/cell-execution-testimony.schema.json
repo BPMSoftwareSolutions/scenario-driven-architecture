@@ -28,6 +28,9 @@
     "outcomeVariant": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
     "disposition": { "type": "string", "enum": ["completed", "rejected", "failed", "cancelled", "held", "skipped"] },
     "selectedEdgeIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
-    "logicalOrder": { "type": "integer", "minimum": 0 }
+    "logicalOrder": { "type": "integer", "minimum": 0 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "completedAt": { "type": "string", "format": "date-time" },
+    "durationMilliseconds": { "type": "number", "minimum": 0 }
   }
 }
