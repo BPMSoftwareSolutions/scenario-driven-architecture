@@ -369,6 +369,7 @@ export class GraphTokenScheduler {
     async complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, sink, logicalOrder, timing) {
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
         const evidence = providerEvidenceFor(cell, completed);
+        const outcomeClassification = cell.outcome.variantClassifications?.[completed.variant];
         const entry = Object.freeze({
             testimonyType: "cell-execution-testimony.v1", graphId: this.#graph.graphId, canonicalGraphDigest: canonicalDigest, realizedGraphDigest: realizedDigest,
             cellId: cell.cellId, cellAltitude: cell.altitude, cellExecutionId, rootExecutionId: this.#options.rootExecutionId ?? `execution:${this.#graph.graphId}`,
@@ -377,6 +378,7 @@ export class GraphTokenScheduler {
             authorityDigest: cell.execution.authorityDigest, ...(binding ? { providerProfileId: binding.providerProfileId, providerProfileDigest: binding.providerProfileDigest } : {}),
             ...(evidence ? { providerEvidence: evidence } : {}),
             outcomeContractId: cell.outcome.contractId, outcomeDigest: sha256(completed.value), outcomeVariant: completed.variant,
+            ...(outcomeClassification === "success" || outcomeClassification === "failure" ? { outcomeClassification } : {}),
             disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder,
             startedAt: timing.startedAt, completedAt: this.#now(), durationMilliseconds: this.#duration(timing.startedMono)
         });

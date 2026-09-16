@@ -899,6 +899,89 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.equal(canonicalGraphDigest(compiled.graph), fixture.expectedGraphDigest);
   assert.equal(compiled.graph.cells.length, fixture.expectedCellCount);
   assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
+  assert.ok(compiled.graph.cells.every((cell) => !Object.hasOwn(cell.outcome, "variantClassifications")));
+});
+
+test("declared outcome variant classifications reach scenario and operation cell testimony", async () => {
+  const { SemanticExecutionGraphCompiler, GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const sources = {
+    capability: { capabilityId: "classified-outcome", rootScenarioId: "root" },
+    scenarios: [{
+      scenarioId: "root",
+      input: { inputId: "root-input", contract: { contractId: "intent.v1" } },
+      event: { eventId: "root-event", executionAuthorityId: "root.v1" },
+      outcome: { outcomeId: "root-outcome", contract: { contractId: "result.v1" }, terminal: true }
+    }],
+    transitions: [],
+    executionAuthorities: [{
+      id: "root.v1",
+      owningScenarioId: "root",
+      operations: [{
+        kind: "invoke-port",
+        portId: "root-port",
+        outcomeVariants: ["SUCCESS", { variantId: "PROVIDER_UNAVAILABLE", classification: "failure" }]
+      }]
+    }],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      portBindings: [{
+        portId: "root-port",
+        platformCapabilityId: "sda-declarative-value-port.v1",
+        configuration: { outcome: { carrierType: "result.v1" } }
+      }]
+    },
+    scenarioOutcomes: [{
+      scenarioId: "root",
+      variants: ["SUCCESS", { variantId: "PROVIDER_UNAVAILABLE", classification: "failure" }]
+    }]
+  };
+  const compiled = new SemanticExecutionGraphCompiler().compile(sources);
+  const scenarioCell = compiled.graph.cells.find((item) => item.cellId === "cell:scenario:root");
+  const operationCell = compiled.graph.cells.find((item) => item.cellId === "cell:mechanic:root.operation.1");
+  assert.deepEqual(scenarioCell.outcome.variantClassifications, { PROVIDER_UNAVAILABLE: "failure" });
+  assert.deepEqual(operationCell.outcome.variantClassifications, { PROVIDER_UNAVAILABLE: "failure" });
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  assert.equal(admission.validate(compiled.graph, "semantic-execution-graph.schema.json").valid, true);
+
+  const overlay = await overlayFor(compiled.graph);
+  assert.equal(new SemanticExecutionGraphValidator().validate(compiled.graph, overlay).disposition, "ADMITTED");
+  const providers = {
+    "provider:cell:mechanic:root.operation.1": () => ({
+      outcomeValue: { outcomeVariant: "PROVIDER_UNAVAILABLE", code: "transport-denied" },
+      outcomeVariant: "PROVIDER_UNAVAILABLE",
+      disposition: "completed"
+    })
+  };
+  const result = await new GraphTokenScheduler(compiled.graph, overlay, { providers }).execute({ request: true });
+  const testimonyByCell = new Map(result.cellTestimony.map((item) => [item.cellId, item]));
+  const operationTestimony = testimonyByCell.get("cell:mechanic:root.operation.1");
+  const scenarioTestimony = testimonyByCell.get("cell:scenario:root");
+  assert.equal(operationTestimony.outcomeVariant, "PROVIDER_UNAVAILABLE");
+  assert.equal(operationTestimony.disposition, "completed");
+  assert.equal(operationTestimony.outcomeClassification, "failure");
+  assert.equal(scenarioTestimony.outcomeVariant, "PROVIDER_UNAVAILABLE");
+  assert.equal(scenarioTestimony.disposition, "completed");
+  assert.equal(scenarioTestimony.outcomeClassification, "failure");
+  for (const item of result.cellTestimony) {
+    const validated = admission.validate(item, "cell-execution-testimony.schema.json");
+    assert.equal(validated.valid, true, JSON.stringify(validated.errors));
+  }
+});
+
+test("cell testimony omits outcome classification for undeclared variants", async () => {
+  const { GraphTokenScheduler } = await api();
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"), "utf8"));
+  const providers = {
+    "portable:cell:choose": (input) => ({ outcomeValue: input, outcomeVariant: input.route }),
+    "portable:cell:left": (input) => ({ outcomeValue: { selected: "LEFT", requestId: input.requestId } }),
+    "portable:cell:right": (input) => ({ outcomeValue: { selected: "RIGHT", requestId: input.requestId } })
+  };
+  const result = await new GraphTokenScheduler(fixture.plan.canonicalGraph, fixture.plan.realizationOverlay, {
+    providers,
+    rootExecutionId: fixture.rootExecutionId
+  }).execute(fixture.input);
+  assert.equal(result.observedPathDigest, fixture.expected.observedPathDigest);
+  assert.ok(result.cellTestimony.every((item) => !Object.hasOwn(item, "outcomeClassification")));
 });
 
 test("pure mechanic provider evaluates scheduler-shaped cells", async () => {

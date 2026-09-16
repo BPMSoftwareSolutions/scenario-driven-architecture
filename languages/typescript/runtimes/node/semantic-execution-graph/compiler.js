@@ -20,6 +20,29 @@ function text(value, label) {
 function optionalText(value) {
     return typeof value === "string" && value.length > 0 ? value : undefined;
 }
+const DECLARED_CLASSIFICATIONS = Object.freeze(["success", "failure"]);
+function declaredOutcomeVariants(values, label) {
+    const variants = [];
+    const variantClassifications = {};
+    for (const value of array(values, label)) {
+        if (typeof value === "string") {
+            variants.push(text(value, label));
+            continue;
+        }
+        const declared = object(value, label);
+        const variantId = text(declared.variantId, label);
+        variants.push(variantId);
+        if (declared.classification === undefined)
+            continue;
+        if (!DECLARED_CLASSIFICATIONS.includes(declared.classification))
+            throw new Error(`GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '${String(declared.classification)}'.`);
+        variantClassifications[variantId] = declared.classification;
+    }
+    return Object.freeze({
+        variants: Object.freeze(variants),
+        ...(Object.keys(variantClassifications).length > 0 ? { variantClassifications: Object.freeze(variantClassifications) } : {})
+    });
+}
 const KNOWN_EFFECT_PORT_IDS = Object.freeze([
     "sda-external-credential-reference-binding-port.v1",
     "sda-governed-http-exchange-port.v1"
@@ -46,7 +69,7 @@ export class SemanticExecutionGraphCompiler {
         // alternatives parked as ordered operations instead of topology.
         const declaredVariants = new Map((sources.scenarioOutcomes ?? []).map((declared) => [
             text(declared.scenarioId, "SCENARIO_OUTCOME_SCENARIO_ID"),
-            array(declared.variants, "SCENARIO_OUTCOME_VARIANTS").map((value) => text(value, "SCENARIO_OUTCOME_VARIANT"))
+            declaredOutcomeVariants(declared.variants, "SCENARIO_OUTCOME_VARIANTS")
         ]));
         const scenarioById = new Map(sources.scenarios.map((scenario) => [text(scenario.scenarioId, "SCENARIO_ID"), scenario]));
         const authorityByScenario = new Map(sources.executionAuthorities.map((authority) => [text(authority.owningScenarioId, "OWNING_SCENARIO_ID"), authority]));
@@ -78,6 +101,7 @@ export class SemanticExecutionGraphCompiler {
                 throw new Error(`GRAPH_COMPILER_MISSING_EXECUTION_AUTHORITY: '${scenarioId}'.`);
             const scenarioCellId = `cell:scenario:${scenarioId}`;
             const scenarioPointer = `scenarios#/${scenarioIndex}`;
+            const declaredScenarioOutcome = declaredVariants.get(scenarioId) ?? Object.freeze({ variants: Object.freeze([outcome.terminal === true ? "TERMINAL" : "SUCCESS"]) });
             cells.push(Object.freeze({
                 cellId: scenarioCellId,
                 semanticAddress: `${capabilityId}/scenario/${scenarioId}`,
@@ -97,7 +121,7 @@ export class SemanticExecutionGraphCompiler {
                 outcome: Object.freeze({
                     portId: `${scenarioCellId}:outcome`,
                     contractId: text(outcomeContract.contractId, "OUTCOME_CONTRACT_ID"),
-                    variants: Object.freeze(declaredVariants.get(scenarioId) ?? [outcome.terminal === true ? "TERMINAL" : "SUCCESS"])
+                    ...declaredScenarioOutcome
                 }),
                 sourcePointers: Object.freeze([scenarioPointer]),
                 sourceAuthorityDigests: Object.freeze([authorityDigest]),
@@ -131,6 +155,9 @@ export class SemanticExecutionGraphCompiler {
                     ? text(inputContract.contractId, "INPUT_CONTRACT_ID") : "semantic-value.v1");
                 const operationOutcomeContract = optionalText(operation.outcomeContractId) ?? (operationIndex === operations.length - 1
                     ? text(outcomeContract.contractId, "OUTCOME_CONTRACT_ID") : "semantic-value.v1");
+                const operationOutcome = operation.outcomeVariants === undefined
+                    ? Object.freeze({ variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) })
+                    : declaredOutcomeVariants(operation.outcomeVariants, "OPERATION_OUTCOME_VARIANTS");
                 const config = binding ? object(binding.configuration, "PORT_CONFIGURATION") : undefined;
                 const declaredTransformationId = config ? optionalText(config.transformationId) : undefined;
                 const declared = declaredTransformationId ? transformationById.get(declaredTransformationId) : undefined;
@@ -165,7 +192,7 @@ export class SemanticExecutionGraphCompiler {
                         ...(providerSlotId ? { providerSlotId } : {}),
                         configuration
                     }),
-                    outcome: Object.freeze({ portId: `${operationCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
+                    outcome: Object.freeze({ portId: `${operationCellId}:outcome`, contractId: operationOutcomeContract, ...operationOutcome }),
                     sourcePointers: Object.freeze([operationPointer]),
                     sourceAuthorityDigests: Object.freeze([authorityDigest])
                 }));
@@ -226,7 +253,7 @@ export class SemanticExecutionGraphCompiler {
                             providerSlotId: `slot:${providerCellId}`,
                             configuration
                         }),
-                        outcome: Object.freeze({ portId: `${providerCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
+                        outcome: Object.freeze({ portId: `${providerCellId}:outcome`, contractId: operationOutcomeContract, ...operationOutcome }),
                         sourcePointers: Object.freeze([operationPointer]),
                         sourceAuthorityDigests: Object.freeze([authorityDigest])
                     }));
@@ -245,7 +272,7 @@ export class SemanticExecutionGraphCompiler {
                             providerSlotId: `slot:${physicalCellId}`,
                             configuration
                         }),
-                        outcome: Object.freeze({ portId: `${physicalCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
+                        outcome: Object.freeze({ portId: `${physicalCellId}:outcome`, contractId: operationOutcomeContract, ...operationOutcome }),
                         sourcePointers: Object.freeze([operationPointer]),
                         sourceAuthorityDigests: Object.freeze([authorityDigest])
                     }));

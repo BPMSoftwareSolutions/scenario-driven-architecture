@@ -502,6 +502,128 @@ public sealed class SemanticExecutionGraphSchedulerTests
             Assert.DoesNotContain(marker, serialized, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Declared_variant_classification_attaches_without_inference()
+    {
+        const string digest = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+        JsonObject Cell(string cellId, string altitude, JsonArray variants, string? classifiedVariant, string? classification, bool terminal)
+        {
+            var outcome = new JsonObject
+            {
+                ["portId"] = $"{cellId}:outcome",
+                ["contractId"] = "evidence.v1",
+                ["variants"] = variants
+            };
+            if (classifiedVariant is not null && classification is not null)
+                outcome["variantClassifications"] = new JsonObject { [classifiedVariant] = classification };
+            return new JsonObject
+            {
+                ["cellId"] = cellId,
+                ["semanticAddress"] = $"fixture/{cellId}",
+                ["altitude"] = altitude,
+                ["parentCellId"] = null,
+                ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "request.v1" },
+                ["execution"] = new JsonObject
+                {
+                    ["kind"] = altitude,
+                    ["authorityId"] = $"authority:{cellId}",
+                    ["authorityDigest"] = digest,
+                    ["protocolRef"] = "cell-execution-protocol.v1",
+                    ["providerSlotId"] = $"slot:{cellId}"
+                },
+                ["outcome"] = outcome,
+                ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+                ["sourceAuthorityDigests"] = new JsonArray(digest),
+                ["terminal"] = terminal
+            };
+        }
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphId"] = "graph:variant-classification",
+            ["graphVersion"] = "1.0.0",
+            ["rootCellId"] = "cell:mechanic",
+            ["authority"] = new JsonObject
+            {
+                ["capabilityId"] = "variant-classification",
+                ["authorityDigest"] = digest,
+                ["sourceRefs"] = new JsonArray("fixture.json")
+            },
+            ["cells"] = new JsonArray(
+                Cell("cell:mechanic", "mechanic", new JsonArray("SUCCESS", "FAILURE"), "FAILURE", "failure", false),
+                Cell("cell:provider", "provider", new JsonArray("SUCCESS", "FAILURE"), null, null, false),
+                Cell("cell:physical", "physical", new JsonArray("SUCCESS"), "SUCCESS", "success", true)),
+            ["edges"] = new JsonArray(
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:mechanic-provider",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:mechanic" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:provider" }
+                },
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:provider-physical",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:provider" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:physical" }
+                }),
+            ["decompositions"] = new JsonArray(),
+            ["edgeGroups"] = new JsonArray(),
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray()
+        };
+        var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
+        JsonObject Binding(string cellId) => new()
+        {
+            ["slotId"] = $"slot:{cellId}",
+            ["cellId"] = cellId,
+            ["mechanicId"] = "fixture-provider",
+            ["providerProfileId"] = $"provider:{cellId}",
+            ["providerProfileDigest"] = digest,
+            ["implementationRef"] = "fixture-provider"
+        };
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph,
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:variant-classification:csharp",
+                ["graphId"] = "graph:variant-classification",
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = new JsonArray(Binding("cell:mechanic"), Binding("cell:provider"), Binding("cell:physical")),
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:cell:mechanic"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    new JsonObject { ["stage"] = "mechanic" }, "FAILURE")),
+                ["provider:cell:provider"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    new JsonObject { ["stage"] = "provider" }, "FAILURE")),
+                ["provider:cell:physical"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    new JsonObject { ["stage"] = "physical" }))
+            });
+
+        var result = await scheduler.ExecuteAsync(new JsonObject { ["request"] = true });
+
+        var testimony = result["cellTestimony"]!.AsArray();
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        Assert.Equal("FAILURE", testimony[0]!["outcomeVariant"]!.GetValue<string>());
+        Assert.Equal("completed", testimony[0]!["disposition"]!.GetValue<string>());
+        Assert.Equal("failure", testimony[0]!["outcomeClassification"]!.GetValue<string>());
+        Assert.Equal("FAILURE", testimony[1]!["outcomeVariant"]!.GetValue<string>());
+        Assert.Null(testimony[1]!["outcomeClassification"]);
+        Assert.Equal("success", testimony[2]!["outcomeClassification"]!.GetValue<string>());
+    }
+
     private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
     {
         Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());

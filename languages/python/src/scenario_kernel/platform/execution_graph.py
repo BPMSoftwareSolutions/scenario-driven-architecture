@@ -55,6 +55,14 @@ def _provider_evidence(outcome: JsonValue) -> dict[str, JsonValue] | None:
     return evidence or None
 
 
+def _outcome_classification(cell: Mapping[str, Any], variant: str) -> str | None:
+    classifications = cast(Mapping[str, Any], cell["outcome"]).get("variantClassifications")
+    if not isinstance(classifications, Mapping):
+        return None
+    declared = classifications.get(variant)
+    return declared if declared in ("success", "failure") else None
+
+
 @dataclass(frozen=True)
 class GraphExecutionContext:
     graph_id: str
@@ -163,6 +171,7 @@ class SemanticExecutionGraphScheduler:
             decomposition = self._decompositions.get(cell_id)
             if decomposition is not None and "resume" not in token:
                 if not self._admit(str(cell["input"]["contractId"]), token["input"]):
+                    classification = _outcome_classification(cell, "INPUT_REJECTED")
                     cell_testimony.append({
                         "cellId": cell_id,
                         "cellAltitude": cell.get("altitude"),
@@ -175,6 +184,7 @@ class SemanticExecutionGraphScheduler:
                         "startedAt": started_at,
                         "completedAt": self._now(),
                         "durationMilliseconds": self._monotonic() - started_mono,
+                        **({"outcomeClassification": classification} if classification is not None else {}),
                     })
                     self._emit(cell_testimony[-1])
                     logical_order += 1
@@ -231,6 +241,9 @@ class SemanticExecutionGraphScheduler:
                 "completedAt": self._now(),
                 "durationMilliseconds": self._monotonic() - started_mono,
             }
+            classification = _outcome_classification(cell, variant)
+            if classification is not None:
+                cell_entry["outcomeClassification"] = classification
             if cell.get("altitude") in ("provider", "physical"):
                 evidence = _provider_evidence(outcome)
                 if evidence is not None:

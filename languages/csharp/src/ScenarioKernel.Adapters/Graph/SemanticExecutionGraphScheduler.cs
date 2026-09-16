@@ -170,6 +170,7 @@ public sealed class SemanticExecutionGraphScheduler
                         ["providerProfileId"] = null,
                         ["logicalOrder"] = logicalOrder++
                     };
+                    AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
                     StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                     cellTestimony.Add(rejectedEntry);
                     observationSink?.Invoke(rejectedEntry);
@@ -231,6 +232,7 @@ public sealed class SemanticExecutionGraphScheduler
                 ["providerProfileId"] = profile,
                 ["logicalOrder"] = logicalOrder++
             };
+            AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
@@ -468,6 +470,14 @@ public sealed class SemanticExecutionGraphScheduler
     [
         "reachedStage", "exchangeCount", "transportDisposition", "redactionVerified"
     ];
+
+    private static void AttachOutcomeClassification(JsonObject testimony, JsonObject cell, string variant)
+    {
+        if (cell["outcome"]?["variantClassifications"] is not JsonObject classifications) return;
+        if (classifications[variant] is JsonValue declared && declared.TryGetValue<string>(out var classification) &&
+            classification is "success" or "failure")
+            testimony["outcomeClassification"] = classification;
+    }
 
     private static void AttachProviderEvidence(JsonObject testimony, JsonObject cell, JsonNode? outcomeValue)
     {

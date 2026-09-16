@@ -211,10 +211,20 @@ _PROVIDER_OUTCOME_SECRETS = {
 }
 
 
-def _altitude_plan() -> dict[str, Any]:
+def _altitude_plan(
+    classifications: dict[str, dict[str, str]] | None = None,
+    variants: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
     authority_digest = "sha256:" + "b" * 64
 
     def cell(cell_id: str, altitude: str, *, terminal: bool = False) -> dict[str, Any]:
+        outcome: dict[str, Any] = {
+            "portId": f"{cell_id}:outcome",
+            "contractId": "provider-evidence.v1",
+            "variants": (variants or {}).get(cell_id, ["SUCCESS"]),
+        }
+        if classifications and cell_id in classifications:
+            outcome["variantClassifications"] = classifications[cell_id]
         return {
             "cellId": cell_id,
             "semanticAddress": f"fixture/{cell_id}",
@@ -228,7 +238,7 @@ def _altitude_plan() -> dict[str, Any]:
                 "protocolRef": "cell-execution-protocol.v1",
                 "providerSlotId": f"slot:{cell_id}",
             },
-            "outcome": {"portId": f"{cell_id}:outcome", "contractId": "provider-evidence.v1", "variants": ["SUCCESS"]},
+            "outcome": outcome,
             "sourcePointers": [f"fixture.json#/{cell_id}"],
             "sourceAuthorityDigests": [authority_digest],
             **({"terminal": True} if terminal else {}),
@@ -349,3 +359,30 @@ def test_provider_evidence_drops_empty_and_malformed_fields() -> None:
     assert cells[1]["providerEvidence"] == {"exchangeCount": 2, "redactionVerified": True}
     assert "providerEvidence" not in cells[2]
     assert "super-secret-credential" not in json.dumps(cells)
+
+
+def test_declared_variant_classification_attaches_without_inference() -> None:
+    plan = _altitude_plan(
+        classifications={"cell:mechanic": {"FAILURE": "failure"}, "cell:physical": {"SUCCESS": "success"}},
+        variants={"cell:mechanic": ["SUCCESS", "FAILURE"], "cell:provider": ["SUCCESS", "FAILURE"]},
+    )
+    providers = _altitude_providers()
+    providers["provider:cell:mechanic"] = lambda _value, _context: {
+        "outcomeValue": {"stage": "mechanic"},
+        "outcomeVariant": "FAILURE",
+    }
+    providers["provider:cell:provider"] = lambda _value, _context: {
+        "outcomeValue": {"stage": "provider"},
+        "outcomeVariant": "FAILURE",
+    }
+
+    result = SemanticExecutionGraphScheduler(plan, providers).execute({"request": 1})
+
+    cells = result["cellTestimony"]
+    assert result["disposition"] == "completed"
+    assert (cells[0]["outcomeVariant"], cells[0]["disposition"], cells[0]["outcomeClassification"]) == (
+        "FAILURE", "completed", "failure",
+    )
+    assert cells[1]["outcomeVariant"] == "FAILURE"
+    assert "outcomeClassification" not in cells[1]
+    assert cells[2]["outcomeClassification"] == "success"
