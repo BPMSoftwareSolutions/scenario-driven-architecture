@@ -1429,8 +1429,8 @@ test("an effect-port operation compiles into the provider and physical altitude 
   assert.equal(physical.parentCellId, provider.cellId);
   assert.equal(physical.execution.primitiveProfileId, "sda-governed-http-exchange-port.v1");
   assert.equal(physical.execution.providerSlotId, "slot:cell:physical:root.exchange");
-  assert.equal(physical.execution.configuration.platformCapabilityId, "sda-governed-http-exchange-port.v1");
-  assert.deepEqual(physical.execution.configuration.configuration.endpointAuthorities, []);
+  assert.equal(physical.execution.configuration.binding.platformCapabilityId, "sda-governed-http-exchange-port.v1");
+  assert.deepEqual(physical.execution.configuration.binding.configuration.endpointAuthorities, []);
   assert.equal(physical.input.portId, "cell:physical:root.exchange:input");
   assert.equal(physical.input.contractId, "exchange-evidence.v1");
   assert.equal(physical.outcome.portId, "cell:physical:root.exchange:outcome");

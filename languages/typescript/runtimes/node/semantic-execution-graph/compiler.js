@@ -243,7 +243,7 @@ export class SemanticExecutionGraphCompiler {
                             protocolRef: "cell-execution-protocol.v1",
                             primitiveProfileId,
                             providerSlotId: `slot:${physicalCellId}`,
-                            configuration: cellBinding ?? binding
+                            configuration
                         }),
                         outcome: Object.freeze({ portId: `${physicalCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
                         sourcePointers: Object.freeze([operationPointer]),
