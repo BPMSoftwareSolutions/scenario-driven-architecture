@@ -278,7 +278,7 @@
       "invocation": "effects"
     },
     {
-      "platformCapabilityId": "sda-secret-vault-port.v1",
+      "platformCapabilityId": "sda-credential-vault-port.v1",
       "kind": "direct",
       "providerModule": "secret-vault-provider.mjs",
       "providerExport": "invokeSecretVault",

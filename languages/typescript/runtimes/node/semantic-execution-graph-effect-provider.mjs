@@ -12,7 +12,7 @@ import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
 const PLATFORM_EFFECT_PORTS = new Map([
   ["sda-external-credential-reference-binding-port.v1", bindExternalCredentialReference],
   ["sda-governed-http-exchange-port.v1", observeGovernedHttpExchange],
-  ["sda-secret-vault-port.v1", invokeSecretVault]
+  ["sda-credential-vault-port.v1", invokeSecretVault]
 ]);
 
 export function createPlatformEffectProvider(host = {}) {

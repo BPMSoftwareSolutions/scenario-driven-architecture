@@ -12,7 +12,11 @@ import {
   createNodeMechanicRegistry
 } from "./node-mechanic-registry-loader.mjs";
 import { createPlatformEffectProvider } from "./semantic-execution-graph-effect-provider.mjs";
-import { resolveSecret, storeSecret } from "./secret-vault-provider.mjs";
+import { applyCredential, invokeSecretVault, storeSecret } from "./secret-vault-provider.mjs";
+import {
+  createWindowsCredentialStoreRealization,
+  WINDOWS_CREDENTIAL_STORE_REALIZATION_ID
+} from "./windows-credential-store-provider.mjs";
 
 const ENDPOINT_DIGEST = `sha256:${"a".repeat(64)}`;
 const SENTINEL = "vault-conformance-sentinel-never-disclosed";
@@ -21,10 +25,33 @@ const REQUESTING_CAPABILITY_ID = "execute-governed-model-invocation";
 const EFFECT_SCOPE = "governed-model-invocation";
 const RULE_ID = "test-vault-header-key.v1";
 const HEADER_NAME = "x-test-api-key";
+const FIXED_NOW = () => new Date("2026-09-16T00:00:00.000Z");
 const ROOT_CONTEXT = Object.freeze({ rootExecutionId: "secret-vault-conformance.execution" });
 
+function createInMemoryRealization(options = {}) {
+  const vaultId = options.vaultId ?? `vault-${crypto.randomUUID()}`;
+  const keyBytes = options.keyBytes ?? crypto.randomBytes(32);
+  let releases = 0;
+  return {
+    realizationId: options.realizationId ?? "in-memory-keystore-stub",
+    releaseKeyHandle() {
+      releases += 1;
+      return { vaultId, keyVersion: 1, keyBytes };
+    },
+    releaseCount: () => releases
+  };
+}
+
+function createFakeKeystore() {
+  return {
+    keystoreId: "test-fake-keystore",
+    wrap: (bytes) => Buffer.from([...bytes].map((byte) => byte ^ 0xa5)),
+    unwrap: (bytes) => Buffer.from([...bytes].map((byte) => byte ^ 0xa5))
+  };
+}
+
 function makeVault(effectContextOverrides = {}) {
-  const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), "sda-secret-vault-"));
+  const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), "sda-credential-vault-"));
   const vaultId = `vault-${crypto.randomUUID()}`;
   const handle = { keyBytes: crypto.randomBytes(32), vaultId };
   const referencePolicy = [{
@@ -37,22 +64,25 @@ function makeVault(effectContextOverrides = {}) {
   }];
   const storeConfiguration = {
     operation: "store",
-    vaultLocator: vaultDir,
+    storeLocator: vaultDir,
     allowedReferenceNames: [REFERENCE_NAME],
     maximumSecretBytes: 512
   };
-  const resolveConfiguration = {
-    operation: "resolve",
-    vaultLocator: vaultDir,
+  const applyConfiguration = {
+    operation: "apply",
+    storeLocator: vaultDir,
     allowedReferenceNames: [REFERENCE_NAME],
     maximumSecretBytes: 512,
     referencePolicy
   };
-  const effectContext = createGovernedEffectContext({ secretVaultKeyHandle: handle, ...effectContextOverrides });
-  return { vaultDir, vaultId, handle, referencePolicy, storeConfiguration, resolveConfiguration, effectContext };
+  const injectedHandle = effectContextOverrides.credentialStoreRealization === undefined
+    ? { secretVaultKeyHandle: handle }
+    : {};
+  const effectContext = createGovernedEffectContext({ ...injectedHandle, ...effectContextOverrides });
+  return { vaultDir, vaultId, handle, referencePolicy, storeConfiguration, applyConfiguration, effectContext };
 }
 
-function resolveRequest(overrides = {}) {
+function applyRequest(overrides = {}) {
   return {
     credentialReference: REFERENCE_NAME,
     invocationIdentity: "invocation-vault-1",
@@ -66,7 +96,7 @@ function resolveRequest(overrides = {}) {
 function credentialBindingRequest(overrides = {}) {
   return {
     contractId: "bind-external-credential-reference-input.v1",
-    payload: resolveRequest(overrides)
+    payload: applyRequest(overrides)
   };
 }
 
@@ -137,7 +167,7 @@ function vaultFile(env) {
 }
 
 test("vault store encrypts at rest and returns only a non-disclosing receipt", async (t) => {
-  const env = makeVault({ now: () => new Date("2026-09-16T00:00:00.000Z") });
+  const env = makeVault({ now: FIXED_NOW, randomId: () => "vault-conformance-id" });
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   const receipt = await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
   assert.deepEqual(receipt, {
@@ -174,7 +204,7 @@ test("vault store enforces the allowed-name and maximum-byte policies", async (t
   assert.equal(fs.existsSync(vaultFile(env)), false);
 });
 
-test("a sealed or unavailable key handle refuses with VAULT_SEALED and no fallback", async (t) => {
+test("a sealed, absent, or non-releasing realization refuses with VAULT_SEALED and no fallback", async (t) => {
   const env = makeVault();
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
@@ -182,20 +212,46 @@ test("a sealed or unavailable key handle refuses with VAULT_SEALED and no fallba
   const sealedContext = createGovernedEffectContext({ secretVaultKeyHandle: { sealed: true } });
   const sealedStore = await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, sealedContext);
   assert.equal(sealedStore.disposition, "VAULT_SEALED");
-  const sealedResolve = await resolveSecret(env.resolveConfiguration, resolveRequest(), ROOT_CONTEXT, sealedContext);
-  assert.equal(sealedResolve.disposition, "VAULT_SEALED");
-  assert.equal(sealedResolve.opaqueBindingId, "none");
+  const sealedApply = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, sealedContext);
+  assert.equal(sealedApply.disposition, "VAULT_SEALED");
+  assert.equal(sealedApply.opaqueBindingId, "none");
+  assert.equal(sealedApply.realization, "injected-key-handle");
   assert.equal(sealedContext.credentialBindings.size, 0);
 
   const absentContext = createGovernedEffectContext({});
-  const absentResolve = await resolveSecret(env.resolveConfiguration, resolveRequest(), ROOT_CONTEXT, absentContext);
-  assert.equal(absentResolve.disposition, "VAULT_SEALED");
+  const absentApply = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, absentContext);
+  assert.equal(absentApply.disposition, "VAULT_SEALED");
 
-  const unsealed = await resolveSecret(env.resolveConfiguration, resolveRequest(), ROOT_CONTEXT, env.effectContext);
+  const sealedRealizationContext = createGovernedEffectContext({
+    credentialStoreRealization: { realizationId: "sealed-keystore-stub", releaseKeyHandle: () => ({ sealed: true }) }
+  });
+  const sealedRealization = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, sealedRealizationContext);
+  assert.equal(sealedRealization.disposition, "VAULT_SEALED");
+  assert.equal(sealedRealization.realization, "sealed-keystore-stub");
+
+  const noFallbackContext = createGovernedEffectContext({
+    credentialStoreRealization: { realizationId: "sealed-keystore-stub", releaseKeyHandle: () => ({ sealed: true }) },
+    secretVaultKeyHandle: env.handle
+  });
+  const noFallback = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, noFallbackContext);
+  assert.equal(noFallback.disposition, "VAULT_SEALED");
+
+  const nonReleasingContext = createGovernedEffectContext({
+    credentialStoreRealization: { realizationId: "non-releasing-stub" }
+  });
+  const nonReleasing = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, nonReleasingContext);
+  assert.equal(nonReleasing.disposition, "VAULT_SEALED");
+  assert.equal(nonReleasing.realization, "non-releasing-stub");
+
+  const foreignVaultContext = createGovernedEffectContext({ credentialStoreRealization: createInMemoryRealization() });
+  const foreignVault = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, foreignVaultContext);
+  assert.equal(foreignVault.disposition, "VAULT_SEALED");
+
+  const unsealed = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
   assert.equal(unsealed.disposition, "CREDENTIAL_BOUND");
 });
 
-test("vault resolve rejects wrong identity, scope, digest, and reference", async (t) => {
+test("vault apply rejects wrong identity, scope, digest, and reference", async (t) => {
   const env = makeVault();
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
@@ -205,20 +261,21 @@ test("vault resolve rejects wrong identity, scope, digest, and reference", async
     { endpointAuthorityDigest: `sha256:${"b".repeat(64)}` },
     { requestingCapabilityId: "other-capability" }
   ]) {
-    const evidence = await resolveSecret(env.resolveConfiguration, resolveRequest(overrides), ROOT_CONTEXT, env.effectContext);
+    const evidence = await applyCredential(env.applyConfiguration, applyRequest(overrides), ROOT_CONTEXT, env.effectContext);
     assert.equal(evidence.disposition, "IDENTITY_MISMATCH");
     assert.equal(evidence.nonDisclosureVerified, true);
+    assert.equal(evidence.realization, "injected-key-handle");
   }
-  const unauthorized = await resolveSecret(env.resolveConfiguration, resolveRequest({ credentialReference: "UNDECLARED_REFERENCE" }), ROOT_CONTEXT, env.effectContext);
+  const unauthorized = await applyCredential(env.applyConfiguration, applyRequest({ credentialReference: "UNDECLARED_REFERENCE" }), ROOT_CONTEXT, env.effectContext);
   assert.equal(unauthorized.disposition, "UNAUTHORIZED_REFERENCE");
 
   const absentName = "TEST_VAULT_ENTRY_MISSING";
   const configuration = {
-    ...env.resolveConfiguration,
-    allowedReferenceNames: [...env.resolveConfiguration.allowedReferenceNames, absentName],
+    ...env.applyConfiguration,
+    allowedReferenceNames: [...env.applyConfiguration.allowedReferenceNames, absentName],
     referencePolicy: [...env.referencePolicy, { ...env.referencePolicy[0], referenceName: absentName }]
   };
-  const unavailable = await resolveSecret(configuration, resolveRequest({ credentialReference: absentName }), ROOT_CONTEXT, env.effectContext);
+  const unavailable = await applyCredential(configuration, applyRequest({ credentialReference: absentName }), ROOT_CONTEXT, env.effectContext);
   assert.equal(unavailable.disposition, "CREDENTIAL_NOT_AVAILABLE");
   assert.equal(env.effectContext.credentialBindings.size, 0);
 });
@@ -239,7 +296,7 @@ test("tampered ciphertext and relocated entries fail authentication", async (t) 
   tampered[0] ^= 0xff;
   vault.entries[REFERENCE_NAME].ciphertext = tampered.toString("base64");
   fs.writeFileSync(vaultFile(env), JSON.stringify(vault));
-  const tamperedEvidence = await resolveSecret(env.resolveConfiguration, resolveRequest(), ROOT_CONTEXT, env.effectContext);
+  const tamperedEvidence = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
   assert.equal(tamperedEvidence.disposition, "CREDENTIAL_NOT_AVAILABLE");
   assert.equal(JSON.stringify(tamperedEvidence).includes(SENTINEL), false);
   assert.equal(env.effectContext.credentialBindings.size, 0);
@@ -249,12 +306,12 @@ test("tampered ciphertext and relocated entries fail authentication", async (t) 
   relocated.entries[REFERENCE_NAME] = relocated.entries[otherName];
   relocated.entries[otherName] = swap;
   fs.writeFileSync(vaultFile(env), JSON.stringify(relocated));
-  const relocatedEvidence = await resolveSecret(env.resolveConfiguration, resolveRequest(), ROOT_CONTEXT, env.effectContext);
+  const relocatedEvidence = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
   assert.equal(relocatedEvidence.disposition, "CREDENTIAL_NOT_AVAILABLE");
   assert.equal(env.effectContext.credentialBindings.size, 0);
 });
 
-test("the node registry dispatches the vault port through one shared effect context", async (t) => {
+test("the node registry dispatches the credential vault port through one shared effect context", async (t) => {
   const env = makeVault();
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   const registry = createNodeMechanicRegistry({
@@ -262,25 +319,27 @@ test("the node registry dispatches the vault port through one shared effect cont
     invokeBinding: async () => { throw new Error("nested invocation is not expected"); },
     nativeEffectContext: env.effectContext
   });
-  const port = registry.eventPorts.get("sda-secret-vault-port.v1");
+  const port = registry.eventPorts.get("sda-credential-vault-port.v1");
   assert.equal(typeof port, "function");
   const context = { ...ROOT_CONTEXT, executions: [], nestedExecutions: [] };
   const stored = await port({ bindingId: "port:vault:store", configuration: env.storeConfiguration }, { referenceName: REFERENCE_NAME, secret: SENTINEL }, context);
   assert.equal(stored.disposition, "CREDENTIAL_STORED");
-  const bound = await port({ bindingId: "port:vault:resolve", configuration: env.resolveConfiguration }, resolveRequest(), context);
+  const bound = await port({ bindingId: "port:vault:apply", configuration: env.applyConfiguration }, applyRequest(), context);
   assert.equal(bound.disposition, "CREDENTIAL_BOUND");
+  assert.equal(bound.realization, "injected-key-handle");
   assert.equal(env.effectContext.credentialBindings.size, 1);
   assert.equal(JSON.stringify([stored, bound]).includes(SENTINEL), false);
 });
 
-test("store, resolve, and exchange share the override context and disclose no sentinel", async (t) => {
+test("store, apply, and exchange share the override context and disclose no sentinel", async (t) => {
   const scripted = await startScriptedServer();
   t.after(scripted.close);
-  const env = makeVault();
+  const realization = createInMemoryRealization();
+  const env = makeVault({ credentialStoreRealization: realization });
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   const provider = createPlatformEffectProvider({
     effectContextOverrides: {
-      secretVaultKeyHandle: env.handle,
+      credentialStoreRealization: realization,
       allowLoopbackHttpForConformance: true
     }
   });
@@ -291,15 +350,16 @@ test("store, resolve, and exchange share the override context and disclose no se
       rootExecutionId
     });
 
-  const stored = (await invokePort("sda-secret-vault-port.v1", env.storeConfiguration, {
+  const stored = (await invokePort("sda-credential-vault-port.v1", env.storeConfiguration, {
     contractId: "store-credential-request.v1",
     payload: { referenceName: REFERENCE_NAME, secret: SENTINEL }
   })).outcomeValue;
   assert.equal(stored.disposition, "CREDENTIAL_STORED");
 
-  const bound = (await invokePort("sda-secret-vault-port.v1", env.resolveConfiguration, credentialBindingRequest())).outcomeValue;
+  const bound = (await invokePort("sda-credential-vault-port.v1", env.applyConfiguration, credentialBindingRequest())).outcomeValue;
   assert.equal(bound.disposition, "CREDENTIAL_BOUND");
   assert.equal(bound.nonDisclosureVerified, true);
+  assert.equal(bound.realization, "in-memory-keystore-stub");
 
   const request = exchangeRequest(scripted.baseUrl, bound);
   const exchanged = (await invokePort("sda-governed-http-exchange-port.v1", httpConfiguration(scripted.baseUrl), request)).outcomeValue;
@@ -322,28 +382,29 @@ test("store, resolve, and exchange share the override context and disclose no se
 test("provider-altitude testimony carries the vault-backed exchange without the sentinel", async (t) => {
   const scripted = await startScriptedServer();
   t.after(scripted.close);
-  const env = makeVault();
+  const realization = createInMemoryRealization();
+  const env = makeVault({ credentialStoreRealization: realization });
   t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
   const provider = createPlatformEffectProvider({
     effectContextOverrides: {
-      secretVaultKeyHandle: env.handle,
+      credentialStoreRealization: realization,
       allowLoopbackHttpForConformance: true
     }
   });
   const invokePort = (configuration, payload, rootExecutionId) =>
     provider(payload, {
-      configuration: { binding: { platformCapabilityId: "sda-secret-vault-port.v1", configuration } },
-      authorityId: "operation:sda-secret-vault-port.v1",
+      configuration: { binding: { platformCapabilityId: "sda-credential-vault-port.v1", configuration } },
+      authorityId: "operation:sda-credential-vault-port.v1",
       rootExecutionId
     });
   await invokePort(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, "vault-testimony.execution");
-  const bound = (await invokePort(env.resolveConfiguration, resolveRequest(), "vault-testimony.execution")).outcomeValue;
+  const bound = (await invokePort(env.applyConfiguration, applyRequest(), "vault-testimony.execution")).outcomeValue;
   assert.equal(bound.disposition, "CREDENTIAL_BOUND");
 
   const authorityDigest = `sha256:${"b".repeat(64)}`;
   const cell = {
     cellId: "cell:provider:vault-backed-exchange",
-    semanticAddress: "secret-vault/provider/vault-backed-exchange",
+    semanticAddress: "credential-vault/provider/vault-backed-exchange",
     altitude: "provider",
     parentCellId: null,
     input: { portId: "cell:provider:vault-backed-exchange:input", contractId: "observe-governed-http-exchange-input.v1" },
@@ -458,6 +519,40 @@ test("the credential port accepts vault sources through the injected vault-backe
   assert.equal(refused.disposition, "UNAUTHORIZED_REFERENCE");
 });
 
+test("the credential port applies vault references through the credential vault port realization", async (t) => {
+  const realization = createInMemoryRealization();
+  const env = makeVault({
+    credentialStoreRealization: realization,
+    now: FIXED_NOW,
+    randomId: () => "vault-port-delegation"
+  });
+  t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
+  await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
+  const authority = {
+    referenceName: REFERENCE_NAME,
+    source: "vault",
+    storeLocator: env.vaultDir,
+    requestingCapabilityIds: [REQUESTING_CAPABILITY_ID],
+    endpointAuthorityDigests: [ENDPOINT_DIGEST],
+    effectScopes: [EFFECT_SCOPE],
+    lifetimeMilliseconds: 60000,
+    injectionRule: { id: RULE_ID, headerName: HEADER_NAME }
+  };
+  const configuration = { credentialAuthorities: [authority] };
+  const bound = await bindExternalCredentialReference(configuration, credentialBindingRequest(), ROOT_CONTEXT, env.effectContext);
+  assert.equal(bound.disposition, "BOUND");
+  assert.match(bound.opaqueBindingId, /^opaque-credential-binding:vault-port-delegation$/);
+  assert.equal(bound.credentialInjectionRuleId, RULE_ID);
+  assert.equal(env.effectContext.credentialBindings.size, 1);
+  assert.equal(JSON.stringify(bound).includes(SENTINEL), false);
+  assert.equal(realization.releaseCount(), 2);
+
+  const sealedContext = createGovernedEffectContext({ secretVaultKeyHandle: { sealed: true } });
+  const sealed = await bindExternalCredentialReference(configuration, credentialBindingRequest(), ROOT_CONTEXT, sealedContext);
+  assert.equal(sealed.disposition, "CREDENTIAL_NOT_AVAILABLE");
+  assert.equal(sealedContext.credentialBindings.size, 0);
+});
+
 test("the effect provider threads host overrides to the credential port without a declared configuration file", async () => {
   const provider = createPlatformEffectProvider({
     effectContextOverrides: {
@@ -486,13 +581,115 @@ test("the effect provider threads host overrides to the credential port without 
   assert.equal(JSON.stringify(outcome).includes(SENTINEL), false);
 });
 
-test("the vault port is node-only and absent from the other language registries", () => {
+test("apply replaces resolve as the only vault operation and no reveal is exposed", async (t) => {
+  const env = makeVault();
+  t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
+  await assert.rejects(
+    invokeSecretVault({ ...env.applyConfiguration, operation: "resolve" }, applyRequest(), ROOT_CONTEXT, env.effectContext),
+    /CREDENTIAL_VAULT_OPERATION_UNSUPPORTED/u
+  );
+  await assert.rejects(
+    invokeSecretVault({ ...env.applyConfiguration, operation: "reveal" }, applyRequest(), ROOT_CONTEXT, env.effectContext),
+    /CREDENTIAL_VAULT_OPERATION_UNSUPPORTED/u
+  );
+  await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
+  const applied = await invokeSecretVault(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
+  assert.equal(applied.disposition, "CREDENTIAL_BOUND");
+  assert.equal(applied.realization, "injected-key-handle");
+  assert.equal(Object.hasOwn(applied, "secret"), false);
+  assert.equal(Object.hasOwn(applied, "credential"), false);
+  assert.equal(JSON.stringify(applied).includes(SENTINEL), false);
+});
+
+test("swapping the realization leaves the port contract and registry entry unchanged", async (t) => {
+  const registryRef = new URL("../../../../kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json", import.meta.url);
+  const registryBytes = fs.readFileSync(registryRef);
+  const registry = JSON.parse(registryBytes.toString("utf8"));
+  const entry = registry.eventPorts.find((item) => item.platformCapabilityId === "sda-credential-vault-port.v1");
+  assert.deepEqual(entry, {
+    platformCapabilityId: "sda-credential-vault-port.v1",
+    kind: "direct",
+    providerModule: "secret-vault-provider.mjs",
+    providerExport: "invokeSecretVault",
+    invocation: "effects"
+  });
+
+  const keyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-credential-vault-keys-"));
+  t.after(() => fs.rmSync(keyRoot, { recursive: true, force: true }));
+  const realizations = [
+    createInMemoryRealization({ realizationId: "in-memory-keystore-stub-a" }),
+    createWindowsCredentialStoreRealization({ keystore: createFakeKeystore(), keyRoot })
+  ];
+  const runs = [];
+  for (const realization of realizations) {
+    const env = makeVault({
+      credentialStoreRealization: realization,
+      now: FIXED_NOW,
+      randomId: () => "realization-swap"
+    });
+    t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
+    const stored = await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
+    const applied = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
+    runs.push({ stored, applied });
+  }
+  assert.deepEqual(runs[0].stored, runs[1].stored);
+  assert.equal(runs[0].applied.disposition, "CREDENTIAL_BOUND");
+  assert.equal(runs[1].applied.disposition, "CREDENTIAL_BOUND");
+  const { realization: firstRealization, ...firstEvidence } = runs[0].applied;
+  const { realization: secondRealization, ...secondEvidence } = runs[1].applied;
+  assert.equal(firstRealization, "in-memory-keystore-stub-a");
+  assert.equal(secondRealization, WINDOWS_CREDENTIAL_STORE_REALIZATION_ID);
+  assert.deepEqual(firstEvidence, secondEvidence);
+  assert.equal(fs.readFileSync(registryRef).equals(registryBytes), true);
+});
+
+test("the windows realization owns key custody and fails closed without a keystore", async (t) => {
+  const keyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sda-credential-vault-keys-"));
+  const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), "sda-credential-vault-"));
+  t.after(() => fs.rmSync(keyRoot, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(vaultDir, { recursive: true, force: true }));
+  const keystore = createFakeKeystore();
+  const first = createWindowsCredentialStoreRealization({ keystore, keyRoot });
+  const released = first.releaseKeyHandle({ storeLocator: vaultDir });
+  assert.equal(released.sealed, undefined);
+  assert.equal(released.keyBytes.length, 32);
+  assert.match(released.vaultId, /^vault-/u);
+  const reopened = createWindowsCredentialStoreRealization({ keystore, keyRoot }).releaseKeyHandle({ storeLocator: vaultDir });
+  assert.equal(reopened.vaultId, released.vaultId);
+  assert.deepEqual(Buffer.from(reopened.keyBytes), Buffer.from(released.keyBytes));
+  const keyRecords = fs.readdirSync(keyRoot);
+  assert.equal(keyRecords.length, 1);
+  const keyRecordText = fs.readFileSync(path.join(keyRoot, keyRecords[0]), "utf8");
+  assert.equal(keyRecordText.includes(released.keyBytes.toString("base64")), false);
+  assert.equal(keyRecordText.includes(released.keyBytes.toString("hex")), false);
+
+  const env = makeVault({ credentialStoreRealization: first });
+  t.after(() => fs.rmSync(env.vaultDir, { recursive: true, force: true }));
+  const stored = await storeSecret(env.storeConfiguration, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, env.effectContext);
+  assert.equal(stored.disposition, "CREDENTIAL_STORED");
+  const applied = await applyCredential(env.applyConfiguration, applyRequest(), ROOT_CONTEXT, env.effectContext);
+  assert.equal(applied.disposition, "CREDENTIAL_BOUND");
+  assert.equal(applied.realization, WINDOWS_CREDENTIAL_STORE_REALIZATION_ID);
+  assert.equal(fs.readdirSync(env.vaultDir).join(","), "vault.json");
+  assert.equal(fs.readFileSync(vaultFile(env), "utf8").includes(SENTINEL), false);
+
+  const sealedRealization = createWindowsCredentialStoreRealization({ keystore: null, keyRoot });
+  const sealedEnv = makeVault({ credentialStoreRealization: sealedRealization });
+  t.after(() => fs.rmSync(sealedEnv.vaultDir, { recursive: true, force: true }));
+  const refused = await applyCredential(sealedEnv.applyConfiguration, applyRequest(), ROOT_CONTEXT, sealedEnv.effectContext);
+  assert.equal(refused.disposition, "VAULT_SEALED");
+  assert.equal(refused.realization, WINDOWS_CREDENTIAL_STORE_REALIZATION_ID);
+  assert.equal(refused.opaqueBindingId, "none");
+  assert.equal(refused.nonDisclosureVerified, true);
+});
+
+test("the credential vault port is node-only and absent from the other language registries", () => {
   const root = new URL("../../../../", import.meta.url);
   const registryRef = "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json";
   const nodeRegistry = JSON.parse(fs.readFileSync(new URL(registryRef, root), "utf8"));
-  const entries = nodeRegistry.eventPorts.filter((entry) => entry.platformCapabilityId === "sda-secret-vault-port.v1");
+  const entries = nodeRegistry.eventPorts.filter((entry) => entry.platformCapabilityId === "sda-credential-vault-port.v1");
   assert.deepEqual(entries, [{
-    platformCapabilityId: "sda-secret-vault-port.v1",
+    platformCapabilityId: "sda-credential-vault-port.v1",
     kind: "direct",
     providerModule: "secret-vault-provider.mjs",
     providerExport: "invokeSecretVault",
@@ -501,6 +698,6 @@ test("the vault port is node-only and absent from the other language registries"
   for (const language of ["python", "csharp", "java", "go", "cpp"]) {
     const reference = `kernel/semantic-authority/consumer/${language}-mechanic-registry.authority.v1.json`;
     const registry = JSON.parse(fs.readFileSync(new URL(reference, root), "utf8"));
-    assert.equal(JSON.stringify(registry).includes("sda-secret-vault-port.v1"), false, language);
+    assert.equal(JSON.stringify(registry).includes("sda-credential-vault-port.v1"), false, language);
   }
 });

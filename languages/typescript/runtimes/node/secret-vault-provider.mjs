@@ -6,10 +6,17 @@ import { createGovernedEffectContext, effectNow } from "./native-mechanic-primit
 const VAULT_FORMAT_VERSION = "sda-secret-vault.v1";
 const MASTER_KEY_BYTES = 32;
 const NONCE_BYTES = 12;
+const INJECTED_KEY_HANDLE_REALIZATION = "injected-key-handle";
+const UNAVAILABLE_REALIZATION = "unavailable";
 
 function vaultFilePath(locator) {
-  if (typeof locator !== "string" || locator.length === 0) throw new Error("SECRET_VAULT_LOCATOR_REQUIRED");
+  if (typeof locator !== "string" || locator.length === 0) throw new Error("CREDENTIAL_VAULT_LOCATOR_REQUIRED");
   return /\.json$/iu.test(locator) ? path.resolve(locator) : path.resolve(locator, "vault.json");
+}
+
+function vaultStoreLocator(configuration) {
+  if (typeof configuration?.storeLocator === "string" && configuration.storeLocator.length > 0) return configuration.storeLocator;
+  return configuration?.vaultLocator;
 }
 
 function readVault(filePath) {
@@ -18,7 +25,7 @@ function readVault(filePath) {
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) ||
       typeof parsed.vaultId !== "string" || parsed.vaultId.length === 0 ||
       parsed.entries === null || typeof parsed.entries !== "object" || Array.isArray(parsed.entries)) {
-    throw new Error("SECRET_VAULT_FILE_INVALID");
+    throw new Error("CREDENTIAL_VAULT_FILE_INVALID");
   }
   return parsed;
 }
@@ -30,8 +37,7 @@ function writeVault(filePath, vault) {
   fs.renameSync(temporary, filePath);
 }
 
-function masterKeyHandle(effectContext) {
-  const handle = effectContext?.secretVaultKeyHandle;
+function normalizeKeyHandle(handle) {
   if (!handle || typeof handle !== "object" || Array.isArray(handle) || handle.sealed === true) return null;
   const keyBytes = Buffer.isBuffer(handle.keyBytes) ? handle.keyBytes
     : handle.keyBytes instanceof Uint8Array ? Buffer.from(handle.keyBytes) : null;
@@ -44,12 +50,41 @@ function masterKeyHandle(effectContext) {
   };
 }
 
+function realizationIdOf(realization) {
+  return typeof realization?.realizationId === "string" && realization.realizationId.length > 0
+    ? realization.realizationId
+    : UNAVAILABLE_REALIZATION;
+}
+
+function releaseVaultKey(effectContext, configuration) {
+  const realization = effectContext?.credentialStoreRealization;
+  if (realization !== undefined && realization !== null) {
+    const realizationId = realizationIdOf(realization);
+    if (typeof realization.releaseKeyHandle !== "function") return { handle: null, realization: realizationId };
+    let released = null;
+    try {
+      released = realization.releaseKeyHandle({ storeLocator: vaultStoreLocator(configuration) });
+    } catch {
+      released = null;
+    }
+    if (!released || released.sealed === true) return { handle: null, realization: realizationId };
+    return { handle: normalizeKeyHandle(released), realization: realizationId };
+  }
+  const injected = effectContext?.secretVaultKeyHandle;
+  return {
+    handle: normalizeKeyHandle(injected),
+    realization: typeof injected?.realization === "string" && injected.realization.length > 0
+      ? injected.realization
+      : INJECTED_KEY_HANDLE_REALIZATION
+  };
+}
+
 function entryAdditionalData(referenceName, keyVersion, vaultId) {
   return Buffer.from(JSON.stringify({ keyVersion, referenceName, vaultId }), "utf8");
 }
 
 function unwrapVaultPayload(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("SECRET_VAULT_REQUEST_REQUIRED");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("CREDENTIAL_VAULT_REQUEST_REQUIRED");
   if (input.contractId !== undefined && input.payload && typeof input.payload === "object" && !Array.isArray(input.payload)) {
     return input.payload;
   }
@@ -74,8 +109,9 @@ export async function storeSecret(configuration, input, context, suppliedEffectC
     formatVersion: VAULT_FORMAT_VERSION,
     nonDisclosureVerified: true
   });
-  const handle = masterKeyHandle(effectContext);
-  if (!handle) return receipt("VAULT_SEALED");
+  const released = releaseVaultKey(effectContext, configuration);
+  if (!released.handle) return receipt("VAULT_SEALED");
+  const handle = released.handle;
   const allowedReferenceNames = Array.isArray(configuration?.allowedReferenceNames) ? configuration.allowedReferenceNames : [];
   const maximumSecretBytes = configuration?.maximumSecretBytes;
   if (typeof payload.referenceName !== "string" || payload.referenceName.length === 0 ||
@@ -87,7 +123,7 @@ export async function storeSecret(configuration, input, context, suppliedEffectC
   if (!Number.isInteger(maximumSecretBytes) || maximumSecretBytes < 1 || secretBytes.length > maximumSecretBytes) {
     return receipt("CREDENTIAL_STORE_REJECTED");
   }
-  const filePath = vaultFilePath(configuration?.vaultLocator);
+  const filePath = vaultFilePath(vaultStoreLocator(configuration));
   let vault;
   try {
     vault = readVault(filePath);
@@ -128,9 +164,10 @@ export async function storeSecret(configuration, input, context, suppliedEffectC
   return receipt("CREDENTIAL_STORED", { entryId: entryIdFor(payload.referenceName), storedAt });
 }
 
-export async function resolveSecret(configuration, input, context, suppliedEffectContext) {
+export async function applyCredential(configuration, input, context, suppliedEffectContext) {
   const effectContext = suppliedEffectContext ?? createGovernedEffectContext();
   const payload = unwrapVaultPayload(input);
+  const released = releaseVaultKey(effectContext, configuration);
   const evidence = (disposition, values = {}) => ({
     disposition,
     opaqueBindingId: values.opaqueBindingId ?? "none",
@@ -141,10 +178,11 @@ export async function resolveSecret(configuration, input, context, suppliedEffec
       ? payload.effectScope
       : "unavailable",
     expiresAt: values.expiresAt ?? null,
-    nonDisclosureVerified: true
+    nonDisclosureVerified: true,
+    realization: released.realization
   });
-  const handle = masterKeyHandle(effectContext);
-  if (!handle) return evidence("VAULT_SEALED");
+  if (!released.handle) return evidence("VAULT_SEALED");
+  const handle = released.handle;
   const required = ["credentialReference", "invocationIdentity", "requestingCapabilityId", "endpointAuthorityDigest", "effectScope"];
   if (required.some((field) => typeof payload?.[field] !== "string" || payload[field].length === 0)) {
     return evidence("CREDENTIAL_NOT_AVAILABLE");
@@ -163,7 +201,7 @@ export async function resolveSecret(configuration, input, context, suppliedEffec
   }
   let vault;
   try {
-    vault = readVault(vaultFilePath(configuration?.vaultLocator));
+    vault = readVault(vaultFilePath(vaultStoreLocator(configuration)));
   } catch {
     return evidence("CREDENTIAL_NOT_AVAILABLE");
   }
@@ -207,6 +245,6 @@ export async function resolveSecret(configuration, input, context, suppliedEffec
 export async function invokeSecretVault(configuration, input, context, suppliedEffectContext) {
   const operation = configuration?.operation;
   if (operation === "store") return storeSecret(configuration, input, context, suppliedEffectContext);
-  if (operation === "resolve") return resolveSecret(configuration, input, context, suppliedEffectContext);
-  throw new Error(`SECRET_VAULT_OPERATION_UNSUPPORTED: '${operation ?? "unavailable"}'`);
+  if (operation === "apply") return applyCredential(configuration, input, context, suppliedEffectContext);
+  throw new Error(`CREDENTIAL_VAULT_OPERATION_UNSUPPORTED: '${operation ?? "unavailable"}'`);
 }

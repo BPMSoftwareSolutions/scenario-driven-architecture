@@ -1,4 +1,5 @@
 import { createGovernedEffectContext, effectNow } from "./native-mechanic-primitives.mjs";
+import { applyCredential } from "./secret-vault-provider.mjs";
 
 function credentialBindingEvidence(payload, context, disposition, details = {}) {
   return {
@@ -25,6 +26,25 @@ function unwrapEffectPayload(input, contractId) {
   return input;
 }
 
+function vaultAuthorityConfiguration(configuration, authority) {
+  const storeLocator = authority.storeLocator ?? configuration?.storeLocator;
+  if (typeof storeLocator !== "string" || storeLocator.length === 0) return null;
+  return {
+    operation: "apply",
+    storeLocator,
+    maximumSecretBytes: configuration?.maximumSecretBytes,
+    allowedReferenceNames: [authority.referenceName],
+    referencePolicy: [{
+      referenceName: authority.referenceName,
+      requestingCapabilityIds: authority.requestingCapabilityIds ?? [],
+      endpointAuthorityDigests: authority.endpointAuthorityDigests ?? [],
+      effectScopes: authority.effectScopes ?? [],
+      lifetimeMilliseconds: authority.lifetimeMilliseconds,
+      injectionRule: authority.injectionRule
+    }]
+  };
+}
+
 export async function bindExternalCredentialReference(configuration, input, context, suppliedEffectContext) {
   const effectContext = suppliedEffectContext ?? createGovernedEffectContext();
   const payload = unwrapEffectPayload(input, "bind-external-credential-reference-input.v1");
@@ -43,6 +63,23 @@ export async function bindExternalCredentialReference(configuration, input, cont
   }
   if (!["environment", "vault"].includes(authority.source) || typeof authority.injectionRule?.id !== "string" || typeof authority.injectionRule?.headerName !== "string") {
     return credentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+  }
+  if (authority.source === "vault" && typeof effectContext.vaultCredentialReader !== "function") {
+    const vaultConfiguration = vaultAuthorityConfiguration(configuration, authority);
+    const applied = vaultConfiguration === null ? null : await applyCredential(vaultConfiguration, payload, context, effectContext);
+    if (applied?.disposition !== "CREDENTIAL_BOUND") {
+      const disposition = ["IDENTITY_MISMATCH", "UNAUTHORIZED_REFERENCE"].includes(applied?.disposition)
+        ? applied.disposition
+        : "CREDENTIAL_NOT_AVAILABLE";
+      return credentialBindingEvidence(payload, context, disposition, {
+        detail: applied?.disposition === "VAULT_SEALED" ? "credential vault is sealed" : "vault credential reference is not available"
+      });
+    }
+    return credentialBindingEvidence(payload, context, "BOUND", {
+      opaqueBindingId: applied.opaqueBindingId,
+      credentialInjectionRuleId: authority.injectionRule.id,
+      detail: "one-use credential vault reference bound"
+    });
   }
   const credentialReader = authority.source === "vault" && typeof effectContext.vaultCredentialReader === "function"
     ? effectContext.vaultCredentialReader
