@@ -624,6 +624,151 @@ public sealed class SemanticExecutionGraphSchedulerTests
         Assert.Equal("success", testimony[2]!["outcomeClassification"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Observational_physical_cell_passes_the_provider_outcome_without_a_second_call()
+    {
+        const string digest = "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+        var providerOutcome = new JsonObject
+        {
+            ["stage"] = "provider",
+            ["reachedStage"] = "response-complete",
+            ["exchangeCount"] = 1,
+            ["transportDisposition"] = "completed",
+            ["redactionVerified"] = true
+        };
+        JsonObject Cell(string cellId, string altitude)
+        {
+            var outcome = new JsonObject
+            {
+                ["portId"] = $"{cellId}:outcome",
+                ["contractId"] = "evidence.v1",
+                ["variants"] = new JsonArray("SUCCESS")
+            };
+            if (cellId == "cell:physical")
+                outcome["variantClassifications"] = new JsonObject { ["SUCCESS"] = "success" };
+            return new JsonObject
+            {
+                ["cellId"] = cellId,
+                ["semanticAddress"] = $"fixture/{cellId}",
+                ["altitude"] = altitude,
+                ["parentCellId"] = cellId == "cell:physical" ? "cell:provider" : null,
+                ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "evidence.v1" },
+                ["execution"] = new JsonObject
+                {
+                    ["kind"] = altitude,
+                    ["authorityId"] = $"authority:{cellId}",
+                    ["authorityDigest"] = digest,
+                    ["protocolRef"] = "cell-execution-protocol.v1",
+                    ["providerSlotId"] = $"slot:{cellId}",
+                    ["observational"] = cellId == "cell:physical"
+                },
+                ["outcome"] = outcome,
+                ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+                ["sourceAuthorityDigests"] = new JsonArray(digest)
+            };
+        }
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphId"] = "graph:observational-descent",
+            ["graphVersion"] = "1.0.0",
+            ["rootCellId"] = "cell:mechanic",
+            ["authority"] = new JsonObject
+            {
+                ["capabilityId"] = "observational-descent",
+                ["authorityDigest"] = digest,
+                ["sourceRefs"] = new JsonArray("fixture.json")
+            },
+            ["cells"] = new JsonArray(Cell("cell:mechanic", "mechanic"), Cell("cell:provider", "provider"), Cell("cell:physical", "physical")),
+            ["edges"] = new JsonArray(
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:provider-physical",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:provider" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:physical" }
+                },
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:physical-mechanic",
+                    ["kind"] = "return",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:physical" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:mechanic" }
+                }),
+            ["decompositions"] = new JsonArray(new JsonObject
+            {
+                ["parentCellId"] = "cell:mechanic",
+                ["entryCellIds"] = new JsonArray("cell:provider"),
+                ["exitCellIds"] = new JsonArray("cell:physical"),
+                ["returnBindingAuthorityId"] = "binding:return:cell:mechanic"
+            }),
+            ["edgeGroups"] = new JsonArray(),
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray()
+        };
+        var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
+        JsonObject Binding(string cellId) => new()
+        {
+            ["slotId"] = $"slot:{cellId}",
+            ["cellId"] = cellId,
+            ["mechanicId"] = "fixture-provider",
+            ["providerProfileId"] = $"provider:{cellId}",
+            ["providerProfileDigest"] = digest,
+            ["implementationRef"] = "fixture-provider"
+        };
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph,
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:observational-descent:csharp",
+                ["graphId"] = "graph:observational-descent",
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = new JsonArray(Binding("cell:mechanic"), Binding("cell:provider"), Binding("cell:physical")),
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        var calls = new List<string>();
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:cell:mechanic"] = (_, _, _) =>
+                {
+                    calls.Add("mechanic");
+                    return ValueTask.FromResult(new GraphProviderOutcome(new JsonObject { ["stage"] = "mechanic" }));
+                },
+                ["provider:cell:provider"] = (_, _, _) =>
+                {
+                    calls.Add("provider");
+                    return ValueTask.FromResult(new GraphProviderOutcome((JsonObject)providerOutcome.DeepClone()));
+                },
+                ["provider:cell:physical"] = (_, _, _) =>
+                {
+                    calls.Add("physical");
+                    return ValueTask.FromResult(new GraphProviderOutcome(new JsonObject { ["stage"] = "physical" }));
+                }
+            });
+
+        var result = await scheduler.ExecuteAsync(new JsonObject { ["request"] = 1 });
+
+        Assert.Equal(["provider"], calls);
+        Assert.True(JsonNode.DeepEquals(providerOutcome, result["outcome"]));
+        Assert.Equal("SUCCESS", result["outcomeVariant"]!.GetValue<string>());
+        var testimony = result["cellTestimony"]!.AsArray();
+        Assert.Equal(
+            ["cell:provider", "cell:physical", "cell:mechanic"],
+            testimony.Select(item => item!["cellId"]!.GetValue<string>()));
+        var physical = testimony[1]!.AsObject();
+        Assert.Equal(4, physical["providerEvidence"]!.AsObject().Count);
+        Assert.Equal("success", physical["outcomeClassification"]!.GetValue<string>());
+    }
+
     private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
     {
         Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());

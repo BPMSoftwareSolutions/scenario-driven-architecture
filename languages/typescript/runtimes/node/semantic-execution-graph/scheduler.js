@@ -71,6 +71,8 @@ export class GraphTokenScheduler {
     #now;
     #monotonic;
     #onTestimony;
+    #portInputByProviderCell = new Map();
+    #providerOutcomeByParentExecution = new Map();
     constructor(graph, overlay, options) {
         const admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
         if (admission.disposition !== "ADMITTED")
@@ -172,14 +174,22 @@ export class GraphTokenScheduler {
                     decompositionInputs: [...(token.decompositionInputs ?? []), enteringInput]
                 });
             }
-            else if (token.resumeCellExecutionId)
-                completed = Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
+            else if (token.resumeCellExecutionId) {
+                const returnSource = token.incomingEdge?.kind === "return" ? this.#cellById.get(token.incomingEdge.from.cellId) : undefined;
+                const providerParent = returnSource?.altitude === "physical" && returnSource.parentCellId
+                    ? this.#cellById.get(returnSource.parentCellId) : undefined;
+                const descentOutcome = providerParent?.altitude === "provider"
+                    ? this.#providerOutcomeByParentExecution.get(token.resumeCellExecutionId) : undefined;
+                completed = descentOutcome ?? Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
+            }
             else if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId))
                 completed = Object.freeze({ value: token.input, variant: "INPUT_REJECTED", disposition: "rejected" });
             else
                 completed = await this.executeCell(cell, cellExecutionId, rootExecutionId, token);
             if (!this.admit(cell.outcome.contractId, completed.value, "outcome", cell.cellId) && completed.disposition === "completed")
                 completed = Object.freeze({ value: completed.value, variant: "OUTCOME_REJECTED", disposition: "rejected" });
+            if (cell.altitude === "provider" && token.parentCellExecutionId)
+                this.#providerOutcomeByParentExecution.set(token.parentCellExecutionId, completed);
             const selected = this.selectEdges(cell, completed, recurrenceCount, recurrenceLimit);
             await this.complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++, cellTiming);
             if (routeCancellation && selected.length === 0) {
@@ -278,10 +288,17 @@ export class GraphTokenScheduler {
             return this.executeFold(cell, cellExecutionId, rootExecutionId, token);
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
         const provider = binding ? this.#options.providers[binding.providerProfileId] : undefined;
+        if (cell.altitude === "physical" && cell.execution.observational === true) {
+            if (cell.execution.providerSlotId && !binding)
+                throw new Error(`PROVIDER_BINDING_DIVERGENCE: '${cell.execution.providerSlotId}'.`);
+            return Object.freeze({ value: token.input, variant: inferVariant(token.input, cell), disposition: "completed" });
+        }
         if (cell.execution.providerSlotId && (!binding || !provider))
             throw new Error(`PROVIDER_BINDING_DIVERGENCE: '${cell.execution.providerSlotId}'.`);
         if (!provider && cell.execution.kind !== "junction")
             throw new Error(`UNDECLARED_EXECUTION_MECHANIC: '${cell.cellId}'.`);
+        if (cell.altitude === "provider")
+            this.#portInputByProviderCell.set(cell.cellId, token.input);
         const context = Object.freeze({
             graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
             rootInput: this.#rootInput,
@@ -301,8 +318,10 @@ export class GraphTokenScheduler {
             return Object.freeze({ value: token.input, variant: Boolean(token.input) ? "TRUE" : "FALSE", disposition: "completed" });
         if (!provider)
             return providerOutcome(token.input, cell);
+        const invocationInput = cell.altitude === "physical" && cell.parentCellId
+            ? this.#portInputByProviderCell.get(cell.parentCellId) ?? token.input : token.input;
         try {
-            return providerOutcome(await provider(token.input, context), cell);
+            return providerOutcome(await provider(invocationInput, context), cell);
         }
         catch (error) {
             const message = error instanceof Error ? error.message : String(error);

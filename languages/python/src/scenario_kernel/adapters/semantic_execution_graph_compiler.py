@@ -72,6 +72,11 @@ def _optional_text(value: object) -> str | None:
 
 _DECLARED_CLASSIFICATIONS = ("success", "failure")
 
+_KNOWN_EFFECT_PORT_IDS = (
+    "sda-external-credential-reference-binding-port.v1",
+    "sda-governed-http-exchange-port.v1",
+)
+
 
 def _declared_outcome_variants(values: object, label: str) -> dict[str, Any]:
     variants: list[str] = []
@@ -553,6 +558,15 @@ class SemanticExecutionGraphCompiler:
         binding_by_port = {_text(item["portId"], "PORT_ID"): item for item in bindings}
         transformation_by_id = {_text(item["id"], "TRANSFORMATION_ID"): item for item in cast(Sequence[Mapping[str, Any]], sources.get("semanticTransformations") or [])}
         transitions = [_object(item, "TRANSITION") for item in _array(sources["transitions"], "TRANSITIONS")]
+        registry = sources.get("mechanicRegistry")
+        declared_event_ports = [
+            *(_object(item, "EVENT_PORT") for item in _array(sources.get("eventPorts") or [], "EVENT_PORTS")),
+            *(_object(item, "EVENT_PORT") for item in _array(registry.get("eventPorts") if isinstance(registry, Mapping) else [], "MECHANIC_REGISTRY_EVENT_PORTS")),
+        ]
+        effect_port_ids = {
+            *_KNOWN_EFFECT_PORT_IDS,
+            *(_text(item["platformCapabilityId"], "EVENT_PORT_ID") for item in declared_event_ports if _optional_text(item.get("invocation")) == "effects"),
+        }
         join_target_scenario_ids = {
             _text(_object(item["to"], "TRANSITION_TO")["scenarioId"], "TO_SCENARIO_ID")
             for item in transitions
@@ -650,6 +664,70 @@ class SemanticExecutionGraphCompiler:
                             "sourcePointers": [operation_pointer],
                         })
                     decompositions.append({"parentCellId": operation_cell_id, "entryCellIds": list(fragment["entryCellIds"]), "exitCellIds": list(fragment["exitCellIds"]), "returnBindingAuthorityId": f"binding:return:{operation_cell_id}"})
+                if kind == "invoke-port" and binding is not None and mechanic_id in effect_port_ids:
+                    declared_primitive_profile_id = _optional_text(config.get("primitiveProfileId")) if isinstance(config, Mapping) else None
+                    primitive_profile_id = declared_primitive_profile_id or mechanic_id
+                    provider_cell_id = f"cell:provider:{operation_id}"
+                    physical_cell_id = f"cell:physical:{operation_id}"
+                    provider_authority_id = f"provider:{mechanic_id}"
+                    physical_authority_id = f"physical:{primitive_profile_id}"
+                    provider_cell = {
+                        "cellId": provider_cell_id,
+                        "semanticAddress": f"{capability_id}/scenario/{scenario_id}/operation/{operation_id}/provider",
+                        "altitude": "provider",
+                        "parentCellId": operation_cell_id,
+                        "input": {"portId": f"{provider_cell_id}:input", "contractId": operation_input_contract},
+                        "execution": {
+                            "kind": "provider",
+                            "authorityId": provider_authority_id,
+                            "authorityDigest": sha256({"operationCellId": operation_cell_id, "authorityId": provider_authority_id}),
+                            "protocolRef": "cell-execution-protocol.v1",
+                            "providerSlotId": f"slot:{provider_cell_id}",
+                            "configuration": configuration,
+                        },
+                        "outcome": {"portId": f"{provider_cell_id}:outcome", "contractId": operation_outcome_contract, **operation_outcome},
+                        "sourcePointers": [operation_pointer],
+                        "sourceAuthorityDigests": [authority_digest],
+                    }
+                    physical_execution: dict[str, Any] = {
+                        "kind": "physical",
+                        "authorityId": physical_authority_id,
+                        "authorityDigest": sha256({"operationCellId": operation_cell_id, "primitiveProfileId": primitive_profile_id}),
+                        "protocolRef": "cell-execution-protocol.v1",
+                        "primitiveProfileId": primitive_profile_id,
+                        "providerSlotId": f"slot:{physical_cell_id}",
+                        "configuration": configuration,
+                    }
+                    if declared_primitive_profile_id is None:
+                        physical_execution["observational"] = True
+                    physical_cell = {
+                        "cellId": physical_cell_id,
+                        "semanticAddress": f"{capability_id}/scenario/{scenario_id}/operation/{operation_id}/physical",
+                        "altitude": "physical",
+                        "parentCellId": provider_cell_id,
+                        "input": {"portId": f"{physical_cell_id}:input", "contractId": operation_outcome_contract},
+                        "execution": physical_execution,
+                        "outcome": {"portId": f"{physical_cell_id}:outcome", "contractId": operation_outcome_contract, **operation_outcome},
+                        "sourcePointers": [operation_pointer],
+                        "sourceAuthorityDigests": [authority_digest],
+                    }
+                    cells.append(provider_cell)
+                    cells.append(physical_cell)
+                    source_map[provider_cell_id] = [operation_pointer]
+                    source_map[physical_cell_id] = [operation_pointer]
+                    edges.append(self._edge(f"edge:descent:{operation_id}", "sequence", provider_cell, physical_cell, sha256({"operationCellId": operation_cell_id, "physicalCellId": physical_cell_id}), operation_pointer))
+                    edges.append({
+                        "edgeId": f"edge:descent-return:{operation_id}",
+                        "kind": "return",
+                        "from": {"cellId": physical_cell_id, "portId": f"{physical_cell_id}:outcome"},
+                        "to": {"cellId": operation_cell_id, "portId": f"{operation_cell_id}:outcome"},
+                        "edgeContractId": operation_outcome_contract,
+                        "authorityDigest": sha256({"operationCellId": operation_cell_id, "physicalCellId": physical_cell_id}),
+                        "sourcePointers": [operation_pointer],
+                    })
+                    decompositions.append({"parentCellId": operation_cell_id, "entryCellIds": [provider_cell_id], "exitCellIds": [physical_cell_id], "returnBindingAuthorityId": f"binding:return:{operation_cell_id}"})
+                    required_provider_slots.append({"slotId": f"slot:{provider_cell_id}", "cellId": provider_cell_id, "mechanicId": mechanic_id, "profileConstraints": ["profile-bound"]})
+                    required_provider_slots.append({"slotId": f"slot:{physical_cell_id}", "cellId": physical_cell_id, "mechanicId": mechanic_id, "profileConstraints": ["profile-bound"]})
             if not operation_cell_ids:
                 raise ValueError(f"GRAPH_COMPILER_EMPTY_EXECUTION_AUTHORITY: '{scenario_id}'.")
             for index in range(len(operation_cell_ids) - 1):

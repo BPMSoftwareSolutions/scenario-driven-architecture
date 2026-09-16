@@ -1481,7 +1481,11 @@ function effectDescentSources(options = {}) {
       id: "root.v1",
       owningScenarioId: "root",
       operations: [
-        { operationId: "root.exchange", kind: "invoke-port", portId: "exchange-port", inputContractId: "intent.v1", outcomeContractId: "exchange-evidence.v1" },
+        {
+          operationId: "root.exchange", kind: "invoke-port", portId: "exchange-port",
+          inputContractId: "intent.v1", outcomeContractId: "exchange-evidence.v1",
+          ...(options.exchangeOutcomeVariants ? { outcomeVariants: options.exchangeOutcomeVariants } : {})
+        },
         { operationId: "root.settle", kind: "invoke-port", portId: "settle-port", inputContractId: "exchange-evidence.v1", outcomeContractId: "result.v1" }
       ]
     }],
@@ -1574,6 +1578,65 @@ test("an effect-port operation compiles into the provider and physical altitude 
   const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
   assert.equal(admission.validate(graph, "semantic-execution-graph.schema.json").valid, true);
   assert.equal(canonicalGraphDigest(graph), canonicalGraphDigest(new SemanticExecutionGraphCompiler().compile(effectDescentSources()).graph));
+});
+
+test("an observational effect descent echoes the provider outcome without re-invoking the port", async () => {
+  const { SemanticExecutionGraphCompiler, GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const compiled = new SemanticExecutionGraphCompiler().compile(effectDescentSources({
+    exchangeOutcomeVariants: [
+      { variantId: "BOUND", classification: "success" },
+      { variantId: "CREDENTIAL_NOT_AVAILABLE", classification: "failure" }
+    ]
+  }));
+  const graph = compiled.graph;
+  const physical = graph.cells.find((cell) => cell.cellId === "cell:physical:root.exchange");
+  assert.equal(physical.execution.observational, true);
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  assert.equal(admission.validate(graph, "semantic-execution-graph.schema.json").valid, true);
+
+  const overlay = await overlayFor(graph);
+  assert.equal(new SemanticExecutionGraphValidator().validate(graph, overlay).disposition, "ADMITTED");
+
+  const providerEvidence = {
+    reachedStage: "credential-binding", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true
+  };
+  const providerOutcome = { outcomeVariant: "BOUND", ...providerEvidence, credentialMaterial: "must-not-surface" };
+  let providerCalls = 0;
+  let physicalCalls = 0;
+  const result = await new GraphTokenScheduler(graph, overlay, {
+    providers: {
+      "provider:cell:provider:root.exchange": async (input) => {
+        providerCalls += 1;
+        assert.deepEqual(input, { symbol: "AVGO" });
+        return { outcomeValue: providerOutcome, outcomeVariant: "BOUND" };
+      },
+      "provider:cell:physical:root.exchange": async () => {
+        physicalCalls += 1;
+        return { outcomeValue: { outcomeVariant: "CREDENTIAL_NOT_AVAILABLE" } };
+      },
+      "provider:cell:mechanic:root.settle": (input) => ({ outcomeValue: input })
+    }
+  }).execute({ symbol: "AVGO" });
+
+  assert.equal(providerCalls, 1);
+  assert.equal(physicalCalls, 0);
+  const byId = new Map(result.cellTestimony.map((item) => [item.cellId, item]));
+  const providerTestimony = byId.get("cell:provider:root.exchange");
+  const physicalTestimony = byId.get("cell:physical:root.exchange");
+  const operationTestimony = byId.get("cell:mechanic:root.exchange");
+  assert.equal(providerTestimony.outcomeVariant, "BOUND");
+  assert.equal(physicalTestimony.outcomeVariant, "BOUND");
+  assert.deepEqual(physicalTestimony.providerEvidence, providerEvidence);
+  assert.equal(physicalTestimony.outcomeClassification, "success");
+  assert.equal(physicalTestimony.outcomeDigest, providerTestimony.outcomeDigest);
+  assert.equal(operationTestimony.outcomeVariant, "BOUND");
+  assert.equal(operationTestimony.outcomeDigest, providerTestimony.outcomeDigest);
+  assert.deepEqual(result.outcome, providerOutcome);
+  assert.equal(JSON.stringify(result.cellTestimony).includes("credentialMaterial"), false);
+  for (const item of result.cellTestimony) {
+    const validated = admission.validate(item, "cell-execution-testimony.schema.json");
+    assert.equal(validated.valid, true, JSON.stringify(validated.errors));
+  }
 });
 
 test("a declared effects invocation port descends while a non-effect capability is unchanged", async () => {

@@ -28,6 +28,7 @@
         "protocolRef": { "const": "cell-execution-protocol.v1" },
         "providerSlotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "primitiveProfileId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "observational": { "type": "boolean" },
         "configuration": { "type": "object" }
       }
     },

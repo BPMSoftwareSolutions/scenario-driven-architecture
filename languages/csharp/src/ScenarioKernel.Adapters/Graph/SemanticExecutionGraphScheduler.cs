@@ -57,7 +57,8 @@ public sealed class SemanticExecutionGraphScheduler
         string? IterationId = null,
         IReadOnlyList<string?>? ReturnIterationIds = null,
         IReadOnlyList<JsonNode?>? DecompositionInputs = null,
-        JsonNode? EnteringInput = null);
+        JsonNode? EnteringInput = null,
+        string? ReturnSourceCellId = null);
 
     private readonly JsonObject graph;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
@@ -72,6 +73,8 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly Dictionary<string, JsonObject> groups = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> recurrences = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonObject> decompositions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GraphProviderOutcome> providerOutcomeByParentExecution = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonNode?> portInputByProviderCell = new(StringComparer.Ordinal);
     private JsonNode? rootInput;
 
     public SemanticExecutionGraphScheduler(
@@ -204,7 +207,16 @@ public sealed class SemanticExecutionGraphScheduler
                     cancellationToken);
             }
             else if (token.ReturnExecutionId is not null)
-                outcome = new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
+            {
+                GraphProviderOutcome? descentOutcome = null;
+                if (cells.TryGetValue(token.ReturnSourceCellId ?? string.Empty, out var returnSource)
+                    && Text(returnSource, "altitude") == "physical"
+                    && returnSource["parentCellId"]?.GetValue<string>() is { } providerParentCellId
+                    && cells.TryGetValue(providerParentCellId, out var providerParent)
+                    && Text(providerParent, "altitude") == "provider")
+                    providerOutcomeByParentExecution.TryGetValue(token.ReturnExecutionId, out descentOutcome);
+                outcome = descentOutcome ?? new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell));
+            }
             else if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
                 outcome = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
             else
@@ -220,6 +232,8 @@ public sealed class SemanticExecutionGraphScheduler
             if (string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal) &&
                 !await Admit(Text(cell["outcome"]!.AsObject(), "contractId"), outcome.OutcomeValue, cancellationToken))
                 outcome = new GraphProviderOutcome(outcome.OutcomeValue?.DeepClone(), "OUTCOME_REJECTED", "rejected");
+            if (Text(cell, "altitude") == "provider" && token.ParentExecutionId is not null)
+                providerOutcomeByParentExecution[token.ParentExecutionId] = outcome;
             var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
             var cellEntry = new JsonObject
             {
@@ -316,7 +330,8 @@ public sealed class SemanticExecutionGraphScheduler
                     destinationDecompositionInputs,
                     Text(edge, "kind") == "return" && decompositionInputs.Count > 0
                         ? decompositionInputs[^1]?.DeepClone()
-                        : null));
+                        : null,
+                    Text(edge, "kind") == "return" ? token.CellId : null));
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
@@ -364,10 +379,26 @@ public sealed class SemanticExecutionGraphScheduler
         var slot = execution["providerSlotId"]?.GetValue<string>();
         if (slot is null && Text(execution, "kind") == "junction")
             return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
-        if (slot is null || !bindings.TryGetValue(slot, out var binding)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
-        var profile = Text(binding, "providerProfileId");
+        JsonObject? binding = null;
+        var hasBinding = slot is not null && bindings.TryGetValue(slot, out binding);
+        if (string.Equals(Text(cell, "altitude"), "physical", StringComparison.Ordinal)
+            && execution["observational"] is JsonValue observationalValue
+            && observationalValue.TryGetValue<bool>(out var observational) && observational)
+        {
+            if (slot is not null && !hasBinding) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
+            return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
+        }
+        if (!hasBinding) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
+        var profile = Text(binding!, "providerProfileId");
         if (!providers.TryGetValue(profile, out var provider)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{profile}'");
-        var raw = await provider(input?.DeepClone(), new GraphExecutionContext(
+        if (string.Equals(Text(cell, "altitude"), "provider", StringComparison.Ordinal))
+            portInputByProviderCell[Text(cell, "cellId")] = input?.DeepClone();
+        var invocationInput = input;
+        if (string.Equals(Text(cell, "altitude"), "physical", StringComparison.Ordinal)
+            && cell["parentCellId"]?.GetValue<string>() is { } providerCellId
+            && portInputByProviderCell.TryGetValue(providerCellId, out var providerInput))
+            invocationInput = providerInput;
+        var raw = await provider(invocationInput?.DeepClone(), new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
             decompositionInput?.DeepClone(), RootInput: rootInput?.DeepClone()), cancellationToken);

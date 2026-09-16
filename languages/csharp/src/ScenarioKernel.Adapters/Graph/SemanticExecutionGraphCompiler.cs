@@ -61,6 +61,18 @@ public sealed class SemanticExecutionGraphCompiler
         }
         var transitions = new List<JsonObject>();
         foreach (var item in (sources["transitions"] as JsonArray) ?? new JsonArray()) transitions.Add(Obj(item, "TRANSITION"));
+        var declaredEventPorts = new List<JsonObject>();
+        foreach (var item in (sources["eventPorts"] as JsonArray) ?? new JsonArray()) declaredEventPorts.Add(Obj(item, "EVENT_PORT"));
+        if (sources["mechanicRegistry"] is JsonObject mechanicRegistry)
+            foreach (var item in (mechanicRegistry["eventPorts"] as JsonArray) ?? new JsonArray()) declaredEventPorts.Add(Obj(item, "EVENT_PORT"));
+        var effectPortIds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "sda-external-credential-reference-binding-port.v1",
+            "sda-governed-http-exchange-port.v1"
+        };
+        foreach (var entry in declaredEventPorts)
+            if (OptionalText(entry["invocation"]) == "effects")
+                effectPortIds.Add(Text(entry, "platformCapabilityId", "EVENT_PORT_ID"));
         var joinTargetScenarioIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var transition in transitions)
         {
@@ -230,6 +242,103 @@ public sealed class SemanticExecutionGraphCompiler
                         ["entryCellIds"] = ((JsonArray)fragment["entryCellIds"]!).DeepClone(),
                         ["exitCellIds"] = ((JsonArray)fragment["exitCellIds"]!).DeepClone(),
                         ["returnBindingAuthorityId"] = $"binding:return:{operationCellId}"
+                    });
+                }
+                if (kind == "invoke-port" && binding is not null && effectPortIds.Contains(mechanicId))
+                {
+                    var declaredPrimitiveProfileId = config is null ? null : OptionalText(config["primitiveProfileId"]);
+                    var primitiveProfileId = declaredPrimitiveProfileId ?? mechanicId;
+                    var providerCellId = $"cell:provider:{operationId}";
+                    var physicalCellId = $"cell:physical:{operationId}";
+                    var providerAuthorityId = $"provider:{mechanicId}";
+                    var physicalAuthorityId = $"physical:{primitiveProfileId}";
+                    var providerCell = new JsonObject
+                    {
+                        ["cellId"] = providerCellId,
+                        ["semanticAddress"] = $"{capabilityId}/scenario/{scenarioId}/operation/{operationId}/provider",
+                        ["altitude"] = "provider",
+                        ["parentCellId"] = operationCellId,
+                        ["input"] = new JsonObject { ["portId"] = $"{providerCellId}:input", ["contractId"] = operationInputContract },
+                        ["execution"] = new JsonObject
+                        {
+                            ["kind"] = "provider",
+                            ["authorityId"] = providerAuthorityId,
+                            ["authorityDigest"] = GraphCanonical.Sha256(new JsonObject { ["operationCellId"] = operationCellId, ["authorityId"] = providerAuthorityId }),
+                            ["protocolRef"] = "cell-execution-protocol.v1",
+                            ["providerSlotId"] = $"slot:{providerCellId}",
+                            ["configuration"] = configuration.DeepClone()
+                        },
+                        ["outcome"] = Outcome(
+                            $"{providerCellId}:outcome",
+                            operationOutcomeContract,
+                            (JsonArray)operationOutcome.Variants.DeepClone(),
+                            operationOutcome.Classifications is null ? null : (JsonObject)operationOutcome.Classifications.DeepClone()),
+                        ["sourcePointers"] = new JsonArray(operationPointer),
+                        ["sourceAuthorityDigests"] = new JsonArray(authorityDigest)
+                    };
+                    var physicalExecution = new JsonObject
+                    {
+                        ["kind"] = "physical",
+                        ["authorityId"] = physicalAuthorityId,
+                        ["authorityDigest"] = GraphCanonical.Sha256(new JsonObject { ["operationCellId"] = operationCellId, ["primitiveProfileId"] = primitiveProfileId }),
+                        ["protocolRef"] = "cell-execution-protocol.v1",
+                        ["primitiveProfileId"] = primitiveProfileId,
+                        ["providerSlotId"] = $"slot:{physicalCellId}",
+                        ["configuration"] = configuration.DeepClone()
+                    };
+                    if (declaredPrimitiveProfileId is null) physicalExecution["observational"] = true;
+                    var physicalCell = new JsonObject
+                    {
+                        ["cellId"] = physicalCellId,
+                        ["semanticAddress"] = $"{capabilityId}/scenario/{scenarioId}/operation/{operationId}/physical",
+                        ["altitude"] = "physical",
+                        ["parentCellId"] = providerCellId,
+                        ["input"] = new JsonObject { ["portId"] = $"{physicalCellId}:input", ["contractId"] = operationOutcomeContract },
+                        ["execution"] = physicalExecution,
+                        ["outcome"] = Outcome(
+                            $"{physicalCellId}:outcome",
+                            operationOutcomeContract,
+                            (JsonArray)operationOutcome.Variants.DeepClone(),
+                            operationOutcome.Classifications is null ? null : (JsonObject)operationOutcome.Classifications.DeepClone()),
+                        ["sourcePointers"] = new JsonArray(operationPointer),
+                        ["sourceAuthorityDigests"] = new JsonArray(authorityDigest)
+                    };
+                    cells.Add(providerCell);
+                    cells.Add(physicalCell);
+                    sourceMap[providerCellId] = new JsonArray(operationPointer);
+                    sourceMap[physicalCellId] = new JsonArray(operationPointer);
+                    edges.Add(Edge($"edge:descent:{operationId}", "sequence", providerCell, physicalCell,
+                        GraphCanonical.Sha256(new JsonObject { ["operationCellId"] = operationCellId, ["physicalCellId"] = physicalCellId }), operationPointer));
+                    edges.Add(new JsonObject
+                    {
+                        ["edgeId"] = $"edge:descent-return:{operationId}",
+                        ["kind"] = "return",
+                        ["from"] = new JsonObject { ["cellId"] = physicalCellId, ["portId"] = $"{physicalCellId}:outcome" },
+                        ["to"] = new JsonObject { ["cellId"] = operationCellId, ["portId"] = $"{operationCellId}:outcome" },
+                        ["edgeContractId"] = operationOutcomeContract,
+                        ["authorityDigest"] = GraphCanonical.Sha256(new JsonObject { ["operationCellId"] = operationCellId, ["physicalCellId"] = physicalCellId }),
+                        ["sourcePointers"] = new JsonArray(operationPointer)
+                    });
+                    decompositions.Add(new JsonObject
+                    {
+                        ["parentCellId"] = operationCellId,
+                        ["entryCellIds"] = new JsonArray(providerCellId),
+                        ["exitCellIds"] = new JsonArray(physicalCellId),
+                        ["returnBindingAuthorityId"] = $"binding:return:{operationCellId}"
+                    });
+                    requiredProviderSlots.Add(new JsonObject
+                    {
+                        ["slotId"] = $"slot:{providerCellId}",
+                        ["cellId"] = providerCellId,
+                        ["mechanicId"] = mechanicId,
+                        ["profileConstraints"] = new JsonArray { "profile-bound" }
+                    });
+                    requiredProviderSlots.Add(new JsonObject
+                    {
+                        ["slotId"] = $"slot:{physicalCellId}",
+                        ["cellId"] = physicalCellId,
+                        ["mechanicId"] = mechanicId,
+                        ["profileConstraints"] = new JsonArray { "profile-bound" }
                     });
                 }
             }

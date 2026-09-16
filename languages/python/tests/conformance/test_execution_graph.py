@@ -386,3 +386,72 @@ def test_declared_variant_classification_attaches_without_inference() -> None:
     assert cells[1]["outcomeVariant"] == "FAILURE"
     assert "outcomeClassification" not in cells[1]
     assert cells[2]["outcomeClassification"] == "success"
+
+
+def test_observational_physical_cell_passes_the_provider_outcome_without_a_second_call() -> None:
+    provider_outcome = {
+        "stage": "provider",
+        "reachedStage": "response-complete",
+        "exchangeCount": 1,
+        "transportDisposition": "completed",
+        "redactionVerified": True,
+    }
+    calls: list[str] = []
+
+    def provider(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        calls.append("provider")
+        return {"outcomeValue": dict(provider_outcome), "outcomeVariant": "SUCCESS"}
+
+    def mechanic(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        calls.append("mechanic")
+        return {"outcomeValue": {"stage": "mechanic"}}
+
+    def physical(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        calls.append("physical")
+        return {"outcomeValue": {"stage": "physical"}}
+
+    plan = _altitude_plan(classifications={"cell:physical": {"SUCCESS": "success"}})
+    graph = plan["canonicalGraph"]
+    graph["decompositions"] = [{
+        "parentCellId": "cell:mechanic",
+        "entryCellIds": ["cell:provider"],
+        "exitCellIds": ["cell:physical"],
+        "returnBindingAuthorityId": "binding:return:cell:mechanic",
+    }]
+    physical_cell = next(cell for cell in graph["cells"] if cell["cellId"] == "cell:physical")
+    physical_cell["parentCellId"] = "cell:provider"
+    physical_cell["execution"]["observational"] = True
+    del physical_cell["terminal"]
+    graph["edges"] = [edge for edge in graph["edges"] if edge["edgeId"] != "edge:mechanic-to-provider"]
+    graph["edges"].append({
+        "edgeId": "edge:return:physical-to-mechanic",
+        "kind": "return",
+        "from": {"cellId": "cell:physical", "portId": "cell:physical:outcome"},
+        "to": {"cellId": "cell:mechanic", "portId": "cell:mechanic:outcome"},
+        "edgeContractId": "provider-evidence.v1",
+        "authorityDigest": "sha256:" + "b" * 64,
+        "sourcePointers": ["fixture.json#/edge:return:physical-to-mechanic"],
+    })
+    plan["canonicalGraphDigest"] = digest(graph)
+    plan["realizationOverlay"]["canonicalGraphDigest"] = plan["canonicalGraphDigest"]
+
+    result = SemanticExecutionGraphScheduler(plan, {
+        "provider:cell:mechanic": mechanic,
+        "provider:cell:provider": provider,
+        "provider:cell:physical": physical,
+    }).execute({"request": 1})
+
+    assert calls == ["provider"]
+    assert result["outcome"] == provider_outcome
+    assert result["outcomeVariant"] == "SUCCESS"
+    assert [item["cellId"] for item in result["cellTestimony"]] == [
+        "cell:provider", "cell:physical", "cell:mechanic",
+    ]
+    physical_testimony = result["cellTestimony"][1]
+    assert physical_testimony["providerEvidence"] == {
+        "reachedStage": "response-complete",
+        "exchangeCount": 1,
+        "transportDisposition": "completed",
+        "redactionVerified": True,
+    }
+    assert physical_testimony["outcomeClassification"] == "success"

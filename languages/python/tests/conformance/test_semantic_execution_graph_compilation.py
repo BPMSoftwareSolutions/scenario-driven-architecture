@@ -42,6 +42,48 @@ def test_declared_outcome_variant_classifications_match_the_node_compiled_graph(
     }
 
 
+def test_effect_port_operations_compile_an_observational_physical_descent() -> None:
+    authority_digest = "sha256:" + "a" * 64
+    sources = {
+        "capability": {"capabilityId": "effect-descent", "rootScenarioId": "root"},
+        "authorityDigest": authority_digest,
+        "scenarios": [{
+            "scenarioId": "root",
+            "input": {"inputId": "root-input", "contract": {"contractId": "intent.v1"}},
+            "event": {"eventId": "root-event", "executionAuthorityId": "root.v1"},
+            "outcome": {"outcomeId": "root-outcome", "contract": {"contractId": "result.v1"}, "terminal": True},
+        }],
+        "transitions": [],
+        "executionAuthorities": [{
+            "id": "root.v1",
+            "owningScenarioId": "root",
+            "operations": [
+                {"operationId": "root.exchange", "kind": "invoke-port", "portId": "exchange-port", "inputContractId": "intent.v1", "outcomeContractId": "exchange-evidence.v1"},
+                {"operationId": "root.settle", "kind": "invoke-port", "portId": "settle-port", "inputContractId": "exchange-evidence.v1", "outcomeContractId": "result.v1"},
+            ],
+        }],
+        "interfaceAuthority": {
+            "interfaceAuthorityType": "consumer-interface-authority.v1",
+            "contractValidatorCapabilityId": "sda-fixture-contract-validator.v1",
+            "interfaces": [],
+            "portBindings": [
+                {"portId": "exchange-port", "platformCapabilityId": "sda-governed-http-exchange-port.v1", "configuration": {"endpointAuthorities": []}},
+                {"portId": "settle-port", "platformCapabilityId": "sda-declarative-value-port.v1", "configuration": {"outcome": {"carrierType": "result.v1"}}},
+            ],
+            "projectionBindings": [],
+        },
+    }
+
+    compiled = SemanticExecutionGraphCompiler().compile(sources)
+    graph = compiled["graph"]
+    physical = next(cell for cell in graph["cells"] if cell["cellId"] == "cell:physical:root.exchange")
+    provider = next(cell for cell in graph["cells"] if cell["cellId"] == "cell:provider:root.exchange")
+
+    assert physical["execution"]["observational"] is True
+    assert physical["parentCellId"] == provider["cellId"]
+    assert canonical_graph_digest(graph) == "sha256:7e7b1f4959fce540fc02cc8b008f7dc6d25f2166c8a6ac6ec0afcff4dfeccf87"
+
+
 def test_provider_boundary_compiles_the_same_graph() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     fixture = json.loads((

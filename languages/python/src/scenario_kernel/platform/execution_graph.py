@@ -116,6 +116,8 @@ class SemanticExecutionGraphScheduler:
         self._now = now if now is not None else _utc_now
         self._monotonic = monotonic if monotonic is not None else time.perf_counter
         self._root_input: JsonValue | None = None
+        self._port_input_by_provider_cell: dict[str, JsonValue] = {}
+        self._provider_outcome_by_parent_execution: dict[str, tuple[JsonValue, str, Disposition]] = {}
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
         self._edges: dict[str, list[dict[str, Any]]] = {}
         for item in cast(list[dict[str, Any]], self._graph["edges"]):
@@ -213,7 +215,21 @@ class SemanticExecutionGraphScheduler:
                     entering_input,
                 )
             elif "resume" in token:
-                outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
+                return_source = self._cells.get(str(token.get("returnSourceCellId")))
+                provider_parent = (
+                    self._cells.get(str(return_source.get("parentCellId")))
+                    if return_source is not None and return_source.get("altitude") == "physical"
+                    else None
+                )
+                descent_outcome = (
+                    self._provider_outcome_by_parent_execution.get(str(token["resume"]))
+                    if provider_parent is not None and provider_parent.get("altitude") == "provider"
+                    else None
+                )
+                if descent_outcome is not None:
+                    outcome, variant, disposition = descent_outcome
+                else:
+                    outcome, variant, disposition = token["input"], self._variant(token["input"], cell), "completed"
                 profile = None
             elif not self._admit(str(cell["input"]["contractId"]), token["input"]):
                 outcome, variant, disposition, profile = token["input"], "INPUT_REJECTED", "rejected", None
@@ -227,6 +243,8 @@ class SemanticExecutionGraphScheduler:
                 )
             if not self._admit(str(cell["outcome"]["contractId"]), outcome) and disposition == "completed":
                 variant, disposition = "OUTCOME_REJECTED", "rejected"
+            if cell.get("altitude") == "provider" and token.get("parent"):
+                self._provider_outcome_by_parent_execution[str(token["parent"])] = (outcome, variant, disposition)
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
             cell_entry: dict[str, Any] = {
                 "cellId": cell_id,
@@ -310,6 +328,7 @@ class SemanticExecutionGraphScheduler:
                 if destination_iteration:
                     next_token["iteration"] = destination_iteration
                 if edge["kind"] == "return":
+                    next_token["returnSourceCellId"] = cell_id
                     next_token["resume"] = token.get("parent") or f"{root_id}:{edge['to']['cellId']}:1"
                     if decomposition_inputs:
                         next_token["resumeInput"] = decomposition_inputs[-1]
@@ -349,12 +368,21 @@ class SemanticExecutionGraphScheduler:
         if slot is None and execution.get("kind") == "junction":
             return input_value, self._variant(input_value, cell), "completed", None
         binding = self._bindings.get(str(slot))
+        if cell.get("altitude") == "physical" and execution.get("observational") is True:
+            if slot is not None and binding is None:
+                raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+            return input_value, self._variant(input_value, cell), "completed", None
         if binding is None:
             raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
         profile = str(binding["providerProfileId"])
         provider = self._providers.get(profile)
         if provider is None:
             raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
+        physical_input = input_value
+        if cell.get("altitude") == "provider":
+            self._port_input_by_provider_cell[str(cell["cellId"])] = input_value
+        elif cell.get("altitude") == "physical" and cell.get("parentCellId") is not None:
+            physical_input = self._port_input_by_provider_cell.get(str(cell["parentCellId"]), input_value)
         context = GraphExecutionContext(
             graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
             root_execution_id=root_id, provider_profile_id=profile,
@@ -362,7 +390,7 @@ class SemanticExecutionGraphScheduler:
             decomposition_input=decomposition_input,
             root_input=self._root_input,
         )
-        raw = provider(input_value, context)
+        raw = provider(physical_input, context)
         if isinstance(raw, Mapping) and "outcomeValue" in raw:
             outcome = cast(JsonValue, raw["outcomeValue"])
             variant = str(raw.get("outcomeVariant") or self._variant(outcome, cell))

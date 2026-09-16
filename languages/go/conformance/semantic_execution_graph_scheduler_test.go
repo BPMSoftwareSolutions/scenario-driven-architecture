@@ -59,12 +59,16 @@ func schedCell(id string, options map[string]any) map[string]any {
 	if value, ok := options["cardinality"].(string); ok {
 		input["cardinality"] = value
 	}
+	outcome := map[string]any{"portId": id + ":outcome", "contractId": outcomeContract, "variants": variants}
+	if value, ok := options["variantClassifications"].(map[string]any); ok {
+		outcome["variantClassifications"] = value
+	}
 	cell := map[string]any{
 		"cellId": id, "semanticAddress": "fixture/" + id, "altitude": altitude,
 		"parentCellId":           options["parentCellId"],
 		"input":                  input,
 		"execution":              execution,
-		"outcome":                map[string]any{"portId": id + ":outcome", "contractId": outcomeContract, "variants": variants},
+		"outcome":                outcome,
 		"sourcePointers":         []any{"fixture.json#/" + id},
 		"sourceAuthorityDigests": []any{schedulerDigest},
 	}

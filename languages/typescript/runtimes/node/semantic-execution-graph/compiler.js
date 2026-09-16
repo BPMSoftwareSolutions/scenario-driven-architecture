@@ -234,7 +234,8 @@ export class SemanticExecutionGraphCompiler {
                     }));
                 }
                 if (kind === "invoke-port" && binding && effectPortIds.has(mechanicId)) {
-                    const primitiveProfileId = optionalText(config?.primitiveProfileId) ?? mechanicId;
+                    const declaredPrimitiveProfileId = config ? optionalText(config.primitiveProfileId) : undefined;
+                    const primitiveProfileId = declaredPrimitiveProfileId ?? mechanicId;
                     const providerCellId = `cell:provider:${operationId}`;
                     const physicalCellId = `cell:physical:${operationId}`;
                     const providerAuthorityId = `provider:${mechanicId}`;
@@ -270,7 +271,8 @@ export class SemanticExecutionGraphCompiler {
                             protocolRef: "cell-execution-protocol.v1",
                             primitiveProfileId,
                             providerSlotId: `slot:${physicalCellId}`,
-                            configuration
+                            configuration,
+                            ...(declaredPrimitiveProfileId === undefined ? { observational: true } : {})
                         }),
                         outcome: Object.freeze({ portId: `${physicalCellId}:outcome`, contractId: operationOutcomeContract, ...operationOutcome }),
                         sourcePointers: Object.freeze([operationPointer]),

@@ -44,6 +44,91 @@ public sealed class SemanticExecutionGraphCompilerTests
     }
 
     [Fact]
+    public void Effect_port_operations_compile_an_observational_physical_descent()
+    {
+        const string authorityDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        var sources = new JsonObject
+        {
+            ["capability"] = new JsonObject { ["capabilityId"] = "effect-descent", ["rootScenarioId"] = "root" },
+            ["authorityDigest"] = authorityDigest,
+            ["scenarios"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["scenarioId"] = "root",
+                    ["input"] = new JsonObject { ["inputId"] = "root-input", ["contract"] = new JsonObject { ["contractId"] = "intent.v1" } },
+                    ["event"] = new JsonObject { ["eventId"] = "root-event", ["executionAuthorityId"] = "root.v1" },
+                    ["outcome"] = new JsonObject { ["outcomeId"] = "root-outcome", ["contract"] = new JsonObject { ["contractId"] = "result.v1" }, ["terminal"] = true }
+                }
+            },
+            ["transitions"] = new JsonArray(),
+            ["executionAuthorities"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["id"] = "root.v1",
+                    ["owningScenarioId"] = "root",
+                    ["operations"] = new JsonArray
+                    {
+                        new JsonObject { ["operationId"] = "root.exchange", ["kind"] = "invoke-port", ["portId"] = "exchange-port", ["inputContractId"] = "intent.v1", ["outcomeContractId"] = "exchange-evidence.v1" },
+                        new JsonObject { ["operationId"] = "root.settle", ["kind"] = "invoke-port", ["portId"] = "settle-port", ["inputContractId"] = "exchange-evidence.v1", ["outcomeContractId"] = "result.v1" }
+                    }
+                }
+            },
+            ["interfaceAuthority"] = new JsonObject
+            {
+                ["interfaceAuthorityType"] = "consumer-interface-authority.v1",
+                ["contractValidatorCapabilityId"] = "sda-fixture-contract-validator.v1",
+                ["interfaces"] = new JsonArray(),
+                ["portBindings"] = new JsonArray
+                {
+                    new JsonObject { ["portId"] = "exchange-port", ["platformCapabilityId"] = "sda-governed-http-exchange-port.v1", ["configuration"] = new JsonObject { ["endpointAuthorities"] = new JsonArray() } },
+                    new JsonObject { ["portId"] = "settle-port", ["platformCapabilityId"] = "sda-declarative-value-port.v1", ["configuration"] = new JsonObject { ["outcome"] = new JsonObject { ["carrierType"] = "result.v1" } } }
+                },
+                ["projectionBindings"] = new JsonArray()
+            }
+        };
+
+        var compiled = new SemanticExecutionGraphCompiler().Compile(sources);
+        var graph = compiled["graph"]!.AsObject();
+        var cells = graph["cells"]!.AsArray().Select(item => item!.AsObject()).ToList();
+        var provider = cells.Single(cell => cell["cellId"]!.GetValue<string>() == "cell:provider:root.exchange");
+        var physical = cells.Single(cell => cell["cellId"]!.GetValue<string>() == "cell:physical:root.exchange");
+
+        Assert.True(physical["execution"]!["observational"]!.GetValue<bool>());
+        Assert.Equal(provider["cellId"]!.GetValue<string>(), physical["parentCellId"]!.GetValue<string>());
+        Assert.Equal("sda-governed-http-exchange-port.v1", physical["execution"]!["primitiveProfileId"]!.GetValue<string>());
+        Assert.Equal(
+            "sha256:7e7b1f4959fce540fc02cc8b008f7dc6d25f2166c8a6ac6ec0afcff4dfeccf87",
+            SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph));
+
+        var declaredSources = (JsonObject)sources.DeepClone();
+        declaredSources["interfaceAuthority"]!["portBindings"]![0]!["platformCapabilityId"] = "sda-custom-effect-port.v1";
+        declaredSources["eventPorts"] = new JsonArray(new JsonObject
+        {
+            ["platformCapabilityId"] = "sda-custom-effect-port.v1",
+            ["invocation"] = "effects"
+        });
+        var declared = new SemanticExecutionGraphCompiler().Compile(declaredSources);
+        Assert.Contains(
+            declared["graph"]!["cells"]!.AsArray(),
+            cell => cell!["cellId"]!.GetValue<string>() == "cell:physical:root.exchange" && cell["execution"]!["observational"]!.GetValue<bool>());
+        Assert.Equal(
+            "sha256:6ecd56be327455746eb2d94eaf752bd722af9207cf273060f2352ed3aea48c98",
+            SemanticExecutionGraphCompiler.CanonicalGraphDigest(declared["graph"]!.AsObject()));
+
+        var unchangedSources = (JsonObject)sources.DeepClone();
+        unchangedSources["interfaceAuthority"]!["portBindings"]![0]!["platformCapabilityId"] = "sda-declarative-value-port.v1";
+        var unchanged = new SemanticExecutionGraphCompiler().Compile(unchangedSources);
+        Assert.DoesNotContain(
+            unchanged["graph"]!["cells"]!.AsArray(),
+            cell => cell!["altitude"]!.GetValue<string>() is "provider" or "physical");
+        Assert.Equal(
+            "sha256:c230745b273ff4bc75e2e80a0fe35b1baca963b691206e2fbfb7039a8ccd9ce8",
+            SemanticExecutionGraphCompiler.CanonicalGraphDigest(unchanged["graph"]!.AsObject()));
+    }
+
+    [Fact]
     public async Task Provider_boundary_compiles_the_same_graph()
     {
         var fixture = await LoadFixtureAsync();
