@@ -44,3 +44,50 @@ func TestGraphCompilationClassificationReproducesCanonicalDigest(t *testing.T) {
 		t.Fatalf("classified cells: %#v", classified)
 	}
 }
+
+func TestSchedulerOutcomeClassificationFollowsDeclaredVariants(t *testing.T) {
+	root := schedCell("cell:classified-root", map[string]any{
+		"variants":               []any{"SUCCESS", "FAILURE"},
+		"variantClassifications": map[string]any{"FAILURE": "failure"},
+	})
+	undeclared := schedCell("cell:unclassified", map[string]any{"variants": []any{"SUCCESS", "FAILURE"}})
+	terminal := schedCell("cell:classified-terminal", map[string]any{
+		"variants":               []any{"SUCCESS"},
+		"variantClassifications": map[string]any{"SUCCESS": "success"},
+		"terminal":               true,
+	})
+	first := schedEdge("edge:classified-root", "sequence", root, undeclared, nil)
+	second := schedEdge("edge:unclassified-terminal", "sequence", undeclared, terminal, nil)
+	source := schedGraph("outcome-classification", root, []any{root, undeclared, terminal}, []any{first, second}, nil)
+	overlay := schedOverlay(t, source, nil)
+	providers := map[string]platform.GraphProvider{
+		"provider:cell:classified-root": func(_ any, _ platform.GraphExecutionContext) (platform.GraphProviderOutcome, error) {
+			return platform.GraphProviderOutcome{OutcomeValue: map[string]any{"stage": "root"}, OutcomeVariant: "FAILURE"}, nil
+		},
+		"provider:cell:unclassified": func(_ any, _ platform.GraphExecutionContext) (platform.GraphProviderOutcome, error) {
+			return platform.GraphProviderOutcome{OutcomeValue: map[string]any{"stage": "unclassified"}, OutcomeVariant: "FAILURE"}, nil
+		},
+		"provider:cell:classified-terminal": func(input any, _ platform.GraphExecutionContext) (platform.GraphProviderOutcome, error) {
+			return platform.GraphProviderOutcome{OutcomeValue: input}, nil
+		},
+	}
+	result := schedRun(t, source, overlay, providers, map[string]any{"request": 1})
+	if result["disposition"] != "completed" {
+		t.Fatalf("disposition: %v", result["disposition"])
+	}
+	testimony := result["cellTestimony"].([]any)
+	declared := testimony[0].(map[string]any)
+	if declared["outcomeVariant"] != "FAILURE" || declared["disposition"] != "completed" || declared["outcomeClassification"] != "failure" {
+		t.Fatalf("declared classification: %#v", declared)
+	}
+	absent := testimony[1].(map[string]any)
+	if absent["outcomeVariant"] != "FAILURE" {
+		t.Fatalf("undeclared variant: %#v", absent)
+	}
+	if _, present := absent["outcomeClassification"]; present {
+		t.Fatalf("undeclared classification: %#v", absent)
+	}
+	if testimony[2].(map[string]any)["outcomeClassification"] != "success" {
+		t.Fatalf("success classification: %#v", testimony[2])
+	}
+}

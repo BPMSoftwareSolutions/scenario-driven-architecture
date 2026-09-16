@@ -131,6 +131,7 @@ struct CellOptions {
   std::string cardinality;
   bool hasConfiguration = false;
   JsonValue configuration;
+  std::map<std::string, std::string> variantClassifications;
 };
 
 JsonValue make_cell(const std::string& id, const CellOptions& options = {}) {
@@ -153,6 +154,13 @@ JsonValue make_cell(const std::string& id, const CellOptions& options = {}) {
   JsonValue outcome =
       object({{"portId", id + ":outcome"}, {"contractId", options.outcomeContract}});
   outcome.as_object().set("variants", string_array(options.variants));
+  if (!options.variantClassifications.empty()) {
+    JsonObject classifications;
+    for (const auto& [variant, classification] : options.variantClassifications) {
+      classifications.set(variant, JsonValue(classification));
+    }
+    outcome.as_object().set("variantClassifications", JsonValue(std::move(classifications)));
+  }
   JsonObject cell;
   cell.set("cellId", id);
   cell.set("semanticAddress", "fixture/" + id);
@@ -956,6 +964,65 @@ void case_exceptional_routes() {
   }
 }
 
+void case_outcome_classification() {
+  const JsonValue mechanic =
+      make_cell("cell:classified-mechanic",
+                CellOptions{.variants = {"SUCCESS", "FAILURE"},
+                            .variantClassifications = {{"FAILURE", "failure"}}});
+  const JsonValue provider =
+      make_cell("cell:classified-provider",
+                CellOptions{.altitude = "provider",
+                            .kind = "provider",
+                            .variants = {"SUCCESS", "FAILURE"}});
+  const JsonValue physical =
+      make_cell("cell:classified-physical",
+                CellOptions{.altitude = "physical",
+                            .kind = "physical",
+                            .variants = {"SUCCESS"},
+                            .terminal = true,
+                            .variantClassifications = {{"SUCCESS", "success"}}});
+  const JsonValue first_edge =
+      make_edge("edge:classified:mechanic-provider", "sequence", mechanic, provider);
+  const JsonValue second_edge =
+      make_edge("edge:classified:provider-physical", "sequence", provider, physical);
+  const JsonValue graph = make_graph("classified-outcome", mechanic,
+                                     {mechanic, provider, physical}, {first_edge, second_edge});
+  std::map<std::string, GraphProvider> providers;
+  providers["provider:cell:classified-mechanic"] =
+      [](const JsonValue& input, const ExecutionContext&) {
+        return outcome_variant(input, "FAILURE");
+      };
+  providers["provider:cell:classified-provider"] =
+      [](const JsonValue& input, const ExecutionContext&) {
+        return outcome_variant(input, "FAILURE");
+      };
+  providers["provider:cell:classified-physical"] =
+      [](const JsonValue& input, const ExecutionContext&) { return outcome_value(input); };
+  const JsonValue result = run_case(graph, providers, object({{"request", true}}));
+  check(text_of(result, "disposition") == "completed",
+        "outcome classification: declared failure does not alter disposition");
+  const JsonValue* testimony = member_ptr(result, "cellTestimony");
+  check(testimony != nullptr && testimony->is_array() && testimony->as_array().size() == 3,
+        "outcome classification: three testimony entries");
+  if (testimony == nullptr || !testimony->is_array() || testimony->as_array().size() != 3) {
+    return;
+  }
+  const JsonValue::Array& cells = testimony->as_array();
+  check(text_of(cells[0], "cellAltitude") == "mechanic" &&
+            text_of(cells[0], "outcomeVariant") == "FAILURE" &&
+            text_of(cells[0], "disposition") == "completed" &&
+            text_of(cells[0], "outcomeClassification") == "failure",
+        "outcome classification: declared failing variant testifies completed as failure");
+  check(text_of(cells[1], "cellAltitude") == "provider" &&
+            text_of(cells[1], "outcomeVariant") == "FAILURE" &&
+            member_ptr(cells[1], "outcomeClassification") == nullptr,
+        "outcome classification: undeclared variant carries none");
+  check(text_of(cells[2], "cellAltitude") == "physical" &&
+            text_of(cells[2], "outcomeVariant") == "SUCCESS" &&
+            text_of(cells[2], "outcomeClassification") == "success",
+        "outcome classification: declared success attaches at physical altitude");
+}
+
 void case_native_contract_admission() {
   CellOptions admit_options;
   admit_options.authorityId = "operation:sda-schema-contract-admission.v1";
@@ -1048,6 +1115,7 @@ int main(int argc, char* argv[]) {
     case_budgeted_recurrence();
     case_route_cancelled_recurrence();
     case_exceptional_routes();
+    case_outcome_classification();
     case_native_contract_admission();
 
     std::cout << "CPP EXECUTION GRAPH: tests " << g_checks << ", pass " << (g_checks - g_failures)

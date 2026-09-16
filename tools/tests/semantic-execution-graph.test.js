@@ -902,6 +902,20 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.ok(compiled.graph.cells.every((cell) => !Object.hasOwn(cell.outcome, "variantClassifications")));
 });
 
+test("declared outcome variant classifications match the shared compilation fixture", async () => {
+  const { SemanticExecutionGraphCompiler, canonicalGraphDigest } = await api();
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/graph-compilation-classification.sources.json"), "utf8"));
+  const compiled = new SemanticExecutionGraphCompiler().compile(fixture.sources);
+  assert.equal(canonicalGraphDigest(compiled.graph), "sha256:cf65fdf61a6bd84ec40722faa8e1117f41a84d033dbcdb5405d2fbd50accdd41");
+  assert.equal(compiled.graph.cells.length, 15);
+  assert.equal(compiled.graph.edges.length, 16);
+  const classified = compiled.graph.cells.filter((item) => Object.hasOwn(item.outcome, "variantClassifications"));
+  assert.equal(classified.length, 2);
+  const byCellId = new Map(classified.map((item) => [item.cellId, item.outcome.variantClassifications]));
+  assert.deepEqual(byCellId.get("cell:scenario:root"), { SUCCESS: "success", FAILURE: "failure" });
+  assert.deepEqual(byCellId.get("cell:mechanic:root.fold"), { SUCCESS: "success", FAILURE: "failure", CANCELLED: "failure" });
+});
+
 test("declared outcome variant classifications reach scenario and operation cell testimony", async () => {
   const { SemanticExecutionGraphCompiler, GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const sources = {

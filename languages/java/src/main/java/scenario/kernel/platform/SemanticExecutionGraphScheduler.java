@@ -472,6 +472,8 @@ public final class SemanticExecutionGraphScheduler {
         evidence.put("outcomeContractId", object(cell.get("outcome")).get("contractId"));
         evidence.put("outcomeDigest", GraphNormalizer.sha256(completed.outcomeValue()));
         evidence.put("outcomeVariant", completed.outcomeVariant());
+        String classification = declaredOutcomeClassification(cell, completed.outcomeVariant());
+        if (classification != null) evidence.put("outcomeClassification", classification);
         evidence.put("disposition", completed.disposition());
         evidence.put("selectedEdgeIds", selected.stream().map(edge -> edge.get("edgeId")).toList());
         evidence.put("logicalOrder", logicalOrder);
@@ -668,6 +670,14 @@ public final class SemanticExecutionGraphScheduler {
             if (!"recurrence".equals(edge.get("kind")) || variant.equals(edge.get("selectsVariant"))) result.add(edge);
         }
         return result;
+    }
+
+    private static String declaredOutcomeClassification(Map<String, Object> cell, String completedVariant) {
+        if (completedVariant == null) return null;
+        Object declared = object(cell.get("outcome")).get("variantClassifications");
+        if (!(declared instanceof Map<?, ?> classifications)) return null;
+        Object classification = classifications.get(completedVariant);
+        return "success".equals(classification) || "failure".equals(classification) ? text(classification) : null;
     }
 
     private static ProviderOutcome providerOutcome(Object value, Map<String, Object> cell) {

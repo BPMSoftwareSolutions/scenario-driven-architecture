@@ -140,6 +140,7 @@ public final class ConformanceSuite {
                 run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
                 run("graph compilation parity", ConformanceSuite::graphCompilationParity);
                 run("graph classification parity", ConformanceSuite::graphClassificationParity);
+                run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
                 run("semantic execution graph declared read provider", ConformanceSuite::semanticExecutionGraphDeclaredReadProvider);
@@ -293,6 +294,36 @@ public final class ConformanceSuite {
             classified.get("cell:scenario:root"), "scenario outcome classifications");
         equal(map("SUCCESS", "success", "FAILURE", "failure", "CANCELLED", "failure"),
             classified.get("cell:mechanic:root.fold"), "operation outcome classifications");
+    }
+
+    private static void declaredVariantClassification() throws Exception {
+        Map<String, Object> classified = graphCell("cell:classified", map("variants", List.of("SUCCESS", "FAILURE")));
+        object(classified.get("outcome")).put("variantClassifications", map("FAILURE", "failure"));
+        Map<String, Object> undeclared = graphCell("cell:undeclared", map("variants", List.of("SUCCESS", "FAILURE")));
+        Map<String, Object> succeeding = graphCell("cell:succeeding", map("terminal", true));
+        object(succeeding.get("outcome")).put("variantClassifications", map("SUCCESS", "success"));
+        Map<String, Object> classifiedEdge = graphEdge("edge:classified", "sequence", classified, undeclared, map());
+        Map<String, Object> undeclaredEdge = graphEdge("edge:undeclared", "sequence", undeclared, succeeding, map());
+        Map<String, Object> source = graph("variant-classification", classified,
+            List.of(classified, undeclared, succeeding), List.of(classifiedEdge, undeclaredEdge), map());
+        Map<String, Object> overlay = overlayFor(source, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(source, overlay).get("disposition"),
+            "variant classification admission");
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:classified", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(map("stage", "classified"), "FAILURE", "completed"));
+        providers.put("provider:cell:undeclared", (input, context) ->
+            new SemanticExecutionGraphScheduler.ProviderOutcome(map("stage", "undeclared"), "FAILURE", "completed"));
+        providers.put("provider:cell:succeeding", (input, context) -> new SemanticExecutionGraphScheduler.ProviderOutcome(input));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(source, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("request", true));
+        equal("completed", result.get("disposition"), "variant classification disposition");
+        List<Map<String, Object>> cells = objects(result.get("cellTestimony"));
+        equal("FAILURE", cells.get(0).get("outcomeVariant"), "declared failing variant");
+        equal("completed", cells.get(0).get("disposition"), "declared failing variant disposition");
+        equal("failure", cells.get(0).get("outcomeClassification"), "declared failing variant classification");
+        check(!cells.get(1).containsKey("outcomeClassification"), "undeclared variant carries no classification");
+        equal("success", cells.get(2).get("outcomeClassification"), "declared succeeding variant classification");
     }
 
     private static void semanticExecutionGraphOverlayProvider() throws Exception {

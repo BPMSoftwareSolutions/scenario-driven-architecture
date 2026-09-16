@@ -179,6 +179,19 @@ ProviderOutcome normalize_outcome(ProviderOutcome outcome, const JsonValue& cell
   return outcome;
 }
 
+std::optional<std::string> declared_outcome_classification(const JsonValue& cell,
+                                                           const std::string& variant) {
+  const JsonValue* outcome = member(cell, "outcome");
+  if (outcome == nullptr) return std::nullopt;
+  const JsonValue* classifications = member(*outcome, "variantClassifications");
+  if (classifications == nullptr || !classifications->is_object()) return std::nullopt;
+  const JsonValue* declared = member(*classifications, variant);
+  if (declared == nullptr || !declared->is_string()) return std::nullopt;
+  const std::string classification = declared->as_string();
+  if (classification != "success" && classification != "failure") return std::nullopt;
+  return classification;
+}
+
 bool truthy(const JsonValue& value) {
   switch (value.type()) {
     case JsonValue::Type::Null: return false;
@@ -1130,7 +1143,12 @@ void SemanticExecutionGraphScheduler::complete(const JsonValue& cell,
   }
   testimony.set("outcomeContractId", text_of(member(cell, "outcome"), "contractId"));
   testimony.set("outcomeDigest", sha256_digest(completed.outcomeValue));
-  testimony.set("outcomeVariant", completed.outcomeVariant.value_or(std::string()));
+  const std::string completed_variant = completed.outcomeVariant.value_or(std::string());
+  testimony.set("outcomeVariant", completed_variant);
+  if (const std::optional<std::string> classification =
+          declared_outcome_classification(cell, completed_variant)) {
+    testimony.set("outcomeClassification", *classification);
+  }
   testimony.set("disposition", completed.disposition.value_or("completed"));
   JsonValue::Array selected_ids;
   for (const JsonValue* edge : selected) {

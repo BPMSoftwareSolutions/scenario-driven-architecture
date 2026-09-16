@@ -694,6 +694,10 @@ func (s *SemanticExecutionGraphScheduler) complete(cell map[string]any, executio
 		"outcomeVariant": completed.OutcomeVariant, "disposition": completed.Disposition,
 		"selectedEdgeIds": selectedEdgeIDs(selected), "logicalOrder": logicalOrder,
 	}
+	classifications := objectValue(objectValue(cell["outcome"])["variantClassifications"])
+	if classification, present := classifications[completed.OutcomeVariant].(string); present && (classification == "success" || classification == "failure") {
+		testimony["outcomeClassification"] = classification
+	}
 	if token.iterationID != "" {
 		testimony["iterationId"] = token.iterationID
 	}
