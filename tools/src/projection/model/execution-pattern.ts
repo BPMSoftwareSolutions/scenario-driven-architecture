@@ -50,6 +50,7 @@ export interface ExecutionPattern {
     readonly entryCellIds: readonly string[];
     readonly exitCellIds: readonly string[];
     readonly returnBindingAuthorityId: string;
+    readonly descent?: boolean;
   };
   readonly forEach?: {
     readonly collectionValuePath: string;

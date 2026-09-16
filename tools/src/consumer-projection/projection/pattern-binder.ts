@@ -644,6 +644,12 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
     const returnBindingAuthorityId = text(decomposition.returnBindingAuthorityId, "RETURN_BINDING_AUTHORITY_ID");
     const resolvedEntries = entryCellIds.length > 0 ? entryCellIds : [parentCellId];
     const resolvedExits = exitCellIds.length > 0 ? exitCellIds : [parentCellId];
+    // An effect-port operation descends through its provider cell (the bound
+    // effect provider) into its physical cell (the physical invocation) before
+    // returning to the operation. Only that descent runs provider then physical
+    // cells; every other decomposition keeps its exit-inlining behavior.
+    const descent = resolvedEntries.every((cellId) => cellById.get(cellId) !== undefined && altitudeOf(cellById.get(cellId)!) === "provider") &&
+      resolvedExits.every((cellId) => cellById.get(cellId) !== undefined && altitudeOf(cellById.get(cellId)!) === "physical");
     patterns.push(Object.freeze({
       patternId: semanticId(`decomposition:${parentCellId}`),
       patternType: "decomposition",
@@ -657,7 +663,8 @@ function lowerPatterns(view: GraphView, cellById: ReadonlyMap<string, JsonRecord
       decomposition: Object.freeze({
         entryCellIds: Object.freeze(resolvedEntries.map(semanticId)),
         exitCellIds: Object.freeze(resolvedExits.map(semanticId)),
-        returnBindingAuthorityId: semanticId(returnBindingAuthorityId)
+        returnBindingAuthorityId: semanticId(returnBindingAuthorityId),
+        ...(descent ? { descent: true } : {})
       })
     }));
   }

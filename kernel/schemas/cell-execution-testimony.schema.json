@@ -23,6 +23,17 @@
     "authorityDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
     "providerProfileId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "providerProfileDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
+    "providerEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "reachedStage": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+        "exchangeCount": { "type": "integer", "minimum": 0 },
+        "transportDisposition": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+        "redactionVerified": { "type": "boolean" }
+      }
+    },
     "outcomeContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
     "outcomeDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
     "outcomeVariant": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
@@ -32,5 +43,7 @@
     "startedAt": { "type": "string", "format": "date-time" },
     "completedAt": { "type": "string", "format": "date-time" },
     "durationMilliseconds": { "type": "number", "minimum": 0 }
-  }
+  },
+  "if": { "properties": { "cellAltitude": { "enum": ["provider", "physical"] } }, "required": ["cellAltitude"] },
+  "else": { "not": { "required": ["providerEvidence"] } }
 }

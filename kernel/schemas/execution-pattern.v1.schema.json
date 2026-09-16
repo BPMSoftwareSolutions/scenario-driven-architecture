@@ -87,7 +87,11 @@
           "properties": {
             "entryCellIds": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
             "exitCellIds": { "type": "array", "minItems": 1, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
-            "returnBindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+            "returnBindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+            "descent": {
+              "type": "boolean",
+              "description": "An effect-port descent runs the provider entry cell before the physical exit cell and returns the effect outcome to the parent operation."
+            }
           }
         },
         "forEach": {

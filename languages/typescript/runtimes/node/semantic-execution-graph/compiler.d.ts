@@ -9,6 +9,8 @@ export interface GraphCompilationSources {
     readonly edgeGroups?: readonly JsonObject[];
     readonly recurrenceAuthorities?: readonly JsonObject[];
     readonly scenarioOutcomes?: readonly JsonObject[];
+    readonly eventPorts?: readonly JsonObject[];
+    readonly mechanicRegistry?: JsonObject;
     readonly sourceRefs?: readonly string[];
     readonly authorityDigest?: string;
 }

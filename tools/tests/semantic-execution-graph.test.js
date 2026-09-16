@@ -364,6 +364,88 @@ test("EPD timing: cell and edge testimony carry injectable timing and notify an 
   assert.equal(timed.observedPathDigest, untimed.observedPathDigest);
 });
 
+test("provider and physical altitude testimony carries only bounded redacted provider evidence", async () => {
+  const { GraphTokenScheduler, SemanticExecutionGraphValidator, verifyObservedTopology } = await api();
+  const rawEvidence = {
+    reachedStage: "response-complete",
+    exchangeCount: 1,
+    transportDisposition: "completed",
+    redactionVerified: true,
+    authorizationHeader: "Bearer provider-evidence-secret",
+    requestBodyText: "provider-evidence-request-body",
+    allowedResponseHeaders: { "set-cookie": "provider-evidence-cookie" },
+    responseBodyBytes: "cHJvdmlkZXItZXZpZGVuY2UtYm9keQ==",
+    credentialName: "provider-evidence-credential"
+  };
+  const root = cell("cell:evidence-scenario", { altitude: "scenario", kind: "scenario" });
+  const mechanic = cell("cell:evidence-mechanic");
+  const provider = cell("cell:evidence-provider", { altitude: "provider", kind: "provider" });
+  const physical = cell("cell:evidence-physical", { altitude: "physical", kind: "physical", primitiveProfileId: "primitive:evidence", terminal: true });
+  const source = graph("provider-evidence", root, [root, mechanic, provider, physical], [
+    edge("edge:evidence:scenario-mechanic", "sequence", root, mechanic),
+    edge("edge:evidence:mechanic-provider", "sequence", mechanic, provider),
+    edge("edge:evidence:provider-physical", "sequence", provider, physical)
+  ]);
+  const overlay = await overlayFor(source);
+  assert.equal(new SemanticExecutionGraphValidator().validate(source, overlay).disposition, "ADMITTED");
+
+  const physicalEvidence = { ...rawEvidence, reachedStage: "connection-admission", exchangeCount: 0, transportDisposition: "denied" };
+  const providers = {
+    "provider:cell:evidence-scenario": () => ({ outcomeValue: { ...rawEvidence, reachedStage: "scenario-admission", exchangeCount: 4, transportDisposition: "scenario-transport" } }),
+    "provider:cell:evidence-mechanic": () => ({ outcomeValue: { ...rawEvidence, reachedStage: "mechanic-admission", exchangeCount: 3, transportDisposition: "mechanic-transport" } }),
+    "provider:cell:evidence-provider": () => ({ outcomeValue: rawEvidence }),
+    "provider:cell:evidence-physical": async (input, context) => ({ outcomeValue: await context.invokePhysicalEffect("primitive:evidence", input, () => physicalEvidence) })
+  };
+  const run = (runProviders) => new GraphTokenScheduler(source, overlay, {
+    providers: runProviders, now: () => "2026-09-15T00:00:00.000Z", monotonic: () => 0
+  }).execute({});
+  const result = await run(providers);
+
+  const byId = new Map(result.cellTestimony.map((item) => [item.cellId, item]));
+  assert.deepEqual(byId.get(provider.cellId).providerEvidence, {
+    reachedStage: "response-complete", exchangeCount: 1, transportDisposition: "completed", redactionVerified: true
+  });
+  assert.deepEqual(byId.get(physical.cellId).providerEvidence, {
+    reachedStage: "connection-admission", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true
+  });
+  assert.deepEqual(Object.keys(byId.get(provider.cellId).providerEvidence).sort(),
+    ["exchangeCount", "reachedStage", "redactionVerified", "transportDisposition"]);
+  assert.equal(Object.hasOwn(byId.get(root.cellId), "providerEvidence"), false);
+  assert.equal(Object.hasOwn(byId.get(mechanic.cellId), "providerEvidence"), false);
+
+  const serialized = JSON.stringify(result.cellTestimony);
+  for (const leaked of [
+    "provider-evidence-secret", "provider-evidence-request-body", "provider-evidence-cookie",
+    "cHJvdmlkZXItZXZpZGVuY2UtYm9keQ==", "provider-evidence-credential",
+    "authorizationHeader", "requestBodyText", "allowedResponseHeaders", "responseBodyBytes", "set-cookie",
+    "scenario-admission", "mechanic-admission"
+  ]) {
+    assert.equal(serialized.includes(leaked), false, `raw provider evidence '${leaked}' leaked into testimony`);
+  }
+  assert.equal(verifyObservedTopology(source, result.cellTestimony, result.edgeTestimony).disposition, "CONFORMING");
+
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  for (const item of result.cellTestimony) {
+    const validated = admission.validate(item, "cell-execution-testimony.schema.json");
+    assert.equal(validated.valid, true, JSON.stringify(validated.errors));
+  }
+  assert.equal(admission.validate(
+    { ...byId.get(root.cellId), providerEvidence: { reachedStage: "scenario-admission" } },
+    "cell-execution-testimony.schema.json"
+  ).valid, false);
+
+  const plainResult = await run({
+    ...providers,
+    "provider:cell:evidence-provider": () => ({ outcomeValue: { carried: true } }),
+    "provider:cell:evidence-physical": () => ({ outcomeValue: { carried: true } })
+  });
+  assert.equal(result.observedPathDigest, plainResult.observedPathDigest);
+  assert.deepEqual(
+    result.cellTestimony.filter((item) => ["scenario", "mechanic"].includes(item.cellAltitude)),
+    plainResult.cellTestimony.filter((item) => ["scenario", "mechanic"].includes(item.cellAltitude))
+  );
+});
+
 test("a boolean-selection junction routes a truthy carrier independently of its domain disposition", async () => {
   const { GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
   const predicate = cell("cell:boolean-object-predicate", {
@@ -1284,6 +1366,140 @@ test("every admitted language target is observable and no target is silently wai
       );
     }
   }
+});
+
+function effectDescentSources(options = {}) {
+  const exchangePort = options.exchangePort ?? "sda-governed-http-exchange-port.v1";
+  return {
+    capability: { capabilityId: "effect-descent", rootScenarioId: "root" },
+    authorityDigest: D,
+    scenarios: [{
+      scenarioId: "root",
+      input: { inputId: "root-input", contract: { contractId: "intent.v1" } },
+      event: { eventId: "root-event", executionAuthorityId: "root.v1" },
+      outcome: { outcomeId: "root-outcome", contract: { contractId: "result.v1" }, terminal: true }
+    }],
+    transitions: [],
+    executionAuthorities: [{
+      id: "root.v1",
+      owningScenarioId: "root",
+      operations: [
+        { operationId: "root.exchange", kind: "invoke-port", portId: "exchange-port", inputContractId: "intent.v1", outcomeContractId: "exchange-evidence.v1" },
+        { operationId: "root.settle", kind: "invoke-port", portId: "settle-port", inputContractId: "exchange-evidence.v1", outcomeContractId: "result.v1" }
+      ]
+    }],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      contractValidatorCapabilityId: "sda-fixture-contract-validator.v1",
+      interfaces: [],
+      portBindings: [
+        { portId: "exchange-port", platformCapabilityId: exchangePort, configuration: { endpointAuthorities: [] } },
+        { portId: "settle-port", platformCapabilityId: "sda-declarative-value-port.v1", configuration: { outcome: { carrierType: "result.v1" } } }
+      ],
+      projectionBindings: []
+    },
+    ...(options.eventPorts ? { eventPorts: options.eventPorts } : {})
+  };
+}
+
+test("an effect-port operation compiles into the provider and physical altitude descent", async () => {
+  const { SemanticExecutionGraphCompiler, SemanticExecutionGraphValidator, canonicalGraphDigest } = await api();
+  const compiled = new SemanticExecutionGraphCompiler().compile(effectDescentSources());
+  const graph = compiled.graph;
+  const mechanic = graph.cells.find((cell) => cell.cellId === "cell:mechanic:root.exchange");
+  const provider = graph.cells.find((cell) => cell.cellId === "cell:provider:root.exchange");
+  const physical = graph.cells.find((cell) => cell.cellId === "cell:physical:root.exchange");
+  assert.ok(mechanic, "the operation mechanic cell remains");
+  assert.ok(provider, "the provider descent cell is materialized");
+  assert.ok(physical, "the physical descent cell is materialized");
+
+  assert.equal(provider.altitude, "provider");
+  assert.equal(provider.execution.kind, "provider");
+  assert.equal(provider.parentCellId, mechanic.cellId);
+  assert.equal(provider.execution.authorityId, "provider:sda-governed-http-exchange-port.v1");
+  assert.equal(provider.execution.providerSlotId, "slot:cell:provider:root.exchange");
+  assert.equal(provider.input.portId, "cell:provider:root.exchange:input");
+  assert.equal(provider.input.contractId, "intent.v1");
+  assert.equal(provider.outcome.portId, "cell:provider:root.exchange:outcome");
+  assert.equal(provider.outcome.contractId, "exchange-evidence.v1");
+  assert.ok(provider.sourcePointers.length > 0 && provider.sourceAuthorityDigests.length > 0);
+
+  assert.equal(physical.altitude, "physical");
+  assert.equal(physical.execution.kind, "physical");
+  assert.equal(physical.parentCellId, provider.cellId);
+  assert.equal(physical.execution.primitiveProfileId, "sda-governed-http-exchange-port.v1");
+  assert.equal(physical.execution.providerSlotId, "slot:cell:physical:root.exchange");
+  assert.equal(physical.execution.configuration.platformCapabilityId, "sda-governed-http-exchange-port.v1");
+  assert.deepEqual(physical.execution.configuration.configuration.endpointAuthorities, []);
+  assert.equal(physical.input.portId, "cell:physical:root.exchange:input");
+  assert.equal(physical.input.contractId, "exchange-evidence.v1");
+  assert.equal(physical.outcome.portId, "cell:physical:root.exchange:outcome");
+  assert.equal(physical.outcome.contractId, "exchange-evidence.v1");
+  assert.ok(physical.sourcePointers.length > 0 && physical.sourceAuthorityDigests.length > 0);
+
+  assert.deepEqual(
+    graph.edges.filter((edge) => edge.kind === "sequence").map((edge) => `${edge.from.cellId}->${edge.to.cellId}`).sort(),
+    [
+      "cell:mechanic:root.exchange->cell:mechanic:root.settle",
+      "cell:provider:root.exchange->cell:physical:root.exchange"
+    ]
+  );
+  assert.deepEqual(
+    graph.edges.filter((edge) => edge.kind === "return").map((edge) => `${edge.from.cellId}->${edge.to.cellId}`).sort(),
+    [
+      "cell:mechanic:root.settle->cell:scenario:root",
+      "cell:physical:root.exchange->cell:mechanic:root.exchange"
+    ]
+  );
+  assert.deepEqual(
+    graph.decompositions.find((item) => item.parentCellId === mechanic.cellId),
+    {
+      parentCellId: "cell:mechanic:root.exchange",
+      entryCellIds: ["cell:provider:root.exchange"],
+      exitCellIds: ["cell:physical:root.exchange"],
+      returnBindingAuthorityId: "binding:return:cell:mechanic:root.exchange"
+    }
+  );
+  assert.deepEqual(
+    graph.requiredProviderSlots
+      .filter((slot) => slot.cellId === provider.cellId || slot.cellId === physical.cellId)
+      .map((slot) => [slot.slotId, slot.cellId, slot.mechanicId]),
+    [
+      ["slot:cell:physical:root.exchange", "cell:physical:root.exchange", "sda-governed-http-exchange-port.v1"],
+      ["slot:cell:provider:root.exchange", "cell:provider:root.exchange", "sda-governed-http-exchange-port.v1"]
+    ]
+  );
+  assert.ok(compiled.sourceMap["cell:provider:root.exchange"].includes("executionAuthorities/root/operations/0"));
+  assert.ok(compiled.sourceMap["cell:physical:root.exchange"].includes("executionAuthorities/root/operations/0"));
+
+  const admitted = new SemanticExecutionGraphValidator().validate(graph);
+  assert.equal(admitted.disposition, "ADMITTED", JSON.stringify(admitted.findings));
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  assert.equal(admission.validate(graph, "semantic-execution-graph.schema.json").valid, true);
+  assert.equal(canonicalGraphDigest(graph), canonicalGraphDigest(new SemanticExecutionGraphCompiler().compile(effectDescentSources()).graph));
+});
+
+test("a declared effects invocation port descends while a non-effect capability is unchanged", async () => {
+  const { SemanticExecutionGraphCompiler, canonicalGraphDigest } = await api();
+  const declared = new SemanticExecutionGraphCompiler().compile(effectDescentSources({
+    exchangePort: "sda-custom-effect-port.v1",
+    eventPorts: [{ platformCapabilityId: "sda-custom-effect-port.v1", invocation: "effects" }]
+  })).graph;
+  assert.ok(declared.cells.some((cell) => cell.cellId === "cell:provider:root.exchange" && cell.altitude === "provider"));
+  assert.ok(declared.cells.some((cell) => cell.cellId === "cell:physical:root.exchange" && cell.altitude === "physical"));
+
+  const unchanged = new SemanticExecutionGraphCompiler().compile(effectDescentSources({
+    exchangePort: "sda-declarative-value-port.v1",
+    eventPorts: [{ platformCapabilityId: "sda-declarative-value-port.v1", invocation: "configuration" }]
+  })).graph;
+  assert.equal(unchanged.cells.some((cell) => cell.altitude === "provider" || cell.altitude === "physical"), false);
+  assert.deepEqual(
+    unchanged.cells.map((cell) => cell.cellId),
+    ["cell:mechanic:root.exchange", "cell:mechanic:root.settle", "cell:scenario:root"]
+  );
+  assert.equal(canonicalGraphDigest(unchanged), canonicalGraphDigest(new SemanticExecutionGraphCompiler().compile(effectDescentSources({
+    exchangePort: "sda-declarative-value-port.v1"
+  })).graph));
 });
 
 test("carrier entry admits from the plan catalog for the kernel-native contract-admission mechanic", async () => {

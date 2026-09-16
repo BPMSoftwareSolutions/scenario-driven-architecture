@@ -370,3 +370,106 @@ def test_carrier_entry_admits_from_the_plan_catalog_for_the_kernel_native_contra
     rejected = execute_semantic_execution_graph(configuration, {"plan": plan, "input": {"value": 7}})
     assert rejected["disposition"] == "rejected"
     assert rejected["outcomeVariant"] == "INPUT_REJECTED"
+
+
+def test_carrier_entry_streams_redacted_provider_evidence_from_effect_cells() -> None:
+    authority_digest = "sha256:" + "d" * 64
+    effect_cell = {
+        "cellId": "cell:exchange",
+        "semanticAddress": "fixture/cell:exchange",
+        "altitude": "provider",
+        "parentCellId": None,
+        "input": {"portId": "cell:exchange:input", "contractId": "exchange-input.v1"},
+        "execution": {
+            "kind": "invoke-port",
+            "authorityId": "authority:cell:exchange",
+            "authorityDigest": authority_digest,
+            "protocolRef": "cell-execution-protocol.v1",
+            "providerSlotId": "slot:cell:exchange",
+            "configuration": {
+                "kind": "invoke-port",
+                "portId": "exchange",
+                "binding": {"platformCapabilityId": "sda-governed-http-exchange-port.v1", "configuration": {}},
+            },
+        },
+        "outcome": {"portId": "cell:exchange:outcome", "contractId": "exchange-evidence.v1", "variants": ["SUCCESS"]},
+        "sourcePointers": ["fixture.json#/cell:exchange"],
+        "sourceAuthorityDigests": [authority_digest],
+        "terminal": True,
+    }
+    source: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v1",
+        "graphId": "graph:governed-exchange",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:exchange",
+        "authority": {"capabilityId": "governed-exchange", "authorityDigest": authority_digest, "sourceRefs": ["fixture.json"]},
+        "cells": [effect_cell],
+        "edges": [],
+        "decompositions": [],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [{
+            "slotId": "slot:cell:exchange",
+            "cellId": "cell:exchange",
+            "mechanicId": "sda-governed-http-exchange-port.v1",
+            "profileConstraints": ["profile-bound"],
+        }],
+    }
+    graph_digest = canonical_graph_digest(source)
+    plan = {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "target": "python",
+        "canonicalGraph": source,
+        "canonicalGraphDigest": graph_digest,
+        "realizationOverlay": {
+            "overlayType": "execution-graph-realization-overlay.v1",
+            "overlayId": "overlay:graph:governed-exchange:python",
+            "graphId": "graph:governed-exchange",
+            "canonicalGraphDigest": graph_digest,
+            "targetId": "python",
+            "providerBindings": [{
+                "slotId": "slot:cell:exchange",
+                "cellId": "cell:exchange",
+                "mechanicId": "sda-governed-http-exchange-port.v1",
+                "providerProfileId": "effect:exchange",
+                "providerProfileDigest": "sha256:" + "0" * 64,
+                "implementationRef": "conformance-effect-provider",
+            }],
+            "physicalCells": [],
+            "physicalEdges": [],
+        },
+    }
+    provider = create_platform_effect_provider({
+        "effects": {
+            "sda-governed-http-exchange-port.v1": lambda configuration, input_value, options, effect_context: {
+                "reachedStage": "response-complete",
+                "exchangeCount": 1,
+                "transportDisposition": "completed",
+                "redactionVerified": True,
+                "allowedResponseHeaders": {"set-cookie": "super-secret-credential"},
+                "responseBodyBytes": "super-secret-credential",
+            }
+        }
+    })
+    observed: list[dict[str, Any]] = []
+
+    result = execute_semantic_execution_graph(
+        {},
+        {"plan": plan, "input": {"request": 1}},
+        {
+            "providers": {"effect:exchange": provider},
+            "on_testimony": observed.append,
+            "rootExecutionId": "governed-exchange.execution",
+        },
+    )
+
+    assert result["disposition"] == "completed"
+    assert len(observed) == 1
+    assert observed[0]["cellAltitude"] == "provider"
+    assert observed[0]["providerEvidence"] == {
+        "reachedStage": "response-complete",
+        "exchangeCount": 1,
+        "transportDisposition": "completed",
+        "redactionVerified": True,
+    }
+    assert "super-secret-credential" not in json.dumps(observed)

@@ -410,6 +410,7 @@ public static class ProjectedCapabilityExecution
     };
     private static readonly Dictionary<string, JsonObject> PatternsByEntry = BuildPatternsByEntry();
     private static readonly Dictionary<string, JsonObject> PatternsByGroupId = BuildPatternsByGroupId();
+    private static readonly Dictionary<string, JsonObject> DescentsByParent = BuildDescentsByParent();
     private static readonly Dictionary<string, JsonObject> BindingsByAuthority = BuildBindingsByAuthority();
     private static readonly Dictionary<string, IReadOnlyList<string>> ScenarioVariants = BuildScenarioVariants();
     private static readonly JsonArray ConformanceClosures = OperationDocument["conformanceClosures"] as JsonArray ?? new JsonArray();
@@ -591,6 +592,21 @@ public static class ProjectedCapabilityExecution
             if (participants.Count == 0) continue;
             var entry = participants[0]!.GetValue<string>();
             if (!map.ContainsKey(entry)) map[entry] = pattern;
+        }
+        return map;
+    }
+
+    private static Dictionary<string, JsonObject> BuildDescentsByParent()
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var node in PatternDocument["patterns"]!.AsArray())
+        {
+            var pattern = node!.AsObject();
+            if (!string.Equals(pattern["patternType"]?.GetValue<string>(), "decomposition", StringComparison.Ordinal)) continue;
+            if (pattern["decomposition"] is not JsonObject decomposition || decomposition["descent"]?.GetValue<bool>() != true) continue;
+            var patternId = pattern["patternId"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(patternId) || !patternId!.StartsWith("decomposition:", StringComparison.Ordinal)) continue;
+            map[patternId.Substring("decomposition:".Length)] = pattern;
         }
         return map;
     }
@@ -1256,6 +1272,8 @@ ${patternCases}
             var fixture = TryResolveFixtureOutcome(program, cellId, input);
             PatternOutcome outcome;
             if (fixture is not null) outcome = fixture;
+            else if (DescentsByParent.TryGetValue(cellId, out var descent))
+                outcome = await RunDescentAsync(program, descent, input).ConfigureAwait(false);
             else if (operation["operationIndex"] is JsonValue indexValue && indexValue.TryGetValue<int>(out var operationIndex))
             {
                 var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
@@ -1286,8 +1304,27 @@ ${patternCases}
             return outcome;
         }
 
+        private async ValueTask<PatternOutcome> RunDescentAsync(ScenarioProgram program, JsonObject pattern, JsonNode? input)
+        {
+            var decomposition = pattern["decomposition"] as JsonObject ?? new JsonObject();
+            var outcome = new PatternOutcome(input?.DeepClone());
+            foreach (var entry in decomposition["entryCellIds"]?.AsArray() ?? new JsonArray())
+            {
+                outcome = await StepCellAsync(program, entry!.GetValue<string>(), outcome.Value, null).ConfigureAwait(false);
+                if (!string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal)) return outcome;
+            }
+            foreach (var exit in decomposition["exitCellIds"]?.AsArray() ?? new JsonArray())
+            {
+                outcome = await StepCellAsync(program, exit!.GetValue<string>(), outcome.Value, null).ConfigureAwait(false);
+                if (!string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal)) return outcome;
+            }
+            return outcome;
+        }
+
         private async ValueTask<PatternOutcome> InvokeNonExpressionAsync(string cellId, JsonObject operation, JsonNode? input)
         {
+            if (string.Equals(operation["altitude"]?.GetValue<string>(), "physical", StringComparison.Ordinal))
+                return new PatternOutcome(input?.DeepClone());
             if (operation["sourceUnit"]?.GetValue<string>() == "identity")
                 return new PatternOutcome(input?.DeepClone());
             var configuration = operation["configuration"] as JsonObject ?? new JsonObject();
@@ -1398,10 +1435,11 @@ ${patternCases}
         {
             var occurrence = _occurrenceByCell.TryGetValue(cellId, out var current) ? current : 0;
             _occurrenceByCell[cellId] = occurrence + 1;
-            _cellTestimony.Add(new JsonObject
+            var altitude = operation["altitude"]?.GetValue<string>() ?? "mechanic";
+            var entry = new JsonObject
             {
                 ["cellId"] = cellId,
-                ["cellAltitude"] = operation["altitude"]?.DeepClone() ?? "mechanic",
+                ["cellAltitude"] = altitude,
                 ["cellExecutionId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
                 ["occurrenceId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
                 ["outcomeVariant"] = outcome.Variant,
@@ -1409,7 +1447,37 @@ ${patternCases}
                 ["disposition"] = outcome.Disposition,
                 ["providerProfileId"] = operation["providerProfileId"]?.DeepClone(),
                 ["logicalOrder"] = _logicalOrder++
-            });
+            };
+            if (string.Equals(altitude, "provider", StringComparison.Ordinal) || string.Equals(altitude, "physical", StringComparison.Ordinal))
+            {
+                var evidence = BoundedProviderEvidence(outcome.Value);
+                if (evidence is not null) entry["providerEvidence"] = evidence;
+            }
+            _cellTestimony.Add(entry);
+        }
+
+        private static JsonObject? BoundedProviderEvidence(JsonNode? value)
+        {
+            if (value is not JsonObject record) return null;
+            var evidence = new JsonObject();
+            var reachedStage = record["reachedStage"]?.GetValue<string>();
+            if (reachedStage is not null && IsProviderEvidenceToken(reachedStage)) evidence["reachedStage"] = reachedStage;
+            if (record["exchangeCount"] is JsonValue countValue && countValue.TryGetValue<int>(out var exchangeCount) && exchangeCount >= 0)
+                evidence["exchangeCount"] = exchangeCount;
+            var transportDisposition = record["transportDisposition"]?.GetValue<string>();
+            if (transportDisposition is not null && IsProviderEvidenceToken(transportDisposition)) evidence["transportDisposition"] = transportDisposition;
+            if (record["redactionVerified"] is JsonValue redactionValue && redactionValue.TryGetValue<bool>(out var redactionVerified))
+                evidence["redactionVerified"] = redactionVerified;
+            return evidence.Count > 0 ? evidence : null;
+        }
+
+        private static bool IsProviderEvidenceToken(string value)
+        {
+            if (value.Length == 0 || !char.IsLetterOrDigit(value[0])) return false;
+            foreach (var character in value)
+                if (!char.IsLetterOrDigit(character) && character != '.' && character != '_' && character != ':' && character != '-')
+                    return false;
+            return true;
         }
 
         private static string CanonicalDigest(JsonNode? value)

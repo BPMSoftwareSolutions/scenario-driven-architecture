@@ -2,6 +2,26 @@ import { sha256 } from "./canonical-json.js";
 import { canonicalGraphDigest, realizedGraphDigest } from "./normalizer.js";
 import { observedPathDigest } from "./topology-verifier.js";
 import { SemanticExecutionGraphValidator } from "./validator.js";
+const PROVIDER_EVIDENCE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
+// Only bounded provider-evidence scalars cross into testimony. Headers,
+// bodies, credentials and every other outcome field are never copied.
+function providerEvidenceFor(cell, completed) {
+    if (cell.altitude !== "provider" && cell.altitude !== "physical")
+        return undefined;
+    const value = completed.value;
+    if (value === null || typeof value !== "object" || Array.isArray(value))
+        return undefined;
+    const evidence = {};
+    if (typeof value.reachedStage === "string" && PROVIDER_EVIDENCE_TOKEN.test(value.reachedStage))
+        evidence.reachedStage = value.reachedStage;
+    if (Number.isInteger(value.exchangeCount) && value.exchangeCount >= 0)
+        evidence.exchangeCount = value.exchangeCount;
+    if (typeof value.transportDisposition === "string" && PROVIDER_EVIDENCE_TOKEN.test(value.transportDisposition))
+        evidence.transportDisposition = value.transportDisposition;
+    if (typeof value.redactionVerified === "boolean")
+        evidence.redactionVerified = value.redactionVerified;
+    return Object.keys(evidence).length > 0 ? Object.freeze(evidence) : undefined;
+}
 function providerOutcome(value, cell) {
     if (value !== null && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "outcomeValue")) {
         const source = value;
@@ -348,12 +368,14 @@ export class GraphTokenScheduler {
     }
     async complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, sink, logicalOrder, timing) {
         const binding = cell.execution.providerSlotId ? this.#bindingBySlot.get(cell.execution.providerSlotId) : undefined;
+        const evidence = providerEvidenceFor(cell, completed);
         const entry = Object.freeze({
             testimonyType: "cell-execution-testimony.v1", graphId: this.#graph.graphId, canonicalGraphDigest: canonicalDigest, realizedGraphDigest: realizedDigest,
             cellId: cell.cellId, cellAltitude: cell.altitude, cellExecutionId, rootExecutionId: this.#options.rootExecutionId ?? `execution:${this.#graph.graphId}`,
             parentCellExecutionId: token.parentCellExecutionId, ...(token.iterationId ? { iterationId: token.iterationId } : {}),
             occurrenceId: cellExecutionId, inputContractId: cell.input.contractId, inputDigest: sha256(token.input), executionAuthorityId: cell.execution.authorityId,
             authorityDigest: cell.execution.authorityDigest, ...(binding ? { providerProfileId: binding.providerProfileId, providerProfileDigest: binding.providerProfileDigest } : {}),
+            ...(evidence ? { providerEvidence: evidence } : {}),
             outcomeContractId: cell.outcome.contractId, outcomeDigest: sha256(completed.value), outcomeVariant: completed.variant,
             disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder,
             startedAt: timing.startedAt, completedAt: this.#now(), durationMilliseconds: this.#duration(timing.startedMono)

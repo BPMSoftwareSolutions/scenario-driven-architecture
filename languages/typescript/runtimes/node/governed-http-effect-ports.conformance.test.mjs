@@ -268,3 +268,92 @@ test("opaque credential handles are one-use and endpoint authority fails closed"
   assert.equal(denied.disposition, "rejected-endpoint");
   assert.equal(denied.exchangeCount, 0);
 });
+
+test("provider-altitude testimony carries bounded governed exchange evidence and no raw payload or secret", async (t) => {
+  const { GraphTokenScheduler, canonicalGraphDigest, sha256 } = await import("@sda/semantic-execution-graph-resolver");
+  const { createPlatformEffectProvider } = await import("./semantic-execution-graph-effect-provider.mjs");
+  const scripted = await startScriptedServer();
+  t.after(scripted.close);
+  const proof = proofContext();
+  const binding = await bindExternalCredentialReference(credentialConfiguration(), bindingRequest(), ROOT_CONTEXT, proof.effectContext);
+  const authorityDigest = `sha256:${"b".repeat(64)}`;
+  const cell = {
+    cellId: "cell:provider:governed-http-exchange",
+    semanticAddress: "governed-http/provider/observed-exchange",
+    altitude: "provider",
+    parentCellId: null,
+    input: { portId: "cell:provider:governed-http-exchange:input", contractId: "observe-governed-http-exchange-input.v1" },
+    execution: {
+      kind: "provider",
+      authorityId: "operation:observe-governed-http-exchange.v1",
+      authorityDigest,
+      protocolRef: "cell-execution-protocol.v1",
+      providerSlotId: "slot:governed-http-exchange",
+      configuration: {
+        kind: "invoke-port",
+        portId: "port:observe-governed-http-exchange",
+        binding: {
+          platformCapabilityId: "sda-governed-http-exchange-port.v1",
+          configuration: httpConfiguration(scripted.baseUrl)
+        }
+      }
+    },
+    outcome: { portId: "cell:provider:governed-http-exchange:outcome", contractId: "governed-http-exchange-evidence.v1", variants: ["SUCCESS"] },
+    sourcePointers: ["governed-http-effect-ports.conformance.test.mjs#provider-altitude"],
+    sourceAuthorityDigests: [authorityDigest],
+    terminal: true
+  };
+  const graph = {
+    graphType: "sda-semantic-execution-graph.v1",
+    graphId: "graph:governed-http-provider-evidence",
+    graphVersion: "1.0.0",
+    rootCellId: cell.cellId,
+    authority: { capabilityId: "governed-http-provider-evidence", authorityDigest, sourceRefs: ["governed-http-effect-ports.conformance.test.mjs"] },
+    cells: [cell],
+    edges: [],
+    decompositions: [],
+    edgeGroups: [],
+    recurrenceAuthorities: [],
+    requiredProviderSlots: [{
+      slotId: "slot:governed-http-exchange",
+      cellId: cell.cellId,
+      mechanicId: "sda-governed-http-exchange-port.v1",
+      profileConstraints: ["profile-bound"]
+    }]
+  };
+  const overlay = {
+    overlayType: "execution-graph-realization-overlay.v1",
+    overlayId: "overlay:graph:governed-http-provider-evidence:node",
+    graphId: graph.graphId,
+    canonicalGraphDigest: canonicalGraphDigest(graph),
+    targetId: "node",
+    providerBindings: [{
+      slotId: "slot:governed-http-exchange",
+      cellId: cell.cellId,
+      mechanicId: "sda-governed-http-exchange-port.v1",
+      providerProfileId: "provider:governed-http-exchange",
+      providerProfileDigest: sha256({ cellId: cell.cellId }),
+      implementationRef: "semantic-execution-graph-effect-provider.mjs"
+    }],
+    physicalCells: [],
+    physicalEdges: []
+  };
+  const result = await new GraphTokenScheduler(graph, overlay, {
+    providers: { "provider:governed-http-exchange": createPlatformEffectProvider({ effectContext: proof.effectContext }) }
+  }).execute(exchangeRequest(scripted.baseUrl, binding));
+
+  assert.equal(result.disposition, "completed");
+  const testimony = result.cellTestimony.find((item) => item.cellId === cell.cellId);
+  assert.equal(testimony.cellAltitude, "provider");
+  assert.deepEqual(testimony.providerEvidence, {
+    reachedStage: "response-complete",
+    exchangeCount: 1,
+    transportDisposition: "completed",
+    redactionVerified: true
+  });
+  const serialized = JSON.stringify(result.cellTestimony);
+  assert.equal(serialized.includes(SECRET), false);
+  for (const raw of ["responseBodyBytes", "allowedResponseHeaders", "set-cookie", "requestBodyHash", "effectLineage", "credential"]) {
+    assert.equal(serialized.includes(raw), false, `raw exchange evidence '${raw}' leaked into testimony`);
+  }
+});

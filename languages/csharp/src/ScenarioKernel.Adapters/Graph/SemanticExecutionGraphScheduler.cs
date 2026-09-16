@@ -231,6 +231,7 @@ public sealed class SemanticExecutionGraphScheduler
                 ["providerProfileId"] = profile,
                 ["logicalOrder"] = logicalOrder++
             };
+            AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
             observationSink?.Invoke(cellEntry);
@@ -461,6 +462,26 @@ public sealed class SemanticExecutionGraphScheduler
             if (count > recurrenceLimits[authorityId]) throw new InvalidOperationException($"RECURRENCE_BOUND_EXCEEDED: '{authorityId}'");
         }
         return routes.OrderBy(edge => Text(edge, "edgeId"), StringComparer.Ordinal).ToList();
+    }
+
+    private static readonly string[] ProviderEvidenceFields =
+    [
+        "reachedStage", "exchangeCount", "transportDisposition", "redactionVerified"
+    ];
+
+    private static void AttachProviderEvidence(JsonObject testimony, JsonObject cell, JsonNode? outcomeValue)
+    {
+        var altitude = cell["altitude"] is JsonValue altitudeValue && altitudeValue.TryGetValue<string>(out var name)
+            ? name : null;
+        if (altitude is not ("provider" or "physical") || outcomeValue is not JsonObject outcome) return;
+        JsonObject? evidence = null;
+        foreach (var field in ProviderEvidenceFields)
+        {
+            if (outcome[field] is not JsonNode value) continue;
+            evidence ??= new JsonObject();
+            evidence[field] = value.DeepClone();
+        }
+        if (evidence is not null) testimony["providerEvidence"] = evidence;
     }
 
     private static string Variant(JsonNode? value, JsonObject cell)

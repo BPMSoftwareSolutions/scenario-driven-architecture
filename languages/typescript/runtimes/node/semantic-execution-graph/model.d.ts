@@ -131,6 +131,12 @@ export interface GraphAdmission {
     readonly disposition: "ADMITTED" | "REJECTED";
     readonly findings: readonly GraphFinding[];
 }
+export interface CellProviderEvidence {
+    readonly reachedStage?: string;
+    readonly exchangeCount?: number;
+    readonly transportDisposition?: string;
+    readonly redactionVerified?: boolean;
+}
 export interface CellExecutionTestimony {
     readonly testimonyType: "cell-execution-testimony.v1";
     readonly graphId: string;
@@ -149,6 +155,7 @@ export interface CellExecutionTestimony {
     readonly authorityDigest: string;
     readonly providerProfileId?: string;
     readonly providerProfileDigest?: string;
+    readonly providerEvidence?: CellProviderEvidence;
     readonly outcomeContractId: string;
     readonly outcomeDigest: string;
     readonly outcomeVariant: string;

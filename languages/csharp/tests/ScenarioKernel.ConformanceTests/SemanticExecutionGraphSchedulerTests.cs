@@ -331,6 +331,177 @@ public sealed class SemanticExecutionGraphSchedulerTests
             result["observedPathDigest"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Provider_and_physical_altitude_testimony_carries_only_the_redacted_provider_evidence()
+    {
+        const string digest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+        JsonObject Cell(string cellId, string altitude) => new()
+        {
+            ["cellId"] = cellId,
+            ["semanticAddress"] = $"fixture/{cellId}",
+            ["altitude"] = altitude,
+            ["parentCellId"] = null,
+            ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "request.v1" },
+            ["execution"] = new JsonObject
+            {
+                ["kind"] = altitude,
+                ["authorityId"] = "operation:sda-authority-transformation-port.v1",
+                ["authorityDigest"] = digest,
+                ["protocolRef"] = "cell-execution-protocol.v1",
+                ["providerSlotId"] = $"slot:{cellId}"
+            },
+            ["outcome"] = new JsonObject
+            {
+                ["portId"] = $"{cellId}:outcome",
+                ["contractId"] = "evidence.v1",
+                ["variants"] = new JsonArray("SUCCESS")
+            },
+            ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+            ["sourceAuthorityDigests"] = new JsonArray(digest),
+            ["terminal"] = cellId == "cell:provider-no-evidence"
+        };
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphId"] = "graph:provider-altitude",
+            ["graphVersion"] = "1.0.0",
+            ["rootCellId"] = "cell:provider",
+            ["authority"] = new JsonObject
+            {
+                ["capabilityId"] = "provider-altitude",
+                ["authorityDigest"] = digest,
+                ["sourceRefs"] = new JsonArray("fixture.json")
+            },
+            ["cells"] = new JsonArray(
+                Cell("cell:provider", "provider"),
+                Cell("cell:physical", "physical"),
+                Cell("cell:mechanic-plain", "mechanic"),
+                Cell("cell:provider-partial-evidence", "provider"),
+                Cell("cell:provider-no-evidence", "provider")),
+            ["edges"] = new JsonArray(
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:provider-physical",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:provider" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:physical" }
+                },
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:physical-mechanic",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:physical" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:mechanic-plain" }
+                },
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:mechanic-plain-partial",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:mechanic-plain" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:provider-partial-evidence" }
+                },
+                new JsonObject
+                {
+                    ["edgeId"] = "edge:partial-no-evidence",
+                    ["kind"] = "sequence",
+                    ["from"] = new JsonObject { ["cellId"] = "cell:provider-partial-evidence" },
+                    ["to"] = new JsonObject { ["cellId"] = "cell:provider-no-evidence" }
+                }),
+            ["decompositions"] = new JsonArray(),
+            ["edgeGroups"] = new JsonArray(),
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray()
+        };
+        var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
+        JsonObject Binding(string cellId) => new()
+        {
+            ["slotId"] = $"slot:{cellId}",
+            ["cellId"] = cellId,
+            ["mechanicId"] = "fixture-provider",
+            ["providerProfileId"] = $"provider:{cellId}",
+            ["providerProfileDigest"] = digest,
+            ["implementationRef"] = "fixture-provider"
+        };
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph,
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:provider-altitude:csharp",
+                ["graphId"] = "graph:provider-altitude",
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = new JsonArray(
+                    Binding("cell:provider"),
+                    Binding("cell:physical"),
+                    Binding("cell:mechanic-plain"),
+                    Binding("cell:provider-partial-evidence"),
+                    Binding("cell:provider-no-evidence")),
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        static JsonObject Evidence() => new()
+        {
+            ["reachedStage"] = "response-complete",
+            ["exchangeCount"] = 1,
+            ["transportDisposition"] = "completed",
+            ["redactionVerified"] = true,
+            ["credential"] = "secret-credential",
+            ["authorization"] = "Bearer secret-credential",
+            ["safeHeaders"] = new JsonObject { ["x-api-key"] = "secret-credential" },
+            ["requestBodyText"] = """{"token":"secret-credential"}""",
+            ["responseBodyBytes"] = "c2VjcmV0LWNyZWRlbnRpYWw="
+        };
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:cell:provider"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(Evidence())),
+                ["provider:cell:physical"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(Evidence())),
+                ["provider:cell:mechanic-plain"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(Evidence())),
+                ["provider:cell:provider-partial-evidence"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    new JsonObject
+                    {
+                        ["redactionVerified"] = true,
+                        ["authorization"] = "Bearer secret-credential"
+                    })),
+                ["provider:cell:provider-no-evidence"] = (_, _, _) =>
+                    ValueTask.FromResult(new GraphProviderOutcome(new JsonObject { ["observed"] = true }))
+            });
+
+        var result = await scheduler.ExecuteAsync(new JsonObject { ["request"] = true });
+
+        var testimony = result["cellTestimony"]!.AsArray();
+        Assert.Equal(5, testimony.Count);
+        Assert.Equal(
+            new[] { "provider", "physical", "mechanic", "provider", "provider" },
+            testimony.Select(item => item!["cellAltitude"]!.GetValue<string>()));
+        foreach (var index in new[] { 0, 1 })
+        {
+            var evidence = testimony[index]!["providerEvidence"]!.AsObject();
+            Assert.Equal(4, evidence.Count);
+            Assert.Equal("response-complete", evidence["reachedStage"]!.GetValue<string>());
+            Assert.Equal(1, evidence["exchangeCount"]!.GetValue<int>());
+            Assert.Equal("completed", evidence["transportDisposition"]!.GetValue<string>());
+            Assert.True(evidence["redactionVerified"]!.GetValue<bool>());
+        }
+        Assert.Null(testimony[2]!["providerEvidence"]);
+        var partial = testimony[3]!["providerEvidence"]!.AsObject();
+        Assert.Single(partial);
+        Assert.True(partial["redactionVerified"]!.GetValue<bool>());
+        Assert.Null(testimony[4]!["providerEvidence"]);
+        var serialized = testimony.ToJsonString();
+        foreach (var marker in new[]
+                 {
+                     "secret-credential", "authorization", "x-api-key", "safeHeaders", "requestBodyText", "responseBodyBytes"
+                 })
+            Assert.DoesNotContain(marker, serialized, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
     {
         Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());

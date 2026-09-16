@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from scenario_kernel.platform.execution_graph import GraphExecutionContext, JsonValue, SemanticExecutionGraphScheduler
+from scenario_kernel.platform.execution_graph import GraphExecutionContext, JsonValue, SemanticExecutionGraphScheduler, digest
 
 _CROSS_TARGET_NOW = [
     "2026-09-14T12:00:00.000000+00:00",
@@ -194,3 +194,158 @@ def test_observed_path_digest_is_unchanged_by_timing() -> None:
 
     assert fixed["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
     assert default["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
+
+
+_PROVIDER_EVIDENCE = {
+    "reachedStage": "response-complete",
+    "exchangeCount": 1,
+    "transportDisposition": "completed",
+    "redactionVerified": True,
+}
+_PROVIDER_OUTCOME_SECRETS = {
+    "authorization": "Bearer super-secret-credential",
+    "safeHeaders": {"x-api-key": "super-secret-credential"},
+    "requestBodyText": "super-secret-credential",
+    "responseBodyBytes": "c3VwZXItc2VjcmV0",
+    "opaqueCredentialBinding": {"bindingId": "opaque-credential-binding:fixed"},
+}
+
+
+def _altitude_plan() -> dict[str, Any]:
+    authority_digest = "sha256:" + "b" * 64
+
+    def cell(cell_id: str, altitude: str, *, terminal: bool = False) -> dict[str, Any]:
+        return {
+            "cellId": cell_id,
+            "semanticAddress": f"fixture/{cell_id}",
+            "altitude": altitude,
+            "parentCellId": None,
+            "input": {"portId": f"{cell_id}:input", "contractId": "provider-evidence.v1"},
+            "execution": {
+                "kind": altitude,
+                "authorityId": f"authority:{cell_id}",
+                "authorityDigest": authority_digest,
+                "protocolRef": "cell-execution-protocol.v1",
+                "providerSlotId": f"slot:{cell_id}",
+            },
+            "outcome": {"portId": f"{cell_id}:outcome", "contractId": "provider-evidence.v1", "variants": ["SUCCESS"]},
+            "sourcePointers": [f"fixture.json#/{cell_id}"],
+            "sourceAuthorityDigests": [authority_digest],
+            **({"terminal": True} if terminal else {}),
+        }
+
+    def edge(edge_id: str, source: str, destination: str) -> dict[str, Any]:
+        return {
+            "edgeId": edge_id,
+            "kind": "sequence",
+            "from": {"cellId": source, "portId": f"{source}:outcome"},
+            "to": {"cellId": destination, "portId": f"{destination}:input"},
+            "edgeContractId": "provider-evidence.v1",
+            "authorityDigest": authority_digest,
+            "sourcePointers": [f"fixture.json#/{edge_id}"],
+        }
+
+    graph: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v1",
+        "graphId": "graph:provider-evidence",
+        "graphVersion": "1.0.0",
+        "rootCellId": "cell:mechanic",
+        "authority": {"capabilityId": "provider-evidence", "authorityDigest": authority_digest, "sourceRefs": ["fixture.json"]},
+        "cells": [
+            cell("cell:mechanic", "mechanic"),
+            cell("cell:provider", "provider"),
+            cell("cell:physical", "physical", terminal=True),
+        ],
+        "edges": [
+            edge("edge:mechanic-to-provider", "cell:mechanic", "cell:provider"),
+            edge("edge:provider-to-physical", "cell:provider", "cell:physical"),
+        ],
+        "decompositions": [],
+        "edgeGroups": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": [],
+    }
+    graph_digest = digest(graph)
+    return {
+        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "canonicalGraph": graph,
+        "canonicalGraphDigest": graph_digest,
+        "realizationOverlay": {
+            "overlayType": "execution-graph-realization-overlay.v1",
+            "overlayId": "overlay:graph:provider-evidence:python",
+            "graphId": "graph:provider-evidence",
+            "canonicalGraphDigest": graph_digest,
+            "targetId": "python",
+            "providerBindings": [
+                {
+                    "slotId": f"slot:{cell_id}",
+                    "cellId": cell_id,
+                    "mechanicId": cell_id,
+                    "providerProfileId": f"provider:{cell_id}",
+                    "providerProfileDigest": digest({}),
+                    "implementationRef": "fixture-provider",
+                }
+                for cell_id in ("cell:mechanic", "cell:provider", "cell:physical")
+            ],
+            "physicalCells": [],
+            "physicalEdges": [],
+        },
+    }
+
+
+def _altitude_providers() -> dict[str, Any]:
+    def mechanic(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        return {"outcomeValue": {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "mechanic"}}
+
+    def provider(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        return {"outcomeValue": {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "provider"}}
+
+    def physical(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        return {**_PROVIDER_EVIDENCE, **_PROVIDER_OUTCOME_SECRETS, "stage": "physical"}
+
+    return {
+        "provider:cell:mechanic": mechanic,
+        "provider:cell:provider": provider,
+        "provider:cell:physical": physical,
+    }
+
+
+def test_provider_and_physical_testimony_carries_bounded_redacted_provider_evidence() -> None:
+    observed: list[dict[str, Any]] = []
+    result = SemanticExecutionGraphScheduler(
+        _altitude_plan(), _altitude_providers(), on_testimony=observed.append,
+    ).execute({"request": 1})
+
+    cells = result["cellTestimony"]
+    assert [item["cellAltitude"] for item in cells] == ["mechanic", "provider", "physical"]
+    assert "providerEvidence" not in cells[0]
+    assert cells[1]["providerEvidence"] == _PROVIDER_EVIDENCE
+    assert cells[2]["providerEvidence"] == _PROVIDER_EVIDENCE
+    assert [entry.get("providerEvidence") for entry in observed if "cellId" in entry] == [
+        None, _PROVIDER_EVIDENCE, _PROVIDER_EVIDENCE,
+    ]
+
+    serialized = json.dumps(cells)
+    assert "super-secret-credential" not in serialized
+    for forbidden in _PROVIDER_OUTCOME_SECRETS:
+        assert forbidden not in serialized
+
+
+def test_provider_evidence_drops_empty_and_malformed_fields() -> None:
+    providers = _altitude_providers()
+    providers["provider:cell:provider"] = lambda _value, _context: {
+        "outcomeValue": {
+            "reachedStage": {"credential": "super-secret-credential"},
+            "transportDisposition": "bad value!",
+            "exchangeCount": 2,
+            "redactionVerified": True,
+            "headers": {"authorization": "super-secret-credential"},
+        }
+    }
+    providers["provider:cell:physical"] = lambda _value, _context: {"exchangeCount": True}
+    result = SemanticExecutionGraphScheduler(_altitude_plan(), providers).execute({"request": 1})
+
+    cells = result["cellTestimony"]
+    assert cells[1]["providerEvidence"] == {"exchangeCount": 2, "redactionVerified": True}
+    assert "providerEvidence" not in cells[2]
+    assert "super-secret-credential" not in json.dumps(cells)

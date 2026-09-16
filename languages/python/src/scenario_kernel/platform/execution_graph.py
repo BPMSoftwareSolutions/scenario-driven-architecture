@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import re
 import time
 from typing import Any, Literal, cast
 
@@ -30,6 +31,28 @@ def digest(value: object) -> str:
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+_PROVIDER_EVIDENCE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+
+
+def _provider_evidence(outcome: JsonValue) -> dict[str, JsonValue] | None:
+    if not isinstance(outcome, Mapping):
+        return None
+    evidence: dict[str, JsonValue] = {}
+    reached_stage = outcome.get("reachedStage")
+    if isinstance(reached_stage, str) and _PROVIDER_EVIDENCE_TOKEN.fullmatch(reached_stage):
+        evidence["reachedStage"] = reached_stage
+    exchange_count = outcome.get("exchangeCount")
+    if isinstance(exchange_count, int) and not isinstance(exchange_count, bool) and exchange_count >= 0:
+        evidence["exchangeCount"] = exchange_count
+    transport_disposition = outcome.get("transportDisposition")
+    if isinstance(transport_disposition, str) and _PROVIDER_EVIDENCE_TOKEN.fullmatch(transport_disposition):
+        evidence["transportDisposition"] = transport_disposition
+    redaction_verified = outcome.get("redactionVerified")
+    if isinstance(redaction_verified, bool):
+        evidence["redactionVerified"] = redaction_verified
+    return evidence or None
 
 
 @dataclass(frozen=True)
@@ -195,7 +218,7 @@ class SemanticExecutionGraphScheduler:
             if not self._admit(str(cell["outcome"]["contractId"]), outcome) and disposition == "completed":
                 variant, disposition = "OUTCOME_REJECTED", "rejected"
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
-            cell_testimony.append({
+            cell_entry: dict[str, Any] = {
                 "cellId": cell_id,
                 "cellAltitude": cell.get("altitude"),
                 "cellExecutionId": execution_id,
@@ -207,8 +230,13 @@ class SemanticExecutionGraphScheduler:
                 "startedAt": started_at,
                 "completedAt": self._now(),
                 "durationMilliseconds": self._monotonic() - started_mono,
-            })
-            self._emit(cell_testimony[-1])
+            }
+            if cell.get("altitude") in ("provider", "physical"):
+                evidence = _provider_evidence(outcome)
+                if evidence is not None:
+                    cell_entry["providerEvidence"] = evidence
+            cell_testimony.append(cell_entry)
+            self._emit(cell_entry)
             logical_order += 1
             if not selected:
                 final = (disposition, outcome, variant)

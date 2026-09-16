@@ -20,6 +20,10 @@ function text(value, label) {
 function optionalText(value) {
     return typeof value === "string" && value.length > 0 ? value : undefined;
 }
+const KNOWN_EFFECT_PORT_IDS = Object.freeze([
+    "sda-external-credential-reference-binding-port.v1",
+    "sda-governed-http-exchange-port.v1"
+]);
 export class SemanticExecutionGraphCompiler {
     #transformationCompiler = new SemanticTransformationGraphCompiler();
     #validator = new SemanticExecutionGraphValidator();
@@ -48,6 +52,16 @@ export class SemanticExecutionGraphCompiler {
         const authorityByScenario = new Map(sources.executionAuthorities.map((authority) => [text(authority.owningScenarioId, "OWNING_SCENARIO_ID"), authority]));
         const bindings = array(sources.interfaceAuthority.portBindings, "PORT_BINDINGS").map((value) => object(value, "PORT_BINDING"));
         const bindingByPort = new Map(bindings.map((binding) => [text(binding.portId, "PORT_ID"), binding]));
+        const declaredEventPorts = [
+            ...array(sources.eventPorts ?? [], "EVENT_PORTS"),
+            ...array(sources.mechanicRegistry?.eventPorts ?? [], "MECHANIC_REGISTRY_EVENT_PORTS")
+        ].map((value) => object(value, "EVENT_PORT"));
+        const effectPortIds = new Set([
+            ...KNOWN_EFFECT_PORT_IDS,
+            ...declaredEventPorts
+                .filter((entry) => optionalText(entry.invocation) === "effects")
+                .map((entry) => text(entry.platformCapabilityId, "EVENT_PORT_ID"))
+        ]);
         const transformationById = new Map((sources.semanticTransformations ?? []).map((item) => [text(item.id, "TRANSFORMATION_ID"), item]));
         const joinTargetScenarioIds = new Set(sources.transitions
             .filter((transition) => optionalText(transition.topologyKind) === "join")
@@ -191,6 +205,70 @@ export class SemanticExecutionGraphCompiler {
                         exitCellIds: fragment.exitCellIds,
                         returnBindingAuthorityId: `binding:return:${operationCellId}`
                     }));
+                }
+                if (kind === "invoke-port" && binding && effectPortIds.has(mechanicId)) {
+                    const primitiveProfileId = optionalText(config?.primitiveProfileId) ?? mechanicId;
+                    const providerCellId = `cell:provider:${operationId}`;
+                    const physicalCellId = `cell:physical:${operationId}`;
+                    const providerAuthorityId = `provider:${mechanicId}`;
+                    const physicalAuthorityId = `physical:${primitiveProfileId}`;
+                    cells.push(Object.freeze({
+                        cellId: providerCellId,
+                        semanticAddress: `${capabilityId}/scenario/${scenarioId}/operation/${operationId}/provider`,
+                        altitude: "provider",
+                        parentCellId: operationCellId,
+                        input: Object.freeze({ portId: `${providerCellId}:input`, contractId: operationInputContract }),
+                        execution: Object.freeze({
+                            kind: "provider",
+                            authorityId: providerAuthorityId,
+                            authorityDigest: sha256({ operationCellId, authorityId: providerAuthorityId }),
+                            protocolRef: "cell-execution-protocol.v1",
+                            providerSlotId: `slot:${providerCellId}`,
+                            configuration
+                        }),
+                        outcome: Object.freeze({ portId: `${providerCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
+                        sourcePointers: Object.freeze([operationPointer]),
+                        sourceAuthorityDigests: Object.freeze([authorityDigest])
+                    }));
+                    cells.push(Object.freeze({
+                        cellId: physicalCellId,
+                        semanticAddress: `${capabilityId}/scenario/${scenarioId}/operation/${operationId}/physical`,
+                        altitude: "physical",
+                        parentCellId: providerCellId,
+                        input: Object.freeze({ portId: `${physicalCellId}:input`, contractId: operationOutcomeContract }),
+                        execution: Object.freeze({
+                            kind: "physical",
+                            authorityId: physicalAuthorityId,
+                            authorityDigest: sha256({ operationCellId, primitiveProfileId }),
+                            protocolRef: "cell-execution-protocol.v1",
+                            primitiveProfileId,
+                            providerSlotId: `slot:${physicalCellId}`,
+                            configuration: cellBinding ?? binding
+                        }),
+                        outcome: Object.freeze({ portId: `${physicalCellId}:outcome`, contractId: operationOutcomeContract, variants: Object.freeze(["SUCCESS", "FAILURE", "CANCELLED"]) }),
+                        sourcePointers: Object.freeze([operationPointer]),
+                        sourceAuthorityDigests: Object.freeze([authorityDigest])
+                    }));
+                    sourceMap[providerCellId] = Object.freeze([operationPointer]);
+                    sourceMap[physicalCellId] = Object.freeze([operationPointer]);
+                    edges.push(this.edge(`edge:descent:${operationId}`, "sequence", cells.find((cell) => cell.cellId === providerCellId), cells.find((cell) => cell.cellId === physicalCellId), sha256({ operationCellId, physicalCellId }), operationPointer));
+                    edges.push(Object.freeze({
+                        edgeId: `edge:descent-return:${operationId}`,
+                        kind: "return",
+                        from: Object.freeze({ cellId: physicalCellId, portId: `${physicalCellId}:outcome` }),
+                        to: Object.freeze({ cellId: operationCellId, portId: `${operationCellId}:outcome` }),
+                        edgeContractId: operationOutcomeContract,
+                        authorityDigest: sha256({ operationCellId, physicalCellId }),
+                        sourcePointers: Object.freeze([operationPointer])
+                    }));
+                    decompositions.push(Object.freeze({
+                        parentCellId: operationCellId,
+                        entryCellIds: Object.freeze([providerCellId]),
+                        exitCellIds: Object.freeze([physicalCellId]),
+                        returnBindingAuthorityId: `binding:return:${operationCellId}`
+                    }));
+                    requiredProviderSlots.push(Object.freeze({ slotId: `slot:${providerCellId}`, cellId: providerCellId, mechanicId, profileConstraints: Object.freeze(["profile-bound"]) }));
+                    requiredProviderSlots.push(Object.freeze({ slotId: `slot:${physicalCellId}`, cellId: physicalCellId, mechanicId, profileConstraints: Object.freeze(["profile-bound"]) }));
                 }
             }
             if (operationCellIds.length === 0)

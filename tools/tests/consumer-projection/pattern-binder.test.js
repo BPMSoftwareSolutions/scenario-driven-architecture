@@ -453,12 +453,12 @@ test("the estate equity graph binds with the compiled topology counts", {
   );
   const plan = JSON.parse(fs.readFileSync(planPath, "utf8"));
   const source = plan.canonicalGraph;
-  assert.equal(source.cells.length, 149);
-  assert.equal(source.edges.length, 160);
-  assert.equal(source.decompositions.length, 4);
+  assert.equal(source.cells.length, 153);
+  assert.equal(source.edges.length, 164);
+  assert.equal(source.decompositions.length, 6);
   assert.equal(source.edgeGroups.length, 12);
   assert.equal(source.recurrenceAuthorities.length, 1);
-  assert.equal(source.requiredProviderSlots.length, 137);
+  assert.equal(source.requiredProviderSlots.length, 141);
 
   const { bindCapabilityExecution } = await loadBinder();
   const bound = bindCapabilityExecution(source);
@@ -489,7 +489,7 @@ test("the estate equity graph binds with the compiled topology counts", {
   assert.equal(bound.carrier.scenarioCells.length, 1);
   assert.equal(bound.carrier.eventExecutionProjections.length, 1);
   assert.equal(bound.carrier.mechanicCircuits.length, 3);
-  assert.equal(bound.carrier.providerCircuits.length, 2);
+  assert.equal(bound.carrier.providerCircuits.length, 6);
   assert.deepEqual(
     [...bound.carrier.mechanicCircuits].map((circuit) => circuit.parentExecutionCellId).sort(),
     [
@@ -502,7 +502,11 @@ test("the estate equity graph binds with the compiled topology counts", {
     bound.carrier.providerCircuits.flatMap((circuit) => circuit.cells.map((item) => item.cellId)).sort(),
     [
       "cell:mechanic:resolve-equity-market-price-evidence.operation.2",
-      "cell:mechanic:resolve-equity-market-price-evidence.operation.4"
+      "cell:mechanic:resolve-equity-market-price-evidence.operation.4",
+      "cell:physical:resolve-equity-market-price-evidence.operation.2",
+      "cell:physical:resolve-equity-market-price-evidence.operation.4",
+      "cell:provider:resolve-equity-market-price-evidence.operation.2",
+      "cell:provider:resolve-equity-market-price-evidence.operation.4"
     ]
   );
 
@@ -510,8 +514,15 @@ test("the estate equity graph binds with the compiled topology counts", {
   for (const pattern of bound.patternCatalog.patterns) {
     patternCounts[pattern.patternType] = (patternCounts[pattern.patternType] ?? 0) + 1;
   }
-  assert.deepEqual(patternCounts, { selection: 11, recurrence: 1, sequence: 4, decomposition: 4 });
-  assert.equal(bound.patternCatalog.patterns.length, 20);
+  assert.deepEqual(patternCounts, { selection: 11, recurrence: 1, sequence: 4, decomposition: 6 });
+  assert.equal(bound.patternCatalog.patterns.length, 22);
+  const effectDescents = bound.patternCatalog.patterns
+    .filter((pattern) => pattern.patternType === "decomposition" && pattern.decomposition.descent === true);
+  assert.equal(effectDescents.length, 2);
+  for (const descent of effectDescents) {
+    assert.ok(descent.decomposition.entryCellIds.every((cellId) => cellId.startsWith("cell:provider:")));
+    assert.ok(descent.decomposition.exitCellIds.every((cellId) => cellId.startsWith("cell:physical:")));
+  }
   for (const selection of bound.patternCatalog.patterns.filter((item) => item.patternType === "selection")) {
     assert.equal(typeof selection.selection.defaultDecisionId, "string");
     const defaultDecision = selection.decisions.find((item) => item.field === selection.selection.defaultDecisionId);

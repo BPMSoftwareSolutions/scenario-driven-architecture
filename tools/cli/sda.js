@@ -122,7 +122,7 @@ function usage() {
     "  sda observe-structural-projection",
     "  sda observe-execution-projection",
     "  sda promote-proven-projection --language <target> --plane <structural|execution>",
-    "  sda consumer-capability-projection --workspace <path> [--targets <node,csharp,python>]",
+    "  sda consumer-capability-projection --workspace <path> [--targets <node,csharp,python>] [--full-mechanics] [--codegen-pattern=<patternType>]...",
     "  sda observe-consumer-platform",
     "  sda capability-catalog"
   ].join("\n");
@@ -134,6 +134,17 @@ function argument(name) {
   if (inline) return inline.slice(prefix.length);
   const index = process.argv.indexOf(`--${name}`);
   return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
+function repeatedArgument(name) {
+  const prefix = `--${name}=`;
+  const values = process.argv
+    .filter((value) => value.startsWith(prefix))
+    .map((value) => value.slice(prefix.length))
+    .filter(Boolean);
+  const index = process.argv.indexOf(`--${name}`);
+  if (index >= 0 && process.argv[index + 1]) values.push(process.argv[index + 1]);
+  return values;
 }
 
 function ensureBuild(runnerPath) {
@@ -273,9 +284,13 @@ async function main() {
     ensureBuild(CONSUMER_PROJECTION_PATH);
     const { projectConsumerCapability } = await import(pathToFileURL(CONSUMER_PROJECTION_PATH).href);
     const targets = argument("targets");
+    const codegenPatterns = repeatedArgument("codegen-pattern");
+    const fullMechanics = process.argv.includes("--full-mechanics");
     const result = await projectConsumerCapability(path.resolve(workspace), {
       repositoryRoot: REPO_ROOT,
-      ...(targets ? { projectionTargets: targets.split(",").filter(Boolean) } : {})
+      ...(targets ? { projectionTargets: targets.split(",").filter(Boolean) } : {}),
+      ...(fullMechanics ? { fullMechanics: true } : {}),
+      ...(codegenPatterns.length > 0 ? { codegenPatterns } : {})
     });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
