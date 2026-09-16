@@ -55,20 +55,24 @@ function unprotectWithPowerShell(wrappedBytes) {
   return Buffer.from(invokePowerShell(UNPROTECT_SCRIPT, Buffer.from(wrappedBytes).toString("base64")), "base64");
 }
 
+export function adaptNativeKeystoreModule(module, moduleName) {
+  const namespace = module?.Dpapi ?? module?.default ?? module;
+  const wrap = namespace?.protectData ?? namespace?.ProtectData;
+  const unwrap = namespace?.unprotectData ?? namespace?.UnprotectData;
+  if (typeof wrap !== "function" || typeof unwrap !== "function") return null;
+  return {
+    keystoreId: `dpapi-native:${moduleName}`,
+    wrap: (keyBytes) => Buffer.from(wrap(keyBytes, null, "CurrentUser")),
+    unwrap: (wrappedBytes) => Buffer.from(unwrap(wrappedBytes, null, "CurrentUser"))
+  };
+}
+
 function loadNativeKeystore() {
   const require = createRequire(import.meta.url);
   for (const moduleName of NATIVE_KEYSTORE_MODULES) {
     try {
-      const module = require(moduleName);
-      const wrap = module.protectData ?? module.ProtectData;
-      const unwrap = module.unprotectData ?? module.UnprotectData;
-      if (typeof wrap === "function" && typeof unwrap === "function") {
-        return {
-          keystoreId: `dpapi-native:${moduleName}`,
-          wrap: (keyBytes) => Buffer.from(wrap(keyBytes)),
-          unwrap: (wrappedBytes) => Buffer.from(unwrap(wrappedBytes))
-        };
-      }
+      const keystore = adaptNativeKeystoreModule(require(moduleName), moduleName);
+      if (keystore !== null) return keystore;
     } catch {
       continue;
     }

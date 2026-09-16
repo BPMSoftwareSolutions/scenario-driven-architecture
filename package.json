@@ -75,5 +75,8 @@
     "@cucumber/messages": "34.2.1",
     "mammoth": "1.12.1",
     "pdf-parse": "1.1.1"
+  },
+  "optionalDependencies": {
+    "@primno/dpapi": "2.0.1"
   }
 }

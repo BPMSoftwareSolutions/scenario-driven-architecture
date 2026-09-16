@@ -14,6 +14,7 @@ import {
 import { createPlatformEffectProvider } from "./semantic-execution-graph-effect-provider.mjs";
 import { applyCredential, invokeSecretVault, storeSecret } from "./secret-vault-provider.mjs";
 import {
+  adaptNativeKeystoreModule,
   createWindowsCredentialStoreRealization,
   WINDOWS_CREDENTIAL_STORE_REALIZATION_ID
 } from "./windows-credential-store-provider.mjs";
@@ -49,6 +50,28 @@ function createFakeKeystore() {
     unwrap: (bytes) => Buffer.from([...bytes].map((byte) => byte ^ 0xa5))
   };
 }
+
+test("the native keystore adapter accepts module and namespace shapes with DPAPI CurrentUser scope", () => {
+  const calls = [];
+  const topLevel = adaptNativeKeystoreModule({
+    protectData: (bytes, entropy, scope) => { calls.push(["wrap", entropy, scope]); return bytes; },
+    unprotectData: (bytes, entropy, scope) => { calls.push(["unwrap", entropy, scope]); return bytes; }
+  }, "win-dpapi");
+  assert.equal(topLevel.keystoreId, "dpapi-native:win-dpapi");
+  const input = Buffer.from("adapter-probe");
+  assert.deepEqual(topLevel.wrap(input), input);
+  assert.deepEqual(topLevel.unwrap(input), input);
+  assert.deepEqual(calls, [["wrap", null, "CurrentUser"], ["unwrap", null, "CurrentUser"]]);
+  const namespaced = adaptNativeKeystoreModule({
+    Dpapi: { protectData: (bytes) => bytes, unprotectData: (bytes) => bytes }
+  }, "@primno/dpapi");
+  assert.equal(namespaced.keystoreId, "dpapi-native:@primno/dpapi");
+  const defaulted = adaptNativeKeystoreModule({
+    default: { protectData: (bytes) => bytes, unprotectData: (bytes) => bytes }
+  }, "node-dpapi");
+  assert.equal(defaulted.keystoreId, "dpapi-native:node-dpapi");
+  assert.equal(adaptNativeKeystoreModule({}, "node-dpapi"), null);
+});
 
 function makeVault(effectContextOverrides = {}) {
   const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), "sda-credential-vault-"));
