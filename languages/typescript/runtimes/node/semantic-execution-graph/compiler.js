@@ -45,7 +45,8 @@ function declaredOutcomeVariants(values, label) {
 }
 const KNOWN_EFFECT_PORT_IDS = Object.freeze([
     "sda-external-credential-reference-binding-port.v1",
-    "sda-governed-http-exchange-port.v1"
+    "sda-governed-http-exchange-port.v1",
+    "sda-secret-vault-port.v1"
 ]);
 export class SemanticExecutionGraphCompiler {
     #transformationCompiler = new SemanticTransformationGraphCompiler();

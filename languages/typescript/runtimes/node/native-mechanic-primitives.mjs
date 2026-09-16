@@ -20,6 +20,8 @@ export function createGovernedEffectContext(overrides = {}) {
   return {
     credentialBindings: new Map(),
     credentialReader: overrides.credentialReader ?? ((referenceName) => process.env[referenceName]),
+    vaultCredentialReader: overrides.vaultCredentialReader,
+    secretVaultKeyHandle: overrides.secretVaultKeyHandle,
     randomId: overrides.randomId ?? (() => crypto.randomUUID()),
     now: overrides.now ?? (() => new Date()),
     fetch: overrides.fetch ?? globalThis.fetch,

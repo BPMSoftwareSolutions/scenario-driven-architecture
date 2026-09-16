@@ -278,6 +278,13 @@
       "invocation": "effects"
     },
     {
+      "platformCapabilityId": "sda-secret-vault-port.v1",
+      "kind": "direct",
+      "providerModule": "secret-vault-provider.mjs",
+      "providerExport": "invokeSecretVault",
+      "invocation": "effects"
+    },
+    {
       "platformCapabilityId": "sda-governed-repository-observation-port.v1",
       "kind": "direct",
       "providerModule": "governed-repository-observation-provider.mjs",

@@ -41,10 +41,13 @@ export async function bindExternalCredentialReference(configuration, input, cont
   if (!admittedCapabilities.includes(payload.requestingCapabilityId) || !admittedDigests.includes(payload.endpointAuthorityDigest) || !admittedScopes.includes(payload.effectScope)) {
     return credentialBindingEvidence(payload, context, "IDENTITY_MISMATCH");
   }
-  if (authority.source !== "environment" || typeof authority.injectionRule?.id !== "string" || typeof authority.injectionRule?.headerName !== "string") {
+  if (!["environment", "vault"].includes(authority.source) || typeof authority.injectionRule?.id !== "string" || typeof authority.injectionRule?.headerName !== "string") {
     return credentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
   }
-  const credential = effectContext.credentialReader(authority.referenceName);
+  const credentialReader = authority.source === "vault" && typeof effectContext.vaultCredentialReader === "function"
+    ? effectContext.vaultCredentialReader
+    : effectContext.credentialReader;
+  const credential = credentialReader(authority.referenceName);
   if (typeof credential !== "string" || credential.length === 0) {
     return credentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE");
   }

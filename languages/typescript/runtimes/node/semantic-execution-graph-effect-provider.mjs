@@ -1,5 +1,6 @@
 import { bindExternalCredentialReference } from "./external-credential-reference-binding-provider.mjs";
 import { observeGovernedHttpExchange } from "./governed-http-exchange-provider.mjs";
+import { invokeSecretVault } from "./secret-vault-provider.mjs";
 import { invokePlatformEffectMechanic } from "./platform-effect-provider.mjs";
 import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
 
@@ -10,11 +11,16 @@ import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
 // admitted-consumer-platform.mjs#graphProviders.
 const PLATFORM_EFFECT_PORTS = new Map([
   ["sda-external-credential-reference-binding-port.v1", bindExternalCredentialReference],
-  ["sda-governed-http-exchange-port.v1", observeGovernedHttpExchange]
+  ["sda-governed-http-exchange-port.v1", observeGovernedHttpExchange],
+  ["sda-secret-vault-port.v1", invokeSecretVault]
 ]);
 
 export function createPlatformEffectProvider(host = {}) {
-  const effectContext = host.effectContext ?? createGovernedEffectContext();
+  const effectContextOverrides = host.effectContextOverrides;
+  const effectContext = host.effectContext ?? createGovernedEffectContext(effectContextOverrides);
+  if (host.effectContext !== undefined && effectContextOverrides !== undefined && effectContextOverrides !== null) {
+    Object.assign(effectContext, effectContextOverrides);
+  }
   return async function invokePlatformEffect(input, context) {
     const binding = context?.configuration?.binding;
     const mechanicId = binding?.platformCapabilityId ?? context?.authorityId;
