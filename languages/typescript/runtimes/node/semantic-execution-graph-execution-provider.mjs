@@ -46,6 +46,24 @@ function resolvePlan(input, configuration) {
     ...(isObject(carrier.contractCatalog) ? { contractCatalog: carrier.contractCatalog } : {}) };
 }
 
+function resolveFactoryHost(configuration, context) {
+  const declaredOverrides = isObject(configuration?.effectContextOverrides) ? configuration.effectContextOverrides : undefined;
+  const declaredEffectContext = isObject(configuration?.effectContext) ? configuration.effectContext : undefined;
+  if (declaredOverrides === undefined && declaredEffectContext === undefined) return context;
+  return {
+    ...context,
+    ...(declaredOverrides === undefined ? {} : {
+      effectContextOverrides: {
+        ...declaredOverrides,
+        ...(isObject(context?.effectContextOverrides) ? context.effectContextOverrides : {})
+      }
+    }),
+    ...(declaredEffectContext === undefined ? {} : {
+      effectContext: { ...declaredEffectContext, ...(isObject(context?.effectContext) ? context.effectContext : {}) }
+    })
+  };
+}
+
 async function resolveBaseProviders(plan, configuration, context) {
   if (context?.providers) return context.providers;
   if (Array.isArray(configuration?.providers)) {
@@ -67,7 +85,7 @@ async function resolveBaseProviders(plan, configuration, context) {
       // collection-recurrence occurrence state from leaking between runs. The
       // host context (query runner, roots) is passed so a generic declared-read
       // provider can execute its statement without importing a domain resolver.
-      return [entry.providerProfileId, entry.factory === true ? providerExport(context) : providerExport];
+      return [entry.providerProfileId, entry.factory === true ? providerExport(resolveFactoryHost(configuration, context)) : providerExport];
     }));
     return Object.fromEntries(resolved);
   }

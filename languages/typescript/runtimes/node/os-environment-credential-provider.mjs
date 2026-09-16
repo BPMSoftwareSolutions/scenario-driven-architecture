@@ -72,7 +72,6 @@ export async function bindOsEnvironmentCredential(configuration, input, context)
     return evidence(payload, context, "CREDENTIAL_NOT_AVAILABLE", { detail: "absent from every resolution scope" });
   }
   const opaqueBindingId = `opaque-os-credential-binding:${effectContext.randomId()}`;
-  process.env[authority.referenceName] = resolved.value;
   effectContext.credentialBindings.set(opaqueBindingId, {
     credential: resolved.value,
     invocationIdentity: payload.invocationIdentity,

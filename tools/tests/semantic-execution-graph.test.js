@@ -1250,6 +1250,93 @@ test("carrier-callable entry resolves a declared-read factory with the host cont
   assert.deepEqual(result.outcome, { answer: 42 });
 });
 
+test("carrier-callable entry threads declared effect-context values into a declared factory", async () => {
+  const referenceName = "DECLARED_EFFECT_CONTEXT_REFERENCE";
+  const endpointAuthorityDigest = `sha256:${"c".repeat(64)}`;
+  const root = cell("cell:declared-effect-context", {
+    authorityId: "operation:sda-external-credential-reference-binding-port.v1",
+    inputContract: "bind-external-credential-reference-input.v1",
+    outcomeContract: "external-credential-binding-evidence.v1",
+    terminal: true
+  });
+  root.execution.configuration = {
+    kind: "invoke-port",
+    portId: "cell:declared-effect-context:port",
+    binding: {
+      platformCapabilityId: "sda-external-credential-reference-binding-port.v1",
+      configuration: {
+        credentialAuthorities: [{
+          referenceName,
+          source: "environment",
+          requestingCapabilityIds: ["declared-effect-context-capability"],
+          endpointAuthorityDigests: [endpointAuthorityDigest],
+          effectScopes: ["declared-effect-context-scope"],
+          injectionRule: { id: "declared-effect-context-rule.v1", headerName: "x-declared-effect-context" }
+        }]
+      }
+    }
+  };
+  const source = graph("declared-effect-context", root, [root], []);
+  const overlay = await overlayFor(source, { [root.cellId]: "sda-platform-effect-provider.v1" });
+  const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs");
+  const { executeSemanticExecutionGraph } = await import(pathToFileURL(providerPath).href);
+  const plan = { canonicalGraph: source, realizationOverlay: overlay };
+  const request = {
+    contractId: "bind-external-credential-reference-input.v1",
+    payload: {
+      credentialReference: referenceName,
+      invocationIdentity: "invocation-declared-effect-context",
+      requestingCapabilityId: "declared-effect-context-capability",
+      endpointAuthorityDigest,
+      effectScope: "declared-effect-context-scope"
+    }
+  };
+  const calls = [];
+  const configuration = {
+    rootExecutionId: "declared-effect-context.execution",
+    providers: [{
+      providerProfileId: "sda-platform-effect-provider.v1",
+      module: "languages/typescript/runtimes/node/semantic-execution-graph-effect-provider.mjs",
+      export: "createPlatformEffectProvider",
+      factory: true
+    }],
+    effectContextOverrides: {
+      credentialReader: () => { calls.push("declared-override"); return "declared-override-secret"; }
+    }
+  };
+  const declared = await executeSemanticExecutionGraph(configuration, plan, { sdaRoot: REPO_ROOT, rootInput: request });
+  assert.equal(declared.outcome.disposition, "BOUND");
+  assert.deepEqual(calls, ["declared-override"]);
+
+  const carried = await executeSemanticExecutionGraph(configuration, plan, {
+    sdaRoot: REPO_ROOT,
+    rootInput: request,
+    effectContextOverrides: {
+      credentialReader: () => { calls.push("carrier-override"); return "carrier-override-secret"; }
+    }
+  });
+  assert.equal(carried.outcome.disposition, "BOUND");
+  assert.deepEqual(calls, ["declared-override", "carrier-override"]);
+
+  const primitivesPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/native-mechanic-primitives.mjs");
+  const { createGovernedEffectContext } = await import(pathToFileURL(primitivesPath).href);
+  const declaredContext = createGovernedEffectContext({
+    credentialReader: () => { calls.push("declared-context"); return "declared-context-secret"; }
+  });
+  const carrierContext = createGovernedEffectContext({
+    credentialReader: () => { calls.push("carrier-context"); return "carrier-context-secret"; }
+  });
+  const contextCarried = await executeSemanticExecutionGraph(
+    { ...configuration, effectContextOverrides: undefined, effectContext: declaredContext },
+    plan,
+    { sdaRoot: REPO_ROOT, rootInput: request, effectContext: carrierContext }
+  );
+  assert.equal(contextCarried.outcome.disposition, "BOUND");
+  assert.deepEqual(calls, ["declared-override", "carrier-override", "carrier-context"]);
+  assert.equal(declaredContext.credentialBindings.size, 0);
+  assert.equal(carrierContext.credentialBindings.size, 1);
+});
+
 test("platform effect provider dispatches the declared effect port", async () => {
   const providerPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-effect-provider.mjs");
   const { createPlatformEffectProvider } = await import(pathToFileURL(providerPath).href);

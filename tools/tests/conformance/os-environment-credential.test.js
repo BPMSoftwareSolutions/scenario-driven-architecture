@@ -74,3 +74,40 @@ test("the conformance receipt recomputes and records the held lowering honestly"
   assert.equal(receipt.disposition, "SDA_OS_ENVIRONMENT_CREDENTIAL_CONFORMANT");
   assert.deepEqual(receipt.findings, []);
 });
+
+test("the provider resolves by process environment without re-broadcasting the value", async () => {
+  const providerRef = "languages/typescript/runtimes/node/os-environment-credential-provider.mjs";
+  assert.doesNotMatch(fileBytes(providerRef).toString("utf8"), /process\.env\[[^\]]*\]\s*=/);
+  const { bindOsEnvironmentCredential, resolveOsEnvironmentCredential } = await import(new URL(providerRef, repositoryRoot).href);
+  const referenceName = "SDA_OS_CREDENTIAL_ORDER_TEST_REFERENCE";
+  const previous = process.env[referenceName];
+  process.env[referenceName] = "process-scope-sentinel";
+  try {
+    assert.deepEqual(resolveOsEnvironmentCredential(referenceName), { value: "process-scope-sentinel", scope: "PROCESS_ENVIRONMENT" });
+    const endpointAuthorityDigest = `sha256:${"d".repeat(64)}`;
+    const evidence = await bindOsEnvironmentCredential({
+      credentialAuthorities: [{
+        referenceName,
+        requestingCapabilityIds: ["os-credential-order-capability"],
+        endpointAuthorityDigests: [endpointAuthorityDigest],
+        effectScopes: ["os-credential-order-scope"],
+        injectionRule: { id: "os-credential-order-rule.v1", headerName: "x-os-credential-order" }
+      }]
+    }, {
+      credentialReference: referenceName,
+      invocationIdentity: "invocation-os-credential-order",
+      requestingCapabilityId: "os-credential-order-capability",
+      endpointAuthorityDigest,
+      effectScope: "os-credential-order-scope"
+    }, { rootExecutionId: "os-credential-order.execution" });
+    assert.equal(evidence.disposition, "BOUND");
+    assert.equal(evidence.resolutionScope, "PROCESS_ENVIRONMENT");
+    assert.equal(evidence.nonDisclosureVerified, true);
+    assert.match(evidence.opaqueBindingId, /^opaque-os-credential-binding:/);
+    assert.equal(JSON.stringify(evidence).includes("process-scope-sentinel"), false);
+    assert.equal(process.env[referenceName], "process-scope-sentinel");
+  } finally {
+    if (previous === undefined) delete process.env[referenceName];
+    else process.env[referenceName] = previous;
+  }
+});
