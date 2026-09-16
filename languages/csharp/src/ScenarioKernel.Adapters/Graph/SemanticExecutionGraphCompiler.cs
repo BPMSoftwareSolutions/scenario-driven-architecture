@@ -33,14 +33,12 @@ public sealed class SemanticExecutionGraphCompiler
         var requiredProviderSlots = new List<JsonObject>();
         var sourceMap = new JsonObject();
         var pendingInvocations = new List<(string OperationCellId, string TargetScenarioId, string Pointer)>();
-        var declaredVariants = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
+        var declaredVariants = new Dictionary<string, (JsonArray Variants, JsonObject? Classifications)>(StringComparer.Ordinal);
         foreach (var declared in (sources["scenarioOutcomes"] as JsonArray) ?? new JsonArray())
         {
             var item = Obj(declared, "SCENARIO_OUTCOME");
-            var variants = new JsonArray();
-            foreach (var variant in (item["variants"] as JsonArray) ?? new JsonArray())
-                variants.Add(ValueText(variant!, "SCENARIO_OUTCOME_VARIANT"));
-            declaredVariants[Text(item, "scenarioId", "SCENARIO_OUTCOME_SCENARIO_ID")] = variants;
+            declaredVariants[Text(item, "scenarioId", "SCENARIO_OUTCOME_SCENARIO_ID")] =
+                DeclaredOutcomeVariants(item["variants"], "SCENARIO_OUTCOME_VARIANTS");
         }
         var scenarios = new List<JsonObject>();
         foreach (var item in (sources["scenarios"] as JsonArray) ?? new JsonArray()) scenarios.Add(Obj(item, "SCENARIO"));
@@ -88,6 +86,9 @@ public sealed class SemanticExecutionGraphCompiler
                 ["contractId"] = Text(inputContract, "contractId", "INPUT_CONTRACT_ID")
             };
             if (joinTargetScenarioIds.Contains(scenarioId)) scenarioInputObject["cardinality"] = "named-product";
+            (JsonArray Variants, JsonObject? Classifications) declaredScenarioOutcome = declaredVariants.TryGetValue(scenarioId, out var declared)
+                ? declared
+                : (new JsonArray(outcome["terminal"] is JsonValue terminal && terminal.GetValue<bool>() ? "TERMINAL" : "SUCCESS"), null);
             var scenarioCell = new JsonObject
             {
                 ["cellId"] = scenarioCellId,
@@ -102,14 +103,11 @@ public sealed class SemanticExecutionGraphCompiler
                     ["authorityDigest"] = GraphCanonical.Sha256(authority),
                     ["protocolRef"] = "cell-execution-protocol.v1"
                 },
-                ["outcome"] = new JsonObject
-                {
-                    ["portId"] = $"{scenarioCellId}:outcome",
-                    ["contractId"] = Text(outcomeContract, "contractId", "OUTCOME_CONTRACT_ID"),
-                    ["variants"] = declaredVariants.TryGetValue(scenarioId, out var declared)
-                        ? (JsonArray)declared.DeepClone()
-                        : new JsonArray(outcome["terminal"] is JsonValue terminal && terminal.GetValue<bool>() ? "TERMINAL" : "SUCCESS")
-                },
+                ["outcome"] = Outcome(
+                    $"{scenarioCellId}:outcome",
+                    Text(outcomeContract, "contractId", "OUTCOME_CONTRACT_ID"),
+                    (JsonArray)declaredScenarioOutcome.Variants.DeepClone(),
+                    declaredScenarioOutcome.Classifications is null ? null : (JsonObject)declaredScenarioOutcome.Classifications.DeepClone()),
                 ["sourcePointers"] = new JsonArray(scenarioPointer),
                 ["sourceAuthorityDigests"] = new JsonArray(authorityDigest)
             };
@@ -142,6 +140,9 @@ public sealed class SemanticExecutionGraphCompiler
                     ?? (operationIndex == 0 ? Text(inputContract, "contractId", "INPUT_CONTRACT_ID") : "semantic-value.v1");
                 var operationOutcomeContract = OptionalText(operation["outcomeContractId"])
                     ?? (operationIndex == operations.Count - 1 ? Text(outcomeContract, "contractId", "OUTCOME_CONTRACT_ID") : "semantic-value.v1");
+                (JsonArray Variants, JsonObject? Classifications) operationOutcome = operation.ContainsKey("outcomeVariants")
+                    ? DeclaredOutcomeVariants(operation["outcomeVariants"], "OPERATION_OUTCOME_VARIANTS")
+                    : (new JsonArray { "SUCCESS", "FAILURE", "CANCELLED" }, null);
                 var config = binding?["configuration"] as JsonObject;
                 var declaredTransformationId = config is null ? null : OptionalText(config["transformationId"]);
                 transformationById.TryGetValue(declaredTransformationId ?? string.Empty, out var declaredTransformation);
@@ -181,12 +182,11 @@ public sealed class SemanticExecutionGraphCompiler
                     ["parentCellId"] = scenarioCellId,
                     ["input"] = new JsonObject { ["portId"] = $"{operationCellId}:input", ["contractId"] = operationInputContract },
                     ["execution"] = execution,
-                    ["outcome"] = new JsonObject
-                    {
-                        ["portId"] = $"{operationCellId}:outcome",
-                        ["contractId"] = operationOutcomeContract,
-                        ["variants"] = new JsonArray { "SUCCESS", "FAILURE", "CANCELLED" }
-                    },
+                    ["outcome"] = Outcome(
+                        $"{operationCellId}:outcome",
+                        operationOutcomeContract,
+                        (JsonArray)operationOutcome.Variants.DeepClone(),
+                        operationOutcome.Classifications is null ? null : (JsonObject)operationOutcome.Classifications.DeepClone()),
                     ["sourcePointers"] = new JsonArray(operationPointer),
                     ["sourceAuthorityDigests"] = new JsonArray(authorityDigest)
                 });
@@ -390,6 +390,50 @@ public sealed class SemanticExecutionGraphCompiler
         if (fromCell["outcome"]!["contractId"]!.GetValue<string>() != toCell["input"]!["contractId"]!.GetValue<string>())
             edge["bindingAuthorityId"] = $"binding:{edgeId}";
         return edge;
+    }
+
+    private static (JsonArray Variants, JsonObject? Classifications) DeclaredOutcomeVariants(JsonNode? values, string label)
+    {
+        if (values is not JsonArray declaredValues)
+            throw new InvalidOperationException($"GRAPH_COMPILER_INVALID_{label}");
+        var variants = new JsonArray();
+        var classifications = new JsonObject();
+        foreach (var value in declaredValues)
+        {
+            if (value is JsonValue textValue && textValue.TryGetValue<string>(out var declaredVariant))
+            {
+                if (declaredVariant.Length == 0) throw new InvalidOperationException($"GRAPH_COMPILER_INVALID_{label}");
+                variants.Add(declaredVariant);
+                continue;
+            }
+            var declared = Obj(value, label);
+            var variantId = Text(declared, "variantId", label);
+            variants.Add(variantId);
+            if (!declared.ContainsKey("classification")) continue;
+            var classification = declared["classification"];
+            if (classification is not JsonValue classificationValue
+                || !classificationValue.TryGetValue<string>(out var classificationText)
+                || classificationText is not ("success" or "failure"))
+                throw new InvalidOperationException($"GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '{DeclaredClassificationText(classification)}'.");
+            classifications[variantId] = classificationText;
+        }
+        return (variants, classifications.Count > 0 ? classifications : null);
+    }
+
+    private static string DeclaredClassificationText(JsonNode? value) =>
+        value is JsonValue json && json.TryGetValue<string>(out var text) ? text
+            : value?.ToJsonString() ?? "null";
+
+    private static JsonObject Outcome(string portId, string contractId, JsonArray variants, JsonObject? classifications)
+    {
+        var outcome = new JsonObject
+        {
+            ["portId"] = portId,
+            ["contractId"] = contractId,
+            ["variants"] = variants
+        };
+        if (classifications is not null) outcome["variantClassifications"] = classifications;
+        return outcome;
     }
 
     internal static JsonObject Obj(JsonNode? value, string label) =>

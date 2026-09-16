@@ -11,6 +11,50 @@ type pendingInvocation struct {
 	pointer          string
 }
 
+type declaredOutcomeVariants struct {
+	variants               []any
+	variantClassifications map[string]any
+}
+
+var compilerDeclaredClassifications = map[string]bool{"success": true, "failure": true}
+
+func compilerClassifiedOutcomeVariants(value any, label string) (declaredOutcomeVariants, error) {
+	values, err := compilerArray(value, label)
+	if err != nil {
+		return declaredOutcomeVariants{}, err
+	}
+	variants := []any{}
+	variantClassifications := map[string]any{}
+	for _, item := range values {
+		if variant, ok := item.(string); ok {
+			if variant == "" {
+				return declaredOutcomeVariants{}, fmt.Errorf("GRAPH_COMPILER_INVALID_%s", label)
+			}
+			variants = append(variants, variant)
+			continue
+		}
+		declared, err := compilerObject(item, label)
+		if err != nil {
+			return declaredOutcomeVariants{}, err
+		}
+		variantID, err := compilerText(declared["variantId"], label)
+		if err != nil {
+			return declaredOutcomeVariants{}, err
+		}
+		variants = append(variants, variantID)
+		classification, present := declared["classification"]
+		if !present {
+			continue
+		}
+		classificationText, ok := classification.(string)
+		if !ok || !compilerDeclaredClassifications[classificationText] {
+			return declaredOutcomeVariants{}, fmt.Errorf("GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '%v'.", classification)
+		}
+		variantClassifications[variantID] = classificationText
+	}
+	return declaredOutcomeVariants{variants: variants, variantClassifications: variantClassifications}, nil
+}
+
 type SemanticExecutionGraphCompiler struct{}
 
 func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[string]any, error) {
@@ -43,7 +87,7 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 	sourceMap := map[string]any{}
 	pendingInvocations := []pendingInvocation{}
 
-	declaredVariants := map[string][]any{}
+	declaredVariants := map[string]declaredOutcomeVariants{}
 	if raw, present := sources["scenarioOutcomes"]; present && raw != nil {
 		declared, err := compilerArray(raw, "SCENARIO_OUTCOMES")
 		if err != nil {
@@ -58,19 +102,11 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 			if err != nil {
 				return nil, err
 			}
-			rawVariants, err := compilerArray(entry["variants"], "SCENARIO_OUTCOME_VARIANTS")
+			outcomeVariants, err := compilerClassifiedOutcomeVariants(entry["variants"], "SCENARIO_OUTCOME_VARIANTS")
 			if err != nil {
 				return nil, err
 			}
-			variants := []any{}
-			for _, value := range rawVariants {
-				variant, err := compilerText(value, "SCENARIO_OUTCOME_VARIANT")
-				if err != nil {
-					return nil, err
-				}
-				variants = append(variants, variant)
-			}
-			declaredVariants[scenarioID] = variants
+			declaredVariants[scenarioID] = outcomeVariants
 		}
 	}
 
@@ -208,14 +244,16 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 		if joinTargetScenarioIDs[scenarioID] {
 			scenarioInput["cardinality"] = "named-product"
 		}
-		variants, declared := declaredVariants[scenarioID]
-		if !declared {
-			terminal, _ := outcome["terminal"].(bool)
-			if terminal {
-				variants = []any{"TERMINAL"}
-			} else {
-				variants = []any{"SUCCESS"}
+		scenarioOutcome := map[string]any{"portId": scenarioCellID + ":outcome", "contractId": outcomeContractID}
+		if declared, present := declaredVariants[scenarioID]; present {
+			scenarioOutcome["variants"] = declared.variants
+			if len(declared.variantClassifications) > 0 {
+				scenarioOutcome["variantClassifications"] = declared.variantClassifications
 			}
+		} else if terminal, _ := outcome["terminal"].(bool); terminal {
+			scenarioOutcome["variants"] = []any{"TERMINAL"}
+		} else {
+			scenarioOutcome["variants"] = []any{"SUCCESS"}
 		}
 		eventAuthorityID := textValue(event["executionAuthorityId"])
 		if _, err := compilerText(event["executionAuthorityId"], "EXECUTION_AUTHORITY_ID"); err != nil {
@@ -225,7 +263,6 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 		if err != nil {
 			return nil, err
 		}
-		scenarioOutcome := map[string]any{"portId": scenarioCellID + ":outcome", "contractId": outcomeContractID, "variants": variants}
 		scenarioCell := map[string]any{
 			"cellId":                 scenarioCellID,
 			"semanticAddress":        capabilityID + "/scenario/" + scenarioID,
@@ -317,6 +354,17 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 					operationOutcomeContract = "semantic-value.v1"
 				}
 			}
+			operationOutcome := map[string]any{"variants": []any{"SUCCESS", "FAILURE", "CANCELLED"}}
+			if outcomeVariantsValue, present := operation["outcomeVariants"]; present {
+				declaredOutcome, err := compilerClassifiedOutcomeVariants(outcomeVariantsValue, "OPERATION_OUTCOME_VARIANTS")
+				if err != nil {
+					return nil, err
+				}
+				operationOutcome = map[string]any{"variants": declaredOutcome.variants}
+				if len(declaredOutcome.variantClassifications) > 0 {
+					operationOutcome["variantClassifications"] = declaredOutcome.variantClassifications
+				}
+			}
 			var config map[string]any
 			if binding != nil {
 				config, err = compilerObject(binding["configuration"], "PORT_CONFIGURATION")
@@ -370,6 +418,10 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 			if err != nil {
 				return nil, err
 			}
+			mechanicOutcome := map[string]any{"portId": operationCellID + ":outcome", "contractId": operationOutcomeContract}
+			for key, value := range operationOutcome {
+				mechanicOutcome[key] = value
+			}
 			cells = append(cells, map[string]any{
 				"cellId":          operationCellID,
 				"semanticAddress": capabilityID + "/scenario/" + scenarioID + "/operation/" + operationID,
@@ -384,7 +436,7 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 					"providerSlotId":  providerSlotID,
 					"configuration":   configuration,
 				},
-				"outcome":                map[string]any{"portId": operationCellID + ":outcome", "contractId": operationOutcomeContract, "variants": []any{"SUCCESS", "FAILURE", "CANCELLED"}},
+				"outcome":                mechanicOutcome,
 				"sourcePointers":         []any{operationPointer},
 				"sourceAuthorityDigests": []any{authorityDigest},
 			})

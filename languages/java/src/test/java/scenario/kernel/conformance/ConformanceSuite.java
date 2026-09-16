@@ -139,6 +139,7 @@ public final class ConformanceSuite {
                 run("decomposed transformation retains its entering carrier", ConformanceSuite::decomposedTransformationCarrier);
                 run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
                 run("graph compilation parity", ConformanceSuite::graphCompilationParity);
+                run("graph classification parity", ConformanceSuite::graphClassificationParity);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
                 run("semantic execution graph declared read provider", ConformanceSuite::semanticExecutionGraphDeclaredReadProvider);
@@ -269,6 +270,29 @@ public final class ConformanceSuite {
             "graph compilation cell count");
         equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
             "graph compilation edge count");
+    }
+
+    private static void graphClassificationParity() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-compilation-classification.sources.json")));
+        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
+        Map<String, Object> graph = object(compiled.get("graph"));
+        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
+            "graph classification digest");
+        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
+            "graph classification cell count");
+        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
+            "graph classification edge count");
+        Map<String, Map<String, Object>> classified = new LinkedHashMap<>();
+        for (Map<String, Object> cell : objects(graph.get("cells"))) {
+            Object classifications = object(cell.get("outcome")).get("variantClassifications");
+            if (classifications != null) classified.put(string(cell.get("cellId")), object(classifications));
+        }
+        equal(2, classified.size(), "graph classification classified cell count");
+        equal(map("SUCCESS", "success", "FAILURE", "failure"),
+            classified.get("cell:scenario:root"), "scenario outcome classifications");
+        equal(map("SUCCESS", "success", "FAILURE", "failure", "CANCELLED", "failure"),
+            classified.get("cell:mechanic:root.fold"), "operation outcome classifications");
     }
 
     private static void semanticExecutionGraphOverlayProvider() throws Exception {

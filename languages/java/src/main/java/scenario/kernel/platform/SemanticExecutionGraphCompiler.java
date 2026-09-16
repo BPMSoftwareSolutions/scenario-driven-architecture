@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Set;
 
 public final class SemanticExecutionGraphCompiler {
+    private static final List<String> DECLARED_CLASSIFICATIONS = List.of("success", "failure");
+
     private final SemanticTransformationGraphCompiler transformationCompiler = new SemanticTransformationGraphCompiler();
     private final SemanticExecutionGraphValidator validator = new SemanticExecutionGraphValidator();
 
@@ -31,12 +33,12 @@ public final class SemanticExecutionGraphCompiler {
         Map<String, Object> sourceMap = new LinkedHashMap<>();
         List<Map<String, Object>> pendingInvocations = new ArrayList<>();
 
-        Map<String, List<String>> declaredVariants = new LinkedHashMap<>();
+        Map<String, DeclaredOutcomeVariants> declaredVariants = new LinkedHashMap<>();
         for (Object item : listOrEmpty(sources.get("scenarioOutcomes"))) {
             Map<String, Object> declared = object(item, "SCENARIO_OUTCOME");
             declaredVariants.put(
                 text(declared.get("scenarioId"), "SCENARIO_OUTCOME_SCENARIO_ID"),
-                texts(array(declared.get("variants"), "SCENARIO_OUTCOME_VARIANTS"), "SCENARIO_OUTCOME_VARIANT"));
+                declaredOutcomeVariants(declared.get("variants"), "SCENARIO_OUTCOME_VARIANTS"));
         }
         Map<String, Map<String, Object>> authorityByScenario = new LinkedHashMap<>();
         for (Object item : listOrEmpty(sources.get("executionAuthorities"))) {
@@ -78,9 +80,11 @@ public final class SemanticExecutionGraphCompiler {
             }
             String scenarioCellId = "cell:scenario:" + scenarioId;
             String scenarioPointer = "scenarios#/" + scenarioIndex;
-            List<String> variants = declaredVariants.containsKey(scenarioId)
-                ? declaredVariants.get(scenarioId)
-                : List.of(Boolean.TRUE.equals(outcome.get("terminal")) ? "TERMINAL" : "SUCCESS");
+            DeclaredOutcomeVariants declaredScenarioOutcome = declaredVariants.get(scenarioId);
+            if (declaredScenarioOutcome == null) {
+                declaredScenarioOutcome = new DeclaredOutcomeVariants(
+                    List.of(Boolean.TRUE.equals(outcome.get("terminal")) ? "TERMINAL" : "SUCCESS"), Map.of());
+            }
             Map<String, Object> scenarioInput = new LinkedHashMap<>();
             scenarioInput.put("portId", scenarioCellId + ":input");
             scenarioInput.put("contractId", text(inputContract.get("contractId"), "INPUT_CONTRACT_ID"));
@@ -96,10 +100,14 @@ public final class SemanticExecutionGraphCompiler {
                 "authorityId", text(event.get("executionAuthorityId"), "EXECUTION_AUTHORITY_ID"),
                 "authorityDigest", GraphNormalizer.sha256(authority),
                 "protocolRef", "cell-execution-protocol.v1"));
-            scenarioCell.put("outcome", mapOf(
+            Map<String, Object> scenarioOutcome = mapOf(
                 "portId", scenarioCellId + ":outcome",
                 "contractId", text(outcomeContract.get("contractId"), "OUTCOME_CONTRACT_ID"),
-                "variants", variants));
+                "variants", declaredScenarioOutcome.variants());
+            if (!declaredScenarioOutcome.variantClassifications().isEmpty()) {
+                scenarioOutcome.put("variantClassifications", declaredScenarioOutcome.variantClassifications());
+            }
+            scenarioCell.put("outcome", scenarioOutcome);
             scenarioCell.put("sourcePointers", List.of(scenarioPointer));
             scenarioCell.put("sourceAuthorityDigests", List.of(authorityDigest));
             if (Boolean.TRUE.equals(outcome.get("terminal"))) scenarioCell.put("terminal", true);
@@ -145,6 +153,9 @@ public final class SemanticExecutionGraphCompiler {
                     operationOutcomeContract = operationIndex == operations.size() - 1
                         ? text(outcomeContract.get("contractId"), "OUTCOME_CONTRACT_ID") : "semantic-value.v1";
                 }
+                DeclaredOutcomeVariants operationOutcome = operation.containsKey("outcomeVariants")
+                    ? declaredOutcomeVariants(operation.get("outcomeVariants"), "OPERATION_OUTCOME_VARIANTS")
+                    : new DeclaredOutcomeVariants(List.of("SUCCESS", "FAILURE", "CANCELLED"), Map.of());
                 Map<String, Object> config = binding != null ? object(binding.get("configuration"), "PORT_CONFIGURATION") : null;
                 String declaredTransformationId = config != null ? optionalText(config.get("transformationId")) : null;
                 Map<String, Object> declared = declaredTransformationId != null ? transformationById.get(declaredTransformationId) : null;
@@ -188,10 +199,14 @@ public final class SemanticExecutionGraphCompiler {
                 operationCell.put("parentCellId", scenarioCellId);
                 operationCell.put("input", mapOf("portId", operationCellId + ":input", "contractId", operationInputContract));
                 operationCell.put("execution", operationExecution);
-                operationCell.put("outcome", mapOf(
+                Map<String, Object> operationOutcomeFields = mapOf(
                     "portId", operationCellId + ":outcome",
                     "contractId", operationOutcomeContract,
-                    "variants", List.of("SUCCESS", "FAILURE", "CANCELLED")));
+                    "variants", operationOutcome.variants());
+                if (!operationOutcome.variantClassifications().isEmpty()) {
+                    operationOutcomeFields.put("variantClassifications", operationOutcome.variantClassifications());
+                }
+                operationCell.put("outcome", operationOutcomeFields);
                 operationCell.put("sourcePointers", List.of(operationPointer));
                 operationCell.put("sourceAuthorityDigests", List.of(authorityDigest));
                 cells.add(operationCell);
@@ -411,6 +426,30 @@ public final class SemanticExecutionGraphCompiler {
         return null;
     }
 
+    private record DeclaredOutcomeVariants(List<String> variants, Map<String, Object> variantClassifications) {}
+
+    private static DeclaredOutcomeVariants declaredOutcomeVariants(Object values, String label) {
+        List<String> variants = new ArrayList<>();
+        Map<String, Object> variantClassifications = new LinkedHashMap<>();
+        for (Object value : array(values, label)) {
+            if (value instanceof String string) {
+                variants.add(text(string, label));
+                continue;
+            }
+            Map<String, Object> declared = object(value, label);
+            String variantId = text(declared.get("variantId"), label);
+            variants.add(variantId);
+            if (!declared.containsKey("classification")) continue;
+            Object classification = declared.get("classification");
+            if (!(classification instanceof String string) || !DECLARED_CLASSIFICATIONS.contains(string)) {
+                throw new IllegalArgumentException(
+                    "GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '" + String.valueOf(classification) + "'.");
+            }
+            variantClassifications.put(variantId, string);
+        }
+        return new DeclaredOutcomeVariants(variants, variantClassifications);
+    }
+
     private static Map<String, Object> object(Object value, String label) {
         if (value instanceof Map<?, ?>) return cast(value);
         throw new IllegalArgumentException("GRAPH_COMPILER_INVALID_" + label);
@@ -437,12 +476,6 @@ public final class SemanticExecutionGraphCompiler {
     private static String optionalText(Object value) {
         if (value instanceof String string && !string.isEmpty()) return string;
         return null;
-    }
-
-    private static List<String> texts(List<Object> values, String label) {
-        List<String> result = new ArrayList<>();
-        for (Object value : values) result.add(text(value, label));
-        return result;
     }
 
     private static List<String> strings(Object value) {

@@ -70,6 +70,31 @@ def _optional_text(value: object) -> str | None:
     return value if isinstance(value, str) and value != "" else None
 
 
+_DECLARED_CLASSIFICATIONS = ("success", "failure")
+
+
+def _declared_outcome_variants(values: object, label: str) -> dict[str, Any]:
+    variants: list[str] = []
+    variant_classifications: dict[str, str] = {}
+    for value in _array(values, label):
+        if isinstance(value, str):
+            variants.append(_text(value, label))
+            continue
+        declared = _object(value, label)
+        variant_id = _text(declared.get("variantId"), label)
+        variants.append(variant_id)
+        if "classification" not in declared:
+            continue
+        classification = declared["classification"]
+        if classification not in _DECLARED_CLASSIFICATIONS:
+            raise ValueError(f"GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '{classification}'.")
+        variant_classifications[variant_id] = classification
+    result: dict[str, Any] = {"variants": variants}
+    if variant_classifications:
+        result["variantClassifications"] = variant_classifications
+    return result
+
+
 def _sorted_strings(values: Sequence[str]) -> list[str]:
     return sorted(values, key=_collation_key)
 
@@ -518,7 +543,7 @@ class SemanticExecutionGraphCompiler:
         source_map: dict[str, list[str]] = {}
         pending_invocations: list[dict[str, Any]] = []
         declared_variants = {
-            _text(item["scenarioId"], "SCENARIO_OUTCOME_SCENARIO_ID"): [_text(value, "SCENARIO_OUTCOME_VARIANT") for value in _array(item["variants"], "SCENARIO_OUTCOME_VARIANTS")]
+            _text(item["scenarioId"], "SCENARIO_OUTCOME_SCENARIO_ID"): _declared_outcome_variants(item["variants"], "SCENARIO_OUTCOME_VARIANTS")
             for item in cast(Sequence[Mapping[str, Any]], sources.get("scenarioOutcomes") or [])
         }
         scenarios = [_object(item, "SCENARIO") for item in _array(sources["scenarios"], "SCENARIOS")]
@@ -545,6 +570,7 @@ class SemanticExecutionGraphCompiler:
                 raise ValueError(f"GRAPH_COMPILER_MISSING_EXECUTION_AUTHORITY: '{scenario_id}'.")
             scenario_cell_id = f"cell:scenario:{scenario_id}"
             scenario_pointer = f"scenarios#/{scenario_index}"
+            declared_scenario_outcome = declared_variants.get(scenario_id) or {"variants": ["TERMINAL" if outcome.get("terminal") is True else "SUCCESS"]}
             scenario_cell = {
                 "cellId": scenario_cell_id,
                 "semanticAddress": f"{capability_id}/scenario/{scenario_id}",
@@ -552,7 +578,7 @@ class SemanticExecutionGraphCompiler:
                 "parentCellId": None,
                 "input": {"portId": f"{scenario_cell_id}:input", "contractId": _text(input_contract["contractId"], "INPUT_CONTRACT_ID"), **({"cardinality": "named-product"} if scenario_id in join_target_scenario_ids else {})},
                 "execution": {"kind": "scenario", "authorityId": _text(event["executionAuthorityId"], "EXECUTION_AUTHORITY_ID"), "authorityDigest": sha256(authority), "protocolRef": "cell-execution-protocol.v1"},
-                "outcome": {"portId": f"{scenario_cell_id}:outcome", "contractId": _text(outcome_contract["contractId"], "OUTCOME_CONTRACT_ID"), "variants": declared_variants.get(scenario_id, ["TERMINAL" if outcome.get("terminal") is True else "SUCCESS"])},
+                "outcome": {"portId": f"{scenario_cell_id}:outcome", "contractId": _text(outcome_contract["contractId"], "OUTCOME_CONTRACT_ID"), **declared_scenario_outcome},
                 "sourcePointers": [scenario_pointer],
                 "sourceAuthorityDigests": [authority_digest],
             }
@@ -576,6 +602,7 @@ class SemanticExecutionGraphCompiler:
                 provider_slot_id = body_provider_slot_id if is_for_each else (_optional_text(operation.get("providerSlotId")) or f"slot:{operation_cell_id}")
                 operation_input_contract = _optional_text(operation.get("inputContractId")) or (_text(input_contract["contractId"], "INPUT_CONTRACT_ID") if operation_index == 0 else "semantic-value.v1")
                 operation_outcome_contract = _optional_text(operation.get("outcomeContractId")) or (_text(outcome_contract["contractId"], "OUTCOME_CONTRACT_ID") if operation_index == len(operations) - 1 else "semantic-value.v1")
+                operation_outcome = {"variants": ["SUCCESS", "FAILURE", "CANCELLED"]} if "outcomeVariants" not in operation else _declared_outcome_variants(operation["outcomeVariants"], "OPERATION_OUTCOME_VARIANTS")
                 config = _object(binding["configuration"], "PORT_CONFIGURATION") if binding and binding.get("configuration") is not None else None
                 declared_transformation_id = _optional_text(config.get("transformationId")) if config else None
                 declared = transformation_by_id.get(declared_transformation_id) if declared_transformation_id else None
@@ -596,7 +623,7 @@ class SemanticExecutionGraphCompiler:
                     "parentCellId": scenario_cell_id,
                     "input": {"portId": f"{operation_cell_id}:input", "contractId": operation_input_contract},
                     "execution": execution,
-                    "outcome": {"portId": f"{operation_cell_id}:outcome", "contractId": operation_outcome_contract, "variants": ["SUCCESS", "FAILURE", "CANCELLED"]},
+                    "outcome": {"portId": f"{operation_cell_id}:outcome", "contractId": operation_outcome_contract, **operation_outcome},
                     "sourcePointers": [operation_pointer],
                     "sourceAuthorityDigests": [authority_digest],
                 })

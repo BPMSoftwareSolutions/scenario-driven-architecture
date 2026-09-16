@@ -20,6 +20,30 @@ public sealed class SemanticExecutionGraphCompilerTests
     }
 
     [Fact]
+    public async Task Cross_target_graph_compilation_carries_declared_outcome_classifications()
+    {
+        var fixture = await LoadFixtureAsync("graph-compilation-classification.sources.json");
+        var compiler = new SemanticExecutionGraphCompiler();
+
+        var compiled = compiler.Compile(fixture["sources"]!.AsObject());
+        var graph = compiled["graph"]!.AsObject();
+
+        Assert.Equal(fixture["expectedGraphDigest"]!.GetValue<string>(), SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph));
+        Assert.Equal(fixture["expectedCellCount"]!.GetValue<int>(), graph["cells"]!.AsArray().Count);
+        Assert.Equal(fixture["expectedEdgeCount"]!.GetValue<int>(), graph["edges"]!.AsArray().Count);
+
+        var classified = graph["cells"]!.AsArray()
+            .Select(cell => cell!.AsObject())
+            .Where(cell => cell["outcome"]!["variantClassifications"] is JsonObject)
+            .ToDictionary(cell => cell["cellId"]!.GetValue<string>(), cell => cell["outcome"]!["variantClassifications"]);
+        Assert.Equal(2, classified.Count);
+        Assert.True(JsonNode.DeepEquals(classified["cell:scenario:root"],
+            new JsonObject { ["SUCCESS"] = "success", ["FAILURE"] = "failure" }));
+        Assert.True(JsonNode.DeepEquals(classified["cell:mechanic:root.fold"],
+            new JsonObject { ["SUCCESS"] = "success", ["FAILURE"] = "failure", ["CANCELLED"] = "failure" }));
+    }
+
+    [Fact]
     public async Task Provider_boundary_compiles_the_same_graph()
     {
         var fixture = await LoadFixtureAsync();
@@ -115,14 +139,14 @@ public sealed class SemanticExecutionGraphCompilerTests
         Assert.True(JsonNode.DeepEquals(compiled["input"], new JsonObject { ["case"] = "alpha" }));
     }
 
-    private static async Task<JsonObject> LoadFixtureAsync()
+    private static async Task<JsonObject> LoadFixtureAsync(string fixtureName = "graph-compilation.sources.json")
     {
         var fixturePath = Path.Combine(
             RepositoryPaths.RepositoryRoot,
             "conformance",
             "execution-graph",
             "fixtures",
-            "graph-compilation.sources.json");
+            fixtureName);
         return JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
     }
 }

@@ -19,6 +19,29 @@ def test_cross_target_graph_compilation_reproduces_the_canonical_graph_digest() 
     assert len(compiled["graph"]["edges"]) == fixture["expectedEdgeCount"]
 
 
+def test_declared_outcome_variant_classifications_match_the_node_compiled_graph() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/graph-compilation-classification.sources.json"
+    ).read_text())
+
+    compiled = SemanticExecutionGraphCompiler().compile(fixture["sources"])
+    graph = compiled["graph"]
+
+    assert canonical_graph_digest(graph) == fixture["expectedGraphDigest"]
+    assert len(graph["cells"]) == fixture["expectedCellCount"]
+    assert len(graph["edges"]) == fixture["expectedEdgeCount"]
+    classified = {
+        cell["cellId"]: cell["outcome"]["variantClassifications"]
+        for cell in graph["cells"]
+        if "variantClassifications" in cell["outcome"]
+    }
+    assert classified == {
+        "cell:mechanic:root.fold": {"SUCCESS": "success", "FAILURE": "failure", "CANCELLED": "failure"},
+        "cell:scenario:root": {"SUCCESS": "success", "FAILURE": "failure"},
+    }
+
+
 def test_provider_boundary_compiles_the_same_graph() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     fixture = json.loads((

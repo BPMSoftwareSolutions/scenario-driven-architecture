@@ -107,6 +107,69 @@ JsonValue string_array(const std::vector<std::string>& values) {
   return JsonValue(std::move(array));
 }
 
+std::string js_value_text(const JsonValue& value) {
+  switch (value.type()) {
+    case JsonValue::Type::Null: return "null";
+    case JsonValue::Type::Boolean: return value.as_boolean() ? "true" : "false";
+    case JsonValue::Type::Number: return number_text(value.as_number());
+    case JsonValue::Type::String: return value.as_string();
+    case JsonValue::Type::Array: {
+      std::string result;
+      const auto& items = value.as_array();
+      for (std::size_t index = 0; index < items.size(); ++index) {
+        if (index != 0) result.push_back(',');
+        result += js_value_text(items[index]);
+      }
+      return result;
+    }
+    case JsonValue::Type::Object: return "[object Object]";
+  }
+  return std::string();
+}
+
+struct DeclaredOutcomeVariants {
+  std::vector<std::string> variants;
+  std::vector<std::pair<std::string, std::string>> classifications;
+};
+
+DeclaredOutcomeVariants declared_outcome_variants(const JsonValue* values,
+                                                  const std::string& label) {
+  DeclaredOutcomeVariants declared;
+  for (const JsonValue& value : require_array(values, label)) {
+    std::string variant_id;
+    if (value.is_string()) {
+      variant_id = require_text(&value, label);
+    } else {
+      const JsonValue& entry = require_object(&value, label);
+      variant_id = require_text_member(entry, "variantId", label);
+      const JsonValue* classification = member(entry, "classification");
+      if (classification != nullptr) {
+        const std::string classification_text =
+            classification->is_string() ? classification->as_string() : std::string();
+        if (!classification->is_string() ||
+            (classification_text != "success" && classification_text != "failure")) {
+          throw std::runtime_error("GRAPH_COMPILER_INVALID_OUTCOME_CLASSIFICATION: '" +
+                                   js_value_text(*classification) + "'.");
+        }
+        declared.classifications.emplace_back(variant_id, classification_text);
+      }
+    }
+    declared.variants.push_back(std::move(variant_id));
+  }
+  return declared;
+}
+
+void set_outcome_variants(JsonObject& outcome, const DeclaredOutcomeVariants& declared) {
+  outcome.set("variants", string_array(declared.variants));
+  if (!declared.classifications.empty()) {
+    JsonObject classifications;
+    for (const auto& [variant_id, classification] : declared.classifications) {
+      classifications.set(variant_id, JsonValue(classification));
+    }
+    outcome.set("variantClassifications", JsonValue(std::move(classifications)));
+  }
+}
+
 JsonValue object_value(
     std::initializer_list<std::pair<std::string, JsonValue>> entries) {
   JsonObject result;
@@ -203,17 +266,13 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
   std::vector<PendingInvocation> pending_invocations;
   JsonObject source_map;
 
-  std::map<std::string, std::vector<std::string>> declared_variants;
+  std::map<std::string, DeclaredOutcomeVariants> declared_variants;
   for (const JsonValue& declared : scenario_outcomes) {
     const JsonValue& entry = require_object(&declared, "SCENARIO_OUTCOME");
     const std::string scenario_id =
         require_text_member(entry, "scenarioId", "SCENARIO_OUTCOME_SCENARIO_ID");
-    std::vector<std::string> variants;
-    for (const JsonValue& value :
-         require_array_member(entry, "variants", "SCENARIO_OUTCOME_VARIANTS")) {
-      variants.push_back(require_text(&value, "SCENARIO_OUTCOME_VARIANT"));
-    }
-    declared_variants[scenario_id] = std::move(variants);
+    declared_variants[scenario_id] =
+        declared_outcome_variants(member(entry, "variants"), "SCENARIO_OUTCOME_VARIANTS");
   }
 
   std::map<std::string, const JsonValue*> authority_by_scenario;
@@ -264,12 +323,13 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
     const std::string scenario_cell_id = "cell:scenario:" + scenario_id;
     const std::string scenario_pointer = "scenarios#/" + std::to_string(scenario_index);
 
-    std::vector<std::string> variants;
+    DeclaredOutcomeVariants declared_scenario_outcome;
     const auto declared_it = declared_variants.find(scenario_id);
     if (declared_it != declared_variants.end()) {
-      variants = declared_it->second;
+      declared_scenario_outcome = declared_it->second;
     } else {
-      variants.push_back(flag_true(outcome, "terminal") ? "TERMINAL" : "SUCCESS");
+      declared_scenario_outcome.variants.push_back(flag_true(outcome, "terminal") ? "TERMINAL"
+                                                                                 : "SUCCESS");
     }
 
     {
@@ -300,7 +360,7 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
       scenario_outcome.set("contractId",
                            JsonValue(require_text_member(outcome_contract, "contractId",
                                                          "OUTCOME_CONTRACT_ID")));
-      scenario_outcome.set("variants", string_array(variants));
+      set_outcome_variants(scenario_outcome, declared_scenario_outcome);
       scenario_cell.set("outcome", JsonValue(std::move(scenario_outcome)));
       scenario_cell.set("sourcePointers", string_array({scenario_pointer}));
       scenario_cell.set("sourceAuthorityDigests", string_array({authorityDigest}));
@@ -380,6 +440,15 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
             operation_index == operations.size() - 1
                 ? require_text_member(outcome_contract, "contractId", "OUTCOME_CONTRACT_ID")
                 : "semantic-value.v1";
+      }
+
+      DeclaredOutcomeVariants declared_operation_outcome;
+      const JsonValue* declared_operation_variants = member(operation, "outcomeVariants");
+      if (declared_operation_variants == nullptr) {
+        declared_operation_outcome.variants = {"SUCCESS", "FAILURE", "CANCELLED"};
+      } else {
+        declared_operation_outcome =
+            declared_outcome_variants(declared_operation_variants, "OPERATION_OUTCOME_VARIANTS");
       }
 
       const JsonValue* config = nullptr;
@@ -470,7 +539,7 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
         JsonObject operation_outcome;
         operation_outcome.set("portId", JsonValue(operation_cell_id + ":outcome"));
         operation_outcome.set("contractId", JsonValue(operation_outcome_contract));
-        operation_outcome.set("variants", string_array({"SUCCESS", "FAILURE", "CANCELLED"}));
+        set_outcome_variants(operation_outcome, declared_operation_outcome);
         operation_cell.set("outcome", JsonValue(std::move(operation_outcome)));
         operation_cell.set("sourcePointers", string_array({operation_pointer}));
         operation_cell.set("sourceAuthorityDigests", string_array({authorityDigest}));
