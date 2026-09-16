@@ -30,6 +30,18 @@ const JsonValue* member(const JsonValue& value, std::string_view key) {
   return value.as_object().find(key);
 }
 
+std::string text_of(const JsonValue& value, std::string_view key,
+                    const std::string& fallback = std::string()) {
+  const JsonValue* found = member(value, key);
+  return (found != nullptr && found->is_string()) ? found->as_string() : fallback;
+}
+
+std::size_t number_size(const JsonValue& value, std::string_view key) {
+  const JsonValue* found = member(value, key);
+  return (found != nullptr && found->is_number()) ? static_cast<std::size_t>(found->as_number())
+                                                  : 0;
+}
+
 JsonValue read_json_file(const std::filesystem::path& path) {
   std::ifstream stream(path, std::ios::binary);
   if (!stream) throw std::runtime_error("cannot read fixture: " + path.string());
@@ -90,7 +102,7 @@ std::size_t classified_cell_count(const JsonValue& graph) {
 }
 
 struct Expectation {
-  const char* digest;
+  std::string digest;
   std::size_t cells;
   std::size_t edges;
 };
@@ -190,6 +202,34 @@ int main(int argc, char* argv[]) {
       ok = false;
     }
     if (!check_classified_cell(classification_compilation.graph, "cell:mechanic:root.invoke", {})) {
+      ok = false;
+    }
+
+    const JsonValue effect_document = read_json_file(
+        root / "conformance/execution-graph/fixtures/graph-compilation-effect-descent.sources.json");
+    const JsonValue* effect_sources = member(effect_document, "sources");
+    if (effect_sources == nullptr) throw std::runtime_error("fixture is missing 'sources'");
+    const ExecutionGraphCompilation effect_compilation =
+        SemanticExecutionGraphCompiler().compile(*effect_sources);
+    ok = check_graph(
+             "  graph-compilation-effect-descent", effect_compilation.graph,
+             Expectation{text_of(effect_document, "expectedGraphDigest"),
+                         number_size(effect_document, "expectedCellCount"),
+                         number_size(effect_document, "expectedEdgeCount")}) &&
+         ok;
+    const JsonValue* physical_cell = find_cell(effect_compilation.graph, "cell:physical:exchange");
+    bool marks_observational = false;
+    bool descends_from_provider = false;
+    if (physical_cell != nullptr) {
+      const JsonValue* execution = member(*physical_cell, "execution");
+      if (execution != nullptr) {
+        const JsonValue* marker = member(*execution, "observational");
+        marks_observational = marker != nullptr && marker->is_boolean() && marker->as_boolean();
+      }
+      descends_from_provider = text_of(*physical_cell, "parentCellId") == "cell:provider:exchange";
+    }
+    if (!marks_observational || !descends_from_provider) {
+      std::cerr << "FAIL: effect descent physical cell is not an observational provider child\n";
       ok = false;
     }
 

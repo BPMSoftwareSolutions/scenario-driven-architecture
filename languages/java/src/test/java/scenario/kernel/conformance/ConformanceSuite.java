@@ -138,8 +138,10 @@ public final class ConformanceSuite {
                 run("nested decomposition returns through its parent outcome", ConformanceSuite::nestedDecomposition);
                 run("decomposed transformation retains its entering carrier", ConformanceSuite::decomposedTransformationCarrier);
                 run("physical effects require a physical cell and provider testimony", ConformanceSuite::physicalEffectAdmission);
+                run("observational physical descent", ConformanceSuite::observationalPhysicalDescent);
                 run("graph compilation parity", ConformanceSuite::graphCompilationParity);
                 run("graph classification parity", ConformanceSuite::graphClassificationParity);
+                run("graph effect descent parity", ConformanceSuite::graphEffectDescentParity);
                 run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
@@ -294,6 +296,33 @@ public final class ConformanceSuite {
             classified.get("cell:scenario:root"), "scenario outcome classifications");
         equal(map("SUCCESS", "success", "FAILURE", "failure", "CANCELLED", "failure"),
             classified.get("cell:mechanic:root.fold"), "operation outcome classifications");
+    }
+
+    private static void graphEffectDescentParity() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-compilation-effect-descent.sources.json")));
+        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
+        Map<String, Object> graph = object(compiled.get("graph"));
+        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
+            "effect descent graph digest");
+        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
+            "effect descent cell count");
+        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
+            "effect descent edge count");
+        Map<String, Object> provider = null;
+        Map<String, Object> physical = null;
+        for (Map<String, Object> cell : objects(graph.get("cells"))) {
+            if ("cell:provider:exchange".equals(cell.get("cellId"))) provider = cell;
+            if ("cell:physical:exchange".equals(cell.get("cellId"))) physical = cell;
+        }
+        check(provider != null && physical != null, "the effect descent materializes provider and physical cells");
+        equal("provider", provider.get("altitude"), "descent provider altitude");
+        equal("physical", physical.get("altitude"), "descent physical altitude");
+        equal(provider.get("cellId"), physical.get("parentCellId"), "the physical cell descends from the provider cell");
+        equal(true, object(physical.get("execution")).get("observational"),
+            "a descent without a declared primitive profile is observational");
+        equal("sda-governed-http-exchange-port.v1", object(physical.get("execution")).get("primitiveProfileId"),
+            "the primitive profile falls back to the effect mechanic");
     }
 
     private static void declaredVariantClassification() throws Exception {
@@ -1432,6 +1461,69 @@ public final class ConformanceSuite {
         equal("failed", failed.get("disposition"), "undeclared physical effect fails");
         check(string(object(failed.get("outcome")).get("message")).contains("UNDECLARED_PHYSICAL_EFFECT"),
             "undeclared physical effect code");
+    }
+
+    private static void observationalPhysicalDescent() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-compilation-effect-descent.sources.json")));
+        Map<String, Object> sources = object(JsonDocuments.parse(JsonDocuments.canonicalize(fixture.get("sources"))));
+        Map<String, Object> operation = objects(objects(sources.get("executionAuthorities")).get(0).get("operations")).get(0);
+        operation.put("outcomeVariants", List.of(
+            map("variantId", "BOUND", "classification", "success"),
+            map("variantId", "CREDENTIAL_NOT_AVAILABLE", "classification", "failure")));
+        Map<String, Object> graph = object(new SemanticExecutionGraphCompiler().compile(sources).get("graph"));
+        Map<String, Object> overlay = overlayFor(graph, map());
+        equal("ADMITTED", new SemanticExecutionGraphValidator().validate(graph, overlay).get("disposition"),
+            "observational descent admission");
+
+        Map<String, Object> providerOutcome = map(
+            "outcomeVariant", "BOUND",
+            "reachedStage", "credential-binding",
+            "exchangeCount", 0L,
+            "transportDisposition", "denied",
+            "redactionVerified", true,
+            "credentialMaterial", "must-not-surface");
+        int[] providerCalls = {0};
+        int[] physicalCalls = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:mechanic:root.exchange", (input, context) -> {
+            throw new AssertionError("the descent operation must not invoke its own provider");
+        });
+        providers.put("provider:cell:provider:exchange", (input, context) -> {
+            providerCalls[0] += 1;
+            equal(map("symbol", "AVGO"), input, "the effect provider receives the operation input");
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(providerOutcome, "BOUND", "completed");
+        });
+        providers.put("provider:cell:physical:exchange", (input, context) -> {
+            physicalCalls[0] += 1;
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(map("outcomeVariant", "CREDENTIAL_NOT_AVAILABLE"));
+        });
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(graph, overlay,
+            SemanticExecutionGraphScheduler.Options.of(providers)).execute(map("symbol", "AVGO"));
+        equal(1, providerCalls[0], "the effect provider is invoked exactly once");
+        equal(0, physicalCalls[0], "the observational physical cell does not invoke a provider");
+        equal(providerOutcome, result.get("outcome"), "the operation outcome is the provider outcome");
+        List<Map<String, Object>> testimony = objects(result.get("cellTestimony"));
+        Map<String, Object> providerTestimony = testimony.get(0);
+        Map<String, Object> physicalTestimony = testimony.get(1);
+        Map<String, Object> operationTestimony = testimony.get(2);
+        equal("cell:provider:exchange", providerTestimony.get("cellId"), "the provider cell testifies first");
+        equal("cell:physical:exchange", physicalTestimony.get("cellId"), "the physical cell testifies second");
+        equal("cell:mechanic:root.exchange", operationTestimony.get("cellId"), "the operation cell testifies on its return");
+        equal("BOUND", physicalTestimony.get("outcomeVariant"), "the physical outcome is the provider outcome variant");
+        equal(map(
+                "reachedStage", "credential-binding",
+                "exchangeCount", 0L,
+                "transportDisposition", "denied",
+                "redactionVerified", true),
+            physicalTestimony.get("providerEvidence"), "the physical testimony echoes bounded provider evidence");
+        equal("success", physicalTestimony.get("outcomeClassification"), "the physical testimony carries the declared classification");
+        equal(providerTestimony.get("outcomeDigest"), physicalTestimony.get("outcomeDigest"),
+            "the physical outcome digest mirrors the provider");
+        equal(providerTestimony.get("outcomeDigest"), operationTestimony.get("outcomeDigest"),
+            "the operation outcome digest is the provider's");
+        check(!JsonDocuments.canonicalize(testimony).contains("credentialMaterial"),
+            "provider credentials never surface in testimony");
     }
 
     private static void expectFailureContains(String code, CheckedRunnable action) throws Exception {

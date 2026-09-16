@@ -288,6 +288,23 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
     binding_by_port[require_text_member(binding, "portId", "PORT_ID")] = &binding;
   }
 
+  std::set<std::string> effect_port_ids = {
+      "sda-external-credential-reference-binding-port.v1",
+      "sda-governed-http-exchange-port.v1"};
+  const auto collect_declared_effect_ports = [&effect_port_ids](const JsonValue& parent) {
+    for (const JsonValue& declared : optional_array_member(parent, "eventPorts")) {
+      const JsonValue& entry = require_object(&declared, "EVENT_PORT");
+      if (optional_text_member(entry, "invocation") == std::optional<std::string>("effects")) {
+        effect_port_ids.insert(require_text_member(entry, "platformCapabilityId", "EVENT_PORT_ID"));
+      }
+    }
+  };
+  collect_declared_effect_ports(sources);
+  const JsonValue* mechanic_registry = member(sources, "mechanicRegistry");
+  if (mechanic_registry != nullptr && mechanic_registry->is_object()) {
+    collect_declared_effect_ports(*mechanic_registry);
+  }
+
   std::map<std::string, const JsonValue*> transformation_by_id;
   for (const JsonValue& item : semantic_transformations) {
     require_object(&item, "TRANSFORMATION");
@@ -601,6 +618,119 @@ ExecutionGraphCompilation SemanticExecutionGraphCompiler::compile(const JsonValu
              {"entryCellIds", string_array(fragment.entryCellIds)},
              {"exitCellIds", string_array(fragment.exitCellIds)},
              {"returnBindingAuthorityId", JsonValue("binding:return:" + operation_cell_id)}}));
+      }
+
+      if (kind == "invoke-port" && binding != nullptr &&
+          effect_port_ids.count(mechanic_id) != 0) {
+        const std::optional<std::string> declared_primitive_profile =
+            config != nullptr ? optional_text_member(*config, "primitiveProfileId")
+                              : std::optional<std::string>();
+        const std::string primitive_profile_id =
+            declared_primitive_profile.has_value() ? *declared_primitive_profile : mechanic_id;
+        const std::string provider_cell_id = "cell:provider:" + operation_id;
+        const std::string physical_cell_id = "cell:physical:" + operation_id;
+        const std::string provider_authority_id = "provider:" + mechanic_id;
+        const std::string physical_authority_id = "physical:" + primitive_profile_id;
+        const std::string descent_authority_digest = sha256_value(object_value(
+            {{"operationCellId", JsonValue(operation_cell_id)},
+             {"physicalCellId", JsonValue(physical_cell_id)}}));
+
+        JsonObject provider_outcome_cell;
+        provider_outcome_cell.set("portId", JsonValue(provider_cell_id + ":outcome"));
+        provider_outcome_cell.set("contractId", JsonValue(operation_outcome_contract));
+        set_outcome_variants(provider_outcome_cell, declared_operation_outcome);
+
+        JsonObject physical_outcome_cell;
+        physical_outcome_cell.set("portId", JsonValue(physical_cell_id + ":outcome"));
+        physical_outcome_cell.set("contractId", JsonValue(operation_outcome_contract));
+        set_outcome_variants(physical_outcome_cell, declared_operation_outcome);
+
+        JsonObject physical_execution;
+        physical_execution.set("kind", JsonValue("physical"));
+        physical_execution.set("authorityId", JsonValue(physical_authority_id));
+        physical_execution.set(
+            "authorityDigest",
+            JsonValue(sha256_value(object_value(
+                {{"operationCellId", JsonValue(operation_cell_id)},
+                 {"primitiveProfileId", JsonValue(primitive_profile_id)}}))));
+        physical_execution.set("protocolRef", JsonValue("cell-execution-protocol.v1"));
+        physical_execution.set("primitiveProfileId", JsonValue(primitive_profile_id));
+        physical_execution.set("providerSlotId", JsonValue("slot:" + physical_cell_id));
+        physical_execution.set("configuration", configuration);
+        if (!declared_primitive_profile.has_value()) {
+          physical_execution.set("observational", JsonValue(true));
+        }
+
+        JsonValue provider_cell_value = object_value(
+            {{"cellId", JsonValue(provider_cell_id)},
+             {"semanticAddress", JsonValue(capabilityId + "/scenario/" + scenario_id +
+                                           "/operation/" + operation_id + "/provider")},
+             {"altitude", JsonValue("provider")},
+             {"parentCellId", JsonValue(operation_cell_id)},
+             {"input", object_value({{"portId", JsonValue(provider_cell_id + ":input")},
+                                     {"contractId", JsonValue(operation_input_contract)}})},
+             {"execution", object_value(
+                  {{"kind", JsonValue("provider")},
+                   {"authorityId", JsonValue(provider_authority_id)},
+                   {"authorityDigest",
+                    JsonValue(sha256_value(object_value(
+                        {{"operationCellId", JsonValue(operation_cell_id)},
+                         {"authorityId", JsonValue(provider_authority_id)}})))},
+                   {"protocolRef", JsonValue("cell-execution-protocol.v1")},
+                   {"providerSlotId", JsonValue("slot:" + provider_cell_id)},
+                   {"configuration", configuration}})},
+             {"outcome", JsonValue(std::move(provider_outcome_cell))},
+             {"sourcePointers", string_array({operation_pointer})},
+             {"sourceAuthorityDigests", string_array({authorityDigest})}});
+        JsonValue physical_cell_value = object_value(
+            {{"cellId", JsonValue(physical_cell_id)},
+             {"semanticAddress", JsonValue(capabilityId + "/scenario/" + scenario_id +
+                                           "/operation/" + operation_id + "/physical")},
+             {"altitude", JsonValue("physical")},
+             {"parentCellId", JsonValue(provider_cell_id)},
+             {"input", object_value({{"portId", JsonValue(physical_cell_id + ":input")},
+                                     {"contractId", JsonValue(operation_outcome_contract)}})},
+             {"execution", JsonValue(std::move(physical_execution))},
+             {"outcome", JsonValue(std::move(physical_outcome_cell))},
+             {"sourcePointers", string_array({operation_pointer})},
+             {"sourceAuthorityDigests", string_array({authorityDigest})}});
+
+        JsonValue descent_edge = make_edge("edge:descent:" + operation_id, "sequence",
+                                           provider_cell_value, physical_cell_value,
+                                           descent_authority_digest, operation_pointer);
+        cells.push_back(std::move(provider_cell_value));
+        cells.push_back(std::move(physical_cell_value));
+        source_map.set(provider_cell_id, string_array({operation_pointer}));
+        source_map.set(physical_cell_id, string_array({operation_pointer}));
+
+        edges.push_back(std::move(descent_edge));
+        JsonObject descent_return;
+        descent_return.set("edgeId", JsonValue("edge:descent-return:" + operation_id));
+        descent_return.set("kind", JsonValue("return"));
+        descent_return.set("from", object_value({{"cellId", JsonValue(physical_cell_id)},
+                                                 {"portId", JsonValue(physical_cell_id + ":outcome")}}));
+        descent_return.set("to", object_value({{"cellId", JsonValue(operation_cell_id)},
+                                               {"portId", JsonValue(operation_cell_id + ":outcome")}}));
+        descent_return.set("edgeContractId", JsonValue(operation_outcome_contract));
+        descent_return.set("authorityDigest", JsonValue(descent_authority_digest));
+        descent_return.set("sourcePointers", string_array({operation_pointer}));
+        edges.push_back(JsonValue(std::move(descent_return)));
+
+        decompositions.push_back(object_value(
+            {{"parentCellId", JsonValue(operation_cell_id)},
+             {"entryCellIds", string_array({provider_cell_id})},
+             {"exitCellIds", string_array({physical_cell_id})},
+             {"returnBindingAuthorityId", JsonValue("binding:return:" + operation_cell_id)}}));
+        required_provider_slots.push_back(object_value(
+            {{"slotId", JsonValue("slot:" + provider_cell_id)},
+             {"cellId", JsonValue(provider_cell_id)},
+             {"mechanicId", JsonValue(mechanic_id)},
+             {"profileConstraints", string_array({"profile-bound"})}}));
+        required_provider_slots.push_back(object_value(
+            {{"slotId", JsonValue("slot:" + physical_cell_id)},
+             {"cellId", JsonValue(physical_cell_id)},
+             {"mechanicId", JsonValue(mechanic_id)},
+             {"profileConstraints", string_array({"profile-bound"})}}));
       }
     }
 

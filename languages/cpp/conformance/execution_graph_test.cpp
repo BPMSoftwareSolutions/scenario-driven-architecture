@@ -131,6 +131,7 @@ struct CellOptions {
   std::string cardinality;
   bool hasConfiguration = false;
   JsonValue configuration;
+  bool observational = false;
   std::map<std::string, std::string> variantClassifications;
 };
 
@@ -151,6 +152,7 @@ JsonValue make_cell(const std::string& id, const CellOptions& options = {}) {
     execution.as_object().set("primitiveProfileId", options.primitiveProfileId);
   }
   if (options.hasConfiguration) execution.as_object().set("configuration", options.configuration);
+  if (options.observational) execution.as_object().set("observational", true);
   JsonValue outcome =
       object({{"portId", id + ":outcome"}, {"contractId", options.outcomeContract}});
   outcome.as_object().set("variants", string_array(options.variants));
@@ -1023,6 +1025,148 @@ void case_outcome_classification() {
         "outcome classification: declared success attaches at physical altitude");
 }
 
+void case_observational_effect_descent() {
+  const JsonValue provider_outcome_value = object(
+      {{"stage", "provider"},
+       {"reachedStage", "response-complete"},
+       {"exchangeCount", 1},
+       {"transportDisposition", "completed"},
+       {"redactionVerified", true},
+       {"credential", "super-secret-credential"}});
+  int provider_calls = 0;
+  int physical_calls = 0;
+
+  const JsonValue mechanic = make_cell("cell:effect-mechanic");
+  CellOptions provider_options;
+  provider_options.altitude = "provider";
+  provider_options.kind = "provider";
+  provider_options.parentCellId = "cell:effect-mechanic";
+  provider_options.hasParent = true;
+  const JsonValue provider = make_cell("cell:effect-provider", provider_options);
+  CellOptions physical_options;
+  physical_options.altitude = "physical";
+  physical_options.kind = "physical";
+  physical_options.parentCellId = "cell:effect-provider";
+  physical_options.hasParent = true;
+  physical_options.primitiveProfileId = "sda-governed-http-exchange-port.v1";
+  physical_options.observational = true;
+  const JsonValue physical = make_cell("cell:effect-physical", physical_options);
+
+  const JsonValue descent = make_edge("edge:descent", "sequence", provider, physical);
+  const JsonValue descent_return = make_edge("edge:descent-return", "return", physical, mechanic);
+  GraphOptions graph_options;
+  graph_options.decompositions.push_back(object(
+      {{"parentCellId", "cell:effect-mechanic"},
+       {"entryCellIds", string_array({"cell:effect-provider"})},
+       {"exitCellIds", string_array({"cell:effect-physical"})},
+       {"returnBindingAuthorityId", "binding:return:cell:effect-mechanic"}}));
+  const JsonValue graph = make_graph("observational-effect-descent", mechanic,
+                                     {mechanic, provider, physical}, {descent, descent_return},
+                                     graph_options);
+
+  std::map<std::string, GraphProvider> providers;
+  providers["provider:cell:effect-provider"] =
+      [&provider_calls, provider_outcome_value](const JsonValue&, const ExecutionContext&) {
+        provider_calls += 1;
+        return outcome_variant(provider_outcome_value, "SUCCESS");
+      };
+  providers["provider:cell:effect-physical"] =
+      [&physical_calls](const JsonValue&, const ExecutionContext&) {
+        physical_calls += 1;
+        return outcome_value(object({{"stage", "physical"}}));
+      };
+
+  const JsonValue result = run_case(graph, providers, object({{"request", 1}}));
+  check(provider_calls == 1, "observational descent: provider invoked exactly once");
+  check(physical_calls == 0, "observational descent: physical provider not invoked");
+  check(*member_ptr(result, "outcome") == provider_outcome_value,
+        "observational descent: operation outcome is the provider outcome");
+  check(text_of(result, "outcomeVariant") == "SUCCESS",
+        "observational descent: operation variant is the provider variant");
+  check(string_array(testimony_ids(result, "cellTestimony", "cellId")) ==
+            string_array({"cell:effect-provider", "cell:effect-physical", "cell:effect-mechanic"}),
+        "observational descent: provider, physical, operation testimony order");
+
+  const JsonValue expected_evidence = object({{"reachedStage", "response-complete"},
+                                              {"exchangeCount", 1},
+                                              {"transportDisposition", "completed"},
+                                              {"redactionVerified", true}});
+  const JsonValue* testimony = member_ptr(result, "cellTestimony");
+  const JsonValue* provider_entry = nullptr;
+  const JsonValue* physical_entry = nullptr;
+  if (testimony != nullptr && testimony->is_array()) {
+    for (const JsonValue& entry : testimony->as_array()) {
+      if (text_of(entry, "cellId") == "cell:effect-provider") provider_entry = &entry;
+      if (text_of(entry, "cellId") == "cell:effect-physical") physical_entry = &entry;
+    }
+  }
+  const JsonValue* provider_evidence =
+      provider_entry != nullptr ? member_ptr(*provider_entry, "providerEvidence") : nullptr;
+  const JsonValue* physical_evidence =
+      physical_entry != nullptr ? member_ptr(*physical_entry, "providerEvidence") : nullptr;
+  check(provider_evidence != nullptr && *provider_evidence == expected_evidence,
+        "observational descent: provider testimony carries bounded evidence");
+  check(physical_evidence != nullptr && *physical_evidence == expected_evidence,
+        "observational descent: physical testimony carries bounded evidence");
+}
+
+void case_executable_physical_descent() {
+  const JsonValue provider_outcome_value = object({{"stage", "provider"}});
+  int provider_calls = 0;
+  int physical_calls = 0;
+  JsonValue physical_input;
+
+  const JsonValue mechanic = make_cell("cell:executable-mechanic");
+  CellOptions provider_options;
+  provider_options.altitude = "provider";
+  provider_options.kind = "provider";
+  provider_options.parentCellId = "cell:executable-mechanic";
+  provider_options.hasParent = true;
+  const JsonValue provider = make_cell("cell:executable-provider", provider_options);
+  CellOptions physical_options;
+  physical_options.altitude = "physical";
+  physical_options.kind = "physical";
+  physical_options.parentCellId = "cell:executable-provider";
+  physical_options.hasParent = true;
+  physical_options.primitiveProfileId = "sda-declared-primitive-profile.v1";
+  const JsonValue physical = make_cell("cell:executable-physical", physical_options);
+
+  const JsonValue descent = make_edge("edge:executable-descent", "sequence", provider, physical);
+  const JsonValue descent_return =
+      make_edge("edge:executable-descent-return", "return", physical, mechanic);
+  GraphOptions graph_options;
+  graph_options.decompositions.push_back(object(
+      {{"parentCellId", "cell:executable-mechanic"},
+       {"entryCellIds", string_array({"cell:executable-provider"})},
+       {"exitCellIds", string_array({"cell:executable-physical"})},
+       {"returnBindingAuthorityId", "binding:return:cell:executable-mechanic"}}));
+  const JsonValue graph = make_graph("executable-physical-descent", mechanic,
+                                     {mechanic, provider, physical}, {descent, descent_return},
+                                     graph_options);
+
+  std::map<std::string, GraphProvider> providers;
+  providers["provider:cell:executable-provider"] =
+      [&provider_calls, provider_outcome_value](const JsonValue&, const ExecutionContext&) {
+        provider_calls += 1;
+        return outcome_variant(provider_outcome_value, "SUCCESS");
+      };
+  providers["provider:cell:executable-physical"] =
+      [&physical_calls, &physical_input](const JsonValue& input, const ExecutionContext&) {
+        physical_calls += 1;
+        physical_input = input;
+        return outcome_value(object({{"stage", "physical"}}));
+      };
+
+  const JsonValue root_input = object({{"request", 2}});
+  const JsonValue result = run_case(graph, providers, root_input);
+  check(provider_calls == 1, "executable descent: provider invoked exactly once");
+  check(physical_calls == 1, "executable descent: physical provider invoked");
+  check(physical_input == root_input,
+        "executable descent: physical runs with the port's declared input");
+  check(*member_ptr(result, "outcome") == provider_outcome_value,
+        "executable descent: operation outcome is the provider outcome");
+}
+
 void case_native_contract_admission() {
   CellOptions admit_options;
   admit_options.authorityId = "operation:sda-schema-contract-admission.v1";
@@ -1116,6 +1260,8 @@ int main(int argc, char* argv[]) {
     case_route_cancelled_recurrence();
     case_exceptional_routes();
     case_outcome_classification();
+    case_observational_effect_descent();
+    case_executable_physical_descent();
     case_native_contract_admission();
 
     std::cout << "CPP EXECUTION GRAPH: tests " << g_checks << ", pass " << (g_checks - g_failures)

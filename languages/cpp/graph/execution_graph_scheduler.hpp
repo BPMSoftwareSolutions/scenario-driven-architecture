@@ -112,6 +112,8 @@ class SemanticExecutionGraphScheduler {
   std::map<std::string, const JsonValue*> recurrences_;
   std::map<std::string, const JsonValue*> decompositions_;
   std::map<std::string, int> recurrenceLimits_;
+  std::map<std::string, JsonValue> portInputByProviderCell_;
+  std::map<std::string, ProviderOutcome> providerOutcomeByParentExecution_;
 };
 
 }  // namespace sda::graph

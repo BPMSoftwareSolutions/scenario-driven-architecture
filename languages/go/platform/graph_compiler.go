@@ -157,6 +157,42 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 		bindingByPort[portID] = binding
 	}
 
+	declaredEventPorts := []any{}
+	if raw, present := sources["eventPorts"]; present && raw != nil {
+		entries, err := compilerArray(raw, "EVENT_PORTS")
+		if err != nil {
+			return nil, err
+		}
+		declaredEventPorts = append(declaredEventPorts, entries...)
+	}
+	if registry, ok := sources["mechanicRegistry"].(map[string]any); ok {
+		if raw, present := registry["eventPorts"]; present && raw != nil {
+			entries, err := compilerArray(raw, "MECHANIC_REGISTRY_EVENT_PORTS")
+			if err != nil {
+				return nil, err
+			}
+			declaredEventPorts = append(declaredEventPorts, entries...)
+		}
+	}
+	effectPortIDs := map[string]bool{
+		"sda-external-credential-reference-binding-port.v1": true,
+		"sda-governed-http-exchange-port.v1":                true,
+	}
+	for _, value := range declaredEventPorts {
+		entry, err := compilerObject(value, "EVENT_PORT")
+		if err != nil {
+			return nil, err
+		}
+		if compilerOptionalText(entry["invocation"]) != "effects" {
+			continue
+		}
+		portID, err := compilerText(entry["platformCapabilityId"], "EVENT_PORT_ID")
+		if err != nil {
+			return nil, err
+		}
+		effectPortIDs[portID] = true
+	}
+
 	transformationByID := map[string]map[string]any{}
 	if raw, present := sources["semanticTransformations"]; present && raw != nil {
 		items, err := compilerArray(raw, "SEMANTIC_TRANSFORMATIONS")
@@ -489,6 +525,102 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 					"exitCellIds":              fragment.exitCellIDs,
 					"returnBindingAuthorityId": "binding:return:" + operationCellID,
 				})
+			}
+			if kind == "invoke-port" && binding != nil && effectPortIDs[mechanicID] {
+				declaredPrimitiveProfileID := ""
+				if config != nil {
+					declaredPrimitiveProfileID = compilerOptionalText(config["primitiveProfileId"])
+				}
+				primitiveProfileID := declaredPrimitiveProfileID
+				if primitiveProfileID == "" {
+					primitiveProfileID = mechanicID
+				}
+				providerCellID := "cell:provider:" + operationID
+				physicalCellID := "cell:physical:" + operationID
+				providerAuthorityID := "provider:" + mechanicID
+				physicalAuthorityID := "physical:" + primitiveProfileID
+				providerAuthorityDigest, err := graphDigest(map[string]any{"operationCellId": operationCellID, "authorityId": providerAuthorityID})
+				if err != nil {
+					return nil, err
+				}
+				physicalAuthorityDigest, err := graphDigest(map[string]any{"operationCellId": operationCellID, "primitiveProfileId": primitiveProfileID})
+				if err != nil {
+					return nil, err
+				}
+				descentDigest, err := graphDigest(map[string]any{"operationCellId": operationCellID, "physicalCellId": physicalCellID})
+				if err != nil {
+					return nil, err
+				}
+				providerOutcome := map[string]any{"portId": providerCellID + ":outcome", "contractId": operationOutcomeContract}
+				for key, value := range operationOutcome {
+					providerOutcome[key] = value
+				}
+				physicalOutcome := map[string]any{"portId": physicalCellID + ":outcome", "contractId": operationOutcomeContract}
+				for key, value := range operationOutcome {
+					physicalOutcome[key] = value
+				}
+				providerCell := map[string]any{
+					"cellId":          providerCellID,
+					"semanticAddress": capabilityID + "/scenario/" + scenarioID + "/operation/" + operationID + "/provider",
+					"altitude":        "provider",
+					"parentCellId":    operationCellID,
+					"input":           map[string]any{"portId": providerCellID + ":input", "contractId": operationInputContract},
+					"execution": map[string]any{
+						"kind":            "provider",
+						"authorityId":     providerAuthorityID,
+						"authorityDigest": providerAuthorityDigest,
+						"protocolRef":     "cell-execution-protocol.v1",
+						"providerSlotId":  "slot:" + providerCellID,
+						"configuration":   configuration,
+					},
+					"outcome":                providerOutcome,
+					"sourcePointers":         []any{operationPointer},
+					"sourceAuthorityDigests": []any{authorityDigest},
+				}
+				physicalExecution := map[string]any{
+					"kind":               "physical",
+					"authorityId":        physicalAuthorityID,
+					"authorityDigest":    physicalAuthorityDigest,
+					"protocolRef":        "cell-execution-protocol.v1",
+					"primitiveProfileId": primitiveProfileID,
+					"providerSlotId":     "slot:" + physicalCellID,
+					"configuration":      configuration,
+				}
+				if declaredPrimitiveProfileID == "" {
+					physicalExecution["observational"] = true
+				}
+				physicalCell := map[string]any{
+					"cellId":                 physicalCellID,
+					"semanticAddress":        capabilityID + "/scenario/" + scenarioID + "/operation/" + operationID + "/physical",
+					"altitude":               "physical",
+					"parentCellId":           providerCellID,
+					"input":                  map[string]any{"portId": physicalCellID + ":input", "contractId": operationOutcomeContract},
+					"execution":              physicalExecution,
+					"outcome":                physicalOutcome,
+					"sourcePointers":         []any{operationPointer},
+					"sourceAuthorityDigests": []any{authorityDigest},
+				}
+				cells = append(cells, providerCell, physicalCell)
+				sourceMap[providerCellID] = []any{operationPointer}
+				sourceMap[physicalCellID] = []any{operationPointer}
+				edges = append(edges, compilerEdge("edge:descent:"+operationID, "sequence", providerCell, physicalCell, descentDigest, operationPointer))
+				edges = append(edges, map[string]any{
+					"edgeId":          "edge:descent-return:" + operationID,
+					"kind":            "return",
+					"from":            map[string]any{"cellId": physicalCellID, "portId": physicalCellID + ":outcome"},
+					"to":              map[string]any{"cellId": operationCellID, "portId": operationCellID + ":outcome"},
+					"edgeContractId":  operationOutcomeContract,
+					"authorityDigest": descentDigest,
+					"sourcePointers":  []any{operationPointer},
+				})
+				decompositions = append(decompositions, map[string]any{
+					"parentCellId":             operationCellID,
+					"entryCellIds":             []any{providerCellID},
+					"exitCellIds":              []any{physicalCellID},
+					"returnBindingAuthorityId": "binding:return:" + operationCellID,
+				})
+				requiredProviderSlots = append(requiredProviderSlots, map[string]any{"slotId": "slot:" + providerCellID, "cellId": providerCellID, "mechanicId": mechanicID, "profileConstraints": []any{"profile-bound"}})
+				requiredProviderSlots = append(requiredProviderSlots, map[string]any{"slotId": "slot:" + physicalCellID, "cellId": physicalCellID, "mechanicId": mechanicID, "profileConstraints": []any{"profile-bound"}})
 			}
 		}
 		if len(operationCellIDs) == 0 {

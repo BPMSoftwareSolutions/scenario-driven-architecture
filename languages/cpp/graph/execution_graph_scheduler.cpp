@@ -192,6 +192,52 @@ std::optional<std::string> declared_outcome_classification(const JsonValue& cell
   return classification;
 }
 
+bool ascii_alphanumeric(char character) {
+  return (character >= '0' && character <= '9') || (character >= 'A' && character <= 'Z') ||
+         (character >= 'a' && character <= 'z');
+}
+
+bool provider_evidence_token(const std::string& value) {
+  if (value.empty() || !ascii_alphanumeric(value.front())) return false;
+  for (const char character : value) {
+    if (ascii_alphanumeric(character) || character == '.' || character == '_' ||
+        character == ':' || character == '-') {
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+std::optional<JsonValue> provider_evidence(const JsonValue& cell, const JsonValue& value) {
+  const std::string altitude = text_or(cell, "altitude");
+  if (altitude != "provider" && altitude != "physical") return std::nullopt;
+  if (!value.is_object()) return std::nullopt;
+  JsonObject evidence;
+  if (const JsonValue* reached = member(value, "reachedStage")) {
+    if (reached->is_string() && provider_evidence_token(reached->as_string())) {
+      evidence.set("reachedStage", *reached);
+    }
+  }
+  if (const JsonValue* exchange = member(value, "exchangeCount")) {
+    if (exchange->is_number() && std::isfinite(exchange->as_number()) &&
+        std::floor(exchange->as_number()) == exchange->as_number() &&
+        exchange->as_number() >= 0.0) {
+      evidence.set("exchangeCount", *exchange);
+    }
+  }
+  if (const JsonValue* transport = member(value, "transportDisposition")) {
+    if (transport->is_string() && provider_evidence_token(transport->as_string())) {
+      evidence.set("transportDisposition", *transport);
+    }
+  }
+  if (const JsonValue* verified = member(value, "redactionVerified")) {
+    if (verified->is_boolean()) evidence.set("redactionVerified", *verified);
+  }
+  if (evidence.empty()) return std::nullopt;
+  return JsonValue(std::move(evidence));
+}
+
 bool truthy(const JsonValue& value) {
   switch (value.type()) {
     case JsonValue::Type::Null: return false;
@@ -633,8 +679,27 @@ JsonValue SemanticExecutionGraphScheduler::execute(const JsonValue& input) {
       resumed.decompositionInputs.push_back(entering_input);
       completed = executeCell(*cell, cell_execution_id, root_execution_id, resumed);
     } else if (token.resumeExecutionId.has_value()) {
-      completed = ProviderOutcome{token.input, infer_variant(token.input, *cell),
-                                  std::string("completed")};
+      const JsonValue* return_source = nullptr;
+      if (token.incomingEdge != nullptr &&
+          text_or(*token.incomingEdge, "kind") == "return") {
+        return_source =
+            cell_lookup(text_of(member(*token.incomingEdge, "from"), "cellId"));
+      }
+      const JsonValue* provider_parent = nullptr;
+      if (return_source != nullptr && text_or(*return_source, "altitude") == "physical") {
+        const std::string parent_cell_id = text_or(*return_source, "parentCellId");
+        if (!parent_cell_id.empty()) provider_parent = cell_lookup(parent_cell_id);
+      }
+      const ProviderOutcome* descent_outcome = nullptr;
+      if (provider_parent != nullptr && text_or(*provider_parent, "altitude") == "provider") {
+        const auto found =
+            providerOutcomeByParentExecution_.find(*token.resumeExecutionId);
+        if (found != providerOutcomeByParentExecution_.end()) descent_outcome = &found->second;
+      }
+      completed = descent_outcome != nullptr
+                      ? *descent_outcome
+                      : ProviderOutcome{token.input, infer_variant(token.input, *cell),
+                                        std::string("completed")};
     } else if (!admit(text_of(member(*cell, "input"), "contractId"), token.input, "input",
                       token.cellId)) {
       completed = ProviderOutcome{token.input, std::string("INPUT_REJECTED"),
@@ -648,6 +713,9 @@ JsonValue SemanticExecutionGraphScheduler::execute(const JsonValue& input) {
                token.cellId)) {
       completed = ProviderOutcome{completed.outcomeValue, std::string("OUTCOME_REJECTED"),
                                   std::string("rejected")};
+    }
+    if (text_or(*cell, "altitude") == "provider" && token.parentExecutionId.has_value()) {
+      providerOutcomeByParentExecution_[*token.parentExecutionId] = completed;
     }
 
     const std::vector<const JsonValue*> selected =
@@ -852,6 +920,16 @@ ProviderOutcome SemanticExecutionGraphScheduler::executeCell(const JsonValue& ce
     const auto found = options_.providers.find(profile);
     if (found != options_.providers.end()) provider = &found->second;
   }
+  const JsonValue* observational_marker =
+      execution != nullptr ? member(*execution, "observational") : nullptr;
+  if (text_or(cell, "altitude") == "physical" && observational_marker != nullptr &&
+      observational_marker->is_boolean() && observational_marker->as_boolean()) {
+    if (!slot.empty() && binding == nullptr) {
+      throw std::runtime_error("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+    }
+    return ProviderOutcome{token.input, infer_variant(token.input, cell),
+                           std::string("completed")};
+  }
   if (!slot.empty() && (binding == nullptr || provider == nullptr)) {
     throw std::runtime_error("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
   }
@@ -899,14 +977,25 @@ ProviderOutcome SemanticExecutionGraphScheduler::executeCell(const JsonValue& ce
     return result;
   };
 
+  if (context.altitude == "provider") {
+    portInputByProviderCell_[context.cellId] = token.input;
+  }
   if (provider == nullptr && kind == "junction" &&
       context.authorityId == "junction:boolean-selection.v1") {
     return ProviderOutcome{token.input, truthy(token.input) ? std::string("TRUE") : std::string("FALSE"),
                            std::string("completed")};
   }
   if (provider == nullptr) return normalize_outcome(ProviderOutcome{token.input, {}, {}}, cell);
+  JsonValue invocation_input = token.input;
+  if (context.altitude == "physical") {
+    const std::string parent_cell_id = text_or(cell, "parentCellId");
+    if (!parent_cell_id.empty()) {
+      const auto found = portInputByProviderCell_.find(parent_cell_id);
+      if (found != portInputByProviderCell_.end()) invocation_input = found->second;
+    }
+  }
   try {
-    return normalize_outcome((*provider)(token.input, context), cell);
+    return normalize_outcome((*provider)(invocation_input, context), cell);
   } catch (const std::exception& error) {
     JsonObject value;
     value.set("code", JsonValue("CELL_EXECUTION_FAILED"));
@@ -1140,6 +1229,10 @@ void SemanticExecutionGraphScheduler::complete(const JsonValue& cell,
     testimony.set("providerProfileDigest", member(*binding, "providerProfileDigest") != nullptr
                                                ? *member(*binding, "providerProfileDigest")
                                                : JsonValue());
+  }
+  if (const std::optional<JsonValue> evidence =
+          provider_evidence(cell, completed.outcomeValue)) {
+    testimony.set("providerEvidence", *evidence);
   }
   testimony.set("outcomeContractId", text_of(member(cell, "outcome"), "contractId"));
   testimony.set("outcomeDigest", sha256_digest(completed.outcomeValue));

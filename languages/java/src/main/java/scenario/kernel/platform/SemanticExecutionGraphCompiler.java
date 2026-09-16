@@ -14,6 +14,9 @@ import java.util.Set;
 
 public final class SemanticExecutionGraphCompiler {
     private static final List<String> DECLARED_CLASSIFICATIONS = List.of("success", "failure");
+    private static final List<String> KNOWN_EFFECT_PORT_IDS = List.of(
+        "sda-external-credential-reference-binding-port.v1",
+        "sda-governed-http-exchange-port.v1");
 
     private final SemanticTransformationGraphCompiler transformationCompiler = new SemanticTransformationGraphCompiler();
     private final SemanticExecutionGraphValidator validator = new SemanticExecutionGraphValidator();
@@ -51,6 +54,17 @@ public final class SemanticExecutionGraphCompiler {
         }
         Map<String, Map<String, Object>> bindingByPort = new LinkedHashMap<>();
         for (Map<String, Object> binding : bindings) bindingByPort.put(text(binding.get("portId"), "PORT_ID"), binding);
+        List<Object> declaredEventPorts = new ArrayList<>();
+        if (sources.get("eventPorts") != null) declaredEventPorts.addAll(array(sources.get("eventPorts"), "EVENT_PORTS"));
+        if (sources.get("mechanicRegistry") instanceof Map<?, ?> registry && registry.get("eventPorts") != null) {
+            declaredEventPorts.addAll(array(registry.get("eventPorts"), "MECHANIC_REGISTRY_EVENT_PORTS"));
+        }
+        Set<String> effectPortIds = new LinkedHashSet<>(KNOWN_EFFECT_PORT_IDS);
+        for (Object item : declaredEventPorts) {
+            Map<String, Object> eventPort = object(item, "EVENT_PORT");
+            if (!"effects".equals(optionalText(eventPort.get("invocation")))) continue;
+            effectPortIds.add(text(eventPort.get("platformCapabilityId"), "EVENT_PORT_ID"));
+        }
         Map<String, Map<String, Object>> transformationById = new LinkedHashMap<>();
         for (Object item : listOrEmpty(sources.get("semanticTransformations"))) {
             Map<String, Object> transformation = object(item, "TRANSFORMATION");
@@ -249,6 +263,95 @@ public final class SemanticExecutionGraphCompiler {
                         "entryCellIds", fragment.get("entryCellIds"),
                         "exitCellIds", fragment.get("exitCellIds"),
                         "returnBindingAuthorityId", "binding:return:" + operationCellId));
+                }
+                if ("invoke-port".equals(kind) && binding != null && effectPortIds.contains(mechanicId)) {
+                    String declaredPrimitiveProfileId = config != null ? optionalText(config.get("primitiveProfileId")) : null;
+                    String primitiveProfileId = declaredPrimitiveProfileId != null ? declaredPrimitiveProfileId : mechanicId;
+                    String providerCellId = "cell:provider:" + operationId;
+                    String physicalCellId = "cell:physical:" + operationId;
+                    String providerAuthorityId = "provider:" + mechanicId;
+                    String physicalAuthorityId = "physical:" + primitiveProfileId;
+                    Map<String, Object> providerOutcomeFields = mapOf(
+                        "portId", providerCellId + ":outcome",
+                        "contractId", operationOutcomeContract,
+                        "variants", operationOutcome.variants());
+                    if (!operationOutcome.variantClassifications().isEmpty()) {
+                        providerOutcomeFields.put("variantClassifications", operationOutcome.variantClassifications());
+                    }
+                    Map<String, Object> providerExecution = mapOf(
+                        "kind", "provider",
+                        "authorityId", providerAuthorityId,
+                        "authorityDigest", GraphNormalizer.sha256(mapOf("operationCellId", operationCellId, "authorityId", providerAuthorityId)),
+                        "protocolRef", "cell-execution-protocol.v1",
+                        "providerSlotId", "slot:" + providerCellId,
+                        "configuration", configuration);
+                    Map<String, Object> providerCell = new LinkedHashMap<>();
+                    providerCell.put("cellId", providerCellId);
+                    providerCell.put("semanticAddress", capabilityId + "/scenario/" + scenarioId + "/operation/" + operationId + "/provider");
+                    providerCell.put("altitude", "provider");
+                    providerCell.put("parentCellId", operationCellId);
+                    providerCell.put("input", mapOf("portId", providerCellId + ":input", "contractId", operationInputContract));
+                    providerCell.put("execution", providerExecution);
+                    providerCell.put("outcome", providerOutcomeFields);
+                    providerCell.put("sourcePointers", List.of(operationPointer));
+                    providerCell.put("sourceAuthorityDigests", List.of(authorityDigest));
+                    Map<String, Object> physicalOutcomeFields = mapOf(
+                        "portId", physicalCellId + ":outcome",
+                        "contractId", operationOutcomeContract,
+                        "variants", operationOutcome.variants());
+                    if (!operationOutcome.variantClassifications().isEmpty()) {
+                        physicalOutcomeFields.put("variantClassifications", operationOutcome.variantClassifications());
+                    }
+                    Map<String, Object> physicalExecution = mapOf(
+                        "kind", "physical",
+                        "authorityId", physicalAuthorityId,
+                        "authorityDigest", GraphNormalizer.sha256(mapOf("operationCellId", operationCellId, "primitiveProfileId", primitiveProfileId)),
+                        "protocolRef", "cell-execution-protocol.v1",
+                        "primitiveProfileId", primitiveProfileId,
+                        "providerSlotId", "slot:" + physicalCellId,
+                        "configuration", configuration);
+                    if (declaredPrimitiveProfileId == null) physicalExecution.put("observational", true);
+                    Map<String, Object> physicalCell = new LinkedHashMap<>();
+                    physicalCell.put("cellId", physicalCellId);
+                    physicalCell.put("semanticAddress", capabilityId + "/scenario/" + scenarioId + "/operation/" + operationId + "/physical");
+                    physicalCell.put("altitude", "physical");
+                    physicalCell.put("parentCellId", providerCellId);
+                    physicalCell.put("input", mapOf("portId", physicalCellId + ":input", "contractId", operationOutcomeContract));
+                    physicalCell.put("execution", physicalExecution);
+                    physicalCell.put("outcome", physicalOutcomeFields);
+                    physicalCell.put("sourcePointers", List.of(operationPointer));
+                    physicalCell.put("sourceAuthorityDigests", List.of(authorityDigest));
+                    cells.add(providerCell);
+                    cells.add(physicalCell);
+                    sourceMap.put(providerCellId, List.of(operationPointer));
+                    sourceMap.put(physicalCellId, List.of(operationPointer));
+                    edges.add(edge("edge:descent:" + operationId, "sequence", providerCell, physicalCell,
+                        GraphNormalizer.sha256(mapOf("operationCellId", operationCellId, "physicalCellId", physicalCellId)),
+                        operationPointer));
+                    Map<String, Object> descentReturn = new LinkedHashMap<>();
+                    descentReturn.put("edgeId", "edge:descent-return:" + operationId);
+                    descentReturn.put("kind", "return");
+                    descentReturn.put("from", mapOf("cellId", physicalCellId, "portId", physicalCellId + ":outcome"));
+                    descentReturn.put("to", mapOf("cellId", operationCellId, "portId", operationCellId + ":outcome"));
+                    descentReturn.put("edgeContractId", operationOutcomeContract);
+                    descentReturn.put("authorityDigest", GraphNormalizer.sha256(mapOf("operationCellId", operationCellId, "physicalCellId", physicalCellId)));
+                    descentReturn.put("sourcePointers", List.of(operationPointer));
+                    edges.add(descentReturn);
+                    decompositions.add(mapOf(
+                        "parentCellId", operationCellId,
+                        "entryCellIds", List.of(providerCellId),
+                        "exitCellIds", List.of(physicalCellId),
+                        "returnBindingAuthorityId", "binding:return:" + operationCellId));
+                    requiredProviderSlots.add(mapOf(
+                        "slotId", "slot:" + providerCellId,
+                        "cellId", providerCellId,
+                        "mechanicId", mechanicId,
+                        "profileConstraints", List.of("profile-bound")));
+                    requiredProviderSlots.add(mapOf(
+                        "slotId", "slot:" + physicalCellId,
+                        "cellId", physicalCellId,
+                        "mechanicId", mechanicId,
+                        "profileConstraints", List.of("profile-bound")));
                 }
             }
             if (operationCellIds.isEmpty()) {

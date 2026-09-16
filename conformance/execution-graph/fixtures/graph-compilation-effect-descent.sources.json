@@ -1,0 +1,65 @@
+{
+  "fixtureType": "sda-graph-compilation.fixture.v1",
+  "fixtureId": "graph-compilation-effect-descent",
+  "sources": {
+    "capability": {
+      "capabilityId": "effect-descent",
+      "rootScenarioId": "root"
+    },
+    "scenarios": [
+      {
+        "scenarioId": "root",
+        "input": {
+          "inputId": "root-input",
+          "contract": {
+            "contractId": "intent.v1"
+          }
+        },
+        "event": {
+          "eventId": "root-event",
+          "executionAuthorityId": "root.v1"
+        },
+        "outcome": {
+          "outcomeId": "root-outcome",
+          "contract": {
+            "contractId": "result.v1"
+          },
+          "terminal": true
+        }
+      }
+    ],
+    "transitions": [],
+    "executionAuthorities": [
+      {
+        "id": "root.v1",
+        "owningScenarioId": "root",
+        "operations": [
+          {
+            "operationId": "exchange",
+            "cellId": "cell:mechanic:root.exchange",
+            "kind": "invoke-port",
+            "portId": "exchange-port",
+            "inputContractId": "intent.v1",
+            "outcomeContractId": "result.v1"
+          }
+        ]
+      }
+    ],
+    "interfaceAuthority": {
+      "interfaceAuthorityType": "consumer-interface-authority.v1",
+      "contractValidatorCapabilityId": "sda-schema-contract-admission.v1",
+      "interfaces": [],
+      "portBindings": [
+        {
+          "portId": "exchange-port",
+          "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+          "configuration": {}
+        }
+      ],
+      "projectionBindings": []
+    }
+  },
+  "expectedGraphDigest": "sha256:3dfa7c8c12c5ee5ff87171229d04d1d107423210a13d51bd23548d44205a697e",
+  "expectedCellCount": 4,
+  "expectedEdgeCount": 3
+}

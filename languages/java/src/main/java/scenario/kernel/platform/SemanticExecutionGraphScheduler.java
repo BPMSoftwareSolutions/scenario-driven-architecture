@@ -11,9 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Target-native plan-v3 token scheduler. Capability authority is not interpreted here. */
 public final class SemanticExecutionGraphScheduler {
+    private static final Pattern PROVIDER_EVIDENCE_TOKEN = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:-]*$");
     @FunctionalInterface
     public interface Provider {
         ProviderOutcome execute(Object input, ExecutionContext context) throws Exception;
@@ -175,6 +177,8 @@ public final class SemanticExecutionGraphScheduler {
     private final Map<String, Map<String, Object>> groups = new HashMap<>();
     private final Map<String, Map<String, Object>> recurrences = new HashMap<>();
     private final Map<String, Map<String, Object>> decompositions = new HashMap<>();
+    private final Map<String, Object> portInputByProviderCell = new HashMap<>();
+    private final Map<String, ProviderOutcome> providerOutcomeByParentExecution = new HashMap<>();
 
     public SemanticExecutionGraphScheduler(Map<String, Object> plan, Map<String, Provider> providers) {
         this(plan, Options.of(providers));
@@ -317,7 +321,21 @@ public final class SemanticExecutionGraphScheduler {
                 completed = executed.outcome();
                 profile = executed.providerProfileId();
             } else if (token.resumeExecutionId() != null) {
-                completed = new ProviderOutcome(token.input(), inferVariant(token.input(), cell), "completed");
+                ProviderOutcome descentOutcome = null;
+                Map<String, Object> incomingEdge = token.incomingEdge();
+                if (incomingEdge != null && "return".equals(text(incomingEdge.get("kind")))) {
+                    Map<String, Object> returnSource = cells.get(text(object(incomingEdge.get("from")).get("cellId")));
+                    if (returnSource != null && "physical".equals(text(returnSource.get("altitude")))
+                        && returnSource.get("parentCellId") != null) {
+                        Map<String, Object> providerParent = cells.get(text(returnSource.get("parentCellId")));
+                        if (providerParent != null && "provider".equals(text(providerParent.get("altitude")))) {
+                            descentOutcome = providerOutcomeByParentExecution.get(token.resumeExecutionId());
+                        }
+                    }
+                }
+                completed = descentOutcome != null
+                    ? descentOutcome
+                    : new ProviderOutcome(token.input(), inferVariant(token.input(), cell), "completed");
             } else if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
                 completed = new ProviderOutcome(token.input(), "INPUT_REJECTED", "rejected");
             } else {
@@ -328,6 +346,9 @@ public final class SemanticExecutionGraphScheduler {
             if ("completed".equals(completed.disposition())
                 && !admit(text(object(cell.get("outcome")).get("contractId")), completed.outcomeValue(), "outcome", token.cellId())) {
                 completed = new ProviderOutcome(completed.outcomeValue(), "OUTCOME_REJECTED", "rejected");
+            }
+            if ("provider".equals(text(cell.get("altitude"))) && token.parentExecutionId() != null) {
+                providerOutcomeByParentExecution.put(token.parentExecutionId(), completed);
             }
             List<Map<String, Object>> selected = selectEdges(cell, completed, recurrenceCount, recurrenceLimit);
             complete(cell, cellExecutionId, token, completed, selected, canonicalDigest, realizedDigest, cellTestimony, logicalOrder++);
@@ -469,6 +490,8 @@ public final class SemanticExecutionGraphScheduler {
             evidence.put("providerProfileId", binding.get("providerProfileId"));
             evidence.put("providerProfileDigest", binding.get("providerProfileDigest"));
         }
+        Map<String, Object> providerEvidence = providerEvidenceFor(cell, completed);
+        if (providerEvidence != null) evidence.put("providerEvidence", providerEvidence);
         evidence.put("outcomeContractId", object(cell.get("outcome")).get("contractId"));
         evidence.put("outcomeDigest", GraphNormalizer.sha256(completed.outcomeValue()));
         evidence.put("outcomeVariant", completed.outcomeVariant());
@@ -526,11 +549,20 @@ public final class SemanticExecutionGraphScheduler {
         String slot = nullableText(execution.get("providerSlotId"));
         Map<String, Object> binding = slot == null ? null : bindings.get(slot);
         Provider provider = binding == null ? null : effectiveOptions.providers().get(text(binding.get("providerProfileId")));
+        if ("physical".equals(text(cell.get("altitude"))) && Boolean.TRUE.equals(execution.get("observational"))) {
+            if (slot != null && binding == null) {
+                throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+            }
+            return new Executed(new ProviderOutcome(token.input(), inferVariant(token.input(), cell), "completed"), null);
+        }
         if (slot != null && (binding == null || provider == null)) {
             throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
         }
         if (provider == null && !"junction".equals(text(execution.get("kind")))) {
             throw new IllegalStateException("UNDECLARED_EXECUTION_MECHANIC: '" + cell.get("cellId") + "'.");
+        }
+        if ("provider".equals(text(cell.get("altitude")))) {
+            portInputByProviderCell.put(text(cell.get("cellId")), token.input());
         }
         Object decompositionInput = token.decompositionInputs() != null && !token.decompositionInputs().isEmpty()
             ? token.decompositionInputs().get(token.decompositionInputs().size() - 1) : null;
@@ -548,8 +580,11 @@ public final class SemanticExecutionGraphScheduler {
         if (provider == null) {
             return new Executed(providerOutcome(token.input(), cell), profile);
         }
+        Object invocationInput = "physical".equals(text(cell.get("altitude"))) && cell.get("parentCellId") != null
+            ? portInputByProviderCell.getOrDefault(text(cell.get("parentCellId")), token.input())
+            : token.input();
         try {
-            return new Executed(providerOutcome(provider.execute(token.input(), context), cell), profile);
+            return new Executed(providerOutcome(provider.execute(invocationInput, context), cell), profile);
         } catch (Exception error) {
             Map<String, Object> value = new LinkedHashMap<>();
             value.put("code", "CELL_EXECUTION_FAILED");
@@ -678,6 +713,27 @@ public final class SemanticExecutionGraphScheduler {
         if (!(declared instanceof Map<?, ?> classifications)) return null;
         Object classification = classifications.get(completedVariant);
         return "success".equals(classification) || "failure".equals(classification) ? text(classification) : null;
+    }
+
+    private static Map<String, Object> providerEvidenceFor(Map<String, Object> cell, ProviderOutcome completed) {
+        String altitude = nullableText(cell.get("altitude"));
+        if (!"provider".equals(altitude) && !"physical".equals(altitude)) return null;
+        if (!(completed.outcomeValue() instanceof Map<?, ?> value)) return null;
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        if (value.get("reachedStage") instanceof String reachedStage && PROVIDER_EVIDENCE_TOKEN.matcher(reachedStage).matches()) {
+            evidence.put("reachedStage", reachedStage);
+        }
+        if (isInteger(value.get("exchangeCount")) && ((Number) value.get("exchangeCount")).longValue() >= 0) {
+            evidence.put("exchangeCount", value.get("exchangeCount"));
+        }
+        if (value.get("transportDisposition") instanceof String transportDisposition
+            && PROVIDER_EVIDENCE_TOKEN.matcher(transportDisposition).matches()) {
+            evidence.put("transportDisposition", transportDisposition);
+        }
+        if (value.get("redactionVerified") instanceof Boolean redactionVerified) {
+            evidence.put("redactionVerified", redactionVerified);
+        }
+        return evidence.isEmpty() ? null : evidence;
     }
 
     private static ProviderOutcome providerOutcome(Object value, Map<String, Object> cell) {

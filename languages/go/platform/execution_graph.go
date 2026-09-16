@@ -94,6 +94,9 @@ type SemanticExecutionGraphScheduler struct {
 	decompositions map[string]map[string]any
 	rootInput      any
 	rootExecution  string
+
+	portInputByProviderCell          map[string]any
+	providerOutcomeByParentExecution map[string]GraphProviderOutcome
 }
 
 func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[string]GraphProvider) (*SemanticExecutionGraphScheduler, error) {
@@ -130,6 +133,7 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 		projectBinding: options.ProjectBinding, effectSink: options.EffectSink,
 		cells: map[string]map[string]any{}, outgoing: map[string][]map[string]any{}, bindings: map[string]map[string]any{},
 		groups: map[string]map[string]any{}, recurrences: map[string]map[string]any{}, decompositions: map[string]map[string]any{},
+		portInputByProviderCell: map[string]any{}, providerOutcomeByParentExecution: map[string]GraphProviderOutcome{},
 	}
 	for _, value := range objectSlice(graph["cells"]) {
 		scheduler.cells[textValue(value["cellId"])] = value
@@ -285,7 +289,22 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 				return nil, err
 			}
 		case token.resume != "":
-			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: variantOf(token.input, cell), Disposition: "completed"}
+			var descentOutcome *GraphProviderOutcome
+			if textValue(token.incoming["kind"]) == "return" {
+				if returnSource := s.cells[textValue(objectValue(token.incoming["from"])["cellId"])]; returnSource != nil && textValue(returnSource["altitude"]) == "physical" {
+					if providerParent := s.cells[textValue(returnSource["parentCellId"])]; providerParent != nil && textValue(providerParent["altitude"]) == "provider" {
+						if outcome, present := s.providerOutcomeByParentExecution[token.resume]; present {
+							copy := outcome
+							descentOutcome = &copy
+						}
+					}
+				}
+			}
+			if descentOutcome != nil {
+				completed = *descentOutcome
+			} else {
+				completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: variantOf(token.input, cell), Disposition: "completed"}
+			}
 		case !s.admit(textValue(objectValue(cell["input"])["contractId"]), token.input, "input", token.cellID):
 			completed = GraphProviderOutcome{OutcomeValue: token.input, OutcomeVariant: "INPUT_REJECTED", Disposition: "rejected"}
 		default:
@@ -297,6 +316,9 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 		}
 		if !s.admit(textValue(objectValue(cell["outcome"])["contractId"]), completed.OutcomeValue, "outcome", token.cellID) && completed.Disposition == "completed" {
 			completed = GraphProviderOutcome{OutcomeValue: completed.OutcomeValue, OutcomeVariant: "OUTCOME_REJECTED", Disposition: "rejected"}
+		}
+		if textValue(cell["altitude"]) == "provider" && token.parent != "" {
+			s.providerOutcomeByParentExecution[token.parent] = completed
 		}
 		selected, selectErr := s.selectEdges(token.cellID, completed.OutcomeVariant, completed.Disposition, recurrenceCounts, recurrenceLimits)
 		if selectErr != nil {
@@ -483,11 +505,22 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 		profile = textValue(binding["providerProfileId"])
 		provider = s.providers[profile]
 	}
+	if textValue(cell["altitude"]) == "physical" {
+		if observational, _ := execution["observational"].(bool); observational {
+			if slot != "" && binding == nil {
+				return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: '%s'.", slot)
+			}
+			return GraphProviderOutcome{OutcomeValue: input, OutcomeVariant: variantOf(input, cell), Disposition: "completed"}, "", nil
+		}
+	}
 	if slot != "" && (binding == nil || provider == nil) {
 		return GraphProviderOutcome{}, "", fmt.Errorf("PROVIDER_BINDING_DIVERGENCE: '%s'.", slot)
 	}
 	if provider == nil && textValue(execution["kind"]) != "junction" {
 		return GraphProviderOutcome{}, "", fmt.Errorf("UNDECLARED_EXECUTION_MECHANIC: '%s'.", textValue(cell["cellId"]))
+	}
+	if textValue(cell["altitude"]) == "provider" {
+		s.portInputByProviderCell[textValue(cell["cellId"])] = input
 	}
 	context := GraphExecutionContext{
 		GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
@@ -505,7 +538,13 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 	if provider == nil {
 		return providerOutcome(input, cell), "", nil
 	}
-	raw, err := provider(input, context)
+	invocationInput := input
+	if textValue(cell["altitude"]) == "physical" {
+		if portInput, present := s.portInputByProviderCell[textValue(cell["parentCellId"])]; present {
+			invocationInput = portInput
+		}
+	}
+	raw, err := provider(invocationInput, context)
 	if err != nil {
 		return GraphProviderOutcome{OutcomeValue: map[string]any{"code": "CELL_EXECUTION_FAILED", "message": err.Error()}, OutcomeVariant: "FAILURE", Disposition: "failed"}, profile, nil
 	}
@@ -698,6 +737,9 @@ func (s *SemanticExecutionGraphScheduler) complete(cell map[string]any, executio
 	if classification, present := classifications[completed.OutcomeVariant].(string); present && (classification == "success" || classification == "failure") {
 		testimony["outcomeClassification"] = classification
 	}
+	if evidence := providerEvidenceFor(cell, completed); evidence != nil {
+		testimony["providerEvidence"] = evidence
+	}
 	if token.iterationID != "" {
 		testimony["iterationId"] = token.iterationID
 	}
@@ -746,6 +788,56 @@ func observedPathDigest(cells, edges []any) string {
 
 func providerOutcome(value any, cell map[string]any) GraphProviderOutcome {
 	return GraphProviderOutcome{OutcomeValue: value, OutcomeVariant: variantOf(value, cell), Disposition: "completed"}
+}
+
+func providerEvidenceFor(cell map[string]any, completed GraphProviderOutcome) map[string]any {
+	altitude := textValue(cell["altitude"])
+	if altitude != "provider" && altitude != "physical" {
+		return nil
+	}
+	value, ok := completed.OutcomeValue.(map[string]any)
+	if !ok {
+		return nil
+	}
+	evidence := map[string]any{}
+	if reachedStage, ok := value["reachedStage"].(string); ok && providerEvidenceToken(reachedStage) {
+		evidence["reachedStage"] = reachedStage
+	}
+	if count, ok := graphInteger(value["exchangeCount"]); ok && count >= 0 {
+		evidence["exchangeCount"] = count
+	}
+	if disposition, ok := value["transportDisposition"].(string); ok && providerEvidenceToken(disposition) {
+		evidence["transportDisposition"] = disposition
+	}
+	if verified, ok := value["redactionVerified"].(bool); ok {
+		evidence["redactionVerified"] = verified
+	}
+	if len(evidence) == 0 {
+		return nil
+	}
+	return evidence
+}
+
+func providerEvidenceToken(value string) bool {
+	if value == "" {
+		return false
+	}
+	first := value[0]
+	if !(first >= 'A' && first <= 'Z') && !(first >= 'a' && first <= 'z') && !(first >= '0' && first <= '9') {
+		return false
+	}
+	for index := 1; index < len(value); index++ {
+		character := value[index]
+		if (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') {
+			continue
+		}
+		switch character {
+		case '.', '_', ':', '-':
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func graphValueAtPath(value any, declaredPath string) any {
