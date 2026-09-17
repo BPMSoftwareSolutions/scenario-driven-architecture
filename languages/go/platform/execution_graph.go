@@ -444,12 +444,17 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 				}
 			}
 			sourceOutcomeDigest, _ := graphDigest(completed.OutcomeValue)
+			targetSemanticAddress := textValue(target["semanticAddress"])
 			testimony := map[string]any{
 				"testimonyType": "edge-execution-testimony.v1", "graphId": textValue(s.graph["graphId"]),
 				"canonicalGraphDigest": canonicalDigest, "edgeId": edge["edgeId"], "edgeAuthorityDigest": edge["authorityDigest"],
 				"sourceCellExecutionId": executionID, "sourceOutcomeDigest": sourceOutcomeDigest,
 				"destinationCellId": objectValue(edge["to"])["cellId"], "destinationPortId": objectValue(edge["to"])["portId"],
 				"admissionDisposition": admission, "logicalOrder": logicalOrder,
+			}
+			if targetSemanticAddress != "" {
+				testimony["semanticAddress"] = targetSemanticAddress
+				testimony["display"] = displayEntry(admissionDisplayStatus(admission), targetSemanticAddress, admission)
 			}
 			if bindingAuthorityID := textValue(edge["bindingAuthorityId"]); bindingAuthorityID != "" {
 				bindingResultDigest, _ := graphDigest(edgeInput)
@@ -762,6 +767,45 @@ func (s *SemanticExecutionGraphScheduler) selectEdges(cellID, variant, dispositi
 	return result, nil
 }
 
+// The declared display entry status. A declared classification wins; only an
+// undeclared variant falls back to the mechanical disposition. The kernel
+// states the status token, never a glyph.
+func entryStatus(classification, disposition string) string {
+	if classification == "success" {
+		return "completed"
+	}
+	if classification == "failure" {
+		return "failed"
+	}
+	if disposition == "" {
+		return "unobserved"
+	}
+	if disposition == "completed" {
+		return "completed"
+	}
+	return "failed"
+}
+
+func admissionDisplayStatus(admission string) string {
+	switch admission {
+	case "admitted":
+		return "completed"
+	case "rejected", "cancelled":
+		return "failed"
+	}
+	return "unobserved"
+}
+
+// The declared per-event display entry: the declared status token and the
+// declared semantic address as its text. No prose is composed here.
+func displayEntry(status, semanticAddress, admission string) map[string]any {
+	entry := map[string]any{"status": status, "text": semanticAddress}
+	if admission != "" {
+		entry["admission"] = admission
+	}
+	return map[string]any{"entry": entry}
+}
+
 func (s *SemanticExecutionGraphScheduler) complete(cell map[string]any, executionID string, token graphToken, completed GraphProviderOutcome, selected []map[string]any, canonicalDigest, realizedDigest string, sink *[]any, logicalOrder int) {
 	execution := objectValue(cell["execution"])
 	binding := s.bindings[textValue(execution["providerSlotId"])]
@@ -779,8 +823,15 @@ func (s *SemanticExecutionGraphScheduler) complete(cell map[string]any, executio
 		"selectedEdgeIds": selectedEdgeIDs(selected), "logicalOrder": logicalOrder,
 	}
 	classifications := objectValue(objectValue(cell["outcome"])["variantClassifications"])
-	if classification, present := classifications[completed.OutcomeVariant].(string); present && (classification == "success" || classification == "failure") {
+	classification := ""
+	if declared, present := classifications[completed.OutcomeVariant].(string); present && (declared == "success" || declared == "failure") {
+		classification = declared
 		testimony["outcomeClassification"] = classification
+	}
+	semanticAddress := textValue(cell["semanticAddress"])
+	if semanticAddress != "" {
+		testimony["semanticAddress"] = semanticAddress
+		testimony["display"] = displayEntry(entryStatus(classification, completed.Disposition), semanticAddress, "")
 	}
 	if evidence := providerEvidenceFor(cell, completed); evidence != nil {
 		testimony["providerEvidence"] = evidence

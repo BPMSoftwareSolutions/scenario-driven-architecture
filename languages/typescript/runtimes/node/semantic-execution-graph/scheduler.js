@@ -48,6 +48,36 @@ function inferVariant(value, cell) {
     }
     return cell.outcome.variants?.length === 1 ? cell.outcome.variants[0] : "SUCCESS";
 }
+// The declared display entry status. A declared classification wins; only an
+// undeclared variant falls back to the mechanical disposition. The kernel
+// states the status token, never a glyph.
+function entryStatus(outcomeClassification, disposition) {
+    if (outcomeClassification === "success")
+        return "completed";
+    if (outcomeClassification === "failure")
+        return "failed";
+    if (typeof disposition !== "string" || disposition.length === 0)
+        return "unobserved";
+    return disposition === "completed" ? "completed" : "failed";
+}
+function admissionStatus(admissionDisposition) {
+    if (admissionDisposition === "admitted")
+        return "completed";
+    if (admissionDisposition === "rejected" || admissionDisposition === "cancelled")
+        return "failed";
+    return "unobserved";
+}
+// The declared per-event display entry: the declared status token and the
+// declared semantic address as its text. No prose is composed here.
+function displayEntry(status, text, admission) {
+    return Object.freeze({
+        entry: Object.freeze({
+            status,
+            text,
+            ...(admission !== undefined ? { admission } : {})
+        })
+    });
+}
 function valueAtPath(value, declaredPath) {
     const segments = declaredPath.startsWith("/")
         ? declaredPath.slice(1).split("/").map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
@@ -267,6 +297,8 @@ export class GraphTokenScheduler {
                     sourceOutcomeDigest: sha256(completed.value), ...(edge.bindingAuthorityId ? { bindingAuthorityId: edge.bindingAuthorityId, bindingResultDigest: sha256(edgeInput) } : {}),
                     destinationCellId: edge.to.cellId, destinationPortId: edge.to.portId, ...(edge.groupId ? { groupId: edge.groupId } : {}),
                     ...(iterationId ? { iterationId } : {}), admissionDisposition, logicalOrder: logicalOrder++,
+                    semanticAddress: target.semanticAddress,
+                    display: displayEntry(admissionStatus(admissionDisposition), target.semanticAddress, admissionDisposition),
                     startedAt: edgeTiming.startedAt, completedAt: this.#now(),
                     durationMilliseconds: this.#duration(edgeTiming.startedMono)
                 });
@@ -428,6 +460,8 @@ export class GraphTokenScheduler {
             outcomeContractId: cell.outcome.contractId, outcomeDigest: sha256(completed.value), outcomeVariant: completed.variant,
             ...(outcomeClassification === "success" || outcomeClassification === "failure" ? { outcomeClassification } : {}),
             disposition: completed.disposition, selectedEdgeIds: Object.freeze(selected.map((edge) => edge.edgeId)), logicalOrder,
+            semanticAddress: cell.semanticAddress,
+            display: displayEntry(entryStatus(outcomeClassification, completed.disposition), cell.semanticAddress),
             startedAt: timing.startedAt, completedAt: this.#now(), durationMilliseconds: this.#duration(timing.startedMono)
         });
         sink.push(entry);

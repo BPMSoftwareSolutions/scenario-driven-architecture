@@ -762,17 +762,30 @@ function selectionDefault(cellId, candidates) {
   return candidates.find((route) => route.toCellId === defaultDecisionId);
 }
 
-function recordPatternTestimony(runtime, pattern, groupId) {
+function sampleTiming() {
+  return Object.freeze({ startedAt: new Date().toISOString(), startedMono: performance.now() });
+}
+
+function timingFields(timing) {
+  return Object.freeze({
+    startedAt: timing.startedAt,
+    completedAt: new Date().toISOString(),
+    durationMilliseconds: Math.round((performance.now() - timing.startedMono) * 1000) / 1000
+  });
+}
+
+function recordPatternTestimony(runtime, pattern, groupId, timing) {
   runtime.testimony.patterns.push(Object.freeze({
     testimonyType: "pattern-execution-testimony.v1",
     patternType: pattern.patternType,
     patternId: pattern.patternId,
     ...(groupId !== undefined ? { groupId } : {}),
+    ...timingFields(timing),
     logicalOrder: runtime.testimony.order++
   }));
 }
 
-function recordCellTestimony(cellId, outcome, runtime) {
+function recordCellTestimony(cellId, outcome, runtime, timing) {
   const descriptor = operationDescriptorByCellId[cellId];
   const occurrence = runtime.occurrences.get(cellId) ?? 0;
   runtime.occurrences.set(cellId, occurrence + 1);
@@ -788,11 +801,12 @@ function recordCellTestimony(cellId, outcome, runtime) {
     outcomeVariant: outcome.variant ?? null,
     disposition: outcome.disposition,
     outcomeDigest: valueDigest(outcome.value),
+    ...timingFields(timing),
     logicalOrder: runtime.testimony.order++
   }));
 }
 
-function recordEdgeTestimony(runtime, route, admissionDisposition = "admitted") {
+function recordEdgeTestimony(runtime, route, admissionDisposition = "admitted", timing) {
   runtime.testimony.edges.push(Object.freeze({
     testimonyType: "edge-execution-testimony.v1",
     edgeId: "route:" + route.fromCellId + "->" + route.toCellId,
@@ -804,6 +818,7 @@ function recordEdgeTestimony(runtime, route, admissionDisposition = "admitted") 
     ...(typeof route.selectsVariant === "string" ? { selectsVariant: route.selectsVariant } : {}),
     ...(typeof route.bindingAuthorityId === "string" ? { bindingAuthorityId: route.bindingAuthorityId } : {}),
     admissionDisposition,
+    ...timingFields(timing),
     logicalOrder: runtime.testimony.order++
   }));
 }
@@ -852,7 +867,7 @@ async function runCellOperation(cellId, input, runtime) {
   return outcome;
 }
 
-async function runAdmittedCell(cellId, input, runtime) {
+async function runAdmittedCell(cellId, input, runtime, timing = sampleTiming()) {
   let outcome;
   if (!admitContract(cellId, input, "inputContractId")) {
     outcome = patternOutcome(input, "INPUT_REJECTED", "rejected");
@@ -862,7 +877,7 @@ async function runAdmittedCell(cellId, input, runtime) {
       outcome = patternOutcome(outcome.value, "OUTCOME_REJECTED", "rejected");
     }
   }
-  recordCellTestimony(cellId, outcome, runtime);
+  recordCellTestimony(cellId, outcome, runtime, timing);
   return outcome;
 }
 
@@ -897,9 +912,10 @@ async function runCellDescent(pattern, input, runtime) {
 }
 
 async function stepCell(cellId, input, runtime, options = {}) {
+  const timing = sampleTiming();
   if (!admitContract(cellId, input, "inputContractId")) {
     const rejected = patternOutcome(input, "INPUT_REJECTED", "rejected");
-    recordCellTestimony(cellId, rejected, runtime);
+    recordCellTestimony(cellId, rejected, runtime, timing);
     return rejected;
   }
   let fixture;
@@ -907,14 +923,14 @@ async function stepCell(cellId, input, runtime, options = {}) {
     fixture = fixtureOverride(cellId, input, runtime);
   } catch (error) {
     const failed = patternOutcome({ code: "CELL_EXECUTION_FAILED", message: error instanceof Error ? error.message : String(error) }, "FAILURE", "failed");
-    recordCellTestimony(cellId, failed, runtime);
+    recordCellTestimony(cellId, failed, runtime, timing);
     return failed;
   }
   if (fixture !== undefined) {
     const admitted = fixture.disposition === "completed" && !admitContract(cellId, fixture.value, "outcomeContractId")
       ? patternOutcome(fixture.value, "OUTCOME_REJECTED", "rejected")
       : fixture;
-    recordCellTestimony(cellId, admitted, runtime);
+    recordCellTestimony(cellId, admitted, runtime, timing);
     return admitted;
   }
   const pattern = groupedPatternAt(cellId);
@@ -925,22 +941,23 @@ async function stepCell(cellId, input, runtime, options = {}) {
     if (outcome.disposition === "completed" && !admitContract(cellId, outcome.value, "outcomeContractId")) {
       outcome = patternOutcome(outcome.value, "OUTCOME_REJECTED", "rejected");
     }
-    recordCellTestimony(cellId, outcome, runtime);
+    recordCellTestimony(cellId, outcome, runtime, timing);
     return outcome;
   }
   if (pattern !== undefined && !(structural && STRUCTURAL_PATTERN_TYPES.has(pattern.patternType))) {
     const resolver = patternResolverByType.get(pattern.patternType);
     if (resolver === undefined) throw new Error("EXECUTION_PATTERN_RESOLVER_MISSING: '" + pattern.patternType + "'.");
     const execute = typeof resolver.execute === "function" ? resolver.execute.bind(resolver) : resolver;
+    const patternTiming = sampleTiming();
     let outcome = await execute(pattern, input, patternContext(runtime));
-    recordPatternTestimony(runtime, pattern);
+    recordPatternTestimony(runtime, pattern, undefined, patternTiming);
     if (outcome.disposition === "completed" && !admitContract(cellId, outcome.value, "outcomeContractId")) {
       outcome = patternOutcome(outcome.value, "OUTCOME_REJECTED", "rejected");
     }
-    recordCellTestimony(cellId, outcome, runtime);
+    recordCellTestimony(cellId, outcome, runtime, timing);
     return outcome;
   }
-  return runAdmittedCell(cellId, input, runtime);
+  return runAdmittedCell(cellId, input, runtime, timing);
 }
 
 async function projectBindingValue(bindingAuthorityId, value, runtime) {
@@ -961,11 +978,12 @@ async function projectBindingValue(bindingAuthorityId, value, runtime) {
 }
 
 async function pushRoute(walk, route, value) {
+  const edgeTiming = sampleTiming();
   let projected = value;
   if (typeof route.bindingAuthorityId === "string") {
     projected = await projectBindingValue(route.bindingAuthorityId, projected, walk.runtime);
   }
-  recordEdgeTestimony(walk.runtime, route);
+  recordEdgeTestimony(walk.runtime, route, "admitted", edgeTiming);
   if (routeKind(route) === "join") {
     await bufferJoin(walk, route, projected);
     return;
@@ -1030,8 +1048,9 @@ async function runJoin(walk, joinCellId, buffer, policy, requiredSlotIds) {
     cancelled: () => walk.runtime.options.signal?.aborted === true
   };
   const execute = typeof resolver.execute === "function" ? resolver.execute.bind(resolver) : resolver;
+  const joinTiming = sampleTiming();
   const resolved = await execute(instance, Object.fromEntries(entries.map((entry) => [entry.slotId, entry.value])), context);
-  recordPatternTestimony(walk.runtime, instance, instance.join.joinCellId);
+  recordPatternTestimony(walk.runtime, instance, instance.join.joinCellId, joinTiming);
   walk.final = resolved;
   await routeOutcome(walk, joinCellId, resolved);
 }
@@ -1058,11 +1077,12 @@ async function runBroadcast(walk, cellId, outcome, groupId, members) {
     async step(targetCellId, targetInput) {
       const route = memberByTarget.get(targetCellId);
       if (route === undefined) return stepCell(targetCellId, targetInput, walk.runtime, { structural: true });
+      const edgeTiming = sampleTiming();
       let value = targetInput;
       if (typeof route.bindingAuthorityId === "string") {
         value = await projectBindingValue(route.bindingAuthorityId, value, walk.runtime);
       }
-      recordEdgeTestimony(walk.runtime, route);
+      recordEdgeTestimony(walk.runtime, route, "admitted", edgeTiming);
       const legOutcome = await stepCell(targetCellId, value, walk.runtime, { structural: true });
       walk.final = legOutcome;
       await routeOutcome(walk, targetCellId, legOutcome);
@@ -1076,8 +1096,9 @@ async function runBroadcast(walk, cellId, outcome, groupId, members) {
     cancelled: () => walk.runtime.options.signal?.aborted === true
   };
   const execute = typeof resolver.execute === "function" ? resolver.execute.bind(resolver) : resolver;
+  const broadcastTiming = sampleTiming();
   const resolved = await execute(instance, outcome.value, context);
-  recordPatternTestimony(walk.runtime, instance, groupId);
+  recordPatternTestimony(walk.runtime, instance, groupId, broadcastTiming);
   return resolved;
 }
 
@@ -1095,8 +1116,9 @@ async function runDispositionResolver(walk, cellId, outcome, patternType) {
     dataRefs: []
   };
   const execute = typeof resolver.execute === "function" ? resolver.execute.bind(resolver) : resolver;
+  const dispositionTiming = sampleTiming();
   const resolved = await execute(instance, outcome, patternContext(walk.runtime));
-  recordPatternTestimony(walk.runtime, instance);
+  recordPatternTestimony(walk.runtime, instance, undefined, dispositionTiming);
   walk.final = resolved;
   return resolved;
 }
@@ -1283,7 +1305,10 @@ export async function executeCapability(input, options = {}) {
       const toCellId = typeof route.toCellId === "string"
         ? route.toCellId
         : targetScenarioId !== undefined ? SCENARIO_CELL_PREFIX + targetScenarioId : undefined;
-      if (toCellId !== undefined) recordEdgeTestimony(runtime, { ...route, fromCellId, toCellId });
+      if (toCellId !== undefined) {
+        const edgeTiming = sampleTiming();
+        recordEdgeTestimony(runtime, { ...route, fromCellId, toCellId }, "admitted", edgeTiming);
+      }
       if (targetScenarioId === undefined) continue;
       if (!scenarioById.has(targetScenarioId)) {
         throw new Error("CAPABILITY_CARRIER_PROJECTION_MISSING: '" + targetScenarioId + "'.");

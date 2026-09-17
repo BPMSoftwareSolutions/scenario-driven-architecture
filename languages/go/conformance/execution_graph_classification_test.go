@@ -90,4 +90,22 @@ func TestSchedulerOutcomeClassificationFollowsDeclaredVariants(t *testing.T) {
 	if testimony[2].(map[string]any)["outcomeClassification"] != "success" {
 		t.Fatalf("success classification: %#v", testimony[2])
 	}
+	if declared["semanticAddress"] != "fixture/cell:classified-root" {
+		t.Fatalf("declared semantic address: %#v", declared)
+	}
+	display, _ := declared["display"].(map[string]any)
+	entry, _ := display["entry"].(map[string]any)
+	if entry["status"] != "failed" || entry["text"] != "fixture/cell:classified-root" {
+		t.Fatalf("declared display entry: %#v", declared["display"])
+	}
+	edgeTestimony := result["edgeTestimony"].([]any)
+	firstEdge := edgeTestimony[0].(map[string]any)
+	if firstEdge["semanticAddress"] != "fixture/cell:unclassified" {
+		t.Fatalf("edge semantic address: %#v", firstEdge)
+	}
+	edgeDisplay, _ := firstEdge["display"].(map[string]any)
+	edgeEntry, _ := edgeDisplay["entry"].(map[string]any)
+	if edgeEntry["status"] != "completed" || edgeEntry["text"] != "fixture/cell:unclassified" || edgeEntry["admission"] != "admitted" {
+		t.Fatalf("edge display entry: %#v", firstEdge["display"])
+	}
 }

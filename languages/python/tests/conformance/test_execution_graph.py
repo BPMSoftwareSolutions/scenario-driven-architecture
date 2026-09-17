@@ -388,6 +388,36 @@ def test_declared_variant_classification_attaches_without_inference() -> None:
     assert cells[2]["outcomeClassification"] == "success"
 
 
+def test_declared_semantic_address_and_display_entry_attach_to_testimony() -> None:
+    plan = _altitude_plan(
+        classifications={"cell:mechanic": {"FAILURE": "failure"}},
+        variants={"cell:mechanic": ["SUCCESS", "FAILURE"]},
+    )
+    providers = _altitude_providers()
+    providers["provider:cell:mechanic"] = lambda _value, _context: {
+        "outcomeValue": {"stage": "mechanic"},
+        "outcomeVariant": "FAILURE",
+    }
+
+    result = SemanticExecutionGraphScheduler(plan, providers).execute({"request": 1})
+
+    cells = result["cellTestimony"]
+    assert [entry["semanticAddress"] for entry in cells] == [
+        "fixture/cell:mechanic", "fixture/cell:provider", "fixture/cell:physical",
+    ]
+    assert cells[0]["display"]["entry"] == {
+        "status": "failed", "text": "fixture/cell:mechanic",
+    }
+    assert cells[1]["display"]["entry"]["status"] == "completed"
+    assert cells[2]["display"]["entry"]["status"] == "completed"
+    for entry in cells:
+        assert entry["display"]["entry"]["text"] == entry["semanticAddress"]
+    assert result["edgeTestimony"][0]["semanticAddress"] == "fixture/cell:provider"
+    assert result["edgeTestimony"][0]["display"]["entry"] == {
+        "status": "completed", "text": "fixture/cell:provider", "admission": "admitted",
+    }
+
+
 def test_observational_physical_cell_passes_the_provider_outcome_without_a_second_call() -> None:
     provider_outcome = {
         "stage": "provider",

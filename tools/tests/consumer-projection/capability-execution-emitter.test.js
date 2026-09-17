@@ -214,6 +214,58 @@ function writeProjection(directory, files, fixtures) {
   fs.writeFileSync(fixturesDestination, JSON.stringify(fixtures, null, 2), "utf8");
 }
 
+const TIMING_FIELDS = Object.freeze(["startedAt", "completedAt", "durationMilliseconds"]);
+
+// Every projected testimony record must carry the kernel schedulers' timing
+// fields with finite, ordered values. Missing timing is a defect, never a
+// silently defaulted value.
+function assertCompleteTiming(graphExecution, label) {
+  const records = [
+    ...(graphExecution.cellTestimony ?? []).map((record) => ({ recordType: "cell", subject: record.cellId, ...record })),
+    ...(graphExecution.edgeTestimony ?? []).map((record) => ({ recordType: "edge", subject: record.edgeId, ...record })),
+    ...(graphExecution.resolverTestimony ?? []).map((record) => ({ recordType: "pattern", subject: record.patternId, ...record }))
+  ];
+  assert.ok(records.length > 0, `${label}: testimony is empty`);
+  for (const entry of records) {
+    const started = Date.parse(entry.startedAt);
+    const completed = Date.parse(entry.completedAt);
+    assert.ok(typeof entry.startedAt === "string" && Number.isFinite(started), `${label}: ${entry.recordType} ${entry.subject} startedAt`);
+    assert.ok(typeof entry.completedAt === "string" && Number.isFinite(completed), `${label}: ${entry.recordType} ${entry.subject} completedAt`);
+    assert.ok(completed >= started, `${label}: ${entry.recordType} ${entry.subject} completedAt precedes startedAt`);
+    assert.ok(typeof entry.durationMilliseconds === "number" && Number.isFinite(entry.durationMilliseconds) &&
+      entry.durationMilliseconds >= 0, `${label}: ${entry.recordType} ${entry.subject} durationMilliseconds`);
+  }
+  return records.length;
+}
+
+// The cross-target timing parity digest: the declared timing member names carried
+// by every cell/edge/pattern record. It is independent of the plan, so the same
+// digest across targets proves the testimony timing shape is one contract.
+function timingShapeDigest(graphExecution) {
+  const shape = (records) => (records ?? []).map((record) =>
+    TIMING_FIELDS.filter((field) => Object.hasOwn(record, field)));
+  return `sha256:${crypto.createHash("sha256").update(JSON.stringify({
+    cells: shape(graphExecution.cellTestimony),
+    edges: shape(graphExecution.edgeTestimony),
+    patterns: shape(graphExecution.resolverTestimony)
+  })).digest("hex")}`;
+}
+
+// The cross-target timing contract digest, recorded once: every projected
+// target stamps the kernel schedulers' three timing fields on every cell and
+// edge record. The same digest asserted from node, python and csharp is the
+// cross-target parity proof for the timing shape.
+const TIMING_CONTRACT_DIGEST = "sha256:42e174b9a01f2dce39523856a8cbe9e21395bf2a76fa99fb9cfda33448988cb9";
+
+function timingContractDigest(graphExecution) {
+  const declared = (records) => [...new Set((records ?? []).flatMap((record) =>
+    TIMING_FIELDS.filter((field) => Object.hasOwn(record, field))))].sort();
+  return `sha256:${crypto.createHash("sha256").update(JSON.stringify({
+    cells: declared(graphExecution.cellTestimony),
+    edges: declared(graphExecution.edgeTestimony)
+  })).digest("hex")}`;
+}
+
 function assertSidecars(files) {
   for (const file of files) {
     assert.equal(file.content.includes("graph-v1-compatibility-provider"), false, file.relativePath);
@@ -941,7 +993,7 @@ async function csharpTopologyRepresentative() {
   return cachedCsharpTopology;
 }
 
-test("the csharp carrier walker resolves broadcast, join and disposition topology", async () => {
+test("the csharp carrier walker resolves broadcast, join and disposition topology", async (t) => {
   const { plan, files } = await csharpTopologyRepresentative();
   const bindings = JSON.parse(fileContent(files, "csharp/capability-bindings.json"));
   assert.equal(bindings.length, 1);
@@ -1030,6 +1082,12 @@ test("the csharp carrier walker resolves broadcast, join and disposition topolog
   const rejectedOutcome = outcomeRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:audit");
   assert.equal(rejectedOutcome.disposition, "rejected");
   assert.equal(rejectedOutcome.outcomeVariant, "OUTCOME_REJECTED");
+
+  const timedRecords = assertCompleteTiming(happy.graphExecution, "csharp topology");
+  assertCompleteTiming(failure.graphExecution, "csharp failure route");
+  assertCompleteTiming(cancelled.graphExecution, "csharp cancellation route");
+  assert.equal(timingContractDigest(happy.graphExecution), TIMING_CONTRACT_DIGEST, "csharp timing contract");
+  t.diagnostic(`csharp projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(happy.graphExecution)}`);
 });
 
 function csharpChainingPlan() {
@@ -1169,7 +1227,7 @@ async function nodeTopologyRepresentative() {
   return cachedNodeTopology;
 }
 
-test("the node carrier walker resolves broadcast, join and disposition topology", async () => {
+test("the node carrier walker resolves broadcast, join and disposition topology", async (t) => {
   const { files } = await nodeTopologyRepresentative();
   const carrier = JSON.parse(fileContent(files, "node/capability-carrier.json"));
   const projection = carrier.eventExecutionProjections[0];
@@ -1260,6 +1318,12 @@ test("the node carrier walker resolves broadcast, join and disposition topology"
   const rejectedOutcome = outcomeRejected.graphExecution.cellTestimony.find((cell) => cell.cellId === "cell:mechanic:audit");
   assert.equal(rejectedOutcome.disposition, "rejected");
   assert.equal(rejectedOutcome.outcomeVariant, "OUTCOME_REJECTED");
+
+  const timedRecords = assertCompleteTiming(happy.graphExecution, "node topology");
+  assertCompleteTiming(failure.graphExecution, "node failure route");
+  assertCompleteTiming(cancelled.graphExecution, "node cancellation route");
+  assert.equal(timingContractDigest(happy.graphExecution), TIMING_CONTRACT_DIGEST, "node timing contract");
+  t.diagnostic(`node projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(happy.graphExecution)}`);
 });
 
 function nodeChainingPlan() {
@@ -1980,6 +2044,18 @@ test("the python carrier walker resolves broadcast, join and disposition topolog
   const rejected = proof.fixtures.find((fixture) => fixture.fixtureId === "routing-input-rejected");
   assert.equal(rejected.actualDisposition, "rejected");
   assert.deepEqual(rejected.actualOutcome, { other: true });
+
+  const observed = spawnSync(executable, [seam, "--fixture=routing-broadcast-join"], {
+    cwd: path.dirname(seam),
+    encoding: "utf8",
+    env: pythonEnvironment(),
+    timeout: 120000
+  });
+  assert.equal(observed.status, 0, observed.stderr || observed.stdout);
+  const observedResult = JSON.parse(observed.stdout.trim().split(/\r?\n/).at(-1));
+  const timedRecords = assertCompleteTiming(observedResult.graphExecution, "python topology");
+  assert.equal(timingContractDigest(observedResult.graphExecution), TIMING_CONTRACT_DIGEST, "python timing contract");
+  t.diagnostic(`python projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(observedResult.graphExecution)}`);
 });
 
 function pythonChainingFixtures() {

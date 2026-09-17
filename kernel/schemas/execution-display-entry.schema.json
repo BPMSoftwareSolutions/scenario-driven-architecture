@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-display-entry.v1.schema.json",
+  "title": "SDA execution display entry v1",
+  "description": "The declared vocabulary of one streamed or printed observation entry: the declared status token, the declared identity text, and the optional declared note, admission and timing members. The kernel renders no prose; text is the event's declared semantic address.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "text"],
+  "properties": {
+    "status": { "type": "string", "enum": ["completed", "failed", "unobserved"] },
+    "text": { "type": "string", "minLength": 1 },
+    "note": { "type": "string", "minLength": 1 },
+    "admission": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "timing": { "type": "string", "minLength": 1 }
+  }
+}

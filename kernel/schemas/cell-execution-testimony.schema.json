@@ -43,7 +43,16 @@
     "logicalOrder": { "type": "integer", "minimum": 0 },
     "startedAt": { "type": "string", "format": "date-time" },
     "completedAt": { "type": "string", "format": "date-time" },
-    "durationMilliseconds": { "type": "number", "minimum": 0 }
+    "durationMilliseconds": { "type": "number", "minimum": 0 },
+    "semanticAddress": { "type": "string", "minLength": 1 },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry"],
+      "properties": {
+        "entry": { "$ref": "execution-display-entry.schema.json" }
+      }
+    }
   },
   "if": { "properties": { "cellAltitude": { "enum": ["provider", "physical"] } }, "required": ["cellAltitude"] },
   "else": { "not": { "required": ["providerEvidence"] } }

@@ -1018,6 +1018,89 @@ test("declared outcome variant classifications reach scenario and operation cell
   }
 });
 
+test("cell and edge testimony carry the declared semantic address and display entry", async () => {
+  const { SemanticExecutionGraphCompiler, GraphTokenScheduler, SemanticExecutionGraphValidator } = await api();
+  const sources = {
+    capability: { capabilityId: "addressed-outcome", rootScenarioId: "root" },
+    scenarios: [{
+      scenarioId: "root",
+      input: { inputId: "root-input", contract: { contractId: "intent.v1" } },
+      event: { eventId: "root-event", executionAuthorityId: "root.v1" },
+      outcome: { outcomeId: "root-outcome", contract: { contractId: "result.v1" }, terminal: true }
+    }],
+    transitions: [],
+    executionAuthorities: [{
+      id: "root.v1",
+      owningScenarioId: "root",
+      operations: [{
+        kind: "invoke-port",
+        portId: "root-port",
+        outcomeVariants: ["SUCCESS", { variantId: "PROVIDER_UNAVAILABLE", classification: "failure" }]
+      }]
+    }],
+    interfaceAuthority: {
+      interfaceAuthorityType: "consumer-interface-authority.v1",
+      portBindings: [{
+        portId: "root-port",
+        platformCapabilityId: "sda-declarative-value-port.v1",
+        configuration: { outcome: { carrierType: "result.v1" } }
+      }]
+    },
+    scenarioOutcomes: [{
+      scenarioId: "root",
+      variants: ["SUCCESS", { variantId: "PROVIDER_UNAVAILABLE", classification: "failure" }]
+    }]
+  };
+  const compiled = new SemanticExecutionGraphCompiler().compile(sources);
+  const overlay = await overlayFor(compiled.graph);
+  assert.equal(new SemanticExecutionGraphValidator().validate(compiled.graph, overlay).disposition, "ADMITTED");
+  const admission = new AjvSchemaAdmission(path.join(REPO_ROOT, "kernel/schemas"));
+  const cellById = new Map(compiled.graph.cells.map((item) => [item.cellId, item]));
+
+  const declined = await new GraphTokenScheduler(compiled.graph, overlay, {
+    providers: {
+      "provider:cell:mechanic:root.operation.1": () => ({
+        outcomeValue: { outcomeVariant: "PROVIDER_UNAVAILABLE", code: "transport-denied" },
+        outcomeVariant: "PROVIDER_UNAVAILABLE",
+        disposition: "completed"
+      })
+    }
+  }).execute({ request: true });
+  for (const testimony of declined.cellTestimony) {
+    const cell = cellById.get(testimony.cellId);
+    assert.equal(testimony.semanticAddress, cell.semanticAddress);
+    assert.deepEqual(testimony.display, {
+      entry: { status: "failed", text: cell.semanticAddress }
+    });
+    const validated = admission.validate(testimony, "cell-execution-testimony.schema.json");
+    assert.equal(validated.valid, true, JSON.stringify(validated.errors));
+  }
+  const operationTestimony = declined.cellTestimony.find((item) => item.cellId === "cell:mechanic:root.operation.1");
+  assert.equal(operationTestimony.display.entry.status, "failed");
+  assert.equal(operationTestimony.outcomeClassification, "failure");
+  assert.equal(operationTestimony.disposition, "completed");
+  for (const testimony of declined.edgeTestimony) {
+    const destination = cellById.get(testimony.destinationCellId);
+    assert.equal(testimony.semanticAddress, destination.semanticAddress);
+    assert.deepEqual(testimony.display, {
+      entry: { status: "completed", text: destination.semanticAddress, admission: "admitted" }
+    });
+    const validated = admission.validate(testimony, "edge-execution-testimony.schema.json");
+    assert.equal(validated.valid, true, JSON.stringify(validated.errors));
+  }
+
+  const admitted = await new GraphTokenScheduler(compiled.graph, overlay, {
+    providers: {
+      "provider:cell:mechanic:root.operation.1": () => ({
+        outcomeValue: { outcomeVariant: "SUCCESS", admitted: true },
+        outcomeVariant: "SUCCESS",
+        disposition: "completed"
+      })
+    }
+  }).execute({ request: true });
+  assert.ok(admitted.cellTestimony.every((item) => item.display.entry.status === "completed"));
+});
+
 test("cell testimony omits outcome classification for undeclared variants", async () => {
   const { GraphTokenScheduler } = await api();
   const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/cross-target-selection.plan.v3.json"), "utf8"));

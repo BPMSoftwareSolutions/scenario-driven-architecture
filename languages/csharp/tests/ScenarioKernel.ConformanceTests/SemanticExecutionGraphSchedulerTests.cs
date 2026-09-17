@@ -622,6 +622,17 @@ public sealed class SemanticExecutionGraphSchedulerTests
         Assert.Equal("FAILURE", testimony[1]!["outcomeVariant"]!.GetValue<string>());
         Assert.Null(testimony[1]!["outcomeClassification"]);
         Assert.Equal("success", testimony[2]!["outcomeClassification"]!.GetValue<string>());
+
+        Assert.Equal("fixture/cell:mechanic", testimony[0]!["semanticAddress"]!.GetValue<string>());
+        Assert.Equal("failed", testimony[0]!["display"]!["entry"]!["status"]!.GetValue<string>());
+        Assert.Equal("fixture/cell:mechanic", testimony[0]!["display"]!["entry"]!["text"]!.GetValue<string>());
+        Assert.Equal("completed", testimony[1]!["display"]!["entry"]!["status"]!.GetValue<string>());
+        Assert.Equal("completed", testimony[2]!["display"]!["entry"]!["status"]!.GetValue<string>());
+        var edges = result["edgeTestimony"]!.AsArray();
+        Assert.Equal("fixture/cell:provider", edges[0]!["semanticAddress"]!.GetValue<string>());
+        Assert.Equal("fixture/cell:provider", edges[0]!["display"]!["entry"]!["text"]!.GetValue<string>());
+        Assert.Equal("admitted", edges[0]!["display"]!["entry"]!["admission"]!.GetValue<string>());
+        Assert.Equal("completed", edges[0]!["display"]!["entry"]!["status"]!.GetValue<string>());
     }
 
     [Fact]

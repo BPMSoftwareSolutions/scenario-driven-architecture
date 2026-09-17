@@ -63,6 +63,36 @@ def _outcome_classification(cell: Mapping[str, Any], variant: str) -> str | None
     return declared if declared in ("success", "failure") else None
 
 
+# The declared display entry status. A declared classification wins; only an
+# undeclared variant falls back to the mechanical disposition. The kernel
+# states the status token, never a glyph.
+def _entry_status(classification: str | None, disposition: object) -> str:
+    if classification == "success":
+        return "completed"
+    if classification == "failure":
+        return "failed"
+    if not isinstance(disposition, str) or disposition == "":
+        return "unobserved"
+    return "completed" if disposition == "completed" else "failed"
+
+
+def _admission_status(admission: object) -> str:
+    if admission == "admitted":
+        return "completed"
+    if admission in ("rejected", "cancelled"):
+        return "failed"
+    return "unobserved"
+
+
+# The declared per-event display entry: the declared status token and the
+# declared semantic address as its text. No prose is composed here.
+def _display_entry(status: str, text: str, admission: str | None = None) -> dict[str, Any]:
+    entry: dict[str, Any] = {"status": status, "text": text}
+    if admission is not None:
+        entry["admission"] = admission
+    return {"entry": entry}
+
+
 @dataclass(frozen=True)
 class GraphExecutionContext:
     graph_id: str
@@ -192,6 +222,7 @@ class SemanticExecutionGraphScheduler:
             if decomposition is not None and "resume" not in token:
                 if not self._admit(str(cell["input"]["contractId"]), token["input"]):
                     classification = _outcome_classification(cell, "INPUT_REJECTED")
+                    semantic_address = str(cell["semanticAddress"])
                     cell_testimony.append({
                         "cellId": cell_id,
                         "cellAltitude": cell.get("altitude"),
@@ -204,6 +235,8 @@ class SemanticExecutionGraphScheduler:
                         "startedAt": started_at,
                         "completedAt": self._now(),
                         "durationMilliseconds": self._monotonic() - started_mono,
+                        "semanticAddress": semantic_address,
+                        "display": _display_entry(_entry_status(classification, "rejected"), semantic_address),
                         **({"outcomeClassification": classification} if classification is not None else {}),
                     })
                     self._emit(cell_testimony[-1])
@@ -267,6 +300,8 @@ class SemanticExecutionGraphScheduler:
             if cell.get("altitude") == "provider" and token.get("parent"):
                 self._provider_outcome_by_parent_execution[str(token["parent"])] = (outcome, variant, disposition)
             selected = self._select_edges(cell_id, variant, disposition, recurrence_counts, recurrence_limits)
+            classification = _outcome_classification(cell, variant)
+            semantic_address = str(cell["semanticAddress"])
             cell_entry: dict[str, Any] = {
                 "cellId": cell_id,
                 "cellAltitude": cell.get("altitude"),
@@ -279,8 +314,9 @@ class SemanticExecutionGraphScheduler:
                 "startedAt": started_at,
                 "completedAt": self._now(),
                 "durationMilliseconds": self._monotonic() - started_mono,
+                "semanticAddress": semantic_address,
+                "display": _display_entry(_entry_status(classification, disposition), semantic_address),
             }
-            classification = _outcome_classification(cell, variant)
             if classification is not None:
                 cell_entry["outcomeClassification"] = classification
             if cell.get("altitude") in ("provider", "physical"):
@@ -319,11 +355,14 @@ class SemanticExecutionGraphScheduler:
                             del joins[key]
                             if group.get("policy") == "first-admitted":
                                 completed_first_joins.add(key)
+                target_address = str(self._cells[str(edge["to"]["cellId"])]["semanticAddress"])
                 edge_testimony.append({
                     "edgeId": edge["edgeId"],
                     **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
                     "admissionDisposition": admission,
                     "logicalOrder": logical_order,
+                    "semanticAddress": target_address,
+                    "display": _display_entry(_admission_status(admission), target_address, admission),
                     "startedAt": edge_started_at,
                     "completedAt": self._now(),
                     "durationMilliseconds": self._monotonic() - edge_started_mono,

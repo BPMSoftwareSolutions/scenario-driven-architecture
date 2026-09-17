@@ -448,6 +448,7 @@ public final class SemanticExecutionGraphScheduler {
                 if (iterationId != null) evidence.put("iterationId", iterationId);
                 evidence.put("admissionDisposition", admissionDisposition);
                 evidence.put("logicalOrder", logicalOrder++);
+                attachSemanticAddress(evidence, target, admissionDisposition);
                 edgeTestimony.add(evidence);
                 if (!"admitted".equals(admissionDisposition)) continue;
                 queue.add(token(text(object(edge.get("to")).get("cellId")), edgeInput, token.parentExecutionId(), edge,
@@ -521,6 +522,7 @@ public final class SemanticExecutionGraphScheduler {
         evidence.put("disposition", completed.disposition());
         evidence.put("selectedEdgeIds", selected.stream().map(edge -> edge.get("edgeId")).toList());
         evidence.put("logicalOrder", logicalOrder);
+        attachSemanticAddress(evidence, cell, null);
         sink.add(evidence);
     }
 
@@ -749,6 +751,37 @@ public final class SemanticExecutionGraphScheduler {
         if (!(declared instanceof Map<?, ?> classifications)) return null;
         Object classification = classifications.get(completedVariant);
         return "success".equals(classification) || "failure".equals(classification) ? text(classification) : null;
+    }
+
+    // The declared display entry status. A declared classification wins; only an
+    // undeclared variant falls back to the mechanical disposition. The kernel
+    // states the status token, never a glyph.
+    private static String entryStatus(String classification, String disposition) {
+        if ("success".equals(classification)) return "completed";
+        if ("failure".equals(classification)) return "failed";
+        if (disposition == null || disposition.isEmpty()) return "unobserved";
+        return "completed".equals(disposition) ? "completed" : "failed";
+    }
+
+    private static String admissionStatus(String admission) {
+        if ("admitted".equals(admission)) return "completed";
+        if ("rejected".equals(admission) || "cancelled".equals(admission)) return "failed";
+        return "unobserved";
+    }
+
+    // The declared per-event address and display entry: the declared status
+    // token and the declared semantic address as its text. No prose is composed.
+    private static void attachSemanticAddress(Map<String, Object> testimony, Map<String, Object> cell, String admission) {
+        Object declaredAddress = cell.get("semanticAddress");
+        if (!(declaredAddress instanceof String semanticAddress) || semanticAddress.isEmpty()) return;
+        testimony.put("semanticAddress", semanticAddress);
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("status", admission == null
+            ? entryStatus(nullableText(testimony.get("outcomeClassification")), nullableText(testimony.get("disposition")))
+            : admissionStatus(admission));
+        entry.put("text", semanticAddress);
+        if (admission != null) entry.put("admission", admission);
+        testimony.put("display", Map.of("entry", entry));
     }
 
     private static Map<String, Object> providerEvidenceFor(Map<String, Object> cell, ProviderOutcome completed) {

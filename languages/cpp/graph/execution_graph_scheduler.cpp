@@ -192,6 +192,44 @@ std::optional<std::string> declared_outcome_classification(const JsonValue& cell
   return classification;
 }
 
+// The declared display entry status. A declared classification wins; only an
+// undeclared variant falls back to the mechanical disposition. The kernel
+// states the status token, never a glyph.
+std::string entry_status(const std::string& classification, const std::string& disposition) {
+  if (classification == "success") return "completed";
+  if (classification == "failure") return "failed";
+  if (disposition.empty()) return "unobserved";
+  return disposition == "completed" ? "completed" : "failed";
+}
+
+std::string admission_display_status(const std::string& admission) {
+  if (admission == "admitted") return "completed";
+  if (admission == "rejected" || admission == "cancelled") return "failed";
+  return "unobserved";
+}
+
+// The declared per-event address and display entry: the declared status token
+// and the declared semantic address as its text. No prose is composed here.
+void attach_semantic_address(JsonObject& testimony, const JsonValue& cell,
+                             const std::string& admission) {
+  const std::string semantic_address = text_or(cell, "semanticAddress");
+  if (semantic_address.empty()) return;
+  testimony.set("semanticAddress", semantic_address);
+  const std::string classification = testimony.contains("outcomeClassification")
+                                         ? testimony.find("outcomeClassification")->as_string()
+                                         : std::string();
+  const std::string disposition =
+      testimony.contains("disposition") ? testimony.find("disposition")->as_string() : std::string();
+  JsonObject entry;
+  entry.set("status", admission.empty() ? entry_status(classification, disposition)
+                                        : admission_display_status(admission));
+  entry.set("text", semantic_address);
+  if (!admission.empty()) entry.set("admission", admission);
+  JsonObject display;
+  display.set("entry", JsonValue(std::move(entry)));
+  testimony.set("display", JsonValue(std::move(display)));
+}
+
 bool ascii_alphanumeric(char character) {
   return (character >= '0' && character <= '9') || (character >= 'A' && character <= 'Z') ||
          (character >= 'a' && character <= 'z');
@@ -872,6 +910,7 @@ JsonValue SemanticExecutionGraphScheduler::execute(const JsonValue& input) {
         testimony.set("iterationId", *iteration_id);
       }
       testimony.set("admissionDisposition", admission_disposition);
+      if (target != nullptr) attach_semantic_address(testimony, *target, admission_disposition);
       const int edge_order = logical_order++;
       testimony.set("logicalOrder", edge_order);
       edge_testimony.push_back(JsonValue(std::move(testimony)));
@@ -1297,6 +1336,7 @@ void SemanticExecutionGraphScheduler::complete(const JsonValue& cell,
   }
   testimony.set("selectedEdgeIds", JsonValue(std::move(selected_ids)));
   testimony.set("logicalOrder", logical_order);
+  attach_semantic_address(testimony, cell, "");
   sink.push_back(JsonValue(std::move(testimony)));
 }
 

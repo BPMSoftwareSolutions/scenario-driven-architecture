@@ -365,6 +365,8 @@ export class CsharpCapabilityExecutionEmitter {
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -1248,17 +1250,34 @@ ${patternCases}
 
         private void RecordEdge(string fromCellId, string toCellId, string admissionDisposition)
         {
-            _edgeTestimony.Add(new JsonObject
+            var timing = SampleTiming();
+            var entry = new JsonObject
             {
                 ["edgeId"] = RouteKey(fromCellId, toCellId),
                 ["admissionDisposition"] = admissionDisposition,
                 ["logicalOrder"] = _logicalOrder++
-            });
+            };
+            StampTiming(entry, timing);
+            _edgeTestimony.Add(entry);
+        }
+
+        private static (DateTimeOffset StartedAt, long StartedMono) SampleTiming() =>
+            (DateTimeOffset.UtcNow, Stopwatch.GetTimestamp());
+
+        private static string FormatTimestamp(DateTimeOffset value) =>
+            value.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
+
+        private static void StampTiming(JsonObject entry, (DateTimeOffset StartedAt, long StartedMono) timing)
+        {
+            entry["startedAt"] = FormatTimestamp(timing.StartedAt);
+            entry["completedAt"] = FormatTimestamp(DateTimeOffset.UtcNow);
+            entry["durationMilliseconds"] = (Stopwatch.GetTimestamp() - timing.StartedMono) * 1000.0 / Stopwatch.Frequency;
         }
 
         private async ValueTask<PatternOutcome> StepCellAsync(ScenarioProgram program, string cellId, JsonNode? input, string? iterationId)
         {
             if (++_cellSteps > 100000) throw new InvalidOperationException("PROJECTED_CAPABILITY_WALK_DIVERGED");
+            var timing = SampleTiming();
             if (!OperationsByCell.TryGetValue(cellId, out var operation))
                 throw new InvalidOperationException("UNEXPECTED_CELL_EXECUTED: '" + cellId + "'.");
             var inputContractId = RouteText(operation, "inputContractId");
@@ -1266,7 +1285,7 @@ ${patternCases}
                 && !await _admission.AdmitsAsync(inputContractId, input, _options.CancellationToken).ConfigureAwait(false))
             {
                 var rejected = new PatternOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected");
-                RecordCell(cellId, operation, rejected);
+                RecordCell(cellId, operation, rejected, timing);
                 return rejected;
             }
             var fixture = TryResolveFixtureOutcome(program, cellId, input);
@@ -1300,7 +1319,7 @@ ${patternCases}
             {
                 outcome = new PatternOutcome(outcome.Value?.DeepClone(), "OUTCOME_REJECTED", "rejected");
             }
-            RecordCell(cellId, operation, outcome);
+            RecordCell(cellId, operation, outcome, timing);
             return outcome;
         }
 
@@ -1431,7 +1450,7 @@ ${patternCases}
             return new PatternOutcome(fixtureValue?.DeepClone(), outcomeVariant, outcomeDisposition);
         }
 
-        private void RecordCell(string cellId, JsonObject operation, PatternOutcome outcome)
+        private void RecordCell(string cellId, JsonObject operation, PatternOutcome outcome, (DateTimeOffset StartedAt, long StartedMono) timing)
         {
             var occurrence = _occurrenceByCell.TryGetValue(cellId, out var current) ? current : 0;
             _occurrenceByCell[cellId] = occurrence + 1;
@@ -1448,6 +1467,7 @@ ${patternCases}
                 ["providerProfileId"] = operation["providerProfileId"]?.DeepClone(),
                 ["logicalOrder"] = _logicalOrder++
             };
+            StampTiming(entry, timing);
             if (string.Equals(altitude, "provider", StringComparison.Ordinal) || string.Equals(altitude, "physical", StringComparison.Ordinal))
             {
                 var evidence = BoundedProviderEvidence(outcome.Value);

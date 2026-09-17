@@ -191,6 +191,7 @@ public sealed class SemanticExecutionGraphScheduler
                         ["logicalOrder"] = logicalOrder++
                     };
                     AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
+                    AttachSemanticAddress(rejectedEntry, cell);
                     StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                     cellTestimony.Add(rejectedEntry);
                     observationSink?.Invoke(rejectedEntry);
@@ -267,6 +268,7 @@ public sealed class SemanticExecutionGraphScheduler
                 ["logicalOrder"] = logicalOrder++
             };
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
+            AttachSemanticAddress(cellEntry, cell);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
@@ -320,6 +322,21 @@ public sealed class SemanticExecutionGraphScheduler
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
                 };
+                var edgeTarget = cells[Text(edge["to"]!.AsObject(), "cellId")];
+                var targetAddress = Text(edgeTarget, "semanticAddress");
+                if (!string.IsNullOrEmpty(targetAddress))
+                {
+                    edgeEntry["semanticAddress"] = targetAddress;
+                    edgeEntry["display"] = new JsonObject
+                    {
+                        ["entry"] = new JsonObject
+                        {
+                            ["status"] = AdmissionStatus(admission),
+                            ["text"] = targetAddress,
+                            ["admission"] = admission
+                        }
+                    };
+                }
                 StampTiming(edgeEntry, edgeStartedAt, edgeStartedMono);
                 edgeTestimony.Add(edgeEntry);
                 observationSink?.Invoke(edgeEntry);
@@ -544,6 +561,39 @@ public sealed class SemanticExecutionGraphScheduler
         if (classifications[variant] is JsonValue declared && declared.TryGetValue<string>(out var classification) &&
             classification is "success" or "failure")
             testimony["outcomeClassification"] = classification;
+    }
+
+    // The declared display entry status. A declared classification wins; only an
+    // undeclared variant falls back to the mechanical disposition. The kernel
+    // states the status token, never a glyph.
+    private static string EntryStatus(string? classification, string? disposition)
+    {
+        if (classification == "success") return "completed";
+        if (classification == "failure") return "failed";
+        if (string.IsNullOrEmpty(disposition)) return "unobserved";
+        return disposition == "completed" ? "completed" : "failed";
+    }
+
+    private static string AdmissionStatus(string admission) => admission switch
+    {
+        "admitted" => "completed",
+        "rejected" or "cancelled" => "failed",
+        _ => "unobserved"
+    };
+
+    // The declared per-event address and display entry: the declared status
+    // token and the declared semantic address as its text. No prose is composed.
+    private static void AttachSemanticAddress(JsonObject testimony, JsonObject cell, string? admission = null)
+    {
+        var address = Text(cell, "semanticAddress");
+        if (string.IsNullOrEmpty(address)) return;
+        testimony["semanticAddress"] = address;
+        var status = admission is null
+            ? EntryStatus(testimony["outcomeClassification"]?.GetValue<string>(), testimony["disposition"]?.GetValue<string>())
+            : AdmissionStatus(admission);
+        var entry = new JsonObject { ["status"] = status, ["text"] = address };
+        if (admission is not null) entry["admission"] = admission;
+        testimony["display"] = new JsonObject { ["entry"] = entry };
     }
 
     private static void AttachProviderEvidence(JsonObject testimony, JsonObject cell, JsonNode? outcomeValue)
