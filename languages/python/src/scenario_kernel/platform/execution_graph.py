@@ -116,6 +116,10 @@ class SemanticExecutionGraphScheduler:
         self._now = now if now is not None else _utc_now
         self._monotonic = monotonic if monotonic is not None else time.perf_counter
         self._root_input: JsonValue | None = None
+        self._scenario_input_by_execution: dict[str, JsonValue] = {}
+        self._parent_execution_by_execution: dict[str, str | None] = {}
+        self._cell_id_by_execution: dict[str, str] = {}
+        self._scenario_ancestor_by_cell: dict[str, str] = {}
         self._port_input_by_provider_cell: dict[str, JsonValue] = {}
         self._provider_outcome_by_parent_execution: dict[str, tuple[JsonValue, str, Disposition]] = {}
         self._cells = {str(item["cellId"]): item for item in cast(list[dict[str, Any]], self._graph["cells"])}
@@ -128,6 +132,13 @@ class SemanticExecutionGraphScheduler:
         self._recurrences = {str(item["recurrenceAuthorityId"]): item for item in cast(list[dict[str, Any]], self._graph["recurrenceAuthorities"])}
         self._decompositions = {str(item["parentCellId"]): item for item in cast(list[dict[str, Any]], self._graph["decompositions"])}
         self._bindings = {str(item["slotId"]): item for item in cast(list[dict[str, Any]], self._overlay["providerBindings"])}
+        for cell in cast(list[Mapping[str, Any]], self._graph["cells"]):
+            cursor: Mapping[str, Any] | None = cell
+            while cursor is not None and cursor.get("altitude") != "scenario":
+                parent = cursor.get("parentCellId")
+                cursor = self._cells.get(str(parent)) if parent is not None else None
+            if cursor is not None:
+                self._scenario_ancestor_by_cell[str(cell["cellId"])] = str(cursor["cellId"])
 
     def _admit(self, contract_id: str, value: JsonValue) -> bool:
         if self._admit_contract is None:
@@ -168,6 +179,13 @@ class SemanticExecutionGraphScheduler:
             cell = self._cells[cell_id]
             occurrences[cell_id] = occurrences.get(cell_id, 0) + 1
             execution_id = str(token.get("resume") or f"{root_id}:{cell_id}:{occurrences[cell_id]}")
+            parent_execution_id = str(token["parent"]) if token.get("parent") is not None else None
+            if execution_id not in self._parent_execution_by_execution:
+                self._parent_execution_by_execution[execution_id] = parent_execution_id
+            if execution_id not in self._cell_id_by_execution:
+                self._cell_id_by_execution[execution_id] = cell_id
+            if cell.get("altitude") == "scenario" and "resume" not in token:
+                self._scenario_input_by_execution[execution_id] = token["input"]
             started_at = self._now()
             started_mono = self._monotonic()
             decomposition = self._decompositions.get(cell_id)
@@ -213,6 +231,7 @@ class SemanticExecutionGraphScheduler:
                     execution_id,
                     root_id,
                     entering_input,
+                    self._scenario_root_input(cell_id, parent_execution_id),
                 )
             elif "resume" in token:
                 return_source = self._cells.get(str(token.get("returnSourceCellId")))
@@ -240,6 +259,8 @@ class SemanticExecutionGraphScheduler:
                     execution_id,
                     root_id,
                     token.get("decompositionInputs", [None])[-1],
+                    token["input"] if cell.get("altitude") == "scenario" and "resume" not in token
+                    else self._scenario_root_input(cell_id, parent_execution_id),
                 )
             if not self._admit(str(cell["outcome"]["contractId"]), outcome) and disposition == "completed":
                 variant, disposition = "OUTCOME_REJECTED", "rejected"
@@ -353,6 +374,18 @@ class SemanticExecutionGraphScheduler:
             "observedPathDigest": digest(path_subject),
         }
 
+    def _scenario_root_input(self, cell_id: str, parent_execution_id: str | None) -> JsonValue:
+        expected_scenario_cell_id = self._scenario_ancestor_by_cell.get(cell_id)
+        cursor = parent_execution_id
+        while cursor is not None:
+            if (
+                cursor in self._scenario_input_by_execution
+                and self._cell_id_by_execution.get(cursor) == expected_scenario_cell_id
+            ):
+                return self._scenario_input_by_execution[cursor]
+            cursor = self._parent_execution_by_execution.get(cursor)
+        return self._root_input
+
     def _execute_cell(
         self,
         cell: Mapping[str, Any],
@@ -360,10 +393,11 @@ class SemanticExecutionGraphScheduler:
         execution_id: str,
         root_id: str,
         decomposition_input: JsonValue | None,
+        scenario_root: JsonValue | None,
     ) -> tuple[JsonValue, str, Disposition, str | None]:
         execution = cast(Mapping[str, Any], cell["execution"])
         if execution.get("authorityId") == "operation:for-each":
-            return self._execute_fold(cell, input_value, execution_id, root_id)
+            return self._execute_fold(cell, input_value, execution_id, root_id, scenario_root)
         slot = execution.get("providerSlotId")
         if slot is None and execution.get("kind") == "junction":
             return input_value, self._variant(input_value, cell), "completed", None
@@ -388,7 +422,7 @@ class SemanticExecutionGraphScheduler:
             root_execution_id=root_id, provider_profile_id=profile,
             configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
             decomposition_input=decomposition_input,
-            root_input=self._root_input,
+            root_input=scenario_root,
         )
         raw = provider(physical_input, context)
         if isinstance(raw, Mapping) and "outcomeValue" in raw:
@@ -405,6 +439,7 @@ class SemanticExecutionGraphScheduler:
         input_value: JsonValue,
         execution_id: str,
         root_id: str,
+        scenario_root: JsonValue | None,
     ) -> tuple[JsonValue, str, Disposition, str | None]:
         """Kernel-native `for-each`: the scheduler owns iteration, ordering and bound."""
         execution = cast(Mapping[str, Any], cell["execution"])
@@ -441,7 +476,7 @@ class SemanticExecutionGraphScheduler:
                 root_execution_id=root_id, provider_profile_id=profile,
                 configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
                 fold_index=index,
-                root_input=self._root_input,
+                root_input=scenario_root,
             )
             raw = provider(element, context)
             results.append(cast(JsonValue, raw["outcomeValue"]) if isinstance(raw, Mapping) and "outcomeValue" in raw else cast(JsonValue, raw))

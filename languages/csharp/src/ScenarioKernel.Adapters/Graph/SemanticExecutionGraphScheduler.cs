@@ -75,6 +75,10 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly Dictionary<string, JsonObject> decompositions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GraphProviderOutcome> providerOutcomeByParentExecution = new(StringComparer.Ordinal);
     private readonly Dictionary<string, JsonNode?> portInputByProviderCell = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonNode?> scenarioInputByExecutionId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> parentExecutionIdByExecutionId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> cellIdByExecutionId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> scenarioAncestorByCellId = new(StringComparer.Ordinal);
     private JsonNode? rootInput;
 
     public SemanticExecutionGraphScheduler(
@@ -113,6 +117,13 @@ public sealed class SemanticExecutionGraphScheduler
         foreach (var group in graph["edgeGroups"]!.AsArray().Select(item => item!.AsObject())) groups.Add(Text(group, "groupId"), group);
         foreach (var recurrence in graph["recurrenceAuthorities"]!.AsArray().Select(item => item!.AsObject())) recurrences.Add(Text(recurrence, "recurrenceAuthorityId"), recurrence);
         foreach (var decomposition in graph["decompositions"]!.AsArray().Select(item => item!.AsObject())) decompositions.Add(Text(decomposition, "parentCellId"), decomposition);
+        foreach (var cell in graph["cells"]!.AsArray().Select(item => item!.AsObject()))
+        {
+            JsonObject? cursor = cell;
+            while (cursor is not null && Text(cursor, "altitude") != "scenario")
+                cursor = cursor["parentCellId"]?.GetValue<string>() is { } parent ? cells.GetValueOrDefault(parent) : null;
+            if (cursor is not null) scenarioAncestorByCellId[Text(cell, "cellId")] = Text(cursor, "cellId");
+        }
     }
 
     public async ValueTask<JsonObject> ExecuteAsync(
@@ -155,6 +166,12 @@ public sealed class SemanticExecutionGraphScheduler
             if (!cells.TryGetValue(token.CellId, out var cell)) throw new InvalidOperationException($"UNEXPECTED_CELL_EXECUTED: '{token.CellId}'");
             var occurrence = occurrences[token.CellId] = occurrences.GetValueOrDefault(token.CellId) + 1;
             var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
+            if (!parentExecutionIdByExecutionId.ContainsKey(executionId))
+                parentExecutionIdByExecutionId[executionId] = token.ParentExecutionId;
+            if (!cellIdByExecutionId.ContainsKey(executionId))
+                cellIdByExecutionId[executionId] = token.CellId;
+            if (token.ReturnExecutionId is null && Text(cell, "altitude") == "scenario")
+                scenarioInputByExecutionId[executionId] = token.Input;
             var cellStartedAt = wallClock();
             var cellStartedMono = monotonicClock();
             if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
@@ -204,6 +221,7 @@ public sealed class SemanticExecutionGraphScheduler
                     enteringInput,
                     executionId,
                     rootExecutionId!,
+                    ScenarioRootInput(Text(cell, "cellId"), token.ParentExecutionId),
                     cancellationToken);
             }
             else if (token.ReturnExecutionId is not null)
@@ -227,6 +245,8 @@ public sealed class SemanticExecutionGraphScheduler
                     token.DecompositionInputs?.LastOrDefault(),
                     executionId,
                     rootExecutionId!,
+                    string.Equals(Text(cell, "altitude"), "scenario", StringComparison.Ordinal) && token.ReturnExecutionId is null
+                        ? token.Input : ScenarioRootInput(Text(cell, "cellId"), token.ParentExecutionId),
                     cancellationToken);
             }
             if (string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal) &&
@@ -364,18 +384,33 @@ public sealed class SemanticExecutionGraphScheduler
         };
     }
 
+    private JsonNode? ScenarioRootInput(string cellId, string? parentExecutionId)
+    {
+        scenarioAncestorByCellId.TryGetValue(cellId, out var expectedScenarioCellId);
+        var cursor = parentExecutionId;
+        while (cursor is not null)
+        {
+            if (scenarioInputByExecutionId.TryGetValue(cursor, out var input) &&
+                cellIdByExecutionId.GetValueOrDefault(cursor) == expectedScenarioCellId)
+                return input;
+            cursor = parentExecutionIdByExecutionId.GetValueOrDefault(cursor);
+        }
+        return rootInput;
+    }
+
     private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteCellAsync(
         JsonObject cell,
         JsonNode? input,
         JsonNode? decompositionInput,
         string executionId,
         string rootExecutionId,
+        JsonNode? scenarioRoot,
         CancellationToken cancellationToken)
     {
         var execution = cell["execution"]!.AsObject();
         // Kernel-native `for-each` fold: the scheduler owns iteration, ordering and bound.
         if (Text(execution, "authorityId") == "operation:for-each")
-            return await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, cancellationToken);
+            return await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, scenarioRoot, cancellationToken);
         var slot = execution["providerSlotId"]?.GetValue<string>();
         if (slot is null && Text(execution, "kind") == "junction")
             return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
@@ -401,7 +436,7 @@ public sealed class SemanticExecutionGraphScheduler
         var raw = await provider(invocationInput?.DeepClone(), new GraphExecutionContext(
             Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
             execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-            decompositionInput?.DeepClone(), RootInput: rootInput?.DeepClone()), cancellationToken);
+            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone()), cancellationToken);
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
@@ -428,6 +463,7 @@ public sealed class SemanticExecutionGraphScheduler
         JsonNode? input,
         string executionId,
         string rootExecutionId,
+        JsonNode? scenarioRoot,
         CancellationToken cancellationToken)
     {
         var execution = cell["execution"]!.AsObject();
@@ -459,7 +495,7 @@ public sealed class SemanticExecutionGraphScheduler
                 return (new GraphProviderOutcome(input?.DeepClone(), "INPUT_REJECTED", "rejected"), null);
             var context = new GraphExecutionContext(
                 Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, rootInput?.DeepClone());
+                configuration, execution["primitiveProfileId"]?.GetValue<string>(), null, index, scenarioRoot?.DeepClone());
             var raw = await provider(array[index]?.DeepClone(), context, cancellationToken);
             results.Add(raw.OutcomeValue?.DeepClone());
         }

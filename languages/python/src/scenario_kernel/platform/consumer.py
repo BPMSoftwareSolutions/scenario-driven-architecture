@@ -239,13 +239,13 @@ def _graph_providers(
         if isinstance(expression, dict) and isinstance(expression.get("op"), str):
             try:
                 transformation_input = context.decomposition_input if context.decomposition_input is not None else input_value
-                outcome = SemanticTransformationEngine().transform(expression, transformation_input, root_input)
+                outcome = SemanticTransformationEngine().transform(expression, transformation_input, context.root_input)
                 if outcome is None:
                     raise ValueError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
                 if expression["op"] in {"map", "flat-map", "filter", "find", "some", "every"}:
                     occurrence = collection_occurrences.get(context.cell_id, 0)
                     collection_occurrences[context.cell_id] = occurrence + 1
-                    source = SemanticTransformationEngine().transform(expression.get("from", {}), transformation_input, root_input)
+                    source = SemanticTransformationEngine().transform(expression.get("from", {}), transformation_input, context.root_input)
                     iterations = len(source) if isinstance(source, list) else 0
                     return {"outcomeValue": outcome, "outcomeVariant": "CONTINUE" if occurrence < iterations else "STOP"}
                 return {"outcomeValue": outcome}

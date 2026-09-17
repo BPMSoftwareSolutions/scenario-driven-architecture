@@ -25,10 +25,11 @@ public final class SemanticExecutionGraphMechanicProvider {
             }
             if (expression instanceof Map<?, ?> rawExpression && rawExpression.get("op") instanceof String operation) {
                 Map<String, Object> expressionMap = cast(rawExpression);
+                Object transformationInput = context.decompositionInput() != null ? context.decompositionInput() : input;
                 Object root = context.rootInput() != null ? context.rootInput() : input;
                 Object outcomeValue;
                 try {
-                    outcomeValue = ENGINE.transform(expressionMap, input, root);
+                    outcomeValue = ENGINE.transform(expressionMap, transformationInput, root);
                 } catch (Exception failure) {
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(input, "VALUE", null);
                 }
@@ -43,7 +44,7 @@ public final class SemanticExecutionGraphMechanicProvider {
                     int occurrence = occurrenceByCell.getOrDefault(context.cellId(), 0);
                     occurrenceByCell.put(context.cellId(), occurrence + 1);
                     Object source = expressionMap.get("from") != null
-                        ? ENGINE.evaluateExpression(expressionMap.get("from"), input, root) : List.of();
+                        ? ENGINE.evaluateExpression(expressionMap.get("from"), transformationInput, root) : List.of();
                     int iterations = source instanceof List<?> list ? list.size() : 0;
                     return new SemanticExecutionGraphScheduler.ProviderOutcome(
                         outcomeValue, occurrence < iterations ? "CONTINUE" : "STOP", null);

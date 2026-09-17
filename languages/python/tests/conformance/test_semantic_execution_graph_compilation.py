@@ -19,6 +19,19 @@ def test_cross_target_graph_compilation_reproduces_the_canonical_graph_digest() 
     assert len(compiled["graph"]["edges"]) == fixture["expectedEdgeCount"]
 
 
+def test_root_scope_compilation_matches_the_shared_fixture() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json"
+    ).read_text())
+
+    compiled = SemanticExecutionGraphCompiler().compile(fixture["sources"])
+
+    assert canonical_graph_digest(compiled["graph"]) == fixture["expectedGraphDigest"]
+    assert len(compiled["graph"]["cells"]) == fixture["expectedCellCount"]
+    assert len(compiled["graph"]["edges"]) == fixture["expectedEdgeCount"]
+
+
 def test_declared_outcome_variant_classifications_match_the_node_compiled_graph() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     fixture = json.loads((

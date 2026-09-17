@@ -97,6 +97,10 @@ type SemanticExecutionGraphScheduler struct {
 
 	portInputByProviderCell          map[string]any
 	providerOutcomeByParentExecution map[string]GraphProviderOutcome
+	scenarioInputByExecutionID       map[string]any
+	parentExecutionIDByExecutionID   map[string]string
+	cellIDByExecutionID              map[string]string
+	scenarioAncestorByCellID         map[string]string
 }
 
 func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[string]GraphProvider) (*SemanticExecutionGraphScheduler, error) {
@@ -134,9 +138,25 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 		cells: map[string]map[string]any{}, outgoing: map[string][]map[string]any{}, bindings: map[string]map[string]any{},
 		groups: map[string]map[string]any{}, recurrences: map[string]map[string]any{}, decompositions: map[string]map[string]any{},
 		portInputByProviderCell: map[string]any{}, providerOutcomeByParentExecution: map[string]GraphProviderOutcome{},
+		scenarioInputByExecutionID: map[string]any{}, parentExecutionIDByExecutionID: map[string]string{},
+		cellIDByExecutionID: map[string]string{}, scenarioAncestorByCellID: map[string]string{},
 	}
 	for _, value := range objectSlice(graph["cells"]) {
 		scheduler.cells[textValue(value["cellId"])] = value
+	}
+	for _, cell := range scheduler.cells {
+		cursor := cell
+		for cursor != nil && textValue(cursor["altitude"]) != "scenario" {
+			parent := textValue(cursor["parentCellId"])
+			if parent == "" {
+				cursor = nil
+			} else {
+				cursor = scheduler.cells[parent]
+			}
+		}
+		if cursor != nil {
+			scheduler.scenarioAncestorByCellID[textValue(cell["cellId"])] = textValue(cursor["cellId"])
+		}
 	}
 	for _, value := range objectSlice(graph["edges"]) {
 		from := objectValue(value["from"])
@@ -249,6 +269,15 @@ func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID str
 		executionID := token.resume
 		if executionID == "" {
 			executionID = fmt.Sprintf("%s:%s:%d", rootExecutionID, token.cellID, occurrences[token.cellID])
+		}
+		if _, present := s.parentExecutionIDByExecutionID[executionID]; !present {
+			s.parentExecutionIDByExecutionID[executionID] = token.parent
+		}
+		if _, present := s.cellIDByExecutionID[executionID]; !present {
+			s.cellIDByExecutionID[executionID] = token.cellID
+		}
+		if token.resume == "" && textValue(cell["altitude"]) == "scenario" {
+			s.scenarioInputByExecutionID[executionID] = token.input
 		}
 		decomposition := s.decompositions[token.cellID]
 		if decomposition != nil && token.resume == "" && !routeCancellation {
@@ -492,10 +521,26 @@ func (s *SemanticExecutionGraphScheduler) admit(contractID string, value any, di
 	return s.admitContract(contractID, value, direction, cellID)
 }
 
+func (s *SemanticExecutionGraphScheduler) scenarioRootInput(cellID, parentExecutionID string) any {
+	expected := s.scenarioAncestorByCellID[cellID]
+	cursor := parentExecutionID
+	for cursor != "" {
+		if input, present := s.scenarioInputByExecutionID[cursor]; present && s.cellIDByExecutionID[cursor] == expected {
+			return input
+		}
+		cursor = s.parentExecutionIDByExecutionID[cursor]
+	}
+	return s.rootInput
+}
+
 func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input any, executionID, rootExecutionID string, token graphToken) (GraphProviderOutcome, string, error) {
+	scenarioRoot := s.scenarioRootInput(textValue(cell["cellId"]), token.parent)
+	if token.resume == "" && textValue(cell["altitude"]) == "scenario" {
+		scenarioRoot = input
+	}
 	execution := objectValue(cell["execution"])
 	if textValue(execution["authorityId"]) == "operation:for-each" {
-		return s.executeFold(cell, input, executionID, rootExecutionID)
+		return s.executeFold(cell, input, executionID, rootExecutionID, scenarioRoot)
 	}
 	slot := textValue(execution["providerSlotId"])
 	binding := s.bindings[slot]
@@ -524,7 +569,7 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 	}
 	context := GraphExecutionContext{
 		GraphID: textValue(s.graph["graphId"]), CellID: textValue(cell["cellId"]), CellExecutionID: executionID,
-		RootExecutionID: rootExecutionID, RootInput: s.rootInput, AuthorityID: textValue(execution["authorityId"]),
+		RootExecutionID: rootExecutionID, RootInput: scenarioRoot, AuthorityID: textValue(execution["authorityId"]),
 		ProviderProfile: profile, Configuration: objectValue(execution["configuration"]),
 		PrimitiveProfile: textValue(execution["primitiveProfileId"]), CellAltitude: textValue(cell["altitude"]),
 		EffectSink: s.effectSink, IterationID: token.iterationID,
@@ -560,7 +605,7 @@ func (s *SemanticExecutionGraphScheduler) executeCell(cell map[string]any, input
 // executeFold is the kernel-native `operation:for-each`. The scheduler owns the
 // collection read, per-element admission, accumulation, ordering and the declared
 // bound; the one bound provider is the per-element body.
-func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input any, executionID, rootExecutionID string) (GraphProviderOutcome, string, error) {
+func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input any, executionID, rootExecutionID string, scenarioRoot any) (GraphProviderOutcome, string, error) {
 	execution := objectValue(cell["execution"])
 	configuration := objectValue(execution["configuration"])
 	cellID := textValue(cell["cellId"])
@@ -598,7 +643,7 @@ func (s *SemanticExecutionGraphScheduler) executeFold(cell map[string]any, input
 		outcome, err := provider(element, GraphExecutionContext{
 			GraphID: textValue(s.graph["graphId"]), CellID: cellID, CellExecutionID: executionID,
 			RootExecutionID: rootExecutionID, ProviderProfile: profile, Configuration: configuration,
-			AuthorityID: textValue(execution["authorityId"]), RootInput: s.rootInput, FoldIndex: index,
+			AuthorityID: textValue(execution["authorityId"]), RootInput: scenarioRoot, FoldIndex: index,
 		})
 		if err != nil {
 			return GraphProviderOutcome{}, "", err

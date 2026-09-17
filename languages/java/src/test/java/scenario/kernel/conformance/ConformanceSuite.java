@@ -142,6 +142,7 @@ public final class ConformanceSuite {
                 run("graph compilation parity", ConformanceSuite::graphCompilationParity);
                 run("graph classification parity", ConformanceSuite::graphClassificationParity);
                 run("graph effect descent parity", ConformanceSuite::graphEffectDescentParity);
+                run("nested scenario root scope", ConformanceSuite::graphRootScopeParity);
                 run("declared outcome variant classification", ConformanceSuite::declaredVariantClassification);
                 run("semantic execution graph overlay provider", ConformanceSuite::semanticExecutionGraphOverlayProvider);
                 run("semantic execution graph mechanic provider", ConformanceSuite::semanticExecutionGraphMechanicProvider);
@@ -323,6 +324,46 @@ public final class ConformanceSuite {
             "a descent without a declared primitive profile is observational");
         equal("sda-governed-http-exchange-port.v1", object(physical.get("execution")).get("primitiveProfileId"),
             "the primitive profile falls back to the effect mechanic");
+    }
+
+    private static void graphRootScopeParity() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-compilation-root-scope.sources.json")));
+        Map<String, Object> compiled = new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources")));
+        Map<String, Object> graph = object(compiled.get("graph"));
+        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(graph),
+            "root scope graph digest");
+        equal(((Number) fixture.get("expectedCellCount")).intValue(), objects(graph.get("cells")).size(),
+            "root scope cell count");
+        equal(((Number) fixture.get("expectedEdgeCount")).intValue(), objects(graph.get("edges")).size(),
+            "root scope edge count");
+        List<Map<String, Object>> bindings = new ArrayList<>();
+        java.util.LinkedHashSet<String> mechanicIds = new java.util.LinkedHashSet<>();
+        for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) mechanicIds.add(string(slot.get("mechanicId")));
+        for (String mechanicId : mechanicIds) {
+            bindings.add(map("mechanicId", mechanicId, "providerProfileId", "provider:root-scope",
+                "providerProfileDigest", "sha256:" + "0".repeat(64), "implementationRef", "fixture-provider"));
+        }
+        Map<String, Object> carrier = new LinkedHashMap<>();
+        carrier.put("canonicalGraph", graph);
+        carrier.put("canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(graph));
+        Map<String, Object> overlay = SemanticExecutionGraphOverlayProvider.buildSemanticExecutionGraphOverlay(
+            map("targetId", "java", "bindings", bindings), carrier);
+        Map<String, Object> plan = new LinkedHashMap<>();
+        plan.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v3");
+        plan.put("target", "java");
+        plan.put("canonicalGraph", graph);
+        plan.put("canonicalGraphDigest", GraphNormalizer.canonicalGraphDigest(graph));
+        plan.put("realizationOverlay", overlay);
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = Map.of(
+            "provider:root-scope", SemanticExecutionGraphMechanicProvider.createMechanicProvider());
+        Map<String, Object> execution = object(fixture.get("execution"));
+        Map<String, Object> result = new SemanticExecutionGraphScheduler(plan, providers)
+            .execute(execution.get("input"), string(execution.get("rootExecutionId")));
+        equal("completed", result.get("disposition"), "root scope disposition");
+        equal(execution.get("expectedOutcome"), result.get("outcome"), "root scope outcome");
+        equal(string(execution.get("expectedObservedPathDigest")), result.get("observedPathDigest"),
+            "root scope observed path digest");
     }
 
     private static void declaredVariantClassification() throws Exception {

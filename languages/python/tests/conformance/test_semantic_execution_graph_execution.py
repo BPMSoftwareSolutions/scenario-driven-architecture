@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from scenario_kernel.adapters import (
+    SemanticExecutionGraphCompiler,
     build_semantic_execution_graph_overlay,
     canonical_graph_digest,
     create_declared_read_provider,
@@ -81,6 +82,34 @@ def test_carrier_callable_entry_executes_a_declared_graph() -> None:
     assert result["disposition"] == "completed"
     assert result["outcome"] == {"passed": True, "cases": ["alpha", "beta", "gamma"]}
     assert result["observedPathDigest"] == "sha256:ce3a29784a10bc8414694afd727555a099c43247a9bbd8e8f9d414eb5a58fa8c"
+
+
+def test_nested_scenario_root_is_the_executing_scenario_input() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((
+        repository_root / "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json"
+    ).read_text())
+    compiled = SemanticExecutionGraphCompiler().compile(fixture["sources"])
+    graph = compiled["graph"]
+    rule = [
+        {
+            "mechanicId": mechanic_id,
+            "providerProfileId": "provider:root-scope",
+            "providerProfileDigest": "sha256:" + "0" * 64,
+            "implementationRef": "fixture-provider",
+        }
+        for mechanic_id in sorted({slot["mechanicId"] for slot in graph["requiredProviderSlots"]})
+    ]
+
+    result = execute_semantic_execution_graph(
+        {"overlayBindings": rule, "rootExecutionId": fixture["execution"]["rootExecutionId"]},
+        {"canonicalGraph": graph, "input": fixture["execution"]["input"]},
+        {"providers": {"provider:root-scope": create_mechanic_provider()}},
+    )
+
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == fixture["execution"]["expectedOutcome"]
+    assert result["observedPathDigest"] == fixture["execution"]["expectedObservedPathDigest"]
 
 
 def test_execute_entry_backfills_a_missing_overlay_digest() -> None:

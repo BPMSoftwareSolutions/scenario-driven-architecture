@@ -533,6 +533,19 @@ SemanticExecutionGraphScheduler::SemanticExecutionGraphScheduler(const JsonValue
       decompositions_[text_or(decomposition, "parentCellId")] = &decomposition;
     }
   }
+  for (const auto& [cell_id, cell] : cells_) {
+    const JsonValue* cursor = cell;
+    while (cursor != nullptr && text_or(*cursor, "altitude") != "scenario") {
+      const JsonValue* parent = member(*cursor, "parentCellId");
+      if (parent == nullptr || !parent->is_string()) {
+        cursor = nullptr;
+      } else {
+        const auto found = cells_.find(parent->as_string());
+        cursor = found == cells_.end() ? nullptr : found->second;
+      }
+    }
+    if (cursor != nullptr) scenarioAncestorByCellId_[cell_id] = text_or(*cursor, "cellId");
+  }
 }
 
 const JsonValue* SemanticExecutionGraphScheduler::cell_lookup(const std::string& cell_id) const {
@@ -630,6 +643,16 @@ JsonValue SemanticExecutionGraphScheduler::execute(const JsonValue& input) {
         token.resumeExecutionId.has_value()
             ? *token.resumeExecutionId
             : root_execution_id + ":" + token.cellId + ":" + std::to_string(occurrence);
+    if (parentExecutionIdByExecutionId_.find(cell_execution_id) == parentExecutionIdByExecutionId_.end()) {
+      parentExecutionIdByExecutionId_[cell_execution_id] =
+          token.parentExecutionId.has_value() ? *token.parentExecutionId : std::string();
+    }
+    if (cellIdByExecutionId_.find(cell_execution_id) == cellIdByExecutionId_.end()) {
+      cellIdByExecutionId_[cell_execution_id] = token.cellId;
+    }
+    if (!token.resumeExecutionId.has_value() && text_or(*cell, "altitude") == "scenario") {
+      scenarioInputByExecutionId_[cell_execution_id] = token.input;
+    }
 
     const auto decomposition_found = decompositions_.find(token.cellId);
     const JsonValue* decomposition =
@@ -899,13 +922,36 @@ JsonValue SemanticExecutionGraphScheduler::execute(const JsonValue& input) {
                      edge_testimony);
 }
 
+const JsonValue* SemanticExecutionGraphScheduler::scenarioRootInput(
+    const std::string& cell_id, const std::optional<std::string>& parent_execution_id) const {
+  const auto expected = scenarioAncestorByCellId_.find(cell_id);
+  std::string cursor = parent_execution_id.has_value() ? *parent_execution_id : std::string();
+  while (!cursor.empty()) {
+    const auto input = scenarioInputByExecutionId_.find(cursor);
+    if (input != scenarioInputByExecutionId_.end()) {
+      const auto owner = cellIdByExecutionId_.find(cursor);
+      if (owner != cellIdByExecutionId_.end() &&
+          (expected == scenarioAncestorByCellId_.end() || owner->second == expected->second)) {
+        return &input->second;
+      }
+    }
+    const auto parent = parentExecutionIdByExecutionId_.find(cursor);
+    cursor = parent == parentExecutionIdByExecutionId_.end() ? std::string() : parent->second;
+  }
+  return &rootInput_;
+}
+
 ProviderOutcome SemanticExecutionGraphScheduler::executeCell(const JsonValue& cell,
                                                              const std::string& cell_execution_id,
                                                              const std::string& root_execution_id,
                                                              const Token& token) {
+  const JsonValue* scenario_root =
+      (!token.resumeExecutionId.has_value() && text_or(cell, "altitude") == "scenario")
+          ? &token.input
+          : scenarioRootInput(text_or(cell, "cellId"), token.parentExecutionId);
   const JsonValue* execution = member(cell, "execution");
   if (text_of(execution, "authorityId") == "operation:for-each") {
-    return executeFold(cell, token.input, cell_execution_id, root_execution_id);
+    return executeFold(cell, token.input, cell_execution_id, root_execution_id, scenario_root);
   }
   const std::string slot = text_of(execution, "providerSlotId");
   const JsonValue* binding = nullptr;
@@ -947,7 +993,7 @@ ProviderOutcome SemanticExecutionGraphScheduler::executeCell(const JsonValue& ce
   context.configuration =
       execution != nullptr ? member(*execution, "configuration") : nullptr;
   context.authorityId = text_of(execution, "authorityId");
-  context.rootInput = &rootInput_;
+  context.rootInput = scenario_root;
   if (!token.decompositionInputs.empty()) {
     context.decompositionInput = &token.decompositionInputs.back();
   }
@@ -1008,7 +1054,8 @@ ProviderOutcome SemanticExecutionGraphScheduler::executeCell(const JsonValue& ce
 ProviderOutcome SemanticExecutionGraphScheduler::executeFold(const JsonValue& cell,
                                                              const JsonValue& input,
                                                              const std::string& cell_execution_id,
-                                                             const std::string& root_execution_id) {
+                                                             const std::string& root_execution_id,
+                                                             const JsonValue* scenario_root) {
   const JsonValue* execution = member(cell, "execution");
   const JsonValue* configuration =
       execution != nullptr ? member(*execution, "configuration") : nullptr;
@@ -1063,7 +1110,7 @@ ProviderOutcome SemanticExecutionGraphScheduler::executeFold(const JsonValue& ce
     context.providerProfileId = profile;
     context.configuration = configuration;
     context.authorityId = text_of(execution, "authorityId");
-    context.rootInput = &rootInput_;
+    context.rootInput = scenario_root;
     context.altitude = text_or(cell, "altitude");
     context.foldIndex = static_cast<int>(index);
     results.push_back(normalize_outcome((*provider)(items[index], context), cell).outcomeValue);

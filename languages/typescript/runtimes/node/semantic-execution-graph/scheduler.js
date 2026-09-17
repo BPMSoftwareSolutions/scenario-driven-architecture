@@ -68,6 +68,10 @@ export class GraphTokenScheduler {
     #outgoing;
     #bindingBySlot;
     #rootInput = null;
+    #scenarioInputByExecutionId = new Map();
+    #parentExecutionIdByCellExecutionId = new Map();
+    #cellIdByExecutionId = new Map();
+    #scenarioAncestorByCellId = new Map();
     #now;
     #monotonic;
     #onTestimony;
@@ -94,6 +98,13 @@ export class GraphTokenScheduler {
             values.sort((left, right) => left.edgeId.localeCompare(right.edgeId));
         this.#outgoing = outgoing;
         this.#bindingBySlot = new Map(overlay.providerBindings.map((binding) => [binding.slotId, binding]));
+        for (const cell of graph.cells) {
+            let cursor = cell;
+            while (cursor && cursor.altitude !== "scenario")
+                cursor = cursor.parentCellId ? this.#cellById.get(cursor.parentCellId) : undefined;
+            if (cursor)
+                this.#scenarioAncestorByCellId.set(cell.cellId, cursor.cellId);
+        }
     }
     async execute(input) {
         const canonicalDigest = canonicalGraphDigest(this.#graph);
@@ -141,6 +152,12 @@ export class GraphTokenScheduler {
             const occurrence = (occurrenceByCell.get(cell.cellId) ?? 0) + 1;
             occurrenceByCell.set(cell.cellId, occurrence);
             const cellExecutionId = token.resumeCellExecutionId ?? `${rootExecutionId}:${cell.cellId}:${occurrence}`;
+            if (!this.#parentExecutionIdByCellExecutionId.has(cellExecutionId))
+                this.#parentExecutionIdByCellExecutionId.set(cellExecutionId, token.parentCellExecutionId ?? null);
+            if (!this.#cellIdByExecutionId.has(cellExecutionId))
+                this.#cellIdByExecutionId.set(cellExecutionId, cell.cellId);
+            if (cell.altitude === "scenario" && !token.resumeCellExecutionId)
+                this.#scenarioInputByExecutionId.set(cellExecutionId, token.input);
             const cellTiming = { startedAt: this.#now(), startedMono: this.#monotonic() };
             const decomposition = this.#graph.decompositions.find((item) => item.parentCellId === cell.cellId);
             if (decomposition && !token.resumeCellExecutionId && !routeCancellation) {
@@ -277,6 +294,16 @@ export class GraphTokenScheduler {
     admit(contractId, value, direction, cellId) {
         return this.#options.admitContract?.(contractId, value, direction, cellId) ?? true;
     }
+    #scenarioRootInput(cellId, parentCellExecutionId) {
+        const expectedScenarioCellId = this.#scenarioAncestorByCellId.get(cellId);
+        let cursor = parentCellExecutionId;
+        while (cursor) {
+            if (this.#scenarioInputByExecutionId.has(cursor) && this.#cellIdByExecutionId.get(cursor) === expectedScenarioCellId)
+                return this.#scenarioInputByExecutionId.get(cursor);
+            cursor = this.#parentExecutionIdByCellExecutionId.get(cursor) ?? null;
+        }
+        return this.#rootInput;
+    }
     #duration(startedMono) {
         return Math.round((this.#monotonic() - startedMono) * 1000) / 1000;
     }
@@ -301,7 +328,8 @@ export class GraphTokenScheduler {
             this.#portInputByProviderCell.set(cell.cellId, token.input);
         const context = Object.freeze({
             graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
-            rootInput: this.#rootInput,
+            rootInput: cell.altitude === "scenario" && !token.resumeCellExecutionId
+                ? token.input : this.#scenarioRootInput(cell.cellId, token.parentCellExecutionId),
             authorityId: cell.execution.authorityId,
             ...(token.decompositionInputs?.length > 0 ? { decompositionInput: token.decompositionInputs.at(-1) } : {}),
             ...(binding ? { providerProfileId: binding.providerProfileId } : {}), ...(token.iterationId ? { iterationId: token.iterationId } : {}),
@@ -349,7 +377,8 @@ export class GraphTokenScheduler {
             const context = Object.freeze({
                 graphId: this.#graph.graphId, cellId: cell.cellId, cellExecutionId, rootExecutionId,
                 authorityId: cell.execution.authorityId, providerProfileId: binding.providerProfileId,
-                configuration: cell.execution.configuration, foldIndex: index
+                configuration: cell.execution.configuration, foldIndex: index,
+                rootInput: this.#scenarioRootInput(cell.cellId, token.parentCellExecutionId)
             });
             const outcome = providerOutcome(await provider(collection[index], context), cell);
             results.push(outcome.value);

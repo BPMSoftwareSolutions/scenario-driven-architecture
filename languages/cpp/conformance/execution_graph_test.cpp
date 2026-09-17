@@ -12,15 +12,19 @@
 #include <utility>
 #include <vector>
 
+#include "graph/execution_graph_compiler.hpp"
 #include "graph/execution_graph_execution_provider.hpp"
+#include "graph/execution_graph_mechanic_provider.hpp"
 #include "graph/execution_graph_scheduler.hpp"
 
 namespace {
 
 using sda::graph::BindingContext;
 using sda::graph::canonical_graph_digest;
+using sda::graph::create_mechanic_provider;
 using sda::graph::execute_semantic_execution_graph;
 using sda::graph::ExecutionContext;
+using sda::graph::ExecutionGraphCompilation;
 using sda::graph::ExecutionProviderContext;
 using sda::graph::GraphProvider;
 using sda::graph::JsonObject;
@@ -28,6 +32,7 @@ using sda::graph::JsonValue;
 using sda::graph::parse_ordered_json;
 using sda::graph::ProviderOutcome;
 using sda::graph::SchedulerOptions;
+using sda::graph::SemanticExecutionGraphCompiler;
 using sda::graph::SemanticExecutionGraphScheduler;
 using sda::graph::sha256_digest;
 
@@ -1167,6 +1172,77 @@ void case_executable_physical_descent() {
         "executable descent: operation outcome is the provider outcome");
 }
 
+void case_nested_scenario_root_scope(const std::filesystem::path& root) {
+  const JsonValue document = read_json_file(
+      root / "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json");
+  const JsonValue* sources = member_ptr(document, "sources");
+  if (sources == nullptr) throw std::runtime_error("fixture is missing 'sources'");
+  const ExecutionGraphCompilation compilation =
+      SemanticExecutionGraphCompiler().compile(*sources);
+  const JsonValue& graph = compilation.graph;
+  const JsonValue* cells = member_ptr(graph, "cells");
+  const JsonValue* edges = member_ptr(graph, "edges");
+  const JsonValue* expected_digest = member_ptr(document, "expectedGraphDigest");
+  check(expected_digest != nullptr && expected_digest->is_string() &&
+            canonical_graph_digest(graph) == expected_digest->as_string(),
+        "nested scenario root: canonical graph digest");
+  const JsonValue* expected_cells = member_ptr(document, "expectedCellCount");
+  const JsonValue* expected_edges = member_ptr(document, "expectedEdgeCount");
+  check(cells != nullptr && cells->is_array() && expected_cells != nullptr &&
+            expected_cells->is_number() &&
+            cells->as_array().size() == static_cast<std::size_t>(expected_cells->as_number()),
+        "nested scenario root: cell count");
+  check(edges != nullptr && edges->is_array() && expected_edges != nullptr &&
+            expected_edges->is_number() &&
+            edges->as_array().size() == static_cast<std::size_t>(expected_edges->as_number()),
+        "nested scenario root: edge count");
+
+  JsonValue::Array rule;
+  std::map<std::string, bool> seen;
+  const JsonValue* slots = member_ptr(graph, "requiredProviderSlots");
+  if (slots != nullptr && slots->is_array()) {
+    for (const JsonValue& slot : slots->as_array()) {
+      const std::string mechanic_id = text_of(slot, "mechanicId");
+      if (seen[mechanic_id]) continue;
+      seen[mechanic_id] = true;
+      rule.push_back(object({{"mechanicId", JsonValue(mechanic_id)},
+                             {"providerProfileId", JsonValue("provider:root-scope")},
+                             {"providerProfileDigest",
+                              JsonValue("sha256:" + std::string(64, '0'))},
+                             {"implementationRef", JsonValue("fixture-provider")}}));
+    }
+  }
+
+  const JsonValue* execution = member_ptr(document, "execution");
+  if (execution == nullptr) throw std::runtime_error("fixture is missing 'execution'");
+  const JsonValue* execution_input = member_ptr(*execution, "input");
+  const JsonValue* expected_outcome = member_ptr(*execution, "expectedOutcome");
+  if (execution_input == nullptr || expected_outcome == nullptr) {
+    throw std::runtime_error("fixture execution shape is invalid");
+  }
+
+  JsonObject configuration;
+  configuration.set("targetId", JsonValue("cpp"));
+  if (const JsonValue* root_execution_id = member_ptr(*execution, "rootExecutionId")) {
+    configuration.set("rootExecutionId", *root_execution_id);
+  }
+  configuration.set("overlayBindings", JsonValue(std::move(rule)));
+
+  ExecutionProviderContext context;
+  context.providers["provider:root-scope"] = create_mechanic_provider();
+  const JsonValue result = execute_semantic_execution_graph(
+      JsonValue(std::move(configuration)),
+      object({{"canonicalGraph", graph}, {"input", *execution_input}}), context);
+
+  check(text_of(result, "disposition") == "completed",
+        "nested scenario root: disposition");
+  const JsonValue* outcome = member_ptr(result, "outcome");
+  check(outcome != nullptr && *outcome == *expected_outcome, "nested scenario root: outcome");
+  check(text_of(result, "observedPathDigest") ==
+            text_of(*execution, "expectedObservedPathDigest"),
+        "nested scenario root: observed path digest");
+}
+
 void case_native_contract_admission() {
   CellOptions admit_options;
   admit_options.authorityId = "operation:sda-schema-contract-admission.v1";
@@ -1253,6 +1329,7 @@ int main(int argc, char* argv[]) {
     case_broadcast_all_required_join();
     case_first_admitted_join();
     case_nested_decomposition();
+    case_nested_scenario_root_scope(root);
     case_transformation_reentry();
     case_lexical_transformation_input();
     case_bounded_recurrence();

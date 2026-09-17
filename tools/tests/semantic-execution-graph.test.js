@@ -902,6 +902,42 @@ test("cross-target graph compilation reproduces the canonical graph digest", asy
   assert.ok(compiled.graph.cells.every((cell) => !Object.hasOwn(cell.outcome, "variantClassifications")));
 });
 
+test("nested scenario root is the executing scenario's input while own-scope root stays the invocation input", async () => {
+  const { SemanticExecutionGraphCompiler, GraphTokenScheduler, canonicalGraphDigest } = await api();
+  const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/graph-compilation-root-scope.sources.json"), "utf8"));
+  const compiled = new SemanticExecutionGraphCompiler().compile(fixture.sources);
+  assert.equal(canonicalGraphDigest(compiled.graph), fixture.expectedGraphDigest);
+  assert.equal(compiled.graph.cells.length, fixture.expectedCellCount);
+  assert.equal(compiled.graph.edges.length, fixture.expectedEdgeCount);
+
+  const overlayPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs");
+  const { buildSemanticExecutionGraphOverlay } = await import(pathToFileURL(overlayPath).href);
+  const mechanicPath = path.join(REPO_ROOT, "languages/typescript/runtimes/node/semantic-execution-graph-mechanic-provider.mjs");
+  const { createMechanicProvider } = await import(pathToFileURL(mechanicPath).href);
+  const overlay = buildSemanticExecutionGraphOverlay(
+    {
+      targetId: "node",
+      bindings: [...new Set(compiled.graph.requiredProviderSlots.map((slot) => slot.mechanicId))].map((mechanicId) => ({
+        mechanicId,
+        providerProfileId: "provider:root-scope",
+        providerProfileDigest: `sha256:${"0".repeat(64)}`,
+        implementationRef: "fixture-provider"
+      }))
+    },
+    { canonicalGraph: compiled.graph, canonicalGraphDigest: canonicalGraphDigest(compiled.graph) }
+  );
+
+  const result = await new GraphTokenScheduler(compiled.graph, overlay, {
+    providers: { "provider:root-scope": createMechanicProvider() },
+    rootExecutionId: fixture.execution.rootExecutionId
+  }).execute(fixture.execution.input);
+
+  assert.equal(result.disposition, "completed");
+  assert.deepEqual(result.outcome, fixture.execution.expectedOutcome);
+  assert.equal(result.observedPathDigest, fixture.execution.expectedObservedPathDigest);
+  assert.ok(result.cellTestimony.some((item) => item.cellId === "cell:scenario:child"));
+});
+
 test("declared outcome variant classifications match the shared compilation fixture", async () => {
   const { SemanticExecutionGraphCompiler, canonicalGraphDigest } = await api();
   const fixture = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "conformance/execution-graph/fixtures/graph-compilation-classification.sources.json"), "utf8"));

@@ -20,6 +20,20 @@ public sealed class SemanticExecutionGraphCompilerTests
     }
 
     [Fact]
+    public async Task Root_scope_compilation_matches_the_shared_fixture()
+    {
+        var fixture = await LoadFixtureAsync("graph-compilation-root-scope.sources.json");
+        var compiler = new SemanticExecutionGraphCompiler();
+
+        var compiled = compiler.Compile(fixture["sources"]!.AsObject());
+        var graph = compiled["graph"]!.AsObject();
+
+        Assert.Equal(fixture["expectedGraphDigest"]!.GetValue<string>(), SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph));
+        Assert.Equal(fixture["expectedCellCount"]!.GetValue<int>(), graph["cells"]!.AsArray().Count);
+        Assert.Equal(fixture["expectedEdgeCount"]!.GetValue<int>(), graph["edges"]!.AsArray().Count);
+    }
+
+    [Fact]
     public async Task Cross_target_graph_compilation_carries_declared_outcome_classifications()
     {
         var fixture = await LoadFixtureAsync("graph-compilation-classification.sources.json");

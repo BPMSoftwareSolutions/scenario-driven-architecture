@@ -179,6 +179,10 @@ public final class SemanticExecutionGraphScheduler {
     private final Map<String, Map<String, Object>> decompositions = new HashMap<>();
     private final Map<String, Object> portInputByProviderCell = new HashMap<>();
     private final Map<String, ProviderOutcome> providerOutcomeByParentExecution = new HashMap<>();
+    private final Map<String, Object> scenarioInputByExecutionId = new HashMap<>();
+    private final Map<String, String> parentExecutionIdByExecutionId = new HashMap<>();
+    private final Map<String, String> cellIdByExecutionId = new HashMap<>();
+    private final Map<String, String> scenarioAncestorByCellId = new HashMap<>();
 
     public SemanticExecutionGraphScheduler(Map<String, Object> plan, Map<String, Provider> providers) {
         this(plan, Options.of(providers));
@@ -210,6 +214,14 @@ public final class SemanticExecutionGraphScheduler {
         for (Map<String, Object> group : objects(graph.get("edgeGroups"))) groups.put(text(group.get("groupId")), group);
         for (Map<String, Object> recurrence : objects(graph.get("recurrenceAuthorities"))) recurrences.put(text(recurrence.get("recurrenceAuthorityId")), recurrence);
         for (Map<String, Object> decomposition : objects(graph.get("decompositions"))) decompositions.put(text(decomposition.get("parentCellId")), decomposition);
+        for (Map<String, Object> cell : objects(graph.get("cells"))) {
+            Map<String, Object> cursor = cell;
+            while (cursor != null && !"scenario".equals(text(cursor.get("altitude")))) {
+                cursor = cursor.get("parentCellId") == null ? null
+                    : cells.get(text(cursor.get("parentCellId")));
+            }
+            if (cursor != null) scenarioAncestorByCellId.put(text(cell.get("cellId")), text(cursor.get("cellId")));
+        }
     }
 
     private static PlanParts planParts(Map<String, Object> plan) {
@@ -287,6 +299,15 @@ public final class SemanticExecutionGraphScheduler {
             int occurrence = occurrences.merge(token.cellId(), 1, Integer::sum);
             String cellExecutionId = token.resumeExecutionId() != null
                 ? token.resumeExecutionId() : rootExecutionId + ":" + token.cellId() + ":" + occurrence;
+            if (!parentExecutionIdByExecutionId.containsKey(cellExecutionId)) {
+                parentExecutionIdByExecutionId.put(cellExecutionId, token.parentExecutionId());
+            }
+            if (!cellIdByExecutionId.containsKey(cellExecutionId)) {
+                cellIdByExecutionId.put(cellExecutionId, token.cellId());
+            }
+            if (token.resumeExecutionId() == null && "scenario".equals(text(cell.get("altitude")))) {
+                scenarioInputByExecutionId.put(cellExecutionId, token.input());
+            }
             Map<String, Object> decomposition = decompositions.get(token.cellId());
             if (decomposition != null && token.resumeExecutionId() == null && !routeCancellation) {
                 if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
@@ -541,10 +562,25 @@ public final class SemanticExecutionGraphScheduler {
         return result;
     }
 
+    private Object scenarioRootInput(String cellId, String parentExecutionId) {
+        String expectedScenarioCellId = scenarioAncestorByCellId.get(cellId);
+        String cursor = parentExecutionId;
+        while (cursor != null) {
+            if (scenarioInputByExecutionId.containsKey(cursor)
+                && java.util.Objects.equals(cellIdByExecutionId.get(cursor), expectedScenarioCellId)) {
+                return scenarioInputByExecutionId.get(cursor);
+            }
+            cursor = parentExecutionIdByExecutionId.get(cursor);
+        }
+        return rootInput;
+    }
+
     private Executed executeCell(Map<String, Object> cell, String cellExecutionId, String rootExecutionId, Token token) throws Exception {
+        Object scenarioRoot = "scenario".equals(text(cell.get("altitude"))) && token.resumeExecutionId() == null
+            ? token.input() : scenarioRootInput(text(cell.get("cellId")), token.parentExecutionId());
         Map<String, Object> execution = object(cell.get("execution"));
         if ("operation:for-each".equals(execution.get("authorityId"))) {
-            return executeFold(cell, token.input(), cellExecutionId, rootExecutionId);
+            return executeFold(cell, token.input(), cellExecutionId, rootExecutionId, scenarioRoot);
         }
         String slot = nullableText(execution.get("providerSlotId"));
         Map<String, Object> binding = slot == null ? null : bindings.get(slot);
@@ -570,7 +606,7 @@ public final class SemanticExecutionGraphScheduler {
         ExecutionContext context = new ExecutionContext(
             text(graph.get("graphId")), text(cell.get("cellId")), cellExecutionId, rootExecutionId, profile,
             execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : null,
-            nullableText(execution.get("primitiveProfileId")), rootInput, null,
+            nullableText(execution.get("primitiveProfileId")), scenarioRoot, null,
             nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
             decompositionInput, token.iterationId(), effectiveOptions.effectSink());
         if (provider == null && "junction".equals(text(execution.get("kind")))
@@ -593,7 +629,7 @@ public final class SemanticExecutionGraphScheduler {
         }
     }
 
-    private Executed executeFold(Map<String, Object> cell, Object input, String cellExecutionId, String rootExecutionId) throws Exception {
+    private Executed executeFold(Map<String, Object> cell, Object input, String cellExecutionId, String rootExecutionId, Object scenarioRoot) throws Exception {
         Map<String, Object> execution = object(cell.get("execution"));
         Map<String, Object> configuration = execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : Map.of();
         Object collection = valueAtPath(input, text(configuration.get("collectionValuePath")));
@@ -625,7 +661,7 @@ public final class SemanticExecutionGraphScheduler {
             }
             ExecutionContext context = new ExecutionContext(
                 text(graph.get("graphId")), text(cell.get("cellId")), cellExecutionId, rootExecutionId, profile,
-                configuration, nullableText(execution.get("primitiveProfileId")), rootInput, index,
+                configuration, nullableText(execution.get("primitiveProfileId")), scenarioRoot, index,
                 nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
                 null, null, effectiveOptions.effectSink());
             results.add(providerOutcome(provider.execute(items.get(index), context), cell).outcomeValue());

@@ -87,12 +87,15 @@ class SemanticExecutionGraphScheduler {
   const JsonValue* cell_lookup(const std::string& cellId) const;
   bool admit(const std::string& contractId, const JsonValue& value, const std::string& direction,
              const std::string& cellId) const;
+  const JsonValue* scenarioRootInput(const std::string& cellId,
+                                     const std::optional<std::string>& parentExecutionId) const;
 
   ProviderOutcome executeCell(const JsonValue& cell, const std::string& cellExecutionId,
                               const std::string& rootExecutionId, const Token& token);
   ProviderOutcome executeFold(const JsonValue& cell, const JsonValue& input,
                               const std::string& cellExecutionId,
-                              const std::string& rootExecutionId);
+                              const std::string& rootExecutionId,
+                              const JsonValue* scenarioRoot);
   std::vector<const JsonValue*> selectEdges(const JsonValue& cell, const ProviderOutcome& completed,
                                             std::map<std::string, int>& recurrenceCount);
   void complete(const JsonValue& cell, const std::string& cellExecutionId, const Token& token,
@@ -114,6 +117,10 @@ class SemanticExecutionGraphScheduler {
   std::map<std::string, int> recurrenceLimits_;
   std::map<std::string, JsonValue> portInputByProviderCell_;
   std::map<std::string, ProviderOutcome> providerOutcomeByParentExecution_;
+  std::map<std::string, JsonValue> scenarioInputByExecutionId_;
+  std::map<std::string, std::string> parentExecutionIdByExecutionId_;
+  std::map<std::string, std::string> cellIdByExecutionId_;
+  std::map<std::string, std::string> scenarioAncestorByCellId_;
 };
 
 }  // namespace sda::graph

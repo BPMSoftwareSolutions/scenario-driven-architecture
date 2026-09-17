@@ -407,7 +407,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
         configuration: Object.freeze({ ...(sourceBinding.configuration ?? {}) })
       });
       const outcomeValue = await eventPort(binding, input, {
-        rootInput,
+        rootInput: context.rootInput ?? rootInput,
         rootExecutionId: context.rootExecutionId,
         executions: [],
         nestedExecutions,
@@ -424,7 +424,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
     if (expression && typeof expression === "object" && typeof expression.op === "string") {
       try {
         const transformationInput = context.decompositionInput ?? input;
-        const outcomeValue = evaluateExpression(expression, { input: transformationInput, root: rootInput });
+        const outcomeValue = evaluateExpression(expression, { input: transformationInput, root: context.rootInput ?? rootInput });
         if (outcomeValue === undefined) {
           const pathScope = expression.op === "path" ? (expression.from ?? "input") : null;
           if (pathScope === "input" || pathScope === "root") return { outcomeValue: false, outcomeVariant: "FALSE" };
@@ -433,7 +433,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
         if (["map", "flat-map", "filter", "find", "some", "every"].includes(expression.op)) {
           const occurrence = collectionOccurrenceByCell.get(context.cellId) ?? 0;
           collectionOccurrenceByCell.set(context.cellId, occurrence + 1);
-          const source = expression.from ? evaluateExpression(expression.from, { input: transformationInput, root: rootInput }) : [];
+          const source = expression.from ? evaluateExpression(expression.from, { input: transformationInput, root: context.rootInput ?? rootInput }) : [];
           const iterations = Array.isArray(source) ? source.length : 0;
           return { outcomeValue, outcomeVariant: occurrence < iterations ? "CONTINUE" : "STOP" };
         }

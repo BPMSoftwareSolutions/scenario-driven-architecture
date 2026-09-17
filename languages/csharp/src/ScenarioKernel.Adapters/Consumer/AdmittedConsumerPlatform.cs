@@ -255,7 +255,7 @@ public static class AdmittedConsumerPlatform
                 try
                 {
                     var transformationInput = context.DecompositionInput ?? admittedInput;
-                    var outcome = new SemanticTransformationEngine().Transform(expression, transformationInput, input);
+                    var outcome = new SemanticTransformationEngine().Transform(expression, transformationInput, context.RootInput ?? input);
                     if (outcome is null) throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
                     var operation = operationValue.GetValue<string>();
                     if (new[] { "map", "flat-map", "filter", "find", "some", "every" }.Contains(operation, StringComparer.Ordinal))
@@ -263,7 +263,7 @@ public static class AdmittedConsumerPlatform
                         var occurrence = collectionOccurrences.GetValueOrDefault(context.CellId);
                         collectionOccurrences[context.CellId] = occurrence + 1;
                         var source = expression["from"] is JsonObject from
-                            ? new SemanticTransformationEngine().Transform(from, transformationInput, input) as JsonArray : null;
+                            ? new SemanticTransformationEngine().Transform(from, transformationInput, context.RootInput ?? input) as JsonArray : null;
                         return new GraphProviderOutcome(outcome, occurrence < (source?.Count ?? 0) ? "CONTINUE" : "STOP");
                     }
                     return new GraphProviderOutcome(outcome);

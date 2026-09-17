@@ -769,6 +769,62 @@ public sealed class SemanticExecutionGraphSchedulerTests
         Assert.Equal("success", physical["outcomeClassification"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task Nested_scenario_root_is_the_executing_scenario_input()
+    {
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "conformance",
+            "execution-graph",
+            "fixtures",
+            "graph-compilation-root-scope.sources.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var graph = new SemanticExecutionGraphCompiler().Compile(fixture["sources"]!.AsObject())["graph"]!.AsObject();
+        var graphDigest = SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph);
+        Assert.Equal(fixture["expectedGraphDigest"]!.GetValue<string>(), graphDigest);
+        var providerBindings = new JsonArray(graph["requiredProviderSlots"]!.AsArray().Select(slot => (JsonNode)new JsonObject
+        {
+            ["slotId"] = slot!["slotId"]!.DeepClone(),
+            ["cellId"] = slot["cellId"]!.DeepClone(),
+            ["mechanicId"] = slot["mechanicId"]!.DeepClone(),
+            ["providerProfileId"] = "provider:root-scope",
+            ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+            ["implementationRef"] = "fixture-provider"
+        }).ToArray());
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph.DeepClone(),
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:root-scope:csharp",
+                ["graphId"] = graph["graphId"]!.DeepClone(),
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = providerBindings,
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:root-scope"] = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider()
+            });
+
+        var execution = fixture["execution"]!.AsObject();
+        var result = await scheduler.ExecuteAsync(execution["input"], execution["rootExecutionId"]!.GetValue<string>());
+
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(execution["expectedOutcome"], result["outcome"]));
+        Assert.Equal(
+            execution["expectedObservedPathDigest"]!.GetValue<string>(),
+            result["observedPathDigest"]!.GetValue<string>());
+    }
+
     private static void AssertTiming(JsonObject testimony, string startedAt, string completedAt, double durationMilliseconds)
     {
         Assert.Equal(startedAt, testimony["startedAt"]!.GetValue<string>());
