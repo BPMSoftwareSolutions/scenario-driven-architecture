@@ -266,6 +266,64 @@ function timingContractDigest(graphExecution) {
   })).digest("hex")}`;
 }
 
+// Resolver testimony is the node-emitted pattern-execution-testimony.v1 record
+// shape. Every projected target must carry the declared fields; groupId is the
+// only optional member, present when the resolver anchored a route group.
+const RESOLVER_TESTIMONY_FIELDS = Object.freeze([
+  "testimonyType", "patternType", "patternId", "startedAt", "completedAt", "durationMilliseconds", "logicalOrder"
+]);
+const RESOLVER_TESTIMONY_OPTIONAL_FIELDS = Object.freeze(["groupId"]);
+
+function assertResolverTestimonyShape(graphExecution, label) {
+  const records = graphExecution.resolverTestimony;
+  assert.ok(Array.isArray(records), `${label}: resolverTestimony is an array`);
+  for (const record of records) {
+    assert.equal(record.testimonyType, "pattern-execution-testimony.v1", `${label}: ${record.patternId} testimonyType`);
+    for (const field of RESOLVER_TESTIMONY_FIELDS) {
+      assert.ok(Object.hasOwn(record, field), `${label}: ${record.patternId} omits ${field}`);
+    }
+    for (const field of Object.keys(record)) {
+      assert.ok(RESOLVER_TESTIMONY_FIELDS.includes(field) || RESOLVER_TESTIMONY_OPTIONAL_FIELDS.includes(field),
+        `${label}: ${record.patternId} carries undeclared '${field}'`);
+    }
+    const started = Date.parse(record.startedAt);
+    const completed = Date.parse(record.completedAt);
+    assert.ok(Number.isFinite(started) && Number.isFinite(completed) && completed >= started,
+      `${label}: ${record.patternId} timing`);
+    assert.ok(Number.isInteger(record.logicalOrder), `${label}: ${record.patternId} logicalOrder`);
+  }
+  return records;
+}
+
+function resolverTestimonyShape(graphExecution) {
+  return [...new Set((graphExecution.resolverTestimony ?? []).flatMap((record) => Object.keys(record)))].sort();
+}
+
+// The shared projected fixtures are the chaining plan's fixtures: node, python
+// and csharp execute the same canonical path for them, so their observed path
+// digests are directly comparable. The resolver testimony key union is
+// fixture-independent and is compared across every target that produced records.
+const crossTargetEvidence = new Map();
+
+function recordCrossTargetEvidence(target, fixtureId, execution) {
+  const graphExecution = execution?.graphExecution ?? {};
+  assertResolverTestimonyShape(graphExecution, `${target}: ${fixtureId}`);
+  const digest = graphExecution.observedPathDigest;
+  assert.match(digest, /^sha256:[0-9a-f]{64}$/, `${target}: ${fixtureId} observedPathDigest`);
+  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set() };
+  const previous = evidence.digests.get(fixtureId);
+  if (previous !== undefined) assert.equal(digest, previous, `${target}: ${fixtureId} observedPathDigest is deterministic`);
+  evidence.digests.set(fixtureId, digest);
+  for (const field of resolverTestimonyShape(graphExecution)) evidence.shapes.add(field);
+  crossTargetEvidence.set(target, evidence);
+}
+
+function recordResolverTestimonyShape(target, graphExecution) {
+  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set() };
+  for (const field of resolverTestimonyShape(graphExecution)) evidence.shapes.add(field);
+  crossTargetEvidence.set(target, evidence);
+}
+
 function assertSidecars(files) {
   for (const file of files) {
     assert.equal(file.content.includes("graph-v1-compatibility-provider"), false, file.relativePath);
@@ -1087,6 +1145,9 @@ test("the csharp carrier walker resolves broadcast, join and disposition topolog
   assertCompleteTiming(failure.graphExecution, "csharp failure route");
   assertCompleteTiming(cancelled.graphExecution, "csharp cancellation route");
   assert.equal(timingContractDigest(happy.graphExecution), TIMING_CONTRACT_DIGEST, "csharp timing contract");
+  assert.ok(assertResolverTestimonyShape(happy.graphExecution, "csharp topology")
+    .some((record) => record.patternType === "join"), "csharp topology join resolver testimony");
+  recordResolverTestimonyShape("csharp", happy.graphExecution);
   t.diagnostic(`csharp projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(happy.graphExecution)}`);
 });
 
@@ -1172,6 +1233,10 @@ test("the csharp carrier walker chains scenarios and admits scenario boundaries"
   assert.deepEqual(outcomeRejected.executions.map((execution) => execution.scenarioId), ["first", "second"]);
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
+
+  recordCrossTargetEvidence("csharp", "chaining-terminal", chained);
+  recordCrossTargetEvidence("csharp", "chaining-input-rejected", inputRejected);
+  recordCrossTargetEvidence("csharp", "chaining-outcome-rejected", outcomeRejected);
 });
 
 let cachedNodeTopology;
@@ -1323,6 +1388,13 @@ test("the node carrier walker resolves broadcast, join and disposition topology"
   assertCompleteTiming(failure.graphExecution, "node failure route");
   assertCompleteTiming(cancelled.graphExecution, "node cancellation route");
   assert.equal(timingContractDigest(happy.graphExecution), TIMING_CONTRACT_DIGEST, "node timing contract");
+  assert.ok(assertResolverTestimonyShape(happy.graphExecution, "node topology")
+    .some((record) => record.patternType === "broadcast"), "node topology broadcast resolver testimony");
+  assert.ok(assertResolverTestimonyShape(failure.graphExecution, "node failure route")
+    .some((record) => record.patternType === "failure"), "node failure resolver testimony");
+  assert.ok(assertResolverTestimonyShape(cancelled.graphExecution, "node cancellation route")
+    .some((record) => record.patternType === "cancellation"), "node cancellation resolver testimony");
+  recordResolverTestimonyShape("node", happy.graphExecution);
   t.diagnostic(`node projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(happy.graphExecution)}`);
 });
 
@@ -1459,6 +1531,10 @@ test("the node carrier walker chains scenarios and admits scenario boundaries", 
   assert.deepEqual(outcomeRejected.executions.map((execution) => execution.scenarioId), ["first", "second"]);
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
+
+  recordCrossTargetEvidence("node", "chaining-terminal", chained);
+  recordCrossTargetEvidence("node", "chaining-input-rejected", inputRejected);
+  recordCrossTargetEvidence("node", "chaining-outcome-rejected", outcomeRejected);
 });
 
 test("the csharp estate plan builds and executes the emitted body end-to-end", {
@@ -2055,6 +2131,9 @@ test("the python carrier walker resolves broadcast, join and disposition topolog
   const observedResult = JSON.parse(observed.stdout.trim().split(/\r?\n/).at(-1));
   const timedRecords = assertCompleteTiming(observedResult.graphExecution, "python topology");
   assert.equal(timingContractDigest(observedResult.graphExecution), TIMING_CONTRACT_DIGEST, "python timing contract");
+  assert.ok(assertResolverTestimonyShape(observedResult.graphExecution, "python topology")
+    .some((record) => record.patternType === "join"), "python topology join resolver testimony");
+  recordResolverTestimonyShape("python", observedResult.graphExecution);
   t.diagnostic(`python projected timing: ${timedRecords} records, shape digest ${timingShapeDigest(observedResult.graphExecution)}`);
 });
 
@@ -2264,6 +2343,10 @@ test("the python carrier walker chains scenarios and admits scenario boundaries"
   assert.deepEqual(outcomeRejected.executions.map((execution) => execution.scenarioId), ["first", "second"]);
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
+
+  recordCrossTargetEvidence("python", "chaining-terminal", chained);
+  recordCrossTargetEvidence("python", "chaining-input-rejected", inputRejected);
+  recordCrossTargetEvidence("python", "chaining-outcome-rejected", outcomeRejected);
 });
 
 test("the estate equity plan executes the python emitted body end-to-end", {
@@ -2346,4 +2429,29 @@ test("the estate equity plan executes the python emitted body end-to-end", {
   const manifestFile = manifest.files.find((file) => file.path === "python/consumer-execution.generated.py");
   assert.equal(manifestFile.digest, pythonFile.digest);
   assert.equal(projection.plan.files.some((file) => JSON.stringify(file.content).includes("graph-v1-compatibility-provider")), false);
+});
+
+// The cross-target assertion the estate retires its projector-side testimony
+// verifier against: every projected target that executed the shared chaining
+// fixtures produces one observed path digest for each fixture and one resolver
+// testimony record shape. Targets absent from the evidence (missing toolchain)
+// are reported, never silently treated as equal.
+test("all projected targets agree on the shared fixture observed path digest and resolver testimony shape", (t) => {
+  const targets = [...crossTargetEvidence.keys()].sort();
+  assert.ok(targets.length >= 2, `expected at least two projected targets, observed ${targets.join(", ") || "none"}`);
+  const [reference, ...others] = targets;
+  const referenceEvidence = crossTargetEvidence.get(reference);
+  assert.ok(referenceEvidence.digests.size > 0, `${reference} recorded no shared fixture digest`);
+  assert.ok(referenceEvidence.shapes.size > 0, `${reference} recorded no resolver testimony shape`);
+  for (const target of others) {
+    const observed = crossTargetEvidence.get(target);
+    for (const [fixtureId, digest] of referenceEvidence.digests) {
+      assert.ok(observed.digests.has(fixtureId), `${target} did not execute ${fixtureId}`);
+      assert.equal(observed.digests.get(fixtureId), digest, `${target} vs ${reference} observedPathDigest for ${fixtureId}`);
+    }
+    assert.deepEqual([...observed.shapes].sort(), [...referenceEvidence.shapes].sort(),
+      `${target} vs ${reference} resolver testimony shape`);
+  }
+  t.diagnostic(`cross-target observed path digests: ${targets.map((target) =>
+    `${target} ${JSON.stringify(Object.fromEntries(crossTargetEvidence.get(target).digests))}`).join("; ")}`);
 });

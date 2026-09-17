@@ -113,6 +113,7 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
           authorityRefs: plan.authorityRefs,
           ...(plan.proofProfile ? { proofProfile: plan.proofProfile } : {}),
           admittedPlatformCapabilities,
+          ...(plan.databaseArtifact ? { databaseArtifact: plan.databaseArtifact } : {}),
           files: manifestFiles(stage).map((file) => {
             const declared = declaredFiles.get(file.path);
             return {
@@ -137,7 +138,8 @@ export class NodeConsumerProjectionArtifactStore implements ConsumerProjectionAr
         outputDirectory: destination,
         publishedFiles,
         preservedTargets,
-        disposition: "PUBLISHED"
+        disposition: "PUBLISHED",
+        ...(plan.databaseArtifact ? { databaseArtifact: plan.databaseArtifact } : {})
       });
     } catch (error) {
       transaction.rollback();

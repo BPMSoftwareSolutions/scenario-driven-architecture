@@ -853,6 +853,7 @@ ${patternCases}
         private readonly string _rootExecutionId;
         private readonly JsonArray _cellTestimony = new();
         private readonly JsonArray _edgeTestimony = new();
+        private readonly JsonArray _patternTestimony = new();
         private readonly Dictionary<string, int> _fixtureOccurrence = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _occurrenceByCell = new(StringComparer.Ordinal);
         private readonly Dictionary<string, JsonObject> _joinBuffers = new(StringComparer.Ordinal);
@@ -936,6 +937,7 @@ ${patternCases}
                 RoutedOutcome routed;
                 if (pattern is not null && !HasDeclaredFixtureOutcome(program, cursor, value))
                 {
+                    var patternTiming = SampleTiming();
                     var outcome = await ResolvePatternAsync(
                         pattern,
                         value,
@@ -943,6 +945,7 @@ ${patternCases}
                             (cellId, stepInput, iterationId) => StepCellAsync(program, cellId, stepInput, iterationId),
                             null,
                             () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
+                    RecordPattern(pattern, null, patternTiming);
                     if (outcome.Variant is not null) declaredVariant = outcome.Variant;
                     routed = await RouteAsync(program, ContinuationCell(pattern, outcome), outcome, declaredVariant).ConfigureAwait(false);
                 }
@@ -1162,6 +1165,7 @@ ${patternCases}
                 return new RoutedOutcome(outcome.Value, null, declaredVariant);
             }
             RecordEdge(fromCellId, joinCellId, "admitted");
+            var joinTiming = SampleTiming();
             var joinOutcome = await ExecutionPatternResolvers.ExecuteJoin(
                 pattern,
                 buffer.DeepClone(),
@@ -1170,6 +1174,7 @@ ${patternCases}
                         program, cellId, stepInput, iterationId, buffer, slotByLeg, joinCellId),
                     null,
                     () => _options.CancellationToken.IsCancellationRequested)).ConfigureAwait(false);
+            RecordPattern(patternNode, joinCellId, joinTiming);
             _joinBuffers.Remove(groupId);
             _joinSlotByLeg.Remove(groupId);
             if (!_completedJoins.TryGetValue(groupId, out completed))
@@ -1259,6 +1264,50 @@ ${patternCases}
             };
             StampTiming(entry, timing);
             _edgeTestimony.Add(entry);
+        }
+
+        private void RecordPattern(JsonObject pattern, string? groupId, (DateTimeOffset StartedAt, long StartedMono) timing)
+        {
+            var entry = new JsonObject
+            {
+                ["testimonyType"] = "pattern-execution-testimony.v1",
+                ["patternType"] = pattern["patternType"]?.DeepClone(),
+                ["patternId"] = pattern["patternId"]?.DeepClone()
+            };
+            if (groupId is not null) entry["groupId"] = groupId;
+            StampTiming(entry, timing);
+            entry["logicalOrder"] = _logicalOrder++;
+            _patternTestimony.Add(entry);
+        }
+
+        private string ObservedPathDigest()
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+            {
+                Indented = false,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            }))
+            {
+                writer.WriteStartObject();
+                writer.WritePropertyName("cells");
+                writer.WriteStartArray();
+                foreach (var cell in _cellTestimony)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("cellId", cell?["cellId"]?.GetValue<string>() ?? string.Empty);
+                    writer.WriteString("cellExecutionId", cell?["cellExecutionId"]?.GetValue<string>() ?? string.Empty);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+                writer.WritePropertyName("edges");
+                writer.WriteStartArray();
+                foreach (var edge in _edgeTestimony)
+                    writer.WriteStringValue(edge?["edgeId"]?.GetValue<string>() ?? string.Empty);
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+            return "sha256:" + Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
         }
 
         private static (DateTimeOffset StartedAt, long StartedMono) SampleTiming() =>
@@ -1459,8 +1508,8 @@ ${patternCases}
             {
                 ["cellId"] = cellId,
                 ["cellAltitude"] = altitude,
-                ["cellExecutionId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
-                ["occurrenceId"] = _rootExecutionId + ":" + cellId + ":" + (occurrence + 1),
+                ["cellExecutionId"] = _rootExecutionId + ":" + cellId + ":" + occurrence,
+                ["occurrenceId"] = _rootExecutionId + ":" + cellId + ":" + occurrence,
                 ["outcomeVariant"] = outcome.Variant,
                 ["outcomeDigest"] = CanonicalDigest(outcome.Value),
                 ["disposition"] = outcome.Disposition,
@@ -1560,7 +1609,9 @@ ${patternCases}
                     ["outcome"] = final.Value?.DeepClone(),
                     ["outcomeVariant"] = final.Variant,
                     ["cellTestimony"] = _cellTestimony,
-                    ["edgeTestimony"] = _edgeTestimony
+                    ["edgeTestimony"] = _edgeTestimony,
+                    ["resolverTestimony"] = _patternTestimony,
+                    ["observedPathDigest"] = ObservedPathDigest()
                 }
             };
         }

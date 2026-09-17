@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.io/projected-bodies-database-artifact.schema.json",
+  "title": "Projected-bodies database artifact",
+  "description": "The generation list published with a consumer projection manifest for the database copy of the projected mechanical bodies. Content objects are addressed by sha256 and appearance rows are keyed by capability + generation + projection target + relative path under one estate-snapshot generation, following the estate's publish-projected-bodies model precedent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifactType",
+    "artifactPath",
+    "artifactDigest",
+    "capabilityId",
+    "generationKey",
+    "generation",
+    "manifestDigest",
+    "disposition",
+    "bodies"
+  ],
+  "properties": {
+    "artifactType": { "const": "projected-bodies-database-artifact.v1" },
+    "artifactPath": { "type": "string", "pattern": "^database/[^\\\\]+$" },
+    "artifactDigest": { "$ref": "#/$defs/digest" },
+    "capabilityId": { "type": "string", "minLength": 1 },
+    "generationKey": { "const": "projected-body-generation.v1" },
+    "generation": { "$ref": "#/$defs/digest" },
+    "manifestDigest": {
+      "$ref": "#/$defs/digest",
+      "description": "sha256 over the projection-manifest entries of the listed bodies reduced to path + executableOrigin + sha256 + digest (artifact and provenance pointers excluded); generation = sha256('projected-body-generation.v1|<capabilityId>|<manifestDigest hex>')."
+    },
+    "disposition": { "enum": ["ROLLBACK", "COMMIT"] },
+    "bodies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["relativePath", "projectionTarget", "digest", "byteLength"],
+        "properties": {
+          "relativePath": { "type": "string", "minLength": 1 },
+          "projectionTarget": { "enum": ["node", "csharp", "python", "shared"] },
+          "digest": { "$ref": "#/$defs/digest" },
+          "byteLength": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+  }
+}
