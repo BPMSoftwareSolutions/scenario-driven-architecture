@@ -24,7 +24,7 @@ function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
 }
 
-function loadPlanApplication(baseUrl, bindingRef) {
+export function loadPlanApplication(baseUrl, bindingRef) {
   const bindingUrl = new URL(bindingRef, baseUrl);
   const binding = readDocument(bindingUrl);
   if (!["projected-consumer-application-binding.v2", "projected-consumer-application-binding.v3"].includes(binding.bindingType)) {

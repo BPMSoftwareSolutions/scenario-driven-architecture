@@ -105,6 +105,44 @@ function makeVault(effectContextOverrides = {}) {
   return { vaultDir, vaultId, handle, referencePolicy, storeConfiguration, applyConfiguration, effectContext };
 }
 
+// A declared locator may reference a host environment root. Both the vault
+// file path and the keystore key-record path must resolve the reference; a
+// literal `%VAR%` directory must never be created.
+test("a declared environment locator resolves in the vault store and keystore key paths", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-vault-locator-"));
+  process.env.SDA_TEST_VAULT_ROOT = root;
+  try {
+    const locator = "%SDA_TEST_VAULT_ROOT%\\sfx\\vault";
+    const realization = createWindowsCredentialStoreRealization({
+      keystore: createFakeKeystore(), keyRoot: path.join(root, "keys")
+    });
+    const effectContext = createGovernedEffectContext({ credentialStoreRealization: realization });
+    const policy = {
+      referenceName: REFERENCE_NAME,
+      requestingCapabilityIds: [REQUESTING_CAPABILITY_ID],
+      endpointAuthorityDigests: [ENDPOINT_DIGEST],
+      effectScopes: [EFFECT_SCOPE],
+      lifetimeMilliseconds: 60000,
+      injectionRule: { id: RULE_ID, headerName: HEADER_NAME }
+    };
+    const stored = await storeSecret({
+      operation: "store", storeLocator: locator, allowedReferenceNames: [REFERENCE_NAME], maximumSecretBytes: 512
+    }, { referenceName: REFERENCE_NAME, secret: SENTINEL }, ROOT_CONTEXT, effectContext);
+    assert.equal(stored.disposition, "CREDENTIAL_STORED");
+    assert.equal(fs.existsSync(path.join(root, "sfx", "vault", "vault.json")), true);
+    assert.equal(fs.existsSync(path.join(process.cwd(), "%SDA_TEST_VAULT_ROOT%")), false);
+    assert.equal(fs.readdirSync(path.join(root, "keys")).length, 1, "the keystore key record resolves through the same reference");
+    const applied = await applyCredential({
+      operation: "apply", storeLocator: locator, allowedReferenceNames: [REFERENCE_NAME], referencePolicy: [policy]
+    }, applyRequest(), ROOT_CONTEXT, effectContext);
+    assert.equal(applied.disposition, "CREDENTIAL_BOUND");
+    assert.equal(JSON.stringify(applied).includes(SENTINEL), false);
+  } finally {
+    delete process.env.SDA_TEST_VAULT_ROOT;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function applyRequest(overrides = {}) {
   return {
     credentialReference: REFERENCE_NAME,

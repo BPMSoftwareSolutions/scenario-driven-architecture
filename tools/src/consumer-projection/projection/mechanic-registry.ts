@@ -25,6 +25,7 @@ export interface MechanicResolution {
   readonly composition?: string;
   readonly evaluationModule?: string;
   readonly evaluationExport?: string;
+  readonly implementationRef?: string;
 }
 
 const TARGET_EVENT_PORT_COMPLETIONS: Partial<Record<ConsumerProjectionTarget, readonly JsonRecord[]>> = Object.freeze({
@@ -231,6 +232,30 @@ export class MechanicRegistry {
     });
   }
 
+  // Kernel-native composition: the scenario-invocation mechanic and the
+  // invoke-binding composed ports execute inside the consumer platform, so no
+  // provider module embodies them. The projected profile is the compatibility
+  // profile the registry-free default projection emits
+  // (`${target}:provider:${mechanicId}` / `graph-v1-compatibility-provider`),
+  // which keeps a composed capability's plan identical with and without the
+  // full-mechanics registry.
+  private compatibility(mechanicId: string, composition: string, invocation: string): MechanicResolution {
+    return Object.freeze({
+      mechanicId,
+      profileId: `${this.target}:provider:${mechanicId}`,
+      profileModule: "",
+      profileExport: "graph-v1-compatibility-provider",
+      portModule: "",
+      portExport: "",
+      factory: false,
+      effectClassification: "effect" as const,
+      invocation,
+      sourceUnit: "composition" as const,
+      composition,
+      implementationRef: "graph-v1-compatibility-provider"
+    });
+  }
+
   private directPort(mechanicId: string, entry: JsonRecord, sourceUnit: "event-port" | "state-projection" | "contract-admission"): MechanicResolution {
     const providerModule = this.requireModule(mechanicId, this.moduleRef(text(entry.providerModule, "PROVIDER_MODULE")));
     return Object.freeze({
@@ -271,6 +296,9 @@ export class MechanicRegistry {
       if (composition === "declarative-value" || composition === "declarative-output") {
         return this.composition(mechanicId, composition, invocation);
       }
+      if (composition === "invoke-binding-v1" || composition === "invoke-binding-v2") {
+        return this.compatibility(mechanicId, composition, invocation);
+      }
       throw new Error(`CAPABILITY_PROJECTION_MECHANIC_UNRESOLVED: '${mechanicId}'`);
     }
     if (invocation === "transformation") return this.semanticValue(mechanicId);
@@ -289,6 +317,8 @@ export class MechanicRegistry {
     if (mechanicId === "identity") {
       const semanticValue = this.semanticValue(mechanicId);
       resolution = Object.freeze({ ...semanticValue, portModule: "", portExport: "", sourceUnit: "identity" as const });
+    } else if (mechanicId === "invoke-scenario") {
+      resolution = this.compatibility(mechanicId, "scenario-invocation", "configuration");
     } else if (this.pureMechanics.has(mechanicId)) {
       resolution = this.semanticValue(mechanicId);
     } else if (declaredRead) {
@@ -329,9 +359,9 @@ export class MechanicRegistry {
         throw new Error(`PROVIDER_BINDING_DIVERGENCE: '${slot.mechanicId}'`);
       }
       mechanicProfiles.set(slot.mechanicId, resolution.profileId);
-      const implementationRef = resolution.profileModule.length > 0
+      const implementationRef = resolution.implementationRef ?? (resolution.profileModule.length > 0
         ? `${resolution.profileModule}#${resolution.profileExport}`
-        : `${resolution.profileId}#${resolution.sourceUnit}`;
+        : `${resolution.profileId}#${resolution.sourceUnit}`);
       const group = grouped.get(resolution.profileId);
       if (group) {
         group.mechanicIds.add(slot.mechanicId);

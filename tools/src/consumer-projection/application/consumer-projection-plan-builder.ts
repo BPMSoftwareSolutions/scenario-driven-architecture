@@ -89,15 +89,18 @@ export class ConsumerProjectionPlanBuilder {
     const query = queries[primaryTarget];
     const primaryResolution = responsibilityEvidence.resolutions[primaryTarget];
     if (!query || !primaryResolution) throw new Error(`Primary consumer projection target '${primaryTarget}' is incomplete.`);
-    // A capability that declares selection groups or bounded recurrence has
-    // topology the linear v1/v2 plan cannot represent: that plan carries one
-    // transition per node, so a branch would have to be silently dropped. Such a
-    // capability is graph-native and emits plan v3 only rather than a fabricated
-    // linear plan. This is the per-capability cutover boundary.
+    // A capability that declares selection groups, bounded recurrence, or a
+    // selection/variant transition has topology the linear v1/v2 plan cannot
+    // represent: that plan carries one transition per node, so a branch would
+    // have to be silently dropped. Such a capability is graph-native and emits
+    // plan v3 only rather than a fabricated linear plan. This is the
+    // per-capability cutover boundary.
     const graphNativeTopology =
       graph.capability.executionTopologyAuthority === "graph-v3" ||
       (graph.capability.edgeGroups?.length ?? 0) > 0 ||
-      (graph.capability.recurrenceAuthorities?.length ?? 0) > 0;
+      (graph.capability.recurrenceAuthorities?.length ?? 0) > 0 ||
+      graph.transitions.some((transition) => transition.selectsVariant !== undefined ||
+        (transition.topologyKind !== undefined && transition.topologyKind !== "sequence"));
     const executionPlans: Partial<Record<ConsumerProjectionTarget, ConsumerExecutionEmbodimentPlan>> = {};
     if (targets.includes("node") && !graphNativeTopology) {
       executionPlans.node = new ConsumerExecutionEmbodimentCompiler().compile(queries.node!, "node", graph.capability);

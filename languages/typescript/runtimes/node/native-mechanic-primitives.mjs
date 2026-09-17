@@ -16,6 +16,16 @@ export function canonicalDigest(value) {
   return `sha256:${crypto.createHash("sha256").update(JSON.stringify(canonicalizeValue(value))).digest("hex")}`;
 }
 
+// A declared vault locator may reference a host environment root (the default
+// store locator is `%LOCALAPPDATA%\sfx\vault`). The provider resolves those
+// references against the host environment; an unknown reference is left
+// verbatim so the provider fails closed on an unresolvable locator rather than
+// guessing a location.
+export function expandEnvironmentReferences(value) {
+  return String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
+    typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : match);
+}
+
 export function createGovernedEffectContext(overrides = {}) {
   return {
     credentialBindings: new Map(),

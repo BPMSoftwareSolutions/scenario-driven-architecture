@@ -111,6 +111,7 @@
       "required": ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"],
       "properties": {
         "bindingRef": { "type": "string", "minLength": 1 },
+        "bindingBase": { "type": "string", "minLength": 1 },
         "bindingDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
         "capabilityAuthorityDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
         "requestPath": { "type": "string", "minLength": 1 },

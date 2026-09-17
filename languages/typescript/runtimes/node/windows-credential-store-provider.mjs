@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { expandEnvironmentReferences } from "./native-mechanic-primitives.mjs";
 
 export const WINDOWS_CREDENTIAL_STORE_REALIZATION_ID = "windows-credential-store-provider";
 
@@ -98,7 +99,7 @@ function defaultKeyRoot() {
 
 function keyRecordPath(storeLocator, keyRoot) {
   if (typeof storeLocator !== "string" || storeLocator.length === 0) throw new Error("CREDENTIAL_VAULT_LOCATOR_REQUIRED");
-  const normalized = path.resolve(storeLocator).toLowerCase();
+  const normalized = path.resolve(expandEnvironmentReferences(storeLocator)).toLowerCase();
   const keyId = crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 32);
   return path.join(path.resolve(keyRoot), `${keyId}.json`);
 }

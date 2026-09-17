@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { createGovernedEffectContext, effectNow } from "./native-mechanic-primitives.mjs";
+import { createGovernedEffectContext, effectNow, expandEnvironmentReferences } from "./native-mechanic-primitives.mjs";
 
 const VAULT_FORMAT_VERSION = "sda-secret-vault.v1";
 const MASTER_KEY_BYTES = 32;
@@ -11,7 +11,8 @@ const UNAVAILABLE_REALIZATION = "unavailable";
 
 function vaultFilePath(locator) {
   if (typeof locator !== "string" || locator.length === 0) throw new Error("CREDENTIAL_VAULT_LOCATOR_REQUIRED");
-  return /\.json$/iu.test(locator) ? path.resolve(locator) : path.resolve(locator, "vault.json");
+  const resolved = expandEnvironmentReferences(locator);
+  return /\.json$/iu.test(resolved) ? path.resolve(resolved) : path.resolve(resolved, "vault.json");
 }
 
 function vaultStoreLocator(configuration) {
