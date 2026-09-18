@@ -55,7 +55,7 @@ function physicalTraceOverrides() {
 export async function invokeFromTransaction({ experimentFile, capabilityId = 'hello-world-sql', inputFile, casesFile, bundleFile, bootConfiguration } = {}) {
   if (typeof experimentFile !== 'string' || experimentFile.length === 0) throw new Error('PREFLIGHT_EXPERIMENT_FILE_REQUIRED');
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
@@ -83,7 +83,7 @@ export async function invokeFromTransaction({ experimentFile, capabilityId = 'he
           authorityRows: bundle.authority.rowCounts, closureRows: bundle.closure.rowCounts, mechanicRows: bundle.mechanics.rowCounts };
 
         const execution = await invokeDeclaredCapabilityInSession({ request: { subject: capabilityId, input },
-          sdaRoot, readQuery, sessionEvidence, effectContextOverrides });
+          sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides });
         const result = execution.outcome.result;
         outcome.evidence = execution.outcome.evidence;
         outcome.evidence.readSession = sessionEvidence;
@@ -99,7 +99,7 @@ export async function invokeFromTransaction({ experimentFile, capabilityId = 'he
             }
             const caseExecution = test.executeSubject === false ? null
               : await invokeDeclaredCapabilityInSession({ request: { subject: test.capabilityId, input: test.input },
-                sdaRoot, readQuery, sessionEvidence, effectContextOverrides });
+                sdaRoot, credentialVault, readQuery, sessionEvidence, effectContextOverrides });
             const caseResult = caseExecution?.outcome?.result ?? null;
             outcome.currentCase = { name: test.name, result: caseResult };
             for (const [field, expected] of Object.entries(test.expected ?? {})) {

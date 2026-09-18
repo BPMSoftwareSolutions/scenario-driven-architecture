@@ -11,7 +11,10 @@ import { readKernelBootConfiguration, readRuntimeConfiguration } from "../../src
 import { expandEnvironmentReferences } from "./native-mechanic-primitives.mjs";
 import { applyCredential, storeSecret } from "./secret-vault-provider.mjs";
 import { createGovernedEffectContext } from "./native-mechanic-primitives.mjs";
-import { CREDENTIAL_STORE_REALIZATION_MECHANIC_ID } from "../../src/kernel/bootstrap/credential-realization.mjs";
+import { CREDENTIAL_STORE_REALIZATION_MECHANIC_ID, resolveCredentialVaultLocatorsInGraphSource } from "../../src/kernel/bootstrap/credential-realization.mjs";
+import { executeDeclaredCapability } from "../../src/kernel/bootstrap/declared-operation-carrier.mjs";
+import { invokeSecretVault } from "./secret-vault-provider.mjs";
+import { isVaultKeychainCommand } from "../../src/kernel/bootstrap/process-restriction.mjs";
 
 const REFERENCE_NAME = "DB_CONNECTION_STRING";
 const SENTINEL = "boot-credential-conformance-secret-never-disclosed";
@@ -60,6 +63,74 @@ function bootConfiguration(root, realizationModule) {
 function realizerFor(realizationModule) {
   return import(realizationModule).then(module => module.createBootRealization());
 }
+
+test("declared operations use the host realization and locator without changing policy", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-host-credential-"));
+  try {
+    const module = writeRealizationModule(root, path.join(root, "keys"));
+    const config = bootConfiguration(root, module);
+    const legacy = '%LOCALAPPDATA%\\sfx\\vault';
+    config.credentialVault.locatorBindings = { [legacy]: config.credentialVault.storeLocator };
+    let operation = 'store';
+    const port = () => ({ portId: 'vault', configuration: {
+      operation, storeLocator: legacy, allowedReferenceNames: [REFERENCE_NAME], maximumSecretBytes: 1024,
+      referencePolicy: [{ referenceName: REFERENCE_NAME, requestingCapabilityIds: ['test'],
+        endpointAuthorityDigests: ['test'], effectScopes: ['test'], lifetimeMilliseconds: 60000,
+        injectionRule: { id: 'test', headerName: 'x-test' } }],
+      overlayBindings: [{ mechanicId: CREDENTIAL_STORE_REALIZATION_MECHANIC_ID, providerProfileId: 'windows' }],
+      providers: [{ providerProfileId: 'windows', module: 'missing-windows-provider.mjs', export: 'missing' }]
+    } });
+    const context = { ...config,
+      readAuthority: async () => ({ authority: { recordsets: [[{ scenario_id: 'test' }]] }, graphSource: {
+        executionAuthorities: [{ owningScenarioId: 'test', operations: [{ kind: 'invoke-port', portId: 'vault' }] }],
+        interfaceAuthority: { portBindings: [port()] }
+      } }),
+      resolveMechanic: async () => (configuration, state, host) => invokeSecretVault(configuration, state,
+        host, createGovernedEffectContext(host.effectContextOverrides))
+    };
+    const stored = await executeDeclaredCapability({ capabilityId: 'test' },
+      { referenceName: REFERENCE_NAME, secret: SENTINEL }, context);
+    assert.equal(stored.disposition, 'CREDENTIAL_STORED');
+    operation = 'apply';
+    const resolved = await executeDeclaredCapability({ capabilityId: 'test' }, {
+      credentialReference: REFERENCE_NAME, invocationIdentity: 'test', requestingCapabilityId: 'test',
+      endpointAuthorityDigest: 'test', effectScope: 'test'
+    }, context);
+    assert.equal(resolved.disposition, 'CREDENTIAL_BOUND');
+    assert.equal(JSON.stringify([stored, resolved]).includes(SENTINEL), false);
+    assert.equal(fs.readFileSync(path.join(root, 'vault', 'vault.json'), 'utf8').includes(SENTINEL), false);
+    const source = { interfaceAuthority: { portBindings: [port(), { configuration: {
+      storeLocator: '/other/vault', credentialAuthorities: [{ storeLocator: legacy }]
+    } }] } };
+    const mapped = resolveCredentialVaultLocatorsInGraphSource(source, config.credentialVault);
+    assert.equal(source.interfaceAuthority.portBindings[0].configuration.storeLocator, legacy);
+    assert.equal(mapped.interfaceAuthority.portBindings[0].configuration.storeLocator, config.credentialVault.storeLocator);
+    assert.equal(mapped.interfaceAuthority.portBindings[1].configuration.storeLocator, '/other/vault');
+    assert.equal(mapped.interfaceAuthority.portBindings[1].configuration.credentialAuthorities[0].storeLocator,
+      config.credentialVault.storeLocator);
+    const denied = await executeDeclaredCapability({ capabilityId: 'test' }, {
+      credentialReference: REFERENCE_NAME, invocationIdentity: 'test', requestingCapabilityId: 'wrong',
+      endpointAuthorityDigest: 'test', effectScope: 'test'
+    }, context);
+    assert.notEqual(denied.disposition, 'CREDENTIAL_BOUND');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the Keychain exception accepts only the configured vault account and bounded operations", () => {
+  const vault = { storeLocator: '/host/vault', realization: { providerProfileId: 'macos-keychain-credential-store-provider' } };
+  const reference = crypto.createHash('sha256').update(path.resolve(vault.storeLocator).toLowerCase()).digest('hex').slice(0, 32);
+  const args = ['find-generic-password', '-a', reference, '-s', 'sfx-credential-vault', '-w'];
+  assert.equal(isVaultKeychainCommand('/usr/bin/security', args, vault), true);
+  assert.equal(isVaultKeychainCommand('/usr/bin/security', ['add-generic-password', '-U', '-a', reference,
+    '-s', 'sfx-credential-vault', '-w', Buffer.alloc(32).toString('base64')], vault), true);
+  for (const changed of [args.slice(0, -1), [...args, '/other/keychain'], ['delete-generic-password', ...args.slice(1)],
+    args.map(value => value === reference ? 'another-account' : value),
+    args.map(value => value === 'sfx-credential-vault' ? 'another-service' : value)]) {
+    assert.equal(isVaultKeychainCommand('/usr/bin/security', changed, vault), false);
+  }
+  assert.equal(isVaultKeychainCommand('/bin/sh', args, vault), false);
+  assert.equal(isVaultKeychainCommand('/usr/bin/security', args, undefined), false);
+});
 
 test("the boot connection string resolves from the vault realization and never reads the environment", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-boot-credential-"));
@@ -121,7 +192,7 @@ test("the boot refuses a retired connection environment variable in a declared b
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("host path roots resolve through the OS API, not the process environment", () => {
+test("Windows host path roots resolve through the OS API, not the process environment", { skip: process.platform !== "win32" }, () => {
   const decoy = process.env.LOCALAPPDATA;
   process.env.LOCALAPPDATA = path.join("Z:", "environment-decoy");
   try {

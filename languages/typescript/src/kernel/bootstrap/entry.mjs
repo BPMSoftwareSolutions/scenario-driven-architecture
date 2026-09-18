@@ -255,11 +255,11 @@ async function executeKernelCommand(envelope, { bootConfiguration, onObservation
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
-  const processEvidence = restrictMemoryProcess({ sdaRoot });
+  const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
@@ -272,12 +272,12 @@ async function executeKernelCommand(envelope, { bootConfiguration, onObservation
         const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
           request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
             input: { contractId: 'observation-telemetry-request.v1' } } },
-        { sdaRoot, readQuery, readAuthority: readSelectedAuthority, commandOperations });
+        { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, commandOperations });
         const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
         observationSink = observation => onObservation?.(filter(observation));
       }
       const commandResult = await executeDatabaseCommand(envelope,
-        { sdaRoot, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
+        { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
           onObservation: observationSink, commandOperations });
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;

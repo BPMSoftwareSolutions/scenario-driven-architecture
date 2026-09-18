@@ -194,7 +194,7 @@ export function createObservationFilter(authority) {
 // the kernel's declared-graph carrier. The ground is supplied by the caller
 // that owns the pinned session (`readQuery`, `readAuthority`); this function
 // never opens a connection, names a repository or selects meaning.
-export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation, spawnDeclared,
+export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared,
   readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations }) {
   const timings = { unit: 'milliseconds', queries: {} };
@@ -245,7 +245,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation,
   const selection = { capabilityId: request.subject,
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }),
     ...(['circuit', 'reveal'].includes(request.verb) && selectedScenarioId !== undefined ? { scenarioId: selectedScenarioId } : {}) };
-  const config = { sdaRoot, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
+  const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
     rootExecutionId, signal, collectProviderExecution, effectContextOverrides, ...(resolveMechanic === undefined ? {} : { resolveMechanic }) };
   let delivery;
   if (['invoke', 'observe'].includes(request.verb)) {
@@ -307,7 +307,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation,
   // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
   // here, once, before the graph is compiled and before any provider sees the
   // configuration. No plaintext or key material is involved in the path.
-  graphSource = resolveCredentialVaultLocatorsInGraphSource(graphSource);
+  graphSource = resolveCredentialVaultLocatorsInGraphSource(graphSource, credentialVault);
   // The display projection is declared on the capability's CLI interface, which
   // travels with the graph source's interface authority. The bundle may not carry
   // it now that the boot read uses the estate views.

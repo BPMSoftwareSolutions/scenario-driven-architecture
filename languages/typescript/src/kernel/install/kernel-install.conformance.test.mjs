@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,7 @@ import {
   KernelInstallError, OBJECTIVE_OBSERVED_PATH_DIGEST, RIDS, SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
   SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST, acceptKernel,
   acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
-  deliveryCommand, hostRid, manifestDigestOf, nodeEntryArgs, provisionKernel, resolveInstallRoot, stableJson,
+  deliveryCommand, hostRid, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs, provisionKernel, resolveInstallRoot, stableJson,
   switchEstate, verifyInstall
 } from './kernel-install.mjs';
 
@@ -41,12 +42,38 @@ test('a non-Windows manifest resolves the Node entry command', () => {
     });
     const resolved = deliveryCommand(manifest, installRoot);
     assert.equal(resolved.command, process.execPath);
-    assert.deepEqual(resolved.args, [
+    assert.deepEqual(resolved.args.slice(-4), [
       `${installRoot}/languages/typescript/src/kernel/bootstrap/entry.mjs`,
       '--stdin-envelope', '--config', 'kernel-host.json'
     ]);
     assert.equal(resolved.entryPath,
       path.resolve(installRoot, 'languages/typescript/src/kernel/bootstrap/entry.mjs'));
+  }
+});
+
+test('macOS installs declare one host vault and grant only its write roots', () => {
+  const boot = nodeBootConfiguration('macos');
+  assert.equal(boot.credentialStoreRealization.providerProfileId, 'macos-keychain-credential-store-provider');
+  assert.equal(boot.credentialVaultStoreLocator, '~/Library/Application Support/sfx/vault');
+  assert.equal(boot.credentialVaultLocatorBindings['%LOCALAPPDATA%\\sfx\\vault'], boot.credentialVaultStoreLocator);
+  const args = nodeEntryArgs('/installed', 'macos');
+  assert.ok(args.includes('--experimental-permission'));
+  assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), [
+    `--allow-fs-write=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'vault')}`,
+    `--allow-fs-write=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'credential-vault-keys')}`
+  ]);
+  const permissionProbe = spawnSync(process.execPath, [...args.slice(0, -4), '-e',
+    `console.log(JSON.stringify([
+      process.permission.has('fs.write'),
+      process.permission.has('fs.write', ${JSON.stringify(path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'vault', 'vault.json'))}),
+      process.permission.has('fs.write', '/installed/languages'),
+      process.permission.has('fs.read', '/installed/embodiments')
+    ]))`], { encoding: 'utf8' });
+  assert.equal(permissionProbe.status, 0, permissionProbe.stderr);
+  assert.deepEqual(JSON.parse(permissionProbe.stdout), [false, true, false, false]);
+  for (const host of ['windows', 'linux']) {
+    assert.equal(nodeBootConfiguration(host).credentialStoreRealization.providerProfileId,
+      host === 'windows' ? 'windows-credential-store-provider' : 'linux-secret-service-credential-store-provider');
   }
 });
 
@@ -329,4 +356,3 @@ test('acceptance environment scrubs every credential name and resolve prefers a 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
-

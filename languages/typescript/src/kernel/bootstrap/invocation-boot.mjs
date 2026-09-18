@@ -76,7 +76,7 @@ function buildCanonicalInput(declared, type, raw) {
 // owns the connection, so a lifecycle preflight can run the same production
 // reads against an uncommitted transaction. The declared meaning lives in rows;
 // this function chooses none of it.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -115,7 +115,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const capturePlan = value => {
     if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
   };
-  const executionContext = { sdaRoot, deliveryTarget: delivery.defaultTarget,
+  const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
     onState: capturePlan,
     ...(typeof onTestimony === 'function' ? { onTestimony } : {}),
@@ -136,7 +136,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
   // here, once, before the graph is compiled and before any provider sees the
   // configuration. No plaintext or key material is involved in the path.
-  const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource));
+  const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource), credentialVault);
   graphSource.input = input;
   const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
     ?? cli.display ?? null;
@@ -166,14 +166,14 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
 // The declared meaning lives in rows; this function chooses none of it.
 export async function invokeDeclaredCapability({ request, onObservation, bootConfiguration }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
-  const processEvidence = restrictMemoryProcess({ sdaRoot });
+  const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, readQuery, sessionEvidence, processEvidence }));
+    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, credentialVault, readQuery, sessionEvidence, processEvidence }));
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

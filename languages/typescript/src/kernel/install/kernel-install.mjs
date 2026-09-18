@@ -382,7 +382,7 @@ export function nodeEntryArgs(installRoot, hostOs) {
   // Off Windows the delivered command is the Node interpreter running the
   // admitted entry from the install root: the manifest records the args on
   // every RID, never `null`, so `accept` resolves the declared entry there.
-  if (hostOs !== 'windows') {
+  if (hostOs === 'linux') {
     return [
       `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
       '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
@@ -391,7 +391,9 @@ export function nodeEntryArgs(installRoot, hostOs) {
   // The vault reads are granted by their own roots, never the whole sfx
   // directory: the install root lives under it, and granting the parent would
   // also grant the forbidden `embodiments` path under the install root.
-  const sfxRoot = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'sfx');
+  const sfxRoot = hostOs === 'macos'
+    ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
+    : path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'sfx');
   return [
     '--experimental-permission', '--allow-addons', '--allow-child-process',
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/languages`,
@@ -401,6 +403,8 @@ export function nodeEntryArgs(installRoot, hostOs) {
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/package.json`,
     `--allow-fs-read=${path.join(sfxRoot, 'vault')}`,
     `--allow-fs-read=${path.join(sfxRoot, 'credential-vault-keys')}`,
+    `--allow-fs-write=${path.join(sfxRoot, 'vault')}`,
+    `--allow-fs-write=${path.join(sfxRoot, 'credential-vault-keys')}`,
     `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
     '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
   ];
@@ -417,7 +421,17 @@ function buildNodeKernel(sourceRoot) {
   }
 }
 
-function publishNode(sourceRoot, staging) {
+export function nodeBootConfiguration(hostOs) {
+  const { storeLocator, providerProfileId, module, export: exportName } = VAULT_REALIZATIONS[hostOs];
+  return {
+    configurationType: 'sfx-database-memory-runtime.v1', sdaRoot: '.',
+    credentialVaultStoreLocator: storeLocator,
+    credentialVaultLocatorBindings: { [VAULT_REALIZATIONS.windows.storeLocator]: storeLocator },
+    credentialStoreRealization: { providerProfileId, module, export: exportName }
+  };
+}
+
+function publishNode(sourceRoot, staging, hostOs) {
   buildNodeKernel(sourceRoot);
   const stagedDependencies = collectStagedDependencies(sourceRoot);
   for (const [from, to] of NODE_KERNEL_INPUTS) {
@@ -435,10 +449,7 @@ function publishNode(sourceRoot, staging) {
   const languages = path.join(staging, 'languages');
   fs.mkdirSync(languages, { recursive: true });
   fs.writeFileSync(path.join(languages, '.kernel-install-root'), 'sfx-kernel-install-root\n');
-  fs.writeFileSync(path.join(staging, BOOT_CONFIGURATION_NAME), `${JSON.stringify({
-    configurationType: 'sfx-database-memory-runtime.v1',
-    sdaRoot: '.'
-  }, null, 2)}\n`);
+  fs.writeFileSync(path.join(staging, BOOT_CONFIGURATION_NAME), `${JSON.stringify(nodeBootConfiguration(hostOs), null, 2)}\n`);
   return stagedDependencies;
 }
 
@@ -466,7 +477,7 @@ export function installKernel(options = {}) {
   fs.mkdirSync(outputDir, { recursive: true });
   const staging = fs.mkdtempSync(path.join(outputDir, '.staging-'));
   try {
-    const stagedDependencies = publishNode(sourceRoot, staging);
+    const stagedDependencies = publishNode(sourceRoot, staging, profile.hostOs);
     const artifactDigest = artifactDigestOf(staging);
     const digestHex = artifactDigest.slice('sha256:'.length);
     const installDir = path.join(outputDir, digestHex);

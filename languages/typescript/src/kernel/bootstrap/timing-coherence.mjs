@@ -278,7 +278,7 @@ async function invokeObserve(session, capabilityId, input, label) {
   const observations = [];
   const execution = await invokeDeclaredCapabilityInSession({ request: { subject: capabilityId, input,
     observationAltitudes: OBSERVATION_ALTITUDES },
-  sdaRoot: session.sdaRoot, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence,
+  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence,
   onObservation: value => observations.push(value),
   onTestimony: value => observations.push({ ...value, observedAt: new Date().toISOString() }) });
   const result = execution.outcome.result;
@@ -295,7 +295,7 @@ async function readTiming(session, label, testimony, analysis) {
       measured: { wallSpanMilliseconds: analysis.wallSpanMilliseconds,
         deliveryPhaseMilliseconds: analysis.declaredDeliveryPhaseMilliseconds },
       noiseMilliseconds: analysis.gapClosure.noiseMilliseconds, topCount: 12 } } },
-  sdaRoot: session.sdaRoot, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence });
+  sdaRoot: session.sdaRoot, credentialVault: session.credentialVault, readQuery: session.readQuery, sessionEvidence: session.sessionEvidence });
   return { payload: execution.outcome.result.outcome,
     document: execution.outcome.display?.document ?? null };
 }
@@ -333,7 +333,7 @@ export async function runTimingCoherenceAcceptance({ receiptDir, bootConfigurati
   await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
       report.session = sessionEvidence;
-      const session = { sdaRoot, readQuery, sessionEvidence };
+      const session = { sdaRoot, credentialVault: config.credentialVault, readQuery, sessionEvidence };
 
       note('agent lane: observe request-capability-from-objective with the credential names absent');
       const agent = await invokeObserve(session, 'request-capability-from-objective',

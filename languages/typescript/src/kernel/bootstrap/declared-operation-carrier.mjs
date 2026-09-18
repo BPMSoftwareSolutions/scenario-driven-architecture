@@ -79,7 +79,7 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
       const invokePort = await resolveMechanic(binding, context);
       if (typeof invokePort !== 'function') throw new Error('PLATFORM_MECHANIC_NOT_DECLARED:' + capabilityId + ':' + operation.portId);
       const portContext = await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context));
-      current = await invokePort(resolveCredentialVaultLocators(binding.configuration), current, portContext);
+      current = await invokePort(resolveCredentialVaultLocators(binding.configuration, context.credentialVault), current, portContext);
       if (typeof context?.onState === 'function') { try { context.onState(current, operation); } catch { /* State observation is not execution authority. */ } }
     } else if (operation.kind === 'invoke-scenario') {
       const owner = ownerOfScenario(bundle, operation.scenarioId);

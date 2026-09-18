@@ -112,7 +112,7 @@ test("a declared environment locator resolves in the vault store and keystore ke
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-vault-locator-"));
   process.env.SDA_TEST_VAULT_ROOT = root;
   try {
-    const locator = "%SDA_TEST_VAULT_ROOT%\\sfx\\vault";
+    const locator = path.join("%SDA_TEST_VAULT_ROOT%", "sfx", "vault");
     const realization = createWindowsCredentialStoreRealization({
       keystore: createFakeKeystore(), keyRoot: path.join(root, "keys")
     });

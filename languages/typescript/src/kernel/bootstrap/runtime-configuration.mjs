@@ -29,6 +29,7 @@ function credentialVaultConfiguration(declared = {}) {
   const realization = DEFAULT_CREDENTIAL_STORE_REALIZATION;
   const declaredRealization = declared.credentialStoreRealization;
   return {
+    locatorBindings: declared.credentialVaultLocatorBindings ?? {},
     storeLocator: typeof declared.credentialVaultStoreLocator === 'string'
       ? declared.credentialVaultStoreLocator : DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR,
     maximumSecretBytes: Number.isInteger(declared.credentialVaultMaximumSecretBytes)
