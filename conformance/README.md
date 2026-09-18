@@ -49,6 +49,26 @@ scenarios/
   └── incompatible-transition.json
 ```
 
+## Admitted conformance tools
+
+- **execution-graph/** — the cross-language mechanic/graph conformance runner
+  (`run-mechanic-conformance.mjs`) and its evaluator bridges.
+- **projected-testimony/** — `verify-projected-testimony.mjs`: runs an estate's
+  committed projected bodies on a declared fixture and checks the projected
+  testimony closure criteria (timing fields, `observedPathDigest`,
+  `resolverTestimony`, canonical cell ids, cross-target sets). It is the
+  admitted home of the retired estate `scripts/verify-projected-testimony.mjs`.
+- **projected-performance/** — `projected-performance.mjs`: whole-invocation
+  median/p95 per projected target and per-cell timing read only from testimony.
+  It is the admitted home of the retired estate
+  `scripts/projected-performance.mjs`.
+
+The IEA timing-coherence acceptance and its independent oracle are homed on the
+kernel bootstrap ground:
+`languages/typescript/src/kernel/bootstrap/timing-coherence.mjs` (with the
+oracle's conformance cases at
+`languages/typescript/runtimes/node/timing-coherence.conformance.test.mjs`).
+
 ## Adding Tests
 
 When adding conformance tests:
