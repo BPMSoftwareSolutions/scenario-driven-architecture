@@ -29,6 +29,25 @@ function readCliConfiguration(bundle) {
   return {};
 }
 
+function deriveReading(readings, observationAltitudes) {
+  const selected = Array.isArray(observationAltitudes) ? observationAltitudes : [];
+  for (const entry of Array.isArray(readings) ? readings : []) {
+    if (typeof entry?.reading !== 'string' || !Array.isArray(entry.altitudes)) continue;
+    if (selected.every(altitude => entry.altitudes.includes(altitude))) return entry.reading;
+  }
+  return 'default';
+}
+
+const expressionEvaluators = new Map();
+async function loadExpressionEvaluator(sdaRoot) {
+  const url = new URL('languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs',
+    pathToFileURL(String(sdaRoot).replace(/\\/g, '/').replace(/\/?$/, '/')));
+  if (!expressionEvaluators.has(url.href)) {
+    expressionEvaluators.set(url.href, import(url.href).then(module => module.evaluateExpression));
+  }
+  return expressionEvaluators.get(url.href);
+}
+
 const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
 
 function setInputPath(target, path, value) {
@@ -106,8 +125,13 @@ export async function invokeDeclaredCapability({ configurationFile, request, onO
       authorityIdentity = delivery;
       const selection = { capabilityId: request.subject,
         ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
+      let plan = null;
+      const capturePlan = value => {
+        if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
+      };
       const executionContext = { databaseRoot, sdaRoot, deliveryTarget: delivery.defaultTarget,
-        spawnDeclared: config.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe };
+        spawnDeclared: config.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
+        onState: capturePlan };
       const bundle = await measure('readAuthority', () => readSelectedAuthority(databaseRoot, selection,
         { retainObjects: false, documents: false, timings: timings.queries }));
       const cli = readCliConfiguration(bundle);
@@ -129,9 +153,19 @@ export async function invokeDeclaredCapability({ configurationFile, request, onO
       const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
         ?? cli.display ?? null;
       const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
+      let displayProjection = null;
+      if (display?.transformationId && request.display === true) {
+        const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
+        if (transformation) {
+          const evaluateExpression = await loadExpressionEvaluator(sdaRoot);
+          const reading = deriveReading(cli.readings, request.observationAltitudes);
+          displayProjection = { document: evaluateExpression(transformation.expression, {
+            selection, selected, scenarioInput: input, authority: graphSource, plan, execution: outcome, reading }), as: display.as ?? 'json' };
+        }
+      }
       return { disposition: 'terminated',
         outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
-          ...(display ? { display } : {}),
+          ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
           evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
             snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
             viewDefinitionDigest: bundle.authority.viewDefinitionDigest, readSession: sessionEvidence } } };
