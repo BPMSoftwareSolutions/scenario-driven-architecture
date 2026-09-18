@@ -76,7 +76,7 @@ function buildCanonicalInput(declared, type, raw) {
 // owns the connection, so a lifecycle preflight can run the same production
 // reads against an uncommitted transaction. The declared meaning lives in rows;
 // this function chooses none of it.
-export async function invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, onTestimony, sdaRoot, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -118,6 +118,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const executionContext = { sdaRoot, deliveryTarget: delivery.defaultTarget,
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
     onState: capturePlan,
+    ...(typeof onTestimony === 'function' ? { onTestimony } : {}),
     ...(effectContextOverrides === undefined ? {} : { effectContextOverrides }) };
   const bundle = await measure('readAuthority', () => readSelectedAuthority(selection,
     { retainObjects: false, documents: false, timings: timings.queries }));

@@ -67,10 +67,16 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
     if (operation.kind === 'invoke-port') {
       const binding = readEstatePortBinding(bundle, operation.portId);
       const estate = binding?.configuration?.estateProvider;
-      if (estate && typeof estate.module === 'string' && typeof estate.export === 'string') {
+      // An estate-provider binding has no kernel realization: the declared
+      // re-declaration to a platform mechanic or declared read is the fix. A
+      // caller that owns a fixture mechanic resolver may inject one; the
+      // default path never resolves an estate module.
+      if (estate && typeof estate.module === 'string' && typeof estate.export === 'string'
+        && typeof context.resolveMechanic !== 'function') {
         throw new Error('ESTATE_PROVIDER_NOT_PERMITTED:' + capabilityId + ':' + operation.portId);
       }
-      const invokePort = await resolvePlatformMechanic(binding, context);
+      const resolveMechanic = context.resolveMechanic ?? resolvePlatformMechanic;
+      const invokePort = await resolveMechanic(binding, context);
       if (typeof invokePort !== 'function') throw new Error('PLATFORM_MECHANIC_NOT_DECLARED:' + capabilityId + ':' + operation.portId);
       const portContext = await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context));
       current = await invokePort(resolveCredentialVaultLocators(binding.configuration), current, portContext);

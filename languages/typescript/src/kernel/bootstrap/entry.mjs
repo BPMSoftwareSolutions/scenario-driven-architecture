@@ -3,13 +3,19 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { invokeDeclaredCapability } from './invocation-boot.mjs';
-import { readRuntimeConfiguration } from './runtime-configuration.mjs';
+import { readKernelBootConfiguration, readRuntimeConfiguration } from './runtime-configuration.mjs';
+import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
+import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
+import { readAuthority } from './authority-read.mjs';
+import { restrictMemoryProcess } from './process-restriction.mjs';
+import { executeDatabaseCommand, createObservationFilter, operations } from './command-carrier.mjs';
+import { runProject } from './project.mjs';
 
 export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'provider', 'physical']);
 const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
-const OPERATIONS = new Set(['invoke', 'observe']);
+const COMMAND_OPERATIONS = Object.freeze([...Object.keys(operations), 'project']);
 const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
+const MEDIA_IDENTITY = /^[a-f0-9]{64}$/;
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024;
 
@@ -36,13 +42,30 @@ declared graph.
 
   <entry> capability invoke <identity> [options]
   <entry> capability observe <identity> [options]
+  <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
+  <entry> capability circuit <identity> [options]
+  <entry> capability list [--namespace NAME]
+  <entry> capability catalogue
+  <entry> capability find <query> [--namespace NAME]
+  <entry> capability project <identity> --workspace DIR [--targets node,python,csharp]
+  <entry> media artifact <digest>
+  <entry> --stdin-envelope [--config FILE] [--timeout MS]
 
 Options:
   --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
+  --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
   --input VALUE      Canonical JSON, @file.json, or - for standard input
   --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
   --display          Apply the capability's declared display projection
   --namespace NAME   Namespace the declared capability is selected in
+  --as VIEW          Selectable view: meaning (default) or circuit
+  --format NAME      Declared presentation: text (default) or markdown
+  --query VALUE      Search query for find
+  --scenario NAME    Select a declared scenario
+  --workspace DIR    Projection workspace: the declared documents are staged there
+  --targets NAMES    Comma-separated projection targets (node, python, csharp)
+  --full-mechanics   Require every canonical cell's platform mechanic to be bound
+  --codegen-pattern TYPE  Render that execution pattern type in codegen mode (repeatable)
   --observation-altitude NAME  Stream only the named semantic altitude (repeatable:
                      scenario, mechanic, provider, physical); observe only
   --trace            Select every observation altitude; observe only
@@ -60,8 +83,12 @@ function parseCarrier(argv) {
   let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-      config: { type: 'string' }, input: { type: 'string' }, 'input-type': { type: 'string' },
+      config: { type: 'string' }, 'stdin-envelope': { type: 'boolean' },
+      input: { type: 'string' }, 'input-type': { type: 'string' },
       display: { type: 'boolean' }, namespace: { type: 'string' },
+      as: { type: 'string' }, format: { type: 'string' }, query: { type: 'string' }, scenario: { type: 'string' },
+      workspace: { type: 'string' }, targets: { type: 'string' }, 'full-mechanics': { type: 'boolean' },
+      'codegen-pattern': { type: 'string', multiple: true },
       'observation-altitude': { type: 'string', multiple: true },
       trace: { type: 'boolean' }, json: { type: 'boolean' }, timeout: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
@@ -70,22 +97,52 @@ function parseCarrier(argv) {
     throw new KernelCarrierError('USAGE_ERROR', error.message, 2);
   }
   const { values, positionals } = parsed;
-  if (values.help || positionals.length === 0) return { values, help: true };
-  if (values.timeout !== undefined) {
-    if (!/^\d+$/.test(values.timeout) || Number(values.timeout) <= 0 || Number(values.timeout) > 2_147_483_647) {
-      throw new KernelCarrierError('INVALID_TIMEOUT', '--timeout must be a positive integer below 2147483648.', 2);
-    }
+  if (values.help) return { values, help: true };
+  if (values['stdin-envelope'] === true) {
+    if (positionals.length > 0) throw new KernelCarrierError('USAGE_ERROR', '--stdin-envelope carries the command; no positional operands are accepted.', 2);
+    if (values.timeout !== undefined) validateTimeout(values.timeout);
+    return { values, envelope: true };
   }
+  if (positionals.length === 0) return { values, help: true };
+  if (values.timeout !== undefined) validateTimeout(values.timeout);
   if (values['input-type'] !== undefined && !INPUT_TYPES.has(values['input-type'])) {
     throw new KernelCarrierError('USAGE_ERROR', '--input-type must be json, text, number or boolean.', 2);
   }
   const [object, verb, ...operands] = positionals;
-  if (object !== 'capability' || !OPERATIONS.has(verb)) {
-    throw new KernelCarrierError('COMMAND_REJECTED',
-      `Unknown operation ${[object, verb].filter(Boolean).join(' ')}. Run --help.`, 2);
+  if (object !== 'capability' && object !== 'media') {
+    throw new KernelCarrierError('COMMAND_REJECTED', `Unknown entity ${object}. Run --help.`, 2);
   }
-  if (operands.length !== 1 || !CAPABILITY_IDENTITY.test(operands[0])) {
-    throw new KernelCarrierError('USAGE_ERROR', `Supply one capability identity for capability ${verb}.`, 2);
+  if (!COMMAND_OPERATIONS.includes(verb)) {
+    throw new KernelCarrierError('COMMAND_REJECTED', `Unknown operation ${object} ${verb}. Run --help.`, 2);
+  }
+  const spec = verb === 'project' ? { object: 'capability', subject: true } : operations[verb];
+  if (spec.object !== object) throw new KernelCarrierError('COMMAND_REJECTED', `${verb} addresses ${spec.object}, not ${object}. Run --help.`, 2);
+  const request = { object, verb };
+  if (spec.subject) {
+    if (operands.length !== 1 || !(spec.object === 'media' ? MEDIA_IDENTITY : CAPABILITY_IDENTITY).test(operands[0])) {
+      throw new KernelCarrierError('USAGE_ERROR', `Supply one ${spec.object} identity for ${object} ${verb}.`, 2);
+    }
+    request.subject = operands[0];
+  } else if (spec.query) {
+    if (operands.length === 0) throw new KernelCarrierError('USAGE_ERROR', `Supply a query for ${object} ${verb}.`, 2);
+    request.query = operands.join(' ');
+  } else if (operands.length > 0) {
+    throw new KernelCarrierError('USAGE_ERROR', `${object} ${verb} takes no identity.`, 2);
+  }
+  for (const [field, value] of [['namespace', values.namespace], ['as', values.as], ['format', values.format],
+    ['query', values.query && spec.query ? values.query : undefined], ['scenario', values.scenario], ['inputType', values['input-type']]]) {
+    if (value !== undefined) request[field] = value;
+  }
+  if (verb === 'project') {
+    if (values.workspace === undefined) throw new KernelCarrierError('USAGE_ERROR', 'capability project requires --workspace.', 2);
+    request.workspace = values.workspace;
+    if (values.targets !== undefined) request.targets = values.targets.split(',').filter(target => target.length > 0);
+    if (values['full-mechanics'] !== undefined) request.fullMechanics = values['full-mechanics'];
+    if (values['codegen-pattern'] !== undefined) request.codegenPatterns = values['codegen-pattern'];
+  } else {
+    if (values.workspace !== undefined || values.targets !== undefined || values['full-mechanics'] !== undefined
+      || values['codegen-pattern'] !== undefined) throw new KernelCarrierError('OPTION_NOT_APPLICABLE', 'Projection options apply only to capability project.', 2);
+    if (values.display !== undefined) request.display = values.display;
   }
   if (values.trace === true && verb !== 'observe') {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE', '--trace applies only to observation operations.', 2);
@@ -99,18 +156,18 @@ function parseCarrier(argv) {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE',
       '--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.', 2);
   }
-  const request = {
-    subject: operands[0],
-    ...(values.namespace === undefined ? {} : { namespace: values.namespace }),
-    ...(values.display === undefined ? {} : { display: values.display }),
-    ...(values['input-type'] === undefined ? {} : { inputType: values['input-type'] }),
-  };
   if (verb === 'observe') {
     request.observationAltitudes = values['observation-altitude'] === undefined
       ? (values.trace === true ? [...OBSERVATION_ALTITUDES] : ['scenario'])
       : values['observation-altitude'];
   }
   return { values, verb, request };
+}
+
+function validateTimeout(value) {
+  if (!/^\d+$/.test(value) || Number(value) <= 0 || Number(value) > 2_147_483_647) {
+    throw new KernelCarrierError('INVALID_TIMEOUT', '--timeout must be a positive integer below 2147483648.', 2);
+  }
 }
 
 async function readStandardInput(stdin) {
@@ -156,6 +213,63 @@ function withTimeout(timeoutMs, work) {
   })]).finally(() => clearTimeout(timer));
 }
 
+async function readEnvelope(stdin) {
+  const text = await readStandardInput(stdin);
+  let envelope;
+  try { envelope = JSON.parse(text.replace(/^\uFEFF/, '')); }
+  catch (error) { throw new KernelCarrierError('DELIVERY_PROTOCOL_REJECTED', `Envelope must be valid JSON: ${error.message}`, 2); }
+  if (envelope === null || typeof envelope !== 'object' || Array.isArray(envelope)
+    || envelope.deliveryType !== 'sfx-command-delivery.v1') {
+    throw new KernelCarrierError('DELIVERY_PROTOCOL_REJECTED', 'Expected a closed sfx-command-delivery.v1 envelope.', 2);
+  }
+  return envelope;
+}
+
+// One command envelope on the kernel ground: the boot configuration's single
+// connection environment variable, one pinned read session, the kernel's
+// declared reads and its declared-graph carrier. The observation channel is the
+// declared telemetry allowlist (read-observation-telemetry-authority); the
+// projection lifecycle command is routed here too. No meaning is selected.
+async function executeKernelCommand(envelope, { bootConfiguration, onObservation }) {
+  if (envelope.operation === 'project') {
+    return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
+  }
+  const config = bootConfiguration ?? readKernelBootConfiguration();
+  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const connect = createDatabaseConnectBoundary({ sql,
+    connectionString: connectionString(connectionEnvironmentVariable),
+    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+  const processEvidence = restrictMemoryProcess({ sdaRoot });
+  const setupTime = performance.now();
+  const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
+    async (readQuery, sessionEvidence) => {
+      const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
+      let observationSink = onObservation;
+      if (process.env.SIDEFX_OBSERVE === '1') {
+        // Only declared telemetry leaves the observation channel. The allowlist
+        // is declared authority (read-observation-telemetry-authority), read
+        // once through the same declared-invocation path; the seam applies it.
+        const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
+          request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
+            input: { contractId: 'observation-telemetry-request.v1' } } },
+        { sdaRoot, readQuery, readAuthority: readSelectedAuthority });
+        const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
+        observationSink = observation => onObservation?.(filter(observation));
+      }
+      const commandResult = await executeDatabaseCommand(envelope,
+        { sdaRoot, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
+          onObservation: observationSink });
+      if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
+      return commandResult;
+    });
+  if (result.outcome?.evidence) {
+    result.outcome.evidence.timings.processSetup = setupTime;
+    result.outcome.evidence.timings.processTotal = performance.now();
+    result.outcome.evidence.process = processEvidence;
+  }
+  return result;
+}
+
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
   try {
@@ -164,25 +278,42 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       stdout.write(help);
       return 0;
     }
-    const { values, verb, request } = parsed;
-    request.input = await canonicalInput(values, stdin);
-    if (verb === 'observe' && request.display === undefined) request.display = true;
+    const { values } = parsed;
     const bootConfiguration = values.config === undefined ? undefined : await readRuntimeConfiguration(path.resolve(values.config));
     const observe = process.env.SIDEFX_OBSERVE === '1'
       ? value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n')
       : undefined;
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
-    const result = await withTimeout(timeoutMs, () => invokeDeclaredCapability({ request,
-      ...(observe === undefined ? {} : { onObservation: observe }),
-      ...(bootConfiguration === undefined ? {} : { bootConfiguration }) }));
-    stdout.write(`${JSON.stringify(result.outcome ?? result, null, 2)}\n`);
+    let envelope;
+    if (parsed.envelope === true) {
+      envelope = await readEnvelope(stdin);
+    } else {
+      const request = { ...parsed.request };
+      if (parsed.verb !== 'project') {
+        if (values.input !== undefined) request.input = await canonicalInput(values, stdin);
+        if (parsed.verb === 'observe' && request.display === undefined) request.display = true;
+      }
+      envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
+    }
+    const result = await withTimeout(timeoutMs, () => executeKernelCommand(envelope,
+      { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }) }));
+    // The closed envelope is the CLI wire protocol: its full disposition/outcome
+    // result is the delivery. A direct argv invocation reads the outcome alone.
+    stdout.write(`${JSON.stringify(parsed.envelope === true ? result : result.outcome ?? result, null, 2)}\n`);
     return 0;
   } catch (error) {
     if (error.code === 'EPIPE') return 0;
     const errorCode = error.code ?? /^[A-Z][A-Z0-9_]+(?=:|$)/.exec(error.message)?.[0] ?? 'SIDEFX_FAILURE';
     const errorRecord = { ...record(error), code: errorCode };
-    stderr.write(json ? `${JSON.stringify({ error: errorRecord })}\n`
-      : `${errorRecord.code}: ${errorRecord.message}${errorRecord.details ? `\n${JSON.stringify(errorRecord.details, null, 2)}` : ''}\n`);
+    // The closed envelope is the CLI wire protocol: its failure is a closed
+    // result envelope on standard output, exactly as its success is. A direct
+    // argv invocation reads diagnostics on standard error instead.
+    if (argv.includes('--stdin-envelope')) {
+      stdout.write(`${JSON.stringify({ disposition: 'failed', errorCode, error: errorRecord })}\n`);
+    } else {
+      stderr.write(json ? `${JSON.stringify({ error: errorRecord })}\n`
+        : `${errorRecord.code}: ${errorRecord.message}${errorRecord.details ? `\n${JSON.stringify(errorRecord.details, null, 2)}` : ''}\n`);
+    }
     return error.exitCode ?? 4;
   }
 }
