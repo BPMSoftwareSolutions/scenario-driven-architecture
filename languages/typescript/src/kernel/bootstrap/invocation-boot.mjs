@@ -70,6 +70,94 @@ function buildCanonicalInput(declared, type, raw) {
   return input;
 }
 
+// One invocation after the ground has opened its pinned read session: the
+// declared authority reads, the declared graph execution and the declared
+// display projection. The session's read query is injected by the caller that
+// owns the connection, so a lifecycle preflight can run the same production
+// reads against an uncommitted transaction. The declared meaning lives in rows;
+// this function chooses none of it.
+export async function invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, readQuery, sessionEvidence, processEvidence, effectContextOverrides }) {
+  const timings = { unit: 'milliseconds', queries: {} };
+  const observations = [];
+  const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
+  const measure = async (name, work) => {
+    const start = performance.now();
+    observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
+    try {
+      const value = await work();
+      observe({ observationType: 'delivery-phase', phase: name, status: 'completed', observedAt: new Date().toISOString() });
+      return value;
+    } catch (error) {
+      observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: new Date().toISOString() });
+      throw error;
+    } finally { timings[name] = performance.now() - start; }
+  };
+  // Reuse declarations only within this invocation. No retained body or
+  // declaration cache is consulted, and callers receive independent values.
+  const declarations = new Map();
+  let authorityIdentity, mechanics;
+  const readSelectedAuthority = async (selection, options = {}) => {
+    const key = JSON.stringify([selection]);
+    if (declarations.has(key)) return structuredClone(declarations.get(key));
+    const bundle = await readAuthority(selection, { ...options, query: readQuery, mechanics });
+    authorityIdentity ??= bundle.authority;
+    if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
+      field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
+    mechanics ??= bundle.mechanics;
+    declarations.set(key, bundle);
+    return structuredClone(bundle);
+  };
+  const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
+  authorityIdentity = delivery;
+  const selection = { capabilityId: request.subject,
+    ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
+  let plan = null;
+  const capturePlan = value => {
+    if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
+  };
+  const executionContext = { sdaRoot, deliveryTarget: delivery.defaultTarget,
+    spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
+    onState: capturePlan,
+    ...(effectContextOverrides === undefined ? {} : { effectContextOverrides }) };
+  const bundle = await measure('readAuthority', () => readSelectedAuthority(selection,
+    { retainObjects: false, documents: false, timings: timings.queries }));
+  const cli = readCliConfiguration(bundle);
+  const selected = bundle.authority.recordsets[0][0];
+  let input;
+  if (typeof request.input !== 'string') input = structuredClone(request.input);
+  else {
+    const inputType = request.inputType ?? cli.input?.type ?? 'json';
+    if (inputType === 'json') {
+      try { input = JSON.parse(request.input); }
+      catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
+    } else input = buildCanonicalInput(cli.input, inputType, request.input);
+  }
+  // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
+  // here, once, before the graph is compiled and before any provider sees the
+  // configuration. No plaintext or key material is involved in the path.
+  const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource));
+  graphSource.input = input;
+  const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
+    ?? cli.display ?? null;
+  const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
+  let displayProjection = null;
+  if (display?.transformationId && request.display === true) {
+    const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
+    if (transformation) {
+      const evaluateExpression = await loadExpressionEvaluator(sdaRoot);
+      const reading = deriveReading(cli.readings, request.observationAltitudes);
+      displayProjection = { document: evaluateExpression(transformation.expression, {
+        selection, selected, scenarioInput: input, authority: graphSource, plan, execution: outcome, reading }), as: display.as ?? 'json' };
+    }
+  }
+  return { disposition: 'terminated',
+    outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
+      ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
+      evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
+        snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
+        viewDefinitionDigest: bundle.authority.viewDefinitionDigest, readSession: sessionEvidence } } };
+}
+
 // The Node bootstrap entry: one end-to-end invocation of a declared capability.
 // It owns the boot's irreducible mechanics -- runtime configuration read,
 // database connection, one pinned read session, the declared authority reads,
@@ -84,86 +172,7 @@ export async function invokeDeclaredCapability({ request, onObservation, bootCon
   const processEvidence = restrictMemoryProcess({ sdaRoot });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
-    async (readQuery, sessionEvidence) => {
-      const timings = { unit: 'milliseconds', queries: {} };
-      const observations = [];
-      const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
-      const measure = async (name, work) => {
-        const start = performance.now();
-        observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
-        try {
-          const value = await work();
-          observe({ observationType: 'delivery-phase', phase: name, status: 'completed', observedAt: new Date().toISOString() });
-          return value;
-        } catch (error) {
-          observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: new Date().toISOString() });
-          throw error;
-        } finally { timings[name] = performance.now() - start; }
-      };
-      // Reuse declarations only within this invocation. No retained body or
-      // declaration cache is consulted, and callers receive independent values.
-      const declarations = new Map();
-      let authorityIdentity, mechanics;
-      const readSelectedAuthority = async (selection, options = {}) => {
-        const key = JSON.stringify([selection]);
-        if (declarations.has(key)) return structuredClone(declarations.get(key));
-        const bundle = await readAuthority(selection, { ...options, query: readQuery, mechanics });
-        authorityIdentity ??= bundle.authority;
-        if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
-          field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
-        mechanics ??= bundle.mechanics;
-        declarations.set(key, bundle);
-        return structuredClone(bundle);
-      };
-      const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
-      authorityIdentity = delivery;
-      const selection = { capabilityId: request.subject,
-        ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
-      let plan = null;
-      const capturePlan = value => {
-        if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
-      };
-      const executionContext = { sdaRoot, deliveryTarget: delivery.defaultTarget,
-        spawnDeclared: processEvidence.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
-        onState: capturePlan };
-      const bundle = await measure('readAuthority', () => readSelectedAuthority(selection,
-        { retainObjects: false, documents: false, timings: timings.queries }));
-      const cli = readCliConfiguration(bundle);
-      const selected = bundle.authority.recordsets[0][0];
-      let input;
-      if (typeof request.input !== 'string') input = structuredClone(request.input);
-      else {
-        const inputType = request.inputType ?? cli.input?.type ?? 'json';
-        if (inputType === 'json') {
-          try { input = JSON.parse(request.input); }
-          catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
-        } else input = buildCanonicalInput(cli.input, inputType, request.input);
-      }
-      // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
-      // here, once, before the graph is compiled and before any provider sees the
-      // configuration. No plaintext or key material is involved in the path.
-      const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource));
-      graphSource.input = input;
-      const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
-        ?? cli.display ?? null;
-      const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
-      let displayProjection = null;
-      if (display?.transformationId && request.display === true) {
-        const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
-        if (transformation) {
-          const evaluateExpression = await loadExpressionEvaluator(sdaRoot);
-          const reading = deriveReading(cli.readings, request.observationAltitudes);
-          displayProjection = { document: evaluateExpression(transformation.expression, {
-            selection, selected, scenarioInput: input, authority: graphSource, plan, execution: outcome, reading }), as: display.as ?? 'json' };
-        }
-      }
-      return { disposition: 'terminated',
-        outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
-          ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
-          evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
-            snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
-            viewDefinitionDigest: bundle.authority.viewDefinitionDigest, readSession: sessionEvidence } } };
-    });
+    (readQuery, sessionEvidence) => invokeDeclaredCapabilityInSession({ request, onObservation, sdaRoot, readQuery, sessionEvidence, processEvidence }));
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now();

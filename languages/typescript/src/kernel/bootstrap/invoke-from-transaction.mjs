@@ -1,0 +1,145 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { readKernelBootConfiguration } from './runtime-configuration.mjs';
+import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
+import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
+import { readAuthority } from './authority-read.mjs';
+import { invokeDeclaredCapabilityInSession } from './invocation-boot.mjs';
+
+// The lifecycle preflight on the kernel ground. It applies an authored rollback
+// experiment uncommitted inside one pinned read session, reads and invokes the
+// selected capability through the kernel's own declared reads and mechanics on
+// that same connection, optionally runs declared estate cases, and rolls back:
+// nothing is committed, and nothing here is on the invocation path.
+//
+//   node languages/typescript/src/kernel/bootstrap/invoke-from-transaction.mjs \
+//     <experiment.sql> [capabilityId] [input.json] [estate-cases.json] [bundle.json]
+//
+// A case invokes a declared capability through the same session and checks its
+// declared-graph outcome against `expected` paths; `executeSubject: false` skips
+// the invocation. Case fields that named the transitional estate loader's
+// operation table or its file-writing materialization (verifyDatabaseCommand,
+// verifyExecutionDelivery, verifyWrittenFiles, absentFiles, retainedFiles) are
+// not carried: they have no kernel-ground realization and fail loudly.
+const redactSecrets = value => {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, member]) =>
+      [key, key === 'secret' ? '[REDACTED]' : redactSecrets(member)]));
+  }
+  return value;
+};
+
+function physicalTraceOverrides() {
+  if (process.env.SFX_PREFLIGHT_PHYSICAL_TRACE !== '1') return undefined;
+  return {
+    credentialReader: referenceName => {
+      const value = process.env[referenceName];
+      console.log('PHYSICAL EFFECT', JSON.stringify({ operation: 'credential-reference', available: typeof value === 'string' && value.length > 0 }));
+      return value;
+    },
+    fetch: async (...args) => {
+      try {
+        const response = await globalThis.fetch(...args);
+        console.log('PHYSICAL EFFECT', JSON.stringify({ operation: 'http-exchange', status: response.status }));
+        return response;
+      } catch (error) {
+        console.log('PHYSICAL EFFECT', JSON.stringify({ operation: 'http-exchange', errorCode: error.cause?.code ?? error.code ?? error.name }));
+        throw error;
+      }
+    }
+  };
+}
+
+export async function invokeFromTransaction({ experimentFile, capabilityId = 'hello-world-sql', inputFile, casesFile, bundleFile, bootConfiguration } = {}) {
+  if (typeof experimentFile !== 'string' || experimentFile.length === 0) throw new Error('PREFLIGHT_EXPERIMENT_FILE_REQUIRED');
+  const config = bootConfiguration ?? readKernelBootConfiguration();
+  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const connect = createDatabaseConnectBoundary({ sql,
+    connectionString: connectionString(connectionEnvironmentVariable),
+    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+  const input = JSON.parse(await fs.readFile(inputFile ?? path.resolve('examples/hello-world-sql.request.json'), 'utf8'));
+  const experiment = await fs.readFile(experimentFile, 'utf8');
+  const at = experiment.lastIndexOf('ROLLBACK TRANSACTION;');
+  if (at < 0) throw new Error('NO_ROLLBACK_IN_EXPERIMENT');
+  const batches = experiment.slice(0, at).split(/^\s*GO\s*$/mi).map(batch => batch.trim()).filter(Boolean);
+  const effectContextOverrides = physicalTraceOverrides();
+
+  const outcome = { experimentFile, capabilityId, input, readPath: null, result: null };
+  try {
+    await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
+      async (readQuery, sessionEvidence) => {
+        // The preflight reads the capability through the same declared reads as
+        // production, on the experiment's uncommitted transaction. The read is
+        // evidence of what the kernel resolved; the invocation below executes it.
+        const bundle = await readAuthority({ capabilityId }, { query: readQuery, retainObjects: false });
+        const selected = bundle.authority.recordsets[0]?.[0];
+        if (!selected) throw new Error('CAPABILITY_NOT_FOUND:' + capabilityId);
+        if (typeof bundleFile === 'string' && bundleFile.length > 0) {
+          await fs.writeFile(path.resolve(bundleFile), JSON.stringify(bundle, null, 2) + '\n');
+        }
+        outcome.readPath = { selected: { capability_id: selected.capability_id, scenario_id: selected.scenario_id, namespace_id: selected.namespace_id },
+          authorityRows: bundle.authority.rowCounts, closureRows: bundle.closure.rowCounts, mechanicRows: bundle.mechanics.rowCounts };
+
+        const execution = await invokeDeclaredCapabilityInSession({ request: { subject: capabilityId, input },
+          sdaRoot, readQuery, sessionEvidence, effectContextOverrides });
+        const result = execution.outcome.result;
+        outcome.evidence = execution.outcome.evidence;
+        outcome.evidence.readSession = sessionEvidence;
+        outcome.result = result;
+        console.log('DISPOSITION', result.disposition ?? result.contractId);
+        console.log('OUTCOME', JSON.stringify(result));
+        if (typeof casesFile === 'string' && casesFile.length > 0) {
+          const cases = JSON.parse(await fs.readFile(casesFile, 'utf8'));
+          outcome.verification = [];
+          for (const test of cases) {
+            for (const field of ['verifyDatabaseCommand', 'verifyExecutionDelivery', 'verifyWrittenFiles', 'absentFiles', 'retainedFiles']) {
+              if (test[field] !== undefined) throw new Error('PREFLIGHT_CASE_NOT_ON_KERNEL_GROUND:' + field + ':' + test.name);
+            }
+            const caseExecution = test.executeSubject === false ? null
+              : await invokeDeclaredCapabilityInSession({ request: { subject: test.capabilityId, input: test.input },
+                sdaRoot, readQuery, sessionEvidence, effectContextOverrides });
+            const caseResult = caseExecution?.outcome?.result ?? null;
+            outcome.currentCase = { name: test.name, result: caseResult };
+            for (const [field, expected] of Object.entries(test.expected ?? {})) {
+              const actual = field.split('.').reduce((value, key) => value?.[key], caseResult);
+              assert.deepEqual(actual, expected, test.name + ': ' + field);
+            }
+            for (const field of test.absent ?? []) {
+              assert.equal(field.split('.').reduce((value, key) => value?.[key], caseResult), undefined, test.name + ': ' + field);
+            }
+            outcome.verification.push({ name: test.name, disposition: 'PASSED' });
+            delete outcome.currentCase;
+            console.log('VERIFIED', test.name);
+          }
+        }
+      },
+      { beforePin: async tx => {
+        for (const batch of batches) await new sql.Request(tx).batch(batch);
+        console.log('EXPERIMENT APPLIED (uncommitted)');
+      } });
+  } catch (error) {
+    outcome.error = { message: error.message, stack: error.stack };
+  }
+  return outcome;
+}
+
+const invokedDirectly = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  const [experimentFile, capabilityId, inputFile, casesFile, bundleFile] = process.argv.slice(2);
+  if (!experimentFile) {
+    console.error('usage: node languages/typescript/src/kernel/bootstrap/invoke-from-transaction.mjs <migration.sql> [capabilityId] [input.json] [estate-cases.json] [bundle.json]');
+    process.exitCode = 2;
+  } else {
+    invokeFromTransaction({ experimentFile, capabilityId, inputFile, casesFile, bundleFile }).then(outcome => {
+      if (outcome.error) console.error('INVOKE FAILED:', outcome.error.message);
+      console.log('RESULT', JSON.stringify(redactSecrets(outcome)));
+      if (outcome.error) process.exitCode = 1;
+    }).catch(error => {
+      console.error('INVOKE FAILED:', error.message);
+      process.exitCode = 1;
+    });
+  }
+}
