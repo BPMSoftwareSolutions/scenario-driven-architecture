@@ -8,8 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { applyCredential } from '../../../runtimes/node/secret-vault-provider.mjs';
 import { createGovernedEffectContext } from '../../../runtimes/node/native-mechanic-primitives.mjs';
 import {
-  KernelInstallError, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
-  hostRid, manifestDigestOf, provisionKernel, stableJson, switchEstate, verifyInstall
+  ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE, CREDENTIAL_ENVIRONMENT_NAMES, EQUITY_OBSERVED_PATH_DIGEST,
+  KernelInstallError, OBJECTIVE_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
+  SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST, acceptKernel,
+  acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
+  deliveryCommand, hostRid, manifestDigestOf, provisionKernel, resolveInstallRoot, stableJson, switchEstate,
+  verifyInstall
 } from './kernel-install.mjs';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
@@ -179,3 +183,127 @@ test('provision stores the stdin secret through the realization, refuses overwri
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+function fakeDelivery(outcome) {
+  return JSON.stringify({ deliveryType: 'sfx-command-delivery.v1', disposition: 'terminated', outcome });
+}
+
+function fakeInstall(root, helloObservedDigest) {
+  const staging = path.join(root, 'staging');
+  fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, 'fake-entry.mjs'), `import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+if (process.env.DB_CONNECTION_STRING !== undefined || process.env.RAPID_API_KEY !== undefined) process.exit(9);
+const envelope = JSON.parse(fs.readFileSync(0, 'utf8'));
+const root = path.dirname(fileURLToPath(import.meta.url));
+const subject = envelope.request.subject;
+const file = subject === 'say-hello-world' ? 'hello.json'
+  : subject === 'resolve-equity-market-price-evidence' ? 'equity.json' : 'objective.json';
+process.stdout.write(fs.readFileSync(path.join(root, file), 'utf8'));
+`);
+  fs.writeFileSync(path.join(staging, 'hello.json'), fakeDelivery({
+    result: {
+      observedPathDigest: helloObservedDigest,
+      outcome: { contractId: 'hello-world-greeting.v1', payload: { message: 'Hello, World!' } }
+    },
+    evidence: { graph: {
+      canonicalGraphDigest: SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
+      realizedGraphDigest: SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST
+    } }
+  }));
+  fs.writeFileSync(path.join(staging, 'equity.json'), fakeDelivery({
+    result: {
+      observedPathDigest: EQUITY_OBSERVED_PATH_DIGEST,
+      outcomeVariant: 'EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED',
+      outcome: { contractId: 'equity-market-price-evidence.v1',
+        payload: { symbol: 'AVGO', region: 'US', observedPrice: 354.065, marketState: 'REGULAR' } }
+    }
+  }));
+  fs.writeFileSync(path.join(staging, 'objective.json'), fakeDelivery({
+    observedPathDigest: OBJECTIVE_OBSERVED_PATH_DIGEST,
+    overlay: { counts: { plannedCells: 716, observedCells: 716 } },
+    story: { scenario: { scenarioId: 'request-capability-from-objective' } },
+    result: {},
+    evidence: {}
+  }));
+  const artifactDigest = artifactDigestOf(staging);
+  const installDir = path.join(root, artifactDigest.slice('sha256:'.length));
+  fs.renameSync(staging, installDir);
+  const manifest = buildManifest({
+    rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+    publishCommand: 'publish', artifactDigest, entryPoint: 'fake-entry.mjs',
+    entryInterpreter: process.execPath, entryArgs: ['{installRoot}/fake-entry.mjs'],
+    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+  });
+  fs.writeFileSync(path.join(installDir, 'kernel-install-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  return { installDir, manifest };
+}
+
+test('accept runs the installed entry and writes a manifest-stamped receipt', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-'));
+  const decoy = process.env.RAPID_API_KEY;
+  process.env.RAPID_API_KEY = 'acceptance-decoy-never-observed';
+  try {
+    const { installDir, manifest } = fakeInstall(root, SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST);
+    const accepted = acceptKernel({ installRoot: installDir });
+    assert.equal(accepted.status, 'ACCEPTED');
+    assert.equal(accepted.receiptPath, path.join(installDir, ACCEPTANCE_RECEIPT_NAME));
+    const receipt = JSON.parse(fs.readFileSync(accepted.receiptPath, 'utf8'));
+    assert.equal(receipt.receiptType, ACCEPTANCE_RECEIPT_TYPE);
+    assert.equal(receipt.status, 'ACCEPTED');
+    assert.equal(receipt.manifestDigest, manifest.manifestDigest);
+    assert.equal(receipt.artifactDigest, manifest.artifactDigest);
+    assert.equal(receipt.invocations.length, 3);
+    assert.ok(receipt.invocations.every(invocation => invocation.matched));
+    assert.deepEqual(receipt.credentialEnvironment.scrubbed, [...CREDENTIAL_ENVIRONMENT_NAMES]);
+    assert.ok(receipt.credentialEnvironment.presentBeforeScrub.includes('RAPID_API_KEY'));
+    assert.equal(receipt.credentialEnvironment.vaultOnly, true);
+
+    // The acceptance receipt is install metadata: the admitted tree still verifies.
+    assert.equal(verifyInstall({ installRoot: installDir }).status, 'VERIFIED');
+  } finally {
+    if (decoy === undefined) delete process.env.RAPID_API_KEY;
+    else process.env.RAPID_API_KEY = decoy;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('accept fails closed on a mismatch and records the rejection', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-'));
+  try {
+    const { installDir } = fakeInstall(root, `sha256:${'0'.repeat(64)}`);
+    assert.throws(() => acceptKernel({ installRoot: installDir }),
+      error => error instanceof KernelInstallError && error.code === 'ACCEPTANCE_REJECTED' && error.exitCode === 4);
+    const receipt = JSON.parse(fs.readFileSync(path.join(installDir, ACCEPTANCE_RECEIPT_NAME), 'utf8'));
+    assert.equal(receipt.status, 'REJECTED');
+    assert.equal(receipt.invocations.find(invocation => invocation.id === 'invoke-say-hello-world').matched, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('acceptance environment scrubs every credential name and resolve prefers a manifest', () => {
+  const { environment, present } = acceptanceEnvironment({ PATH: '/bin', RAPID_API_KEY: 'decoy', db_connection_string: 'decoy' });
+  assert.deepEqual(environment, { PATH: '/bin' });
+  assert.deepEqual(present.sort(), ['RAPID_API_KEY', 'db_connection_string']);
+  assert.throws(() => deliveryCommand({ entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: null }, os.tmpdir()),
+    error => error instanceof KernelInstallError && error.code === 'KERNEL_ACCEPTANCE_ENTRY_NOT_RESOLVED');
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-resolve-'));
+  try {
+    const older = path.join(root, 'a'.repeat(64));
+    const newer = path.join(root, 'b'.repeat(64));
+    fs.mkdirSync(older);
+    fs.mkdirSync(newer);
+    fs.writeFileSync(path.join(older, 'kernel-install-manifest.json'), '{}');
+    fs.writeFileSync(path.join(newer, 'kernel-install-manifest.json'), '{}');
+    const past = new Date(Date.now() - 300000);
+    fs.utimesSync(path.join(older, 'kernel-install-manifest.json'), past, past);
+    assert.equal(resolveInstallRoot({ installRoot: root }).installRoot, newer);
+    assert.equal(resolveInstallRoot({ manifest: path.join(older, 'kernel-install-manifest.json') }).installRoot, older);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+

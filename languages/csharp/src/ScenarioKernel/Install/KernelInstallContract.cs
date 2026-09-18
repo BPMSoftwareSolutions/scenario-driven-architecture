@@ -25,7 +25,8 @@ public static class KernelInstallContract
 
     public static readonly IReadOnlySet<string> MetadataFiles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "kernel-install-manifest.json", "kernel-manifest.json", "kernel-install-receipt.json"
+        "kernel-install-manifest.json", "kernel-manifest.json", "kernel-install-receipt.json",
+        "kernel-acceptance-receipt.json"
     };
 
     public static string Sha256Hex(byte[] value) => Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();

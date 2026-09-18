@@ -149,8 +149,19 @@ public sealed class KernelBootstrapEntryTests
         Assert.Equal(RealizedGraphDigest, evidence["graph"]!["realizedGraphDigest"]!.GetValue<string>());
         var profile = evidence["process"]!.AsObject();
         Assert.True(JsonNode.DeepEquals(profile["childCalls"], new JsonArray()));
-        Assert.True(profile["fsWriteAllowed"]!.GetValue<bool>());
-        Assert.Equal("NOT_ENFORCED_MANAGED_HOST", profile["fsWriteEnforcement"]!.GetValue<string>());
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(ProcessIsolation.LowIntegrityProfile, profile["profileSelection"]!.GetValue<string>());
+            Assert.False(profile["fsWriteAllowed"]!.GetValue<bool>());
+            Assert.Equal(ProcessIsolation.FsWriteMechanism, profile["fsWriteEnforcement"]!.GetValue<string>());
+            Assert.False(string.IsNullOrEmpty(profile["fsWriteResidual"]!.GetValue<string>()));
+        }
+        else
+        {
+            Assert.True(profile["fsWriteAllowed"]!.GetValue<bool>());
+            Assert.Equal("NOT_ENFORCED_MANAGED_HOST", profile["fsWriteEnforcement"]!.GetValue<string>());
+            Assert.False(string.IsNullOrEmpty(profile["fsWriteGap"]!.GetValue<string>()));
+        }
         if (profile["childProcessAllowed"]!.GetValue<bool>())
             Assert.False(string.IsNullOrEmpty(profile["childProcessGap"]!.GetValue<string>()));
         else

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sidefx.local/schemas/sfx-kernel-acceptance.v1.schema.json",
+  "title": "SideFX kernel acceptance receipt",
+  "type": "object",
+  "required": [
+    "receiptType", "status", "kernelLanguage", "installRoot", "manifestPath", "manifestDigest",
+    "artifactDigest", "credentialEnvironment", "invocations", "acceptedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "receiptType": { "const": "sfx-kernel-acceptance.v1" },
+    "status": { "enum": ["ACCEPTED", "REJECTED"] },
+    "kernelLanguage": { "enum": ["csharp", "node", "python"] },
+    "rid": { "type": ["string", "null"] },
+    "installRoot": { "type": "string", "minLength": 1 },
+    "manifestPath": { "type": "string", "minLength": 1 },
+    "manifestDigest": { "$ref": "#/$defs/digest" },
+    "artifactDigest": { "$ref": "#/$defs/digest" },
+    "sdaRevision": { "type": ["string", "null"] },
+    "sourceState": { "enum": ["clean", "working-tree"] },
+    "vaultRealization": { "type": ["object", "null"] },
+    "parity": { "type": ["object", "null"] },
+    "credentialEnvironment": {
+      "type": "object",
+      "required": ["scrubbed", "presentBeforeScrub", "vaultOnly", "meaning"],
+      "additionalProperties": false,
+      "properties": {
+        "scrubbed": { "type": "array", "items": { "type": "string" } },
+        "presentBeforeScrub": { "type": "array", "items": { "type": "string" } },
+        "vaultOnly": { "const": true },
+        "meaning": { "type": "string", "minLength": 1 }
+      }
+    },
+    "invocations": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "command", "exitCode", "disposition", "observed", "expected", "matched"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "command": { "type": "string", "minLength": 1 },
+          "exitCode": { "type": "integer" },
+          "durationMilliseconds": { "type": "number" },
+          "disposition": { "type": ["string", "null"] },
+          "errorCode": { "type": ["string", "null"] },
+          "observed": { "type": "object" },
+          "expected": { "type": "object" },
+          "matched": { "type": "boolean" },
+          "failure": { "type": "string" }
+        }
+      }
+    },
+    "acceptedAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

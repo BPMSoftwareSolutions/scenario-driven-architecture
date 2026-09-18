@@ -16,8 +16,9 @@
 //   provision [--install-root <dir>] [--reference-name NAME] [--replace]
 //             [--store-locator LOCATOR] [--maximum-secret-bytes N]
 //             (the secret is read from stdin; never from the environment)
+//   accept    [--install-root <dir>] [--manifest <file>] [--timeout MS]
 //
-// schema: sfx-kernel-install-manifest.v1
+// schema: sfx-kernel-install-manifest.v1, sfx-kernel-acceptance.v1
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -55,6 +56,47 @@ export const DEFAULT_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
 export const DEFAULT_MAXIMUM_SECRET_BYTES = 8192;
 export const RUNTIME_DEPENDENCY_SECTIONS = Object.freeze(['dependencies', 'optionalDependencies']);
 
+export const ACCEPTANCE_RECEIPT_TYPE = 'sfx-kernel-acceptance.v1';
+export const ACCEPTANCE_RECEIPT_NAME = 'kernel-acceptance-receipt.json';
+export const DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000;
+export const OBJECTIVE_TEXT = "What is Broadcom's current market price?";
+export const SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST = 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba';
+export const SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST = 'sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931';
+export const SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST = 'sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de';
+export const EQUITY_OBSERVED_PATH_DIGEST = 'sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a571926efc605c19879eb';
+export const OBJECTIVE_OBSERVED_PATH_DIGEST = 'sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73';
+
+// The credential names the acceptance child processes must not see. The boot
+// credential and every downstream provider credential resolve through the
+// declared vault realization, never through the process environment.
+export const CREDENTIAL_ENVIRONMENT_NAMES = Object.freeze([
+  'DB_CONNECTION_STRING', 'RAPID_API_KEY', 'LOC_OPENAI_API_KEY', 'LOC_GEMINI_API_KEY', 'sidefx-connection-string'
+]);
+
+export const ACCEPTANCE_INVOCATIONS = Object.freeze([
+  {
+    id: 'invoke-say-hello-world',
+    command: 'capability invoke say-hello-world --input {}',
+    operation: 'invoke',
+    request: { object: 'capability', verb: 'invoke', subject: 'say-hello-world', input: {} }
+  },
+  {
+    id: 'invoke-resolve-equity-market-price-evidence',
+    command: 'capability invoke resolve-equity-market-price-evidence --display --input AVGO',
+    operation: 'invoke',
+    request: { object: 'capability', verb: 'invoke', subject: 'resolve-equity-market-price-evidence', display: true, input: 'AVGO' }
+  },
+  {
+    id: 'observe-request-capability-from-objective',
+    command: `capability observe request-capability-from-objective --input "${OBJECTIVE_TEXT}" --json`,
+    operation: 'observe',
+    request: {
+      object: 'capability', verb: 'observe', subject: 'request-capability-from-objective',
+      display: true, input: OBJECTIVE_TEXT, observationAltitudes: ['scenario']
+    }
+  }
+]);
+
 const RECORDED_PARITY = Object.freeze({
   fixture: 'say-hello-world',
   observedPathDigest: 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba',
@@ -63,7 +105,7 @@ const RECORDED_PARITY = Object.freeze({
 });
 
 const BOOT_CONFIGURATION_NAME = 'kernel-host.json';
-const METADATA_FILES = new Set(['kernel-install-manifest.json', 'kernel-manifest.json', 'kernel-install-receipt.json']);
+const METADATA_FILES = new Set(['kernel-install-manifest.json', 'kernel-manifest.json', 'kernel-install-receipt.json', 'kernel-acceptance-receipt.json']);
 const NODE_KERNEL_ENTRY = 'languages/typescript/src/kernel/bootstrap/entry.mjs';
 const NODE_KERNEL_INPUTS = Object.freeze([
   ['languages/typescript/src/kernel', 'languages/typescript/src/kernel'],
@@ -82,6 +124,7 @@ deliveries against it.
   kernel-install.mjs verify  --install-root <dir>
   kernel-install.mjs switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
   kernel-install.mjs provision [--install-root DIR] [options]   (secret on stdin)
+  kernel-install.mjs accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
 Options:
   --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
@@ -93,6 +136,7 @@ Options:
   --replace               provision: explicitly overwrite an existing vault entry
   --store-locator LOC     provision: declared vault locator (default: the host profile location)
   --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)
+  --timeout MS            accept: per-invocation bound (default: 600000)
   --help, -h              Show this help
 
 provision stores the ground credential directly in the declared vault through
@@ -101,8 +145,15 @@ standard input; the command never reads it from the environment and refuses to
 overwrite an existing entry without --replace. A host whose realization is
 unavailable fails closed with VAULT_SEALED.
 
-Exit 0: installed/already installed/verified/switched/provisioned. Exit 2: usage.
-Exit 4: source, publish, integrity, vault or bootstrap-credential failure.
+accept runs the three recorded acceptance invocations against the admitted
+entry's declared delivery command with every credential environment name
+absent, compares the outcome digests, writes a manifest-stamped
+sfx-kernel-acceptance.v1 receipt next to the install manifest, and exits
+nonzero on any mismatch.
+
+Exit 0: installed/already installed/verified/switched/provisioned/accepted.
+Exit 2: usage. Exit 4: source, publish, integrity, vault, bootstrap-credential
+or acceptance failure.
 `;
 
 export class KernelInstallError extends Error {
@@ -168,6 +219,11 @@ export function parseArguments(argv, mode = null) {
         const parsed = Number(value);
         if (!Number.isInteger(parsed) || parsed < 1) throw new KernelInstallError('USAGE_ERROR', `${option} requires a positive integer.`, 2);
         values.maximumSecretBytes = parsed; break;
+      }
+      case '--timeout': {
+        const parsed = Number(value);
+        if (!Number.isInteger(parsed) || parsed < 1) throw new KernelInstallError('USAGE_ERROR', `${option} requires a positive integer.`, 2);
+        values.timeout = parsed; break;
       }
       default: throw new KernelInstallError('USAGE_ERROR', `Unknown option ${option}. Run --help.`, 2);
     }
@@ -651,9 +707,205 @@ export async function provisionKernel(options = {}, secret, overrides = {}) {
   };
 }
 
+export function resolveInstallRoot(options = {}) {
+  if (options.manifest !== undefined) {
+    const manifestPath = path.resolve(options.manifest);
+    return { installRoot: path.dirname(manifestPath), manifestPath };
+  }
+  const root = path.resolve(options.installRoot ?? defaultInstallRoot());
+  const direct = path.join(root, 'kernel-install-manifest.json');
+  if (fs.existsSync(direct)) return { installRoot: root, manifestPath: direct };
+  if (!fs.existsSync(root)) throw new KernelInstallError('KERNEL_INSTALL_NOT_FOUND', `No ${root}.`, 4);
+  const candidates = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const candidate = path.join(root, entry.name, 'kernel-install-manifest.json');
+    if (fs.existsSync(candidate)) candidates.push({ candidate, modified: fs.statSync(candidate).mtimeMs });
+  }
+  candidates.sort((left, right) => right.modified - left.modified);
+  if (candidates.length === 0) throw new KernelInstallError('KERNEL_INSTALL_NOT_FOUND', `No admitted install under ${root}.`, 4);
+  return { installRoot: path.dirname(candidates[0].candidate), manifestPath: candidates[0].candidate };
+}
+
+export function deliveryCommand(manifest, installRoot) {
+  const entryPoint = manifest.entryPoint;
+  if (typeof entryPoint !== 'string' || entryPoint.length === 0) {
+    throw new KernelInstallError('KERNEL_MANIFEST_REJECTED', 'The manifest carries no entry point.', 4);
+  }
+  const entryPath = path.resolve(installRoot, entryPoint);
+  const args = (manifest.entryArgs ?? []).map(value => String(value).replaceAll(INSTALL_ROOT_TOKEN, installRoot));
+  if (args.length === 0) {
+    throw new KernelInstallError('KERNEL_ACCEPTANCE_ENTRY_NOT_RESOLVED',
+      'The manifest records no entry arguments; the declared delivery command cannot be run for acceptance.', 4);
+  }
+  const interpreter = manifest.entryInterpreter;
+  const command = typeof interpreter === 'string' && interpreter.length > 0 ? interpreter : entryPath;
+  return { command, args, entryPath };
+}
+
+// The child environment with every credential name removed. The scrub is
+// case-insensitive so the same names are absent on every host.
+export function acceptanceEnvironment(environment = process.env) {
+  const forbidden = new Set(CREDENTIAL_ENVIRONMENT_NAMES.map(name => name.toUpperCase()));
+  const scrubbed = {};
+  const present = [];
+  for (const [name, value] of Object.entries(environment)) {
+    if (forbidden.has(name.toUpperCase())) { present.push(name); continue; }
+    scrubbed[name] = value;
+  }
+  return { environment: scrubbed, present: present.sort() };
+}
+
+export function acceptanceObserved(invocationId, delivery) {
+  const outcome = delivery !== null && typeof delivery === 'object' && !Array.isArray(delivery) && typeof delivery.outcome === 'object'
+    ? delivery.outcome : {};
+  if (invocationId === 'invoke-say-hello-world') {
+    const result = outcome?.result ?? {};
+    return {
+      observedPathDigest: result.observedPathDigest ?? null,
+      canonicalGraphDigest: outcome?.evidence?.graph?.canonicalGraphDigest ?? null,
+      realizedGraphDigest: outcome?.evidence?.graph?.realizedGraphDigest ?? null
+    };
+  }
+  if (invocationId === 'invoke-resolve-equity-market-price-evidence') {
+    const result = outcome?.result ?? {};
+    return {
+      observedPathDigest: result.observedPathDigest ?? null,
+      outcomeVariant: result.outcomeVariant ?? null,
+      payload: result.outcome?.payload ?? {}
+    };
+  }
+  return {
+    observedPathDigest: outcome?.observedPathDigest ?? null,
+    overlay: outcome?.overlay !== null && typeof outcome?.overlay === 'object' && !Array.isArray(outcome?.overlay),
+    story: outcome?.story !== null && typeof outcome?.story === 'object' && !Array.isArray(outcome?.story)
+  };
+}
+
+export function acceptanceExpected(invocationId) {
+  if (invocationId === 'invoke-say-hello-world') {
+    return {
+      observedPathDigest: SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST,
+      canonicalGraphDigest: SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
+      realizedGraphDigest: SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST
+    };
+  }
+  if (invocationId === 'invoke-resolve-equity-market-price-evidence') {
+    return { observedPathDigest: EQUITY_OBSERVED_PATH_DIGEST };
+  }
+  return { observedPathDigest: OBJECTIVE_OBSERVED_PATH_DIGEST, overlay: true, story: true };
+}
+
+export function acceptanceFailure(invocationId, observed) {
+  const expected = acceptanceExpected(invocationId);
+  const mismatched = Object.keys(expected).filter(key => observed[key] !== expected[key]);
+  if (mismatched.length > 0) return `digest mismatch on ${mismatched.join(', ')}`;
+  if (invocationId === 'invoke-resolve-equity-market-price-evidence') {
+    const payload = observed.payload;
+    const price = payload !== null && typeof payload === 'object' ? payload.observedPrice : undefined;
+    if (payload?.symbol !== 'AVGO' || typeof price !== 'number' || !Number.isFinite(price) || price <= 0
+      || typeof payload?.marketState !== 'string' || payload.marketState.length === 0) {
+      return 'the equity payload is not a live AVGO quote';
+    }
+  }
+  return null;
+}
+
+// Run the three recorded acceptance invocations against the admitted entry's
+// declared delivery command with every credential environment name absent,
+// compare the outcome digests, write a manifest-stamped
+// sfx-kernel-acceptance.v1 receipt next to the install manifest, and fail
+// closed on any mismatch.
+export function acceptKernel(options = {}) {
+  const timeout = options.timeout ?? DEFAULT_ACCEPTANCE_TIMEOUT_MS;
+  if (!Number.isInteger(timeout) || timeout < 1) throw new KernelInstallError('USAGE_ERROR', '--timeout needs a positive integer.', 2);
+  const { installRoot, manifestPath } = resolveInstallRoot(options);
+  const verified = verifyInstall({ installRoot, manifest: manifestPath });
+  const manifest = verified.manifest;
+  const { command, args, entryPath } = deliveryCommand(manifest, installRoot);
+  if (!fs.existsSync(entryPath)) throw new KernelInstallError('KERNEL_ENTRY_NOT_FOUND', `No ${entryPath}.`, 4);
+  const { environment, present } = acceptanceEnvironment();
+  const invocations = [];
+  const failures = [];
+  for (const spec of ACCEPTANCE_INVOCATIONS) {
+    const envelope = { deliveryType: CARRIER_CONTRACT, operation: spec.operation, request: spec.request };
+    const started = Date.now();
+    const run = spawnSync(command, args, {
+      cwd: installRoot,
+      env: environment,
+      input: JSON.stringify(envelope),
+      encoding: 'utf8',
+      timeout,
+      maxBuffer: 256 * 1024 * 1024,
+      windowsHide: true
+    });
+    if (run.error?.code === 'ETIMEDOUT') {
+      throw new KernelInstallError('ACCEPTANCE_TIMEOUT', `The acceptance delivery exceeded ${timeout}ms.`, 4,
+        { command, timeoutMs: timeout });
+    }
+    const exitCode = run.status ?? 4;
+    let delivery = null;
+    try { delivery = JSON.parse((run.stdout ?? '').replace(/^\uFEFF/, '')); } catch { delivery = null; }
+    if (delivery === null || typeof delivery !== 'object' || Array.isArray(delivery)) delivery = null;
+    const disposition = delivery?.disposition ?? null;
+    const errorCode = delivery?.errorCode ?? (exitCode === 0 ? null : `EXIT_${exitCode}`);
+    const observed = acceptanceObserved(spec.id, delivery);
+    const expected = acceptanceExpected(spec.id);
+    let failure = null;
+    if (exitCode !== 0 || disposition !== 'terminated' || delivery === null || typeof delivery.outcome !== 'object') {
+      failure = `delivery did not terminate (exit ${exitCode}, disposition ${disposition ?? 'none'}, ${errorCode ?? 'no error code'})`;
+    } else {
+      failure = acceptanceFailure(spec.id, observed);
+    }
+    if (failure !== null) failures.push(`${spec.id}: ${failure}`);
+    invocations.push({
+      id: spec.id,
+      command: spec.command,
+      exitCode,
+      durationMilliseconds: Date.now() - started,
+      disposition,
+      errorCode,
+      observed,
+      expected,
+      matched: failure === null,
+      ...(failure === null ? {} : { failure })
+    });
+  }
+  const receipt = {
+    receiptType: ACCEPTANCE_RECEIPT_TYPE,
+    status: failures.length === 0 ? 'ACCEPTED' : 'REJECTED',
+    kernelLanguage: manifest.kernelLanguage,
+    rid: manifest.rid,
+    installRoot,
+    manifestPath: verified.manifestPath,
+    manifestDigest: verified.manifestDigest,
+    artifactDigest: verified.artifactDigest,
+    sdaRevision: manifest.sdaRevision,
+    sourceState: manifest.sourceState ?? 'clean',
+    vaultRealization: manifest.vaultRealization,
+    parity: manifest.parity,
+    credentialEnvironment: {
+      scrubbed: [...CREDENTIAL_ENVIRONMENT_NAMES],
+      presentBeforeScrub: present,
+      vaultOnly: true,
+      meaning: 'the acceptance child processes ran with every credential environment name absent; the boot credential and provider credentials resolve only through the declared vault'
+    },
+    invocations,
+    acceptedAt: new Date().toISOString()
+  };
+  const receiptPath = path.join(installRoot, ACCEPTANCE_RECEIPT_NAME);
+  writeJson(receiptPath, receipt);
+  if (failures.length > 0) {
+    throw new KernelInstallError('ACCEPTANCE_REJECTED',
+      `The installed ${manifest.kernelLanguage} kernel failed acceptance: ${failures.join('; ')}`, 4,
+      { receipt: receiptPath, failures });
+  }
+  return { status: 'ACCEPTED', installRoot, manifestPath: verified.manifestPath, receiptPath, manifest, receipt };
+}
+
 export async function runCli(argv, outputs = {}) {
   const stdout = outputs.stdout ?? process.stdout;
-  const modes = ['install', 'verify', 'switch', 'provision'];
+  const modes = ['install', 'verify', 'switch', 'provision', 'accept'];
   const mode = modes.includes(argv[0]) ? argv[0] : null;
   const values = parseArguments(mode === null ? argv : argv.slice(1));
   if (values.help) { stdout.write(HELP); return 0; }
@@ -685,7 +937,17 @@ export async function runCli(argv, outputs = {}) {
     stdout.write(`${JSON.stringify(switchEstate(values), null, 2)}\n`);
     return 0;
   }
-  throw new KernelInstallError('USAGE_ERROR', 'Expected install, verify, switch or provision. Run --help.', 2);
+  if (mode === 'accept') {
+    const accepted = acceptKernel(values);
+    stdout.write(`${JSON.stringify({
+      status: accepted.status, kernelLanguage: accepted.manifest.kernelLanguage, rid: accepted.manifest.rid,
+      installRoot: accepted.installRoot, manifest: accepted.manifestPath,
+      manifestDigest: accepted.manifest.manifestDigest, artifactDigest: accepted.manifest.artifactDigest,
+      receipt: accepted.receiptPath, invocations: accepted.receipt.invocations
+    }, null, 2)}\n`);
+    return 0;
+  }
+  throw new KernelInstallError('USAGE_ERROR', 'Expected install, verify, switch, provision or accept. Run --help.', 2);
 }
 
 export async function runMain(argv, outputs = {}) {

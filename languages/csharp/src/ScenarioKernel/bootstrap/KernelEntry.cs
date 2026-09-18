@@ -99,6 +99,20 @@ public static class KernelEntry
         // confine it.
         if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
+        // The selected launch profile is applied before the carrier runs: on
+        // Windows the entry re-execs itself under the low-integrity token, and
+        // a selected profile that cannot be applied fails closed.
+        var launch = ProcessIsolation.PrepareLaunch(args);
+        if (launch.Failure is not null)
+        {
+            Console.Error.Write(new JsonObject
+            {
+                ["code"] = "PROCESS_ISOLATION_UNAVAILABLE",
+                ["message"] = launch.Failure
+            }.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+            return 4;
+        }
+        if (launch.ChildExitCode is { } childExitCode) return childExitCode;
         ProcessIsolation.Install();
         return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
     }

@@ -215,3 +215,118 @@ def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_r
         "provision-sentinel", realization=_ConformanceRealization())
     assert result["status"] == "PROVISIONED"
     assert result["realization"] == "conformance-keystore"
+
+
+_FAKE_ENTRY = '''import json
+import os
+import pathlib
+import sys
+
+if os.environ.get("DB_CONNECTION_STRING") is not None or os.environ.get("RAPID_API_KEY") is not None:
+    sys.exit(9)
+envelope = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+subject = envelope["request"]["subject"]
+name = {
+    "say-hello-world": "hello.json",
+    "resolve-equity-market-price-evidence": "equity.json",
+}.get(subject, "objective.json")
+sys.stdout.write((pathlib.Path(__file__).parent / name).read_text(encoding="utf-8"))
+'''
+
+
+def _fake_install(tmp_path: Path, hello_observed_digest: str) -> tuple[Path, dict]:
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "fake_entry.py").write_text(_FAKE_ENTRY, encoding="utf-8")
+    (staging / "hello.json").write_text(json.dumps({
+        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
+            "result": {
+                "observedPathDigest": hello_observed_digest,
+                "outcome": {"contractId": "hello-world-greeting.v1", "payload": {"message": "Hello, World!"}},
+            },
+            "evidence": {"graph": {
+                "canonicalGraphDigest": contract.SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
+                "realizedGraphDigest": contract.SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST,
+            }},
+        },
+    }), encoding="utf-8")
+    (staging / "equity.json").write_text(json.dumps({
+        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
+            "result": {
+                "observedPathDigest": contract.EQUITY_OBSERVED_PATH_DIGEST,
+                "outcomeVariant": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                "outcome": {
+                    "contractId": "equity-market-price-evidence.v1",
+                    "payload": {"symbol": "AVGO", "region": "US", "observedPrice": 354.065, "marketState": "REGULAR"},
+                },
+            },
+        },
+    }), encoding="utf-8")
+    (staging / "objective.json").write_text(json.dumps({
+        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
+            "observedPathDigest": contract.OBJECTIVE_OBSERVED_PATH_DIGEST,
+            "overlay": {"counts": {"plannedCells": 716, "observedCells": 716}},
+            "story": {"scenario": {"scenarioId": "request-capability-from-objective"}},
+            "result": {}, "evidence": {},
+        },
+    }), encoding="utf-8")
+    artifact_digest = contract.artifact_digest_of(staging)
+    install_dir = tmp_path / artifact_digest.split(":", 1)[1]
+    staging.rename(install_dir)
+    manifest = contract.build_manifest(
+        "win-x64", "a" * 40, "clean", "publish", artifact_digest,
+        "fake_entry.py", sys.executable, ["{installRoot}/fake_entry.py"])
+    (install_dir / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return install_dir, manifest
+
+
+def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RAPID_API_KEY", "acceptance-decoy-never-observed")
+    install_dir, manifest = _fake_install(tmp_path, contract.SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST)
+    accepted = contract.accept_kernel({"installRoot": str(install_dir)})
+    assert accepted["status"] == "ACCEPTED"
+    receipt_path = install_dir / contract.ACCEPTANCE_RECEIPT_NAME
+    assert str(receipt_path) == accepted["receiptPath"]
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert receipt["receiptType"] == contract.ACCEPTANCE_RECEIPT_TYPE
+    assert receipt["status"] == "ACCEPTED"
+    assert receipt["manifestDigest"] == manifest["manifestDigest"]
+    assert receipt["artifactDigest"] == manifest["artifactDigest"]
+    assert len(receipt["invocations"]) == 3
+    assert all(invocation["matched"] for invocation in receipt["invocations"])
+    assert receipt["credentialEnvironment"]["scrubbed"] == list(contract.CREDENTIAL_ENVIRONMENT_NAMES)
+    assert "RAPID_API_KEY" in receipt["credentialEnvironment"]["presentBeforeScrub"]
+    assert receipt["credentialEnvironment"]["vaultOnly"] is True
+
+    # The acceptance receipt is install metadata: the admitted tree still verifies.
+    assert contract.verify_install(install_dir)["status"] == "VERIFIED"
+
+
+def test_accept_fails_closed_on_a_mismatch_and_records_the_rejection(tmp_path: Path) -> None:
+    install_dir, _ = _fake_install(tmp_path, "sha256:" + "0" * 64)
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.accept_kernel({"installRoot": str(install_dir)})
+    assert refusal.value.code == "ACCEPTANCE_REJECTED"
+    assert refusal.value.exit_code == 4
+    receipt = json.loads((install_dir / contract.ACCEPTANCE_RECEIPT_NAME).read_text(encoding="utf-8"))
+    assert receipt["status"] == "REJECTED"
+    assert receipt["invocations"][0]["matched"] is False
+
+
+def test_acceptance_environment_scrubs_every_credential_name(tmp_path: Path) -> None:
+    environment, present = contract.acceptance_environment({
+        "PATH": "/bin", "RAPID_API_KEY": "decoy", "db_connection_string": "decoy",
+    })
+    assert environment == {"PATH": "/bin"}
+    assert present == ["RAPID_API_KEY", "db_connection_string"]
+    direct = tmp_path / "kernel-install-manifest.json"
+    direct.write_text("{}", encoding="utf-8")
+    resolved_root, resolved_manifest = contract.resolve_install_root({"installRoot": str(tmp_path)})
+    assert resolved_manifest.name == "kernel-install-manifest.json"
+    assert resolved_root == resolved_manifest.parent
+    assert resolved_root.name == tmp_path.name
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.delivery_command({"entryPoint": "KernelEntry.py", "entryArgs": []}, tmp_path)
+    assert refusal.value.code == "KERNEL_ACCEPTANCE_ENTRY_NOT_RESOLVED"

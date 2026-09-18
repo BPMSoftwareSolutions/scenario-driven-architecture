@@ -11,6 +11,7 @@ namespace ScenarioKernel.Install;
 ///   ScenarioKernel.exe verify    --install-root <dir>
 ///   ScenarioKernel.exe switch    --estate <dir> (--manifest FILE | --install-root DIR)
 ///   ScenarioKernel.exe provision [--install-root DIR] [options]   (secret on stdin)
+///   ScenarioKernel.exe accept    [--install-root DIR] [options]
 /// </summary>
 public static class KernelInstallCommand
 {
@@ -24,6 +25,7 @@ public static class KernelInstallCommand
           ScenarioKernel.exe verify  --install-root <dir>
           ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
           ScenarioKernel.exe provision [--install-root DIR] [options]   (secret on stdin)
+          ScenarioKernel.exe accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
         Options:
           --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
@@ -35,6 +37,7 @@ public static class KernelInstallCommand
           --replace               provision: explicitly overwrite an existing vault entry
           --store-locator LOC     provision: declared vault locator (default: the host profile location)
           --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)
+          --timeout MS            accept: per-invocation bound (default: 600000)
           --help, -h              Show this help
 
         provision stores the ground credential directly in the declared vault through
@@ -42,13 +45,19 @@ public static class KernelInstallCommand
         standard input; the command never reads it from the environment and refuses to
         overwrite an existing entry without --replace. A host whose realization is
         unavailable fails closed with VAULT_SEALED.
+
+        accept runs the three recorded acceptance invocations against the admitted
+        entry's declared delivery command with every credential environment name
+        absent, compares the outcome digests, writes a manifest-stamped
+        sfx-kernel-acceptance.v1 receipt next to the install manifest, and exits
+        nonzero on any mismatch.
         """;
 
     public static async Task<int> RunAsync(string[] argv, TextWriter stdout, TextWriter stderr)
     {
         try
         {
-            var mode = argv.Length > 0 && argv[0] is "install" or "verify" or "switch" or "provision" ? argv[0] : null;
+            var mode = argv.Length > 0 && argv[0] is "install" or "verify" or "switch" or "provision" or "accept" ? argv[0] : null;
             var options = Parse(mode is null ? argv : argv[1..]);
             if (options["help"]?.GetValue<bool>() == true)
             {
@@ -102,7 +111,24 @@ public static class KernelInstallCommand
                 stdout.Write(Summarize(KernelProvision.Provision(options, secret)));
                 return 0;
             }
-            throw new KernelInstallException("USAGE_ERROR", "Expected install, verify, switch or provision. Run --help.", 2);
+            if (mode == "accept")
+            {
+                var result = KernelAcceptance.Accept(options);
+                stdout.Write(Summarize(new JsonObject
+                {
+                    ["status"] = result.Status,
+                    ["kernelLanguage"] = result.Manifest["kernelLanguage"]?.DeepClone(),
+                    ["rid"] = result.Manifest["rid"]?.DeepClone(),
+                    ["installRoot"] = result.InstallRoot,
+                    ["manifest"] = result.ManifestPath,
+                    ["manifestDigest"] = result.Manifest["manifestDigest"]?.DeepClone(),
+                    ["artifactDigest"] = result.Manifest["artifactDigest"]?.DeepClone(),
+                    ["receipt"] = result.ReceiptPath,
+                    ["invocations"] = result.Receipt["invocations"]?.DeepClone()
+                }));
+                return 0;
+            }
+            throw new KernelInstallException("USAGE_ERROR", "Expected install, verify, switch, provision or accept. Run --help.", 2);
         }
         catch (KernelInstallException error)
         {
@@ -153,6 +179,11 @@ public static class KernelInstallCommand
                     if (!int.TryParse(value, out var maximumSecretBytes) || maximumSecretBytes < 1)
                         throw new KernelInstallException("USAGE_ERROR", "--maximum-secret-bytes needs a positive integer.", 2);
                     values["maximumSecretBytes"] = maximumSecretBytes;
+                    break;
+                case "--timeout":
+                    if (!int.TryParse(value, out var timeout) || timeout < 1)
+                        throw new KernelInstallException("USAGE_ERROR", "--timeout needs a positive integer.", 2);
+                    values["timeout"] = timeout;
                     break;
                 case "--deliveries":
                     values["deliveries"] = new JsonArray(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
