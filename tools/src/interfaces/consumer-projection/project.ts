@@ -30,35 +30,14 @@ export async function projectConsumerCapability(
     ...(options.executionId ? { executionId: options.executionId } : {}),
     ...(options.proofProfile ? { proofProfile: options.proofProfile } : {}),
     ...(options.fullMechanics ? { fullMechanics: true } : {}),
-    ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {}),
-    ...(options.databaseArtifact ? { databaseArtifact: options.databaseArtifact } : {})
+    ...(options.codegenPatterns ? { codegenPatterns: options.codegenPatterns } : {})
   };
   return new ConsumerCapabilityCompiler(repositoryRoot).compile(workspaceRoot, compilerOptions);
 }
 
-function databaseArtifactOption(argv: readonly string[]): ConsumerCompilationOptions["databaseArtifact"] {
-  if (!argv.includes("--database-artifact") && !argv.some((argument) => argument.startsWith("--database-artifact="))) {
-    return undefined;
-  }
-  const dispositionOption = argv.find((argument) => argument.startsWith("--database-artifact="));
-  const disposition = dispositionOption?.slice("--database-artifact=".length);
-  if (disposition && disposition !== "rollback" && disposition !== "commit") {
-    throw new Error(`Unknown database artifact disposition '${disposition}'.`);
-  }
-  const pathOption = argv.find((argument) => argument.startsWith("--database-artifact-path="));
-  const relativePath = pathOption?.slice("--database-artifact-path=".length);
-  return {
-    ...(disposition ? { disposition: disposition === "commit" ? "COMMIT" as const : "ROLLBACK" as const } : {}),
-    ...(relativePath ? { relativePath } : {})
-  };
-}
-
 async function main(): Promise<void> {
   const workspaceRoot = process.argv[2];
-  if (!workspaceRoot) throw new Error(
-    "Usage: project-consumer-capability <workspace-root> [--targets=node,csharp,python] [--codegen-pattern=<patternType>] " +
-    "[--database-artifact[=rollback|commit]] [--database-artifact-path=<relative>]"
-  );
+  if (!workspaceRoot) throw new Error("Usage: project-consumer-capability <workspace-root> [--targets=node,csharp,python] [--codegen-pattern=<patternType>]");
   const targetOption = process.argv.find((argument) => argument.startsWith("--targets="));
   const projectionTargets = targetOption
     ? targetOption.slice("--targets=".length).split(",").filter(Boolean) as ConsumerCompilationOptions["projectionTargets"]
@@ -72,25 +51,17 @@ async function main(): Promise<void> {
     .filter((argument) => argument.startsWith("--codegen-pattern="))
     .map((argument) => argument.slice("--codegen-pattern=".length))
     .filter((patternType) => patternType.length > 0);
-  const databaseArtifact = databaseArtifactOption(process.argv);
   const result = await projectConsumerCapability(workspaceRoot, {
     ...(projectionTargets ? { projectionTargets } : {}),
     ...(proofProfile ? { proofProfile } : {}),
     ...(fullMechanics ? { fullMechanics: true } : {}),
-    ...(codegenPatterns.length > 0 ? { codegenPatterns } : {}),
-    ...(databaseArtifact ? { databaseArtifact } : {})
+    ...(codegenPatterns.length > 0 ? { codegenPatterns } : {})
   });
   process.stdout.write(
     `Projected executable consumer capability '${String(result.capability.capabilityId)}' with ` +
     `${result.scenarios.length} scenario(s), ${result.transitions.length} transition(s), ${Object.keys(result.queries).join("+")} runtime(s), and tests into ` +
     `${path.relative(process.cwd(), result.outDir)}.\n`
   );
-  if (result.databaseArtifact) {
-    process.stdout.write(
-      `Database artifact '${result.databaseArtifact.artifactPath}' (${result.databaseArtifact.bodies.length} body row(s), ` +
-      `generation ${result.databaseArtifact.generation}, ${result.databaseArtifact.disposition}).\n`
-    );
-  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

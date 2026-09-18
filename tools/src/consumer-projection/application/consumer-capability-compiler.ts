@@ -27,14 +27,7 @@ import { isPublishProjectedCapabilityEvidence, isPublishProjectedCapabilityInput
 import { ResolvePlatformResponsibilitiesObligation } from "../../capabilities/consumer-capability-compilation/resolve-platform-responsibilities/obligation.js";
 import { ResolvePlatformResponsibilitiesProvider } from "../../capabilities/consumer-capability-compilation/resolve-platform-responsibilities/provider.js";
 import { isResolvePlatformResponsibilitiesEvidence, isResolvePlatformResponsibilitiesInput } from "../../capabilities/consumer-capability-compilation/resolve-platform-responsibilities/model.js";
-import { ConsumerDatabaseArtifactEmitter } from "./consumer-database-artifact-emitter.js";
-import { addSterilityEvidence } from "../proof/mechanical-sterility-evaluator.js";
-import type {
-  ConsumerDatabaseArtifact,
-  ConsumerDatabaseArtifactOptions,
-  ConsumerProjectionPlan,
-  ConsumerProjectionPlanEvidence
-} from "../model/consumer-projection-plan.js";
+import type { ConsumerProjectionPlanEvidence } from "../model/consumer-projection-plan.js";
 import type { PlatformResponsibilityResolutionEvidence } from "../model/platform-responsibility-resolution.js";
 import type { PlatformResponsibilityResolution } from "../model/platform-responsibility-resolution.js";
 import type { ConsumerProjectionTarget, JsonRecord } from "../model/consumer-workspace-facts.js";
@@ -53,7 +46,6 @@ export interface ConsumerCompilationOptions {
   readonly proofProfile?: ConsumerCrossApplyProofProfile;
   readonly fullMechanics?: boolean;
   readonly codegenPatterns?: readonly string[];
-  readonly databaseArtifact?: ConsumerDatabaseArtifactOptions;
 }
 
 export interface ConsumerCompilationResult {
@@ -66,7 +58,6 @@ export interface ConsumerCompilationResult {
   readonly mechanicResolutions: Readonly<Record<ConsumerProjectionTarget, PlatformResponsibilityResolution>>;
   readonly expectedTelemetry: JsonRecord;
   readonly plan: ConsumerProjectionPlanEvidence["plan"];
-  readonly databaseArtifact?: ConsumerDatabaseArtifact;
   readonly outDir: string;
   readonly closures: Readonly<Record<string, ScenarioClosure<unknown>>>;
 }
@@ -216,42 +207,9 @@ export class ConsumerCapabilityCompiler {
     });
     const sterility = evidence(sterilityClosure, "Prepublication sterility proof");
 
-    // The database artifact is additive to the filesystem projection: its SQL
-    // migrates the same projected bodies the publication writes. It carries the
-    // sterility proof body too, because the publication provider appends the
-    // proof file to the plan before the artifact store sees it.
-    let publicationPlan: ConsumerProjectionPlan = planEvidence.plan;
-    let databaseArtifact: ConsumerDatabaseArtifact | undefined;
-    if (options.databaseArtifact) {
-      const proofPlan = addSterilityEvidence(planEvidence.plan, sterility);
-      const proofFile = proofPlan.files.find((file) => file.relativePath === "projection-conformance.json");
-      const emission = new ConsumerDatabaseArtifactEmitter().emit({
-        capabilityId: String(planEvidence.capability.capabilityId),
-        bodies: [...planEvidence.plan.files, ...(proofFile ? [proofFile] : [])].map((file) => ({
-          relativePath: file.relativePath,
-          projectionTarget: file.target,
-          content: file.content,
-          digest: file.digest
-        })),
-        ...(options.databaseArtifact.disposition ? { disposition: options.databaseArtifact.disposition } : {}),
-        ...(options.databaseArtifact.relativePath ? { relativePath: options.databaseArtifact.relativePath } : {})
-      });
-      const validation = schemaAdmission.validate(emission.artifact, "projected-bodies-database-artifact.schema.json");
-      if (!validation.valid) {
-        throw new Error(`Projected-bodies database artifact failed schema admission: ${JSON.stringify(validation.errors)}`);
-      }
-      databaseArtifact = emission.artifact;
-      publicationPlan = Object.freeze({
-        ...planEvidence.plan,
-        files: Object.freeze([...planEvidence.plan.files, emission.file]
-          .sort((left, right) => left.relativePath.localeCompare(right.relativePath))),
-        databaseArtifact: emission.artifact
-      });
-    }
-
     const publicationClosure = await host.executeScenario({
       scenario: scenario(scenarios, "publish-projected-capability"),
-      input: { plan: publicationPlan, sterility, ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}) },
+      input: { plan: planEvidence.plan, sterility, ...(options.failureInjection ? { failureInjection: options.failureInjection } : {}) },
       provider: await loadBoundProvider(this.repositoryRoot, "consumer-capability-compilation", new PublishProjectedCapabilityProvider(new NodeConsumerProjectionArtifactStore(this.repositoryRoot))),
       obligation: new PublishProjectedCapabilityObligation(), executionId: `${rootExecutionId}-publication`, rootExecutionId
     });
@@ -268,8 +226,7 @@ export class ConsumerCapabilityCompiler {
       mechanicResolution: planEvidence.mechanicResolution,
       mechanicResolutions: planEvidence.mechanicResolutions,
       expectedTelemetry: planEvidence.expectedTelemetry,
-      plan: publicationPlan,
-      ...(databaseArtifact ? { databaseArtifact } : {}),
+      plan: planEvidence.plan,
       outDir: publication.outputDirectory,
       closures: Object.freeze({
         sourceAdmission: sourceClosure,
