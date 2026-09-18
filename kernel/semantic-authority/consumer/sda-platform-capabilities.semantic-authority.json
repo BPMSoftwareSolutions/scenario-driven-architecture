@@ -119,8 +119,8 @@
       "implementationRef": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
       "conformanceRef": "tools/tests/conformance/json-authority-ingestion.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-      "providerAuthorityDigest": "sha256:c8ae8f56a11b3dc6cc7501edab37e589de3053edeff618c4e0f22f6e4c4e4a1f",
-      "conformanceDigest": "sha256:4cb6c54e165fcf0fe2d685946a50bc76b24f315580f42f470b1ca026add2bdfd"
+      "providerAuthorityDigest": "sha256:a7c7db9e3292406a37ee3cf0d66bca46d51e1bf789bb67b9d7b7260d437e3294",
+      "conformanceDigest": "sha256:3f47572c815c2eec1ada975eb798388119bb9d0ca222ab69fad7a838185a3fde"
     },
     {
       "capabilityId": "sda-proof-binding-evaluation-port.v1",
@@ -226,8 +226,8 @@
       "implementationRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
       "conformanceRef": "tools/tests/conformance/semantic-vector-index.test.js",
       "providerAuthorityRef": "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json",
-      "providerAuthorityDigest": "sha256:af37a8c8a8678ced4c859ed8caa02b3feede2122e287839407ece25aed1a008b",
-      "conformanceDigest": "sha256:f9cdf606577b9daad47a8aa3d258bddb412c378af9d29a3fbc28fd21e729e87f"
+      "providerAuthorityDigest": "sha256:b509b2ca1a95e2d9cac10467cb1a38cb72757f038121926058cc29b2e6f40208",
+      "conformanceDigest": "sha256:078c52b3c5b5e42da4bf645a2b5dcbf5dfc06e8f253f32211b279386f0604ca6"
     },
     {
       "capabilityId": "sda-os-environment-credential-port.v1",

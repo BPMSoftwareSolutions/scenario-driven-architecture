@@ -1,10 +1,8 @@
-import path from "node:path";
-import { pathToFileURL } from "node:url";
-
 // Generic "run a declared read" mechanic, symmetric to the pure factory. The
 // statement and result column are data carried in the cell's port binding; the
-// executor is the host query runner (host.readQuery, or the one under
-// host.databaseRoot). Domain resolvers are never imported or referenced.
+// executor is the host query runner (host.readQuery), which the kernel boot
+// injects from its own database ground. No database checkout is resolved here.
+// Domain resolvers are never imported or referenced.
 export function createDeclaredReadProvider(host = {}) {
   return async function readDeclared(input, context) {
     const configuration = context?.configuration?.binding?.configuration ?? context?.configuration ?? {};
@@ -12,11 +10,7 @@ export function createDeclaredReadProvider(host = {}) {
     if (typeof statement !== "string" || statement.length === 0) {
       throw new Error("DECLARED_READ_STATEMENT_MISSING");
     }
-    const query = typeof host.readQuery === "function"
-      ? host.readQuery
-      : host.databaseRoot
-        ? (await import(pathToFileURL(path.join(host.databaseRoot, "src/query/run.mjs")).href)).query
-        : undefined;
+    const query = host.readQuery;
     if (typeof query !== "function") throw new Error("DECLARED_READ_EXECUTOR_MISSING");
     const result = await query(statement, { input, rowLimit: 1, retainObjects: false });
     if (result?.truncated || !Array.isArray(result?.recordsets) || result.recordsets.length !== 1 || result.recordsets[0].length !== 1) {

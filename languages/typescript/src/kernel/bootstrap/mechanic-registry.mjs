@@ -20,8 +20,15 @@ export async function resolvePlatformMechanic(binding, context) {
     || typeof context?.sdaRoot !== 'string' || context.sdaRoot.length === 0) return null;
   const registry = await readNodeMechanicRegistry(context.sdaRoot);
   const entries = [...(registry.contractAdmissions ?? []), ...(registry.eventPorts ?? []), ...(registry.stateProjections ?? [])];
+  // A `url-context` Port whose binding declares a provider authority is served
+  // by the declared-authority reader: the carrier resolves the authority through
+  // the declared data-access read and passes the invocation context, never a
+  // repository path. Other `url-context` Ports keep the projected-loader shape.
+  const declaredAuthorityBinding = typeof binding?.configuration?.providerAuthorityRef === 'string'
+    && binding.configuration.providerAuthorityRef.length > 0;
   const entry = entries.find(candidate => candidate.platformCapabilityId === platformCapabilityId
-    && candidate.kind === 'direct' && candidate.invocation === 'configuration'
+    && candidate.kind === 'direct'
+    && (candidate.invocation === 'configuration' || (candidate.invocation === 'url-context' && declaredAuthorityBinding))
     && typeof candidate.providerModule === 'string' && typeof candidate.providerExport === 'string');
   if (!entry) return null;
   const moduleRoot = typeof registry.providerModuleRoot === 'string' ? registry.providerModuleRoot : '';

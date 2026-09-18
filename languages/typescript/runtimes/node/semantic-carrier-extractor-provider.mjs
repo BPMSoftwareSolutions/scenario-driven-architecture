@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
+
+import { readBoundProviderAuthority } from "./declared-authority-reader.mjs";
 
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
 const SOURCE_ID_PATTERN = /^(?!\/)(?![A-Za-z]:[\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$)).+\.ts$/u;
@@ -254,19 +255,21 @@ export function evaluateScenarioSemanticCarrierExtraction(input) {
   }
 }
 
-function readBoundAuthority(reference, digest, bindingUrl) {
-  if (typeof reference !== "string" || !DIGEST_PATTERN.test(digest ?? "")) throw new Error("SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_BINDING_INCOMPLETE");
-  const url = new URL(reference, bindingUrl);
-  if (url.protocol !== "file:") throw new Error("SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_LOCAL_FILE_REQUIRED");
-  const bytes = fs.readFileSync(url);
-  if (sha256(bytes) !== digest) throw new Error("SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_DIGEST_MISMATCH");
+const PROVIDER_AUTHORITY_CODES = Object.freeze({
+  incomplete: "SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_BINDING_INCOMPLETE",
+  localFileRequired: "SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_LOCAL_FILE_REQUIRED",
+  digestMismatch: "SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_DIGEST_MISMATCH"
+});
+
+function readBoundAuthority(reference, digest, contextOrBindingUrl) {
+  const { bytes } = readBoundProviderAuthority(reference, digest, contextOrBindingUrl, PROVIDER_AUTHORITY_CODES);
   const authority = JSON.parse(bytes.toString("utf8"));
   if (authority.lifecycle !== "ADMITTED" || authority.platformCapabilityId !== "sda-scenario-semantic-carrier-extraction-port.v1") {
     throw new Error("SEMANTIC_CARRIER_EXTRACTOR_PROVIDER_AUTHORITY_NOT_ADMITTED");
   }
 }
 
-export function invokeScenarioSemanticCarrierExtraction(configuration, input, bindingUrl) {
-  readBoundAuthority(configuration?.providerAuthorityRef, configuration?.providerAuthorityDigest, bindingUrl);
+export function invokeScenarioSemanticCarrierExtraction(configuration, input, contextOrBindingUrl) {
+  readBoundAuthority(configuration?.providerAuthorityRef, configuration?.providerAuthorityDigest, contextOrBindingUrl);
   return evaluateScenarioSemanticCarrierExtraction(input);
 }

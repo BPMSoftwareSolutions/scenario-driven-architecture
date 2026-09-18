@@ -9,14 +9,18 @@ import { bindValueAt, canonicalDigest, createGovernedEffectContext, valueAt } fr
 // capability whose operation invokes another capability's projected
 // application runs through the same path as any other effect provider.
 //
-// The invoked application is the separately projected binding named by
-// `configuration.bindingRef`, resolved against `configuration.bindingBase` /
-// `context.bindingBase` (estate-root relative) or `context.estateRoot`. The
-// binding and plan authority digests are verified before the child executes.
-// The child shares the invocation's effect context, so a one-use credential
-// binding it places there is visible to the sibling exchange operation in the
-// same invocation. Nested testimony is retained inside the child platform and
-// is not re-emitted by this provider.
+// An invocation whose declared configuration carries `declaredApplication`
+// composes the child from those declared documents (binding, execution plan,
+// fixtures, mechanical sterility/conformance): the row is the authority and no
+// repository path is read. Otherwise the invoked application is the separately
+// projected binding named by `configuration.bindingRef`, resolved against
+// `configuration.bindingBase` / `context.bindingBase` (estate-root relative) or
+// `context.estateRoot`; those are estate-local projections outside the SDA
+// capability tree. The binding and plan authority digests are verified before
+// the child executes. The child shares the invocation's effect context, so a
+// one-use credential binding it places there is visible to the sibling exchange
+// operation in the same invocation. Nested testimony is retained inside the
+// child platform and is not re-emitted by this provider.
 
 let consumerPlatformPromise = null;
 async function consumerPlatform() {
@@ -49,10 +53,15 @@ export function createProjectedCapabilityInvocationProvider(host = {}) {
   const effectContext = host.effectContext ?? createGovernedEffectContext(host.effectContextOverrides);
   return async function invokeProjectedCapability(input, context) {
     const declared = context?.configuration?.binding?.configuration ?? context?.configuration ?? {};
-    const required = ["bindingRef", "bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"];
+    const declaredApplication = declared.declaredApplication;
+    const required = ["bindingDigest", "capabilityAuthorityDigest", "requestPath", "lineageMode"];
     if (declared.resultMode !== "replace-carrier") required.push("resultPath");
+    if (declaredApplication === undefined) required.push("bindingRef");
     const missing = required.filter((property) => typeof declared[property] !== "string" || declared[property].length === 0);
     if (missing.length > 0) throw new Error(`PROJECTED_CAPABILITY_V2_CONFIGURATION_MISSING: '${missing.join(",")}'`);
+    if (declaredApplication !== undefined && (declaredApplication === null || typeof declaredApplication !== "object" || Array.isArray(declaredApplication))) {
+      throw new Error("PROJECTED_CAPABILITY_DECLARED_APPLICATION_INVALID");
+    }
     if (declared.lineageMode !== "retain-nested-execution") {
       throw new Error(`PROJECTED_CAPABILITY_LINEAGE_MODE_UNSUPPORTED: '${declared.lineageMode}'`);
     }
@@ -71,8 +80,10 @@ export function createProjectedCapabilityInvocationProvider(host = {}) {
     const request = valueAt(input, declared.requestPath);
     if (request === undefined) throw new Error(`PROJECTED_CAPABILITY_REQUEST_PATH_MISSING: '${declared.requestPath}'`);
 
-    const { loadPlanApplication, platformMechanics } = await consumerPlatform();
-    const application = loadPlanApplication(bindingBaseUrl(declared, context, host), declared.bindingRef);
+    const { composePlanApplication, loadPlanApplication, platformMechanics } = await consumerPlatform();
+    const application = declaredApplication === undefined
+      ? loadPlanApplication(bindingBaseUrl(declared, context, host), declared.bindingRef)
+      : composePlanApplication(declaredApplication);
     const observedBindingDigest = canonicalDigest(application.binding);
     if (observedBindingDigest !== declared.bindingDigest) {
       throw new Error(`PROJECTED_CAPABILITY_BINDING_DIGEST_MISMATCH: expected '${declared.bindingDigest}' observed '${observedBindingDigest}'`);

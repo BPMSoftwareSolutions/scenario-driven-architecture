@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { readBoundProviderAuthority } from "../declared-authority-reader.mjs";
 import { validateCarrierSource } from "./src/validate.js";
 import { validateManagedCarrierSource } from "./src/validate-managed.js";
 
@@ -58,12 +59,16 @@ function validateProviderConfiguration(configuration, bindingUrl) {
     bindingUrl,
     "SEMANTIC_CARRIER_GRAMMAR_AUTHORITY",
   );
-  const providerAuthorityBytes = readBoundBytes(
+  const providerAuthorityBytes = readBoundProviderAuthority(
     configuration?.providerAuthorityRef,
     configuration?.providerAuthorityDigest,
     bindingUrl,
-    "SEMANTIC_CARRIER_VALIDATOR_PROVIDER_AUTHORITY",
-  );
+    {
+      incomplete: "SEMANTIC_CARRIER_VALIDATOR_PROVIDER_AUTHORITY_BINDING_INCOMPLETE",
+      localFileRequired: "SEMANTIC_CARRIER_VALIDATOR_PROVIDER_AUTHORITY_LOCAL_FILE_REQUIRED",
+      digestMismatch: "SEMANTIC_CARRIER_VALIDATOR_PROVIDER_AUTHORITY_DIGEST_MISMATCH",
+    },
+  ).bytes;
   const vendoredGrammarBytes = fs.readFileSync(fileURLToPath(vendoredGrammarUrl));
   if (sha256(grammarBytes) !== sha256(vendoredGrammarBytes)) {
     throw new Error("SEMANTIC_CARRIER_VENDORED_GRAMMAR_DIVERGED");

@@ -39,7 +39,7 @@
     "providerSourceSet": [
       {
         "sourceRef": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
-        "sourceDigest": "sha256:753cb10ae8b4dadaaca56c0c0a15bce0d8a69b9b9fb35ed630a53efc30f32261"
+        "sourceDigest": "sha256:df9cb2486b237006115e2e2e5d432af61a7268c2526b99da641be5f33942e570"
       },
       {
         "sourceRef": "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
@@ -70,5 +70,5 @@
     "separateEmbeddingCapabilityAdmitted": false,
     "dispatchRegistrationAdmitted": true
   },
-  "authorityDigest": "sha256:af37a8c8a8678ced4c859ed8caa02b3feede2122e287839407ece25aed1a008b"
+  "authorityDigest": "sha256:b509b2ca1a95e2d9cac10467cb1a38cb72757f038121926058cc29b2e6f40208"
 }

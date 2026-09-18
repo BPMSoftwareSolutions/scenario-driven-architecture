@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+import { readBoundProviderAuthority } from "./declared-authority-reader.mjs";
+
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
@@ -136,12 +138,23 @@ export function evaluateScenarioSemanticCarrierCompilation(input, evaluationProf
   return { ...result, receiptDigest: canonicalJsonDigest(result) };
 }
 
-export function invokeScenarioSemanticCarrierCompilationEvaluation(configuration, input, bindingUrl) {
-  const providerAuthority = readBoundAuthority(configuration?.providerAuthorityRef, configuration?.providerAuthorityDigest, bindingUrl);
-  const evaluationProfile = readBoundAuthority(configuration?.evaluationProfileRef, configuration?.evaluationProfileDigest, bindingUrl);
-  const acceptanceAuthority = readBoundAuthority(configuration?.acceptanceAuthorityRef, configuration?.acceptanceAuthorityDigest, bindingUrl);
-  const inputContract = readBoundAuthority(configuration?.inputContractRef, configuration?.inputContractDigest, bindingUrl);
-  const resultContract = readBoundAuthority(configuration?.resultContractRef, configuration?.resultContractDigest, bindingUrl);
+const PROVIDER_AUTHORITY_CODES = Object.freeze({
+  incomplete: "SEMANTIC_CARRIER_EVALUATOR_AUTHORITY_BINDING_INCOMPLETE",
+  localFileRequired: "SEMANTIC_CARRIER_EVALUATOR_LOCAL_AUTHORITY_REQUIRED",
+  digestMismatch: (reference) => `SEMANTIC_CARRIER_EVALUATOR_AUTHORITY_DIGEST_MISMATCH:${reference}`
+});
+
+function readProviderAuthorityDocument(reference, expectedDigest, contextOrBindingUrl) {
+  const { bytes } = readBoundProviderAuthority(reference, expectedDigest, contextOrBindingUrl, PROVIDER_AUTHORITY_CODES);
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+}
+
+export function invokeScenarioSemanticCarrierCompilationEvaluation(configuration, input, contextOrBindingUrl) {
+  const providerAuthority = readProviderAuthorityDocument(configuration?.providerAuthorityRef, configuration?.providerAuthorityDigest, contextOrBindingUrl);
+  const evaluationProfile = readBoundAuthority(configuration?.evaluationProfileRef, configuration?.evaluationProfileDigest, contextOrBindingUrl);
+  const acceptanceAuthority = readBoundAuthority(configuration?.acceptanceAuthorityRef, configuration?.acceptanceAuthorityDigest, contextOrBindingUrl);
+  const inputContract = readBoundAuthority(configuration?.inputContractRef, configuration?.inputContractDigest, contextOrBindingUrl);
+  const resultContract = readBoundAuthority(configuration?.resultContractRef, configuration?.resultContractDigest, contextOrBindingUrl);
   if (providerAuthority.lifecycle !== "ADMITTED" || evaluationProfile.lifecycle !== "ADMITTED" || acceptanceAuthority.lifecycle !== "ADMITTED") {
     throw new Error("SEMANTIC_CARRIER_EVALUATOR_AUTHORITY_NOT_ADMITTED");
   }

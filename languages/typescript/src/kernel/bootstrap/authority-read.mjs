@@ -1,12 +1,11 @@
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createDataAccess } from './data-access.mjs';
 
 // The loader's declaration read. It assembles a capability's executable
 // authority by resolving declared data-access reads -- never by carrying a
 // statement of its own. Read ids, source kinds, statements, bind parameters and
 // recordset mappings are declared data; this module names the read ids and keeps
-// the coherence checks.
+// the coherence checks. The query runner is injected by the caller that owns the
+// session; this module never resolves a database checkout.
 //
 // `resolution` chooses how much of the resolution map is retained.
 //
@@ -19,12 +18,15 @@ import { createDataAccess } from './data-access.mjs';
 //       invocation does not.
 // `documents: false` keeps only graph-required assembly. Explicit extraction
 // retains the full document set as JSON in the primary row's `documents` column.
-// The frontdoor supplies `query` and invocation-local mechanics; direct
-// extraction can still use the standalone query primitive.
-export async function readAuthority(databaseRoot, selection, { retainObjects = true, timings, resolution = 'closure', documents = true,
-  query: suppliedQuery, mechanics: suppliedMechanics, dataAccess: suppliedDataAccess } = {}) {
-  const dataAccess = suppliedDataAccess ?? await createDataAccess({
-    query: suppliedQuery ?? (await import(pathToFileURL(path.join(databaseRoot, 'src/query/run.mjs')))).query });
+// The frontdoor supplies `query` and invocation-local mechanics; direct extraction
+// can still use the standalone query primitive.
+export async function readAuthority(selection, options = {}, legacyOptions) {
+  // Lifecycle callers still pass an ignored first argument before the selection;
+  // their rebase is a later unit. Invocation passes the selection first.
+  if (typeof selection === 'string') { selection = options; options = legacyOptions ?? {}; }
+  const { retainObjects = true, timings, resolution = 'closure', documents = true,
+    query: suppliedQuery, mechanics: suppliedMechanics, dataAccess: suppliedDataAccess } = options;
+  const dataAccess = suppliedDataAccess ?? await createDataAccess({ query: suppliedQuery });
   const measure = async (name, work) => {
     const start = performance.now();
     try { return await work(); }

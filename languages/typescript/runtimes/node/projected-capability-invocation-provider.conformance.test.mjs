@@ -181,3 +181,47 @@ test("a missing request path fails closed", async () => {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+function declaredApplication(child) {
+  return {
+    bindingDocument: JSON.stringify(child.binding),
+    executionPlanDocument: JSON.stringify(child.plan),
+    fixturesDocument: JSON.stringify({ fixtureType: "consumer-capability-fixtures.v1", fixtures: [] }),
+    mechanicalSterilityDocument: JSON.stringify({ disposition: "PURE_PROJECTION_CONFORMS" })
+  };
+}
+
+test("a declared application composes from its documents without reading any path", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-kernel-composition-"));
+  const child = writeChildApplication(directory, {
+    expression: { expression: { op: "object", fields: {
+      received: { op: "path", from: "input", path: "request" },
+      composed: { op: "literal", value: true }
+    } } }
+  });
+  // The declared composition must not consult the file system: remove the tree
+  // the legacy binding would have read before invoking.
+  fs.rmSync(directory, { recursive: true, force: true });
+  const provider = createProjectedCapabilityInvocationProvider({});
+  const carrier = { childRequest: { request: "proof" }, metadata: { correlationId: "preserved" } };
+  const configuration = { ...portConfiguration(child), bindingRef: undefined, declaredApplication: declaredApplication(child) };
+  delete configuration.bindingRef;
+  const outcome = await provider(carrier, portContext(directory, configuration));
+  assert.deepEqual(outcome.outcomeValue, { ...carrier, childResult: { received: "proof", composed: true } });
+  assert.deepEqual(carrier, { childRequest: { request: "proof" }, metadata: { correlationId: "preserved" } }, "the provider must not mutate the carrier");
+});
+
+test("a declared application without a document or with a divergent plan digest fails closed", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-kernel-composition-"));
+  const child = writeChildApplication(directory);
+  fs.rmSync(directory, { recursive: true, force: true });
+  const provider = createProjectedCapabilityInvocationProvider({});
+  const carrier = { childRequest: {} };
+  const complete = declaredApplication(child);
+  const missing = { ...portConfiguration(child), declaredApplication: { ...complete, fixturesDocument: undefined } };
+  delete missing.bindingRef;
+  await assert.rejects(provider(carrier, portContext(directory, missing)), /DECLARED_APPLICATION_DOCUMENT_MISSING/);
+  const divergent = { ...portConfiguration(child), declaredApplication: { ...complete, executionPlanDocument: `${complete.executionPlanDocument} ` } };
+  delete divergent.bindingRef;
+  await assert.rejects(provider(carrier, portContext(directory, divergent)), /CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH/);
+});

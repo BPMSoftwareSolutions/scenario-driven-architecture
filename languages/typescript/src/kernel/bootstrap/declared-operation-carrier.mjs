@@ -1,4 +1,5 @@
 import { resolveCredentialStoreRealization, resolveCredentialVaultLocators } from './credential-realization.mjs';
+import { declaredAuthorityPortContext } from '../../../runtimes/node/declared-authority-reader.mjs';
 import { resolvePlatformMechanic } from './mechanic-registry.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -54,7 +55,7 @@ async function credentialVaultPortContext(binding, context) {
 }
 
 export async function executeDeclaredCapability({ capabilityId, scenarioId, namespaceId }, state, context, ancestry = []) {
-  const bundle = await context.readAuthority(context.databaseRoot,
+  const bundle = await context.readAuthority(
     { capabilityId, ...(context.deliveryTarget === undefined ? {} : { target: context.deliveryTarget }),
       ...(namespaceId === undefined ? {} : { namespaceId }),
       ...(scenarioId === undefined ? {} : { scenarioId }) }, { retainObjects: false, documents: false });
@@ -71,7 +72,7 @@ export async function executeDeclaredCapability({ capabilityId, scenarioId, name
       }
       const invokePort = await resolvePlatformMechanic(binding, context);
       if (typeof invokePort !== 'function') throw new Error('PLATFORM_MECHANIC_NOT_DECLARED:' + capabilityId + ':' + operation.portId);
-      const portContext = await credentialVaultPortContext(binding, context);
+      const portContext = await declaredAuthorityPortContext(binding, await credentialVaultPortContext(binding, context));
       current = await invokePort(resolveCredentialVaultLocators(binding.configuration), current, portContext);
       if (typeof context?.onState === 'function') { try { context.onState(current, operation); } catch { /* State observation is not execution authority. */ } }
     } else if (operation.kind === 'invoke-scenario') {

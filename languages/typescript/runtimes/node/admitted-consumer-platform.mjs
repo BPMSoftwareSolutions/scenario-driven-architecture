@@ -24,12 +24,59 @@ function readDocument(url) {
   return JSON.parse(fs.readFileSync(url, "utf8"));
 }
 
-export function loadPlanApplication(baseUrl, bindingRef) {
-  const bindingUrl = new URL(bindingRef, baseUrl);
-  const binding = readDocument(bindingUrl);
+// The declared composition carries no file base: nested bindings resolved from
+// it fail closed rather than reaching for a repository path.
+const DECLARED_APPLICATION_URL = new URL("declared-application:composition");
+
+function admitConsumerBindingType(binding) {
   if (!["projected-consumer-application-binding.v2", "projected-consumer-application-binding.v3"].includes(binding.bindingType)) {
     throw new Error(`CONSUMER_EXECUTION_PLAN_REQUIRED: '${String(binding.bindingType ?? "unversioned")}'.`);
   }
+}
+
+function admitConsumerPlan(binding, plan) {
+  const admittedPlanTypes = binding.bindingType === "projected-consumer-application-binding.v3"
+    ? ["consumer-execution-embodiment-plan.v3"]
+    : ["consumer-execution-embodiment-plan.v1", "consumer-execution-embodiment-plan.v2"];
+  if (!admittedPlanTypes.includes(plan.executionEmbodimentPlanType) || plan.target !== "node") {
+    throw new Error("CONSUMER_EXECUTION_PLAN_NOT_ADMITTED");
+  }
+}
+
+function declaredDocument(declaredApplication, name) {
+  const text = declaredApplication?.[name];
+  if (typeof text !== "string" || text.length === 0) throw new Error(`DECLARED_APPLICATION_DOCUMENT_MISSING: '${name}'`);
+  return text;
+}
+
+// Compose a separately projected child application from the declared documents
+// a Port row carries (binding, execution plan, fixtures, mechanical sterility
+// and conformance). No file read and no path arithmetic: the documents are the
+// declaring row's data, and the digest pins are verified exactly as the file
+// path verified them.
+export function composePlanApplication(declaredApplication) {
+  const binding = JSON.parse(declaredDocument(declaredApplication, "bindingDocument"));
+  admitConsumerBindingType(binding);
+  const encodedPlan = declaredDocument(declaredApplication, "executionPlanDocument");
+  const observedDigest = `sha256:${crypto.createHash("sha256").update(encodedPlan).digest("hex")}`;
+  if (observedDigest !== binding.executionPlanDigest) {
+    throw new Error(`CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH: expected '${binding.executionPlanDigest}' observed '${observedDigest}'.`);
+  }
+  const plan = JSON.parse(encodedPlan);
+  admitConsumerPlan(binding, plan);
+  return Object.freeze({
+    bindingUrl: DECLARED_APPLICATION_URL,
+    binding: Object.freeze(binding),
+    plan: Object.freeze(plan),
+    fixtures: JSON.parse(declaredDocument(declaredApplication, "fixturesDocument")),
+    mechanicalSterility: JSON.parse(declaredDocument(declaredApplication, "mechanicalSterilityDocument"))
+  });
+}
+
+export function loadPlanApplication(baseUrl, bindingRef) {
+  const bindingUrl = new URL(bindingRef, baseUrl);
+  const binding = readDocument(bindingUrl);
+  admitConsumerBindingType(binding);
   const planUrl = new URL(binding.executionPlan, bindingUrl);
   const encodedPlan = fs.readFileSync(planUrl, "utf8");
   const observedDigest = `sha256:${crypto.createHash("sha256").update(encodedPlan).digest("hex")}`;
@@ -37,12 +84,7 @@ export function loadPlanApplication(baseUrl, bindingRef) {
     throw new Error(`CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH: expected '${binding.executionPlanDigest}' observed '${observedDigest}'.`);
   }
   const plan = JSON.parse(encodedPlan);
-  const admittedPlanTypes = binding.bindingType === "projected-consumer-application-binding.v3"
-    ? ["consumer-execution-embodiment-plan.v3"]
-    : ["consumer-execution-embodiment-plan.v1", "consumer-execution-embodiment-plan.v2"];
-  if (!admittedPlanTypes.includes(plan.executionEmbodimentPlanType) || plan.target !== "node") {
-    throw new Error("CONSUMER_EXECUTION_PLAN_NOT_ADMITTED");
-  }
+  admitConsumerPlan(binding, plan);
   return Object.freeze({
     bindingUrl,
     binding: Object.freeze(binding),

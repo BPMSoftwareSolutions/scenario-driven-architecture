@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+import { readBoundProviderAuthority } from "./declared-authority-reader.mjs";
+
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
 
@@ -307,6 +309,18 @@ function readBoundAuthority(reference, expectedDigest, bindingUrl) {
   if (actualDigest !== expectedDigest) throw new Error(`JSON_AUTHORITY_DIGEST_MISMATCH:${reference}`);
   const source = decodeUtf8(bytes);
   return { reference, digest: actualDigest, source, document: parseLosslessJson(source) };
+}
+
+const PROVIDER_AUTHORITY_CODES = Object.freeze({
+  incomplete: "JSON_AUTHORITY_BINDING_INCOMPLETE",
+  localFileRequired: "JSON_AUTHORITY_LOCAL_FILE_REQUIRED",
+  digestMismatch: (reference) => `JSON_AUTHORITY_DIGEST_MISMATCH:${reference}`
+});
+
+function readBoundProviderAuthorityDocument(reference, expectedDigest, contextOrBindingUrl) {
+  const { digest, bytes } = readBoundProviderAuthority(reference, expectedDigest, contextOrBindingUrl, PROVIDER_AUTHORITY_CODES);
+  const source = decodeUtf8(bytes);
+  return { reference, digest, source, document: parseLosslessJson(source) };
 }
 
 function finding(code, resource, message, severity = "ERROR", extra = {}) {
@@ -694,7 +708,10 @@ export function invokeJsonAuthorityIngestion(configuration, input, bindingUrl) {
     ["versionPolicyRef", "versionPolicyDigest"],
     ["providerAuthorityRef", "providerAuthorityDigest"]
   ];
-  const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) => [referenceKey, readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)]));
+  const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) => [referenceKey,
+    referenceKey === "providerAuthorityRef"
+      ? readBoundProviderAuthorityDocument(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)
+      : readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)]));
   if (typeof configuration?.requestContractId !== "string" || typeof configuration?.receiptType !== "string" ||
       !configuration?.dispositions || ["conformant", "open", "rejected"].some((key) => typeof configuration.dispositions[key] !== "string")) {
     throw new Error("JSON_AUTHORITY_CONTRACT_MAPPING_INCOMPLETE");

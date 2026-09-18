@@ -239,8 +239,45 @@
           }
         ]
       }
+    },
+    {
+      "readId": "provider-authority",
+      "purpose": "Resolve one declared provider authority by its stable identity or by a locator (source path or published relative reference), returning the exact retained content bytes and their digest. Providers verify the bound digest over these bytes, so no repository path is dereferenced at runtime.",
+      "sourceKind": "tsql",
+      "statement": "DECLARE @authority_id nvarchar(400)=CONVERT(nvarchar(400), JSON_VALUE(@input,'$.authorityId'));\nDECLARE @reference nvarchar(400)=CONVERT(nvarchar(400), JSON_VALUE(@input,'$.reference'));\nIF @authority_id IS NULL AND @reference IS NULL THROW 51000,'PROVIDER_AUTHORITY_REFERENCE_REQUIRED',1;\nSELECT d.declared_id,\n       JSON_VALUE(d.definition_json,'$.semantics.authorityId') AS authority_id,\n       JSON_VALUE(d.definition_json,'$.semantics.platformCapabilityId') AS platform_capability_id,\n       JSON_VALUE(d.definition_json,'$.semantics.contentDigest') AS content_digest,\n       co.byte_length,\n       co.content_bytes\nINTO #declared_provider_authority\nFROM analysis.v_selected_semantic_definition d\nJOIN source.content_object co\n  ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)\nWHERE d.estate_model_pk=@estate_model_pk AND d.object_kind='AUTHORITY'\n  AND (@authority_id IS NULL OR d.declared_id=@authority_id)\n  AND (@reference IS NULL OR d.declared_id=@reference\n       OR JSON_VALUE(d.definition_json,'$.semantics.sourcePath')=@reference\n       OR EXISTS (SELECT 1 FROM OPENJSON(d.definition_json,'$.semantics.locators') l WHERE l.value=@reference));\nDECLARE @matches bigint=(SELECT COUNT_BIG(*) FROM #declared_provider_authority);\nIF @matches=0 THROW 51000,'PROVIDER_AUTHORITY_NOT_DECLARED',1;\nIF @matches>1 THROW 51000,'PROVIDER_AUTHORITY_AMBIGUOUS',1;\nSELECT * FROM #declared_provider_authority;",
+      "parameters": [
+        {
+          "parameter": "input",
+          "kind": "invocation-input-json",
+          "fields": [
+            "authorityId",
+            "reference",
+            "digest"
+          ]
+        },
+        {
+          "parameter": "estate_model_pk",
+          "kind": "pinned-session"
+        }
+      ],
+      "resultMapping": {
+        "recordsets": [
+          {
+            "index": 0,
+            "role": "declared-provider-authority",
+            "columns": [
+              "declared_id",
+              "authority_id",
+              "platform_capability_id",
+              "content_digest",
+              "byte_length",
+              "content_bytes"
+            ]
+          }
+        ]
+      }
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:cf98b02d63af82a23f0fedbb66c57d66fa228134d252b0ba138902fc552b2038"
+  "authorityDigest": "sha256:1242fad26bd73bbd78044678b1a31d1824f8f85473cd797220250624c4e32e9c"
 }

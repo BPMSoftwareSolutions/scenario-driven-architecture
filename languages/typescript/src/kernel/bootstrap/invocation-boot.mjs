@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readRuntimeConfiguration } from './runtime-configuration.mjs';
-import { createDatabaseConnectBoundary } from './database-connect-boundary.mjs';
-import { withDatabaseReadSession } from './database-read-session.mjs';
+import { readKernelBootConfiguration } from './runtime-configuration.mjs';
+import { createDatabaseConnectBoundary, connectionString, sql } from './database-connect-boundary.mjs';
+import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
@@ -75,19 +75,13 @@ function buildCanonicalInput(declared, type, raw) {
 // database connection, one pinned read session, the declared authority reads,
 // and the carrier that resolves the declared operations to platform mechanics.
 // The declared meaning lives in rows; this function chooses none of it.
-export async function invokeDeclaredCapability({ configurationFile, request, onObservation }) {
-  const config = await readRuntimeConfiguration(configurationFile);
-  const { databaseRoot, sdaRoot } = config;
-  const { config: readDatabaseConfig, stable, hash, digest } = await import(pathToFileURL(path.join(databaseRoot, 'src/core.mjs')));
-  const { connectionString, sql } = await import(pathToFileURL(path.join(databaseRoot, 'src/ingest/database.mjs')));
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs } = await readDatabaseConfig();
+export async function invokeDeclaredCapability({ request, onObservation, bootConfiguration }) {
+  const config = bootConfiguration ?? readKernelBootConfiguration();
+  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: connectionString(connectionEnvironmentVariable),
     connectionName: connectionEnvironmentVariable, requestTimeoutMs });
-  const { normalizeSql } = await import(pathToFileURL(path.join(databaseRoot, 'src/query/run.mjs')));
-  const { pinModel } = await import(pathToFileURL(path.join(databaseRoot, 'src/query/model-pin.mjs')));
-  const processEvidence = restrictMemoryProcess(config);
-  config.spawnDeclared = processEvidence.spawnDeclared;
+  const processEvidence = restrictMemoryProcess({ sdaRoot });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
@@ -110,10 +104,10 @@ export async function invokeDeclaredCapability({ configurationFile, request, onO
       // declaration cache is consulted, and callers receive independent values.
       const declarations = new Map();
       let authorityIdentity, mechanics;
-      const readSelectedAuthority = async (root, selection, options = {}) => {
+      const readSelectedAuthority = async (selection, options = {}) => {
         const key = JSON.stringify([selection]);
         if (declarations.has(key)) return structuredClone(declarations.get(key));
-        const bundle = await readAuthority(root, selection, { ...options, query: readQuery, mechanics });
+        const bundle = await readAuthority(selection, { ...options, query: readQuery, mechanics });
         authorityIdentity ??= bundle.authority;
         if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
           field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
@@ -129,10 +123,10 @@ export async function invokeDeclaredCapability({ configurationFile, request, onO
       const capturePlan = value => {
         if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
       };
-      const executionContext = { databaseRoot, sdaRoot, deliveryTarget: delivery.defaultTarget,
-        spawnDeclared: config.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
+      const executionContext = { sdaRoot, deliveryTarget: delivery.defaultTarget,
+        spawnDeclared: processEvidence.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
         onState: capturePlan };
-      const bundle = await measure('readAuthority', () => readSelectedAuthority(databaseRoot, selection,
+      const bundle = await measure('readAuthority', () => readSelectedAuthority(selection,
         { retainObjects: false, documents: false, timings: timings.queries }));
       const cli = readCliConfiguration(bundle);
       const selected = bundle.authority.recordsets[0][0];

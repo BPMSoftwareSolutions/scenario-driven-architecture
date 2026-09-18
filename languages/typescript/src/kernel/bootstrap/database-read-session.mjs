@@ -1,3 +1,36 @@
+import { createHash } from 'node:crypto';
+import { sql } from './database-connect-boundary.mjs';
+
+// The session's identity and result primitives. They live in the kernel ground
+// with the driver: model pin, normalization, and the stable/digest functions
+// that identity every read result.
+export const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+export const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+export function stable(value) {
+  if (Array.isArray(value)) return '[' + Array.from(value, v => v === undefined ? 'null' : stable(v)).join(',') + ']';
+  if (value && typeof value === 'object') return '{' + Object.keys(value).filter(k => value[k] !== undefined).sort(compare).map(k => JSON.stringify(k) + ':' + stable(value[k])).join(',') + '}';
+  return JSON.stringify(value);
+}
+export const hash = value => digest(stable(value));
+export function normalizeSql(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (Buffer.isBuffer(value)) return { sqlType: 'varbinary', base64: value.toString('base64') };
+  if (typeof value === 'bigint') return value.toString();
+  if (Array.isArray(value)) return value.map(normalizeSql);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, normalizeSql(v)]));
+  return value;
+}
+
+// Shared by observation and preparation publication: neither may straddle a
+// selected-model change. Definition identity also invalidates derived results.
+export async function pinModel(tx) {
+  await new sql.Request(tx).query("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=30000; IF @r<0 THROW 51000,'Cannot pin inspection model',1;");
+  const pinned = (await new sql.Request(tx).query("SELECT m.estate_model_pk,'sha256:'+LOWER(CONVERT(varchar(64),s.snapshot_digest,2)) snapshot_id,'sha256:'+LOWER(CONVERT(varchar(64),m.mapping_manifest_digest,2)) projection_id FROM source.current_model cm WITH(HOLDLOCK) JOIN source.estate_model m ON m.estate_model_pk=cm.estate_model_pk JOIN source.estate_snapshot s ON s.estate_snapshot_pk=m.estate_snapshot_pk WHERE cm.singleton_id=1")).recordset[0];
+  if (!pinned) throw new Error('NO_LOADED_SNAPSHOT');
+  const definitions = (await new sql.Request(tx).query("SELECT s.name+'.'+o.name AS object_name,o.type,m.definition FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id JOIN sys.sql_modules m ON m.object_id=o.object_id WHERE s.name IN('sidefx','analysis') AND o.type IN('V','IF','TF','FN') ORDER BY s.name COLLATE Latin1_General_100_BIN2,o.name COLLATE Latin1_General_100_BIN2")).recordset;
+  return { ...pinned, definitions, viewDefinitionDigest: digest(Buffer.from(stable(definitions))) };
+}
+
 // One invocation owns one pinned, impersonated connection. Never reuse it across
 // invocations: NO REVERT survives rollback, so its dedicated pool must be closed.
 export async function withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit }, invoke, { beforePin } = {}) {

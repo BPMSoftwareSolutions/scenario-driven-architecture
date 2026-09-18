@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+import { readBoundProviderAuthority } from "./declared-authority-reader.mjs";
+
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
 
@@ -64,6 +66,23 @@ function readBoundAuthority(reference, expectedDigest, bindingUrl) {
   if (actualDigest !== expectedDigest) throw new Error(`SEMANTIC_VECTOR_AUTHORITY_DIGEST_MISMATCH:${reference}`);
   const source = decodeUtf8(bytes);
   return { reference, digest: actualDigest, source, document: JSON.parse(source) };
+}
+
+const PROVIDER_AUTHORITY_CODES = Object.freeze({
+  incomplete: "SEMANTIC_VECTOR_AUTHORITY_BINDING_INCOMPLETE",
+  localFileRequired: "SEMANTIC_VECTOR_AUTHORITY_LOCAL_FILE_REQUIRED",
+  digestMismatch: (reference) => `SEMANTIC_VECTOR_AUTHORITY_DIGEST_MISMATCH:${reference}`
+});
+
+function readBoundProviderAuthorityDocument(reference, expectedDigest, contextOrBindingUrl) {
+  const { digest, bytes } = readBoundProviderAuthority(reference, expectedDigest, contextOrBindingUrl, PROVIDER_AUTHORITY_CODES);
+  const source = decodeUtf8(bytes);
+  return { reference, digest, source, document: JSON.parse(source) };
+}
+
+function declaredAuthoritySource(contextOrBindingUrl, bindingUrl) {
+  if (contextOrBindingUrl !== null && typeof contextOrBindingUrl === "object" && !(contextOrBindingUrl instanceof URL)) return contextOrBindingUrl;
+  return bindingUrl ?? contextOrBindingUrl;
 }
 
 function normalizedAjvMessage(errors) {
@@ -186,7 +205,9 @@ export function invokeSemanticVectorIndex(configuration, input, contextOrBinding
     ["providerAuthorityRef", "providerAuthorityDigest"]
   ];
   const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) =>
-    [referenceKey, readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], authorityBaseUrl)]));
+    [referenceKey, referenceKey === "providerAuthorityRef"
+      ? readBoundProviderAuthorityDocument(configuration?.[referenceKey], configuration?.[digestKey], declaredAuthoritySource(contextOrBindingUrl, bindingUrl))
+      : readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], authorityBaseUrl)]));
 
   const inputAjv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });
   const inputValidator = inputAjv.compile(authorities.inputContractRef.document);

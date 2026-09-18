@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+import { readBoundProviderAuthority } from "./declared-authority-reader.mjs";
+
 const require = createRequire(import.meta.url);
 const Ajv2020 = require("ajv/dist/2020").default;
 
@@ -76,6 +78,18 @@ function readBoundAuthority(reference, expectedDigest, bindingUrl) {
   if (actualDigest !== expectedDigest) throw new Error(`PROOF_BINDING_AUTHORITY_DIGEST_MISMATCH:${reference}`);
   const source = decodeUtf8(bytes);
   return { reference, digest: actualDigest, source, document: JSON.parse(source) };
+}
+
+const PROVIDER_AUTHORITY_CODES = Object.freeze({
+  incomplete: "PROOF_BINDING_AUTHORITY_BINDING_INCOMPLETE",
+  localFileRequired: "PROOF_BINDING_AUTHORITY_LOCAL_FILE_REQUIRED",
+  digestMismatch: (reference) => `PROOF_BINDING_AUTHORITY_DIGEST_MISMATCH:${reference}`
+});
+
+function readBoundProviderAuthorityDocument(reference, expectedDigest, contextOrBindingUrl) {
+  const { digest, bytes } = readBoundProviderAuthority(reference, expectedDigest, contextOrBindingUrl, PROVIDER_AUTHORITY_CODES);
+  const source = decodeUtf8(bytes);
+  return { reference, digest, source, document: JSON.parse(source) };
 }
 
 function normalizedAjvMessage(errors) {
@@ -270,7 +284,10 @@ export function invokeProofBindingEvaluation(configuration, input, bindingUrl) {
     ["recordContractRef", "recordContractDigest"],
     ["providerAuthorityRef", "providerAuthorityDigest"]
   ];
-  const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) => [referenceKey, readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)]));
+  const authorities = Object.fromEntries(requiredBindings.map(([referenceKey, digestKey]) => [referenceKey,
+    referenceKey === "providerAuthorityRef"
+      ? readBoundProviderAuthorityDocument(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)
+      : readBoundAuthority(configuration?.[referenceKey], configuration?.[digestKey], bindingUrl)]));
   const inputAjv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });
   const inputValidator = inputAjv.compile(authorities.inputContractRef.document);
   const recordAjv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });

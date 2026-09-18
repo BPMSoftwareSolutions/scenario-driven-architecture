@@ -70,10 +70,11 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@sda/semantic-execution-graph-resolver": "file:languages/typescript/runtimes/node/semantic-execution-graph",
     "@cucumber/gherkin": "42.0.1",
     "@cucumber/messages": "34.2.1",
+    "@sda/semantic-execution-graph-resolver": "file:languages/typescript/runtimes/node/semantic-execution-graph",
     "mammoth": "1.12.1",
+    "mssql": "12.7.0",
     "pdf-parse": "1.1.1"
   },
   "optionalDependencies": {

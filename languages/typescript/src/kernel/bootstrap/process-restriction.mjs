@@ -7,9 +7,11 @@ import { createHash } from 'node:crypto';
 // Credential lookup finishes before this boundary. Thereafter only the planner's
 // read-only platform revision read and checked, declared consumer providers may
 // leave the Node process. General child-process calls remain unavailable.
-export function restrictMemoryProcess({ databaseRoot, sdaRoot }) {
+export function restrictMemoryProcess({ sdaRoot }) {
   if (!process.permission || process.permission.has('fs.write')) throw new Error('FILESYSTEM_WRITES_MUST_BE_DISABLED');
-  const forbidden = [path.resolve('embodiments'), path.join(databaseRoot, 'data')];
+  // The memory-only pinned session forbids retained objects and receipts, so no
+  // expanded-body cache path is part of the kernel ground to forbid here.
+  const forbidden = [path.resolve('embodiments')];
   if (forbidden.some(root => process.permission.has('fs.read', root))) throw new Error('CAPABILITY_CACHE_READS_MUST_BE_DISABLED');
   const childCalls = [];
   const execFileSync = childProcess.execFileSync;
