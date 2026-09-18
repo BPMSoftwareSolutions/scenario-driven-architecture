@@ -378,8 +378,16 @@ export function buildCompatibilityManifest({ rid, revision, artifactDigest, mani
   return manifest;
 }
 
-function nodeEntryArgs(installRoot, hostOs) {
-  if (hostOs !== 'windows') return null;
+export function nodeEntryArgs(installRoot, hostOs) {
+  // Off Windows the delivered command is the Node interpreter running the
+  // admitted entry from the install root: the manifest records the args on
+  // every RID, never `null`, so `accept` resolves the declared entry there.
+  if (hostOs !== 'windows') {
+    return [
+      `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
+      '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
+    ];
+  }
   // The vault reads are granted by their own roots, never the whole sfx
   // directory: the install root lives under it, and granting the parent would
   // also grant the forbidden `embodiments` path under the install root.

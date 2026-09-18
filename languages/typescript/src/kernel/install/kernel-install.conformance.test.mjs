@@ -9,11 +9,11 @@ import { applyCredential } from '../../../runtimes/node/secret-vault-provider.mj
 import { createGovernedEffectContext } from '../../../runtimes/node/native-mechanic-primitives.mjs';
 import {
   ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE, CREDENTIAL_ENVIRONMENT_NAMES, EQUITY_OBSERVED_PATH_DIGEST,
-  KernelInstallError, OBJECTIVE_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
+  KernelInstallError, OBJECTIVE_OBSERVED_PATH_DIGEST, RIDS, SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
   SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST, acceptKernel,
   acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
-  deliveryCommand, hostRid, manifestDigestOf, provisionKernel, resolveInstallRoot, stableJson, switchEstate,
-  verifyInstall
+  deliveryCommand, hostRid, manifestDigestOf, nodeEntryArgs, provisionKernel, resolveInstallRoot, stableJson,
+  switchEstate, verifyInstall
 } from './kernel-install.mjs';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
@@ -25,6 +25,29 @@ test('host rid and default roots follow the install matrix', () => {
   assert.throws(() => hostRid('sunos', 'x64'), error => error instanceof KernelInstallError && error.code === 'KERNEL_RID_UNSUPPORTED');
   assert.equal(defaultInstallRoot({ LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' }, 'win32'), path.join('C:\\Users\\dev\\AppData\\Local', 'sfx', 'kernel'));
   assert.ok(defaultInstallRoot({ XDG_DATA_HOME: '/data' }, 'linux').replaceAll('\\', '/').endsWith('sfx/kernel'));
+});
+
+test('a non-Windows manifest resolves the Node entry command', () => {
+  const installRoot = path.join(os.tmpdir(), 'sfx-node-accept-resolve');
+  for (const rid of ['osx-x64', 'osx-arm64', 'linux-x64', 'linux-arm64']) {
+    const args = nodeEntryArgs(installRoot, RIDS[rid].hostOs);
+    assert.ok(Array.isArray(args) && args.length > 0, `${rid} records entry args`);
+    const manifest = buildManifest({
+      rid, language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+      publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
+      entryPoint: 'languages/typescript/src/kernel/bootstrap/entry.mjs',
+      entryInterpreter: process.execPath, entryArgs: args,
+      observationStatus: 'OFFERED', vaultStatus: 'OWED', conformanceReceipt: 'receipt.json'
+    });
+    const resolved = deliveryCommand(manifest, installRoot);
+    assert.equal(resolved.command, process.execPath);
+    assert.deepEqual(resolved.args, [
+      `${installRoot}/languages/typescript/src/kernel/bootstrap/entry.mjs`,
+      '--stdin-envelope', '--config', 'kernel-host.json'
+    ]);
+    assert.equal(resolved.entryPath,
+      path.resolve(installRoot, 'languages/typescript/src/kernel/bootstrap/entry.mjs'));
+  }
 });
 
 test('stable json and manifest digest exclude the audit fields', () => {

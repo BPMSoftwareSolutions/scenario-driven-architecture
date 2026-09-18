@@ -485,9 +485,9 @@ effect authority marks 18 mechanics `nativeFloor: true` (for example
 
 | language | installer home | CLI modes |
 |---|---|---|
-| node | `languages/typescript/src/kernel/install/kernel-install.mjs` | `install`, `verify`, `switch`, `provision` |
-| python | `languages/python/src/scenario_kernel/kernel/install/kernel_install.py` | `install`, `verify`, `switch`, `provision` |
-| csharp | `languages/csharp/src/ScenarioKernel/Install/` (`KernelInstallCommand.cs`, `KernelInstaller.cs`, `KernelInstallContract.cs`, `EstateSwitch.cs`, `KernelProvision.cs`) | `install`, `verify`, `switch`, `provision` dispatched from `KernelEntry.Main` |
+| node | `languages/typescript/src/kernel/install/kernel-install.mjs` | `install`, `verify`, `switch`, `provision`, `accept` |
+| python | `languages/python/src/scenario_kernel/kernel/install/kernel_install.py` | `install`, `verify`, `switch`, `provision`, `accept` |
+| csharp | `languages/csharp/src/ScenarioKernel/Install/` (`KernelInstallCommand.cs`, `KernelInstaller.cs`, `KernelInstallContract.cs`, `EstateSwitch.cs`, `KernelProvision.cs`, `KernelAcceptance.cs`) | `install`, `verify`, `switch`, `provision`, `accept` dispatched from `KernelEntry.Main` |
 
 The contract is stated identically in the three bodies ("Contract (identical in
 …)", `kernel-install.mjs:11-14`, `kernel_install.py:10-15`,
@@ -516,9 +516,9 @@ Required fields (`sfx-kernel-install-manifest.v1.schema.json:6-11`):
 - `artifactDigest` is a deterministic manifest-of-tree digest:
   newline-joined, sorted `relative-path TAB sha256(content)` lines, hashed
   whole, prefixed `sha256:` (`kernel-install.mjs:167-187`,
-  `kernel_install.py:136-151`, `KernelInstallContract.cs:90-118`). The three
+  `kernel_install.py:136-151`, `KernelInstallContract.cs:90-118`). The four
   metadata files (`kernel-install-manifest.json`, `kernel-manifest.json`,
-  `kernel-install-receipt.json`) are excluded.
+  `kernel-install-receipt.json`, `kernel-acceptance-receipt.json`) are excluded.
 - `manifestDigest` is the stable-JSON (sorted keys) hash of the manifest with
   `manifestDigest` and `publishedAt` excluded
   (`kernel-install.mjs:162-165`, `kernel_install.py:131-133`,
@@ -625,6 +625,49 @@ closures:
   (`boot-credential.conformance.test.mjs`) now resolves its provider module
   from its own module path, not the process working directory; it passes when
   invoked from an unrelated directory.
+
+### 4.8 The turnkey acceptance command (`accept`)
+
+All three installer CLIs add
+
+```
+<installer> accept [--install-root DIR] [--manifest FILE] [--timeout MS]
+```
+
+It verifies the admitted install, derives the entry's declared delivery
+command from the manifest (`entryInterpreter`/`entryArgs`, `{installRoot}`
+resolved) and runs the three recorded acceptance invocations through the
+declared `sfx-command-delivery.v1` carrier with every credential environment
+name (`DB_CONNECTION_STRING`, `RAPID_API_KEY`, `LOC_OPENAI_API_KEY`,
+`LOC_GEMINI_API_KEY`, `sidefx-connection-string`) absent, case-insensitively:
+
+| invocation | compared reading |
+|---|---|
+| `capability invoke say-hello-world --input {}` | observed `sha256:20864ba2…`, canonical `sha256:8b859397…`, realized `sha256:f7655bd9…` |
+| `capability invoke resolve-equity-market-price-evidence --display --input AVGO` | observed `sha256:c507678e…` and a live AVGO payload (`symbol`, `observedPrice > 0`, `marketState`) |
+| `capability observe request-capability-from-objective --input "What is Broadcom's current market price?" --json` | observed `sha256:26c85c04…`, overlay and story present |
+
+It writes a manifest-stamped `sfx-kernel-acceptance.v1` receipt
+(`kernel-acceptance-receipt.json`, metadata-excluded from the artifact digest)
+next to the install manifest and exits 0 only when all three matched. Any
+mismatch, failed delivery, timeout, or unresolvable entry arguments
+(`KERNEL_ACCEPTANCE_ENTRY_NOT_RESOLVED` for a manifest with no entry args)
+writes the `REJECTED` receipt and exits 4. The entry-args guard is what makes
+the non-Windows Node seam fail closed: those manifests currently record
+`entryArgs: null` (`kernel-install.mjs:381-382`), so Node acceptance there
+refuses rather than spawning a bare interpreter.
+
+Observed here (`win-x64`, 2026-09-18): the installed C# kernel passed all
+three invocations with every credential name scrubbed from the child
+environment (`RAPID_API_KEY`, `LOC_OPENAI_API_KEY`, `LOC_GEMINI_API_KEY` and
+`sidefx-connection-string` were present in the parent and absent in the
+children); the live equity payload read `observedPrice 357.61 / marketState
+POST`. Receipt:
+`sfx-embody/evidence/vault-20260916/cross-host/windows-csharp/windows-csharp.kernel-acceptance-receipt.json`
+(ignored tree). The WSL `linux-x64` attempt installed all three kernels
+natively and recorded every `provision` failing closed with `VAULT_SEALED`
+because the Secret Service session bus is absent; the macOS runbook is
+`sfx-embody/docs/cross-host-acceptance.md`.
 
 ---
 

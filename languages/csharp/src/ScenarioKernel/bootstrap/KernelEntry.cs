@@ -97,7 +97,7 @@ public static class KernelEntry
         // is dispatched before the capability carrier, and it spawns the
         // installer's own commands, so the kernel process profile does not
         // confine it.
-        if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision")
+        if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision" or "accept")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
         // The selected launch profile is applied before the carrier runs: on
         // Windows the entry re-execs itself under the low-integrity token, and

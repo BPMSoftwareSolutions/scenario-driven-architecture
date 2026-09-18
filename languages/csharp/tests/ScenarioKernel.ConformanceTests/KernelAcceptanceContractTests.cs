@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Bootstrap;
 using ScenarioKernel.Install;
@@ -111,6 +112,41 @@ public sealed class KernelAcceptanceContractTests
         finally
         {
             Environment.SetEnvironmentVariable("RAPID_API_KEY", decoy);
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task The_physical_entry_dispatches_accept_before_the_carrier()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sfx-accept-entry-" + Guid.NewGuid());
+        try
+        {
+            var install = CreateFakeInstall(root, KernelAcceptance.SayHelloWorldObservedPathDigest);
+            var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+            var startInfo = new ProcessStartInfo(host)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            startInfo.ArgumentList.Add("exec");
+            startInfo.ArgumentList.Add(typeof(KernelEntry).Assembly.Location);
+            startInfo.ArgumentList.Add("accept");
+            startInfo.ArgumentList.Add("--install-root");
+            startInfo.ArgumentList.Add(install.InstallDir);
+            using var process = Process.Start(startInfo)!;
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            await process.WaitForExitAsync(cancellation.Token);
+            Assert.True(process.ExitCode == 0, await stderr);
+            var summary = JsonNode.Parse(await stdout)!.AsObject();
+            Assert.Equal("ACCEPTED", summary["status"]!.GetValue<string>());
+            Assert.True(File.Exists(Path.Combine(install.InstallDir, KernelAcceptance.ReceiptFileName)));
+        }
+        finally
+        {
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
     }
