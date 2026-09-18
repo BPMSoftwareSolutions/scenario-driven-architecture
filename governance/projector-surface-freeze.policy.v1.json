@@ -1,0 +1,40 @@
+{
+  "policyType": "projector-surface-freeze.v1",
+  "policyId": "sda-consumer-projector-surface-freeze.v1",
+  "authority": [
+    "docs/decisions/0013-hand-authored-surface-is-language-resolvers-only.md (section 4 fractal closure; section 5 monotonic shrinkage)",
+    "docs/decisions/0014-admit-one-versioned-execution-graph-bootstrap-compiler.md",
+    "governance/workspace/governance-rules.json (K029)"
+  ],
+  "subject": "tools/src/consumer-projection/projection",
+  "evaluator": "artifacts/tools/dist/consumer-projection/proof/mechanical-sterility-evaluator.js",
+  "baseline": {
+    "recordedAt": "2026-09-17",
+    "recordedAtRevision": "0bff62b",
+    "files": 9,
+    "totalMechanics": 4004,
+    "note": "N-PROJ findings from the SDA tools UID homing ledger section 5. Counts are the twelve-counter evaluator's violation totals, including its per-file meaning-hidden-in-text floor. The frozen surface may only shrink; additions and per-file growth are rejected while homing proceeds."
+  },
+  "growthDisposition": "PROJECTOR_SURFACE_EXPANSION",
+  "mechanicGrowthDisposition": "PROJECTOR_MECHANIC_GROWTH",
+  "unmeasurableDisposition": "PROJECTOR_SURFACE_UNMEASURABLE",
+  "boundaryAbuseDisposition": "PROJECTION_TOOLING_DECLARED_AS_RESOLVER_BOUNDARY",
+  "homing": {
+    "status": "BLOCKED",
+    "missingPrerequisite": "An admitted versioned bootstrap compiler whose closed surface projects the central consumer projector, with reproducible self-hosting evidence (ADR-0013 section 4).",
+    "soleAdmission": "governance/admitted-bootstrap-compiler.policy.v1.json (policyId sda-execution-graph-bootstrap.v1)",
+    "soleAdmissionState": "CLOSED; enumerates only tools/src/execution-graph/**, is not a resolver boundary (ADR-0014 section 2), and ADR-0014 section 5 forbids a second bootstrap"
+  },
+  "surfaceListIsClosed": true,
+  "surface": [
+    { "path": "tools/src/consumer-projection/projection/csharp/capability-execution-emitter.ts", "mechanics": 1076, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/csharp/expression-emitter.ts", "mechanics": 477, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/csharp/mechanic-registry.ts", "mechanics": 29, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/expression-emitter.ts", "mechanics": 257, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/mechanic-registry.ts", "mechanics": 131, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/node/capability-execution-emitter.ts", "mechanics": 880, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/pattern-binder.ts", "mechanics": 330, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/python/capability-execution-emitter.ts", "mechanics": 557, "evidence": "N-PROJ" },
+    { "path": "tools/src/consumer-projection/projection/python/expression-emitter.ts", "mechanics": 267, "evidence": "N-PROJ" }
+  ]
+}

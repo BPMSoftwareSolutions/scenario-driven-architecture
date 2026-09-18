@@ -9,6 +9,7 @@
     "exactOptionalPropertyTypes": true,
     "declaration": true,
     "rootDir": "src",
+    "rootDirs": ["src", "../languages/typescript/dist/src/kernel"],
     "outDir": "../artifacts/tools/dist",
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,

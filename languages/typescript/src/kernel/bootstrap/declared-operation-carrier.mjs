@@ -1,0 +1,88 @@
+import { resolveCredentialStoreRealization, resolveCredentialVaultLocators } from './credential-realization.mjs';
+import { resolvePlatformMechanic } from './mechanic-registry.mjs';
+
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function readRecords(bundle) {
+  return [...(bundle?.authority?.recordsets?.[1] ?? []), ...(bundle?.authority?.recordsets?.[2] ?? [])];
+}
+function readJsonDocument(bundle, suffix) {
+  for (const record of readRecords(bundle)) {
+    if (typeof record.source_path !== 'string' || !record.source_path.endsWith(suffix)) continue;
+    try { return JSON.parse(Buffer.from(record.content_bytes.base64, 'base64').toString('utf8')); } catch { /* not authority */ }
+  }
+  return null;
+}
+function readRootAuthority(bundle, scenarioId) {
+  if (bundle.graphSource) return bundle.graphSource.executionAuthorities?.find(a => a.owningScenarioId === scenarioId) ?? null;
+  const authorities = readJsonDocument(bundle, '/execution-authorities.authority.json');
+  return authorities?.executionAuthorities?.find(a => a.owningScenarioId === scenarioId) ?? null;
+}
+function readEstatePortBinding(bundle, portId) {
+  if (bundle.graphSource) return bundle.graphSource.interfaceAuthority?.portBindings?.find(b => b.portId === portId) ?? null;
+  const interfaces = readJsonDocument(bundle, '/interfaces.authority.json');
+  return interfaces?.portBindings?.find(b => b.portId === portId) ?? null;
+}
+function ownerOfScenario(bundle, scenarioId) {
+  return bundle.closure.recordsets[0].find(r => r.downstream_scenario_id === scenarioId)?.owning_capability_id ?? null;
+}
+
+// Execute a capability's declared execution authority as a sequence of declared
+// operations: a platform mechanic transforms the running state, and a composed
+// Scenario runs its own declared operations with that state. State is threaded
+// exactly as the declared authority orders it. A Port binding that names an
+// estate provider module is refused: the estate is not a resolver (G7), and the
+// declared re-declaration to a platform mechanic or declared read is the fix.
+// A Port binding may declare the host's credential-store realization through the
+// ordinary provider-profile path (`overlayBindings` mechanicId -> profileId,
+// `providers` profileId -> module/export). The resolved realization is placed on
+// the effect-context override the kernel host consumes; it owns key custody, so
+// no key material is copied onto the context, state, results or evidence. One
+// resolution serves the whole invocation.
+const credentialStoreRealizations = new WeakMap();
+async function credentialVaultPortContext(binding, context) {
+  if (!object(context)) return context;
+  const configuration = binding?.configuration;
+  let resolutions = credentialStoreRealizations.get(context);
+  if (resolutions === undefined) { resolutions = new Map(); credentialStoreRealizations.set(context, resolutions); }
+  const key = JSON.stringify([configuration?.overlayBindings ?? null, configuration?.providers ?? null]);
+  if (!resolutions.has(key)) resolutions.set(key, resolveCredentialStoreRealization(configuration, context));
+  const realization = await resolutions.get(key);
+  if (realization === null) return context;
+  return { ...context, effectContextOverrides: { credentialStoreRealization: realization,
+    ...(object(context.effectContextOverrides) ? context.effectContextOverrides : {}) } };
+}
+
+export async function executeDeclaredCapability({ capabilityId, scenarioId, namespaceId }, state, context, ancestry = []) {
+  const bundle = await context.readAuthority(context.databaseRoot,
+    { capabilityId, ...(context.deliveryTarget === undefined ? {} : { target: context.deliveryTarget }),
+      ...(namespaceId === undefined ? {} : { namespaceId }),
+      ...(scenarioId === undefined ? {} : { scenarioId }) }, { retainObjects: false, documents: false });
+  const selected = bundle.authority.recordsets[0][0].scenario_id;
+  const authority = readRootAuthority(bundle, selected);
+  if (!authority) throw new Error('ESTATE_AUTHORITY_NOT_RESOLVED:' + capabilityId);
+  let current = state;
+  for (const operation of authority.operations ?? []) {
+    if (operation.kind === 'invoke-port') {
+      const binding = readEstatePortBinding(bundle, operation.portId);
+      const estate = binding?.configuration?.estateProvider;
+      if (estate && typeof estate.module === 'string' && typeof estate.export === 'string') {
+        throw new Error('ESTATE_PROVIDER_NOT_PERMITTED:' + capabilityId + ':' + operation.portId);
+      }
+      const invokePort = await resolvePlatformMechanic(binding, context);
+      if (typeof invokePort !== 'function') throw new Error('PLATFORM_MECHANIC_NOT_DECLARED:' + capabilityId + ':' + operation.portId);
+      const portContext = await credentialVaultPortContext(binding, context);
+      current = await invokePort(resolveCredentialVaultLocators(binding.configuration), current, portContext);
+      if (typeof context?.onState === 'function') { try { context.onState(current, operation); } catch { /* State observation is not execution authority. */ } }
+    } else if (operation.kind === 'invoke-scenario') {
+      const owner = ownerOfScenario(bundle, operation.scenarioId);
+      if (!owner) throw new Error('ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:' + operation.scenarioId);
+      const key = owner + ':' + operation.scenarioId;
+      if (ancestry.includes(key)) throw new Error('ESTATE_COMPOSITION_CYCLE:' + key);
+      current = await executeDeclaredCapability({ capabilityId: owner, scenarioId: operation.scenarioId }, current, context, [...ancestry, key]);
+    } else {
+      throw new Error('ESTATE_OPERATION_NOT_SUPPORTED:' + operation.kind);
+    }
+  }
+  return current;
+}

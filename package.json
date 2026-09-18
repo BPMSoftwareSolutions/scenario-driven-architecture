@@ -44,7 +44,7 @@
     "observe:consumer-platform-parity": "npm run build:tools && node artifacts/tools/dist/interfaces/consumer-projection/observe-platform.js",
     "project:consumer-capability": "npm run build:tools && node artifacts/tools/dist/interfaces/consumer-projection/project.js",
     "test:projected-consumer": "node --test examples/generic-capability/projected/node/capability.projected.test.mjs",
-    "build:tools": "npm --prefix languages/typescript run build && tsc -p tools/tsconfig.json",
+    "build:tools": "npm --prefix languages/typescript run build && tsc -p tools/tsconfig.host.json && tsc -p tools/tsconfig.json",
     "test:tools": "npm run build:tools && node tools/tests/run-top-level-tests.cjs",
     "test:execution-graph": "npm run build:tools && node --test tools/tests/semantic-execution-graph.test.js",
     "test:execution-graph-schema": "npm run build:tools && node --test --test-name-pattern=\"contracts are closed|open object shells|schema-admitted as one catalog\" tools/tests/semantic-execution-graph.test.js",

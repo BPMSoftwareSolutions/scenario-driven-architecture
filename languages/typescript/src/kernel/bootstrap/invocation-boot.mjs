@@ -1,0 +1,145 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readRuntimeConfiguration } from './runtime-configuration.mjs';
+import { createDatabaseConnectBoundary } from './database-connect-boundary.mjs';
+import { withDatabaseReadSession } from './database-read-session.mjs';
+import { readAuthority } from './authority-read.mjs';
+import { readExecutionDelivery } from './delivery-read.mjs';
+import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
+import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
+import { restrictMemoryProcess } from './process-restriction.mjs';
+
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The capability's CLI interface configuration (input mapping, display projection),
+// read from its own interface declaration. A capability that declares none keeps the
+// canonical input and returns the full outcome unchanged.
+function readCliConfiguration(bundle) {
+  const declared = bundle.graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli');
+  if (declared?.configuration) return declared.configuration;
+  const records = [...(bundle?.authority?.recordsets?.[1] ?? []), ...(bundle?.authority?.recordsets?.[2] ?? [])];
+  for (const record of records) {
+    if (typeof record.source_path !== 'string' || !record.source_path.endsWith('interfaces.authority.json')) continue;
+    try {
+      const document = JSON.parse(Buffer.from(record.content_bytes.base64, 'base64').toString('utf8'));
+      const cli = Array.isArray(document.interfaces) ? document.interfaces.find(entry => entry.kind === 'cli') : null;
+      if (cli?.configuration) return cli.configuration;
+    } catch { /* A malformed interface document is not CLI authority. */ }
+  }
+  return {};
+}
+
+const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
+
+function setInputPath(target, path, value) {
+  const segments = path.split('.');
+  let current = target;
+  for (const segment of segments.slice(0, -1)) { if (!object(current[segment])) current[segment] = {}; current = current[segment]; }
+  current[segments[segments.length - 1]] = value;
+  return target;
+}
+
+// Build the canonical input the contract expects from a typed scalar and the
+// capability's declared mapping: the contract, the path for the scalar, and any
+// declared field defaults the capability states for its CLI surface.
+function buildCanonicalInput(declared, type, raw) {
+  if (!declared || typeof declared.contract !== 'string' || typeof declared.path !== 'string') throw new Error('CAPABILITY_INPUT_NOT_DECLARED');
+  if (!INPUT_TYPES.has(type) || type === 'json') throw new Error('CAPABILITY_INPUT_TYPE_NOT_OFFERED');
+  const value = type === 'number' ? Number(raw) : type === 'boolean' ? raw === true || raw === 'true' : String(raw);
+  const input = setInputPath({ contractId: declared.contract }, declared.path, value);
+  for (const [path, defaultValue] of Object.entries(declared.fields ?? {})) setInputPath(input, path, defaultValue);
+  return input;
+}
+
+// The Node bootstrap entry: one end-to-end invocation of a declared capability.
+// It owns the boot's irreducible mechanics -- runtime configuration read,
+// database connection, one pinned read session, the declared authority reads,
+// and the carrier that resolves the declared operations to platform mechanics.
+// The declared meaning lives in rows; this function chooses none of it.
+export async function invokeDeclaredCapability({ configurationFile, request, onObservation }) {
+  const config = await readRuntimeConfiguration(configurationFile);
+  const { databaseRoot, sdaRoot } = config;
+  const { config: readDatabaseConfig, stable, hash, digest } = await import(pathToFileURL(path.join(databaseRoot, 'src/core.mjs')));
+  const { connectionString, sql } = await import(pathToFileURL(path.join(databaseRoot, 'src/ingest/database.mjs')));
+  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs } = await readDatabaseConfig();
+  const connect = createDatabaseConnectBoundary({ sql,
+    connectionString: connectionString(connectionEnvironmentVariable),
+    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+  const { normalizeSql } = await import(pathToFileURL(path.join(databaseRoot, 'src/query/run.mjs')));
+  const { pinModel } = await import(pathToFileURL(path.join(databaseRoot, 'src/query/model-pin.mjs')));
+  const processEvidence = restrictMemoryProcess(config);
+  config.spawnDeclared = processEvidence.spawnDeclared;
+  const setupTime = performance.now();
+  const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
+    async (readQuery, sessionEvidence) => {
+      const timings = { unit: 'milliseconds', queries: {} };
+      const observations = [];
+      const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
+      const measure = async (name, work) => {
+        const start = performance.now();
+        observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
+        try {
+          const value = await work();
+          observe({ observationType: 'delivery-phase', phase: name, status: 'completed', observedAt: new Date().toISOString() });
+          return value;
+        } catch (error) {
+          observe({ observationType: 'delivery-phase', phase: name, status: 'failed', observedAt: new Date().toISOString() });
+          throw error;
+        } finally { timings[name] = performance.now() - start; }
+      };
+      // Reuse declarations only within this invocation. No retained body or
+      // declaration cache is consulted, and callers receive independent values.
+      const declarations = new Map();
+      let authorityIdentity, mechanics;
+      const readSelectedAuthority = async (root, selection, options = {}) => {
+        const key = JSON.stringify([selection]);
+        if (declarations.has(key)) return structuredClone(declarations.get(key));
+        const bundle = await readAuthority(root, selection, { ...options, query: readQuery, mechanics });
+        authorityIdentity ??= bundle.authority;
+        if (bundle.authority.truncated || ['snapshotId', 'projectionDigest', 'viewDefinitionDigest'].some(
+          field => bundle.authority[field] !== authorityIdentity[field])) throw new Error('DATABASE_AUTHORITY_NOT_COHERENT');
+        mechanics ??= bundle.mechanics;
+        declarations.set(key, bundle);
+        return structuredClone(bundle);
+      };
+      const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
+      authorityIdentity = delivery;
+      const selection = { capabilityId: request.subject,
+        ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
+      const executionContext = { databaseRoot, sdaRoot, deliveryTarget: delivery.defaultTarget,
+        spawnDeclared: config.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe };
+      const bundle = await measure('readAuthority', () => readSelectedAuthority(databaseRoot, selection,
+        { retainObjects: false, documents: false, timings: timings.queries }));
+      const cli = readCliConfiguration(bundle);
+      const selected = bundle.authority.recordsets[0][0];
+      let input;
+      if (typeof request.input !== 'string') input = structuredClone(request.input);
+      else {
+        const inputType = request.inputType ?? cli.input?.type ?? 'json';
+        if (inputType === 'json') {
+          try { input = JSON.parse(request.input); }
+          catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
+        } else input = buildCanonicalInput(cli.input, inputType, request.input);
+      }
+      // Declared vault locators (`%LOCALAPPDATA%\sfx\vault`) resolve to host paths
+      // here, once, before the graph is compiled and before any provider sees the
+      // configuration. No plaintext or key material is involved in the path.
+      const graphSource = resolveCredentialVaultLocatorsInGraphSource(structuredClone(bundle.graphSource));
+      graphSource.input = input;
+      const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
+        ?? cli.display ?? null;
+      const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
+      return { disposition: 'terminated',
+        outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
+          ...(display ? { display } : {}),
+          evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
+            snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
+            viewDefinitionDigest: bundle.authority.viewDefinitionDigest, readSession: sessionEvidence } } };
+    });
+  if (result.outcome?.evidence) {
+    result.outcome.evidence.timings.processSetup = setupTime;
+    result.outcome.evidence.timings.processTotal = performance.now();
+    result.outcome.evidence.process = processEvidence;
+  }
+  return result;
+}

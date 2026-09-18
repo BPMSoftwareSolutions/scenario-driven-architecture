@@ -4,6 +4,8 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
+const REPO_ROOT = path.resolve(__dirname, "../../..");
+
 async function loader() {
   return import("../../../artifacts/tools/dist/host/load-provider.js");
 }
@@ -85,4 +87,20 @@ test("ambiguous, unsupported, and escaping bindings are rejected", async (t) => 
   await assert.rejects(() => loadBoundProvider(ambiguous.root, "test-group", legacy), /exactly one/);
   await assert.rejects(() => loadBoundProvider(unsupported.root, "test-group", legacy), /unsupported protocol/);
   await assert.rejects(() => loadBoundProvider(escaping.root, "test-group", legacy), /escapes repository/);
+});
+
+test("the capability host and provider loader live inside the node resolver boundary", async () => {
+  const binding = JSON.parse(fs.readFileSync(path.join(
+    REPO_ROOT, "languages", "typescript", "binding", "scenario-kernel-node.binding.json"
+  ), "utf8"));
+  const kernelPath = binding.projectReferences.kernel;
+  assert.equal(kernelPath, "src/kernel");
+  for (const filename of ["tool-capability-host.ts", "load-provider.ts", "capability-host-ports.ts"]) {
+    const sourcePath = path.join(REPO_ROOT, "languages", "typescript", kernelPath, "host", filename);
+    assert.ok(fs.existsSync(sourcePath), `expected homed source ${sourcePath}`);
+  }
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "tools", "src", "host")), false);
+  const kernel = await import("../../../languages/typescript/dist/src/index.js");
+  assert.equal(typeof kernel.ToolCapabilityHost, "function");
+  assert.equal(typeof kernel.loadBoundProvider, "function");
 });

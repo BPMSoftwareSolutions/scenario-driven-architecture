@@ -1,11 +1,12 @@
-import type { ScenarioClosure, ScenarioV2 } from "../model/semantic-model.js";
 import type {
   AtomicScenarioRunner,
   ContractAdmissionPort,
   ExecutionObservationPort,
   ObligationEvaluator,
-  ResponsibilityProvider
-} from "../ports/capability-ports.js";
+  ResponsibilityProvider,
+  ScenarioClosure,
+  ScenarioV2
+} from "./capability-host-ports.js";
 
 export class ToolCapabilityHost {
   constructor(
