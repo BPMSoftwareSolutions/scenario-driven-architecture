@@ -7,9 +7,10 @@ namespace ScenarioKernel.Install;
 /// <summary>
 /// The C# installer's carrier surface, dispatched by the kernel entry before
 /// the capability carrier (resolver 0, not a declared operation):
-///   ScenarioKernel.exe install [--rid ...] [--output-dir ...] [--allow-dirty]
-///   ScenarioKernel.exe verify  --install-root <dir>
-///   ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR)
+///   ScenarioKernel.exe install   [--rid ...] [--output-dir ...] [--allow-dirty]
+///   ScenarioKernel.exe verify    --install-root <dir>
+///   ScenarioKernel.exe switch    --estate <dir> (--manifest FILE | --install-root DIR)
+///   ScenarioKernel.exe provision [--install-root DIR] [options]   (secret on stdin)
 /// </summary>
 public static class KernelInstallCommand
 {
@@ -22,6 +23,7 @@ public static class KernelInstallCommand
           ScenarioKernel.exe install [--rid <rid>] [--output-dir <dir>] [options]
           ScenarioKernel.exe verify  --install-root <dir>
           ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
+          ScenarioKernel.exe provision [--install-root DIR] [options]   (secret on stdin)
 
         Options:
           --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
@@ -29,14 +31,24 @@ public static class KernelInstallCommand
           --source-root DIR       SDA checkout (default: the repository above the binary)
           --kernel-language NAME  csharp (default)
           --allow-dirty           admit a working tree; the source state is recorded
+          --reference-name NAME   provision: credential reference (default: DB_CONNECTION_STRING)
+          --replace               provision: explicitly overwrite an existing vault entry
+          --store-locator LOC     provision: declared vault locator (default: the host profile location)
+          --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)
           --help, -h              Show this help
+
+        provision stores the ground credential directly in the declared vault through
+        the host's credential-store realization (resolver 0). The secret is read from
+        standard input; the command never reads it from the environment and refuses to
+        overwrite an existing entry without --replace. A host whose realization is
+        unavailable fails closed with VAULT_SEALED.
         """;
 
     public static async Task<int> RunAsync(string[] argv, TextWriter stdout, TextWriter stderr)
     {
         try
         {
-            var mode = argv.Length > 0 && argv[0] is "install" or "verify" or "switch" ? argv[0] : null;
+            var mode = argv.Length > 0 && argv[0] is "install" or "verify" or "switch" or "provision" ? argv[0] : null;
             var options = Parse(mode is null ? argv : argv[1..]);
             if (options["help"]?.GetValue<bool>() == true)
             {
@@ -82,7 +94,15 @@ public static class KernelInstallCommand
                 stdout.Write(Summarize(EstateSwitch.Switch(options)));
                 return 0;
             }
-            throw new KernelInstallException("USAGE_ERROR", "Expected install, verify or switch. Run --help.", 2);
+            if (mode == "provision")
+            {
+                if (!Console.IsInputRedirected)
+                    throw new KernelInstallException("CREDENTIAL_SECRET_REQUIRED", "provision reads the secret from stdin; pipe it and re-run.", 2);
+                var secret = KernelProvision.ReadSecretFromStandardInput(Console.In);
+                stdout.Write(Summarize(KernelProvision.Provision(options, secret)));
+                return 0;
+            }
+            throw new KernelInstallException("USAGE_ERROR", "Expected install, verify, switch or provision. Run --help.", 2);
         }
         catch (KernelInstallException error)
         {
@@ -110,6 +130,7 @@ public static class KernelInstallCommand
             var token = argv[index];
             if (token is "--help" or "-h") { values["help"] = true; continue; }
             if (token == "--allow-dirty") { values["allowDirty"] = true; continue; }
+            if (token == "--replace") { values["replace"] = true; continue; }
             if (!token.StartsWith("--", StringComparison.Ordinal))
                 throw new KernelInstallException("USAGE_ERROR", $"Unknown operand {token}. Run --help.", 2);
             var separator = token.IndexOf('=');
@@ -126,11 +147,19 @@ public static class KernelInstallCommand
                 case "--install-root": values["installRoot"] = value; break;
                 case "--estate": values["estate"] = value; break;
                 case "--kernel-language": values["kernelLanguage"] = value; break;
+                case "--reference-name": values["referenceName"] = value; break;
+                case "--store-locator": values["storeLocator"] = value; break;
+                case "--maximum-secret-bytes":
+                    if (!int.TryParse(value, out var maximumSecretBytes) || maximumSecretBytes < 1)
+                        throw new KernelInstallException("USAGE_ERROR", "--maximum-secret-bytes needs a positive integer.", 2);
+                    values["maximumSecretBytes"] = maximumSecretBytes;
+                    break;
                 case "--deliveries":
                     values["deliveries"] = new JsonArray(value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                         .Select(item => (JsonNode?)item).ToArray());
                     break;
                 case "--allow-dirty": values["allowDirty"] = true; break;
+                case "--replace": values["replace"] = true; break;
                 default: throw new KernelInstallException("USAGE_ERROR", $"Unknown option {option}. Run --help.", 2);
             }
         }

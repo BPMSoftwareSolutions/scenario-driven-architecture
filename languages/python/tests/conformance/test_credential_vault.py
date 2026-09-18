@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from scenario_kernel.kernel.bootstrap.credential_realization import (
+    MACOS_CREDENTIAL_STORE_REALIZATION_ID,
+    WINDOWS_CREDENTIAL_STORE_REALIZATION_ID,
     create_platform_credential_store_realization,
 )
 from scenario_kernel.kernel.bootstrap.credential_store import invoke_secret_vault
@@ -21,6 +24,28 @@ class _IdentityKeystore:
     @staticmethod
     def unwrap(wrapped_bytes: bytes) -> bytes:
         return wrapped_bytes
+
+
+class _ReferenceKeystore:
+    """A keychain-shaped keystore: custody is addressed by the account reference."""
+
+    def __init__(self) -> None:
+        self.items: dict[str, bytes] = {}
+
+    def wrap_for(self, reference: str, key_bytes: bytes) -> bytes:
+        self.items[reference] = bytes(key_bytes)
+        return reference.encode("utf-8")
+
+    def unwrap_for(self, reference: str, wrapped_bytes: bytes) -> bytes:
+        return self.items[reference]
+
+    def delete_for(self, reference: str) -> None:
+        self.items.pop(reference, None)
+
+
+def _key_reference(locator: Path) -> str:
+    normalized = str(locator.resolve()).lower()
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:32]
 
 
 def _store_configuration(locator: Path) -> dict[str, object]:
@@ -117,3 +142,58 @@ def test_foreign_vault_id_fails_closed_with_vault_sealed(tmp_path: Path) -> None
     foreign.credential_store_realization = _realization(locator, tmp_path / "other-keys")
     applied = invoke_secret_vault(_apply_configuration(locator), _apply_payload(), foreign)
     assert applied["disposition"] in ("VAULT_SEALED", "CREDENTIAL_NOT_AVAILABLE")
+
+
+def test_platform_selection_names_the_host_keystore(tmp_path: Path) -> None:
+    windows = create_platform_credential_store_realization(platform="win32", key_root=tmp_path / "windows-keys")
+    macos = create_platform_credential_store_realization(platform="darwin", key_root=tmp_path / "macos-keys")
+    assert windows.realization_id == WINDOWS_CREDENTIAL_STORE_REALIZATION_ID
+    assert macos.realization_id == MACOS_CREDENTIAL_STORE_REALIZATION_ID
+
+
+def test_a_platform_without_a_keystore_stays_sealed(tmp_path: Path) -> None:
+    locator = tmp_path / "vault"
+    context = create_governed_effect_context()
+    context.credential_store_realization = create_platform_credential_store_realization(
+        platform="linux", key_root=tmp_path / "keys"
+    )
+    applied = invoke_secret_vault(_apply_configuration(locator), _apply_payload(), context)
+    assert applied["disposition"] == "VAULT_SEALED"
+
+
+def test_macos_keychain_custody_is_addressed_by_the_key_reference(tmp_path: Path) -> None:
+    locator = tmp_path / "vault"
+    key_root = tmp_path / "keys"
+    keystore = _ReferenceKeystore()
+    context = create_governed_effect_context()
+    context.credential_store_realization = create_platform_credential_store_realization(
+        keystore=keystore, key_root=key_root, platform="darwin"
+    )
+    stored = invoke_secret_vault(
+        _store_configuration(locator),
+        {"referenceName": "DB_CONNECTION_STRING", "secret": "Server=keychain-conformance"},
+        context,
+    )
+    assert stored["disposition"] == "CREDENTIAL_STORED"
+    reference = _key_reference(locator)
+    assert list(keystore.items) == [reference]
+    assert len(keystore.items[reference]) == 32
+    record_text = (key_root / f"{reference}.json").read_text(encoding="utf-8")
+    assert keystore.items[reference].hex() not in record_text
+
+    applied = invoke_secret_vault(_apply_configuration(locator), _apply_payload(), context)
+    assert applied["disposition"] == "CREDENTIAL_BOUND"
+    assert applied["realization"] == MACOS_CREDENTIAL_STORE_REALIZATION_ID
+    binding = context.credential_bindings[str(applied["opaqueBindingId"])]
+    assert binding["credential"] == "Server=keychain-conformance"
+
+
+def test_macos_keychain_realization_fails_closed_without_a_keystore(tmp_path: Path) -> None:
+    locator = tmp_path / "vault"
+    context = create_governed_effect_context()
+    context.credential_store_realization = create_platform_credential_store_realization(
+        keystore=None, key_root=tmp_path / "keys", platform="darwin"
+    )
+    applied = invoke_secret_vault(_apply_configuration(locator), _apply_payload(), context)
+    assert applied["disposition"] == "VAULT_SEALED"
+    assert applied["realization"] == MACOS_CREDENTIAL_STORE_REALIZATION_ID

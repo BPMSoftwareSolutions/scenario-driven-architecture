@@ -97,7 +97,7 @@ public static class KernelEntry
         // is dispatched before the capability carrier, and it spawns the
         // installer's own commands, so the kernel process profile does not
         // confine it.
-        if (args.Length > 0 && args[0] is "install" or "verify" or "switch")
+        if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
         ProcessIsolation.Install();
         return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
@@ -416,14 +416,16 @@ public static class KernelEntry
                             }
                         },
                         bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
-                        cancellationToken: cancellationToken);
+                        cancellationToken: cancellationToken,
+                        credentialStoreRealizationId: bootConfiguration.CredentialVault.RealizationId);
                     var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
                     var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
                     observationSink = value => onObservation?.Invoke(filterObservation(value));
                 }
                 return await CommandCarrier.ExecuteDatabaseCommandAsync(
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
-                    commandOperations, observationSink, cancellationToken);
+                    commandOperations, observationSink, cancellationToken,
+                    bootConfiguration.CredentialVault.RealizationId);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

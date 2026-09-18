@@ -93,7 +93,8 @@ public static class KernelInstaller
     }
 
     public static JsonObject BuildManifest(
-        string rid, string revision, string sourceState, string publishCommand, string artifactDigest)
+        string rid, string revision, string sourceState, string publishCommand, string artifactDigest,
+        JsonArray? stagedDependencies = null)
     {
         var profile = Rids[rid];
         var manifest = new JsonObject
@@ -124,6 +125,7 @@ public static class KernelInstaller
             },
             ["parity"] = RecordedParity.DeepClone(),
             ["conformanceReceipt"] = "evidence/vault-20260916/kernel-install/live-invoke.csharp.receipt.json",
+            ["stagedDependencies"] = stagedDependencies?.DeepClone() ?? new JsonArray(),
             ["publishedAt"] = DateTimeOffset.UtcNow.ToString("o")
         };
         manifest["manifestDigest"] = ManifestDigestOf(manifest);
@@ -188,11 +190,12 @@ public static class KernelInstaller
         {
             var publish = Publish(sourceRoot, rid, staging, artifactsDir, profile.EntryPoint);
             Assemble(sourceRoot, staging);
+            var stagedDependencies = InspectStagedDependencies(staging, rid, profile.EntryPoint);
             var artifactDigest = ArtifactDigestOf(staging);
             var digestHex = artifactDigest["sha256:".Length..];
             var installDir = Path.Combine(outputDir, digestHex);
             var publishCommand = $"dotnet publish {KernelProject} -c Release -r {rid} --self-contained -o <staging> -p:ArtifactsPath=<artifacts> -p:PathMap=<source>=/_/ -p:Deterministic=true -p:ContinuousIntegrationBuild=true -p:DebugType=None -p:DebugSymbols=false --nologo";
-            var manifest = BuildManifest(rid, revision, sourceState, publishCommand, artifactDigest);
+            var manifest = BuildManifest(rid, revision, sourceState, publishCommand, artifactDigest, stagedDependencies);
             var compatibility = BuildCompatibilityManifest(rid, revision, artifactDigest, manifest["manifestDigest"]!.GetValue<string>(), profile.EntryPoint);
             var manifestPath = Path.GetFullPath(OptionalText(options, "manifest") ?? Path.Combine(installDir, "kernel-install-manifest.json"));
             if (Directory.Exists(installDir))
@@ -271,6 +274,80 @@ public static class KernelInstaller
             throw new KernelInstallException("KERNEL_PUBLISH_OUTPUT_MISSING", $"dotnet publish produced no {hostApp}.", 4);
         File.Move(published, Path.Combine(staging, entryPoint), overwrite: true);
         return ($"dotnet publish {KernelProject} -c Release -r {rid} --self-contained -o <staging>", log);
+    }
+
+    /// <summary>
+    /// The published set the installed entry needs to start, connect and load
+    /// the adapter assemblies. An absent required file fails the install closed
+    /// before any tree is admitted; the manifest then records what was staged.
+    /// </summary>
+    public static readonly IReadOnlyList<string> RequiredPublishedAssemblies = new[]
+    {
+        "Microsoft.Data.SqlClient.dll",
+        "ScenarioKernel.Adapters.dll"
+    };
+
+    public static JsonArray InspectStagedDependencies(string staging, string rid, string entryPoint)
+    {
+        var profile = Rids[rid];
+        var hostLibrary = profile.HostOs switch
+        {
+            "windows" => "hostfxr.dll",
+            "macos" => "libhostfxr.dylib",
+            _ => "libhostfxr.so"
+        };
+        var required = new List<(string Name, string[] Candidates, bool Native)>
+        {
+            (entryPoint, [Path.Combine(staging, entryPoint)], false),
+            (hostLibrary, [Path.Combine(staging, hostLibrary)], true)
+        };
+        required.AddRange(RequiredPublishedAssemblies.Select(assembly =>
+            (assembly, new[] { Path.Combine(staging, assembly) }, false)));
+        if (profile.HostOs == "windows")
+            required.Add(("Microsoft.Data.SqlClient.SNI.dll",
+                [
+                    Path.Combine(staging, "runtimes", rid, "native", "Microsoft.Data.SqlClient.SNI.dll"),
+                    Path.Combine(staging, "Microsoft.Data.SqlClient.SNI.dll")
+                ], true));
+        var records = new JsonArray();
+        var missing = new JsonArray();
+        foreach (var (name, candidates, native) in required)
+        {
+            var file = candidates.FirstOrDefault(File.Exists);
+            if (file is not null)
+            {
+                var version = native ? null : AssemblyVersionOf(file);
+                JsonNode? versionNode = version is null ? null : JsonValue.Create(version);
+                records.Add(new JsonObject
+                {
+                    ["name"] = name,
+                    ["version"] = versionNode,
+                    ["kind"] = "dotnet-assembly"
+                });
+            }
+            else
+            {
+                missing.Add(name);
+            }
+        }
+        if (missing.Count > 0)
+            throw new KernelInstallException("KERNEL_RUNTIME_DEPENDENCY_MISSING",
+                $"The published self-contained set is missing: {string.Join(", ", missing.Select(item => item!.GetValue<string>()))}.", 4,
+                new JsonObject { ["missing"] = missing.DeepClone() });
+        return records;
+    }
+
+    private static string? AssemblyVersionOf(string file)
+    {
+        try
+        {
+            return System.Reflection.AssemblyName.GetAssemblyName(file).Version?.ToString();
+        }
+        catch
+        {
+            try { return FileVersionInfo.GetVersionInfo(file).FileVersion; }
+            catch { return null; }
+        }
     }
 
     private static void Assemble(string sourceRoot, string staging)

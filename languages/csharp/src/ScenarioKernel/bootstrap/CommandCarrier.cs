@@ -129,7 +129,8 @@ public static class CommandCarrier
         ReadQuerySession readQuery,
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? credentialStoreRealizationId = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
@@ -138,7 +139,8 @@ public static class CommandCarrier
         {
             var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
             return await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken);
+                request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
+                credentialStoreRealizationId);
         }
         return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, cancellationToken);
     }

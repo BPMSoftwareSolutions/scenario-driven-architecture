@@ -28,6 +28,7 @@ public sealed record KernelBootConfiguration(
 public static class RuntimeConfiguration
 {
     public const string DefaultConnectionCredentialReference = "DB_CONNECTION_STRING";
+    /// <summary>The Windows profile defaults; the boot selects per host through <see cref="CredentialRealization"/>.</summary>
     public const string DefaultCredentialVaultStoreLocator = "%LOCALAPPDATA%\\sfx\\vault";
     public const int DefaultCredentialVaultMaximumSecretBytes = 8192;
     public const string DefaultCredentialStoreRealizationId = "dpapi-credential-store-provider";
@@ -41,9 +42,9 @@ public static class RuntimeConfiguration
         SdaKernelRoot,
         DefaultConnectionCredentialReference,
         new CredentialVaultConfiguration(
-            DefaultCredentialVaultStoreLocator,
+            CredentialRealization.DefaultVaultStoreLocator(),
             DefaultCredentialVaultMaximumSecretBytes,
-            DefaultCredentialStoreRealizationId),
+            CredentialRealization.DefaultRealizationIdForHost()),
         DefaultQueryRowLimit,
         DefaultRequestTimeoutMs);
 
@@ -68,13 +69,22 @@ public static class RuntimeConfiguration
         var root = sdaRoot is null
             ? config.SdaRoot
             : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, sdaRoot));
+        // The host realization is selected as data: the declared profile (the
+        // vault contract's providerProfileId) wins; absent one, the host's
+        // default profile is the selection. The declared dispatch is resolved
+        // inside the realization module, never here.
+        var realization = declared["credentialStoreRealization"] as JsonObject;
+        var realizationId = realization?["providerProfileId"] is JsonValue profile
+            && profile.TryGetValue<string>(out var profileId) && profileId.Length > 0
+            ? profileId
+            : config.CredentialVault.RealizationId;
         return new KernelBootConfiguration(
             root,
             declared["connectionCredentialReference"]?.GetValue<string>() ?? config.ConnectionCredentialReference,
             new CredentialVaultConfiguration(
                 declared["credentialVaultStoreLocator"]?.GetValue<string>() ?? config.CredentialVault.StoreLocator,
                 declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
-                DefaultCredentialStoreRealizationId),
+                realizationId),
             declared["queryRowLimit"]?.GetValue<int>() ?? config.QueryRowLimit,
             declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs);
     }

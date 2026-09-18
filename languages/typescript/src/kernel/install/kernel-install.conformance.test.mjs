@@ -4,10 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { applyCredential } from '../../../runtimes/node/secret-vault-provider.mjs';
+import { createGovernedEffectContext } from '../../../runtimes/node/native-mechanic-primitives.mjs';
 import {
-  KernelInstallError, artifactDigestOf, buildManifest, defaultInstallRoot, hostRid,
-  manifestDigestOf, stableJson, switchEstate, verifyInstall
+  KernelInstallError, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
+  hostRid, manifestDigestOf, provisionKernel, stableJson, switchEstate, verifyInstall
 } from './kernel-install.mjs';
+
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 
 test('host rid and default roots follow the install matrix', () => {
   assert.equal(hostRid('win32', 'x64'), 'win-x64');
@@ -84,6 +89,93 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
     assert.throws(() => verifyInstall({ installRoot: installDir }),
       error => error instanceof KernelInstallError && error.code === 'KERNEL_INSTALL_DIGEST_MISMATCH');
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the staged runtime dependency set is present and recorded in the manifest', () => {
+  const staged = collectStagedDependencies(REPOSITORY_ROOT);
+  const names = staged.map(entry => entry.name);
+  for (const required of ['mssql', 'mammoth', 'pdf-parse', '@cucumber/gherkin', '@cucumber/messages', '@sda/semantic-execution-graph-resolver']) {
+    assert.ok(names.includes(required), `${required} is a declared runtime dependency`);
+  }
+  const mssql = staged.find(entry => entry.name === 'mssql');
+  assert.match(mssql.version, /^\d+\.\d+\.\d+/);
+  assert.equal(mssql.kind, 'npm-module');
+  assert.ok(staged.every(entry => entry.kind === 'npm-module' || entry.kind === 'npm-module-optional'));
+  const manifest = buildManifest({
+    rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+    publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
+    entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
+    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+    stagedDependencies: staged
+  });
+  assert.deepEqual(manifest.stagedDependencies, staged);
+  assert.equal(manifest.manifestDigest, manifestDigestOf(manifest));
+});
+
+test('a missing required runtime dependency fails staging closed while an absent optional stays silent', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-install-deps-'));
+  try {
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { mssql: '12.7.0' }, optionalDependencies: { '@primno/dpapi': '2.0.1' }
+    }));
+    assert.throws(() => collectStagedDependencies(root),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_RUNTIME_DEPENDENCY_MISSING'
+        && error.details.missing.includes('mssql'));
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: {}, optionalDependencies: { '@primno/dpapi': '2.0.1' }
+    }));
+    assert.deepEqual(collectStagedDependencies(root), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('provision stores the stdin secret through the realization, refuses overwrite, and seals without one', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-install-provision-'));
+  const locator = path.join(root, 'vault');
+  const realization = {
+    realizationId: 'conformance-keystore',
+    releaseKeyHandle: () => ({ vaultId: 'vault-conformance', keyVersion: 1, keyBytes: Buffer.alloc(32, 7) })
+  };
+  const environmentDecoy = process.env.DB_CONNECTION_STRING;
+  process.env.DB_CONNECTION_STRING = 'environment-decoy-never-stored';
+  try {
+    const options = { storeLocator: locator };
+    const first = await provisionKernel(options, 'provision-sentinel', { realization });
+    assert.equal(first.status, 'PROVISIONED');
+    assert.equal(first.referenceName, 'DB_CONNECTION_STRING');
+    assert.equal(first.realization, 'conformance-keystore');
+
+    const effectContext = createGovernedEffectContext({ credentialStoreRealization: realization });
+    const applied = await applyCredential({
+      operation: 'apply', storeLocator: locator, allowedReferenceNames: ['DB_CONNECTION_STRING'],
+      maximumSecretBytes: 8192,
+      referencePolicy: [{
+        referenceName: 'DB_CONNECTION_STRING', requestingCapabilityIds: ['provision-conformance'],
+        endpointAuthorityDigests: ['provision-conformance'], effectScopes: ['provision-conformance'],
+        lifetimeMilliseconds: 60000, injectionRule: { id: 'provision-conformance.v1', headerName: 'x-provision' }
+      }]
+    }, {
+      credentialReference: 'DB_CONNECTION_STRING', invocationIdentity: 'provision-conformance',
+      requestingCapabilityId: 'provision-conformance', endpointAuthorityDigest: 'provision-conformance',
+      effectScope: 'provision-conformance'
+    }, { rootExecutionId: 'provision-conformance.execution' }, effectContext);
+    assert.equal(applied.disposition, 'CREDENTIAL_BOUND');
+    assert.equal(effectContext.credentialBindings.get(applied.opaqueBindingId).credential, 'provision-sentinel');
+    assert.equal(fs.readFileSync(path.join(locator, 'vault.json'), 'utf8').includes('provision-sentinel'), false);
+    assert.equal(fs.readFileSync(path.join(locator, 'vault.json'), 'utf8').includes('environment-decoy-never-stored'), false);
+
+    await assert.rejects(() => provisionKernel(options, 'provision-sentinel', { realization }),
+      error => error instanceof KernelInstallError && error.code === 'CREDENTIAL_ALREADY_PROVISIONED');
+    const replaced = await provisionKernel({ ...options, replace: true }, 'provision-sentinel-two', { realization });
+    assert.equal(replaced.replacement, true);
+    await assert.rejects(() => provisionKernel({ storeLocator: path.join(root, 'sealed-vault') }, 'provision-sentinel', { realization: null }),
+      error => error instanceof KernelInstallError && error.code === 'VAULT_SEALED');
+  } finally {
+    if (environmentDecoy === undefined) delete process.env.DB_CONNECTION_STRING;
+    else process.env.DB_CONNECTION_STRING = environmentDecoy;
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

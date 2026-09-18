@@ -94,8 +94,124 @@ def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     assert "{installRoot}" not in " ".join(delivery["args"])
     assert str(result.install_dir) in delivery["cwd"]
 
+    staged = {entry["name"].lower() for entry in result.manifest["stagedDependencies"]}
+    assert {"pyodbc", "cryptography"} <= staged
+    site_packages = result.install_dir / "languages/python/site-packages"
+    assert list(site_packages.glob("pyodbc*")), "the staged set carries the pyodbc driver"
+    assert (site_packages / "cryptography").is_dir(), "the staged set carries cryptography"
+    launcher = (result.install_dir / "KernelEntry.py").read_text(encoding="utf-8")
+    assert "languages\", \"python\", \"site-packages" in launcher or "languages/python/site-packages" in launcher
+
     (result.install_dir / "languages/python/src/scenario_kernel/kernel/install").mkdir(parents=True, exist_ok=True)
     (result.install_dir / "tampered.txt").write_text("tampered", encoding="utf-8")
     with pytest.raises(contract.KernelInstallError) as refusal:
         contract.verify_install(result.install_dir)
     assert refusal.value.code == "KERNEL_INSTALL_DIGEST_MISMATCH"
+
+
+class _ConformanceRealization:
+    realization_id = "conformance-keystore"
+
+    def release_key_handle(self, store_locator: object = None) -> dict[str, object]:
+        return {"vaultId": "vault-conformance", "keyVersion": 1, "keyBytes": bytes(range(32))}
+
+
+class _SealedRealization:
+    realization_id = "conformance-sealed"
+
+    def release_key_handle(self, store_locator: object = None) -> dict[str, object]:
+        return {"sealed": True, "rejectionCode": "VAULT_SEALED"}
+
+
+def test_staged_python_dependencies_are_the_installed_runtime_closure(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    records = contract._stage_python_dependencies(staging)
+    names = {record["name"].lower() for record in records}
+    assert {"pyodbc", "cryptography"} <= names
+    site_packages = staging / "languages/python/site-packages"
+    assert list(site_packages.glob("pyodbc*"))
+    assert (site_packages / "cryptography").is_dir()
+    assert all(record["kind"] == "python-distribution" for record in records)
+
+
+def test_a_missing_declared_python_dependency_fails_staging_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(contract, "PYTHON_RUNTIME_DEPENDENCIES", ("sda-conformance-missing-distribution",))
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract._stage_python_dependencies(tmp_path)
+    assert refusal.value.code == "KERNEL_RUNTIME_DEPENDENCY_MISSING"
+
+
+def test_provision_stores_through_the_realization_refuses_overwrite_and_seals(tmp_path: Path) -> None:
+    from scenario_kernel.kernel.bootstrap.credential_store import apply_credential
+    from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
+
+    locator = str(tmp_path / "vault")
+    options = {"storeLocator": locator}
+    first = contract.provision_kernel(options, "provision-sentinel", realization=_ConformanceRealization())
+    assert first["status"] == "PROVISIONED"
+    assert first["referenceName"] == "DB_CONNECTION_STRING"
+    assert first["realization"] == "conformance-keystore"
+
+    effect_context = create_governed_effect_context()
+    effect_context.credential_store_realization = _ConformanceRealization()
+    applied = apply_credential(
+        {
+            "operation": "apply",
+            "storeLocator": locator,
+            "allowedReferenceNames": ["DB_CONNECTION_STRING"],
+            "maximumSecretBytes": 8192,
+            "referencePolicy": [{
+                "referenceName": "DB_CONNECTION_STRING",
+                "requestingCapabilityIds": ["provision-conformance"],
+                "endpointAuthorityDigests": ["provision-conformance"],
+                "effectScopes": ["provision-conformance"],
+                "lifetimeMilliseconds": 60000,
+                "injectionRule": {"id": "provision-conformance.v1", "headerName": "x-provision"},
+            }],
+        },
+        {
+            "credentialReference": "DB_CONNECTION_STRING",
+            "invocationIdentity": "provision-conformance",
+            "requestingCapabilityId": "provision-conformance",
+            "endpointAuthorityDigest": "provision-conformance",
+            "effectScope": "provision-conformance",
+        },
+        effect_context,
+    )
+    assert applied["disposition"] == "CREDENTIAL_BOUND"
+    assert effect_context.credential_bindings[applied["opaqueBindingId"]]["credential"] == "provision-sentinel"
+    assert "provision-sentinel" not in (tmp_path / "vault" / "vault.json").read_text(encoding="utf-8")
+
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.provision_kernel(options, "provision-sentinel", realization=_ConformanceRealization())
+    assert refusal.value.code == "CREDENTIAL_ALREADY_PROVISIONED"
+    replaced = contract.provision_kernel(
+        {**options, "replace": True}, "provision-sentinel-two", realization=_ConformanceRealization())
+    assert replaced["replacement"] is True
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.provision_kernel(
+            {"storeLocator": str(tmp_path / "sealed-vault")}, "provision-sentinel", realization=_SealedRealization())
+    assert refusal.value.code == "VAULT_SEALED"
+
+
+def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_realization(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    (staging / "KernelEntry.py").write_text("launcher", encoding="utf-8")
+    artifact_digest = contract.artifact_digest_of(staging)
+    install_root = tmp_path / artifact_digest.split(":", 1)[1]
+    staging.rename(install_root)
+    manifest = contract.build_manifest(
+        "win-x64", "a" * 40, "clean", "publish", artifact_digest,
+        "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
+        [{"name": "pyodbc", "version": "0.0.0", "kind": "python-distribution"}])
+    (install_root / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    locator = str(tmp_path / "root-vault")
+    result = contract.provision_kernel(
+        {"installRoot": str(install_root), "storeLocator": locator},
+        "provision-sentinel", realization=_ConformanceRealization())
+    assert result["status"] == "PROVISIONED"
+    assert result["realization"] == "conformance-keystore"

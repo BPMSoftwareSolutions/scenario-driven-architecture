@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createNodeMechanicRegistry } from "./node-mechanic-registry-loader.mjs";
+import bindProjectedConsumerPlatform from "./admitted-consumer-platform.mjs";
 
 function ownedTestArtifactRoot(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-artifact-store-test-"));
@@ -114,11 +115,26 @@ test("test-only artifact root rejects traversal and symbolic-link escape", async
   assert.equal(fs.existsSync(path.join(outside, "artifact.json")), false);
 });
 
-test("projected consumer invocation rejects caller-supplied test artifact override", async () => {
-  const runtime = await import(pathToFileURL(path.resolve(process.cwd(), "..", "agentic-harness", "capabilities",
-    "construct-capability-author-delegate-request", "projected", "node", "capability-runtime.generated.mjs")).href);
+test("projected consumer invocation rejects caller-supplied test artifact override", (t) => {
+  // Hermetic: the projected consumer application is assembled here from its
+  // admitted documents, so the check never reaches into a sibling checkout.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "sda-projected-consumer-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const plan = JSON.stringify({ executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v1", target: "node" });
+  fs.writeFileSync(path.join(root, "application-binding.node.json"), JSON.stringify({
+    bindingType: "projected-consumer-application-binding.v2",
+    executionPlan: "execution-plan.json",
+    executionPlanDigest: `sha256:${crypto.createHash("sha256").update(plan).digest("hex")}`,
+    fixtures: "fixtures.json",
+    mechanicalSterility: "mechanical-sterility.json"
+  }));
+  fs.writeFileSync(path.join(root, "execution-plan.json"), plan);
+  fs.writeFileSync(path.join(root, "fixtures.json"), "{}");
+  fs.writeFileSync(path.join(root, "mechanical-sterility.json"), "{}");
+  const runtime = bindProjectedConsumerPlatform(
+    pathToFileURL(path.join(root, "application-binding.node.json")).href, "application-binding.node.json");
   assert.throws(
-    () => runtime.executeCapability({}, { testExecution: true, testArtifactRoot: os.tmpdir(), testArtifactRootMarker: "forbidden" }),
+    () => runtime({}, { testExecution: true, testArtifactRoot: os.tmpdir(), testArtifactRootMarker: "forbidden" }),
     /TEST_ARTIFACT_OVERRIDE_NOT_AVAILABLE_TO_CONSUMERS/
   );
 });

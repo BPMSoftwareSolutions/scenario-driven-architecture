@@ -140,6 +140,109 @@ public sealed class CredentialVaultTests
             var second = realization.ReleaseKeyHandle(locator);
             Assert.Equal(first["keyBytes"]!.GetValue<string>(), second!["keyBytes"]!.GetValue<string>());
             Assert.Equal(first["vaultId"]!.GetValue<string>(), second["vaultId"]!.GetValue<string>());
+
+            // The vault contract's Windows profile resolves to the same DPAPI body.
+            var alias = CredentialRealization.CreatePlatformRealization(
+                keyRoot: Path.Combine(root, "alias-keys"), platform: "windows",
+                realizationId: "windows-credential-store-provider");
+            Assert.Equal("windows-credential-store-provider", alias.RealizationId);
+            var aliasHandle = alias.ReleaseKeyHandle(Path.Combine(root, "alias-vault"));
+            Assert.False(aliasHandle!["sealed"]?.GetValue<bool>() ?? false);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Platform_selection_names_the_declared_realization_profile()
+    {
+        var hostProfile = CredentialRealization.DefaultRealizationIdForHost();
+        if (OperatingSystem.IsWindows()) Assert.Equal("dpapi-credential-store-provider", hostProfile);
+        if (OperatingSystem.IsMacOS()) Assert.Equal("macos-keychain-credential-store-provider", hostProfile);
+        if (OperatingSystem.IsLinux()) Assert.Equal("linux-secret-service-credential-store-provider", hostProfile);
+
+        Assert.Equal("macos-keychain-credential-store-provider",
+            CredentialRealization.CreatePlatformRealization(platform: "macos").RealizationId);
+        Assert.Equal("linux-secret-service-credential-store-provider",
+            CredentialRealization.CreatePlatformRealization(platform: "linux").RealizationId);
+        Assert.Equal("windows-credential-store-provider",
+            CredentialRealization.CreatePlatformRealization(
+                platform: "windows", realizationId: "windows-credential-store-provider").RealizationId);
+        Assert.Equal(hostProfile, RuntimeConfiguration.ReadKernelBootConfiguration().CredentialVault.RealizationId);
+    }
+
+    [Fact]
+    public void Boot_configuration_selects_the_realization_profile_as_data()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sda-vault-boot-" + Guid.NewGuid());
+        try
+        {
+            Directory.CreateDirectory(root);
+            var config = Path.Combine(root, "kernel-host.json");
+            File.WriteAllText(config, """
+                {
+                  "configurationType": "sfx-database-memory-runtime.v1",
+                  "credentialStoreRealization": { "providerProfileId": "macos-keychain-credential-store-provider" }
+                }
+                """);
+            var boot = RuntimeConfiguration.ReadRuntimeConfiguration(config);
+            Assert.Equal("macos-keychain-credential-store-provider", boot.CredentialVault.RealizationId);
+            Assert.Equal(CredentialRealization.DefaultVaultStoreLocator(), boot.CredentialVault.StoreLocator);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Unavailable_realization_is_sealed_and_never_falls_back()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sda-vault-test-" + Guid.NewGuid());
+        try
+        {
+            var locator = Path.Combine(root, "vault");
+            var keys = Path.Combine(root, "keys");
+
+            // Linux is an explicit owed refusal: the declared profile stays sealed.
+            var linux = CredentialRealization.CreatePlatformRealization(platform: "linux", keyRoot: keys);
+            Assert.Equal("linux-secret-service-credential-store-provider", linux.RealizationId);
+            var sealedHandle = linux.ReleaseKeyHandle(locator);
+            Assert.True(sealedHandle!["sealed"]!.GetValue<bool>());
+            Assert.Equal("VAULT_SEALED", sealedHandle["rejectionCode"]!.GetValue<string>());
+
+            // A declared foreign-platform profile is not realized by this host
+            // and does not fall back to the host's keystore.
+            var foreign = CredentialRealization.CreatePlatformRealization(
+                platform: "windows", realizationId: "macos-keychain-credential-store-provider", keyRoot: keys);
+            Assert.True(foreign.ReleaseKeyHandle(locator)!["sealed"]!.GetValue<bool>());
+
+            // A macOS dispatch on a host without the Security framework is
+            // sealed at the P/Invoke boundary, never realized by another body.
+            if (!OperatingSystem.IsMacOS())
+            {
+                var mac = CredentialRealization.CreatePlatformRealization(platform: "macos", keyRoot: keys);
+                Assert.Equal("macos-keychain-credential-store-provider", mac.RealizationId);
+                Assert.True(mac.ReleaseKeyHandle(locator)!["sealed"]!.GetValue<bool>());
+            }
+
+            // The vault contract refuses through the host realization; a
+            // process environment value under the same shape of reference is
+            // never consulted.
+            Environment.SetEnvironmentVariable("SDA_VAULT_SEALED_SENTINEL", "Server=environment-fallback");
+            try
+            {
+                var payload = ApplyPayload();
+                payload["credentialReference"] = "SDA_VAULT_SEALED_SENTINEL";
+                var applied = CredentialStore.InvokeSecretVault(ApplyConfiguration(locator), payload, Context(linux));
+                Assert.Equal("VAULT_SEALED", applied["disposition"]!.GetValue<string>());
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("SDA_VAULT_SEALED_SENTINEL", null);
+            }
         }
         finally
         {

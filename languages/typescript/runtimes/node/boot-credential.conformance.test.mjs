@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { connectionString } from "../../src/kernel/bootstrap/database-connect-boundary.mjs";
 import { releaseBootCredential } from "../../src/kernel/bootstrap/boot-credential.mjs";
 import { readKernelBootConfiguration, readRuntimeConfiguration } from "../../src/kernel/bootstrap/runtime-configuration.mjs";
@@ -16,6 +16,9 @@ import { CREDENTIAL_STORE_REALIZATION_MECHANIC_ID } from "../../src/kernel/boots
 const REFERENCE_NAME = "DB_CONNECTION_STRING";
 const SENTINEL = "boot-credential-conformance-secret-never-disclosed";
 const ROOT_CONTEXT = Object.freeze({ rootExecutionId: "boot-credential-conformance.execution" });
+// The test is hermetic: every repository path resolves from this module, never
+// from the invoking working directory.
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 function createFakeKeystore() {
   return {
@@ -27,7 +30,7 @@ function createFakeKeystore() {
 
 function writeRealizationModule(root, keyRoot, { sealed = false } = {}) {
   const provider = pathToFileURL(
-    path.resolve("languages/typescript/runtimes/node/windows-credential-store-provider.mjs")).href;
+    path.join(REPOSITORY_ROOT, "languages/typescript/runtimes/node/windows-credential-store-provider.mjs")).href;
   const source = sealed
     ? `export function createBootRealization() { return { realizationId: "boot-conformance-sealed", releaseKeyHandle: () => ({ sealed: true }) }; }\n`
     : [
@@ -47,7 +50,7 @@ function writeRealizationModule(root, keyRoot, { sealed = false } = {}) {
 
 function bootConfiguration(root, realizationModule) {
   const base = readKernelBootConfiguration();
-  return { ...base, sdaRoot: path.resolve("."), credentialVault: {
+  return { ...base, sdaRoot: REPOSITORY_ROOT, credentialVault: {
     storeLocator: path.join(root, "vault"),
     maximumSecretBytes: 1024,
     realization: { providerProfileId: "boot-conformance-provider", module: realizationModule, export: "createBootRealization" }
@@ -77,7 +80,7 @@ test("the boot connection string resolves from the vault realization and never r
     } finally { delete process.env[REFERENCE_NAME]; }
 
     const released = await releaseBootCredential({ referenceName: REFERENCE_NAME,
-      vault: bootConfiguration(root, realizationModule).credentialVault, sdaRoot: path.resolve(".") });
+      vault: bootConfiguration(root, realizationModule).credentialVault, sdaRoot: REPOSITORY_ROOT });
     assert.equal(released, SENTINEL);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
@@ -91,7 +94,7 @@ test("an absent vault entry refuses with CREDENTIAL_NOT_AVAILABLE even when the 
       await assert.rejects(() => connectionString(bootConfiguration(root, realizationModule)),
         (error) => error.message === "CREDENTIAL_NOT_AVAILABLE");
       await assert.rejects(() => releaseBootCredential({ referenceName: REFERENCE_NAME,
-        vault: bootConfiguration(root, realizationModule).credentialVault, sdaRoot: path.resolve(".") }),
+        vault: bootConfiguration(root, realizationModule).credentialVault, sdaRoot: REPOSITORY_ROOT }),
       (error) => error.message === "CREDENTIAL_NOT_AVAILABLE");
     } finally { delete process.env[REFERENCE_NAME]; }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }

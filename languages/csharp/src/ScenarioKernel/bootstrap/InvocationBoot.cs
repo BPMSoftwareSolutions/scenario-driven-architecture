@@ -24,7 +24,8 @@ public static class InvocationBoot
         string sdaRoot,
         JsonObject timings,
         Action<JsonObject>? onObservation = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? credentialStoreRealizationId = null)
     {
         void Observe(JsonObject value)
         {
@@ -165,7 +166,7 @@ public static class InvocationBoot
         void EnsureCredentialRealization()
         {
             if (effectContext.CredentialStoreRealization is not null) return;
-            var realization = CredentialRealization.CreatePlatformRealization();
+            var realization = CredentialRealization.CreatePlatformRealization(realizationId: credentialStoreRealizationId);
             effectContext.CredentialStoreRealization = new KernelCredentialStoreRealization
             {
                 RealizationId = realization.RealizationId,
@@ -382,7 +383,8 @@ public static class InvocationBoot
                 var dataAccess = await DataAccess.CreateAsync(
                     (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
                 return await InvokeDeclaredCapabilityInSessionAsync(
-                    request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken);
+                    request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
+                    bootConfiguration.CredentialVault.RealizationId);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

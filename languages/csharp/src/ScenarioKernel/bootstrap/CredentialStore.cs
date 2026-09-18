@@ -27,12 +27,21 @@ public static class CredentialStore
     private static readonly System.Text.RegularExpressions.Regex EnvironmentReference =
         new("%([A-Za-z_][A-Za-z0-9_]*)%", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    public static string ExpandEnvironmentReferences(string value) =>
-        EnvironmentReference.Replace(value, match =>
+    public static string ExpandEnvironmentReferences(string value)
+    {
+        var expanded = EnvironmentReference.Replace(value, match =>
         {
             var resolved = Environment.GetEnvironmentVariable(match.Groups[1].Value);
             return string.IsNullOrEmpty(resolved) ? match.Value : resolved;
         });
+        // The vault contract's macOS locator is declared relative to the user
+        // profile (`~/Library/Application Support/sfx/vault`). Home expansion is
+        // host reference resolution, not an environment fallback.
+        if (expanded == "~") return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (expanded.StartsWith("~/", StringComparison.Ordinal) || expanded.StartsWith("~\\", StringComparison.Ordinal))
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), expanded[2..]);
+        return expanded;
+    }
 
     public static string VaultFilePath(string? locator)
     {
@@ -169,7 +178,11 @@ public static class CredentialStore
         using (var aes = new AesGcm(handle.KeyBytes, 16))
             aes.Encrypt(nonce, plaintext, ciphertext, tag, EntryAdditionalData(referenceName, handle.KeyVersion, vaultId));
         var storedAt = effectContext.Now().ToUniversalTime().ToString("o");
-        var entries = vault?["entries"] as JsonObject ?? new JsonObject();
+        // A read vault's entries node is parented to the vault; a fresh clone
+        // keeps the write object independent (Node/Python re-map the entries).
+        var entries = vault?["entries"] is JsonObject existingEntries
+            ? (JsonObject)existingEntries.DeepClone()
+            : new JsonObject();
         entries[referenceName] = new JsonObject
         {
             ["name"] = referenceName,

@@ -10,9 +10,12 @@ and switches or verifies an estate's process deliveries against it.
 Contract (identical in languages/typescript/src/kernel/install and
 languages/csharp/src/ScenarioKernel/Install):
 
-    kernel_install.py install [--rid <rid>] [--output-dir <dir>] [--allow-dirty]
-    kernel_install.py verify  --install-root <dir>
-    kernel_install.py switch  --estate <dir> (--manifest FILE | --install-root DIR)
+    kernel_install.py install   [--rid <rid>] [--output-dir <dir>] [--allow-dirty]
+    kernel_install.py verify    --install-root <dir>
+    kernel_install.py switch    --estate <dir> (--manifest FILE | --install-root DIR)
+    kernel_install.py provision [--install-root DIR] [--reference-name NAME] [--replace]
+                                [--store-locator LOCATOR] [--maximum-secret-bytes N]
+                                (the secret is read from stdin; never from the environment)
 
 schema: sfx-kernel-install-manifest.v1
 """
@@ -21,9 +24,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -86,12 +91,26 @@ PYTHON_KERNEL_INPUTS = (
     ("kernel/semantic-authority", "kernel/semantic-authority"),
 )
 
+# The declared runtime dependencies per languages/python/pyproject.toml. The
+# installed entry cannot connect (pyodbc) or decrypt the vault (cryptography)
+# without them, so the installer stages the installed distributions and their
+# transitive closure into the install root.
+PYTHON_RUNTIME_DEPENDENCIES = ("pyodbc", "cryptography")
+PYTHON_SITE_PACKAGES = "languages/python/site-packages"
+DEFAULT_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
+DEFAULT_MAXIMUM_SECRET_BYTES = 8192
+
 LAUNCHER = """import os
 import runpy
 import sys
 
+# The installed tree is immutable: the kernel's process profile refuses writes
+# after the credential boundary, and bytecode caches must not be written. The
+# staged tree carries its own __pycache__ when present.
+sys.dont_write_bytecode = True
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(root, "languages", "python", "src"))
+sys.path.insert(0, os.path.join(root, "languages", "python", "site-packages"))
 runpy.run_module("scenario_kernel.kernel.bootstrap.entry", run_name="__main__")
 """
 
@@ -103,6 +122,19 @@ process deliveries against it.
   kernel_install.py install [--rid <rid>] [--output-dir <dir>] [--allow-dirty]
   kernel_install.py verify  --install-root <dir>
   kernel_install.py switch  --estate <dir> (--manifest FILE | --install-root DIR)
+  kernel_install.py provision [--install-root DIR] [options]   (secret on stdin)
+
+Options:
+  --reference-name NAME      provision: credential reference (default: DB_CONNECTION_STRING)
+  --replace                  provision: explicitly overwrite an existing vault entry
+  --store-locator LOCATOR    provision: declared vault locator (default: the host profile location)
+  --maximum-secret-bytes N   provision: bound on the secret size (default: 8192)
+
+provision stores the ground credential directly in the declared vault through
+the host's credential-store realization (resolver 0). The secret is read from
+standard input; the command never reads it from the environment and refuses to
+overwrite an existing entry without --replace. A host whose realization is
+unavailable fails closed with VAULT_SEALED.
 """
 
 
@@ -203,6 +235,7 @@ def build_manifest(
     entry_point: str,
     entry_interpreter: str | None,
     entry_args: list[str],
+    staged_dependencies: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     profile = RIDS[rid]
     manifest: dict[str, Any] = {
@@ -228,6 +261,7 @@ def build_manifest(
         },
         "parity": dict(RECORDED_PARITY),
         "conformanceReceipt": "evidence/vault-20260916/kernel-install/live-invoke.python.receipt.json",
+        "stagedDependencies": list(staged_dependencies or []),
         "publishedAt": datetime.now(timezone.utc).isoformat(),
     }
     manifest["manifestDigest"] = manifest_digest_of(manifest)
@@ -253,7 +287,81 @@ def build_compatibility_manifest(rid: str, revision: str, artifact_digest: str, 
     return manifest
 
 
-def _publish(source_root: Path, staging: Path) -> None:
+def _dependency_closure() -> list[importlib.metadata.Distribution]:
+    """The installed distributions for the declared runtime dependencies and
+    their transitive requirement closure. A declared dependency that is not
+    installed fails the install closed before any tree is admitted."""
+
+    resolved: dict[str, importlib.metadata.Distribution] = {}
+    pending = list(PYTHON_RUNTIME_DEPENDENCIES)
+    while pending:
+        name = pending.pop()
+        normalized = name.lower().replace("_", "-")
+        if normalized in resolved:
+            continue
+        try:
+            distribution = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError as error:
+            raise KernelInstallError(
+                "KERNEL_RUNTIME_DEPENDENCY_MISSING",
+                f"The Python runtime dependency {name!r} is not installed in this environment.",
+                4,
+                {"missing": [name]},
+            ) from error
+        resolved[normalized] = distribution
+        for requirement in distribution.requires or []:
+            if ";" in requirement and re.search(r"\bextra\s*==", requirement.split(";", 1)[1]):
+                continue  # extras are not part of the runtime closure
+            match = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)", requirement)
+            if not match:
+                continue
+            dependency = match.group(1)
+            try:
+                importlib.metadata.distribution(dependency)
+            except importlib.metadata.PackageNotFoundError:
+                continue
+            pending.append(dependency)
+    return sorted(resolved.values(), key=lambda item: item.metadata["Name"].lower())
+
+
+def _top_level_staged(relative_paths: list[str], top_level: str) -> bool:
+    return any(
+        relative == top_level or relative.startswith(f"{top_level}/") or relative.startswith(f"{top_level}.")
+        for relative in relative_paths
+    )
+
+
+def _stage_python_dependencies(staging: Path) -> list[dict[str, Any]]:
+    site_packages = staging / PYTHON_SITE_PACKAGES
+    declared = {item.lower().replace("_", "-") for item in PYTHON_RUNTIME_DEPENDENCIES}
+    records: list[dict[str, Any]] = []
+    for distribution in _dependency_closure():
+        name = distribution.metadata["Name"]
+        staged_paths: list[str] = []
+        for file in distribution.files or []:
+            relative = Path(str(file))
+            if relative.is_absolute() or ".." in relative.parts:
+                continue
+            if "__pycache__" in relative.parts or relative.suffix == ".pyc":
+                continue
+            source = Path(str(distribution.locate_file(file)))
+            if not source.is_file():
+                continue
+            target = site_packages / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            staged_paths.append(relative.as_posix())
+        if not staged_paths:
+            raise KernelInstallError("KERNEL_RUNTIME_DEPENDENCY_MISSING", f"No files staged for {name}.", 4, {"missing": [name]})
+        if name.lower().replace("_", "-") in declared:
+            for top_level in (distribution.read_text("top_level.txt") or "").split():
+                if not _top_level_staged(staged_paths, top_level):
+                    raise KernelInstallError("KERNEL_RUNTIME_DEPENDENCY_MISSING", f"Staged {name} carries no {top_level} package.", 4, {"missing": [top_level]})
+        records.append({"name": name, "version": distribution.version, "kind": "python-distribution"})
+    return records
+
+
+def _publish(source_root: Path, staging: Path) -> list[dict[str, Any]]:
     for relative, destination in PYTHON_KERNEL_INPUTS:
         source = source_root / relative
         if not source.exists():
@@ -265,6 +373,7 @@ def _publish(source_root: Path, staging: Path) -> None:
     install_home = staging / "languages/python/src/scenario_kernel/kernel/install"
     if install_home.exists():
         shutil.rmtree(install_home)
+    staged_dependencies = _stage_python_dependencies(staging)
     (staging / "KernelEntry.py").write_text(LAUNCHER, encoding="utf-8")
     (staging / "languages").mkdir(parents=True, exist_ok=True)
     (staging / "languages/.kernel-install-root").write_text("sfx-kernel-install-root\n", encoding="utf-8")
@@ -272,6 +381,7 @@ def _publish(source_root: Path, staging: Path) -> None:
         json.dumps({"configurationType": "sfx-database-memory-runtime.v1", "sdaRoot": "."}, indent=2) + "\n",
         encoding="utf-8",
     )
+    return staged_dependencies
 
 
 @dataclass
@@ -330,7 +440,7 @@ def install_kernel(options: dict[str, Any]) -> InstallResult:
     output_dir.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=output_dir))
     try:
-        _publish(source_root, staging)
+        staged_dependencies = _publish(source_root, staging)
         artifact_digest = artifact_digest_of(staging)
         digest_hex = artifact_digest.split(":", 1)[1]
         install_dir = output_dir / digest_hex
@@ -346,7 +456,7 @@ def install_kernel(options: dict[str, Any]) -> InstallResult:
             BOOT_CONFIGURATION_NAME,
         ]
         manifest = build_manifest(rid, revision, source_state, publish_command, artifact_digest,
-                                  "KernelEntry.py", sys.executable, entry_args)
+                                  "KernelEntry.py", sys.executable, entry_args, staged_dependencies)
         compatibility = build_compatibility_manifest(rid, revision, artifact_digest, manifest["manifestDigest"], "KernelEntry.py")
         manifest_path = Path(options.get("manifest") or install_dir / "kernel-install-manifest.json").resolve()
         if install_dir.exists():
@@ -487,6 +597,107 @@ def switch_estate(options: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def provision_kernel(options: dict[str, Any], secret: str, realization: object = None) -> dict[str, Any]:
+    """Store one ground credential directly in the declared vault through the
+    host's credential-store realization (resolver 0). The value is supplied in
+    memory from stdin, never through the process environment; an existing entry
+    is refused unless --replace is explicit; a host with no usable realization
+    fails closed with VAULT_SEALED."""
+
+    if not isinstance(secret, str) or not secret:
+        raise KernelInstallError("CREDENTIAL_SECRET_REQUIRED", "provision needs a non-empty secret.", 2)
+    reference_name = options.get("referenceName") or DEFAULT_CREDENTIAL_REFERENCE
+    if not isinstance(reference_name, str) or not reference_name:
+        raise KernelInstallError("USAGE_ERROR", "--reference-name needs a non-empty value.", 2)
+    maximum_secret_bytes = options.get("maximumSecretBytes") or DEFAULT_MAXIMUM_SECRET_BYTES
+    # Provisioning realizes the host's own keystore; a target install for
+    # another OS cannot be provisioned from this host and fails closed.
+    host_os = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
+    manifest_locator: str | None = None
+    if options.get("installRoot"):
+        verified = verify_install(
+            Path(options["installRoot"]),
+            Path(options["manifest"]) if options.get("manifest") else None,
+        )
+        manifest = verified["manifest"]
+        target_host_os = str(manifest.get("hostOs") or "")
+        if target_host_os != host_os:
+            raise KernelInstallError(
+                "VAULT_SEALED", f"The install targets {target_host_os}; this host realizes {host_os}.", 4,
+                {"targetHostOs": target_host_os, "hostOs": host_os})
+        manifest_realization = manifest.get("vaultRealization") or {}
+        manifest_locator = manifest_realization.get("storeLocator")
+    elif options.get("rid"):
+        if options["rid"] not in RIDS:
+            raise KernelInstallError("KERNEL_RID_UNSUPPORTED", f"Unsupported rid {options['rid']}.", 2)
+        if RIDS[options["rid"]]["hostOs"] != host_os:
+            raise KernelInstallError("VAULT_SEALED", f"The {options['rid']} target cannot be realized on {host_os}.", 4,
+                                     {"targetRid": options["rid"], "hostOs": host_os})
+    store_locator = options.get("storeLocator") or manifest_locator or VAULT_REALIZATIONS[host_os]["storeLocator"]
+    if not isinstance(store_locator, str) or not store_locator:
+        raise KernelInstallError("CREDENTIAL_VAULT_LOCATOR_REQUIRED", "No declared vault locator for this host.", 4)
+
+    from scenario_kernel.kernel.bootstrap.credential_realization import create_platform_credential_store_realization
+    from scenario_kernel.kernel.bootstrap.credential_store import read_vault, store_secret, vault_file_path
+    from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
+
+    file_path = vault_file_path(store_locator)
+    try:
+        vault = read_vault(file_path)
+    except RuntimeError as error:
+        raise KernelInstallError("CREDENTIAL_VAULT_FILE_INVALID", f"No usable {file_path}.", 4) from error
+    if vault is not None and reference_name in (vault.get("entries") or {}) and not options.get("replace"):
+        raise KernelInstallError(
+            "CREDENTIAL_ALREADY_PROVISIONED",
+            f"{reference_name} already exists at {file_path}; pass --replace to overwrite it.",
+            4,
+        )
+    platform_realization = realization if realization is not None else create_platform_credential_store_realization()
+    effect_context = create_governed_effect_context()
+    effect_context.credential_store_realization = platform_realization
+    receipt = store_secret(
+        {
+            "operation": "store",
+            "storeLocator": store_locator,
+            "allowedReferenceNames": [reference_name],
+            "maximumSecretBytes": maximum_secret_bytes,
+        },
+        {"referenceName": reference_name, "secret": secret},
+        effect_context,
+    )
+    disposition = receipt.get("disposition")
+    if disposition == "VAULT_SEALED":
+        raise KernelInstallError("VAULT_SEALED", "The host credential-store realization is unavailable.", 4,
+                                 {"realization": getattr(platform_realization, "realization_id", "unavailable")})
+    if disposition != "CREDENTIAL_STORED":
+        raise KernelInstallError("CREDENTIAL_STORE_REJECTED", f"The vault refused the {reference_name} store: {disposition}.", 4,
+                                 {"disposition": disposition})
+    return {
+        "status": "PROVISIONED",
+        "referenceName": reference_name,
+        "entryId": receipt.get("entryId", "none"),
+        "storedAt": receipt.get("storedAt"),
+        "realization": getattr(platform_realization, "realization_id", "unavailable"),
+        "vaultLocator": store_locator,
+        "replacement": bool(options.get("replace")),
+    }
+
+
+def _read_secret_from_standard_input() -> str:
+    if sys.stdin.isatty():
+        raise KernelInstallError("CREDENTIAL_SECRET_REQUIRED", "provision reads the secret from stdin; pipe it and re-run.", 2)
+    value = sys.stdin.buffer.read().decode("utf-8-sig")
+    if value.endswith("\r\n"):
+        value = value[:-2]
+    elif value.endswith("\n"):
+        value = value[:-1]
+    if not value:
+        raise KernelInstallError("CREDENTIAL_SECRET_REQUIRED", "provision received an empty secret on stdin.", 2)
+    if "\x00" in value:
+        raise KernelInstallError("CREDENTIAL_SECRET_REJECTED", "The provision secret contains a NUL.", 2)
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kernel_install.py", add_help=False)
     subparsers = parser.add_subparsers(dest="mode")
@@ -505,6 +716,14 @@ def build_parser() -> argparse.ArgumentParser:
     switch.add_argument("--manifest")
     switch.add_argument("--install-root", dest="installRoot")
     switch.add_argument("--deliveries")
+    provision = subparsers.add_parser("provision", add_help=False)
+    provision.add_argument("--install-root", dest="installRoot")
+    provision.add_argument("--manifest")
+    provision.add_argument("--rid")
+    provision.add_argument("--reference-name", dest="referenceName")
+    provision.add_argument("--store-locator", dest="storeLocator")
+    provision.add_argument("--maximum-secret-bytes", dest="maximumSecretBytes", type=int)
+    provision.add_argument("--replace", action="store_true")
     return parser
 
 
@@ -548,7 +767,10 @@ def main(argv: list[str] | None = None) -> int:
                 options["deliveries"] = [item.strip() for item in options["deliveries"].split(",") if item.strip()]
             sys.stdout.write(json.dumps(switch_estate(options), indent=2) + "\n")
             return 0
-        raise KernelInstallError("USAGE_ERROR", "Expected install, verify or switch. Run --help.", 2)
+        if options["mode"] == "provision":
+            sys.stdout.write(json.dumps(provision_kernel(options, _read_secret_from_standard_input()), indent=2) + "\n")
+            return 0
+        raise KernelInstallError("USAGE_ERROR", "Expected install, verify, switch or provision. Run --help.", 2)
     except KernelInstallError as error:
         record: dict[str, Any] = {"code": error.code, "message": str(error)}
         if error.details is not None:

@@ -485,9 +485,9 @@ effect authority marks 18 mechanics `nativeFloor: true` (for example
 
 | language | installer home | CLI modes |
 |---|---|---|
-| node | `languages/typescript/src/kernel/install/kernel-install.mjs` | `install`, `verify`, `switch` |
-| python | `languages/python/src/scenario_kernel/kernel/install/kernel_install.py` | `install`, `verify`, `switch` |
-| csharp | `languages/csharp/src/ScenarioKernel/Install/` (`KernelInstallCommand.cs`, `KernelInstaller.cs`, `KernelInstallContract.cs`, `EstateSwitch.cs`) | `install`, `verify`, `switch` dispatched from `KernelEntry.Main` |
+| node | `languages/typescript/src/kernel/install/kernel-install.mjs` | `install`, `verify`, `switch`, `provision` |
+| python | `languages/python/src/scenario_kernel/kernel/install/kernel_install.py` | `install`, `verify`, `switch`, `provision` |
+| csharp | `languages/csharp/src/ScenarioKernel/Install/` (`KernelInstallCommand.cs`, `KernelInstaller.cs`, `KernelInstallContract.cs`, `EstateSwitch.cs`, `KernelProvision.cs`) | `install`, `verify`, `switch`, `provision` dispatched from `KernelEntry.Main` |
 
 The contract is stated identically in the three bodies ("Contract (identical in
 …)", `kernel-install.mjs:11-14`, `kernel_install.py:10-15`,
@@ -504,9 +504,9 @@ Required fields (`sfx-kernel-install-manifest.v1.schema.json:6-11`):
 `manifestType`, `kernelLanguage`, `kernelSpecification`, `hostOs`,
 `hostArch`, `rid`, `entryPoint`, `entryArgs`, `carrierContract`,
 `observationChannel`, `sdaRevision`, `publishCommand`, `artifactDigest`,
-`manifestDigest`, `vaultRealization`, `parity`, `conformanceReceipt`
-(`entryInterpreter` and `publishedAt` optional, `additionalProperties:
-false`). Closed enums: `kernelLanguage [csharp, node, python]`,
+`manifestDigest`, `vaultRealization`, `parity`, `conformanceReceipt`,
+`stagedDependencies` (`entryInterpreter` and `publishedAt` optional,
+`additionalProperties: false`). Closed enums: `kernelLanguage [csharp, node, python]`,
 `hostOs [windows, macos, linux]`, `hostArch [x64, arm64]`,
 `rid [win-x64, osx-x64, osx-arm64, linux-x64, linux-arm64]`,
 `carrierContract = sfx-command-delivery.v1`.
@@ -584,6 +584,47 @@ manifest `sha256:944a20e26bf7207eef65800b31398d37e105121c8c34e04b08d4660d7ed85fc
 `evidence/vault-20260916/kernel-install/…` (for example
 `kernel-install.mjs:340`), but no `evidence/` tree exists in SDA; those receipt
 paths are pointers, not homed evidence.
+
+### 4.7 Staging completeness and the ground-credential provision (K7)
+
+An installed entry that cannot load its database driver cannot connect, and the
+initial connection string cannot be stored through the declared
+`store-credential` capability because that capability needs a session. Two K7
+closures:
+
+- **Staging is admission.** Each installer stages its declared runtime set,
+  checks it present before the artifact digest is computed, and records it as
+  `stagedDependencies` in the manifest: Node stages the root `dependencies` and
+  present `optionalDependencies` under `node_modules` (missing ones fail
+  `KERNEL_RUNTIME_DEPENDENCY_MISSING`); Python stages the `pyodbc` and
+  `cryptography` installed distribution closure into
+  `languages/python/site-packages` (added to the launcher `sys.path`, with
+  `sys.dont_write_bytecode = True` so the immutable tree is never written); C#
+  inspects the `dotnet publish --self-contained` set (entry, hostfxr, adapters,
+  `Microsoft.Data.SqlClient.dll`, Windows SNI).
+- **`provision` is resolver (0).** All three CLIs add
+  `provision [--install-root DIR] [--reference-name NAME] [--replace]
+  [--store-locator LOC] [--maximum-secret-bytes N]`: the secret is read from
+  stdin and never from the environment; an existing entry is refused with
+  `CREDENTIAL_ALREADY_PROVISIONED` unless `--replace`; an unavailable
+  realization or a target OS other than the host fails closed `VAULT_SEALED`.
+  The value is stored through the host realization in the same
+  `sda-secret-vault.v1` body the boot's connect boundary applies. Downstream
+  provider credentials still go through the declared `store-credential`
+  capability.
+- Observed on this host (`win-x64`): the three installers installed and
+  `VERIFIED`; each provision re-wrote the real `DB_CONNECTION_STRING` through
+  its native Windows realization; each installed entry (and the other two)
+  completed `say-hello-world` with the recorded observed path digest
+  `sha256:20864ba2…`. Receipts:
+  `sfx-embody/evidence/vault-20260916/kernel-install/receipt.k7.json` (ignored
+  tree) with `provision.*` and per-reader `invoke.*` stdout captures. macOS and
+  Linux execution remains owed; the macOS commands are listed in the receipt's
+  `notClaimed`.
+- The shipped Node boot-credential conformance
+  (`boot-credential.conformance.test.mjs`) now resolves its provider module
+  from its own module path, not the process working directory; it passes when
+  invoked from an unrelated directory.
 
 ---
 

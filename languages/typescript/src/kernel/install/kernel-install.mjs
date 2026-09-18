@@ -10,9 +10,12 @@
 //
 // Contract (identical in languages/python/src/scenario_kernel/kernel/install
 // and languages/csharp/src/ScenarioKernel/Install):
-//   install --rid <rid> [--output-dir <dir>] [--source-root <dir>] [--allow-dirty]
-//   verify  --install-root <dir>
-//   switch  --estate <dir> (--manifest <file> | --install-root <dir>) [--deliveries a,b]
+//   install   --rid <rid> [--output-dir <dir>] [--source-root <dir>] [--allow-dirty]
+//   verify    --install-root <dir>
+//   switch    --estate <dir> (--manifest <file> | --install-root <dir>) [--deliveries a,b]
+//   provision [--install-root <dir>] [--reference-name NAME] [--replace]
+//             [--store-locator LOCATOR] [--maximum-secret-bytes N]
+//             (the secret is read from stdin; never from the environment)
 //
 // schema: sfx-kernel-install-manifest.v1
 import { spawnSync } from 'node:child_process';
@@ -21,6 +24,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createGovernedEffectContext, expandEnvironmentReferences } from '../../../runtimes/node/native-mechanic-primitives.mjs';
+import { storeSecret } from '../../../runtimes/node/secret-vault-provider.mjs';
 
 const INSTALL_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SOURCE_ROOT = path.resolve(INSTALL_ROOT, '..', '..', '..', '..', '..');
@@ -41,10 +46,14 @@ export const RIDS = Object.freeze({
 });
 
 const VAULT_REALIZATIONS = Object.freeze({
-  windows: { providerProfileId: 'windows-credential-store-provider', keystore: 'DPAPI/CNG', storeLocator: '%LOCALAPPDATA%\\sfx\\vault', module: 'languages/typescript/runtimes/node/windows-credential-store-provider.mjs' },
-  macos: { providerProfileId: 'macos-keychain-credential-store-provider', keystore: 'Keychain', storeLocator: '~/Library/Application Support/sfx/vault', module: 'languages/typescript/runtimes/node/macos-keychain-credential-store-provider.mjs' },
-  linux: { providerProfileId: 'linux-secret-service-credential-store-provider', keystore: 'Secret Service/TPM', storeLocator: '${XDG_DATA_HOME:-~/.local/share}/sfx/vault', module: 'languages/typescript/runtimes/node/linux-secret-service-credential-store-provider.mjs' }
+  windows: { providerProfileId: 'windows-credential-store-provider', keystore: 'DPAPI/CNG', storeLocator: '%LOCALAPPDATA%\\sfx\\vault', module: 'languages/typescript/runtimes/node/windows-credential-store-provider.mjs', export: 'createWindowsCredentialStoreRealization' },
+  macos: { providerProfileId: 'macos-keychain-credential-store-provider', keystore: 'Keychain', storeLocator: '~/Library/Application Support/sfx/vault', module: 'languages/typescript/runtimes/node/macos-keychain-credential-store-provider.mjs', export: 'createMacosKeychainCredentialStoreRealization' },
+  linux: { providerProfileId: 'linux-secret-service-credential-store-provider', keystore: 'Secret Service/TPM', storeLocator: '${XDG_DATA_HOME:-~/.local/share}/sfx/vault', module: 'languages/typescript/runtimes/node/linux-secret-service-credential-store-provider.mjs', export: 'createLinuxSecretServiceCredentialStoreRealization' }
 });
+
+export const DEFAULT_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
+export const DEFAULT_MAXIMUM_SECRET_BYTES = 8192;
+export const RUNTIME_DEPENDENCY_SECTIONS = Object.freeze(['dependencies', 'optionalDependencies']);
 
 const RECORDED_PARITY = Object.freeze({
   fixture: 'say-hello-world',
@@ -72,6 +81,7 @@ deliveries against it.
   kernel-install.mjs install [--rid <rid>] [--output-dir <dir>] [options]
   kernel-install.mjs verify  --install-root <dir>
   kernel-install.mjs switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
+  kernel-install.mjs provision [--install-root DIR] [options]   (secret on stdin)
 
 Options:
   --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
@@ -79,10 +89,20 @@ Options:
   --source-root DIR       SDA checkout (default: this repository)
   --kernel-language NAME  node (default: node)
   --allow-dirty           admit a working tree; the source state is recorded
+  --reference-name NAME   provision: credential reference (default: DB_CONNECTION_STRING)
+  --replace               provision: explicitly overwrite an existing vault entry
+  --store-locator LOC     provision: declared vault locator (default: the host profile location)
+  --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)
   --help, -h              Show this help
 
-Exit 0: installed/already installed/verified/switched. Exit 2: usage.
-Exit 4: source, publish or integrity failure.
+provision stores the ground credential directly in the declared vault through
+the host's credential-store realization (resolver 0). The secret is read from
+standard input; the command never reads it from the environment and refuses to
+overwrite an existing entry without --replace. A host whose realization is
+unavailable fails closed with VAULT_SEALED.
+
+Exit 0: installed/already installed/verified/switched/provisioned. Exit 2: usage.
+Exit 4: source, publish, integrity, vault or bootstrap-credential failure.
 `;
 
 export class KernelInstallError extends Error {
@@ -128,8 +148,11 @@ export function parseArguments(argv, mode = null) {
     if (!token.startsWith('--')) throw new KernelInstallError('USAGE_ERROR', `Unknown operand ${token}. Run --help.`, 2);
     const separator = token.indexOf('=');
     const option = separator >= 0 ? token.slice(0, separator) : token;
+    // Boolean flags never consume the next token; they are complete options.
+    if (option === '--allow-dirty') { values.allowDirty = true; continue; }
+    if (option === '--replace') { values.replace = true; continue; }
     const value = separator >= 0 ? token.slice(separator + 1) : argv[++index];
-    if (value === undefined) throw new KernelInstallError('USAGE_ERROR', `Option ${option} requires a value.`, 2);
+    if (value === undefined) throw new KernelInstallError('USAGE_ERROR', `Option ${option} requires a value. Run --help.`, 2);
     switch (option) {
       case '--rid': values.rid = value; break;
       case '--output-dir': values.outputDir = value; break;
@@ -139,7 +162,13 @@ export function parseArguments(argv, mode = null) {
       case '--estate': values.estate = value; break;
       case '--deliveries': values.deliveries = value.split(',').map(item => item.trim()).filter(item => item.length > 0); break;
       case '--kernel-language': values.kernelLanguage = value; break;
-      case '--allow-dirty': values.allowDirty = true; break;
+      case '--reference-name': values.referenceName = value; break;
+      case '--store-locator': values.storeLocator = value; break;
+      case '--maximum-secret-bytes': {
+        const parsed = Number(value);
+        if (!Number.isInteger(parsed) || parsed < 1) throw new KernelInstallError('USAGE_ERROR', `${option} requires a positive integer.`, 2);
+        values.maximumSecretBytes = parsed; break;
+      }
       default: throw new KernelInstallError('USAGE_ERROR', `Unknown option ${option}. Run --help.`, 2);
     }
   }
@@ -203,7 +232,8 @@ function writeJson(file, value) {
 
 export function buildManifest({
   rid, language, revision, sourceState, publishCommand, artifactDigest,
-  entryPoint, entryInterpreter, entryArgs, observationStatus, vaultStatus, conformanceReceipt
+  entryPoint, entryInterpreter, entryArgs, observationStatus, vaultStatus, conformanceReceipt,
+  stagedDependencies = []
 }) {
   const profile = RIDS[rid];
   const manifest = {
@@ -226,10 +256,54 @@ export function buildManifest({
     vaultRealization: { ...VAULT_REALIZATIONS[profile.hostOs], status: vaultStatus },
     parity: { ...RECORDED_PARITY },
     conformanceReceipt,
+    stagedDependencies,
     publishedAt: new Date().toISOString()
   };
   manifest.manifestDigest = manifestDigestOf(manifest);
   return manifest;
+}
+
+// The runtime dependencies the installed entry needs to connect and execute:
+// the declared production dependencies (plus any optional dependency the host
+// profile installed). The presence check is the staging sufficiency gate: an
+// absent required module fails the install closed before any tree is admitted.
+export function collectStagedDependencies(sourceRoot) {
+  const workspace = readJson(path.join(sourceRoot, 'package.json'));
+  const staged = [];
+  const missing = [];
+  for (const section of RUNTIME_DEPENDENCY_SECTIONS) {
+    const required = section === 'dependencies';
+    const declared = workspace[section] ?? {};
+    for (const name of Object.keys(declared).sort()) {
+      const installedFile = path.join(sourceRoot, 'node_modules', ...name.split('/'), 'package.json');
+      if (!fs.existsSync(installedFile)) {
+        if (required) missing.push(name);
+        continue;
+      }
+      const installed = readJson(installedFile);
+      staged.push({
+        name,
+        version: typeof installed.version === 'string' && installed.version.length > 0 ? installed.version : declared[name],
+        kind: required ? 'npm-module' : 'npm-module-optional'
+      });
+    }
+  }
+  if (missing.length > 0) {
+    throw new KernelInstallError('KERNEL_RUNTIME_DEPENDENCY_MISSING',
+      `Runtime dependencies are not installed under ${sourceRoot}/node_modules: ${missing.join(', ')}.`, 4,
+      { missing });
+  }
+  return staged;
+}
+
+function assertStagedDependencies(staging, stagedDependencies) {
+  const missing = stagedDependencies
+    .filter(dependency => !fs.existsSync(path.join(staging, 'node_modules', ...dependency.name.split('/'), 'package.json')))
+    .map(dependency => dependency.name);
+  if (missing.length > 0) {
+    throw new KernelInstallError('KERNEL_RUNTIME_DEPENDENCY_MISSING',
+      `Runtime dependencies are not staged into the install tree: ${missing.join(', ')}.`, 4, { missing });
+  }
 }
 
 export function buildCompatibilityManifest({ rid, revision, artifactDigest, manifestDigest, entryPoint }) {
@@ -281,11 +355,13 @@ function buildNodeKernel(sourceRoot) {
 
 function publishNode(sourceRoot, staging) {
   buildNodeKernel(sourceRoot);
+  const stagedDependencies = collectStagedDependencies(sourceRoot);
   for (const [from, to] of NODE_KERNEL_INPUTS) {
     const source = path.join(sourceRoot, from);
     if (!fs.existsSync(source)) throw new KernelInstallError('KERNEL_SOURCE_ASSET_MISSING', `Missing ${from} under the source root.`, 4);
     fs.cpSync(source, path.join(staging, to), { recursive: true, dereference: true, force: true });
   }
+  assertStagedDependencies(staging, stagedDependencies);
   // The installer is resolver tooling, not kernel boot code: it is not part of
   // the admitted artifact and is ignored by the source-state check.
   fs.rmSync(path.join(staging, 'languages', 'typescript', 'src', 'kernel', 'install'), { recursive: true, force: true });
@@ -299,6 +375,7 @@ function publishNode(sourceRoot, staging) {
     configurationType: 'sfx-database-memory-runtime.v1',
     sdaRoot: '.'
   }, null, 2)}\n`);
+  return stagedDependencies;
 }
 
 export function installKernel(options = {}) {
@@ -325,7 +402,7 @@ export function installKernel(options = {}) {
   fs.mkdirSync(outputDir, { recursive: true });
   const staging = fs.mkdtempSync(path.join(outputDir, '.staging-'));
   try {
-    publishNode(sourceRoot, staging);
+    const stagedDependencies = publishNode(sourceRoot, staging);
     const artifactDigest = artifactDigestOf(staging);
     const digestHex = artifactDigest.slice('sha256:'.length);
     const installDir = path.join(outputDir, digestHex);
@@ -337,7 +414,8 @@ export function installKernel(options = {}) {
       entryArgs: nodeEntryArgs(installDir, profile.hostOs),
       observationStatus: 'OFFERED',
       vaultStatus: profile.hostOs === 'windows' ? 'OBSERVED' : 'OWED',
-      conformanceReceipt: 'evidence/vault-20260916/kernel-install/live-invoke.node.receipt.json'
+      conformanceReceipt: 'evidence/vault-20260916/kernel-install/live-invoke.node.receipt.json',
+      stagedDependencies
     });
     const compatibility = buildCompatibilityManifest({ rid, revision, artifactDigest, manifestDigest: manifest.manifestDigest, entryPoint: NODE_KERNEL_ENTRY });
     const manifestPath = path.resolve(options.manifest ?? path.join(installDir, 'kernel-install-manifest.json'));
@@ -458,11 +536,132 @@ export function switchEstate(options = {}) {
   };
 }
 
-export function runCli(argv, outputs = {}) {
+// The ground-credential bootstrap: store one reference directly in the
+// declared vault through the host's credential-store realization (resolver 0).
+// The value is supplied on stdin, never through the process environment; an
+// existing entry is refused unless --replace is explicit; a host with no
+// usable realization fails closed with VAULT_SEALED.
+const VAULT_FORMAT_NAME = 'sda-secret-vault.v1';
+
+function vaultFilePath(locator) {
+  const resolved = expandEnvironmentReferences(locator);
+  return /\.json$/iu.test(resolved) ? path.resolve(resolved) : path.resolve(resolved, 'vault.json');
+}
+
+function readVaultForProvision(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  const vault = readJson(filePath);
+  if (vault === null || typeof vault !== 'object' || Array.isArray(vault)
+    || typeof vault.vaultId !== 'string' || vault.vaultId.length === 0
+    || vault.entries === null || typeof vault.entries !== 'object' || Array.isArray(vault.entries)) {
+    throw new KernelInstallError('CREDENTIAL_VAULT_FILE_INVALID', `No usable ${VAULT_FORMAT_NAME} vault at ${filePath}.`, 4);
+  }
+  return vault;
+}
+
+function readSecretFromStandardInput() {
+  if (process.stdin.isTTY) {
+    throw new KernelInstallError('CREDENTIAL_SECRET_REQUIRED', 'provision reads the secret from stdin; pipe it and re-run.', 2);
+  }
+  const value = fs.readFileSync(0, 'utf8').replace(/^\uFEFF/, '').replace(/\r?\n$/u, '');
+  if (value.length === 0) throw new KernelInstallError('CREDENTIAL_SECRET_REQUIRED', 'provision received an empty secret on stdin.', 2);
+  if (value.includes('\u0000')) throw new KernelInstallError('CREDENTIAL_SECRET_REJECTED', 'The provision secret contains a NUL.', 2);
+  return value;
+}
+
+async function loadVaultRealization(sourceRoot, hostOs) {
+  const profile = VAULT_REALIZATIONS[hostOs];
+  if (!profile) return null;
+  try {
+    const moduleUrl = pathToFileURL(path.join(sourceRoot, profile.module)).href;
+    const providerModule = await import(moduleUrl);
+    const factory = providerModule[profile.export];
+    const realization = typeof factory === 'function'
+      ? await factory({ platform: process.platform, providerProfileId: profile.providerProfileId })
+      : factory;
+    if (realization !== null && typeof realization === 'object' && typeof realization.releaseKeyHandle === 'function') return realization;
+  } catch {
+    // An absent or broken realization is sealed, never a fallback.
+  }
+  return null;
+}
+
+export async function provisionKernel(options = {}, secret, overrides = {}) {
+  if (typeof secret !== 'string' || secret.length === 0) {
+    throw new KernelInstallError('CREDENTIAL_SECRET_REQUIRED', 'provision needs a non-empty secret.', 2);
+  }
+  const referenceName = options.referenceName ?? DEFAULT_CREDENTIAL_REFERENCE;
+  if (typeof referenceName !== 'string' || referenceName.length === 0) {
+    throw new KernelInstallError('USAGE_ERROR', '--reference-name needs a non-empty value.', 2);
+  }
+  const maximumSecretBytes = options.maximumSecretBytes ?? DEFAULT_MAXIMUM_SECRET_BYTES;
+  // Provisioning realizes the host's own keystore; a target install for
+  // another OS cannot be provisioned from this host and fails closed.
+  const hostOs = RIDS[hostRid()].hostOs;
+  let manifestStoreLocator;
+  if (options.installRoot !== undefined) {
+    const verified = verifyInstall({ installRoot: options.installRoot, manifest: options.manifest });
+    if (verified.manifest.hostOs !== hostOs) {
+      throw new KernelInstallError('VAULT_SEALED',
+        `The install targets ${verified.manifest.hostOs}; this host realizes ${hostOs}.`, 4,
+        { targetHostOs: verified.manifest.hostOs, hostOs });
+    }
+    manifestStoreLocator = verified.manifest.vaultRealization?.storeLocator;
+  } else if (options.rid !== undefined && RIDS[options.rid]?.hostOs !== hostOs) {
+    throw new KernelInstallError('VAULT_SEALED', `The ${options.rid} target cannot be realized on ${hostOs}.`, 4,
+      { targetRid: options.rid, hostOs });
+  }
+  const storeLocator = options.storeLocator ?? manifestStoreLocator ?? VAULT_REALIZATIONS[hostOs]?.storeLocator;
+  if (typeof storeLocator !== 'string' || storeLocator.length === 0) {
+    throw new KernelInstallError('CREDENTIAL_VAULT_LOCATOR_REQUIRED', 'No declared vault locator for this host.', 4);
+  }
+  const sourceRoot = path.resolve(options.sourceRoot ?? process.env.SDA_ROOT ?? DEFAULT_SOURCE_ROOT);
+  const filePath = vaultFilePath(storeLocator);
+  const vault = readVaultForProvision(filePath);
+  if (vault !== null && Object.hasOwn(vault.entries, referenceName) && options.replace !== true) {
+    throw new KernelInstallError('CREDENTIAL_ALREADY_PROVISIONED',
+      `${referenceName} already exists at ${filePath}; pass --replace to overwrite it.`, 4);
+  }
+  const realization = Object.hasOwn(overrides, 'realization')
+    ? overrides.realization
+    : await loadVaultRealization(sourceRoot, hostOs);
+  const effectContext = createGovernedEffectContext({ credentialStoreRealization: realization });
+  const receipt = await storeSecret({
+    operation: 'store',
+    storeLocator,
+    allowedReferenceNames: [referenceName],
+    maximumSecretBytes
+  }, { referenceName, secret }, { sdaRoot: sourceRoot }, effectContext);
+  if (receipt.disposition === 'VAULT_SEALED') {
+    throw new KernelInstallError('VAULT_SEALED', 'The host credential-store realization is unavailable.', 4,
+      { realization: hostOs === 'windows' ? 'windows-credential-store-provider' : VAULT_REALIZATIONS[hostOs]?.providerProfileId ?? 'unavailable' });
+  }
+  if (receipt.disposition !== 'CREDENTIAL_STORED') {
+    throw new KernelInstallError('CREDENTIAL_STORE_REJECTED', `The vault refused the ${referenceName} store: ${receipt.disposition}.`, 4,
+      { disposition: receipt.disposition });
+  }
+  return {
+    status: 'PROVISIONED',
+    referenceName,
+    entryId: receipt.entryId,
+    storedAt: receipt.storedAt,
+    realization: realization?.realizationId ?? 'unavailable',
+    vaultLocator: storeLocator,
+    replacement: options.replace === true
+  };
+}
+
+export async function runCli(argv, outputs = {}) {
   const stdout = outputs.stdout ?? process.stdout;
-  const mode = argv[0] === 'install' || argv[0] === 'verify' || argv[0] === 'switch' ? argv[0] : null;
+  const modes = ['install', 'verify', 'switch', 'provision'];
+  const mode = modes.includes(argv[0]) ? argv[0] : null;
   const values = parseArguments(mode === null ? argv : argv.slice(1));
   if (values.help) { stdout.write(HELP); return 0; }
+  if (mode === 'provision') {
+    const result = await provisionKernel(values, readSecretFromStandardInput());
+    stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return 0;
+  }
   if (mode === 'install') {
     const result = installKernel(values);
     stdout.write(`${JSON.stringify({
@@ -486,12 +685,12 @@ export function runCli(argv, outputs = {}) {
     stdout.write(`${JSON.stringify(switchEstate(values), null, 2)}\n`);
     return 0;
   }
-  throw new KernelInstallError('USAGE_ERROR', 'Expected install, verify or switch. Run --help.', 2);
+  throw new KernelInstallError('USAGE_ERROR', 'Expected install, verify, switch or provision. Run --help.', 2);
 }
 
-export function runMain(argv, outputs = {}) {
+export async function runMain(argv, outputs = {}) {
   try {
-    return runCli(argv, outputs);
+    return await runCli(argv, outputs);
   } catch (error) {
     if (error instanceof KernelInstallError) {
       process.stderr.write(`${JSON.stringify({ code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) })}\n`);
@@ -503,5 +702,5 @@ export function runMain(argv, outputs = {}) {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  process.exitCode = runMain(process.argv.slice(2));
+  runMain(process.argv.slice(2)).then(code => { process.exitCode = code; });
 }

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
+using ScenarioKernel.Bootstrap;
 using ScenarioKernel.Install;
 using static ScenarioKernel.Install.KernelInstallContract;
 
@@ -102,5 +104,136 @@ public sealed class KernelInstallContractTests
         Assert.Contains(KernelInstaller.HostRid(), KernelInstaller.Rids.Keys);
         var root = KernelInstaller.DefaultInstallRoot();
         Assert.EndsWith("sfx" + Path.DirectorySeparatorChar + "kernel", root);
+    }
+
+    [Fact]
+    public void Staged_dependencies_are_inspected_and_recorded_in_the_manifest()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sfx-install-deps-" + Guid.NewGuid());
+        try
+        {
+            var staging = Path.Combine(root, "staging");
+            Directory.CreateDirectory(Path.Combine(staging, "runtimes", "win-x64", "native"));
+            File.WriteAllText(Path.Combine(staging, "KernelEntry.exe"), string.Empty);
+            File.WriteAllText(Path.Combine(staging, "hostfxr.dll"), string.Empty);
+            File.WriteAllText(Path.Combine(staging, "Microsoft.Data.SqlClient.dll"), string.Empty);
+            File.WriteAllText(Path.Combine(staging, "ScenarioKernel.Adapters.dll"), string.Empty);
+            File.WriteAllText(Path.Combine(staging, "runtimes", "win-x64", "native", "Microsoft.Data.SqlClient.SNI.dll"), string.Empty);
+
+            var records = KernelInstaller.InspectStagedDependencies(staging, "win-x64", "KernelEntry.exe");
+            Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.dll");
+            Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.SNI.dll");
+            var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish",
+                "sha256:" + new string('b', 64), records);
+            Assert.Equal(records.Count, manifest["stagedDependencies"]!.AsArray().Count);
+
+            File.Delete(Path.Combine(staging, "Microsoft.Data.SqlClient.dll"));
+            var refusal = Assert.Throws<KernelInstallException>(() =>
+                KernelInstaller.InspectStagedDependencies(staging, "win-x64", "KernelEntry.exe"));
+            Assert.Equal("KERNEL_RUNTIME_DEPENDENCY_MISSING", refusal.Code);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Provision_stores_through_the_realization_refuses_overwrite_and_seals()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sfx-install-provision-" + Guid.NewGuid());
+        try
+        {
+            var locator = Path.Combine(root, "vault");
+            var keyRoot = Path.Combine(root, "keys");
+            static byte[] Transform(byte[] value) => value.Select(item => (byte)(item ^ 0x5a)).ToArray();
+            var realization = CredentialRealization.CreatePlatformRealization(
+                Transform, Transform, keyRoot, platform: "windows", realizationId: "windows-credential-store-provider");
+            var options = new JsonObject { ["storeLocator"] = locator };
+            var first = KernelProvision.Provision(options, "provision-sentinel", realization);
+            Assert.Equal("PROVISIONED", first["status"]!.GetValue<string>());
+            Assert.Equal("DB_CONNECTION_STRING", first["referenceName"]!.GetValue<string>());
+            var vaultText = File.ReadAllText(Path.Combine(locator, "vault.json"));
+            Assert.DoesNotContain("provision-sentinel", vaultText);
+            Assert.Equal(1, Directory.GetFiles(keyRoot).Length);
+
+            var effectContext = new GovernedEffectContext
+            {
+                CredentialStoreRealization = new KernelCredentialStoreRealization
+                {
+                    RealizationId = realization.RealizationId,
+                    ReleaseKeyHandle = realization.ReleaseKeyHandle
+                }
+            };
+            var applied = CredentialStore.ApplyCredential(new JsonObject
+            {
+                ["operation"] = "apply",
+                ["storeLocator"] = locator,
+                ["allowedReferenceNames"] = new JsonArray("DB_CONNECTION_STRING"),
+                ["maximumSecretBytes"] = 8192,
+                ["referencePolicy"] = new JsonArray(new JsonObject
+                {
+                    ["referenceName"] = "DB_CONNECTION_STRING",
+                    ["requestingCapabilityIds"] = new JsonArray("provision-conformance"),
+                    ["endpointAuthorityDigests"] = new JsonArray("provision-conformance"),
+                    ["effectScopes"] = new JsonArray("provision-conformance"),
+                    ["lifetimeMilliseconds"] = 60000,
+                    ["injectionRule"] = new JsonObject { ["id"] = "provision-conformance.v1", ["headerName"] = "x-provision" }
+                })
+            }, new JsonObject
+            {
+                ["credentialReference"] = "DB_CONNECTION_STRING",
+                ["invocationIdentity"] = "provision-conformance",
+                ["requestingCapabilityId"] = "provision-conformance",
+                ["endpointAuthorityDigest"] = "provision-conformance",
+                ["effectScope"] = "provision-conformance"
+            }, effectContext);
+            Assert.Equal("CREDENTIAL_BOUND", applied["disposition"]!.GetValue<string>());
+            Assert.Equal("provision-sentinel",
+                effectContext.CredentialBindings[applied["opaqueBindingId"]!.GetValue<string>()].Credential);
+
+            var refusal = Assert.Throws<KernelInstallException>(() =>
+                KernelProvision.Provision(options, "provision-sentinel", realization));
+            Assert.Equal("CREDENTIAL_ALREADY_PROVISIONED", refusal.Code);
+            var replaced = KernelProvision.Provision(
+                new JsonObject { ["storeLocator"] = locator, ["replace"] = true }, "provision-sentinel-two", realization);
+            Assert.True(replaced["replacement"]!.GetValue<bool>());
+
+            var sealedRealization = CredentialRealization.CreatePlatformRealization(platform: "linux", keyRoot: keyRoot);
+            var sealedRefusal = Assert.Throws<KernelInstallException>(() => KernelProvision.Provision(
+                new JsonObject { ["storeLocator"] = Path.Combine(root, "sealed-vault") }, "provision-sentinel", sealedRealization));
+            Assert.Equal("VAULT_SEALED", sealedRefusal.Code);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Install_publishes_the_self_contained_set_and_records_its_dependencies()
+    {
+        var rid = KernelInstaller.HostRid();
+        var output = Path.Combine(Path.GetTempPath(), "sfx-kernel-install-" + Guid.NewGuid());
+        try
+        {
+            var result = KernelInstaller.Install(new JsonObject
+            {
+                ["rid"] = rid,
+                ["outputDir"] = output,
+                ["sourceRoot"] = RepositoryPaths.RepositoryRoot,
+                ["allowDirty"] = true
+            });
+            Assert.Equal("INSTALLED", result.Status);
+            var records = result.Manifest["stagedDependencies"]!.AsArray();
+            Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.dll");
+            Assert.True(File.Exists(Path.Combine(result.InstallDir, "Microsoft.Data.SqlClient.dll")),
+                "the staged install carries the database driver");
+            Assert.Equal("VERIFIED", KernelInstaller.Verify(result.InstallDir).Status);
+        }
+        finally
+        {
+            if (Directory.Exists(output)) Directory.Delete(output, recursive: true);
+        }
     }
 }

@@ -45,7 +45,7 @@ public static class BootCredential
     public static string Release(string referenceName, CredentialVaultConfiguration vault)
     {
         if (string.IsNullOrEmpty(referenceName)) throw new InvalidOperationException("BOOT_CREDENTIAL_REFERENCE_REQUIRED");
-        var realization = CredentialRealization.CreatePlatformRealization();
+        var realization = CredentialRealization.CreatePlatformRealization(realizationId: vault.RealizationId);
         var effectContext = new GovernedEffectContext
         {
             CredentialStoreRealization = new KernelCredentialStoreRealization

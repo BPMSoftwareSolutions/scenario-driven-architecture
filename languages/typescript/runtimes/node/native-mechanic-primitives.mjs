@@ -43,9 +43,13 @@ function hostPathReference(name) {
 }
 
 export function expandEnvironmentReferences(value) {
-  return String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
+  const expanded = String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
     hostPathReference(name)
     ?? (typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : match));
+  // A declared host locator may name the profile home directly (`~/Library/...`
+  // on macOS). The home root resolves through the OS API, never the environment.
+  if (expanded === "~") return os.homedir();
+  return /^~[\\/]/u.test(expanded) ? path.join(os.homedir(), expanded.slice(2)) : expanded;
 }
 
 export function createGovernedEffectContext(overrides = {}) {
