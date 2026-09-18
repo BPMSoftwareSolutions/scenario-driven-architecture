@@ -16,10 +16,14 @@ namespace ScenarioKernel.Bootstrap;
 /// DPAPI CurrentUser through crypt32; macOS releases it from the Keychain
 /// through the Security framework (SecItemAdd / SecItemCopyMatching /
 /// SecItemUpdate / SecItemDelete, kSecClassGenericPassword, service
-/// <c>sfx.kernel</c>); Linux is an owed realization and stays sealed. A host
-/// that offers no keystore, or a declared profile this host cannot realize,
-/// yields a sealed realization and the vault refuses with VAULT_SEALED. The
-/// key record lives in OS keystore custody, never the process environment.
+/// <c>sfx-credential-vault</c>); Linux releases it from the Secret Service
+/// through libsecret (a default-collection item labelled
+/// <see cref="SecretServiceItemLabel"/> with the shared
+/// <see cref="SecretServiceServiceAttribute"/>/<see cref="SecretServiceKeyAttribute"/>
+/// attribute pair). A host that offers no keystore, or a declared profile this
+/// host cannot realize, yields a sealed realization and the vault refuses with
+/// VAULT_SEALED. The key record lives in OS keystore custody, never the process
+/// environment.
 /// </summary>
 public static class CredentialRealization
 {
@@ -38,7 +42,7 @@ public static class CredentialRealization
     /// <summary>The vault contract's declared macOS profile (Keychain).</summary>
     public const string MacOsCredentialStoreRealizationId = "macos-keychain-credential-store-provider";
 
-    /// <summary>The vault contract's declared Linux profile (Secret Service/TPM); owed in C#.</summary>
+    /// <summary>The vault contract's declared Linux profile (Secret Service/TPM).</summary>
     public const string LinuxCredentialStoreRealizationId = "linux-secret-service-credential-store-provider";
 
     /// <summary>
@@ -47,6 +51,18 @@ public static class CredentialRealization
     /// key has one Keychain item no matter which kernel realized it.
     /// </summary>
     public const string KeychainService = "sfx-credential-vault";
+
+    /// <summary>
+    /// The stable Secret Service scope the Linux realization writes under: the
+    /// default collection, one item label and the service/key attribute pair.
+    /// The per-language Linux realizations share them, so one Linux vault key
+    /// is one Secret Service item no matter which kernel realized it.
+    /// </summary>
+    public const string SecretServiceCollection = "default";
+
+    public const string SecretServiceItemLabel = "sfx-credential-vault";
+    public const string SecretServiceServiceAttribute = "service";
+    public const string SecretServiceKeyAttribute = "key";
 
     /// <summary>The host OS as the platform vocabulary the realization profiles use.</summary>
     public static string HostPlatform() =>
@@ -326,6 +342,9 @@ public static class CredentialRealization
         if (host == "macos" && profile == MacOsCredentialStoreRealizationId)
             return new CredentialStoreRealization(profile, root, null, null,
                 MacOsKeystore.Wrap, MacOsKeystore.Unwrap);
+        if (host == "linux" && profile == LinuxCredentialStoreRealizationId)
+            return new CredentialStoreRealization(profile, root, null, null,
+                LinuxSecretServiceKeystore.Wrap, LinuxSecretServiceKeystore.Unwrap);
         return new CredentialStoreRealization(profile, root, null, null);
     }
 
@@ -600,6 +619,165 @@ public static class CredentialRealization
                 Constants[key] = address;
                 return address;
             }
+        }
+    }
+
+    /// <summary>
+    /// The Linux secret custody body: one default-collection Secret Service
+    /// item per vault key reference (label <see cref="SecretServiceItemLabel"/>,
+    /// attributes <see cref="SecretServiceServiceAttribute"/> =
+    /// <see cref="SecretServiceItemLabel"/> and
+    /// <see cref="SecretServiceKeyAttribute"/> = the key-record reference). The
+    /// item owns the key material; the key record carries only the reference as
+    /// its wrapped handle, so the two halves sit under different roofs. A
+    /// missing or locked service fails the release and the vault refuses with
+    /// VAULT_SEALED.
+    /// </summary>
+    private static class LinuxSecretServiceKeystore
+    {
+        public static byte[] Wrap(string reference, byte[] keyBytes)
+        {
+            LinuxSecretService.Store(reference, keyBytes);
+            return Encoding.UTF8.GetBytes(reference);
+        }
+
+        public static byte[] Unwrap(string reference, byte[] wrappedBytes)
+        {
+            var stored = LinuxSecretService.Lookup(reference)
+                ?? throw new InvalidOperationException("SECRET_SERVICE_ITEM_NOT_FOUND");
+            return Convert.FromBase64String(stored);
+        }
+    }
+
+    /// <summary>
+    /// The libsecret surface: the password store functions with a NULL schema,
+    /// so the item carries exactly the shared service/key attributes and no
+    /// <c>xdg:schema</c> marker -- the same item the libsecret CLI and the
+    /// other kernels resolve. Every native call is behind the platform
+    /// dispatch: a host without the libraries fails the P/Invoke and the
+    /// realization seals, never falling back.
+    /// </summary>
+    private static class LinuxSecretService
+    {
+        private const string GlibLibrary = "libglib-2.0.so.0";
+        private const string SecretLibrary = "libsecret-1.so.0";
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr g_hash_table_new_full(IntPtr hash, IntPtr equal, IntPtr keyDestroy, IntPtr valueDestroy);
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void g_hash_table_insert(IntPtr table, IntPtr key, IntPtr value);
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void g_hash_table_destroy(IntPtr table);
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr g_strdup([MarshalAs(UnmanagedType.LPUTF8Str)] string value);
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void g_free(IntPtr memory);
+
+        [DllImport(GlibLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void g_error_free(IntPtr error);
+
+        [DllImport(SecretLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int secret_password_storev_sync(IntPtr schema, IntPtr attributes, string? collection,
+            string label, string password, IntPtr cancellable, out IntPtr error);
+
+        [DllImport(SecretLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr secret_password_lookupv_sync(IntPtr schema, IntPtr attributes,
+            IntPtr cancellable, out IntPtr error);
+
+        [DllImport(SecretLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern int secret_password_clearv_sync(IntPtr schema, IntPtr attributes,
+            IntPtr cancellable, out IntPtr error);
+
+        [DllImport(SecretLibrary, CallingConvention = CallingConvention.Cdecl)]
+        private static extern void secret_password_free(IntPtr password);
+
+        public static void Store(string reference, byte[] keyBytes)
+        {
+            WithAttributes(reference, table =>
+            {
+                var succeeded = secret_password_storev_sync(IntPtr.Zero, table, SecretServiceCollection,
+                    SecretServiceItemLabel, Convert.ToBase64String(keyBytes), IntPtr.Zero, out var error);
+                if (succeeded == 0) throw Failure("SECRET_SERVICE_STORE_FAILED", error);
+            });
+        }
+
+        public static string? Lookup(string reference)
+        {
+            string? stored = null;
+            WithAttributes(reference, table =>
+            {
+                var handle = secret_password_lookupv_sync(IntPtr.Zero, table, IntPtr.Zero, out var error);
+                if (handle == IntPtr.Zero)
+                {
+                    if (error != IntPtr.Zero) throw Failure("SECRET_SERVICE_LOOKUP_FAILED", error);
+                    return;
+                }
+                try { stored = Marshal.PtrToStringUTF8(handle); }
+                finally { secret_password_free(handle); }
+            });
+            return stored;
+        }
+
+        public static void Delete(string reference)
+        {
+            WithAttributes(reference, table =>
+            {
+                var removed = secret_password_clearv_sync(IntPtr.Zero, table, IntPtr.Zero, out var error);
+                if (removed == 0 && error != IntPtr.Zero) throw Failure("SECRET_SERVICE_DELETE_FAILED", error);
+            });
+        }
+
+        private static void WithAttributes(string reference, Action<IntPtr> body)
+        {
+            // A NULL hash/equal pair selects GLib's direct pointer hashing; the
+            // duplicated strings are freed here because the table does not own
+            // them (no destroy callbacks).
+            var table = g_hash_table_new_full(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            var duplicated = new List<IntPtr>();
+            try
+            {
+                foreach (var (name, value) in new[]
+                {
+                    (SecretServiceServiceAttribute, SecretServiceItemLabel),
+                    (SecretServiceKeyAttribute, reference)
+                })
+                {
+                    var key = g_strdup(name);
+                    var item = g_strdup(value);
+                    if (key == IntPtr.Zero || item == IntPtr.Zero)
+                    {
+                        if (key != IntPtr.Zero) g_free(key);
+                        if (item != IntPtr.Zero) g_free(item);
+                        throw new InvalidOperationException("SECRET_SERVICE_ATTRIBUTE_DUPLICATION_FAILED");
+                    }
+                    duplicated.Add(key);
+                    duplicated.Add(item);
+                    g_hash_table_insert(table, key, item);
+                }
+                body(table);
+            }
+            finally
+            {
+                g_hash_table_destroy(table);
+                foreach (var pointer in duplicated) g_free(pointer);
+            }
+        }
+
+        private static InvalidOperationException Failure(string prefix, IntPtr error)
+        {
+            var detail = "unknown";
+            if (error != IntPtr.Zero)
+            {
+                // GError { GQuark domain; gint code; gchar *message; }
+                var message = Marshal.ReadIntPtr(error, 8);
+                if (message != IntPtr.Zero) detail = Marshal.PtrToStringUTF8(message) ?? detail;
+                g_error_free(error);
+            }
+            return new InvalidOperationException($"{prefix}:{detail}");
         }
     }
 }

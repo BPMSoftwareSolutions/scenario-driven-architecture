@@ -42,10 +42,23 @@ function hostPathReference(name) {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
+function resolvedHostReference(name) {
+  const fromHostTable = hostPathReference(name);
+  if (fromHostTable !== undefined) return fromHostTable;
+  return typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : undefined;
+}
+
 export function expandEnvironmentReferences(value) {
-  const expanded = String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
-    hostPathReference(name)
-    ?? (typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : match));
+  const percent = String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
+    resolvedHostReference(name) ?? match);
+  // A declared host locator may name a data root with a shell-style fallback
+  // (`${XDG_DATA_HOME:-~/.local/share}` is the declared Linux vault locator).
+  // The named root resolves through the host path table or the process
+  // environment (non-secret boot configuration only); the fallback is used
+  // when the root is absent, and an unknown reference without a fallback is
+  // left verbatim so the provider fails closed rather than guessing.
+  const expanded = percent.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (match, name, fallback) =>
+    resolvedHostReference(name) ?? (fallback !== undefined ? fallback : match));
   // A declared host locator may name the profile home directly (`~/Library/...`
   // on macOS). The home root resolves through the OS API, never the environment.
   if (expanded === "~") return os.homedir();

@@ -5,11 +5,14 @@ host selected. Windows uses DPAPI CurrentUser through crypt32 (no native
 dependency); macOS uses the Security framework's generic-password Keychain
 through ctypes (``SecItemAdd`` / ``SecItemCopyMatching`` / ``SecItemUpdate`` /
 ``SecItemDelete``) with one stable service and the key-record reference as the
-item account. A host that offers no keystore yields a sealed realization and
-the vault refuses with VAULT_SEALED. The key-record file lives under the OS
-profile location, never the process environment: on Windows it carries the
-DPAPI-wrapped key, on macOS the Keychain item owns the key and the record
-carries only the item reference.
+item account; Linux uses the Secret Service through libsecret (ctypes), with
+one stable item label and the shared ``service``/``key`` attribute scope. A
+host that offers no keystore yields a sealed realization and the vault refuses
+with VAULT_SEALED. The key-record file lives under the OS profile location,
+never the process environment: on Windows it carries the DPAPI-wrapped key; on
+macOS the Keychain item owns the key and the record carries only the item
+reference; on Linux the Secret Service item owns the key and the record carries
+only the item reference.
 """
 
 from __future__ import annotations
@@ -38,11 +41,26 @@ from .credential_store import (
 CREDENTIAL_STORE_REALIZATION_MECHANIC_ID = "sda-credential-store-realization.v1"
 WINDOWS_CREDENTIAL_STORE_REALIZATION_ID = "dpapi-credential-store-provider"
 MACOS_CREDENTIAL_STORE_REALIZATION_ID = "macos-keychain-credential-store-provider"
+LINUX_CREDENTIAL_STORE_REALIZATION_ID = "linux-secret-service-credential-store-provider"
 
 # The Keychain item is a generic password under one stable service; its account
 # is the key-record reference derived from the store locator. The Keychain owns
 # the key material, so the record file never carries a wrapped key on macOS.
 MACOS_KEYCHAIN_SERVICE = "sfx-credential-vault"
+
+# The Secret Service item is a default-collection entry under one stable label
+# with one stable attribute scope; its ``key`` attribute is the key-record
+# reference derived from the store locator. The Secret Service owns the key
+# material, so the record file never carries a wrapped key on Linux. The label
+# and attributes are the convention every kernel's Linux realization shares, so
+# one Linux vault key is one item whichever kernel realized it.
+SECRET_SERVICE_COLLECTION = "default"
+SECRET_SERVICE_ITEM_LABEL = "sfx-credential-vault"
+SECRET_SERVICE_SERVICE_ATTRIBUTE = "service"
+SECRET_SERVICE_KEY_ATTRIBUTE = "key"
+
+_GLIB_LIBRARY = "libglib-2.0.so.0"
+_LIBSECRET_LIBRARY = "libsecret-1.so.0"
 
 _SECURITY_FRAMEWORK = "/System/Library/Frameworks/Security.framework/Security"
 _CORE_FOUNDATION_FRAMEWORK = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
@@ -297,6 +315,155 @@ class _MacosKeychainKeystore:
             raise OSError(f"KEYCHAIN_DELETE_FAILED:{status}")
 
 
+def secret_service_item_attributes(reference: str) -> dict[str, str]:
+    """The shared Secret Service attribute scope one Linux vault item resolves by."""
+
+    return {
+        SECRET_SERVICE_SERVICE_ATTRIBUTE: SECRET_SERVICE_ITEM_LABEL,
+        SECRET_SERVICE_KEY_ATTRIBUTE: reference,
+    }
+
+
+class _LinuxSecretServiceKeystore:
+    """Linux Secret Service custody for the vault master key.
+
+    One default-collection item per vault key reference, created through
+    libsecret with a NULL schema so the attributes are exactly the shared
+    service/key pair and no ``xdg:schema`` marker: the same item the libsecret
+    CLI and the other kernels resolve. The Secret Service owns the key
+    material; the key record carries only the reference as its wrapped handle.
+    A host without libsecret, without a session bus, or without an unlocked
+    keyring fails the call and the vault refuses with VAULT_SEALED.
+    """
+
+    keystore_id = "secret-service-native:python-ctypes"
+
+    def __init__(self) -> None:
+        glib = ctypes.CDLL(_GLIB_LIBRARY)
+        secret = ctypes.CDLL(_LIBSECRET_LIBRARY)
+        self._table_new = getattr(glib, "g_hash_table_new_full")
+        self._table_new.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+        self._table_new.restype = ctypes.c_void_p
+        self._table_insert = getattr(glib, "g_hash_table_insert")
+        self._table_insert.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+        self._table_insert.restype = None
+        self._table_destroy = getattr(glib, "g_hash_table_destroy")
+        self._table_destroy.argtypes = (ctypes.c_void_p,)
+        self._table_destroy.restype = None
+        self._strdup = getattr(glib, "g_strdup")
+        self._strdup.argtypes = (ctypes.c_char_p,)
+        self._strdup.restype = ctypes.c_void_p
+        self._free = getattr(glib, "g_free")
+        self._free.argtypes = (ctypes.c_void_p,)
+        self._free.restype = None
+        self._error_free = getattr(glib, "g_error_free")
+        self._error_free.argtypes = (ctypes.c_void_p,)
+        self._error_free.restype = None
+        self._store = getattr(secret, "secret_password_storev_sync")
+        self._store.argtypes = (
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+        )
+        self._store.restype = ctypes.c_int
+        self._lookup = getattr(secret, "secret_password_lookupv_sync")
+        self._lookup.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))
+        self._lookup.restype = ctypes.c_void_p
+        self._clear = getattr(secret, "secret_password_clearv_sync")
+        self._clear.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p))
+        self._clear.restype = ctypes.c_int
+        self._password_free = getattr(secret, "secret_password_free")
+        self._password_free.argtypes = (ctypes.c_void_p,)
+        self._password_free.restype = None
+
+    def _attributes(self, reference: str) -> tuple[int, list[int]]:
+        table = self._table_new(None, None, None, None)
+        if not table:
+            raise OSError("SECRET_SERVICE_ATTRIBUTE_TABLE_FAILED")
+        duplicated: list[int] = []
+        try:
+            for name, value in secret_service_item_attributes(reference).items():
+                key = self._strdup(name.encode("utf-8"))
+                item = self._strdup(value.encode("utf-8"))
+                if not key or not item:
+                    self._free(key)
+                    self._free(item)
+                    raise OSError("SECRET_SERVICE_ATTRIBUTE_DUPLICATION_FAILED")
+                duplicated.extend((key, item))
+                self._table_insert(table, key, item)
+        except Exception:  # noqa: BLE001 - the caller seals on any broken table
+            self._release_attributes(table, duplicated)
+            raise
+        return table, duplicated
+
+    def _release_attributes(self, table: int, duplicated: list[int]) -> None:
+        if table:
+            self._table_destroy(table)
+        for pointer in duplicated:
+            self._free(pointer)
+
+    def _raise(self, prefix: str, error: ctypes.c_void_p) -> None:
+        detail = "unknown"
+        pointer = int(error.value or 0)
+        if pointer:
+            # GError { GQuark domain; gint code; gchar *message; }
+            message = ctypes.c_void_p.from_address(pointer + 8).value
+            if message:
+                detail = ctypes.string_at(message).decode("utf-8", "replace")
+            self._error_free(pointer)
+        raise OSError(f"{prefix}:{detail}")
+
+    def wrap_for(self, reference: str, key_bytes: bytes) -> bytes:
+        table, duplicated = self._attributes(reference)
+        error = ctypes.c_void_p()
+        try:
+            stored = self._store(
+                None,
+                table,
+                SECRET_SERVICE_COLLECTION.encode("utf-8"),
+                SECRET_SERVICE_ITEM_LABEL.encode("utf-8"),
+                base64.b64encode(key_bytes),
+                None,
+                ctypes.byref(error),
+            )
+        finally:
+            self._release_attributes(table, duplicated)
+        if not stored:
+            self._raise("SECRET_SERVICE_STORE_FAILED", error)
+        return reference.encode("utf-8")
+
+    def unwrap_for(self, reference: str, _wrapped_bytes: bytes) -> bytes:
+        table, duplicated = self._attributes(reference)
+        error = ctypes.c_void_p()
+        try:
+            handle = self._lookup(None, table, None, ctypes.byref(error))
+        finally:
+            self._release_attributes(table, duplicated)
+        if not handle:
+            if error.value:
+                self._raise("SECRET_SERVICE_LOOKUP_FAILED", error)
+            raise OSError("SECRET_SERVICE_ITEM_NOT_FOUND")
+        try:
+            encoded = ctypes.string_at(handle).decode("utf-8", "replace")
+        finally:
+            self._password_free(handle)
+        return base64.b64decode(encoded)
+
+    def delete_for(self, reference: str) -> None:
+        table, duplicated = self._attributes(reference)
+        error = ctypes.c_void_p()
+        try:
+            removed = self._clear(None, table, None, ctypes.byref(error))
+        finally:
+            self._release_attributes(table, duplicated)
+        if not removed and error.value:
+            self._raise("SECRET_SERVICE_DELETE_FAILED", error)
+
+
 def _key_reference(store_locator: object) -> str:
     if not isinstance(store_locator, str) or not store_locator:
         raise RuntimeError("CREDENTIAL_VAULT_LOCATOR_REQUIRED")
@@ -329,6 +496,9 @@ def _unwrap_key(keystore: object, reference: str, wrapped_bytes: bytes) -> bytes
 def _default_key_root(platform: str) -> Path:
     if platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "sfx" / "credential-vault-keys"
+    if platform.startswith("linux"):
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+        return base / "sfx" / "credential-vault-keys"
     base = Path(os.environ.get("LOCALAPPDATA") or Path.home())
     return base / "sfx" / "credential-vault-keys"
 
@@ -394,9 +564,9 @@ def create_platform_credential_store_realization(
 
     ``keystore`` is injectable for conformance; otherwise the platform's
     keystore is selected, and the platform dispatches to the platform keystore:
-    Windows DPAPI CurrentUser, macOS Security-framework Keychain. A platform
-    that offers none, or a host where the framework is unavailable, stays
-    sealed -- never an environment fallback.
+    Windows DPAPI CurrentUser, macOS Security-framework Keychain, Linux Secret
+    Service through libsecret. A platform that offers none, or a host where the
+    framework is unavailable, stays sealed -- never an environment fallback.
     """
 
     resolved_platform = platform if platform is not None else sys.platform
@@ -408,11 +578,19 @@ def create_platform_credential_store_realization(
             resolved_keystore = _MacosKeychainKeystore()
         except OSError:
             resolved_keystore = None
-    realization_id = (
-        MACOS_CREDENTIAL_STORE_REALIZATION_ID
-        if resolved_platform == "darwin"
-        else WINDOWS_CREDENTIAL_STORE_REALIZATION_ID
-    )
+    elif resolved_keystore is None and resolved_platform.startswith("linux"):
+        try:
+            resolved_keystore = _LinuxSecretServiceKeystore()
+        except (OSError, AttributeError):
+            # A host without libsecret, or with a libsecret too old for the
+            # password-store surface, stays sealed.
+            resolved_keystore = None
+    if resolved_platform == "darwin":
+        realization_id = MACOS_CREDENTIAL_STORE_REALIZATION_ID
+    elif resolved_platform.startswith("linux"):
+        realization_id = LINUX_CREDENTIAL_STORE_REALIZATION_ID
+    else:
+        realization_id = WINDOWS_CREDENTIAL_STORE_REALIZATION_ID
     return CredentialStoreRealization(
         resolved_keystore,
         key_root if key_root is not None else _default_key_root(resolved_platform),

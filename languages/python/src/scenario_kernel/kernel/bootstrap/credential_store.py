@@ -29,18 +29,41 @@ MASTER_KEY_VERSION = 1
 DEFAULT_CREDENTIAL_LIFETIME_MILLISECONDS = 120000
 
 _ENVIRONMENT_REFERENCE = re.compile(r"%([A-Za-z_][A-Za-z0-9_]*)%")
+_VARIABLE_REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
+
+
+def _resolved_host_reference(name: str) -> str | None:
+    resolved = os.environ.get(name)
+    return resolved if isinstance(resolved, str) and resolved else None
 
 
 def expand_environment_references(value: object) -> str:
-    """Resolve declared ``%NAME%`` host-path references through the OS API."""
+    """Resolve declared host-path references through the OS API.
 
-    text = str(value)
+    ``%NAME%`` and ``${NAME:-fallback}`` are host path roots (non-secret boot
+    configuration only): a set value wins, the declared fallback is used when
+    the value is absent, and an unknown reference is left verbatim so the
+    provider fails closed rather than guessing. A leading ``~`` names the
+    profile home and resolves through the OS API, never the environment.
+    """
 
-    def replace(match: re.Match[str]) -> str:
-        resolved = os.environ.get(match.group(1))
-        return resolved if isinstance(resolved, str) and resolved else match.group(0)
+    text = _ENVIRONMENT_REFERENCE.sub(
+        lambda match: _resolved_host_reference(match.group(1)) or match.group(0), str(value)
+    )
 
-    return _ENVIRONMENT_REFERENCE.sub(replace, text)
+    def replace_variable(match: re.Match[str]) -> str:
+        resolved = _resolved_host_reference(match.group(1))
+        if resolved is not None:
+            return resolved
+        fallback = match.group(2)
+        return fallback if fallback is not None else match.group(0)
+
+    text = _VARIABLE_REFERENCE.sub(replace_variable, text)
+    if text == "~":
+        return str(Path.home())
+    if text.startswith("~/") or text.startswith("~\\"):
+        return str(Path.home() / text[2:])
+    return text
 
 
 def vault_file_path(locator: object) -> Path:

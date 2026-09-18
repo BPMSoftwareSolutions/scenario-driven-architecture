@@ -156,6 +156,59 @@ public sealed class CredentialVaultTests
     }
 
     [Fact]
+    public void Linux_secret_service_keystore_owns_reference_addressed_key_custody()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sda-vault-linux-test-" + Guid.NewGuid());
+        try
+        {
+            var locator = Path.Combine(root, "vault");
+            var keyRoot = Path.Combine(root, "keys");
+            var items = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            var realization = new CredentialRealization.CredentialStoreRealization(
+                CredentialRealization.LinuxCredentialStoreRealizationId, keyRoot, null, null,
+                (reference, keyBytes) =>
+                {
+                    items[reference] = (byte[])keyBytes.Clone();
+                    return System.Text.Encoding.UTF8.GetBytes(reference);
+                },
+                (reference, _) => items[reference]);
+            Assert.Equal("linux-secret-service-credential-store-provider", realization.RealizationId);
+
+            // The item scope is the convention every kernel's Linux
+            // realization shares.
+            Assert.Equal("default", CredentialRealization.SecretServiceCollection);
+            Assert.Equal("sfx-credential-vault", CredentialRealization.SecretServiceItemLabel);
+            Assert.Equal("service", CredentialRealization.SecretServiceServiceAttribute);
+            Assert.Equal("key", CredentialRealization.SecretServiceKeyAttribute);
+
+            var context = Context(realization);
+            var stored = CredentialStore.InvokeSecretVault(
+                StoreConfiguration(locator),
+                new JsonObject { ["referenceName"] = "DB_CONNECTION_STRING", ["secret"] = "Server=secret-service-conformance" },
+                context);
+            Assert.Equal("CREDENTIAL_STORED", stored["disposition"]!.GetValue<string>());
+            Assert.DoesNotContain("Server=secret-service-conformance", stored.ToJsonString());
+
+            var reference = CredentialRealization.KeyRecordId(locator);
+            Assert.Equal(new[] { reference }, items.Keys);
+            Assert.Equal(32, items[reference].Length);
+            var recordText = File.ReadAllText(CredentialRealization.KeyRecordPath(locator, keyRoot));
+            Assert.Contains(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(reference)), recordText);
+            Assert.DoesNotContain(Convert.ToHexString(items[reference]).ToLowerInvariant(), recordText);
+
+            var applied = CredentialStore.InvokeSecretVault(ApplyConfiguration(locator), ApplyPayload(), context);
+            Assert.Equal("CREDENTIAL_BOUND", applied["disposition"]!.GetValue<string>());
+            Assert.Equal("linux-secret-service-credential-store-provider", applied["realization"]!.GetValue<string>());
+            var binding = context.CredentialBindings[applied["opaqueBindingId"]!.GetValue<string>()];
+            Assert.Equal("Server=secret-service-conformance", binding.Credential);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Platform_selection_names_the_declared_realization_profile()
     {
         var hostProfile = CredentialRealization.DefaultRealizationIdForHost();
@@ -206,12 +259,28 @@ public sealed class CredentialVaultTests
             var locator = Path.Combine(root, "vault");
             var keys = Path.Combine(root, "keys");
 
-            // Linux is an explicit owed refusal: the declared profile stays sealed.
-            var linux = CredentialRealization.CreatePlatformRealization(platform: "linux", keyRoot: keys);
-            Assert.Equal("linux-secret-service-credential-store-provider", linux.RealizationId);
-            var sealedHandle = linux.ReleaseKeyHandle(locator);
+            // A Linux realization whose Secret Service call fails stays sealed:
+            // the declared profile is named, and a broken bus never falls back
+            // to another body or to the process environment.
+            var brokenLinux = new CredentialRealization.CredentialStoreRealization(
+                CredentialRealization.LinuxCredentialStoreRealizationId, keys, null, null,
+                (_, _) => throw new InvalidOperationException("SECRET_SERVICE_UNAVAILABLE"),
+                (_, _) => throw new InvalidOperationException("SECRET_SERVICE_UNAVAILABLE"));
+            Assert.Equal("linux-secret-service-credential-store-provider", brokenLinux.RealizationId);
+            var sealedHandle = brokenLinux.ReleaseKeyHandle(locator);
             Assert.True(sealedHandle!["sealed"]!.GetValue<bool>());
             Assert.Equal("VAULT_SEALED", sealedHandle["rejectionCode"]!.GetValue<string>());
+
+            // On a host without the Secret Service libraries the native Linux
+            // dispatch is sealed at the P/Invoke boundary, never realized by
+            // another body. (On Linux the live bus decides, so this host-only
+            // assertion is guarded.)
+            if (!OperatingSystem.IsLinux())
+            {
+                var linux = CredentialRealization.CreatePlatformRealization(platform: "linux", keyRoot: keys);
+                Assert.Equal("linux-secret-service-credential-store-provider", linux.RealizationId);
+                Assert.True(linux.ReleaseKeyHandle(locator)!["sealed"]!.GetValue<bool>());
+            }
 
             // A declared foreign-platform profile is not realized by this host
             // and does not fall back to the host's keystore.
@@ -236,7 +305,7 @@ public sealed class CredentialVaultTests
             {
                 var payload = ApplyPayload();
                 payload["credentialReference"] = "SDA_VAULT_SEALED_SENTINEL";
-                var applied = CredentialStore.InvokeSecretVault(ApplyConfiguration(locator), payload, Context(linux));
+                var applied = CredentialStore.InvokeSecretVault(ApplyConfiguration(locator), payload, Context(brokenLinux));
                 Assert.Equal("VAULT_SEALED", applied["disposition"]!.GetValue<string>());
             }
             finally
