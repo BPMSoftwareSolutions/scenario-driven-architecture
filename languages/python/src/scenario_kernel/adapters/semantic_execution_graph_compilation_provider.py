@@ -49,7 +49,7 @@ def compilation_sources(input_value: object) -> Mapping[str, Any]:
     return sources
 
 
-def compile_semantic_execution_graph(_configuration: object, input_value: object) -> dict[str, Any]:
+def compile_semantic_execution_graph(_configuration: object, input_value: object, _context: object = None) -> dict[str, Any]:
     compiled = _COMPILER.compile(compilation_sources(input_value))
     # The realization overlay must carry the canonical graph digest, so the
     # compile boundary returns the digest the data side binds into the overlay.

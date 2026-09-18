@@ -1,19 +1,56 @@
-import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
+import { contentBytes, createDataAccess } from './data-access.mjs';
 
 // The kernel carrier's declared operation vocabulary. The verbs, the entity each
 // addresses, the input contract, the reader capability and the presentation
-// options are one admitted authority document; this module holds no operation
-// table of its own. A new operation is a row there, not a dispatch rule here.
-export const OPERATIONS_AUTHORITY_REF = 'kernel/semantic-authority/consumer/sda-node-command-operations.authority.v1.json';
-const AUTHORITY_BASE = new URL('../../../../../', import.meta.url);
-const operationsAuthority = JSON.parse(await fs.readFile(new URL(OPERATIONS_AUTHORITY_REF, AUTHORITY_BASE), 'utf8'));
-export const operations = Object.freeze(operationsAuthority.operations);
-export const DEFAULT_VIEW = operationsAuthority.defaultView;
-export const DEFAULT_FORMAT = operationsAuthority.defaultFormat;
+// options are one admitted authority row in the database; this module holds no
+// operation table of its own. A new operation is a row there, not a dispatch
+// rule here. The authority is resolved at runtime through the kernel's declared
+// `provider-authority` read, which serves the exact retained row content.
+export const COMMAND_OPERATIONS_AUTHORITY_ID = 'sda-node-command-operations.v1';
+export const COMMAND_OPERATIONS_READ_ID = 'provider-authority';
+
+function commandOperationsDocument(authority) {
+  if (!object(authority) || !object(authority.operations) || Object.keys(authority.operations).length === 0)
+    throw new Error('COMMAND_OPERATIONS_AUTHORITY_MALFORMED:' + COMMAND_OPERATIONS_AUTHORITY_ID);
+  return Object.freeze({ operations: Object.freeze(authority.operations),
+    defaultView: typeof authority.defaultView === 'string' ? authority.defaultView : 'meaning',
+    defaultFormat: typeof authority.defaultFormat === 'string' ? authority.defaultFormat : 'text' });
+}
+
+const commandOperationsReads = new WeakMap();
+
+async function readCommandOperations(dataAccess) {
+  const result = await dataAccess.read(COMMAND_OPERATIONS_READ_ID, { authorityId: COMMAND_OPERATIONS_AUTHORITY_ID },
+    { retainObjects: false, rowLimit: 10 });
+  const record = result?.recordsets?.[0]?.[0];
+  if (record === undefined) throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_DECLARED:' + COMMAND_OPERATIONS_AUTHORITY_ID);
+  let document;
+  try { document = JSON.parse(contentBytes(record.content_bytes).toString('utf8')); }
+  catch { throw new Error('COMMAND_OPERATIONS_AUTHORITY_MALFORMED:' + COMMAND_OPERATIONS_AUTHORITY_ID); }
+  return commandOperationsDocument(document);
+}
+
+// Resolve the declared operation vocabulary from the database. A caller that
+// owns the pinned read session supplies `readQuery` (or an already created
+// `dataAccess` surface); the result is shared by every command in that session.
+// The preflight and conformance hosts may supply `commandOperations` directly.
+export async function loadCommandOperations(context = {}) {
+  if (context.commandOperations !== undefined) return context.commandOperations;
+  if (context.dataAccess && typeof context.dataAccess.read === 'function') return readCommandOperations(context.dataAccess);
+  if (typeof context.readQuery === 'function') {
+    let pending = commandOperationsReads.get(context.readQuery);
+    if (pending === undefined) {
+      pending = createDataAccess({ query: context.readQuery }).then(readCommandOperations);
+      commandOperationsReads.set(context.readQuery, pending);
+    }
+    return pending;
+  }
+  throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
+}
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const requestFields = ['object', 'verb', 'subject', 'namespace', 'input', 'inputType', 'query', 'as', 'scenario', 'format', 'display', 'observationAltitudes'];
@@ -87,7 +124,9 @@ function buildCanonicalInput(declared, type, raw) {
   return input;
 }
 
-export function validateDatabaseCommand(envelope) {
+export function validateDatabaseCommand(envelope, commandOperations) {
+  if (!object(commandOperations) || !object(commandOperations.operations)) throw new Error('COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED');
+  const operations = commandOperations.operations;
   if (!object(envelope) || envelope.deliveryType !== 'sfx-command-delivery.v1'
     || !Object.keys(envelope).every(key => ['deliveryType', 'operation', 'request'].includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
   const request = envelope.request;
@@ -115,7 +154,7 @@ export function validateDatabaseCommand(envelope) {
   if (Array.isArray(spec.formats) && request.format !== undefined && !spec.formats.includes(request.format)) throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
   // Only the narrated view is formatted. A retained circuit is delivered as the
   // publication retains it, so a format there is refused rather than ignored.
-  if (Array.isArray(spec.formats) && request.format !== undefined && (request.as ?? DEFAULT_VIEW) !== 'meaning') throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
+  if (Array.isArray(spec.formats) && request.format !== undefined && (request.as ?? commandOperations.defaultView) !== 'meaning') throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
   if (spec.input === 'required' && !Object.hasOwn(request, 'input')) throw new Error('CAPABILITY_INPUT_REQUIRED');
   if (spec.input === 'rejected' && Object.hasOwn(request, 'input')) throw new Error(envelope.operation === 'prepare' ? 'PREPARATION_INPUT_NOT_OFFERED' : 'OPERATION_INPUT_NOT_OFFERED');
   return request;
@@ -157,7 +196,7 @@ export function createObservationFilter(authority) {
 // never opens a connection, names a repository or selects meaning.
 export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation, spawnDeclared,
   readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
-  evaluateExpression: suppliedEvaluateExpression, resolveMechanic }) {
+  evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations }) {
   const timings = { unit: 'milliseconds', queries: {} };
   const observations = [];
   const observe = value => { observations.push(value); try { onObservation?.(value); } catch { /* Observation is not execution authority. */ } };
@@ -194,7 +233,11 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation,
     }
     finally { timings[name] = performance.now() - start; }
   };
-  const request = structuredClone(validateDatabaseCommand(envelope));
+  // The carrier's operation vocabulary is declared authority, resolved from its
+  // retained row through the declared authority read -- never a shipped table.
+  const commandOperations = suppliedCommandOperations
+    ?? await measure('readCommandOperations', () => loadCommandOperations({ readQuery, dataAccess: suppliedDataAccess }));
+  const request = structuredClone(validateDatabaseCommand(envelope, commandOperations));
   // A scenario may be selected positionally for a view, or carried in the
   // circuit operation's existing input. Neither is inferred from an identity.
   const selectedScenarioId = request.scenario
@@ -216,8 +259,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, onObservation,
   // The read returns its own declared facts and the capability's declared
   // display transformation turns them into the delivered document. Nothing
   // here shapes, names, counts or orders what a read returns.
-  const view = request.as ?? DEFAULT_VIEW;
-  const readerCapability = operations[request.verb]?.readers?.[view] ?? operations[request.verb]?.reader;
+  const view = request.as ?? commandOperations.defaultView;
+  const readerCapability = commandOperations.operations[request.verb]?.readers?.[view] ?? commandOperations.operations[request.verb]?.reader;
   const declaredCapabilityId = readerCapability ?? selection.capabilityId;
   const bundle = await measure('readAuthority', () => readSelectedAuthority(
     readerCapability === undefined ? selection : { capabilityId: readerCapability },

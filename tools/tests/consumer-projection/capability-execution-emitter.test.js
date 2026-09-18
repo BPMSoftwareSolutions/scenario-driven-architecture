@@ -301,25 +301,41 @@ function resolverTestimonyShape(graphExecution) {
 
 // The shared projected fixtures are the chaining plan's fixtures: node, python
 // and csharp execute the same canonical path for them, so their observed path
-// digests are directly comparable. The resolver testimony key union is
-// fixture-independent and is compared across every target that produced records.
+// digests, canonical cell-id sets and resolver testimony shapes are directly
+// comparable. The resolver testimony key union is fixture-independent and is
+// compared across every target that produced records.
 const crossTargetEvidence = new Map();
 
-function recordCrossTargetEvidence(target, fixtureId, execution) {
+function observedCellIds(graphExecution) {
+  return [...new Set((graphExecution.cellTestimony ?? []).map((record) => record.cellId))].sort();
+}
+
+function recordCrossTargetEvidence(target, fixtureId, execution, canonicalCellIds) {
   const graphExecution = execution?.graphExecution ?? {};
   assertResolverTestimonyShape(graphExecution, `${target}: ${fixtureId}`);
   const digest = graphExecution.observedPathDigest;
   assert.match(digest, /^sha256:[0-9a-f]{64}$/, `${target}: ${fixtureId} observedPathDigest`);
-  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set() };
+  const cellIds = observedCellIds(graphExecution);
+  if (canonicalCellIds !== undefined) {
+    const declared = new Set(canonicalCellIds);
+    const foreign = cellIds.filter((cellId) => !declared.has(cellId));
+    assert.deepEqual(foreign, [], `${target}: ${fixtureId} observed cell ids are canonical`);
+  }
+  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set(), cellIds: new Map() };
   const previous = evidence.digests.get(fixtureId);
   if (previous !== undefined) assert.equal(digest, previous, `${target}: ${fixtureId} observedPathDigest is deterministic`);
   evidence.digests.set(fixtureId, digest);
+  const previousCellIds = evidence.cellIds.get(fixtureId);
+  if (previousCellIds !== undefined) {
+    assert.deepEqual(cellIds, previousCellIds, `${target}: ${fixtureId} observed cell ids are deterministic`);
+  }
+  evidence.cellIds.set(fixtureId, cellIds);
   for (const field of resolverTestimonyShape(graphExecution)) evidence.shapes.add(field);
   crossTargetEvidence.set(target, evidence);
 }
 
 function recordResolverTestimonyShape(target, graphExecution) {
-  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set() };
+  const evidence = crossTargetEvidence.get(target) ?? { digests: new Map(), shapes: new Set(), cellIds: new Map() };
   for (const field of resolverTestimonyShape(graphExecution)) evidence.shapes.add(field);
   crossTargetEvidence.set(target, evidence);
 }
@@ -1234,9 +1250,10 @@ test("the csharp carrier walker chains scenarios and admits scenario boundaries"
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
 
-  recordCrossTargetEvidence("csharp", "chaining-terminal", chained);
-  recordCrossTargetEvidence("csharp", "chaining-input-rejected", inputRejected);
-  recordCrossTargetEvidence("csharp", "chaining-outcome-rejected", outcomeRejected);
+  const canonicalCellIds = plan.canonicalGraph.cells.map((cell) => cell.cellId);
+  recordCrossTargetEvidence("csharp", "chaining-terminal", chained, canonicalCellIds);
+  recordCrossTargetEvidence("csharp", "chaining-input-rejected", inputRejected, canonicalCellIds);
+  recordCrossTargetEvidence("csharp", "chaining-outcome-rejected", outcomeRejected, canonicalCellIds);
 });
 
 let cachedNodeTopology;
@@ -1532,9 +1549,10 @@ test("the node carrier walker chains scenarios and admits scenario boundaries", 
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
 
-  recordCrossTargetEvidence("node", "chaining-terminal", chained);
-  recordCrossTargetEvidence("node", "chaining-input-rejected", inputRejected);
-  recordCrossTargetEvidence("node", "chaining-outcome-rejected", outcomeRejected);
+  const canonicalCellIds = plan.canonicalGraph.cells.map((cell) => cell.cellId);
+  recordCrossTargetEvidence("node", "chaining-terminal", chained, canonicalCellIds);
+  recordCrossTargetEvidence("node", "chaining-input-rejected", inputRejected, canonicalCellIds);
+  recordCrossTargetEvidence("node", "chaining-outcome-rejected", outcomeRejected, canonicalCellIds);
 });
 
 test("the csharp estate plan builds and executes the emitted body end-to-end", {
@@ -2344,9 +2362,10 @@ test("the python carrier walker chains scenarios and admits scenario boundaries"
   assert.ok(outcomeRejected.graphExecution.cellTestimony.some((cell) =>
     cell.cellId === "cell:mechanic:second.child" && cell.disposition === "completed"));
 
-  recordCrossTargetEvidence("python", "chaining-terminal", chained);
-  recordCrossTargetEvidence("python", "chaining-input-rejected", inputRejected);
-  recordCrossTargetEvidence("python", "chaining-outcome-rejected", outcomeRejected);
+  const canonicalCellIds = plan.canonicalGraph.cells.map((cell) => cell.cellId);
+  recordCrossTargetEvidence("python", "chaining-terminal", chained, canonicalCellIds);
+  recordCrossTargetEvidence("python", "chaining-input-rejected", inputRejected, canonicalCellIds);
+  recordCrossTargetEvidence("python", "chaining-outcome-rejected", outcomeRejected, canonicalCellIds);
 });
 
 test("the estate equity plan executes the python emitted body end-to-end", {
@@ -2433,25 +2452,31 @@ test("the estate equity plan executes the python emitted body end-to-end", {
 
 // The cross-target assertion the estate retires its projector-side testimony
 // verifier against: every projected target that executed the shared chaining
-// fixtures produces one observed path digest for each fixture and one resolver
-// testimony record shape. Targets absent from the evidence (missing toolchain)
-// are reported, never silently treated as equal.
-test("all projected targets agree on the shared fixture observed path digest and resolver testimony shape", (t) => {
+// fixtures produces one observed path digest for each fixture, the same
+// canonical observed cell-id set, and one resolver testimony record shape.
+// Targets absent from the evidence (missing toolchain) are reported, never
+// silently treated as equal.
+test("all projected targets agree on the shared fixture observed path digest, canonical cell-id set and resolver testimony shape", (t) => {
   const targets = [...crossTargetEvidence.keys()].sort();
   assert.ok(targets.length >= 2, `expected at least two projected targets, observed ${targets.join(", ") || "none"}`);
   const [reference, ...others] = targets;
   const referenceEvidence = crossTargetEvidence.get(reference);
   assert.ok(referenceEvidence.digests.size > 0, `${reference} recorded no shared fixture digest`);
   assert.ok(referenceEvidence.shapes.size > 0, `${reference} recorded no resolver testimony shape`);
+  assert.ok(referenceEvidence.cellIds.size > 0, `${reference} recorded no observed cell ids`);
   for (const target of others) {
     const observed = crossTargetEvidence.get(target);
     for (const [fixtureId, digest] of referenceEvidence.digests) {
       assert.ok(observed.digests.has(fixtureId), `${target} did not execute ${fixtureId}`);
       assert.equal(observed.digests.get(fixtureId), digest, `${target} vs ${reference} observedPathDigest for ${fixtureId}`);
+      assert.deepEqual(observed.cellIds.get(fixtureId), referenceEvidence.cellIds.get(fixtureId),
+        `${target} vs ${reference} observed cell ids for ${fixtureId}`);
     }
     assert.deepEqual([...observed.shapes].sort(), [...referenceEvidence.shapes].sort(),
       `${target} vs ${reference} resolver testimony shape`);
   }
   t.diagnostic(`cross-target observed path digests: ${targets.map((target) =>
     `${target} ${JSON.stringify(Object.fromEntries(crossTargetEvidence.get(target).digests))}`).join("; ")}`);
+  t.diagnostic(`cross-target observed cell-id counts: ${targets.map((target) =>
+    `${target} ${JSON.stringify(Object.fromEntries([...crossTargetEvidence.get(target).cellIds].map(([fixtureId, ids]) => [fixtureId, ids.length])))}`).join("; ")}`);
 });

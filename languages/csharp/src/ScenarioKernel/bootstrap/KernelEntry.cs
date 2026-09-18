@@ -1,0 +1,538 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ScenarioKernel.Bootstrap;
+
+/// <summary>
+/// SideFX kernel physical entry for the C# target. Invoke a declared capability
+/// with no terminal required: the kernel owns the carrier (arguments, input,
+/// streams, exit disposition) and interprets the declared graph natively.
+/// </summary>
+public static class KernelEntry
+{
+    public static readonly string[] ObservationAltitudes = ["scenario", "mechanic", "provider", "physical"];
+
+    private static readonly string[] InputTypes = ["json", "text", "number", "boolean"];
+    private static readonly System.Text.RegularExpressions.Regex CapabilityIdentity =
+        new("^[a-z][a-z0-9.-]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex MediaIdentity =
+        new("^[a-f0-9]{64}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex ErrorCodePattern =
+        new(@"\b[A-Z][A-Z0-9_]{2,}\b", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private const int DefaultTimeoutMs = 120_000;
+    private const int MaximumStandardInputBytes = 8 * 1024 * 1024;
+
+    private static readonly Dictionary<string, string> ValueOptions = new(StringComparer.Ordinal)
+    {
+        ["--config"] = "config",
+        ["--input"] = "input",
+        ["--input-type"] = "input-type",
+        ["--namespace"] = "namespace",
+        ["--as"] = "as",
+        ["--format"] = "format",
+        ["--query"] = "query",
+        ["--scenario"] = "scenario",
+        ["--workspace"] = "workspace",
+        ["--targets"] = "targets",
+        ["--codegen-pattern"] = "codegen-pattern",
+        ["--observation-altitude"] = "observation-altitude",
+        ["--timeout"] = "timeout"
+    };
+
+    private static readonly string[] Repeatable = ["--codegen-pattern", "--observation-altitude"];
+
+    private static readonly Dictionary<string, string> FlagOptions = new(StringComparer.Ordinal)
+    {
+        ["--stdin-envelope"] = "stdin-envelope",
+        ["--display"] = "display",
+        ["--full-mechanics"] = "full-mechanics",
+        ["--trace"] = "trace",
+        ["--json"] = "json",
+        ["--help"] = "help",
+        ["-h"] = "help"
+    };
+
+    public const string Help = """
+        SideFX kernel entry
+        Invoke a declared capability with no terminal required: the kernel owns the
+        carrier (arguments, input, streams, exit disposition) and interprets the
+        declared graph.
+
+          <entry> capability invoke <identity> [options]
+          <entry> capability observe <identity> [options]
+          <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
+          <entry> capability circuit <identity> [options]
+          <entry> capability list [--namespace NAME]
+          <entry> capability catalogue
+          <entry> capability find <query> [--namespace NAME]
+          <entry> media artifact <digest>
+          <entry> --stdin-envelope [--config FILE] [--timeout MS]
+
+        Options:
+          --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
+          --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
+          --input VALUE      Canonical JSON, @file.json, or - for standard input
+          --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
+          --display          Apply the capability's declared display projection
+          --namespace NAME   Namespace the declared capability is selected in
+          --as VIEW          Selectable view: meaning (default) or circuit
+          --format NAME      Declared presentation: text (default) or markdown
+          --query VALUE      Search query for find
+          --scenario NAME    Select a declared scenario
+          --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
+          --trace            Select every observation altitude; observe only
+          --json             Canonical JSON on standard output
+          --timeout MS       Delivery timeout in milliseconds (default 120000)
+          --help, -h         Show this help
+
+        Exit 0 means delivery completed; inspect the returned domain disposition.
+        Exit 2: usage/input. Exit 3: not offered by the estate. Exit 4: delivery/integrity.
+        """;
+
+    public static async Task<int> Main(string[] args)
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
+    }
+
+    public sealed class CarrierError : Exception
+    {
+        public CarrierError(string code, string message, int exitCode = 4, JsonNode? details = null)
+            : base(message)
+        {
+            Code = code;
+            ExitCode = exitCode;
+            Details = details;
+        }
+
+        public string Code { get; }
+        public int ExitCode { get; }
+        public JsonNode? Details { get; }
+    }
+
+    private sealed class Parsed
+    {
+        public Dictionary<string, JsonNode?> Values { get; } = new(StringComparer.Ordinal);
+        public List<string> Positionals { get; } = [];
+        public bool HelpRequested { get; set; }
+        public bool Envelope { get; set; }
+        public string? Verb { get; set; }
+        public JsonObject? Request { get; set; }
+    }
+
+    private static Parsed ParseArgv(string[] argv)
+    {
+        var parsed = new Parsed();
+        var repeatable = new HashSet<string>(Repeatable, StringComparer.Ordinal);
+        for (var index = 0; index < argv.Length; index++)
+        {
+            var token = argv[index];
+            if (token == "--")
+            {
+                parsed.Positionals.AddRange(argv[(index + 1)..]);
+                break;
+            }
+            if (FlagOptions.TryGetValue(token, out var flag))
+            {
+                parsed.Values[flag] = true;
+                continue;
+            }
+            var separator = token.IndexOf('=');
+            var option = separator >= 0 ? token[..separator] : token;
+            if (ValueOptions.TryGetValue(option, out var key))
+            {
+                string value;
+                if (separator >= 0) value = token[(separator + 1)..];
+                else
+                {
+                    if (index + 1 >= argv.Length)
+                        throw new CarrierError("USAGE_ERROR", $"Option {option} requires a value.", 2);
+                    value = argv[++index];
+                }
+                if (repeatable.Contains(option))
+                {
+                    var values = parsed.Values.TryGetValue(key, out var existing) && existing is JsonArray array
+                        ? array
+                        : new JsonArray();
+                    values.Add(value);
+                    parsed.Values[key] = values;
+                }
+                else parsed.Values[key] = value;
+                continue;
+            }
+            if (token.StartsWith('-') && token != "-")
+                throw new CarrierError("USAGE_ERROR", $"Unknown option {token}.", 2);
+            parsed.Positionals.Add(token);
+        }
+        return parsed;
+    }
+
+    private static Parsed PreflightCarrier(string[] argv)
+    {
+        var parsed = ParseArgv(argv);
+        if (parsed.Values.TryGetValue("help", out var help) && help?.GetValue<bool>() == true)
+        {
+            parsed.HelpRequested = true;
+            return parsed;
+        }
+        if (parsed.Values.TryGetValue("stdin-envelope", out var envelope) && envelope?.GetValue<bool>() == true)
+        {
+            if (parsed.Positionals.Count > 0)
+                throw new CarrierError("USAGE_ERROR",
+                    "--stdin-envelope carries the command; no positional operands are accepted.", 2);
+            if (parsed.Values.TryGetValue("timeout", out var timeout)) ValidateTimeout(timeout!.GetValue<string>());
+            parsed.Envelope = true;
+            return parsed;
+        }
+        if (parsed.Positionals.Count == 0) parsed.HelpRequested = true;
+        return parsed;
+    }
+
+    private static Parsed ParseCarrier(string[] argv, JsonObject commandOperations)
+    {
+        var parsed = PreflightCarrier(argv);
+        if (parsed.HelpRequested || parsed.Envelope) return parsed;
+        if (commandOperations["operations"] is not JsonObject)
+            throw new CarrierError("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED",
+                "The declared operation vocabulary is absent.", 2);
+        if (parsed.Values.TryGetValue("timeout", out var timeoutValue)) ValidateTimeout(timeoutValue!.GetValue<string>());
+        var inputType = parsed.Values.TryGetValue("input-type", out var typeNode) ? typeNode!.GetValue<string>() : null;
+        if (inputType is not null && !InputTypes.Contains(inputType))
+            throw new CarrierError("USAGE_ERROR", "--input-type must be json, text, number or boolean.", 2);
+        var objectName = parsed.Positionals[0];
+        var verb = parsed.Positionals.Count > 1 ? parsed.Positionals[1] : null;
+        var operands = parsed.Positionals.Skip(2).ToList();
+        if (objectName is not ("capability" or "media"))
+            throw new CarrierError("COMMAND_REJECTED", $"Unknown entity {objectName}. Run --help.", 2);
+        var operations = (JsonObject)commandOperations["operations"]!;
+        if (verb is null || (verb != "project" && !operations.ContainsKey(verb)))
+            throw new CarrierError("COMMAND_REJECTED", $"Unknown operation {objectName} {verb}. Run --help.", 2);
+        var spec = verb == "project"
+            ? new JsonObject { ["object"] = "capability", ["subject"] = true }
+            : (JsonObject)operations[verb]!.DeepClone();
+        if (spec["object"]?.GetValue<string>() != objectName)
+            throw new CarrierError("COMMAND_REJECTED",
+                $"{verb} addresses {spec["object"]?.GetValue<string>()}, not {objectName}. Run --help.", 2);
+        var request = new JsonObject { ["object"] = objectName, ["verb"] = verb };
+        if (spec["subject"]?.GetValue<bool>() == true)
+        {
+            var identity = spec["object"]?.GetValue<string>() == "capability" ? CapabilityIdentity : MediaIdentity;
+            if (operands.Count != 1 || !identity.IsMatch(operands[0]))
+                throw new CarrierError("USAGE_ERROR",
+                    $"Supply one {spec["object"]?.GetValue<string>()} identity for {objectName} {verb}.", 2);
+            request["subject"] = operands[0];
+        }
+        else if (spec["query"]?.GetValue<bool>() == true)
+        {
+            if (operands.Count == 0)
+                throw new CarrierError("USAGE_ERROR", $"Supply a query for {objectName} {verb}.", 2);
+            request["query"] = string.Join(" ", operands);
+        }
+        else if (operands.Count > 0)
+            throw new CarrierError("USAGE_ERROR", $"{objectName} {verb} takes no identity.", 2);
+        foreach (var (field, option) in new[]
+                 {
+                     ("namespace", "namespace"), ("as", "as"), ("format", "format"),
+                     ("scenario", "scenario"), ("inputType", "input-type")
+                 })
+        {
+            if (parsed.Values.TryGetValue(option, out var value) && value is not null)
+                request[field] = value.DeepClone();
+        }
+        if (spec["query"]?.GetValue<bool>() == true && parsed.Values.TryGetValue("query", out var queryValue))
+            request["query"] = queryValue?.DeepClone();
+        if (verb == "project")
+        {
+            if (!parsed.Values.TryGetValue("workspace", out var workspace) || workspace is null)
+                throw new CarrierError("USAGE_ERROR", "capability project requires --workspace.", 2);
+            request["workspace"] = workspace.DeepClone();
+            if (parsed.Values.TryGetValue("targets", out var targets))
+            {
+                var list = new JsonArray();
+                foreach (var target in targets!.GetValue<string>().Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    list.Add(target);
+                request["targets"] = list;
+            }
+            if (parsed.Values.TryGetValue("full-mechanics", out var fullMechanics))
+                request["fullMechanics"] = fullMechanics!.DeepClone();
+            if (parsed.Values.TryGetValue("codegen-pattern", out var codegenPatterns))
+                request["codegenPatterns"] = codegenPatterns!.DeepClone();
+        }
+        else
+        {
+            if (parsed.Values.Keys.Any(key => key is "workspace" or "targets" or "full-mechanics" or "codegen-pattern"))
+                throw new CarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2);
+            if (parsed.Values.TryGetValue("display", out var display))
+                request["display"] = display!.DeepClone();
+        }
+        var trace = parsed.Values.TryGetValue("trace", out var traceValue) && traceValue?.GetValue<bool>() == true;
+        if (trace && verb != "observe")
+            throw new CarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2);
+        var altitudes = parsed.Values.TryGetValue("observation-altitude", out var altitudeNode) ? altitudeNode as JsonArray : null;
+        if (altitudes is not null && verb != "observe")
+            throw new CarrierError("OPTION_NOT_APPLICABLE",
+                "--observation-altitude applies only to observation operations.", 2);
+        if (altitudes is not null && !altitudes.All(altitude => ObservationAltitudes.Contains(altitude!.GetValue<string>())))
+            throw new CarrierError("OPTION_NOT_APPLICABLE",
+                "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.", 2);
+        if (verb == "observe")
+        {
+            if (altitudes is null)
+            {
+                var selected = new JsonArray();
+                foreach (var altitude in trace ? ObservationAltitudes : ["scenario"]) selected.Add(altitude);
+                request["observationAltitudes"] = selected;
+            }
+            else request["observationAltitudes"] = altitudes.DeepClone();
+        }
+        parsed.Verb = verb;
+        parsed.Request = request;
+        return parsed;
+    }
+
+    private static void ValidateTimeout(string value)
+    {
+        if (!int.TryParse(value, out var parsed) || parsed <= 0)
+            throw new CarrierError("INVALID_TIMEOUT", "--timeout must be a positive integer below 2147483648.", 2);
+    }
+
+    private static string ReadStandardInput(TextReader stdin)
+    {
+        var builder = new StringBuilder();
+        var buffer = new char[65536];
+        var size = 0;
+        while (true)
+        {
+            var read = stdin.Read(buffer, 0, buffer.Length);
+            if (read <= 0) break;
+            size += Encoding.UTF8.GetByteCount(buffer, 0, read);
+            if (size > MaximumStandardInputBytes)
+                throw new CarrierError("INPUT_TOO_LARGE", "Standard input exceeds 8 MiB.", 2);
+            builder.Append(buffer, 0, read);
+        }
+        return builder.ToString();
+    }
+
+    private static (string Text, bool Carried) ReadInput(string value, TextReader stdin)
+    {
+        if (value.StartsWith('@')) return (File.ReadAllText(value[1..]), true);
+        if (value == "-") return (ReadStandardInput(stdin), true);
+        return (value, false);
+    }
+
+    private static JsonNode? ParseJsonInput(string text)
+    {
+        try { return JsonNode.Parse(text.TrimStart('\uFEFF')); }
+        catch (JsonException error)
+        {
+            throw new CarrierError("INPUT_JSON_REJECTED", $"Input must be valid JSON: {error.Message}", 2);
+        }
+    }
+
+    private static JsonNode? CanonicalInput(Parsed parsed, TextReader stdin)
+    {
+        if (!parsed.Values.TryGetValue("input", out var input) || input is null) return null;
+        var (text, carried) = ReadInput(input.GetValue<string>(), stdin);
+        var inputType = parsed.Values.TryGetValue("input-type", out var typeNode) ? typeNode!.GetValue<string>() : null;
+        if (inputType is not null && inputType != "json") return JsonValue.Create(text);
+        if (inputType == "json" || carried) return ParseJsonInput(text);
+        return JsonValue.Create(text);
+    }
+
+    private static JsonObject ReadEnvelope(TextReader stdin)
+    {
+        var text = ReadStandardInput(stdin);
+        JsonNode? envelope;
+        try { envelope = JsonNode.Parse(text.TrimStart('\uFEFF')); }
+        catch (JsonException error)
+        {
+            throw new CarrierError("DELIVERY_PROTOCOL_REJECTED", $"Envelope must be valid JSON: {error.Message}", 2);
+        }
+        if (envelope is not JsonObject closed
+            || closed["deliveryType"]?.GetValue<string>() != "sfx-command-delivery.v1")
+            throw new CarrierError("DELIVERY_PROTOCOL_REJECTED",
+                "Expected a closed sfx-command-delivery.v1 envelope.", 2);
+        return closed;
+    }
+
+    public static async Task<JsonObject> LoadCommandOperationsForEntryAsync(
+        KernelBootConfiguration bootConfiguration,
+        CancellationToken cancellationToken = default)
+    {
+        var connect = DatabaseConnectBoundary.Create(
+            DatabaseConnectBoundary.ConnectionString(bootConfiguration.ConnectionEnvironmentVariable),
+            bootConfiguration.ConnectionEnvironmentVariable,
+            bootConfiguration.RequestTimeoutMs);
+        return await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
+            connect,
+            bootConfiguration.QueryRowLimit,
+            bootConfiguration.RequestTimeoutMs,
+            async (session, evidence) =>
+            {
+                var dataAccess = await DataAccess.CreateAsync(
+                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    public static async Task<JsonObject> ExecuteKernelCommandAsync(
+        JsonObject envelope,
+        KernelBootConfiguration bootConfiguration,
+        JsonObject? commandOperations = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (envelope["operation"]?.GetValue<string>() == "project")
+            throw new InvalidOperationException("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
+        var connect = DatabaseConnectBoundary.Create(
+            DatabaseConnectBoundary.ConnectionString(bootConfiguration.ConnectionEnvironmentVariable),
+            bootConfiguration.ConnectionEnvironmentVariable,
+            bootConfiguration.RequestTimeoutMs);
+        var setupTime = (double)Environment.TickCount64;
+        ReadSessionEvidence? captured = null;
+        var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
+            connect,
+            bootConfiguration.QueryRowLimit,
+            bootConfiguration.RequestTimeoutMs,
+            async (session, evidence) =>
+            {
+                captured = evidence;
+                var dataAccess = await DataAccess.CreateAsync(
+                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                return await CommandCarrier.ExecuteDatabaseCommandAsync(
+                    envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
+                    commandOperations, cancellationToken);
+            },
+            cancellationToken);
+        if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
+        {
+            if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();
+            if (outcomeEvidence["timings"] is not JsonObject timings)
+            {
+                timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
+                outcomeEvidence["timings"] = timings;
+            }
+            timings["processSetup"] = setupTime;
+            timings["processTotal"] = (double)Environment.TickCount64;
+            outcomeEvidence["process"] = new JsonObject { ["childCalls"] = new JsonArray() };
+        }
+        return result;
+    }
+
+    private static async Task<JsonNode?> CountedQueryAsync(
+        ReadQuerySession session,
+        ReadSessionEvidence evidence,
+        string statement,
+        JsonNode? input,
+        JsonObject? options,
+        CancellationToken cancellationToken)
+    {
+        evidence.Queries++;
+        var effective = options?.DeepClone() as JsonObject ?? new JsonObject();
+        effective["input"] = input?.DeepClone();
+        return await session.QueryAsync(statement, effective, cancellationToken);
+    }
+
+    public static async Task<int> RunKernelEntryAsync(
+        string[] argv,
+        TextWriter? stdout = null,
+        TextWriter? stderr = null,
+        TextReader? stdin = null)
+    {
+        var outWriter = stdout ?? Console.Out;
+        var errorWriter = stderr ?? Console.Error;
+        var inputReader = stdin ?? Console.In;
+        var jsonOutput = argv.Contains("--json");
+        var boot = RuntimeConfiguration.ReadKernelBootConfiguration();
+        JsonObject? commandOperations = null;
+        try
+        {
+            var preflight = PreflightCarrier(argv);
+            if (preflight.HelpRequested)
+            {
+                outWriter.Write(Help);
+                return 0;
+            }
+            var bootConfiguration = boot;
+            if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
+                bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
+            if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
+                throw new InvalidOperationException("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:csharp");
+            var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
+                ? int.Parse(timeout!.GetValue<string>())
+                : DefaultTimeoutMs;
+            Parsed parsed;
+            JsonObject envelope;
+            if (preflight.Envelope)
+            {
+                parsed = preflight;
+                envelope = ReadEnvelope(inputReader);
+            }
+            else
+            {
+                // The physical entry's grammar is the database's declared
+                // operation vocabulary; a direct argv invocation resolves that
+                // authority on one pinned read session before the grammar
+                // decides anything.
+                commandOperations = await LoadCommandOperationsForEntryAsync(bootConfiguration);
+                parsed = ParseCarrier(argv, commandOperations);
+                var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
+                var effective = (JsonObject)request.DeepClone();
+                if (parsed.Verb != "project")
+                {
+                    var input = CanonicalInput(parsed, inputReader);
+                    if (input is not null) effective["input"] = input;
+                }
+                envelope = new JsonObject
+                {
+                    ["deliveryType"] = "sfx-command-delivery.v1",
+                    ["operation"] = parsed.Verb,
+                    ["request"] = effective
+                };
+            }
+            var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations);
+            var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
+            if (completed != work)
+                throw new CarrierError("DELIVERY_TIMEOUT",
+                    $"Delivery exceeded {timeoutMs}ms; external effects may be incomplete.", 4);
+            var result = await work;
+            if (parsed.Envelope)
+                outWriter.Write(result.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+            else
+                outWriter.Write((result["outcome"] ?? result).ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            return 0;
+        }
+        catch (Exception error)
+        {
+            var code = ErrorCode(error);
+            var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
+            if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
+            if (argv.Contains("--stdin-envelope"))
+                outWriter.Write(new JsonObject
+                {
+                    ["disposition"] = "failed",
+                    ["errorCode"] = code,
+                    ["error"] = record
+                }.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+            else if (jsonOutput)
+                errorWriter.Write(new JsonObject { ["error"] = record }
+                    .ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+            else
+            {
+                var text = $"{code}: {error.Message}";
+                if (record["details"] is not null)
+                    text += "\n" + record["details"]!.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+                errorWriter.Write(text + "\n");
+            }
+            return error is CarrierError carrierError ? carrierError.ExitCode : 4;
+        }
+    }
+
+    private static string ErrorCode(Exception error)
+    {
+        if (error is CarrierError carrier) return carrier.Code;
+        var match = ErrorCodePattern.Match(error.Message);
+        return match.Success ? match.Value : "SIDEFX_FAILURE";
+    }
+}

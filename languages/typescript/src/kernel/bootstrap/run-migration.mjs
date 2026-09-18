@@ -19,15 +19,15 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 //                   persist and the same result sets are printed.
 //
 // No database checkout is named here: the connection resolves through the
-// kernel boot configuration's single environment-variable name. The migration
+// kernel boot configuration's single vault credential reference. The migration
 // .sql stays estate authority.
 export async function runMigration({ migrationFile, bootConfiguration } = {}) {
   if (typeof migrationFile !== 'string' || migrationFile.length === 0) throw new Error('MIGRATION_FILE_REQUIRED');
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, requestTimeoutMs } = config;
+  const { connectionCredentialReference, requestTimeoutMs } = config;
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
   const text = await fs.readFile(migrationFile, 'utf8');
   const batches = text.split(/^\s*GO\s*$/mi).map(batch => batch.trim()).filter(Boolean);
   const disposition = /COMMIT TRANSACTION\s*;/i.test(text) ? 'COMMIT'

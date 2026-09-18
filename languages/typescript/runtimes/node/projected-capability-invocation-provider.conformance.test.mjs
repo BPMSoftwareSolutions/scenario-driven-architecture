@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { canonicalDigest } from "./native-mechanic-primitives.mjs";
+import { composePlanApplication, platformMechanics } from "./admitted-consumer-platform.mjs";
 import { createProjectedCapabilityInvocationProvider } from "./projected-capability-invocation-provider.mjs";
 
 function digest(value) {
@@ -224,4 +225,104 @@ test("a declared application without a document or with a divergent plan digest 
   const divergent = { ...portConfiguration(child), declaredApplication: { ...complete, executionPlanDocument: `${complete.executionPlanDocument} ` } };
   delete divergent.bindingRef;
   await assert.rejects(provider(carrier, portContext(directory, divergent)), /CONSUMER_EXECUTION_PLAN_DIGEST_MISMATCH/);
+});
+
+// A parent plan that invokes the child named by its own nested `bindingRef`.
+function writeParentApplication(directory, child) {
+  const plan = {
+    executionEmbodimentPlanType: "consumer-execution-embodiment-plan.v1",
+    target: "node",
+    capabilityId: "kernel-composition-parent",
+    source: {
+      queryType: "projected-consumer-conformance-query.v1",
+      queryId: "parent-query",
+      queryDigest: digest({ queryId: "parent-query" }),
+      capabilityAuthorityDigest: digest({ capabilityId: "kernel-composition-parent" }),
+      mechanicResolutionDigest: digest({ providerCapabilityId: "sda-projected-capability-invocation-port.v2" })
+    },
+    rootNodeId: "parent-scenario",
+    nodes: [{
+      nodeId: "parent-scenario",
+      scenario: {
+        scenarioId: "parent-scenario",
+        input: { inputId: "parent-scenario-input", contract: { contractId: "parent-request.v1" } },
+        event: { eventId: "parent-scenario-event", executionAuthorityId: "parent-scenario-authority.v1" },
+        outcome: { outcomeId: "parent-scenario-outcome", contract: { contractId: "parent-result.v1" }, terminal: true }
+      },
+      operations: [{ operationId: "parent-scenario.operation.1", mechanicBindingId: "port:child" }],
+      transition: null
+    }],
+    mechanicBindings: [{
+      bindingId: "contract-admission",
+      mechanicType: "contract-admission",
+      providerCapabilityId: "sda-fixture-contract-validator.v1",
+      provider: "node-native-test-provider",
+      implementationRef: "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+      configuration: {}
+    }, {
+      bindingId: "port:child",
+      mechanicType: "event-port",
+      providerCapabilityId: "sda-projected-capability-invocation-port.v2",
+      provider: "node-native-test-provider",
+      implementationRef: "languages/typescript/runtimes/node/node-mechanic-registry-loader.mjs",
+      configuration: {
+        bindingRef: "child-binding.json",
+        bindingDigest: canonicalDigest(child.binding),
+        capabilityAuthorityDigest: child.capabilityAuthorityDigest,
+        requestPath: "childRequest",
+        resultPath: "childResult",
+        lineageMode: "retain-nested-execution"
+      }
+    }],
+    conformance: {
+      queryId: "parent-query",
+      platformMechanics: { disposition: "RESOLVED", resolutions: [] },
+      executableOrigin: { disposition: "PROJECTED_ONLY" },
+      closures: [{ closureId: "compiled-test-closure", evaluation: "compiled", disposition: "PASS", findings: [] }]
+    },
+    requiredProviderCapabilityIds: ["sda-fixture-contract-validator.v1", "sda-projected-capability-invocation-port.v2"].sort()
+  };
+  const encodedPlan = write(directory, "parent-plan.json", plan);
+  write(directory, "parent-fixtures.json", { fixtureType: "consumer-capability-fixtures.v1", fixtures: [] });
+  write(directory, "parent-sterility.json", { disposition: "PURE_PROJECTION_CONFORMS" });
+  const binding = {
+    bindingType: "projected-consumer-application-binding.v2",
+    executionPlan: "parent-plan.json",
+    executionPlanDigest: encodedDigest(encodedPlan),
+    fixtures: "parent-fixtures.json",
+    mechanicalSterility: "parent-sterility.json"
+  };
+  write(directory, "parent-binding.json", binding);
+  return { binding, plan };
+}
+
+test("a declared application resolves its plan's nested bindingRef from nestedApplications without reading a path", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "sda-kernel-nested-"));
+  const child = writeChildApplication(directory);
+  const parent = writeParentApplication(directory, child);
+  const declaredChild = {
+    bindingDocument: fs.readFileSync(path.join(directory, "child-binding.json"), "utf8"),
+    executionPlanDocument: fs.readFileSync(path.join(directory, "child-plan.json"), "utf8"),
+    fixturesDocument: fs.readFileSync(path.join(directory, "child-fixtures.json"), "utf8"),
+    mechanicalSterilityDocument: fs.readFileSync(path.join(directory, "child-sterility.json"), "utf8")
+  };
+  const declaredParent = {
+    bindingDocument: fs.readFileSync(path.join(directory, "parent-binding.json"), "utf8"),
+    executionPlanDocument: fs.readFileSync(path.join(directory, "parent-plan.json"), "utf8"),
+    fixturesDocument: fs.readFileSync(path.join(directory, "parent-fixtures.json"), "utf8"),
+    mechanicalSterilityDocument: fs.readFileSync(path.join(directory, "parent-sterility.json"), "utf8"),
+    nestedApplications: { "child-binding.json": declaredChild }
+  };
+  // The declared composition must not consult the file system: remove the tree
+  // both the parent and the nested child would have been read from.
+  fs.rmSync(directory, { recursive: true, force: true });
+  const result = await platformMechanics.invokeScenario(composePlanApplication(declaredParent), { childRequest: { value: 5 } });
+  assert.equal(result.disposition, "terminated");
+  assert.deepEqual(result.outcome, { childRequest: { value: 5 }, childResult: { value: 5 } });
+  const withoutNested = { ...declaredParent };
+  delete withoutNested.nestedApplications;
+  const unresolved = await platformMechanics.invokeScenario(composePlanApplication(withoutNested), { childRequest: { value: 5 } });
+  assert.equal(unresolved.disposition, "failed");
+  assert.match(String(unresolved.errorCode ?? ""), /Invalid URL/);
+  assert.equal(parent.plan.mechanicBindings[1].configuration.bindingRef, "child-binding.json");
 });

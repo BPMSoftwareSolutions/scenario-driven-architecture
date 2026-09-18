@@ -1,0 +1,121 @@
+using System.Text.Json.Nodes;
+using ScenarioKernel.Bootstrap;
+
+namespace ScenarioKernel.ConformanceTests;
+
+/// <summary>
+/// The C# physical entry's carrier contract and live parity with the Node
+/// outcome digests.
+/// </summary>
+public sealed class KernelBootstrapEntryTests
+{
+    private const string ObservedPathDigest =
+        "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba";
+    private const string CanonicalGraphDigest =
+        "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931";
+    private const string RealizedGraphDigest =
+        "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de";
+
+    private static bool ConnectionAvailable =>
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
+            RuntimeConfiguration.DefaultConnectionEnvironmentVariable));
+
+    [Fact]
+    public async Task HelpWritesTheCarrierSurfaceOnStandardOutput()
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(["--help"], stdout, stderr, TextReader.Null);
+        Assert.Equal(0, code);
+        Assert.Contains("capability invoke <identity>", stdout.ToString());
+        Assert.Equal(string.Empty, stderr.ToString());
+    }
+
+    [Fact]
+    public async Task UsageFailuresExitTwo()
+    {
+        Assert.Equal(2, await KernelEntry.RunKernelEntryAsync(["--not-an-option"], new StringWriter(), new StringWriter()));
+    }
+
+    [Fact]
+    public async Task ConfigRejectionReportsOnStandardErrorWithJson()
+    {
+        var config = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(config, """{"configurationType":"not-the-runtime.v1"}""");
+            var stderr = new StringWriter();
+            var code = await KernelEntry.RunKernelEntryAsync(
+                ["capability", "invoke", "say-hello-world", "--config", config, "--json"],
+                new StringWriter(), stderr);
+            Assert.Equal(4, code);
+            Assert.Contains("RUNTIME_CONFIGURATION_REJECTED", stderr.ToString());
+        }
+        finally
+        {
+            File.Delete(config);
+        }
+    }
+
+    [Fact]
+    public async Task ClosedEnvelopeRejectsAnUnknownDeliveryProtocol()
+    {
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var stdin = new StringReader("""{"deliveryType":"not-the-protocol.v1","operation":"invoke","request":{}}""");
+        var code = await KernelEntry.RunKernelEntryAsync(["--stdin-envelope"], stdout, stderr, stdin);
+        Assert.Equal(2, code);
+        var failure = JsonNode.Parse(stdout.ToString())!.AsObject();
+        Assert.Equal("failed", failure["disposition"]!.GetValue<string>());
+        Assert.Equal("DELIVERY_PROTOCOL_REJECTED", failure["errorCode"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task PhysicalEntryInvokesSayHelloWorldWithNodeParity()
+    {
+        if (!ConnectionAvailable) return;
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(
+            ["capability", "invoke", "say-hello-world", "--input", "{}", "--json"],
+            stdout, stderr, TextReader.Null);
+        Assert.Equal(0, code);
+        var outcome = JsonNode.Parse(stdout.ToString())!.AsObject();
+        var result = outcome["result"]!.AsObject();
+        Assert.Equal(ObservedPathDigest, result["observedPathDigest"]!.GetValue<string>());
+        Assert.Equal("Hello, World!",
+            result["outcome"]!["payload"]!["message"]!.GetValue<string>());
+        var evidence = outcome["evidence"]!.AsObject();
+        Assert.Equal(CanonicalGraphDigest, evidence["graph"]!["canonicalGraphDigest"]!.GetValue<string>());
+        Assert.Equal(RealizedGraphDigest, evidence["graph"]!["realizedGraphDigest"]!.GetValue<string>());
+        Assert.Equal("DATABASE", evidence["authoritySource"]!.GetValue<string>());
+        var session = evidence["readSession"]!.AsObject();
+        Assert.Equal(1, session["connections"]!.GetValue<int>());
+        Assert.Equal(1, session["pins"]!.GetValue<int>());
+        Assert.Equal(1, session["readerSwitches"]!.GetValue<int>());
+        Assert.Equal(7, session["queries"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task ClosedEnvelopeDeliversTheSameSayHelloWorldDigests()
+    {
+        if (!ConnectionAvailable) return;
+        var envelope = """
+            {"deliveryType":"sfx-command-delivery.v1","operation":"invoke",
+             "request":{"object":"capability","verb":"invoke","subject":"say-hello-world","input":{}}}
+            """;
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(
+            ["--stdin-envelope"], stdout, stderr, new StringReader(envelope));
+        Assert.Equal(0, code);
+        var delivery = JsonNode.Parse(stdout.ToString())!.AsObject();
+        Assert.Equal("terminated", delivery["disposition"]!.GetValue<string>());
+        var outcome = delivery["outcome"]!.AsObject();
+        Assert.Equal(ObservedPathDigest, outcome["result"]!["observedPathDigest"]!.GetValue<string>());
+        Assert.Equal(CanonicalGraphDigest,
+            outcome["evidence"]!["graph"]!["canonicalGraphDigest"]!.GetValue<string>());
+        Assert.Equal(RealizedGraphDigest,
+            outcome["evidence"]!["graph"]!["realizedGraphDigest"]!.GetValue<string>());
+    }
+}

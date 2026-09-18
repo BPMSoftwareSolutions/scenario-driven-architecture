@@ -3,12 +3,18 @@
   <ItemGroup>
     <ProjectReference Include="..\ScenarioKernel.Contracts\ScenarioKernel.Contracts.csproj" />
     <ProjectReference Include="..\ScenarioKernel.Execution\ScenarioKernel.Execution.csproj" />
+    <ProjectReference Include="..\ScenarioKernel.Adapters\ScenarioKernel.Adapters.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.2" />
   </ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
 
 </Project>

@@ -166,10 +166,10 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
 // The declared meaning lives in rows; this function chooses none of it.
 export async function invokeDeclaredCapability({ request, onObservation, bootConfiguration }) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
   const processEvidence = restrictMemoryProcess({ sdaRoot });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },

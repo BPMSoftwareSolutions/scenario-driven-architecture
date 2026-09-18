@@ -1,0 +1,514 @@
+"""SideFX kernel physical entry for the Python target.
+
+Invoke a declared capability with no terminal required: the kernel owns the
+carrier (arguments, input, streams, exit disposition) and interprets the
+declared graph. The entry resolves the declared command vocabulary, the DB
+ground, the declared data-access reads and the declared graph natively; it
+never delegates executable semantics to another runtime.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, TextIO
+
+from .command_carrier import execute_database_command, read_command_operations
+from .data_access import create_data_access
+from .database_connect_boundary import connection_string, create_database_connect_boundary
+from .database_read_session import with_database_read_session
+from .invocation_boot import counting_query
+from .runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration, read_runtime_configuration
+
+OBSERVATION_ALTITUDES = ("scenario", "mechanic", "provider", "physical")
+_INPUT_TYPES = ("json", "text", "number", "boolean")
+_CAPABILITY_IDENTITY = re.compile(r"^[a-z][a-z0-9.-]*$")
+_MEDIA_IDENTITY = re.compile(r"^[a-f0-9]{64}$")
+_DEFAULT_TIMEOUT_MS = 120_000
+_MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024
+_ERROR_CODE_PREFIX = re.compile(r"^([A-Z][A-Z0-9_]+)(?=:|$)")
+_ERROR_CODE = re.compile(r"\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b")
+
+_HELP = """SideFX kernel entry
+Invoke a declared capability with no terminal required: the kernel owns the
+carrier (arguments, input, streams, exit disposition) and interprets the
+declared graph.
+
+  <entry> capability invoke <identity> [options]
+  <entry> capability observe <identity> [options]
+  <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
+  <entry> capability circuit <identity> [options]
+  <entry> capability list [--namespace NAME]
+  <entry> capability catalogue
+  <entry> capability find <query> [--namespace NAME]
+  <entry> media artifact <digest>
+  <entry> --stdin-envelope [--config FILE] [--timeout MS]
+
+Options:
+  --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
+  --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
+  --input VALUE      Canonical JSON, @file.json, or - for standard input
+  --input-type NAME  Type of a raw input scalar: json (default), text, number, boolean
+  --display          Apply the capability's declared display projection
+  --namespace NAME   Namespace the declared capability is selected in
+  --as VIEW          Selectable view: meaning (default) or circuit
+  --format NAME      Declared presentation: text (default) or markdown
+  --query VALUE      Search query for find
+  --scenario NAME    Select a declared scenario
+  --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
+  --trace            Select every observation altitude; observe only
+  --json             Canonical JSON on standard output
+  --timeout MS       Delivery timeout in milliseconds (default 120000)
+  --help, -h         Show this help
+
+Exit 0 means delivery completed; inspect the returned domain disposition.
+Exit 2: usage/input. Exit 3: not offered by the estate. Exit 4: delivery/integrity.
+"""
+
+
+class KernelCarrierError(Exception):
+    def __init__(self, code: str, message: str, exit_code: int = 4, details: object = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.exit_code = exit_code
+        self.details = details
+
+
+@dataclass
+class ParsedCarrier:
+    values: dict[str, Any] = field(default_factory=dict)
+    help: bool = False
+    envelope: bool = False
+    verb: str | None = None
+    request: dict[str, Any] | None = None
+
+
+_VALUE_OPTIONS = {
+    "--config": "config",
+    "--input": "input",
+    "--input-type": "input-type",
+    "--namespace": "namespace",
+    "--as": "as",
+    "--format": "format",
+    "--query": "query",
+    "--scenario": "scenario",
+    "--workspace": "workspace",
+    "--targets": "targets",
+    "--codegen-pattern": "codegen-pattern",
+    "--observation-altitude": "observation-altitude",
+    "--timeout": "timeout",
+}
+_REPEATABLE = ("--codegen-pattern", "--observation-altitude")
+_FLAG_OPTIONS = {
+    "--stdin-envelope": "stdin-envelope",
+    "--display": "display",
+    "--full-mechanics": "full-mechanics",
+    "--trace": "trace",
+    "--json": "json",
+    "--help": "help",
+    "-h": "help",
+}
+
+
+def _parse_argv(argv: Sequence[str]) -> dict[str, Any]:
+    values: dict[str, Any] = {}
+    positionals: list[str] = []
+    index = 0
+    while index < len(argv):
+        token = argv[index]
+        if token == "--":
+            positionals.extend(argv[index + 1:])
+            break
+        if token in _FLAG_OPTIONS:
+            values[_FLAG_OPTIONS[token]] = True
+            index += 1
+            continue
+        option, _, inline = token.partition("=")
+        if option in _VALUE_OPTIONS:
+            if inline:
+                value = inline
+            else:
+                if index + 1 >= len(argv):
+                    raise KernelCarrierError("USAGE_ERROR", f"Option {option} requires a value.", 2)
+                value = argv[index + 1]
+                index += 1
+            key = _VALUE_OPTIONS[option]
+            if option in _REPEATABLE:
+                values.setdefault(key, []).append(value)
+            else:
+                values[key] = value
+            index += 1
+            continue
+        if token.startswith("-") and token != "-":
+            raise KernelCarrierError("USAGE_ERROR", f"Unknown option {token}.", 2)
+        positionals.append(token)
+        index += 1
+    return {"values": values, "positionals": positionals}
+
+
+def preflight_carrier(argv: Sequence[str]) -> ParsedCarrier:
+    """Resolve the option surface before the declared vocabulary is consulted."""
+
+    try:
+        parsed = _parse_argv(argv)
+    except KernelCarrierError:
+        raise
+    except Exception as error:  # noqa: BLE001 - the carrier owns the usage refusal
+        raise KernelCarrierError("USAGE_ERROR", str(error), 2) from error
+    values = parsed["values"]
+    positionals = parsed["positionals"]
+    if values.get("help") is True:
+        return ParsedCarrier(values=values, help=True)
+    if values.get("stdin-envelope") is True:
+        if positionals:
+            raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope carries the command; no positional operands are accepted.", 2)
+        if values.get("timeout") is not None:
+            _validate_timeout(str(values["timeout"]))
+        return ParsedCarrier(values=values, envelope=True)
+    if not positionals:
+        return ParsedCarrier(values=values, help=True)
+    return ParsedCarrier(values=values)
+
+
+def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) -> ParsedCarrier:
+    if not isinstance(command_operations.get("operations"), Mapping):
+        raise KernelCarrierError("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED", "The declared operation vocabulary is absent.", 2)
+    parsed = _parse_argv(argv)
+    values = parsed["values"]
+    positionals = parsed["positionals"]
+    if values.get("help") is True:
+        return ParsedCarrier(values=values, help=True)
+    if values.get("stdin-envelope") is True:
+        if positionals:
+            raise KernelCarrierError("USAGE_ERROR", "--stdin-envelope carries the command; no positional operands are accepted.", 2)
+        if values.get("timeout") is not None:
+            _validate_timeout(str(values["timeout"]))
+        return ParsedCarrier(values=values, envelope=True)
+    if not positionals:
+        return ParsedCarrier(values=values, help=True)
+    if values.get("timeout") is not None:
+        _validate_timeout(str(values["timeout"]))
+    input_type = values.get("input-type")
+    if input_type is not None and input_type not in _INPUT_TYPES:
+        raise KernelCarrierError("USAGE_ERROR", "--input-type must be json, text, number or boolean.", 2)
+    object_name, verb, *operands = positionals
+    if object_name not in ("capability", "media"):
+        raise KernelCarrierError("COMMAND_REJECTED", f"Unknown entity {object_name}. Run --help.", 2)
+    operations = command_operations.get("operations")
+    if not isinstance(operations, Mapping) or verb not in operations and verb != "project":
+        raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
+    spec = {"object": "capability", "subject": True} if verb == "project" else operations[verb]
+    if spec.get("object") != object_name:
+        raise KernelCarrierError("COMMAND_REJECTED", f"{verb} addresses {spec.get('object')}, not {object_name}. Run --help.", 2)
+    request: dict[str, Any] = {"object": object_name, "verb": verb}
+    if spec.get("subject"):
+        identity = _CAPABILITY_IDENTITY if spec.get("object") == "capability" else _MEDIA_IDENTITY
+        if len(operands) != 1 or not identity.match(operands[0]):
+            raise KernelCarrierError("USAGE_ERROR", f"Supply one {spec.get('object')} identity for {object_name} {verb}.", 2)
+        request["subject"] = operands[0]
+    elif spec.get("query"):
+        if not operands:
+            raise KernelCarrierError("USAGE_ERROR", f"Supply a query for {object_name} {verb}.", 2)
+        request["query"] = " ".join(operands)
+    elif operands:
+        raise KernelCarrierError("USAGE_ERROR", f"{object_name} {verb} takes no identity.", 2)
+    for field_name, value in (
+        ("namespace", values.get("namespace")),
+        ("as", values.get("as")),
+        ("format", values.get("format")),
+        ("query", values.get("query") if spec.get("query") else None),
+        ("scenario", values.get("scenario")),
+        ("inputType", values.get("input-type")),
+    ):
+        if value is not None:
+            request[field_name] = value
+    if verb == "project":
+        if values.get("workspace") is None:
+            raise KernelCarrierError("USAGE_ERROR", "capability project requires --workspace.", 2)
+        request["workspace"] = values["workspace"]
+        if values.get("targets") is not None:
+            request["targets"] = [target for target in str(values["targets"]).split(",") if target]
+        if values.get("full-mechanics") is not None:
+            request["fullMechanics"] = values["full-mechanics"]
+        if values.get("codegen-pattern") is not None:
+            request["codegenPatterns"] = values["codegen-pattern"]
+    else:
+        if any(values.get(key) is not None for key in ("workspace", "targets", "full-mechanics", "codegen-pattern")):
+            raise KernelCarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2)
+        if values.get("display") is not None:
+            request["display"] = values["display"]
+    if values.get("trace") is True and verb != "observe":
+        raise KernelCarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2)
+    if values.get("observation-altitude") is not None and verb != "observe":
+        raise KernelCarrierError("OPTION_NOT_APPLICABLE", "--observation-altitude applies only to observation operations.", 2)
+    altitudes = values.get("observation-altitude")
+    if altitudes is not None and not all(altitude in OBSERVATION_ALTITUDES for altitude in altitudes):
+        raise KernelCarrierError(
+            "OPTION_NOT_APPLICABLE",
+            "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.",
+            2,
+        )
+    if verb == "observe":
+        if altitudes is None:
+            request["observationAltitudes"] = list(OBSERVATION_ALTITUDES) if values.get("trace") is True else ["scenario"]
+        else:
+            request["observationAltitudes"] = altitudes
+    return ParsedCarrier(values=values, verb=verb, request=request)
+
+
+def _validate_timeout(value: str) -> None:
+    if not re.fullmatch(r"\d+", value) or int(value) <= 0 or int(value) > 2_147_483_647:
+        raise KernelCarrierError("INVALID_TIMEOUT", "--timeout must be a positive integer below 2147483648.", 2)
+
+
+def _read_standard_input(stdin: TextIO) -> str:
+    chunks: list[str] = []
+    size = 0
+    while True:
+        chunk = stdin.read(65536)
+        if not chunk:
+            break
+        size += len(chunk.encode("utf-8"))
+        if size > _MAXIMUM_STANDARD_INPUT_BYTES:
+            raise KernelCarrierError("INPUT_TOO_LARGE", "Standard input exceeds 8 MiB.", 2)
+        chunks.append(chunk)
+    return "".join(chunks)
+
+
+def _read_input(value: str, stdin: TextIO) -> tuple[str, bool]:
+    if value.startswith("@"):
+        return Path(value[1:]).read_text(encoding="utf-8"), True
+    if value == "-":
+        return _read_standard_input(stdin), True
+    return value, False
+
+
+def _parse_json_input(text: str) -> object:
+    try:
+        return json.loads(text.lstrip("\ufeff"))
+    except ValueError as error:
+        raise KernelCarrierError("INPUT_JSON_REJECTED", f"Input must be valid JSON: {error}", 2) from error
+
+
+def _canonical_input(values: Mapping[str, Any], stdin: TextIO) -> object:
+    if values.get("input") is None:
+        return None
+    text, carried = _read_input(str(values["input"]), stdin)
+    input_type = values.get("input-type")
+    if input_type is not None and input_type != "json":
+        return text
+    if input_type == "json" or carried:
+        return _parse_json_input(text)
+    return text
+
+
+def _read_envelope(stdin: TextIO) -> dict[str, Any]:
+    text = _read_standard_input(stdin)
+    try:
+        envelope = json.loads(text.lstrip("\ufeff"))
+    except ValueError as error:
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", f"Envelope must be valid JSON: {error}", 2) from error
+    if (
+        not isinstance(envelope, dict)
+        or envelope.get("deliveryType") != "sfx-command-delivery.v1"
+    ):
+        raise KernelCarrierError("DELIVERY_PROTOCOL_REJECTED", "Expected a closed sfx-command-delivery.v1 envelope.", 2)
+    return envelope
+
+
+def _with_timeout(timeout_ms: int, work: Callable[[], Any]) -> Any:
+    outcome: dict[str, Any] = {}
+    finished = threading.Event()
+
+    def target() -> None:
+        try:
+            outcome["value"] = work()
+        except BaseException as error:  # noqa: BLE001 - the caller re-raises the original
+            outcome["error"] = error
+        finally:
+            finished.set()
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    if not finished.wait(timeout_ms / 1000.0):
+        raise KernelCarrierError(
+            "DELIVERY_TIMEOUT",
+            f"Delivery exceeded {timeout_ms}ms; external effects may be incomplete.",
+            4,
+        )
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("value")
+
+
+def _connect_boundary(boot_configuration: KernelBootConfiguration) -> Any:
+    return create_database_connect_boundary(
+        connection_string_value=connection_string(boot_configuration.connection_environment_variable),
+        connection_name=boot_configuration.connection_environment_variable,
+        request_timeout_ms=boot_configuration.request_timeout_ms,
+    )
+
+
+def load_command_operations_for_entry(boot_configuration: KernelBootConfiguration) -> dict[str, Any]:
+    """Resolve the declared operation vocabulary on one pinned read session.
+
+    The physical entry's grammar is the database's declared operation
+    vocabulary; a direct argv invocation resolves that authority -- the same
+    retained row the delivery validates envelopes against -- before the grammar
+    decides anything.
+    """
+
+    with with_database_read_session(
+        connect=_connect_boundary(boot_configuration),
+        query_row_limit=boot_configuration.query_row_limit,
+        request_timeout_ms=boot_configuration.request_timeout_ms,
+    ) as (session, session_evidence):
+        data_access = create_data_access(query=counting_query(session, session_evidence))
+        return read_command_operations(data_access)
+
+
+def execute_kernel_command(
+    envelope: Mapping[str, Any],
+    *,
+    boot_configuration: KernelBootConfiguration,
+    command_operations: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One command envelope on the kernel ground: one pinned read session."""
+
+    if envelope.get("operation") == "project":
+        raise RuntimeError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:python")
+    connect = _connect_boundary(boot_configuration)
+    setup_time = time.perf_counter() * 1000.0
+    with with_database_read_session(
+        connect=connect,
+        query_row_limit=boot_configuration.query_row_limit,
+        request_timeout_ms=boot_configuration.request_timeout_ms,
+    ) as (session, session_evidence):
+        read_query = counting_query(session, session_evidence)
+        data_access = create_data_access(query=read_query)
+        result = execute_database_command(
+            envelope,
+            sda_root=boot_configuration.sda_root,
+            data_access=data_access,
+            session_evidence=session_evidence,
+            read_query=read_query,
+            command_operations=command_operations,
+        )
+    outcome = result.get("outcome")
+    if isinstance(outcome, dict):
+        evidence = outcome.get("evidence")
+        if isinstance(evidence, dict):
+            evidence["readSession"] = session_evidence.as_dict()
+            timings = evidence.get("timings")
+            if not isinstance(timings, dict):
+                timings = {"unit": "milliseconds", "queries": {}}
+                evidence["timings"] = timings
+            timings["processSetup"] = setup_time
+            timings["processTotal"] = time.perf_counter() * 1000.0
+            evidence["process"] = {"childCalls": []}
+    return result
+
+
+def _error_code(error: BaseException) -> str:
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code:
+        return code
+    message = str(error)
+    prefix = _ERROR_CODE_PREFIX.match(message)
+    if prefix:
+        return prefix.group(1)
+    match = _ERROR_CODE.search(message) or re.search(r"\b[A-Z][A-Z0-9_]{2,}\b", message)
+    return match.group(0) if match else "SIDEFX_FAILURE"
+
+
+def _error_record(error: BaseException) -> dict[str, Any]:
+    record: dict[str, Any] = {"code": _error_code(error), "message": str(error)}
+    details = getattr(error, "details", None)
+    if details is not None:
+        record["details"] = details
+    return record
+
+
+def run_kernel_entry(
+    argv: Sequence[str],
+    *,
+    stdout: TextIO | None = None,
+    stderr: TextIO | None = None,
+    stdin: TextIO | None = None,
+) -> int:
+    out = stdout if stdout is not None else sys.stdout
+    err = stderr if stderr is not None else sys.stderr
+    source = stdin if stdin is not None else sys.stdin
+    json_output = "--json" in argv
+    command_operations: dict[str, Any] | None = None
+    try:
+        boot = read_kernel_boot_configuration()
+        preflight = preflight_carrier(argv)
+        if preflight.help:
+            out.write(_HELP)
+            return 0
+        values = preflight.values
+        boot_configuration = boot
+        if values.get("config") is not None:
+            boot_configuration = read_runtime_configuration(Path(str(values["config"])))
+        if os.environ.get("SIDEFX_OBSERVE") == "1":
+            raise RuntimeError("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:python")
+        timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
+        if preflight.envelope:
+            parsed = preflight
+            envelope = _read_envelope(source)
+        else:
+            command_operations = load_command_operations_for_entry(boot_configuration)
+            parsed = parse_carrier(argv, command_operations)
+            if parsed.request is None:
+                raise KernelCarrierError("USAGE_ERROR", "A command operand is required.", 2)
+            request = dict(parsed.request)
+            if parsed.verb != "project" and values.get("input") is not None:
+                request["input"] = _canonical_input(values, source)
+            envelope = {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
+        result = _with_timeout(
+            timeout_ms,
+            lambda: execute_kernel_command(
+                envelope, boot_configuration=boot_configuration, command_operations=command_operations
+            ),
+        )
+        if parsed.envelope:
+            out.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
+        else:
+            out.write(json.dumps(result.get("outcome", result), ensure_ascii=False, indent=2) + "\n")
+        return 0
+    except BrokenPipeError:
+        return 0
+    except BaseException as error:  # noqa: BLE001 - the entry owns the process disposition
+        if isinstance(error, KeyboardInterrupt):
+            err.write("DELIVERY_INTERRUPTED: Delivery was interrupted; effects may have occurred.\n")
+            return 4
+        error_code = _error_code(error)
+        error_record = _error_record(error)
+        if "--stdin-envelope" in argv:
+            out.write(json.dumps({"disposition": "failed", "errorCode": error_code, "error": error_record},
+                                 ensure_ascii=False, separators=(",", ":")) + "\n")
+        elif json_output:
+            err.write(json.dumps({"error": error_record}, ensure_ascii=False, separators=(",", ":")) + "\n")
+        else:
+            details = error_record.get("details")
+            stderr_text = f"{error_code}: {error_record['message']}"
+            if details is not None:
+                stderr_text += "\n" + json.dumps(details, ensure_ascii=False, indent=2)
+            err.write(stderr_text + "\n")
+        return error.exit_code if isinstance(error, KernelCarrierError) else 4
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run_kernel_entry(list(sys.argv[1:] if argv is None else argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

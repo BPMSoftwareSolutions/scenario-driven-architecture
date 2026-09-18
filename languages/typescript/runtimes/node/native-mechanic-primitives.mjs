@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import os from "node:os";
+import path from "node:path";
 
 export function valueAt(source, dottedPath = "") {
   return dottedPath.split(".").filter(Boolean).reduce((value, segment) => value?.[segment], source);
@@ -16,20 +18,44 @@ export function canonicalDigest(value) {
   return `sha256:${crypto.createHash("sha256").update(JSON.stringify(canonicalizeValue(value))).digest("hex")}`;
 }
 
-// A declared vault locator may reference a host environment root (the default
-// store locator is `%LOCALAPPDATA%\sfx\vault`). The provider resolves those
-// references against the host environment; an unknown reference is left
-// verbatim so the provider fails closed on an unresolvable locator rather than
-// guessing a location.
+// A declared vault locator may reference a host path root (the default store
+// locator is `%LOCALAPPDATA%\sfx\vault`). The known roots resolve through the
+// OS API (node:os), not the process environment: the store locator is
+// non-secret boot configuration, and where the ciphertext lives is not a
+// process-environment authority. A declared `%NAME%` the host path table does
+// not answer may name a host environment entry (non-secret boot configuration
+// only); an unknown reference is left verbatim so the provider fails closed on
+// an unresolvable locator rather than guessing a location. No credential is
+// read here: a credential reference is never a path locator.
+const HOST_PATH_REFERENCES = Object.freeze({
+  LOCALAPPDATA: () => process.platform === "win32" ? path.join(os.homedir(), "AppData", "Local") : undefined,
+  APPDATA: () => process.platform === "win32" ? path.join(os.homedir(), "AppData", "Roaming") : undefined,
+  USERPROFILE: () => process.platform === "win32" ? os.homedir() : undefined,
+  HOME: () => os.homedir(),
+  TEMP: () => os.tmpdir(),
+  TMP: () => os.tmpdir()
+});
+
+function hostPathReference(name) {
+  const resolver = HOST_PATH_REFERENCES[String(name).toUpperCase()];
+  const value = typeof resolver === "function" ? resolver() : undefined;
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 export function expandEnvironmentReferences(value) {
   return String(value).replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (match, name) =>
-    typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : match);
+    hostPathReference(name)
+    ?? (typeof process.env[name] === "string" && process.env[name].length > 0 ? process.env[name] : match));
 }
 
 export function createGovernedEffectContext(overrides = {}) {
   return {
     credentialBindings: new Map(),
-    credentialReader: overrides.credentialReader ?? ((referenceName) => process.env[referenceName]),
+    // There is no default credential reader: a credential never resolves from
+    // the process environment by fallback. A host that admits the declared
+    // environment source injects an explicit reader; the vault source resolves
+    // through the credential-store realization.
+    credentialReader: overrides.credentialReader,
     vaultCredentialReader: overrides.vaultCredentialReader,
     secretVaultKeyHandle: overrides.secretVaultKeyHandle,
     credentialStoreRealization: overrides.credentialStoreRealization,

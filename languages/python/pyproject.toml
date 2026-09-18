@@ -3,6 +3,7 @@ name = "scenario-kernel-python"
 version = "0.0.0"
 description = "Python embodiment of the language-neutral Scenario Kernel."
 requires-python = ">=3.11"
+dependencies = ["pyodbc>=5.0"]
 
 [project.optional-dependencies]
 dev = ["mypy>=1.10", "pytest>=8.0"]

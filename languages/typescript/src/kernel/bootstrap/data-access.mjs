@@ -1,22 +1,31 @@
-import fs from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 
-// Declared data-access authority for the kernel boot. Each read the boot needs
-// is declared data: a stable read id, the source kind, the statement or
-// document, the bind parameters, and the recordset mapping. This module loads
-// that declaration, resolves a read id to its entry, and dispatches the entry
-// to the source resolver registered for its source kind. No statement text is
-// kept here; the query runner is injected by the caller that owns the session.
-export const DATA_ACCESS_AUTHORITY_REF = 'kernel/semantic-authority/consumer/sda-node-boot-data-access.authority.v1.json';
+// The kernel boot's irreducible ground: one fixed statement that fetches the
+// declared data-access authority itself. Declarations are rows; if this read
+// were declared, discovering that declaration would require already being able
+// to read the database -- circular (docs/target-architecture.md, "proof by
+// circularity"). Every other read the boot needs is declared inside the
+// authority this single statement returns; no statement text, and no repository
+// path, is kept here.
+export const DATA_ACCESS_AUTHORITY_ID = 'sda-node-boot-data-access.v1';
+export const DATA_ACCESS_AUTHORITY_GROUND_READ = `SELECT co.byte_length,
+       LOWER(CONVERT(varchar(64),co.content_digest,2)) AS content_digest,
+       co.content_bytes
+FROM analysis.v_selected_semantic_definition d
+JOIN source.content_object co
+  ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
+WHERE d.estate_model_pk=@estate_model_pk
+  AND d.object_kind='AUTHORITY'
+  AND d.declared_id=N'${DATA_ACCESS_AUTHORITY_ID}'`;
 
-const AUTHORITY_BASE = new URL('../../../../../', import.meta.url);
-const authorityDocuments = new Map();
 const sourceResolvers = new Map();
+const groundReads = new WeakMap();
 
-function authorityBaseUrl(sdaRoot) {
-  return typeof sdaRoot === 'string' && sdaRoot.length > 0
-    ? pathToFileURL(String(sdaRoot).replace(/\\/g, '/').replace(/\/?$/, '/'))
-    : AUTHORITY_BASE;
+export function contentBytes(value) {
+  if (Buffer.isBuffer(value)) return value;
+  if (value && typeof value === 'object' && typeof value.base64 === 'string') return Buffer.from(value.base64, 'base64');
+  if (typeof value === 'string') return Buffer.from(value, 'base64');
+  throw new Error('DATA_ACCESS_AUTHORITY_CONTENT_UNREADABLE');
 }
 
 function mapDeclaredRecordsets(entry, result) {
@@ -48,13 +57,34 @@ registerDataSourceResolver('tsql', async (entry, input, context) => {
   return context.query(entry.statement, { input, rowLimit: context.rowLimit, retainObjects: context.retainObjects });
 });
 
-export async function loadDataAccessAuthority({ sdaRoot, authority } = {}) {
+async function readGroundAuthority(query) {
+  const result = await query(DATA_ACCESS_AUTHORITY_GROUND_READ, { retainObjects: false, rowLimit: 10 });
+  const record = result?.recordsets?.[0]?.[0];
+  if (!record) throw new Error('DATA_ACCESS_AUTHORITY_NOT_DECLARED:' + DATA_ACCESS_AUTHORITY_ID);
+  const bytes = contentBytes(record.content_bytes);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (typeof record.content_digest === 'string' && record.content_digest.length > 0
+    && record.content_digest.toLowerCase() !== digest)
+    throw new Error('DATA_ACCESS_AUTHORITY_CONTENT_DIVERGED:' + DATA_ACCESS_AUTHORITY_ID);
+  let authority;
+  try { authority = JSON.parse(bytes.toString('utf8')); }
+  catch { throw new Error('DATA_ACCESS_AUTHORITY_MALFORMED:' + DATA_ACCESS_AUTHORITY_ID); }
+  if (!Array.isArray(authority.reads)) throw new Error('DATA_ACCESS_AUTHORITY_MALFORMED:' + DATA_ACCESS_AUTHORITY_ID);
+  return authority;
+}
+
+// The ground read resolves the boot's read declaration once per session query
+// runner and is shared by every consumer on that session. A caller may supply
+// an already resolved authority (the preflight and conformance hosts do).
+export async function loadDataAccessAuthority({ query, authority } = {}) {
   if (authority !== undefined) return authority;
-  const url = new URL(DATA_ACCESS_AUTHORITY_REF, authorityBaseUrl(sdaRoot));
-  if (!authorityDocuments.has(url.href)) {
-    authorityDocuments.set(url.href, fs.readFile(url, 'utf8').then(text => JSON.parse(text)));
+  if (typeof query !== 'function') throw new Error('DATA_ACCESS_GROUND_READ_REQUIRED');
+  let pending = groundReads.get(query);
+  if (pending === undefined) {
+    pending = readGroundAuthority(query);
+    groundReads.set(query, pending);
   }
-  return authorityDocuments.get(url.href);
+  return pending;
 }
 
 export async function createDataAccess(context = {}) {

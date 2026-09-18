@@ -8,12 +8,11 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
-import { executeDatabaseCommand, createObservationFilter, operations } from './command-carrier.mjs';
+import { executeDatabaseCommand, createObservationFilter, loadCommandOperations } from './command-carrier.mjs';
 import { runProject } from './project.mjs';
 
 export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'provider', 'physical']);
 const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
-const COMMAND_OPERATIONS = Object.freeze([...Object.keys(operations), 'project']);
 const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
 const MEDIA_IDENTITY = /^[a-f0-9]{64}$/;
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -79,7 +78,23 @@ returned domain disposition. Exit 2: usage/input. Exit 3: not offered by the
 estate. Exit 4: delivery/integrity.
 `;
 
-function parseCarrier(argv) {
+// The physical entry's grammar is the database's declared operation vocabulary.
+// A direct argv invocation resolves that authority -- the same retained row the
+// delivery validates envelopes against -- on one pinned read session before the
+// grammar decides anything. A --stdin-envelope invocation carries an already
+// closed command and resolves the vocabulary inside the invocation session
+// instead, so the carrier keeps one session on that path.
+async function loadCommandOperationsForEntry(configPath) {
+  const config = configPath === undefined ? readKernelBootConfiguration() : await readRuntimeConfiguration(path.resolve(configPath));
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs } = config;
+  const connect = createDatabaseConnectBoundary({ sql,
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
+  return await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
+    readQuery => loadCommandOperations({ readQuery }));
+}
+
+async function parseCarrier(argv, resolveCommandOperations) {
   let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
@@ -108,6 +123,11 @@ function parseCarrier(argv) {
   if (values['input-type'] !== undefined && !INPUT_TYPES.has(values['input-type'])) {
     throw new KernelCarrierError('USAGE_ERROR', '--input-type must be json, text, number or boolean.', 2);
   }
+  // The operation vocabulary is the database's declared authority; the grammar
+  // is built from it, never from a table carried here.
+  const commandOperations = await resolveCommandOperations(values.config);
+  const operations = commandOperations.operations;
+  const COMMAND_OPERATIONS = Object.freeze([...Object.keys(operations), 'project']);
   const [object, verb, ...operands] = positionals;
   if (object !== 'capability' && object !== 'media') {
     throw new KernelCarrierError('COMMAND_REJECTED', `Unknown entity ${object}. Run --help.`, 2);
@@ -161,7 +181,7 @@ function parseCarrier(argv) {
       ? (values.trace === true ? [...OBSERVATION_ALTITUDES] : ['scenario'])
       : values['observation-altitude'];
   }
-  return { values, verb, request };
+  return { values, verb, request, commandOperations };
 }
 
 function validateTimeout(value) {
@@ -226,19 +246,19 @@ async function readEnvelope(stdin) {
 }
 
 // One command envelope on the kernel ground: the boot configuration's single
-// connection environment variable, one pinned read session, the kernel's
-// declared reads and its declared-graph carrier. The observation channel is the
+// vault credential reference, one pinned read session, the kernel's declared
+// reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-async function executeKernelCommand(envelope, { bootConfiguration, onObservation }) {
+async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
   const processEvidence = restrictMemoryProcess({ sdaRoot });
   const setupTime = performance.now();
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
@@ -252,13 +272,13 @@ async function executeKernelCommand(envelope, { bootConfiguration, onObservation
         const telemetry = await executeDatabaseCommand({ deliveryType: 'sfx-command-delivery.v1', operation: 'invoke',
           request: { object: 'capability', verb: 'invoke', subject: 'read-observation-telemetry-authority',
             input: { contractId: 'observation-telemetry-request.v1' } } },
-        { sdaRoot, readQuery, readAuthority: readSelectedAuthority });
+        { sdaRoot, readQuery, readAuthority: readSelectedAuthority, commandOperations });
         const filter = createObservationFilter(telemetry?.outcome?.result?.outcome ?? telemetry?.outcome?.result);
         observationSink = observation => onObservation?.(filter(observation));
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
-          onObservation: observationSink });
+          onObservation: observationSink, commandOperations });
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;
     });
@@ -273,7 +293,7 @@ async function executeKernelCommand(envelope, { bootConfiguration, onObservation
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
   try {
-    const parsed = parseCarrier(argv);
+    const parsed = await parseCarrier(argv, loadCommandOperationsForEntry);
     if (parsed.help) {
       stdout.write(help);
       return 0;
@@ -296,7 +316,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
     }
     const result = await withTimeout(timeoutMs, () => executeKernelCommand(envelope,
-      { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }) }));
+      { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
+        ...(parsed.commandOperations === undefined ? {} : { commandOperations: parsed.commandOperations }) }));
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the outcome alone.
     stdout.write(`${JSON.stringify(parsed.envelope === true ? result : result.outcome ?? result, null, 2)}\n`);

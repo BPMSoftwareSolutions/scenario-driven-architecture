@@ -3,32 +3,70 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Boot configuration: the delivery's own database ground. This is resolver (0)
-// boot config (target-architecture.md:69), not declared capability meaning. The
-// kernel names exactly one environment-variable name for the connection string;
-// the secret itself stays in the host environment, and no database checkout is
-// named here. The kernel resolves its own root from this module's location.
+// boot config (docs/transistor-model.md corollary 2), not declared capability
+// meaning. The kernel names one vault credential reference for the connection
+// string -- `DB_CONNECTION_STRING` -- and the string itself resolves from the
+// declared credential vault at boot through the host realization before the
+// connect boundary opens (credential-realization.mjs / boot-credential.mjs).
+// There is no connection environment variable: the secret never lives in the
+// process environment, and the boot never falls back to one. The store locator,
+// the realization profile/module/export and the read bounds are non-secret boot
+// configuration; the key stays in the OS keystore. The kernel resolves its own
+// root from this module's location.
 export const SDA_KERNEL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
-export const DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE = 'sidefx-connection-string';
+export const DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
+export const DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = '%LOCALAPPDATA%\\sfx\\vault';
+export const DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192;
+export const DEFAULT_CREDENTIAL_STORE_REALIZATION = Object.freeze({
+  providerProfileId: 'windows-credential-store-provider',
+  module: 'languages/typescript/runtimes/node/windows-credential-store-provider.mjs',
+  export: 'createWindowsCredentialStoreRealization'
+});
 export const DEFAULT_QUERY_ROW_LIMIT = 1000;
 export const DEFAULT_REQUEST_TIMEOUT_MS = 600000;
 
+function credentialVaultConfiguration(declared = {}) {
+  const realization = DEFAULT_CREDENTIAL_STORE_REALIZATION;
+  const declaredRealization = declared.credentialStoreRealization;
+  return {
+    storeLocator: typeof declared.credentialVaultStoreLocator === 'string'
+      ? declared.credentialVaultStoreLocator : DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR,
+    maximumSecretBytes: Number.isInteger(declared.credentialVaultMaximumSecretBytes)
+      ? declared.credentialVaultMaximumSecretBytes : DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES,
+    realization: {
+      providerProfileId: typeof declaredRealization?.providerProfileId === 'string'
+        ? declaredRealization.providerProfileId : realization.providerProfileId,
+      module: typeof declaredRealization?.module === 'string' ? declaredRealization.module : realization.module,
+      export: typeof declaredRealization?.export === 'string' ? declaredRealization.export : realization.export
+    }
+  };
+}
+
 export function readKernelBootConfiguration() {
   return { sdaRoot: SDA_KERNEL_ROOT,
-    connectionEnvironmentVariable: DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE,
+    connectionCredentialReference: DEFAULT_CONNECTION_CREDENTIAL_REFERENCE,
+    credentialVault: credentialVaultConfiguration(),
     queryRowLimit: DEFAULT_QUERY_ROW_LIMIT, requestTimeoutMs: DEFAULT_REQUEST_TIMEOUT_MS };
 }
 
 // A lifecycle caller may still supply a boot file; only the keys above are boot
-// config, and a relative `sdaRoot` resolves against the file. Unknown keys are
-// not retained: a former database checkout path has no boot meaning.
+// config, and a relative `sdaRoot` resolves against the file. A file that still
+// names a connection environment variable is rejected: the retired env contract
+// is not a lookalike the boot will honor. Unknown keys are not retained: a
+// former database checkout path has no boot meaning.
 export async function readRuntimeConfiguration(configurationFile) {
   if (configurationFile === undefined) return readKernelBootConfiguration();
   const configFile = path.resolve(configurationFile);
   const declared = JSON.parse(await fs.readFile(configFile, 'utf8'));
   if (declared.configurationType !== 'sfx-database-memory-runtime.v1') throw new Error('RUNTIME_CONFIGURATION_REJECTED');
+  if (declared.connectionEnvironmentVariable !== undefined) throw new Error('RUNTIME_CONFIGURATION_REJECTED');
   const config = readKernelBootConfiguration();
   if (typeof declared.sdaRoot === 'string') config.sdaRoot = path.resolve(path.dirname(configFile), declared.sdaRoot);
-  for (const key of ['connectionEnvironmentVariable', 'queryRowLimit', 'requestTimeoutMs']) {
+  if (typeof declared.connectionCredentialReference === 'string' && declared.connectionCredentialReference.length > 0) {
+    config.connectionCredentialReference = declared.connectionCredentialReference;
+  }
+  config.credentialVault = credentialVaultConfiguration(declared);
+  for (const key of ['queryRowLimit', 'requestTimeoutMs']) {
     if (declared[key] !== undefined) config[key] = declared[key];
   }
   return config;

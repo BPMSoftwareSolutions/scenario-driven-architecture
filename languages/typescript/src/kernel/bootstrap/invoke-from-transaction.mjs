@@ -32,14 +32,13 @@ const redactSecrets = value => {
   return value;
 };
 
+// The physical-trace probe observes declared physical effects. It carries no
+// credential reader: an environment credential read here would be exactly the
+// fallback the vault removed, and vault credentials are observed through the
+// vault's own evidence, not by this probe.
 function physicalTraceOverrides() {
   if (process.env.SFX_PREFLIGHT_PHYSICAL_TRACE !== '1') return undefined;
   return {
-    credentialReader: referenceName => {
-      const value = process.env[referenceName];
-      console.log('PHYSICAL EFFECT', JSON.stringify({ operation: 'credential-reference', available: typeof value === 'string' && value.length > 0 }));
-      return value;
-    },
     fetch: async (...args) => {
       try {
         const response = await globalThis.fetch(...args);
@@ -56,10 +55,10 @@ function physicalTraceOverrides() {
 export async function invokeFromTransaction({ experimentFile, capabilityId = 'hello-world-sql', inputFile, casesFile, bundleFile, bootConfiguration } = {}) {
   if (typeof experimentFile !== 'string' || experimentFile.length === 0) throw new Error('PREFLIGHT_EXPERIMENT_FILE_REQUIRED');
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
   const input = JSON.parse(await fs.readFile(inputFile ?? path.resolve('examples/hello-world-sql.request.json'), 'utf8'));
   const experiment = await fs.readFile(experimentFile, 'utf8');
   const at = experiment.lastIndexOf('ROLLBACK TRANSACTION;');

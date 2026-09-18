@@ -13,7 +13,7 @@ from typing import Any, cast
 from .semantic_execution_graph_compiler import canonical_graph_digest
 
 
-def build_semantic_execution_graph_overlay(configuration: object, input_value: object) -> dict[str, Any]:
+def build_semantic_execution_graph_overlay(configuration: object, input_value: object, _context: object = None) -> dict[str, Any]:
     graph: object = None
     if isinstance(input_value, Mapping):
         graph = input_value.get("canonicalGraph") if input_value.get("canonicalGraph") is not None else input_value.get("graph")

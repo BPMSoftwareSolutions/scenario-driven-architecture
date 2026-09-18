@@ -81,10 +81,13 @@ export async function bindExternalCredentialReference(configuration, input, cont
       detail: "one-use credential vault reference bound"
     });
   }
+  // The environment source is an explicitly injected host seam, never a
+  // fallback: with no reader on the effect context the reference is
+  // unavailable. A credential never resolves from process env by default.
   const credentialReader = authority.source === "vault" && typeof effectContext.vaultCredentialReader === "function"
     ? effectContext.vaultCredentialReader
     : effectContext.credentialReader;
-  const credential = credentialReader(authority.referenceName);
+  const credential = typeof credentialReader === "function" ? credentialReader(authority.referenceName) : undefined;
   if (typeof credential !== "string" || credential.length === 0) {
     return credentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE");
   }

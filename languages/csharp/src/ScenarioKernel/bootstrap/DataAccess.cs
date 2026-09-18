@@ -1,0 +1,125 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace ScenarioKernel.Bootstrap;
+
+/// <summary>
+/// Declared data-access authority for the kernel boot. The kernel boot's
+/// irreducible ground is one fixed statement that fetches the declared
+/// data-access authority itself. Declarations are rows; if this read were
+/// declared, discovering that declaration would require already being able to
+/// read the database -- circular. Every other read the boot needs is declared
+/// inside the authority this single statement returns; no statement text, and
+/// no repository path, is kept here.
+/// </summary>
+public static class DataAccessAuthority
+{
+    public const string AuthorityId = "sda-node-boot-data-access.v1";
+
+    public const string GroundRead = """
+        SELECT co.byte_length,
+               LOWER(CONVERT(varchar(64),co.content_digest,2)) AS content_digest,
+               co.content_bytes
+        FROM analysis.v_selected_semantic_definition d
+        JOIN source.content_object co
+          ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
+        WHERE d.estate_model_pk=@estate_model_pk
+          AND d.object_kind='AUTHORITY'
+          AND d.declared_id=N'sda-node-boot-data-access.v1'
+        """;
+
+    public static byte[] ContentBytes(JsonNode? value)
+    {
+        if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text))
+            return Convert.FromBase64String(text);
+        if (value is JsonObject record && record["base64"] is JsonValue base64 && base64.TryGetValue<string>(out var encoded))
+            return Convert.FromBase64String(encoded);
+        throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_CONTENT_UNREADABLE");
+    }
+}
+
+public delegate Task<JsonNode?> DataAccessQuery(string statement, JsonNode? input, JsonObject? options);
+
+public sealed class DataAccess
+{
+    private readonly Dictionary<string, JsonObject> reads = new(StringComparer.Ordinal);
+    private readonly DataAccessQuery query;
+
+    private DataAccess(JsonObject authority, DataAccessQuery query)
+    {
+        Authority = authority;
+        this.query = query;
+        if (authority["reads"] is not JsonArray declared) throw new InvalidOperationException("DATA_ACCESS_READS_NOT_DECLARED");
+        foreach (var node in declared)
+        {
+            if (node is not JsonObject entry) continue;
+            var readId = entry["readId"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("DATA_ACCESS_READ_ID_REQUIRED");
+            if (!reads.TryAdd(readId, entry))
+                throw new InvalidOperationException("DATA_ACCESS_READ_ID_DUPLICATED:" + readId);
+        }
+    }
+
+    public JsonObject Authority { get; }
+
+    public static async Task<JsonObject> LoadAuthorityAsync(DataAccessQuery query)
+    {
+        var ground = await query(DataAccessAuthority.GroundRead, null, new JsonObject
+        {
+            ["retainObjects"] = false,
+            ["rowLimit"] = 10
+        });
+        var record = (ground?["recordsets"] as JsonArray)?[0]?[0] as JsonObject
+            ?? throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_NOT_DECLARED:" + DataAccessAuthority.AuthorityId);
+        var bytes = DataAccessAuthority.ContentBytes(record["content_bytes"]);
+        var digest = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var declaredDigest = record["content_digest"]?.GetValue<string>();
+        if (!string.IsNullOrEmpty(declaredDigest) && !string.Equals(declaredDigest, digest, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_CONTENT_DIVERGED:" + DataAccessAuthority.AuthorityId);
+        JsonObject authority;
+        try
+        {
+            authority = JsonNode.Parse(Encoding.UTF8.GetString(bytes)) as JsonObject
+                ?? throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_MALFORMED:" + DataAccessAuthority.AuthorityId);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_MALFORMED:" + DataAccessAuthority.AuthorityId);
+        }
+        if (authority["reads"] is not JsonArray)
+            throw new InvalidOperationException("DATA_ACCESS_AUTHORITY_MALFORMED:" + DataAccessAuthority.AuthorityId);
+        return authority;
+    }
+
+    public static async Task<DataAccess> CreateAsync(DataAccessQuery query, JsonObject? authority = null) =>
+        new(authority ?? await LoadAuthorityAsync(query), query);
+
+    public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
+    {
+        if (!reads.TryGetValue(readId, out var entry))
+            throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
+        var sourceKind = entry["sourceKind"]?.GetValue<string>();
+        if (sourceKind != "tsql")
+            throw new InvalidOperationException($"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{sourceKind}:{readId}");
+        var statement = entry["statement"]?.GetValue<string>()
+            ?? throw new InvalidOperationException("DATA_ACCESS_STATEMENT_MISSING:" + readId);
+        var effective = options?.DeepClone() as JsonObject ?? new JsonObject();
+        effective["input"] = input?.DeepClone();
+        var result = await query(statement, input, effective);
+        if (result is not JsonObject objectResult) throw new InvalidOperationException("DATA_ACCESS_RESULT_INVALID:" + readId);
+        if (entry["resultMapping"]?["recordsets"] is JsonArray declaredRecordsets && declaredRecordsets.Count > 0)
+        {
+            if (objectResult["recordsets"] is not JsonArray recordsets)
+                throw new InvalidOperationException("DATA_ACCESS_RESULT_RECORDSETS_MISSING:" + readId);
+            foreach (var recordset in declaredRecordsets)
+            {
+                var index = recordset?["index"]?.GetValue<int>()
+                    ?? throw new InvalidOperationException("DATA_ACCESS_RESULT_MAPPING_MISMATCH:" + readId);
+                if (index < 0 || index >= recordsets.Count)
+                    throw new InvalidOperationException($"DATA_ACCESS_RESULT_MAPPING_MISMATCH:{readId}:{index}");
+            }
+        }
+        return objectResult;
+    }
+}

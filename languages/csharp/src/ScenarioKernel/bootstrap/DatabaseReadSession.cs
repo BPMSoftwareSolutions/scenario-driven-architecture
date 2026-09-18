@@ -1,0 +1,302 @@
+using System.Data;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Data.SqlClient;
+
+namespace ScenarioKernel.Bootstrap;
+
+/// <summary>
+/// The session's identity and result primitives live in the kernel ground with
+/// the driver: model pin, normalization, and the stable/digest functions that
+/// identity every read result. One invocation owns one pinned, impersonated
+/// connection; it is never reused across invocations and is always closed.
+/// </summary>
+public static class DatabaseReadSession
+{
+    public const string PinModelApplock =
+        "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write'," +
+        "@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=30000; " +
+        "IF @r<0 THROW 51000,'Cannot pin inspection model',1;";
+
+    public const string PinModelStatement =
+        "SELECT m.estate_model_pk," +
+        "'sha256:'+LOWER(CONVERT(varchar(64),s.snapshot_digest,2)) snapshot_id," +
+        "'sha256:'+LOWER(CONVERT(varchar(64),m.mapping_manifest_digest,2)) projection_id " +
+        "FROM source.current_model cm WITH(HOLDLOCK) " +
+        "JOIN source.estate_model m ON m.estate_model_pk=cm.estate_model_pk " +
+        "JOIN source.estate_snapshot s ON s.estate_snapshot_pk=m.estate_snapshot_pk " +
+        "WHERE cm.singleton_id=1";
+
+    public const string PinModelDefinitions =
+        "SELECT s.name+'.'+o.name AS object_name,o.type,m.definition " +
+        "FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id " +
+        "JOIN sys.sql_modules m ON m.object_id=o.object_id " +
+        "WHERE s.name IN('sidefx','analysis') AND o.type IN('V','IF','TF','FN') " +
+        "ORDER BY s.name COLLATE Latin1_General_100_BIN2,o.name COLLATE Latin1_General_100_BIN2";
+
+    public const string ReaderImpersonation =
+        "EXECUTE AS USER='sidefx_reader' WITH NO REVERT; SET LOCK_TIMEOUT 30000;";
+
+    private static readonly JsonSerializerOptions CompactOptions = new()
+    {
+        WriteIndented = false,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    public static string DigestBytes(byte[] value) =>
+        "sha256:" + Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
+
+    /// <summary>The read result's canonical identity: sorted keys, absent members omitted.</summary>
+    public static string Stable(JsonNode? value)
+    {
+        if (value is JsonArray array)
+            return "[" + string.Join(",", array.Select(item => item is null ? "null" : Stable(item))) + "]";
+        if (value is JsonObject source)
+        {
+            var members = source
+                .Where(item => item.Value is not null)
+                .OrderBy(item => item.Key, StringComparer.Ordinal)
+                .Select(item => JsonSerializer.Serialize(item.Key, CompactOptions) + ":" + Stable(item.Value));
+            return "{" + string.Join(",", members) + "}";
+        }
+        return value?.ToJsonString(CompactOptions) ?? "null";
+    }
+
+    public static string HashValue(JsonNode? value) =>
+        DigestBytes(Encoding.UTF8.GetBytes(Stable(value)));
+
+    public static JsonNode? NormalizeSql(object? value)
+    {
+        if (value is null or DBNull) return null;
+        return value switch
+        {
+            DateTime date => JsonValue.Create(DateTime.SpecifyKind(date, DateTimeKind.Utc)
+                .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)),
+            DateTimeOffset offset => JsonValue.Create(offset.UtcDateTime
+                .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)),
+            byte[] bytes => new JsonObject
+            {
+                ["sqlType"] = "varbinary",
+                ["base64"] = Convert.ToBase64String(bytes)
+            },
+            decimal number => JsonValue.Create((double)number),
+            bool flag => JsonValue.Create(flag),
+            string text => JsonValue.Create(text),
+            Guid guid => JsonValue.Create(guid.ToString()),
+            sbyte or byte or short or ushort or int or uint or long or ulong => JsonValue.Create(Convert.ToString(value, CultureInfo.InvariantCulture)),
+            float or double => JsonValue.Create(value),
+            _ => JsonValue.Create(Convert.ToString(value, CultureInfo.InvariantCulture))
+        };
+    }
+
+    public static async Task<JsonObject> PinModelAsync(SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using (var applock = new SqlCommand(PinModelApplock, connection, transaction))
+        {
+            await applock.ExecuteNonQueryAsync(cancellationToken);
+        }
+        long estateModelPk;
+        string snapshotId;
+        string projectionId;
+        await using (var pinnedCommand = new SqlCommand(PinModelStatement, connection, transaction))
+        await using (var reader = await pinnedCommand.ExecuteReaderAsync(cancellationToken))
+        {
+            if (!await reader.ReadAsync(cancellationToken)) throw new InvalidOperationException("NO_LOADED_SNAPSHOT");
+            estateModelPk = reader.GetInt64(0);
+            snapshotId = reader.GetString(1);
+            projectionId = reader.GetString(2);
+            await reader.CloseAsync();
+        }
+        var definitions = new JsonArray();
+        await using (var definitionsCommand = new SqlCommand(PinModelDefinitions, connection, transaction))
+        await using (var reader = await definitionsCommand.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                definitions.Add(new JsonObject
+                {
+                    ["object_name"] = reader.GetString(0),
+                    ["type"] = reader.GetString(1),
+                    ["definition"] = reader.IsDBNull(2) ? null : reader.GetString(2)
+                });
+            }
+            await reader.CloseAsync();
+        }
+        return new JsonObject
+        {
+            ["estate_model_pk"] = estateModelPk,
+            ["snapshot_id"] = snapshotId,
+            ["projection_id"] = projectionId,
+            ["view_definition_digest"] = DigestBytes(Encoding.UTF8.GetBytes(Stable(definitions)))
+        };
+    }
+}
+
+public sealed class ReadSessionEvidence
+{
+    public int Connections { get; set; }
+    public int Pins { get; set; }
+    public int ReaderSwitches { get; set; }
+    public int Queries { get; set; }
+    public double SetupMs { get; set; }
+    public double TotalMs { get; set; }
+
+    public JsonObject ToJson() => new()
+    {
+        ["connections"] = Connections,
+        ["pins"] = Pins,
+        ["readerSwitches"] = ReaderSwitches,
+        ["queries"] = Queries,
+        ["setupMs"] = SetupMs,
+        ["totalMs"] = TotalMs
+    };
+}
+
+public sealed class ReadQuerySession
+{
+    private readonly SqlConnection connection;
+    private readonly SqlTransaction transaction;
+    private readonly JsonObject pinned;
+    private readonly int queryRowLimit;
+    private readonly SemaphoreSlim gate = new(1, 1);
+
+    public ReadQuerySession(SqlConnection connection, SqlTransaction transaction, JsonObject pinned, int queryRowLimit)
+    {
+        this.connection = connection;
+        this.transaction = transaction;
+        this.pinned = pinned;
+        this.queryRowLimit = queryRowLimit;
+    }
+
+    public async Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default)
+    {
+        options ??= new JsonObject();
+        var inputValue = options["input"];
+        var rowLimit = options["rowLimit"]?.GetValue<int>() ?? queryRowLimit;
+        var retainObjects = options["retainObjects"]?.GetValue<bool>() ?? false;
+        var writeReceipt = options["writeReceipt"]?.GetValue<bool>() ?? false;
+        var committed = options["committed"]?.GetValue<bool>() ?? false;
+        if (retainObjects || writeReceipt) throw new InvalidOperationException("DATABASE_READ_SESSION_MEMORY_ONLY");
+        if (committed) throw new InvalidOperationException("DATABASE_READ_SESSION_REQUIRES_PIN");
+        if (string.IsNullOrWhiteSpace(statement)) throw new InvalidOperationException("QUERY_TEXT_REQUIRED");
+        if (rowLimit < 1 || rowLimit > 100000) throw new InvalidOperationException("INVALID_QUERY_ROW_LIMIT");
+        var inputText = inputValue?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            var recordsets = new List<JsonArray>();
+            await using (var command = new SqlCommand(statement, connection, transaction))
+            {
+                command.Parameters.Add(new SqlParameter("@input", SqlDbType.NVarChar, -1)
+                {
+                    Value = (object?)inputText ?? DBNull.Value
+                });
+                command.Parameters.Add(new SqlParameter("@estate_model_pk", SqlDbType.BigInt)
+                {
+                    Value = pinned["estate_model_pk"]!.GetValue<long>()
+                });
+                command.Parameters.Add(new SqlParameter("@snapshot_id", SqlDbType.VarChar, 71)
+                {
+                    Value = pinned["snapshot_id"]!.GetValue<string>()
+                });
+                command.Parameters.Add(new SqlParameter("@projection_id", SqlDbType.VarChar, 71)
+                {
+                    Value = pinned["projection_id"]!.GetValue<string>()
+                });
+                command.Parameters.Add(new SqlParameter("@view_definition_digest", SqlDbType.VarChar, 71)
+                {
+                    Value = pinned["view_definition_digest"]!.GetValue<string>()
+                });
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                do
+                {
+                    var rows = new JsonArray();
+                    while (await reader.ReadAsync(cancellationToken))
+                    {
+                        var row = new JsonObject();
+                        for (var index = 0; index < reader.FieldCount; index++)
+                            row[reader.GetName(index)] = DatabaseReadSession.NormalizeSql(reader.GetValue(index));
+                        rows.Add(row);
+                    }
+                    recordsets.Add(rows);
+                }
+                while (await reader.NextResultAsync(cancellationToken));
+            }
+            var truncated = recordsets.Any(rows => rows.Count > rowLimit);
+            var limited = recordsets.Select(rows => new JsonArray(rows.Take(rowLimit).Select(item => item?.DeepClone()).ToArray())).ToList();
+            var result = new JsonObject
+            {
+                ["snapshotId"] = pinned["snapshot_id"]!.GetValue<string>(),
+                ["projectionDigest"] = pinned["projection_id"]!.GetValue<string>(),
+                ["viewDefinitionDigest"] = pinned["view_definition_digest"]!.GetValue<string>(),
+                ["queryDigest"] = DatabaseReadSession.DigestBytes(Encoding.UTF8.GetBytes(statement)),
+                ["resultDigest"] = DatabaseReadSession.HashValue(new JsonArray(limited
+                    .Select(rows => (JsonNode?)new JsonArray(rows
+                        .Select(row => (JsonNode?)JsonValue.Create(DatabaseReadSession.Stable(row))).ToArray())).ToArray())),
+                ["resultObjectDigest"] = DatabaseReadSession.HashValue(new JsonArray(limited
+                    .Select(rows => (JsonNode?)rows.DeepClone()).ToArray())),
+                ["resultCanonicalization"] = "sorted-multiset-per-recordset.v1",
+                ["objectRetention"] = "MEMORY_ONLY",
+                ["rowLimit"] = rowLimit,
+                ["truncated"] = truncated,
+                ["rowCounts"] = new JsonArray(limited.Select(rows => (JsonNode?)JsonValue.Create(rows.Count)).ToArray()),
+                ["disposition"] = truncated ? "READ_QUERY_TRUNCATED" : "READ_QUERY_COMPLETE",
+                ["recordsets"] = new JsonArray(limited.Select(rows => (JsonNode?)rows).ToArray())
+            };
+            if (inputText is not null)
+                result["inputDigest"] = DatabaseReadSession.HashValue(JsonNode.Parse(inputText));
+            return result;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+}
+
+public static class DatabaseReadSessionRunner
+{
+    public static async Task<T> WithDatabaseReadSessionAsync<T>(
+        Func<CancellationToken, Task<SqlConnection>> connect,
+        int queryRowLimit,
+        int requestTimeoutMs,
+        Func<ReadQuerySession, ReadSessionEvidence, Task<T>> invoke,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connect);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        double Elapsed() => (System.Diagnostics.Stopwatch.GetTimestamp() - started)
+            * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        var evidence = new ReadSessionEvidence();
+        var connection = await connect(cancellationToken);
+        evidence.Connections = 1;
+        SqlTransaction? transaction = null;
+        try
+        {
+            transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken);
+            var pinned = await DatabaseReadSession.PinModelAsync(connection, transaction, cancellationToken);
+            evidence.Pins = 1;
+            await using (var impersonation = new SqlCommand(DatabaseReadSession.ReaderImpersonation, connection, transaction))
+            {
+                await impersonation.ExecuteNonQueryAsync(cancellationToken);
+            }
+            evidence.ReaderSwitches = 1;
+            evidence.SetupMs = Elapsed();
+            var session = new ReadQuerySession(connection, transaction, pinned, queryRowLimit);
+            return await invoke(session, evidence);
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                try { await transaction.RollbackAsync(CancellationToken.None); } catch { /* the reader is closing */ }
+                await transaction.DisposeAsync();
+            }
+            await connection.DisposeAsync();
+            evidence.TotalMs = Elapsed();
+        }
+    }
+}

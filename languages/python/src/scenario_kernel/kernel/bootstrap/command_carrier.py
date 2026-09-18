@@ -1,0 +1,247 @@
+"""The kernel carrier's declared operation vocabulary and command execution.
+
+The verbs, the entity each addresses, the input contract, the reader capability
+and the presentation options are one admitted authority document; this module
+holds no operation table of its own. A new operation is a row there, not a
+dispatch rule here.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from .authority_read import read_authority
+from .data_access import DataAccess, content_bytes
+from .database_read_session import ReadSessionEvidence
+from .declared_operation_carrier import CarrierContext, execute_declared_capability
+from .invocation_boot import invoke_declared_capability_in_session
+
+# The kernel carrier's declared operation vocabulary is one admitted authority
+# row in the database; this module holds no operation table of its own. A new
+# operation is a row there, not a dispatch rule here. The authority is resolved
+# at runtime through the kernel's declared `provider-authority` read, which
+# serves the exact retained row content.
+COMMAND_OPERATIONS_AUTHORITY_ID = "sda-node-command-operations.v1"
+COMMAND_OPERATIONS_READ_ID = "provider-authority"
+
+_REQUEST_FIELDS = (
+    "object", "verb", "subject", "namespace", "input", "inputType", "query",
+    "as", "scenario", "format", "display", "observationAltitudes",
+)
+
+
+class DatabaseCommandRejected(RuntimeError):
+    """A command envelope the declared vocabulary does not admit."""
+
+
+def read_command_operations(data_access: DataAccess) -> dict[str, Any]:
+    result = data_access.read(
+        COMMAND_OPERATIONS_READ_ID,
+        {"authorityId": COMMAND_OPERATIONS_AUTHORITY_ID},
+        {"retainObjects": False, "rowLimit": 10},
+    )
+    recordsets = result.get("recordsets") if isinstance(result, Mapping) else None
+    record = recordsets[0][0] if isinstance(recordsets, list) and recordsets and recordsets[0] else None
+    if not isinstance(record, Mapping):
+        raise RuntimeError("COMMAND_OPERATIONS_AUTHORITY_NOT_DECLARED:" + COMMAND_OPERATIONS_AUTHORITY_ID)
+    try:
+        document = json.loads(content_bytes(record.get("content_bytes")).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as error:
+        raise RuntimeError("COMMAND_OPERATIONS_AUTHORITY_MALFORMED:" + COMMAND_OPERATIONS_AUTHORITY_ID) from error
+    if not isinstance(document, Mapping) or not isinstance(document.get("operations"), Mapping) or not document["operations"]:
+        raise RuntimeError("COMMAND_OPERATIONS_AUTHORITY_MALFORMED:" + COMMAND_OPERATIONS_AUTHORITY_ID)
+    return {
+        "operations": dict(document["operations"]),
+        "defaultView": document.get("defaultView") if isinstance(document.get("defaultView"), str) else "meaning",
+        "defaultFormat": document.get("defaultFormat") if isinstance(document.get("defaultFormat"), str) else "text",
+    }
+
+
+def _present(value: object) -> bool:
+    return isinstance(value, str) and len(value) > 0
+
+
+def validate_database_command(envelope: object, command_operations: Mapping[str, Any]) -> dict[str, Any]:
+    operations = command_operations.get("operations")
+    if not isinstance(operations, Mapping):
+        raise DatabaseCommandRejected("COMMAND_OPERATIONS_AUTHORITY_NOT_RESOLVED")
+    if (
+        not isinstance(envelope, Mapping)
+        or envelope.get("deliveryType") != "sfx-command-delivery.v1"
+        or not all(key in ("deliveryType", "operation", "request") for key in envelope)
+    ):
+        raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
+    request = envelope.get("request")
+    operation = envelope.get("operation")
+    spec = operations.get(operation) if isinstance(operation, str) else None
+    if not isinstance(spec, Mapping) or not isinstance(request, Mapping) or request.get("object") != spec.get("object") or request.get("verb") != operation:
+        raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
+    if not all(key in _REQUEST_FIELDS for key in request):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if bool(spec.get("subject")) != ("subject" in request) or (spec.get("subject") and not _present(request.get("subject"))):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if not spec.get("subject") and request.get("subject") is not None:
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if bool(spec.get("query")) != ("query" in request) or (spec.get("query") and not _present(request.get("query"))):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "namespace" in request and not _present(request.get("namespace")):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "scenario" in request and (not spec.get("scenario") or not _present(request.get("scenario"))):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "as" in request and (not spec.get("views") or not _present(request.get("as"))):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "display" in request and spec.get("display") is not True:
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "inputType" in request and spec.get("inputType") is not True:
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "observationAltitudes" in request and spec.get("observationAltitudes") is not True:
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "format" in request and (not spec.get("formats") or not _present(request.get("format"))):
+        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    views = spec.get("views")
+    if isinstance(views, list) and "as" in request and request.get("as") not in views:
+        raise DatabaseCommandRejected("CAPABILITY_VIEW_NOT_OFFERED")
+    formats = spec.get("formats")
+    if isinstance(formats, list) and "format" in request and request.get("format") not in formats:
+        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
+    # Only the narrated view is formatted. A retained circuit is delivered as the
+    # publication retains it, so a format there is refused rather than ignored.
+    if isinstance(formats, list) and "format" in request and (request.get("as") or command_operations.get("defaultView")) != "meaning":
+        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
+    if spec.get("input") == "required" and "input" not in request:
+        raise DatabaseCommandRejected("CAPABILITY_INPUT_REQUIRED")
+    if spec.get("input") == "rejected" and "input" in request:
+        raise DatabaseCommandRejected(
+            "PREPARATION_INPUT_NOT_OFFERED" if operation == "prepare" else "OPERATION_INPUT_NOT_OFFERED"
+        )
+    return dict(request)
+
+
+def execute_database_command(
+    envelope: Mapping[str, Any],
+    *,
+    sda_root: Path,
+    data_access: DataAccess,
+    session_evidence: ReadSessionEvidence,
+    read_query: Callable[..., dict[str, Any]],
+    command_operations: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute one closed command envelope through declared reads and the carrier."""
+
+    authority = command_operations if command_operations is not None else read_command_operations(data_access)
+    request = validate_database_command(envelope, authority)
+    verb = str(request["verb"])
+    if verb == "observe":
+        raise RuntimeError("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:python")
+    if verb == "invoke":
+        return invoke_declared_capability_in_session(
+            request=request,
+            read_query=read_query,
+            data_access=data_access,
+            sda_root=sda_root,
+            session_evidence=session_evidence,
+        )
+    return _execute_reader_operation(
+        request,
+        authority,
+        sda_root=sda_root,
+        data_access=data_access,
+        session_evidence=session_evidence,
+        read_query=read_query,
+    )
+
+
+def _execute_reader_operation(
+    request: Mapping[str, Any],
+    authority: Mapping[str, Any],
+    *,
+    sda_root: Path,
+    data_access: DataAccess,
+    session_evidence: ReadSessionEvidence,
+    read_query: Callable[..., dict[str, Any]],
+) -> dict[str, Any]:
+    operations = authority["operations"]
+    verb = str(request["verb"])
+    spec = operations[verb]
+    selected_scenario_id = request.get("scenario")
+    if selected_scenario_id is None and isinstance(request.get("input"), Mapping):
+        candidate = request["input"].get("scenarioId")
+        selected_scenario_id = candidate if isinstance(candidate, str) else None
+    selection: dict[str, Any] = {"capabilityId": request.get("subject")}
+    if request.get("namespace") is not None:
+        selection["namespaceId"] = request["namespace"]
+    if selected_scenario_id is not None:
+        selection["scenarioId"] = selected_scenario_id
+    view = request.get("as") or authority.get("defaultView")
+    readers = spec.get("readers")
+    reader_capability = readers.get(view) if isinstance(readers, Mapping) else None
+    if not isinstance(reader_capability, str):
+        reader_capability = spec.get("reader")
+    if not isinstance(reader_capability, str):
+        raise RuntimeError("CAPABILITY_READER_NOT_DECLARED:" + verb)
+    bundle = read_authority(data_access, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
+    root_recordsets = bundle.authority.get("recordsets")
+    if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
+        raise RuntimeError("CAPABILITY_NOT_FOUND")
+    selected = root_recordsets[0][0]
+    reader_input: dict[str, Any] = {}
+    if request.get("subject") is not None:
+        reader_input["capabilityId"] = request["subject"]
+    if request.get("query") is not None:
+        reader_input["query"] = request["query"]
+    if selection.get("namespaceId") is not None:
+        reader_input["namespaceId"] = selection["namespaceId"]
+    if selected_scenario_id is not None:
+        reader_input["scenarioId"] = selected_scenario_id
+    if verb == "circuit" or (verb == "reveal" and view == "circuit"):
+        reader_input["operation"] = "circuit"
+    if verb == "artifact":
+        reader_input["operation"] = "artifact"
+        reader_input["artifactDigest"] = request["subject"]
+    declared_input = request.get("input")
+    if isinstance(declared_input, Mapping) and isinstance(declared_input.get("viewId"), str):
+        reader_input["viewId"] = declared_input["viewId"]
+    graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
+    graph_source["input"] = reader_input
+    context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
+    outcome = execute_declared_capability("run-declared-graph", graph_source, context)
+    if isinstance(outcome, Mapping) and (
+        outcome.get("disposition") == "failed" or outcome.get("code") == "CELL_EXECUTION_FAILED"
+    ):
+        raise RuntimeError(_outcome_failure_message(outcome) or "DECLARED_READ_FAILED")
+    evidence: dict[str, Any] = {
+        "authoritySource": "DATABASE",
+        "bodyStorage": "NOT_REQUESTED",
+        "managedAdmission": "NOT_REQUESTED",
+        "snapshotId": bundle.authority.get("snapshotId"),
+        "projectionDigest": bundle.authority.get("projectionDigest"),
+        "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
+        "readSession": session_evidence.as_dict(),
+    }
+    return {
+        "disposition": "terminated",
+        "outcome": {
+            "capabilityId": selection.get("capabilityId") or reader_capability,
+            "scenarioId": selected.get("scenario_id"),
+            "result": outcome,
+            "executions": [],
+            "observations": [],
+            **({"view": view} if verb == "reveal" else {}),
+            "evidence": evidence,
+        },
+    }
+
+
+def _outcome_failure_message(outcome: Mapping[str, Any]) -> str | None:
+    nested = outcome.get("error")
+    candidates: tuple[Mapping[str, Any], ...] = (nested,) if isinstance(nested, Mapping) else (outcome,)
+    for candidate in candidates:
+        for key in ("message", "errorCode", "code"):
+            value = candidate.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return None

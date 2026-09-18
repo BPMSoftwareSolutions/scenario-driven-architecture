@@ -15,10 +15,10 @@ export async function extractInflightBundle({ experimentFile, bundleFile, capabi
   if (typeof experimentFile !== 'string' || experimentFile.length === 0) throw new Error('INFLIGHT_EXPERIMENT_FILE_REQUIRED');
   if (typeof capabilityId !== 'string' || capabilityId.length === 0) throw new Error('INFLIGHT_CAPABILITY_REQUIRED');
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs } = config;
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
 
   const experiment = await fs.readFile(experimentFile, 'utf8');
   const at = experiment.lastIndexOf('ROLLBACK TRANSACTION;');

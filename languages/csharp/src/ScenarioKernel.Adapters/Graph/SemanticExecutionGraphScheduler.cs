@@ -641,6 +641,29 @@ public sealed class SemanticExecutionGraphScheduler
 
     public static string CanonicalGraphDigest(JsonNode graph) => Digest(graph);
 
+    /// <summary>The realized identity: the canonical graph plus its canonical overlay.</summary>
+    public static string RealizedGraphDigest(string canonicalGraphDigest, JsonNode overlay)
+    {
+        var normalized = (JsonObject)overlay.DeepClone();
+        if (normalized["providerBindings"] is JsonArray bindings)
+            normalized["providerBindings"] = new JsonArray(bindings.OfType<JsonObject>()
+                .OrderBy(item => item["slotId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .Select(item => (JsonNode?)item.DeepClone()).ToArray());
+        if (normalized["physicalCells"] is JsonArray cells)
+            normalized["physicalCells"] = new JsonArray(cells.OfType<JsonObject>()
+                .OrderBy(item => item["cellId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .Select(item => (JsonNode?)item.DeepClone()).ToArray());
+        if (normalized["physicalEdges"] is JsonArray edges)
+            normalized["physicalEdges"] = new JsonArray(edges.OfType<JsonObject>()
+                .OrderBy(item => item["edgeId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .Select(item => (JsonNode?)item.DeepClone()).ToArray());
+        return Digest(new JsonObject
+        {
+            ["canonicalGraphDigest"] = canonicalGraphDigest,
+            ["overlay"] = normalized
+        });
+    }
+
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
 
     private static string Digest(JsonNode value)

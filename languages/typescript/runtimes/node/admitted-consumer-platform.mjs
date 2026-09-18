@@ -49,6 +49,26 @@ function declaredDocument(declaredApplication, name) {
   return text;
 }
 
+// A declared application may carry the applications its own plan invokes, keyed
+// by the exact nested `bindingRef` string the plan already names. The keys are
+// the plan's own references, so no new binding identity is invented: the
+// composition resolves the same reference from declared documents instead of a
+// file path.
+function admitDeclaredNestedApplications(value) {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("DECLARED_APPLICATION_NESTED_INVALID");
+  }
+  const entries = Object.entries(value).map(([bindingRef, declared]) => {
+    if (typeof bindingRef !== "string" || bindingRef.length === 0
+      || declared === null || typeof declared !== "object" || Array.isArray(declared)) {
+      throw new Error("DECLARED_APPLICATION_NESTED_INVALID");
+    }
+    return [bindingRef, Object.freeze({ ...declared })];
+  });
+  return Object.freeze(Object.fromEntries(entries));
+}
+
 // Compose a separately projected child application from the declared documents
 // a Port row carries (binding, execution plan, fixtures, mechanical sterility
 // and conformance). No file read and no path arithmetic: the documents are the
@@ -64,13 +84,25 @@ export function composePlanApplication(declaredApplication) {
   }
   const plan = JSON.parse(encodedPlan);
   admitConsumerPlan(binding, plan);
+  const nestedApplications = admitDeclaredNestedApplications(declaredApplication.nestedApplications);
   return Object.freeze({
     bindingUrl: DECLARED_APPLICATION_URL,
     binding: Object.freeze(binding),
     plan: Object.freeze(plan),
     fixtures: JSON.parse(declaredDocument(declaredApplication, "fixturesDocument")),
-    mechanicalSterility: JSON.parse(declaredDocument(declaredApplication, "mechanicalSterilityDocument"))
+    mechanicalSterility: JSON.parse(declaredDocument(declaredApplication, "mechanicalSterilityDocument")),
+    ...(nestedApplications === undefined ? {} : { nestedApplications })
   });
+}
+
+// A plan's nested binding resolves from the declaring application's nested
+// declarations when the application was composed; a file-backed application
+// keeps the existing path resolution unchanged.
+function nestedPlanApplication(application, bindingRef) {
+  const declared = application.nestedApplications?.[bindingRef];
+  return declared === undefined
+    ? loadPlanApplication(application.bindingUrl, bindingRef)
+    : composePlanApplication(declared);
 }
 
 export function loadPlanApplication(baseUrl, bindingRef) {
@@ -126,7 +158,7 @@ async function executeLinearPlan(application, input, options = {}) {
   const plan = application.plan;
   const bindings = new Map(plan.mechanicBindings.map((binding) => [binding.bindingId, binding]));
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
-    const nestedApplication = loadPlanApplication(application.bindingUrl, bindingRef);
+    const nestedApplication = nestedPlanApplication(application, bindingRef);
     const invoke = () => executePlan(nestedApplication, nestedInput, {
       ...nestedOptions,
       signal: nestedOptions.signal ?? options.signal,
@@ -374,7 +406,7 @@ function graphProviders(application, graphOutcomes = {}, graphOutcomeCatalog = {
   const nestedExecutions = [];
   const nativeEffectContext = options.nativeEffectContext ?? createGovernedEffectContext();
   const invokeBinding = async (bindingRef, nestedInput, nestedOptions = {}, deferred = false) => {
-    const nestedApplication = loadPlanApplication(application.bindingUrl, bindingRef);
+    const nestedApplication = nestedPlanApplication(application, bindingRef);
     const invoke = () => executePlan(nestedApplication, nestedInput, {
       ...nestedOptions,
       signal: nestedOptions.signal ?? options.signal,

@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { expandEnvironmentReferences } from '../../../runtimes/node/native-mechanic-primitives.mjs';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -29,17 +30,16 @@ function normalizedRealization(candidate, realizationId) {
     ? candidate : { ...candidate, realizationId };
 }
 
-// A declared vault configuration may reference a host environment root: the
-// vault store locator is declared as `%LOCALAPPDATA%\sfx\vault` (the OS default
-// home for the ciphertext). The boot resolves those references against the host
-// environment before the kernel or a provider sees the configuration, so the
-// provider never expands a path and no key material or plaintext is involved.
-// An unknown reference is left verbatim; the provider then fails closed on the
-// unresolvable locator rather than guessing a location.
-const ENVIRONMENT_REFERENCE = /%([A-Za-z_][A-Za-z0-9_]*)%/g;
+// A declared vault configuration may reference a host path root: the vault
+// store locator is declared as `%LOCALAPPDATA%\sfx\vault` (the OS default home
+// for the ciphertext). The boot resolves those references before the kernel or
+// a provider sees the configuration, so the provider never expands a path and
+// no key material or plaintext is involved. The known roots resolve through the
+// OS API (see native-mechanic-primitives); an unknown reference is left
+// verbatim, and the provider then fails closed on the unresolvable locator
+// rather than guessing a location.
 export function resolveDeclaredEnvironmentReference(value) {
-  return String(value).replace(ENVIRONMENT_REFERENCE, (match, name) =>
-    typeof process.env[name] === 'string' && process.env[name].length > 0 ? process.env[name] : match);
+  return expandEnvironmentReferences(value);
 }
 function expandLocator(entry) {
   return isObject(entry) && typeof entry.storeLocator === 'string' && entry.storeLocator.includes('%')

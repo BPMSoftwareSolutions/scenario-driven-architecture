@@ -302,7 +302,7 @@ async function readTiming(session, label, testimony, analysis) {
 
 export async function runTimingCoherenceAcceptance({ receiptDir, bootConfiguration, note = console.log } = {}) {
   const config = bootConfiguration ?? readKernelBootConfiguration();
-  const { connectionEnvironmentVariable, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
+  const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot } = config;
   const directory = path.resolve(receiptDir ?? path.join(process.cwd(), 'evidence', 'vault-20260916', 'u5c'));
   const startedAt = new Date().toISOString();
   const report = {
@@ -327,8 +327,8 @@ export async function runTimingCoherenceAcceptance({ receiptDir, bootConfigurati
   for (const reference of REFERENCES) delete process.env[reference];
 
   const connect = createDatabaseConnectBoundary({ sql,
-    connectionString: connectionString(connectionEnvironmentVariable),
-    connectionName: connectionEnvironmentVariable, requestTimeoutMs });
+    connectionString: await connectionString(config),
+    connectionName: connectionCredentialReference, requestTimeoutMs });
 
   await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {

@@ -1,0 +1,149 @@
+"""The kernel carrier's declared-operation resolver.
+
+Execute a capability's declared execution authority as a sequence of declared
+operations: a platform mechanic transforms the running state, and a composed
+Scenario runs its own declared operations with that state. State is threaded
+exactly as the declared authority orders it. A Port binding that names an
+estate provider module is refused: the estate is not a resolver (G7), and the
+declared re-declaration to a platform mechanic or declared read is the fix.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from .authority_read import AuthorityBundle, read_authority
+from .data_access import DataAccess
+from .mechanic_registry import resolve_platform_mechanic, resolve_scheduler_providers
+
+State = object
+PortContext = dict[str, Any]
+
+
+@dataclass
+class CarrierContext:
+    """The invocation context the carrier threads through declared operations."""
+
+    sda_root: Any
+    data_access: DataAccess
+    delivery_target: str | None = None
+    on_state: Callable[[State, Mapping[str, Any], Mapping[str, Any] | None], None] | None = None
+    host: dict[str, Any] = field(default_factory=dict)
+    providers: dict[str, Callable[..., object]] = field(default_factory=dict)
+    mechanics: Mapping[str, Any] | None = None
+    declarations: dict[str, AuthorityBundle] = field(default_factory=dict)
+
+
+def read_root_authority(bundle: AuthorityBundle, scenario_id: str) -> Mapping[str, Any] | None:
+    for authority in bundle.graph_source.get("executionAuthorities") or []:
+        if isinstance(authority, Mapping) and authority.get("owningScenarioId") == scenario_id:
+            return authority
+    return None
+
+
+def read_estate_port_binding(bundle: AuthorityBundle, port_id: str) -> Mapping[str, Any] | None:
+    interface = bundle.graph_source.get("interfaceAuthority")
+    if not isinstance(interface, Mapping):
+        return None
+    for binding in interface.get("portBindings") or []:
+        if isinstance(binding, Mapping) and binding.get("portId") == port_id:
+            return binding
+    return None
+
+
+def owner_of_scenario(bundle: AuthorityBundle, scenario_id: str) -> str | None:
+    recordsets = bundle.closure.get("recordsets")
+    if not isinstance(recordsets, list) or not recordsets:
+        return None
+    for record in recordsets[0]:
+        if isinstance(record, Mapping) and record.get("downstream_scenario_id") == scenario_id:
+            owner = record.get("owning_capability_id")
+            return owner if isinstance(owner, str) else None
+    return None
+
+
+def _selected_authority(context: CarrierContext, selection: Mapping[str, Any]) -> AuthorityBundle:
+    key = json.dumps(selection, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if key not in context.declarations:
+        bundle = read_authority(
+            context.data_access,
+            selection,
+            retain_objects=False,
+            documents=False,
+            mechanics=context.mechanics,
+        )
+        context.mechanics = bundle.mechanics
+        context.declarations[key] = bundle
+    return context.declarations[key]
+
+
+def execute_declared_capability(
+    capability_id: str,
+    state: State,
+    context: CarrierContext,
+    *,
+    namespace_id: str | None = None,
+    scenario_id: str | None = None,
+    ancestry: tuple[str, ...] = (),
+) -> State:
+    selection: dict[str, Any] = {"capabilityId": capability_id}
+    if context.delivery_target is not None:
+        selection["target"] = context.delivery_target
+    if namespace_id is not None:
+        selection["namespaceId"] = namespace_id
+    if scenario_id is not None:
+        selection["scenarioId"] = scenario_id
+    bundle = _selected_authority(context, selection)
+    root_recordsets = bundle.authority.get("recordsets")
+    selected = root_recordsets[0][0]["scenario_id"]
+    authority = read_root_authority(bundle, str(selected))
+    if authority is None:
+        raise RuntimeError("ESTATE_AUTHORITY_NOT_RESOLVED:" + capability_id)
+    scheduler_providers = context.providers or resolve_scheduler_providers(
+        context.sda_root, {"sdaRoot": str(context.sda_root), **context.host}
+    )
+    context.providers = scheduler_providers
+    current = state
+    for operation in authority.get("operations") or []:
+        if not isinstance(operation, Mapping):
+            continue
+        kind = operation.get("kind")
+        if kind == "invoke-port":
+            binding = read_estate_port_binding(bundle, str(operation.get("portId")))
+            if binding is None:
+                raise RuntimeError("ESTATE_PORT_BINDING_NOT_RESOLVED:" + str(operation.get("portId")))
+            configuration = binding.get("configuration")
+            estate = configuration.get("estateProvider") if isinstance(configuration, Mapping) else None
+            if isinstance(estate, Mapping) and isinstance(estate.get("module"), str) and isinstance(estate.get("export"), str):
+                raise RuntimeError(
+                    "ESTATE_PROVIDER_NOT_PERMITTED:" + capability_id + ":" + str(operation.get("portId"))
+                )
+            mechanic = resolve_platform_mechanic(binding, context.sda_root)
+            if mechanic is None:
+                raise RuntimeError(
+                    "PLATFORM_MECHANIC_NOT_DECLARED:" + capability_id + ":" + str(operation.get("portId"))
+                )
+            port_context: PortContext = {"sdaRoot": str(context.sda_root), "providers": scheduler_providers}
+            current = mechanic(configuration, current, port_context)
+            if context.on_state is not None:
+                try:
+                    context.on_state(current, operation, binding)
+                except Exception:  # noqa: BLE001 - state observation is not execution authority
+                    pass
+        elif kind == "invoke-scenario":
+            nested_id = str(operation.get("scenarioId"))
+            owner = owner_of_scenario(bundle, nested_id)
+            if owner is None:
+                raise RuntimeError("ESTATE_TARGET_CAPABILITY_NOT_RESOLVED:" + nested_id)
+            key = owner + ":" + nested_id
+            if key in ancestry:
+                raise RuntimeError("ESTATE_COMPOSITION_CYCLE:" + key)
+            current = execute_declared_capability(
+                owner, current, context, scenario_id=nested_id, ancestry=(*ancestry, key)
+            )
+        else:
+            raise RuntimeError("ESTATE_OPERATION_NOT_SUPPORTED:" + str(kind))
+    return current

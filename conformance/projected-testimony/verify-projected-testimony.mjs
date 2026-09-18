@@ -355,6 +355,7 @@ function main() {
     const resolvers = resolverPresent && Array.isArray(graph.resolverTestimony) ? graph.resolverTestimony : [];
     const digestPresent = Object.hasOwn(graph, 'observedPathDigest') && graph.observedPathDigest !== null && graph.observedPathDigest !== undefined;
     const observedCellIds = [...new Set(cells.map((cell) => cell.cellId).filter((id) => typeof id === 'string'))];
+    const foreign = setDifference(observedCellIds, canonicalCellIds);
 
     report.graph = {
       disposition: result.disposition ?? null,
@@ -366,7 +367,9 @@ function main() {
       digestPresent,
       observedPathDigest: digestPresent ? graph.observedPathDigest : null,
       observedCellIds,
-      observedCellIdCount: observedCellIds.length
+      observedCellIdCount: observedCellIds.length,
+      canonicalCellIdCount: observedCellIds.length - foreign.length,
+      foreignCellIdCount: foreign.length
     };
     report.records = { cells, edges, resolvers };
     report.timing = {
@@ -398,7 +401,6 @@ function main() {
       });
     }
     if (!resolverPresent) report.gaps.push({ code: 'RESOLVER_TESTIMONY_MISSING', detail: 'graphExecution.resolverTestimony key is absent' });
-    const foreign = setDifference(observedCellIds, canonicalCellIds);
     if (foreign.length > 0) {
       const canonicalNormalized = new Set([...canonicalCellIds].map(semanticId));
       const normalizedMatches = foreign.filter((id) => canonicalNormalized.has(semanticId(id)));

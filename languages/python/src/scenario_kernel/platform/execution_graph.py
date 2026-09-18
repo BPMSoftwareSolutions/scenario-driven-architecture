@@ -29,6 +29,31 @@ def digest(value: object) -> str:
     return f"sha256:{sha256(canonical_json(value).encode('utf-8')).hexdigest()}"
 
 
+def normalize_overlay(overlay: Mapping[str, Any]) -> dict[str, Any]:
+    """The overlay's canonical member order: bindings and physical cells by identity."""
+
+    normalized = dict(overlay)
+    if isinstance(normalized.get("providerBindings"), list):
+        normalized["providerBindings"] = sorted(
+            normalized["providerBindings"], key=lambda item: str(item.get("slotId", ""))
+        )
+    if isinstance(normalized.get("physicalCells"), list):
+        normalized["physicalCells"] = sorted(
+            normalized["physicalCells"], key=lambda item: str(item.get("cellId", ""))
+        )
+    if isinstance(normalized.get("physicalEdges"), list):
+        normalized["physicalEdges"] = sorted(
+            normalized["physicalEdges"], key=lambda item: str(item.get("edgeId", ""))
+        )
+    return normalized
+
+
+def realized_graph_digest(canonical_graph_digest: str, overlay: Mapping[str, Any]) -> str:
+    """The realized identity: the canonical graph plus its canonical overlay."""
+
+    return digest({"canonicalGraphDigest": canonical_graph_digest, "overlay": normalize_overlay(overlay)})
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 

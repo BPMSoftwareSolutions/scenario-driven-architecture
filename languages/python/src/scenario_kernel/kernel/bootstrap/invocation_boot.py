@@ -1,0 +1,328 @@
+"""The Python bootstrap entry: one end-to-end invocation of a declared capability.
+
+It owns the boot's irreducible mechanics -- runtime configuration read, database
+connection, one pinned read session, the declared authority reads, and the
+carrier that resolves the declared operations to platform mechanics. The
+declared meaning lives in rows; this function chooses none of it.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
+from scenario_kernel.platform.execution_graph import realized_graph_digest
+from scenario_kernel.platform.governed_effect_ports import PLATFORM_EFFECT_PORTS
+
+from .authority_read import AuthorityBundle, read_authority
+from .data_access import DataAccess, create_data_access
+from .database_connect_boundary import connection_string, create_database_connect_boundary
+from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
+from .declared_operation_carrier import CarrierContext, execute_declared_capability
+from .delivery_read import read_execution_delivery
+from .runtime_configuration import KernelBootConfiguration
+
+_INPUT_TYPES = ("json", "text", "number", "boolean")
+
+
+class CapabilityInputError(RuntimeError):
+    pass
+
+
+def _object(value: object) -> bool:
+    return isinstance(value, dict)
+
+
+def read_cli_configuration(bundle: AuthorityBundle) -> dict[str, Any]:
+    """The capability's own CLI interface configuration: input mapping, display."""
+
+    interface = bundle.graph_source.get("interfaceAuthority")
+    if isinstance(interface, Mapping):
+        for declared in interface.get("interfaces") or []:
+            if isinstance(declared, Mapping) and declared.get("kind") == "cli":
+                configuration = declared.get("configuration")
+                if isinstance(configuration, Mapping):
+                    return dict(configuration)
+    records = _interface_records(bundle)
+    for record in records:
+        source_path = record.get("source_path")
+        if not isinstance(source_path, str) or not source_path.endswith("interfaces.authority.json"):
+            continue
+        content = record.get("content_bytes")
+        if not isinstance(content, Mapping) or not isinstance(content.get("base64"), str):
+            continue
+        try:
+            document = json.loads(_decode_base64(str(content["base64"])))
+        except (ValueError, TypeError):
+            continue
+        interfaces = document.get("interfaces") if isinstance(document, dict) else None
+        if isinstance(interfaces, list):
+            for declared in interfaces:
+                if isinstance(declared, Mapping) and declared.get("kind") == "cli":
+                    configuration = declared.get("configuration")
+                    if isinstance(configuration, Mapping):
+                        return dict(configuration)
+    return {}
+
+
+def _interface_records(bundle: AuthorityBundle) -> list[Mapping[str, Any]]:
+    records: list[Mapping[str, Any]] = []
+    recordsets = bundle.authority.get("recordsets")
+    if isinstance(recordsets, list):
+        for index in (1, 2):
+            if len(recordsets) > index and isinstance(recordsets[index], list):
+                records.extend(record for record in recordsets[index] if isinstance(record, Mapping))
+    return records
+
+
+def _decode_base64(value: str) -> str:
+    import base64
+
+    return base64.b64decode(value).decode("utf-8")
+
+
+def derive_reading(readings: object, observation_altitudes: object) -> str:
+    selected = observation_altitudes if isinstance(observation_altitudes, list) else []
+    for entry in readings if isinstance(readings, list) else []:
+        if not isinstance(entry, Mapping):
+            continue
+        reading = entry.get("reading")
+        altitudes = entry.get("altitudes")
+        if isinstance(reading, str) and isinstance(altitudes, list) and all(item in altitudes for item in selected):
+            return reading
+    return "default"
+
+
+def _set_input_path(target: dict[str, Any], path: str, value: object) -> dict[str, Any]:
+    segments = path.split(".")
+    current = target
+    for segment in segments[:-1]:
+        if not _object(current.get(segment)):
+            current[segment] = {}
+        current = current[segment]
+    current[segments[-1]] = value
+    return target
+
+
+def _build_canonical_input(declared: object, input_type: str, raw: object) -> dict[str, Any]:
+    if not isinstance(declared, Mapping) or not isinstance(declared.get("contract"), str) or not isinstance(declared.get("path"), str):
+        raise CapabilityInputError("CAPABILITY_INPUT_NOT_DECLARED")
+    if input_type not in _INPUT_TYPES or input_type == "json":
+        raise CapabilityInputError("CAPABILITY_INPUT_TYPE_NOT_OFFERED")
+    value: object = float(raw) if input_type == "number" else (raw is True or raw == "true") if input_type == "boolean" else str(raw)
+    canonical = _set_input_path({"contractId": declared["contract"]}, declared["path"], value)
+    fields = declared.get("fields")
+    if isinstance(fields, Mapping):
+        for path, default in fields.items():
+            if isinstance(path, str):
+                _set_input_path(canonical, path, default)
+    return canonical
+
+
+def _canonical_input(request: Mapping[str, Any], cli: Mapping[str, Any]) -> object:
+    if "input" not in request:
+        return None
+    raw = request["input"]
+    if not isinstance(raw, str):
+        return copy.deepcopy(raw)
+    declared_input = cli.get("input")
+    input_type = request.get("inputType") or (declared_input.get("type") if isinstance(declared_input, Mapping) else None) or "json"
+    if input_type == "json":
+        try:
+            return json.loads(raw)
+        except ValueError as error:
+            raise CapabilityInputError("CAPABILITY_INPUT_JSON_REJECTED") from error
+    if not isinstance(input_type, str):
+        raise CapabilityInputError("CAPABILITY_INPUT_TYPE_NOT_OFFERED")
+    return _build_canonical_input(declared_input, input_type, raw)
+
+
+def invoke_declared_capability_in_session(
+    *,
+    request: Mapping[str, Any],
+    read_query: Callable[..., dict[str, Any]],
+    data_access: DataAccess,
+    sda_root: Path,
+    session_evidence: ReadSessionEvidence,
+) -> dict[str, Any]:
+    """One invocation after the ground has opened its pinned read session."""
+
+    timings: dict[str, Any] = {"unit": "milliseconds", "queries": {}}
+    started = time.perf_counter()
+    delivery = read_execution_delivery(data_access)
+    timings["readExecutionDelivery"] = (time.perf_counter() - started) * 1000.0
+    selection: dict[str, Any] = {"capabilityId": request.get("subject"), "target": delivery["defaultTarget"]}
+    if request.get("namespace") is not None:
+        selection["namespaceId"] = request["namespace"]
+    started = time.perf_counter()
+    bundle = read_authority(data_access, selection, retain_objects=False, documents=False, timings=timings["queries"])
+    timings["readAuthority"] = (time.perf_counter() - started) * 1000.0
+    cli = read_cli_configuration(bundle)
+    root_recordsets = bundle.authority.get("recordsets")
+    if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
+        raise RuntimeError("CAPABILITY_NOT_FOUND")
+    selected = root_recordsets[0][0]
+    case_input = _canonical_input(request, cli)
+    graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
+    graph_source["input"] = case_input
+    interface = graph_source.get("interfaceAuthority")
+    display: Mapping[str, Any] | None = None
+    if isinstance(interface, Mapping):
+        for declared in interface.get("interfaces") or []:
+            if isinstance(declared, Mapping) and declared.get("kind") == "cli":
+                candidate = declared.get("configuration")
+                if isinstance(candidate, Mapping) and isinstance(candidate.get("display"), Mapping):
+                    display = candidate["display"]
+    if display is None and isinstance(cli.get("display"), Mapping):
+        display = cli["display"]
+    captured: dict[str, Any] = {}
+
+    def capture(state: object, operation: Mapping[str, Any], binding: Mapping[str, Any] | None) -> None:
+        if "plan" not in captured and isinstance(state, Mapping) and isinstance(state.get("canonicalGraph"), Mapping):
+            captured["plan"] = state
+        if "execution_configuration" not in captured and isinstance(binding, Mapping):
+            configuration = binding.get("configuration")
+            if isinstance(configuration, Mapping) and isinstance(configuration.get("overlayBindings"), list):
+                captured["execution_configuration"] = configuration
+
+    host = {"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS)}
+    context = CarrierContext(
+        sda_root=sda_root,
+        data_access=data_access,
+        delivery_target=delivery["defaultTarget"],
+        on_state=capture,
+        host=host,
+        mechanics=bundle.mechanics,
+    )
+    started = time.perf_counter()
+    outcome = execute_declared_capability("run-declared-graph", graph_source, context)
+    timings["executeDeclaredGraph"] = (time.perf_counter() - started) * 1000.0
+    display_projection: dict[str, Any] | None = None
+    plan = captured.get("plan")
+    if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str) and request.get("display") is True:
+        for transformation in graph_source.get("semanticTransformations") or []:
+            if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
+                reading = derive_reading(cli.get("readings"), request.get("observationAltitudes"))
+                document = evaluate(transformation.get("expression"), {
+                    "selection": selection,
+                    "selected": selected,
+                    "scenarioInput": case_input,
+                    "authority": graph_source,
+                    "plan": plan,
+                    "execution": outcome,
+                    "reading": reading,
+                })
+                display_projection = {"document": document, "as": display.get("as", "json")}
+                break
+    evidence: dict[str, Any] = {
+        "timings": timings,
+        "authoritySource": "DATABASE",
+        "bodyStorage": "NOT_REQUESTED",
+        "managedAdmission": "NOT_REQUESTED",
+        "snapshotId": bundle.authority.get("snapshotId"),
+        "projectionDigest": bundle.authority.get("projectionDigest"),
+        "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
+        "readSession": session_evidence.as_dict(),
+    }
+    graph_identity = _graph_identity(plan, captured.get("execution_configuration"))
+    if graph_identity is not None:
+        evidence["graph"] = graph_identity
+    return {
+        "disposition": "terminated",
+        "outcome": {
+            "capabilityId": selection["capabilityId"],
+            "scenarioId": selected.get("scenario_id"),
+            "result": outcome,
+            "executions": [],
+            "observations": [],
+            **({"display": display_projection} if display_projection else {}),
+            **({} if display_projection else ({"display": display} if display else {})),
+            "evidence": evidence,
+        },
+    }
+
+
+def _graph_identity(plan: object, execution_configuration: object) -> dict[str, Any] | None:
+    if not isinstance(plan, Mapping) or not isinstance(plan.get("canonicalGraph"), Mapping):
+        return None
+    canonical = plan.get("canonicalGraphDigest")
+    if not isinstance(canonical, str):
+        return None
+    graph = plan["canonicalGraph"]
+    graph_id = graph.get("graphId")
+    identity: dict[str, Any] = {"graphId": graph_id, "canonicalGraphDigest": canonical}
+    overlay = plan.get("realizationOverlay")
+    if not isinstance(overlay, Mapping) and isinstance(execution_configuration, Mapping):
+        overlay = _build_overlay(graph, canonical, execution_configuration)
+    if isinstance(overlay, Mapping):
+        identity["realizedGraphDigest"] = realized_graph_digest(canonical, overlay)
+    return identity
+
+
+def _build_overlay(graph: Mapping[str, Any], canonical: str, configuration: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    from scenario_kernel.adapters.semantic_execution_graph_overlay_provider import (
+        build_semantic_execution_graph_overlay,
+    )
+
+    bindings = configuration.get("overlayBindings")
+    if not isinstance(bindings, list):
+        return None
+    return build_semantic_execution_graph_overlay(
+        {"targetId": configuration.get("targetId"), "overlayId": configuration.get("overlayId"), "bindings": bindings},
+        {"canonicalGraph": graph, "canonicalGraphDigest": canonical},
+    )
+
+
+def invoke_declared_capability(
+    request: Mapping[str, Any],
+    *,
+    boot_configuration: KernelBootConfiguration,
+    connect: Callable[[], Any] | None = None,
+) -> dict[str, Any]:
+    """One end-to-end invocation of a declared capability on the kernel ground."""
+
+    if connect is None:
+        connect = create_database_connect_boundary(
+            connection_string_value=connection_string(boot_configuration.connection_environment_variable),
+            connection_name=boot_configuration.connection_environment_variable,
+            request_timeout_ms=boot_configuration.request_timeout_ms,
+        )
+    setup_time = time.perf_counter() * 1000.0
+    with with_database_read_session(
+        connect=connect,
+        query_row_limit=boot_configuration.query_row_limit,
+        request_timeout_ms=boot_configuration.request_timeout_ms,
+    ) as (session, session_evidence):
+        read_query = counting_query(session, session_evidence)
+        data_access = create_data_access(query=read_query)
+        result = invoke_declared_capability_in_session(
+            request=request,
+            read_query=read_query,
+            data_access=data_access,
+            sda_root=boot_configuration.sda_root,
+            session_evidence=session_evidence,
+        )
+    outcome = result.get("outcome")
+    if isinstance(outcome, dict):
+        evidence = outcome.get("evidence")
+        if isinstance(evidence, dict):
+            evidence["readSession"] = session_evidence.as_dict()
+            timings = evidence.get("timings")
+            if isinstance(timings, dict):
+                timings["processSetup"] = setup_time
+                timings["processTotal"] = time.perf_counter() * 1000.0
+            evidence["process"] = {"childCalls": []}
+    return result
+
+
+def counting_query(session: ReadQuerySession, evidence: ReadSessionEvidence) -> Callable[..., dict[str, Any]]:
+    def read(statement: str, options: Mapping[str, object] | None = None) -> dict[str, Any]:
+        evidence.queries += 1
+        return session(statement, options)
+
+    return read

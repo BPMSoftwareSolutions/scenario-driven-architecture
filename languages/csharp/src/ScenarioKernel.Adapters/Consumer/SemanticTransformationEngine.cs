@@ -32,6 +32,14 @@ public sealed class SemanticTransformationEngine
             ["root"] = root ?? input
         });
 
+    /// <summary>
+    /// Evaluate against a declared scope, so the carrier can offer the display
+    /// transformation its declared bindings (selection, authority, plan,
+    /// execution, reading) exactly as the other targets do.
+    /// </summary>
+    public JsonNode? TransformInScope(JsonObject expression, IReadOnlyDictionary<string, JsonNode?> scope) =>
+        Evaluate(expression, new Dictionary<string, JsonNode?>(scope));
+
     private JsonNode? Evaluate(JsonNode? expression, Dictionary<string, JsonNode?> scope)
     {
         if (expression is not JsonObject authority || authority["op"] is not JsonValue operationValue)

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -92,8 +93,12 @@ function createWindowsKeystore() {
   };
 }
 
+// The key-record home is the OS profile location, resolved through the OS API
+// (node:os), never the process environment: a wrapped key is key custody, and
+// its location is not a process-environment authority. Windows uses the local
+// application data root; other hosts use the home root.
 function defaultKeyRoot() {
-  const base = process.env.LOCALAPPDATA ?? process.env.APPDATA ?? process.env.USERPROFILE ?? process.env.HOME ?? process.cwd();
+  const base = process.platform === "win32" ? path.join(os.homedir(), "AppData", "Local") : os.homedir();
   return path.join(base, "sfx", "credential-vault-keys");
 }
 
