@@ -93,6 +93,10 @@ public static class KernelEntry
     public static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        // The bootstrap installer is resolver (0), not a declared operation: it
+        // is dispatched before the capability carrier.
+        if (args.Length > 0 && args[0] is "install" or "verify" or "switch")
+            return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
         return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
     }
 
@@ -361,8 +365,8 @@ public static class KernelEntry
         CancellationToken cancellationToken = default)
     {
         var connect = DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration.ConnectionEnvironmentVariable),
-            bootConfiguration.ConnectionEnvironmentVariable,
+            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
+            bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
         return await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
@@ -381,13 +385,14 @@ public static class KernelEntry
         JsonObject envelope,
         KernelBootConfiguration bootConfiguration,
         JsonObject? commandOperations = null,
+        Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
         if (envelope["operation"]?.GetValue<string>() == "project")
             throw new InvalidOperationException("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
         var connect = DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration.ConnectionEnvironmentVariable),
-            bootConfiguration.ConnectionEnvironmentVariable,
+            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
+            bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
         var setupTime = (double)Environment.TickCount64;
         ReadSessionEvidence? captured = null;
@@ -400,9 +405,35 @@ public static class KernelEntry
                 captured = evidence;
                 var dataAccess = await DataAccess.CreateAsync(
                     (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                Action<JsonObject>? observationSink = onObservation;
+                if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
+                {
+                    // Only declared telemetry leaves the observation channel. The
+                    // allowlist is declared authority
+                    // (read-observation-telemetry-authority), read once through the
+                    // same declared-invocation path; the seam applies it.
+                    var telemetry = await CommandCarrier.ExecuteDatabaseCommandAsync(
+                        new JsonObject
+                        {
+                            ["deliveryType"] = "sfx-command-delivery.v1",
+                            ["operation"] = "invoke",
+                            ["request"] = new JsonObject
+                            {
+                                ["object"] = "capability",
+                                ["verb"] = "invoke",
+                                ["subject"] = "read-observation-telemetry-authority",
+                                ["input"] = new JsonObject { ["contractId"] = "observation-telemetry-request.v1" }
+                            }
+                        },
+                        bootConfiguration.SdaRoot, dataAccess, evidence, session, commandOperations,
+                        cancellationToken: cancellationToken);
+                    var telemetryDocument = telemetry["outcome"]?["result"]?["outcome"] ?? telemetry["outcome"]?["result"];
+                    var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
+                    observationSink = value => onObservation?.Invoke(filterObservation(value));
+                }
                 return await CommandCarrier.ExecuteDatabaseCommandAsync(
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
-                    commandOperations, cancellationToken);
+                    commandOperations, observationSink, cancellationToken);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
@@ -457,8 +488,9 @@ public static class KernelEntry
             var bootConfiguration = boot;
             if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
                 bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
-            if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
-                throw new InvalidOperationException("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:csharp");
+            Action<JsonObject>? observe = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"
+                ? value => errorWriter.Write("SFX_OBSERVATION " + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n")
+                : null;
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
@@ -481,6 +513,8 @@ public static class KernelEntry
                 var effective = (JsonObject)request.DeepClone();
                 if (parsed.Verb != "project")
                 {
+                    if (parsed.Verb == "observe" && !effective.ContainsKey("display"))
+                        effective["display"] = true;
                     var input = CanonicalInput(parsed, inputReader);
                     if (input is not null) effective["input"] = input;
                 }
@@ -491,7 +525,7 @@ public static class KernelEntry
                     ["request"] = effective
                 };
             }
-            var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations);
+            var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe);
             var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
             if (completed != work)
                 throw new CarrierError("DELIVERY_TIMEOUT",

@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 
 from scenario_kernel.kernel.bootstrap import entry as bootstrap_entry
-from scenario_kernel.kernel.bootstrap.runtime_configuration import DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE
+from scenario_kernel.kernel.bootstrap.boot_credential import release_boot_credential
+from scenario_kernel.kernel.bootstrap.observation import create_observation_filter, create_testimony_sink
+from scenario_kernel.kernel.bootstrap.runtime_configuration import read_kernel_boot_configuration
 
 from .repository_paths import REPOSITORY_ROOT
 
@@ -26,9 +28,20 @@ SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST = (
     "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de"
 )
 
+def _connection_available() -> bool:
+    try:
+        boot = read_kernel_boot_configuration()
+        release_boot_credential(
+            reference_name=boot.connection_credential_reference, vault=boot.credential_vault
+        )
+        return True
+    except Exception:  # noqa: BLE001 - the marker only gates the live tests
+        return False
+
+
 requires_connection = pytest.mark.skipif(
-    not os.environ.get(DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE),
-    reason="the declared connection environment variable is not set",
+    not _connection_available(),
+    reason="the declared credential vault does not release the boot credential",
 )
 
 _DECLARED_OPERATIONS = {
@@ -51,12 +64,74 @@ def _entry_command(*arguments: str) -> list[str]:
     return [sys.executable, "-m", "scenario_kernel.kernel.bootstrap.entry", *arguments]
 
 
-def _entry_environment() -> dict[str, str]:
+def _entry_environment(*, observe: bool = False) -> dict[str, str]:
     environment = dict(os.environ)
     source_root = str(REPOSITORY_ROOT / "languages" / "python" / "src")
     existing = environment.get("PYTHONPATH")
     environment["PYTHONPATH"] = source_root if not existing else source_root + os.pathsep + existing
+    if observe:
+        environment["SIDEFX_OBSERVE"] = "1"
+    else:
+        environment.pop("SIDEFX_OBSERVE", None)
     return environment
+
+
+def test_observation_filter_keeps_only_declared_telemetry_members() -> None:
+    authority = {
+        "observationFields": ["observationType", "cellId", "durationMilliseconds"],
+        "entryFields": ["status", "text"],
+        "objectFields": {"display": ["entry"], "providerEvidence": ["reachedStage", "exchangeCount"]},
+    }
+    apply_filter = create_observation_filter(authority)
+    filtered = apply_filter(
+        {
+            "observationType": "cell-execution-testimony.v1",
+            "cellId": "cell:test",
+            "durationMilliseconds": 0.5,
+            "inputDigest": "sha256:secret",
+            "display": {"entry": {"status": "completed", "text": "cell:test", "admission": "admitted"}},
+            "providerEvidence": {"reachedStage": "response-complete", "secret": "credential"},
+        }
+    )
+    assert filtered == {
+        "observationType": "cell-execution-testimony.v1",
+        "cellId": "cell:test",
+        "durationMilliseconds": 0.5,
+        "display": {"entry": {"status": "completed", "text": "cell:test"}},
+        "providerEvidence": {"reachedStage": "response-complete"},
+    }
+    assert "secret" not in json.dumps(filtered)
+
+
+def test_testimony_sink_admits_only_selected_altitudes_and_declared_edges() -> None:
+    observed: list[dict[str, object]] = []
+    altitudes = {"scenario"}
+    sink = create_testimony_sink(
+        altitudes,
+        {"cell:scenario": "scenario", "cell:mechanic": "mechanic"},
+        lambda: False,
+        observed.append,
+    )
+    sink({"testimonyType": "cell-execution-testimony.v1", "cellId": "cell:mechanic", "cellAltitude": "mechanic"})
+    sink({"testimonyType": "cell-execution-testimony.v1", "cellId": "cell:scenario", "cellAltitude": "scenario"})
+    sink(
+        {
+            "testimonyType": "edge-execution-testimony.v1",
+            "edgeId": "edge:mechanic",
+            "destinationCellId": "cell:mechanic",
+            "admissionDisposition": "admitted",
+        }
+    )
+    sink(
+        {
+            "testimonyType": "edge-execution-testimony.v1",
+            "edgeId": "edge:scenario",
+            "destinationCellId": "cell:scenario",
+            "admissionDisposition": "admitted",
+        }
+    )
+    assert [entry.get("cellId") or entry.get("edgeId") for entry in observed] == ["cell:scenario", "edge:scenario"]
+    assert all(entry.get("observedAt") for entry in observed)
 
 
 def test_carrier_grammar_matches_the_declared_command_vocabulary() -> None:
@@ -157,6 +232,58 @@ def test_physical_entry_invokes_say_hello_world_with_node_parity() -> None:
     assert evidence["readSession"]["pins"] == 1
     assert evidence["readSession"]["readerSwitches"] == 1
     assert evidence["readSession"]["queries"] == 7
+
+
+@requires_connection
+def test_physical_entry_observes_say_hello_world_with_node_parity() -> None:
+    completed = subprocess.run(
+        _entry_command("capability", "observe", "say-hello-world", "--input", "{}", "--trace", "--json"),
+        cwd=REPOSITORY_ROOT,
+        env=_entry_environment(),
+        capture_output=True,
+        text=True,
+        timeout=240,
+    )
+    assert completed.returncode == 0, completed.stderr
+    outcome = json.loads(completed.stdout)
+    result = outcome["result"]
+    assert result["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    assert outcome["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    assert outcome["overlay"]["canonicalGraphDigest"] == SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST
+    assert outcome["overlay"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    assert outcome["overlay"]["counts"] == {"plannedCells": 6, "observedCells": 6, "plannedEdges": 5, "observedEdges": 5}
+    assert outcome["story"]["scenario"]["scenarioId"] == "say-hello-world"
+    assert outcome["story"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    assert outcome["display"]["document"]["documentType"] == "sfx-display-document.v1"
+
+
+@requires_connection
+def test_observation_carrier_streams_declared_altitudes_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SIDEFX_OBSERVE", "1")
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    code = bootstrap_entry.run_kernel_entry(
+        ["capability", "observe", "say-hello-world", "--input", "{}", "--trace", "--json"],
+        stdout=stdout,
+        stderr=stderr,
+        stdin=io.StringIO(),
+    )
+    assert code == 0, stderr.getvalue()
+    lines = [
+        json.loads(line.split("SFX_OBSERVATION ", 1)[1])
+        for line in stderr.getvalue().splitlines()
+        if line.startswith("SFX_OBSERVATION ")
+    ]
+    assert [line.get("cellAltitude") for line in lines if line.get("cellId")] == [
+        "mechanic", "mechanic", "mechanic", "mechanic", "mechanic", "scenario",
+    ]
+    assert [line.get("phase") for line in lines if line.get("phase")] == [
+        "readExecutionDelivery", "readExecutionDelivery",
+        "readAuthority", "readAuthority",
+        "executeDeclaredGraph", "executeDeclaredGraph",
+    ]
+    # Only declared telemetry members leave the channel: the raw digests do not.
+    assert all("inputDigest" not in line and "outcomeDigest" not in line for line in lines)
 
 
 @requires_connection

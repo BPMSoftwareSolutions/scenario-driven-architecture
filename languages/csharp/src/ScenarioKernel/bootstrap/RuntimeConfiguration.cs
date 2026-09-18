@@ -3,22 +3,34 @@ using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Bootstrap;
 
+public sealed record CredentialVaultConfiguration(
+    string StoreLocator,
+    int MaximumSecretBytes,
+    string RealizationId);
+
 /// <summary>
 /// Kernel boot configuration: the delivery's own database ground. This is
 /// resolver (0) boot config, not declared capability meaning. The kernel names
-/// exactly one environment-variable name for the connection string; the secret
-/// itself stays in the host environment, and no database checkout is named
-/// here. The kernel resolves its own root from its build location.
+/// one vault credential reference for the connection string; the secret itself
+/// resolves from the declared credential vault at boot through the host
+/// realization before the connect boundary opens. There is no connection
+/// environment variable and no environment fallback. The store locator and the
+/// read bounds are non-secret boot configuration. The kernel resolves its own
+/// root from its build location.
 /// </summary>
 public sealed record KernelBootConfiguration(
     string SdaRoot,
-    string ConnectionEnvironmentVariable,
+    string ConnectionCredentialReference,
+    CredentialVaultConfiguration CredentialVault,
     int QueryRowLimit,
     int RequestTimeoutMs);
 
 public static class RuntimeConfiguration
 {
-    public const string DefaultConnectionEnvironmentVariable = "sidefx-connection-string";
+    public const string DefaultConnectionCredentialReference = "DB_CONNECTION_STRING";
+    public const string DefaultCredentialVaultStoreLocator = "%LOCALAPPDATA%\\sfx\\vault";
+    public const int DefaultCredentialVaultMaximumSecretBytes = 8192;
+    public const string DefaultCredentialStoreRealizationId = "dpapi-credential-store-provider";
     public const int DefaultQueryRowLimit = 1000;
     public const int DefaultRequestTimeoutMs = 600000;
     public const string RuntimeConfigurationType = "sfx-database-memory-runtime.v1";
@@ -27,14 +39,20 @@ public static class RuntimeConfiguration
 
     public static KernelBootConfiguration ReadKernelBootConfiguration() => new(
         SdaKernelRoot,
-        DefaultConnectionEnvironmentVariable,
+        DefaultConnectionCredentialReference,
+        new CredentialVaultConfiguration(
+            DefaultCredentialVaultStoreLocator,
+            DefaultCredentialVaultMaximumSecretBytes,
+            DefaultCredentialStoreRealizationId),
         DefaultQueryRowLimit,
         DefaultRequestTimeoutMs);
 
     /// <summary>
     /// A lifecycle caller may still supply a boot file; only the keys above are
-    /// boot config, and a relative <c>sdaRoot</c> resolves against the file.
-    /// Unknown keys are not retained.
+    /// boot config, and a relative <c>sdaRoot</c> resolves against the file. A
+    /// file that still names a connection environment variable is rejected: the
+    /// retired env contract is not a lookalike the boot honors. Unknown keys are
+    /// not retained.
     /// </summary>
     public static KernelBootConfiguration ReadRuntimeConfiguration(string configurationFile)
     {
@@ -43,6 +61,8 @@ public static class RuntimeConfiguration
             ?? throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         if (declared["configurationType"]?.GetValue<string>() != RuntimeConfigurationType)
             throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
+        if (declared["connectionEnvironmentVariable"] is not null)
+            throw new InvalidOperationException("RUNTIME_CONFIGURATION_REJECTED");
         var config = ReadKernelBootConfiguration();
         var sdaRoot = declared["sdaRoot"]?.GetValue<string>();
         var root = sdaRoot is null
@@ -50,7 +70,11 @@ public static class RuntimeConfiguration
             : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configFile)!, sdaRoot));
         return new KernelBootConfiguration(
             root,
-            declared["connectionEnvironmentVariable"]?.GetValue<string>() ?? config.ConnectionEnvironmentVariable,
+            declared["connectionCredentialReference"]?.GetValue<string>() ?? config.ConnectionCredentialReference,
+            new CredentialVaultConfiguration(
+                declared["credentialVaultStoreLocator"]?.GetValue<string>() ?? config.CredentialVault.StoreLocator,
+                declared["credentialVaultMaximumSecretBytes"]?.GetValue<int>() ?? config.CredentialVault.MaximumSecretBytes,
+                DefaultCredentialStoreRealizationId),
             declared["queryRowLimit"]?.GetValue<int>() ?? config.QueryRowLimit,
             declared["requestTimeoutMs"]?.GetValue<int>() ?? config.RequestTimeoutMs);
     }

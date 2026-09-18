@@ -58,6 +58,12 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _monotonic_milliseconds() -> float:
+    """The default monotonic clock in the testimony's declared unit."""
+
+    return time.perf_counter() * 1000.0
+
+
 _PROVIDER_EVIDENCE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
@@ -169,7 +175,7 @@ class SemanticExecutionGraphScheduler:
         self._admit_contract = admit_contract
         self._on_testimony = on_testimony
         self._now = now if now is not None else _utc_now
-        self._monotonic = monotonic if monotonic is not None else time.perf_counter
+        self._monotonic = monotonic if monotonic is not None else _monotonic_milliseconds
         self._root_input: JsonValue | None = None
         self._scenario_input_by_execution: dict[str, JsonValue] = {}
         self._parent_execution_by_execution: dict[str, str | None] = {}
@@ -249,13 +255,17 @@ class SemanticExecutionGraphScheduler:
                     classification = _outcome_classification(cell, "INPUT_REJECTED")
                     semantic_address = str(cell["semanticAddress"])
                     cell_testimony.append({
+                        "testimonyType": "cell-execution-testimony.v1",
                         "cellId": cell_id,
                         "cellAltitude": cell.get("altitude"),
                         "cellExecutionId": execution_id,
+                        "rootExecutionId": root_id,
+                        "parentCellExecutionId": parent_execution_id,
                         "occurrenceId": execution_id,
                         "outcomeVariant": "INPUT_REJECTED",
+                        "outcomeContractId": cell["outcome"]["contractId"],
                         "disposition": "rejected",
-                        "providerProfileId": None,
+                        "selectedEdgeIds": [],
                         "logicalOrder": logical_order,
                         "startedAt": started_at,
                         "completedAt": self._now(),
@@ -328,13 +338,17 @@ class SemanticExecutionGraphScheduler:
             classification = _outcome_classification(cell, variant)
             semantic_address = str(cell["semanticAddress"])
             cell_entry: dict[str, Any] = {
+                "testimonyType": "cell-execution-testimony.v1",
                 "cellId": cell_id,
                 "cellAltitude": cell.get("altitude"),
                 "cellExecutionId": execution_id,
+                "rootExecutionId": root_id,
+                "parentCellExecutionId": parent_execution_id,
                 "occurrenceId": execution_id,
                 "outcomeVariant": variant,
+                "outcomeContractId": cell["outcome"]["contractId"],
                 "disposition": disposition,
-                "providerProfileId": profile,
+                "selectedEdgeIds": [edge["edgeId"] for edge in selected],
                 "logicalOrder": logical_order,
                 "startedAt": started_at,
                 "completedAt": self._now(),
@@ -342,6 +356,8 @@ class SemanticExecutionGraphScheduler:
                 "semanticAddress": semantic_address,
                 "display": _display_entry(_entry_status(classification, disposition), semantic_address),
             }
+            if profile is not None:
+                cell_entry["providerProfileId"] = profile
             if classification is not None:
                 cell_entry["outcomeClassification"] = classification
             if cell.get("altitude") in ("provider", "physical"):
@@ -382,7 +398,10 @@ class SemanticExecutionGraphScheduler:
                                 completed_first_joins.add(key)
                 target_address = str(self._cells[str(edge["to"]["cellId"])]["semanticAddress"])
                 edge_testimony.append({
+                    "testimonyType": "edge-execution-testimony.v1",
                     "edgeId": edge["edgeId"],
+                    "sourceCellExecutionId": execution_id,
+                    "destinationCellId": edge["to"]["cellId"],
                     **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
                     "admissionDisposition": admission,
                     "logicalOrder": logical_order,

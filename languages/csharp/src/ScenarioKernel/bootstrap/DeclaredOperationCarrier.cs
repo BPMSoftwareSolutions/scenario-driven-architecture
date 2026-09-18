@@ -9,7 +9,7 @@ public sealed class CarrierContext
     public required DataAccess DataAccess { get; init; }
     public string? DeliveryTarget { get; set; }
     public Action<JsonNode?, JsonObject, JsonObject?>? OnState { get; set; }
-    public JsonObject Host { get; init; } = new();
+    public KernelHostBindings Host { get; init; } = KernelHostBindings.Empty;
     public IReadOnlyDictionary<string, GraphProvider>? Providers { get; set; }
     public JsonObject? Mechanics { get; set; }
     public Dictionary<string, AuthorityBundle> Declarations { get; } = new(StringComparer.Ordinal);
@@ -87,7 +87,7 @@ public static class DeclaredOperationCarrier
                     && estate["export"]?.GetValue<string>() is not null)
                     throw new InvalidOperationException(
                         "ESTATE_PROVIDER_NOT_PERMITTED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
-                var mechanic = MechanicRegistry.ResolvePlatformMechanic(binding, context.SdaRoot, providers)
+                var mechanic = MechanicRegistry.ResolvePlatformMechanic(binding, context.SdaRoot, providers, context.Host)
                     ?? throw new InvalidOperationException(
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };

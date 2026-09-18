@@ -1,10 +1,12 @@
 """Kernel boot configuration: the delivery's own database ground.
 
 This is resolver (0) boot config (docs/transistor-model.md), not declared
-capability meaning. The kernel names exactly one environment-variable name for
-the connection string; the secret itself stays in the host environment, and no
-database checkout is named here. The kernel resolves its own root from this
-module's location.
+capability meaning. The kernel names one vault credential reference for the
+connection string; the secret itself resolves from the declared credential
+vault at boot through the host realization before the connect boundary opens.
+There is no connection environment variable and no environment fallback. The
+store locator and the read bounds are non-secret boot configuration. The kernel
+resolves its own root from this module's location.
 """
 
 from __future__ import annotations
@@ -13,11 +15,16 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .boot_credential import CredentialVaultConfiguration
+
 # languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py
 #   bootstrap -> kernel -> scenario_kernel -> src -> python -> languages -> repo
 SDA_KERNEL_ROOT = Path(__file__).resolve().parents[6]
 
-DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE = "sidefx-connection-string"
+DEFAULT_CONNECTION_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
+DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR = "%LOCALAPPDATA%\\sfx\\vault"
+DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES = 8192
+DEFAULT_CREDENTIAL_STORE_REALIZATION_ID = "dpapi-credential-store-provider"
 DEFAULT_QUERY_ROW_LIMIT = 1000
 DEFAULT_REQUEST_TIMEOUT_MS = 600000
 
@@ -26,18 +33,32 @@ RUNTIME_CONFIGURATION_TYPE = "sfx-database-memory-runtime.v1"
 
 @dataclass(frozen=True)
 class KernelBootConfiguration:
-    """The boot's database ground: root, connection variable, read bounds."""
+    """The boot's database ground: root, vault reference, read bounds."""
 
     sda_root: Path
-    connection_environment_variable: str
+    connection_credential_reference: str
+    credential_vault: CredentialVaultConfiguration
     query_row_limit: int
     request_timeout_ms: int
+
+
+def _credential_vault(declared: dict[str, object]) -> CredentialVaultConfiguration:
+    store_locator = declared.get("credentialVaultStoreLocator")
+    maximum = declared.get("credentialVaultMaximumSecretBytes")
+    return CredentialVaultConfiguration(
+        store_locator=store_locator if isinstance(store_locator, str) and store_locator
+        else DEFAULT_CREDENTIAL_VAULT_STORE_LOCATOR,
+        maximum_secret_bytes=maximum if isinstance(maximum, int) and not isinstance(maximum, bool)
+        else DEFAULT_CREDENTIAL_VAULT_MAXIMUM_SECRET_BYTES,
+        realization_id=DEFAULT_CREDENTIAL_STORE_REALIZATION_ID,
+    )
 
 
 def read_kernel_boot_configuration() -> KernelBootConfiguration:
     return KernelBootConfiguration(
         sda_root=SDA_KERNEL_ROOT,
-        connection_environment_variable=DEFAULT_CONNECTION_ENVIRONMENT_VARIABLE,
+        connection_credential_reference=DEFAULT_CONNECTION_CREDENTIAL_REFERENCE,
+        credential_vault=_credential_vault({}),
         query_row_limit=DEFAULT_QUERY_ROW_LIMIT,
         request_timeout_ms=DEFAULT_REQUEST_TIMEOUT_MS,
     )
@@ -47,27 +68,31 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
     """Read a declared boot configuration file.
 
     Only the keys above are boot config and a relative ``sdaRoot`` resolves
-    against the file. Unknown keys are not retained: a former database checkout
-    path has no boot meaning.
+    against the file. A file that still names a connection environment variable
+    is rejected: the retired env contract is not a lookalike the boot honors.
+    Unknown keys are not retained.
     """
 
     config_file = Path(configuration_file).resolve()
     declared = json.loads(config_file.read_text(encoding="utf-8"))
     if not isinstance(declared, dict) or declared.get("configurationType") != RUNTIME_CONFIGURATION_TYPE:
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
+    if declared.get("connectionEnvironmentVariable") is not None:
+        raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     config = read_kernel_boot_configuration()
     sda_root = declared.get("sdaRoot")
     if isinstance(sda_root, str):
         config = KernelBootConfiguration(
             sda_root=(config_file.parent / sda_root).resolve(),
-            connection_environment_variable=config.connection_environment_variable,
+            connection_credential_reference=config.connection_credential_reference,
+            credential_vault=config.credential_vault,
             query_row_limit=config.query_row_limit,
             request_timeout_ms=config.request_timeout_ms,
         )
-    environment_variable = declared.get("connectionEnvironmentVariable", config.connection_environment_variable)
+    reference = declared.get("connectionCredentialReference", config.connection_credential_reference)
     query_row_limit = declared.get("queryRowLimit", config.query_row_limit)
     request_timeout_ms = declared.get("requestTimeoutMs", config.request_timeout_ms)
-    if not isinstance(environment_variable, str):
+    if not isinstance(reference, str) or not reference:
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     if not isinstance(query_row_limit, int) or isinstance(query_row_limit, bool):
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
@@ -75,7 +100,8 @@ def read_runtime_configuration(configuration_file: Path) -> KernelBootConfigurat
         raise ValueError("RUNTIME_CONFIGURATION_REJECTED")
     return KernelBootConfiguration(
         sda_root=config.sda_root,
-        connection_environment_variable=environment_variable,
+        connection_credential_reference=reference,
+        credential_vault=_credential_vault(declared),
         query_row_limit=query_row_limit,
         request_timeout_ms=request_timeout_ms,
     )

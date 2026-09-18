@@ -16,9 +16,22 @@ public sealed class KernelBootstrapEntryTests
     private const string RealizedGraphDigest =
         "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de";
 
-    private static bool ConnectionAvailable =>
-        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
-            RuntimeConfiguration.DefaultConnectionEnvironmentVariable));
+    private static bool ConnectionAvailable
+    {
+        get
+        {
+            try
+            {
+                var boot = RuntimeConfiguration.ReadKernelBootConfiguration();
+                BootCredential.Release(boot.ConnectionCredentialReference, boot.CredentialVault);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     [Fact]
     public async Task HelpWritesTheCarrierSurfaceOnStandardOutput()

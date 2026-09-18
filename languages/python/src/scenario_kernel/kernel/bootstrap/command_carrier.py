@@ -129,21 +129,21 @@ def execute_database_command(
     session_evidence: ReadSessionEvidence,
     read_query: Callable[..., dict[str, Any]],
     command_operations: Mapping[str, Any] | None = None,
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier."""
 
     authority = command_operations if command_operations is not None else read_command_operations(data_access)
     request = validate_database_command(envelope, authority)
     verb = str(request["verb"])
-    if verb == "observe":
-        raise RuntimeError("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:python")
-    if verb == "invoke":
+    if verb in ("invoke", "observe"):
         return invoke_declared_capability_in_session(
             request=request,
             read_query=read_query,
             data_access=data_access,
             sda_root=sda_root,
             session_evidence=session_evidence,
+            on_observation=on_observation,
         )
     return _execute_reader_operation(
         request,

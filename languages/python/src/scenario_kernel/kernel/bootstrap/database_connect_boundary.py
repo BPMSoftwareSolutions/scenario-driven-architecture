@@ -1,20 +1,25 @@
 """The database ground's driver and connection resolution.
 
-The connection string is resolved through one declared environment-variable
-name: the process environment first, then the Windows User and Machine scopes.
-Resolution runs before any execution, and the string lives only in the connect
-boundary closure -- never in an observation, a spawned child or retained
-evidence.
+The connection string resolves from the declared credential vault through the
+host realization (boot_credential.py) at the connect boundary: there is no
+connection environment variable and no environment fallback. A sealed
+realization or an absent entry fails closed with VAULT_SEALED /
+CREDENTIAL_NOT_AVAILABLE. Resolution runs before any execution, and the string
+lives only in the connect boundary closure -- never in an observation, a
+spawned child or retained evidence.
 """
 
 from __future__ import annotations
 
-import os
-import re
-import sys
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import pyodbc
+
+from .boot_credential import release_boot_credential
+
+if TYPE_CHECKING:
+    from .runtime_configuration import KernelBootConfiguration
 
 # The connection string's host keys map to the ODBC driver's own vocabulary.
 _PARAMETER_NAMES = {
@@ -32,34 +37,12 @@ _DRIVER_PREFERENCE = (
 )
 
 
-def _windows_environment_value(name: str) -> str | None:
-    if sys.platform != "win32":
-        return None
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
-        raise RuntimeError("INVALID_CONNECTION_VARIABLE_NAME")
-    import winreg  # noqa: PLC0415 - Windows-only host seam
-
-    def read(root: int, sub_key: str) -> str | None:
-        try:
-            with winreg.OpenKey(root, sub_key) as key:
-                value, _ = winreg.QueryValueEx(key, name)
-        except OSError:
-            return None
-        return value if isinstance(value, str) and value else None
-
-    return read(winreg.HKEY_CURRENT_USER, "Environment") or read(
-        winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+def connection_string(boot_configuration: KernelBootConfiguration) -> str:
+    return release_boot_credential(
+        reference_name=boot_configuration.connection_credential_reference,
+        vault=boot_configuration.credential_vault,
+        sda_root=boot_configuration.sda_root,
     )
-
-
-def connection_string(name: str) -> str:
-    value = os.environ.get(name)
-    if value:
-        return value
-    value = _windows_environment_value(name)
-    if value:
-        return value
-    raise RuntimeError("CONNECTION_VARIABLE_NOT_FOUND:" + name)
 
 
 def _driver_name() -> str:

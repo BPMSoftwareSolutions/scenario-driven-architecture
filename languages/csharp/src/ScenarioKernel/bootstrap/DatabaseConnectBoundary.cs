@@ -4,27 +4,18 @@ namespace ScenarioKernel.Bootstrap;
 
 /// <summary>
 /// The database ground's driver and connection resolution. The connection
-/// string is resolved through one declared environment-variable name: the
-/// process environment first, then the Windows User and Machine scopes.
-/// Resolution runs before any execution, and the string lives only in the
-/// connect boundary closure -- never in an observation, a spawned child or
-/// retained evidence.
+/// string resolves from the declared credential vault through the host
+/// realization (<see cref="BootCredential"/>) at the connect boundary: there is
+/// no connection environment variable and no environment fallback. A sealed
+/// realization or an absent entry fails closed with VAULT_SEALED /
+/// CREDENTIAL_NOT_AVAILABLE. Resolution runs before any execution, and the
+/// string lives only in the connect boundary closure -- never in an
+/// observation, a spawned child or retained evidence.
 /// </summary>
 public static class DatabaseConnectBoundary
 {
-    public static string ConnectionString(string name)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        if (!string.IsNullOrEmpty(value)) return value;
-        if (OperatingSystem.IsWindows())
-        {
-            value = Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User);
-            if (!string.IsNullOrEmpty(value)) return value;
-            value = Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine);
-            if (!string.IsNullOrEmpty(value)) return value;
-        }
-        throw new InvalidOperationException("CONNECTION_VARIABLE_NOT_FOUND:" + name);
-    }
+    public static string ConnectionString(KernelBootConfiguration bootConfiguration) =>
+        BootCredential.Release(bootConfiguration.ConnectionCredentialReference, bootConfiguration.CredentialVault);
 
     /// <summary>
     /// The database connect boundary. The connection string is parsed and

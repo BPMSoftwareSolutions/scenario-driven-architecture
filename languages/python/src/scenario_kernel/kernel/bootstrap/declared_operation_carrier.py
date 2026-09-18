@@ -31,6 +31,7 @@ class CarrierContext:
     data_access: DataAccess
     delivery_target: str | None = None
     on_state: Callable[[State, Mapping[str, Any], Mapping[str, Any] | None], None] | None = None
+    on_testimony: Callable[[Mapping[str, Any]], None] | None = None
     host: dict[str, Any] = field(default_factory=dict)
     providers: dict[str, Callable[..., object]] = field(default_factory=dict)
     mechanics: Mapping[str, Any] | None = None
@@ -127,6 +128,8 @@ def execute_declared_capability(
                     "PLATFORM_MECHANIC_NOT_DECLARED:" + capability_id + ":" + str(operation.get("portId"))
                 )
             port_context: PortContext = {"sdaRoot": str(context.sda_root), "providers": scheduler_providers}
+            if context.on_testimony is not None:
+                port_context["on_testimony"] = context.on_testimony
             current = mechanic(configuration, current, port_context)
             if context.on_state is not None:
                 try:

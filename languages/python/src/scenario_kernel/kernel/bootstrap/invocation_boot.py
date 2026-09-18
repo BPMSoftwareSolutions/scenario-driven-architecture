@@ -25,6 +25,7 @@ from .database_connect_boundary import connection_string, create_database_connec
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
 from .delivery_read import read_execution_delivery
+from .observation import create_testimony_sink, observation_timestamp
 from .runtime_configuration import KernelBootConfiguration
 
 _INPUT_TYPES = ("json", "text", "number", "boolean")
@@ -149,25 +150,89 @@ def invoke_declared_capability_in_session(
     data_access: DataAccess,
     sda_root: Path,
     session_evidence: ReadSessionEvidence,
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    on_testimony: Callable[[Mapping[str, Any]], None] | None = None,
+    on_plan: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
     timings: dict[str, Any] = {"unit": "milliseconds", "queries": {}}
-    started = time.perf_counter()
-    delivery = read_execution_delivery(data_access)
-    timings["readExecutionDelivery"] = (time.perf_counter() - started) * 1000.0
+
+    def observe(value: Mapping[str, Any]) -> None:
+        if on_observation is not None:
+            try:
+                on_observation(value)
+            except Exception:  # noqa: BLE001 - observation is not execution authority
+                pass
+
+    def measure(name: str, work: Callable[[], Any]) -> Any:
+        started = time.perf_counter()
+        observe({"observationType": "delivery-phase", "phase": name, "status": "started",
+                 "observedAt": observation_timestamp()})
+        try:
+            value = work()
+        except BaseException:
+            observe({"observationType": "delivery-phase", "phase": name, "status": "failed",
+                     "observedAt": observation_timestamp()})
+            raise
+        observe({"observationType": "delivery-phase", "phase": name, "status": "completed",
+                 "observedAt": observation_timestamp()})
+        timings[name] = (time.perf_counter() - started) * 1000.0
+        return value
+
+    delivery = measure("readExecutionDelivery", lambda: read_execution_delivery(data_access))
     selection: dict[str, Any] = {"capabilityId": request.get("subject"), "target": delivery["defaultTarget"]}
     if request.get("namespace") is not None:
         selection["namespaceId"] = request["namespace"]
-    started = time.perf_counter()
-    bundle = read_authority(data_access, selection, retain_objects=False, documents=False, timings=timings["queries"])
-    timings["readAuthority"] = (time.perf_counter() - started) * 1000.0
+    bundle = measure(
+        "readAuthority",
+        lambda: read_authority(data_access, selection, retain_objects=False, documents=False,
+                               timings=timings["queries"]),
+    )
     cli = read_cli_configuration(bundle)
     root_recordsets = bundle.authority.get("recordsets")
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
     case_input = _canonical_input(request, cli)
+    # The observed testimony is admitted by its declared altitude. The altitude
+    # vocabulary is the interface's declared readings' altitude union; the
+    # requested altitudes are admitted against it where the interface declares
+    # one. The sink forwards the testimony whose altitude is selected and adds
+    # the emission time; every published field is a declared field.
+    observing = str(request.get("verb")) == "observe"
+    selected_altitudes: set[str] | None = None
+    plan_altitudes: dict[str, str | None] = {}
+    coverage = {"all": False}
+    if observing:
+        declared_readings = cli.get("readings")
+        vocabulary = {
+            str(altitude)
+            for entry in declared_readings
+            if isinstance(entry, Mapping)
+            for altitude in (entry.get("altitudes") if isinstance(entry.get("altitudes"), list) else [])
+        } if isinstance(declared_readings, list) else set()
+        requested = request.get("observationAltitudes") if isinstance(request.get("observationAltitudes"), list) else None
+        if vocabulary and requested is not None and not set(requested) <= vocabulary:
+            raise RuntimeError("CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED")
+        selected_altitudes = set(requested) if requested is not None else set(vocabulary)
+
+        def capture_altitudes(state: Mapping[str, Any]) -> None:
+            graph = state.get("canonicalGraph")
+            cells = graph.get("cells") if isinstance(graph, Mapping) else None
+            if not isinstance(cells, list):
+                return
+            plan_altitudes.clear()
+            for cell in cells:
+                if isinstance(cell, Mapping) and isinstance(cell.get("cellId"), str):
+                    altitude = cell.get("altitude")
+                    plan_altitudes[str(cell["cellId"])] = altitude if isinstance(altitude, str) else None
+            coverage["all"] = bool(plan_altitudes) and all(
+                altitude in selected_altitudes for altitude in plan_altitudes.values()
+            )
+    else:
+        def capture_altitudes(state: Mapping[str, Any]) -> None:
+            return None
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = case_input
     interface = graph_source.get("interfaceAuthority")
@@ -185,23 +250,90 @@ def invoke_declared_capability_in_session(
     def capture(state: object, operation: Mapping[str, Any], binding: Mapping[str, Any] | None) -> None:
         if "plan" not in captured and isinstance(state, Mapping) and isinstance(state.get("canonicalGraph"), Mapping):
             captured["plan"] = state
+            try:
+                capture_altitudes(state)
+            except Exception:  # noqa: BLE001 - state observation is not execution authority
+                pass
+            if on_plan is not None:
+                try:
+                    on_plan(state)
+                except Exception:  # noqa: BLE001 - state observation is not execution authority
+                    pass
         if "execution_configuration" not in captured and isinstance(binding, Mapping):
             configuration = binding.get("configuration")
             if isinstance(configuration, Mapping) and isinstance(configuration.get("overlayBindings"), list):
                 captured["execution_configuration"] = configuration
 
     host = {"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS)}
+    testimony_sink = on_testimony
+    if observing and selected_altitudes is not None:
+        testimony_sink = create_testimony_sink(
+            selected_altitudes, plan_altitudes, lambda: coverage["all"], observe
+        )
     context = CarrierContext(
         sda_root=sda_root,
         data_access=data_access,
         delivery_target=delivery["defaultTarget"],
         on_state=capture,
+        on_testimony=testimony_sink,
         host=host,
         mechanics=bundle.mechanics,
     )
-    started = time.perf_counter()
-    outcome = execute_declared_capability("run-declared-graph", graph_source, context)
-    timings["executeDeclaredGraph"] = (time.perf_counter() - started) * 1000.0
+    outcome = measure(
+        "executeDeclaredGraph",
+        lambda: execute_declared_capability("run-declared-graph", graph_source, context),
+    )
+    # The declared observation projection: the planned-versus-observed overlay and
+    # the observed story are declared authority (read-observation-projection). It
+    # consumes the compiled plan, the declared execution authority rows and the
+    # kernel testimony, and joins them on the declared semantic address; the boot
+    # parses no id, composes no address and holds no ordering rule.
+    observation_projection: Mapping[str, Any] | None = None
+    if observing:
+        projection_bundle = read_authority(
+            data_access, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
+        )
+        projection_source: dict[str, Any] = copy.deepcopy(dict(projection_bundle.graph_source))
+        projection_plan = captured.get("plan") if isinstance(captured.get("plan"), Mapping) else {}
+        projection_canonical = projection_plan.get("canonicalGraph") if isinstance(projection_plan, Mapping) else None
+        outcome_mapping = outcome if isinstance(outcome, Mapping) else {}
+        projection_source["input"] = {
+            "contractId": "observation-projection-request.v1",
+            "payload": {
+                "capabilityId": selection.get("capabilityId"),
+                "scenarioId": selected.get("scenario_id"),
+                "graphId": projection_canonical.get("graphId") if isinstance(projection_canonical, Mapping) else None,
+                "canonicalGraphDigest": (
+                    projection_plan.get("canonicalGraphDigest")
+                    if isinstance(projection_plan, Mapping)
+                    else None
+                ) or outcome_mapping.get("canonicalGraphDigest"),
+                "observedPathDigest": outcome_mapping.get("observedPathDigest"),
+                "plan": {"canonicalGraph": projection_canonical},
+                "scenarios": graph_source.get("scenarios") or [],
+                "executionAuthorities": graph_source.get("executionAuthorities") or [],
+                "cellTestimony": outcome_mapping.get("cellTestimony") or [],
+                "edgeTestimony": outcome_mapping.get("edgeTestimony") or [],
+            },
+        }
+        projection_context = CarrierContext(
+            sda_root=sda_root,
+            data_access=data_access,
+            host={"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS)},
+            mechanics=projection_bundle.mechanics,
+        )
+        projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)
+        if isinstance(projection, Mapping) and (
+            projection.get("disposition") == "failed" or projection.get("code") == "CELL_EXECUTION_FAILED"
+        ):
+            raise RuntimeError(_outcome_failure_message(projection) or "OBSERVATION_PROJECTION_FAILED")
+        if isinstance(projection, Mapping):
+            nested_projection = projection.get("outcome")
+            observation_projection = (
+                nested_projection if isinstance(nested_projection, Mapping) else projection
+            )
+        else:
+            observation_projection = None
     display_projection: dict[str, Any] | None = None
     plan = captured.get("plan")
     if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str) and request.get("display") is True:
@@ -232,6 +364,13 @@ def invoke_declared_capability_in_session(
     graph_identity = _graph_identity(plan, captured.get("execution_configuration"))
     if graph_identity is not None:
         evidence["graph"] = graph_identity
+    observed_path_digest = (
+        outcome.get("observedPathDigest")
+        if observing and isinstance(outcome, Mapping) and isinstance(outcome.get("observedPathDigest"), str)
+        else None
+    )
+    if observed_path_digest is not None:
+        evidence["observedPathDigest"] = observed_path_digest
     return {
         "disposition": "terminated",
         "outcome": {
@@ -242,9 +381,26 @@ def invoke_declared_capability_in_session(
             "observations": [],
             **({"display": display_projection} if display_projection else {}),
             **({} if display_projection else ({"display": display} if display else {})),
+            **(
+                {"overlay": observation_projection.get("overlay"), "story": observation_projection.get("story")}
+                if observation_projection
+                else {}
+            ),
+            **({"observedPathDigest": observed_path_digest} if observed_path_digest is not None else {}),
             "evidence": evidence,
         },
     }
+
+
+def _outcome_failure_message(outcome: Mapping[str, Any]) -> str | None:
+    nested = outcome.get("error")
+    candidates: tuple[Mapping[str, Any], ...] = (nested,) if isinstance(nested, Mapping) else (outcome,)
+    for candidate in candidates:
+        for key in ("message", "errorCode", "code"):
+            value = candidate.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return None
 
 
 def _graph_identity(plan: object, execution_configuration: object) -> dict[str, Any] | None:
@@ -288,8 +444,8 @@ def invoke_declared_capability(
 
     if connect is None:
         connect = create_database_connect_boundary(
-            connection_string_value=connection_string(boot_configuration.connection_environment_variable),
-            connection_name=boot_configuration.connection_environment_variable,
+            connection_string_value=connection_string(boot_configuration),
+            connection_name=boot_configuration.connection_credential_reference,
             request_timeout_ms=boot_configuration.request_timeout_ms,
         )
     setup_time = time.perf_counter() * 1000.0

@@ -11,6 +11,13 @@ namespace ScenarioKernel.Adapters.Graph;
 /// network boundary are injectable so the ports are testable without a real
 /// environment or socket.
 /// </summary>
+public sealed class KernelCredentialStoreRealization
+{
+    public required string RealizationId { get; init; }
+
+    public required Func<string?, JsonObject?> ReleaseKeyHandle { get; init; }
+}
+
 public sealed class GovernedEffectContext
 {
     public Dictionary<string, CredentialBinding> CredentialBindings { get; } = new(StringComparer.Ordinal);
@@ -20,6 +27,18 @@ public sealed class GovernedEffectContext
     public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.UtcNow;
 
     public Func<string> RandomId { get; init; } = () => Guid.NewGuid().ToString();
+
+    public KernelCredentialStoreRealization? CredentialStoreRealization { get; set; }
+
+    public JsonObject? SecretVaultKeyHandle { get; set; }
+
+    /// <summary>
+    /// The declared credential vault's apply body, supplied by the boot's own
+    /// native seam. A reference whose declared source is <c>vault</c> resolves
+    /// here; absent the host body the reference fails closed, never falling
+    /// back to the process environment.
+    /// </summary>
+    public Func<JsonObject, JsonNode?, JsonObject?>? ApplyVaultCredential { get; set; }
 }
 
 public sealed record CredentialBinding(
@@ -105,9 +124,55 @@ public static class GovernedEffectPorts
             return CredentialBindingEvidence(payload, context, "IDENTITY_MISMATCH");
 
         var rule = authority["injectionRule"] as JsonObject;
-        if (!string.Equals(GetString(authority, "source"), "environment", StringComparison.Ordinal) ||
+        var source = GetString(authority, "source");
+        if (source is not ("environment" or "vault") ||
             string.IsNullOrEmpty(GetString(rule, "id")) || string.IsNullOrEmpty(GetString(rule, "headerName")))
             return CredentialBindingEvidence(payload, context, "UNAUTHORIZED_REFERENCE");
+
+        // The declared vault source resolves through the boot's own credential
+        // vault realization; a host with no body or a sealed vault fails closed.
+        if (source == "vault")
+        {
+            var storeLocator = GetString(authority, "storeLocator") ?? GetString(configuration, "storeLocator");
+            if (string.IsNullOrEmpty(storeLocator) || effectContext.ApplyVaultCredential is null)
+                return CredentialBindingEvidence(payload, context, "CREDENTIAL_NOT_AVAILABLE",
+                    "vault credential reference is not available");
+            var vaultConfiguration = new JsonObject
+            {
+                ["operation"] = "apply",
+                ["storeLocator"] = storeLocator,
+                ["maximumSecretBytes"] = configuration["maximumSecretBytes"]?.DeepClone(),
+                ["allowedReferenceNames"] = new JsonArray(referenceName),
+                ["referencePolicy"] = new JsonArray(new JsonObject
+                {
+                    ["referenceName"] = referenceName,
+                    ["requestingCapabilityIds"] = authority["requestingCapabilityIds"]?.DeepClone() ?? new JsonArray(),
+                    ["endpointAuthorityDigests"] = authority["endpointAuthorityDigests"]?.DeepClone() ?? new JsonArray(),
+                    ["effectScopes"] = authority["effectScopes"]?.DeepClone() ?? new JsonArray(),
+                    ["lifetimeMilliseconds"] = authority["lifetimeMilliseconds"]?.DeepClone(),
+                    ["injectionRule"] = rule!.DeepClone()
+                })
+            };
+            JsonObject? applied;
+            try { applied = effectContext.ApplyVaultCredential(vaultConfiguration, payload); }
+            catch { applied = null; }
+            var appliedDisposition = GetString(applied, "disposition");
+            if (appliedDisposition != "CREDENTIAL_BOUND")
+            {
+                var disposition = appliedDisposition is "IDENTITY_MISMATCH" or "UNAUTHORIZED_REFERENCE"
+                    ? appliedDisposition
+                    : "CREDENTIAL_NOT_AVAILABLE";
+                return CredentialBindingEvidence(payload, context, disposition,
+                    appliedDisposition == "VAULT_SEALED"
+                        ? "credential vault is sealed"
+                        : "vault credential reference is not available");
+            }
+            var vaultEvidence = CredentialBindingEvidence(payload, context, "BOUND",
+                "one-use credential vault reference bound");
+            vaultEvidence["opaqueBindingId"] = GetString(applied, "opaqueBindingId") ?? "none";
+            vaultEvidence["credentialInjectionRuleId"] = GetString(rule, "id")!;
+            return vaultEvidence;
+        }
 
         var credential = effectContext.CredentialReader(referenceName);
         if (string.IsNullOrEmpty(credential))
@@ -323,7 +388,7 @@ public static class GovernedEffectPorts
 
     private static JsonObject CredentialBindingEvidence(
         JsonObject payload,
-        GraphExecutionContext context,
+        GraphExecutionContext? context,
         string disposition,
         string? detail = null) => new()
     {
@@ -337,7 +402,7 @@ public static class GovernedEffectPorts
         ["credentialInjectionRuleId"] = "none",
         ["nonDisclosureVerified"] = true,
         ["detail"] = detail ?? disposition,
-        ["effectLineage"] = EffectLineage(payload, context.RootExecutionId)
+        ["effectLineage"] = EffectLineage(payload, context?.RootExecutionId ?? string.Empty)
     };
 
     private static JsonObject UnwrapEffectPayload(JsonNode? input, string contractId)

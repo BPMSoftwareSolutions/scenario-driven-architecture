@@ -48,9 +48,16 @@ public static class SemanticExecutionGraphMechanicProvider
             }
             if (outcome is null)
             {
-                var pathScope = operation == "path" ? expressionObject["from"]?.GetValue<string>() ?? "input" : null;
-                if (pathScope is "input" or "root") return new GraphProviderOutcome(JsonValue.Create(false), "FALSE");
-                throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                // The Node reference normalizes an absent binding or path to
+                // null, never undefined, so a null outcome is a declared value.
+                // Only a literal or let whose operand is absent entirely is the
+                // reference's lexical-binding refusal.
+                var operandAbsent = operation == "literal"
+                    ? !expressionObject.ContainsKey("value")
+                    : operation == "let" && !expressionObject.ContainsKey("value");
+                if (operandAbsent)
+                    throw new InvalidOperationException("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE");
+                return new GraphProviderOutcome(null, "VALUE");
             }
             if (CollectionOperators.Contains(operation))
             {

@@ -23,11 +23,52 @@ public static class InvocationBoot
         DataAccess dataAccess,
         string sdaRoot,
         JsonObject timings,
+        Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
-        var deliveryStarted = Stopwatch.GetTimestamp();
-        var delivery = await DeliveryRead.ReadExecutionDeliveryAsync(dataAccess, cancellationToken);
-        timings["readExecutionDelivery"] = Elapsed(deliveryStarted);
+        void Observe(JsonObject value)
+        {
+            try { onObservation?.Invoke(value); } catch { /* Observation is not execution authority. */ }
+        }
+
+        async Task<T> MeasureAsync<T>(string name, Func<Task<T>> work)
+        {
+            var started = Stopwatch.GetTimestamp();
+            Observe(new JsonObject
+            {
+                ["observationType"] = "delivery-phase",
+                ["phase"] = name,
+                ["status"] = "started",
+                ["observedAt"] = KernelObservation.Timestamp()
+            });
+            try
+            {
+                var value = await work();
+                Observe(new JsonObject
+                {
+                    ["observationType"] = "delivery-phase",
+                    ["phase"] = name,
+                    ["status"] = "completed",
+                    ["observedAt"] = KernelObservation.Timestamp()
+                });
+                timings[name] = Elapsed(started);
+                return value;
+            }
+            catch
+            {
+                Observe(new JsonObject
+                {
+                    ["observationType"] = "delivery-phase",
+                    ["phase"] = name,
+                    ["status"] = "failed",
+                    ["observedAt"] = KernelObservation.Timestamp()
+                });
+                throw;
+            }
+        }
+
+        var delivery = await MeasureAsync("readExecutionDelivery",
+            () => DeliveryRead.ReadExecutionDeliveryAsync(dataAccess, cancellationToken));
         var selection = new JsonObject
         {
             ["capabilityId"] = request["subject"]?.DeepClone(),
@@ -36,16 +77,46 @@ public static class InvocationBoot
         if (request["namespace"] is not null) selection["namespaceId"] = request["namespace"]!.DeepClone();
         var queries = timings["queries"] as JsonObject ?? new JsonObject();
         timings["queries"] = queries;
-        var authorityStarted = Stopwatch.GetTimestamp();
-        var bundle = await AuthorityRead.ReadAuthorityAsync(
-            dataAccess, selection, retainObjects: false, documents: false, timings: queries,
-            cancellationToken: cancellationToken);
-        timings["readAuthority"] = Elapsed(authorityStarted);
+        var bundle = await MeasureAsync("readAuthority",
+            () => AuthorityRead.ReadAuthorityAsync(
+                dataAccess, selection, retainObjects: false, documents: false, timings: queries,
+                cancellationToken: cancellationToken));
         var cli = ReadCliConfiguration(bundle);
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
         var caseInput = CanonicalInput(request, cli);
+        // The observed testimony is admitted by its declared altitude. The
+        // altitude vocabulary is the interface's declared readings' altitude
+        // union; the requested altitudes are admitted against it where the
+        // interface declares one. The sink forwards the testimony whose altitude
+        // is selected and adds the emission time.
+        var observing = request["verb"]?.GetValue<string>() == "observe";
+        HashSet<string>? selectedAltitudes = null;
+        var planAltitudeByCellId = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var coversAllAltitudes = false;
+        if (observing)
+        {
+            var vocabulary = new HashSet<string>(StringComparer.Ordinal);
+            if (cli["readings"] is JsonArray declaredReadings)
+            {
+                foreach (var entry in declaredReadings.OfType<JsonObject>())
+                {
+                    if (entry["altitudes"] is not JsonArray altitudes) continue;
+                    foreach (var altitude in altitudes)
+                    {
+                        var name = altitude?.GetValue<string>();
+                        if (name is not null) vocabulary.Add(name);
+                    }
+                }
+            }
+            var requested = (request["observationAltitudes"] as JsonArray)?
+                .Select(item => item?.GetValue<string>()).Where(item => item is not null)
+                .Select(item => item!).ToHashSet(StringComparer.Ordinal);
+            if (vocabulary.Count > 0 && requested is not null && !requested.IsSubsetOf(vocabulary))
+                throw new InvalidOperationException("CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED");
+            selectedAltitudes = requested ?? vocabulary;
+        }
         var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = caseInput?.DeepClone();
         JsonObject? display = null;
@@ -63,26 +134,158 @@ public static class InvocationBoot
         void Capture(JsonNode? state, JsonObject operation, JsonObject? binding)
         {
             if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
+            {
                 captured["plan"] = stateObject.DeepClone();
+                try
+                {
+                    planAltitudeByCellId.Clear();
+                    if (stateObject["canonicalGraph"]?["cells"] is JsonArray cells)
+                    {
+                        foreach (var cell in cells.OfType<JsonObject>())
+                        {
+                            var cellId = cell["cellId"]?.GetValue<string>();
+                            if (cellId is null) continue;
+                            planAltitudeByCellId[cellId] = cell["altitude"]?.GetValue<string>();
+                        }
+                    }
+                    coversAllAltitudes = planAltitudeByCellId.Count > 0
+                        && planAltitudeByCellId.Values.All(altitude => altitude is not null && selectedAltitudes!.Contains(altitude));
+                }
+                catch { /* State observation is not execution authority. */ }
+            }
             if (!captured.ContainsKey("executionConfiguration") && binding?["configuration"] is JsonObject configuration
                 && configuration["overlayBindings"] is JsonArray)
                 captured["executionConfiguration"] = configuration.DeepClone();
         }
 
-        var host = new JsonObject();
+        // The typed host bindings: the pinned read runner, the governed effect
+        // dispatcher and the scheduler's observation sink. The metadata carries
+        // the boot's non-secret roots to the declared providers.
+        var effectContext = new GovernedEffectContext();
+        void EnsureCredentialRealization()
+        {
+            if (effectContext.CredentialStoreRealization is not null) return;
+            var realization = CredentialRealization.CreatePlatformRealization();
+            effectContext.CredentialStoreRealization = new KernelCredentialStoreRealization
+            {
+                RealizationId = realization.RealizationId,
+                ReleaseKeyHandle = realization.ReleaseKeyHandle
+            };
+        }
+        effectContext.ApplyVaultCredential = (vaultConfiguration, vaultInput) =>
+        {
+            EnsureCredentialRealization();
+            return CredentialStore.InvokeSecretVault(vaultConfiguration, vaultInput, effectContext);
+        };
+        DeclaredReadResult ReadDeclared(string statement, JsonNode? readInput)
+        {
+            var result = CountedQueryAsync(session: readQuery, sessionEvidence, statement, readInput,
+                    new JsonObject { ["rowLimit"] = 1, ["retainObjects"] = false }, cancellationToken)
+                .GetAwaiter().GetResult();
+            var recordsets = new List<IReadOnlyList<JsonObject>>();
+            if (result?["recordsets"] is JsonArray sets)
+            {
+                foreach (var set in sets)
+                {
+                    var rows = new List<JsonObject>();
+                    if (set is JsonArray array)
+                        foreach (var row in array)
+                            if (row is JsonObject record) rows.Add(record);
+                    recordsets.Add(rows);
+                }
+            }
+            return new DeclaredReadResult(result?["truncated"]?.GetValue<bool>() == true, recordsets);
+        }
+
+        var observationSink = observing && selectedAltitudes is not null
+            ? KernelObservation.CreateTestimonySink(
+                selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
+            : null;
+        var hostBindings = new KernelHostBindings
+        {
+            Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
+            ReadQuery = ReadDeclared,
+            InvokePlatformEffect = (mechanicId, configuration, input, graphContext, host, token) =>
+            {
+                // The declared credential vault is the boot's own native seam:
+                // it reads only the host realization's released key handle.
+                if (mechanicId == "sda-credential-vault-port.v1")
+                {
+                    EnsureCredentialRealization();
+                    return ValueTask.FromResult<JsonNode?>(CredentialStore.InvokeSecretVault(configuration, input, effectContext));
+                }
+                return GovernedEffectPorts.DispatchAsync(mechanicId, configuration, input, graphContext, host, token, effectContext);
+            },
+            ObservationSink = observationSink
+        };
         var context = new CarrierContext
         {
             SdaRoot = sdaRoot,
             DataAccess = dataAccess,
             DeliveryTarget = delivery["defaultTarget"]?.GetValue<string>(),
             OnState = Capture,
-            Host = host,
+            Host = hostBindings,
             Mechanics = bundle.Mechanics
         };
-        var executionStarted = Stopwatch.GetTimestamp();
-        var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
-            "run-declared-graph", graphSource, context, cancellationToken: cancellationToken);
-        timings["executeDeclaredGraph"] = Elapsed(executionStarted);
+        var outcome = await MeasureAsync("executeDeclaredGraph",
+            () => DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
+                "run-declared-graph", graphSource, context, cancellationToken: cancellationToken));
+        // The declared observation projection: the planned-versus-observed
+        // overlay and the observed story are declared authority
+        // (read-observation-projection). It consumes the compiled plan, the
+        // declared execution authority rows and the kernel testimony, and joins
+        // them on the declared semantic address; the boot parses no id, composes
+        // no address and holds no ordering rule.
+        JsonObject? observationProjection = null;
+        if (observing)
+        {
+            var projectionBundle = await AuthorityRead.ReadAuthorityAsync(
+                dataAccess, new JsonObject { ["capabilityId"] = "read-observation-projection" },
+                retainObjects: false, documents: false, cancellationToken: cancellationToken);
+            var projectionSource = (JsonObject)projectionBundle.GraphSource.DeepClone();
+            var projectionPlan = captured.GetValueOrDefault("plan") as JsonObject;
+            var projectionCanonical = projectionPlan?["canonicalGraph"] as JsonObject;
+            var outcomeObject = outcome as JsonObject;
+            projectionSource["input"] = new JsonObject
+            {
+                ["contractId"] = "observation-projection-request.v1",
+                ["payload"] = new JsonObject
+                {
+                    ["capabilityId"] = selection["capabilityId"]?.DeepClone(),
+                    ["scenarioId"] = selected["scenario_id"]?.DeepClone(),
+                    ["graphId"] = projectionCanonical?["graphId"]?.DeepClone(),
+                    ["canonicalGraphDigest"] = projectionPlan?["canonicalGraphDigest"]?.DeepClone()
+                        ?? outcomeObject?["canonicalGraphDigest"]?.DeepClone(),
+                    ["observedPathDigest"] = outcomeObject?["observedPathDigest"]?.DeepClone(),
+                    ["plan"] = new JsonObject { ["canonicalGraph"] = projectionCanonical?.DeepClone() },
+                    ["scenarios"] = graphSource["scenarios"]?.DeepClone() ?? new JsonArray(),
+                    ["executionAuthorities"] = graphSource["executionAuthorities"]?.DeepClone() ?? new JsonArray(),
+                    ["cellTestimony"] = outcomeObject?["cellTestimony"]?.DeepClone() ?? new JsonArray(),
+                    ["edgeTestimony"] = outcomeObject?["edgeTestimony"]?.DeepClone() ?? new JsonArray()
+                }
+            };
+            var projectionContext = new CarrierContext
+            {
+                SdaRoot = sdaRoot,
+                DataAccess = dataAccess,
+                Host = new KernelHostBindings
+                {
+                    Metadata = hostBindings.Metadata,
+                    ReadQuery = hostBindings.ReadQuery,
+                    InvokePlatformEffect = hostBindings.InvokePlatformEffect
+                }
+            };
+            var projection = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
+                "run-declared-graph", projectionSource, projectionContext, cancellationToken: cancellationToken);
+            if (projection is JsonObject projectionObject
+                && (projectionObject["disposition"]?.GetValue<string>() == "failed"
+                    || projectionObject["code"]?.GetValue<string>() == "CELL_EXECUTION_FAILED"))
+                throw new InvalidOperationException(
+                    projectionObject["error"]?["message"]?.GetValue<string>()
+                    ?? projectionObject["message"]?.GetValue<string>()
+                    ?? "OBSERVATION_PROJECTION_FAILED");
+            observationProjection = projection?["outcome"] as JsonObject ?? projection as JsonObject;
+        }
         JsonObject? displayProjection = null;
         if (display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
             && request["display"]?.GetValue<bool>() == true
@@ -125,6 +328,8 @@ public static class InvocationBoot
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
             ["readSession"] = sessionEvidence.ToJson()
         };
+        var observedPathDigest = observing ? outcome?["observedPathDigest"]?.GetValue<string>() : null;
+        if (observedPathDigest is not null) evidence["observedPathDigest"] = observedPathDigest;
         var identity = GraphIdentity(
             captured.GetValueOrDefault("plan"),
             captured.GetValueOrDefault("executionConfiguration"));
@@ -140,6 +345,12 @@ public static class InvocationBoot
         };
         if (displayProjection is not null) outcomeEnvelope["display"] = displayProjection;
         else if (display is not null) outcomeEnvelope["display"] = display.DeepClone();
+        if (observationProjection is not null)
+        {
+            outcomeEnvelope["overlay"] = observationProjection["overlay"]?.DeepClone();
+            outcomeEnvelope["story"] = observationProjection["story"]?.DeepClone();
+        }
+        if (observedPathDigest is not null) outcomeEnvelope["observedPathDigest"] = observedPathDigest;
         return new JsonObject
         {
             ["disposition"] = "terminated",
@@ -151,11 +362,12 @@ public static class InvocationBoot
         JsonObject request,
         KernelBootConfiguration bootConfiguration,
         Func<CancellationToken, Task<Microsoft.Data.SqlClient.SqlConnection>>? connect = null,
+        Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
         connect ??= DatabaseConnectBoundary.Create(
-            DatabaseConnectBoundary.ConnectionString(bootConfiguration.ConnectionEnvironmentVariable),
-            bootConfiguration.ConnectionEnvironmentVariable,
+            DatabaseConnectBoundary.ConnectionString(bootConfiguration),
+            bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
         var setupTime = Elapsed(Stopwatch.GetTimestamp());
         ReadSessionEvidence? captured = null;
@@ -170,7 +382,7 @@ public static class InvocationBoot
                 var dataAccess = await DataAccess.CreateAsync(
                     (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
                 return await InvokeDeclaredCapabilityInSessionAsync(
-                    request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, cancellationToken);
+                    request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

@@ -25,7 +25,16 @@ from .data_access import create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import with_database_read_session
 from .invocation_boot import counting_query
-from .runtime_configuration import KernelBootConfiguration, read_kernel_boot_configuration, read_runtime_configuration
+from .observation import create_observation_filter
+from .process_isolation import restrict_memory_process
+from .runtime_configuration import (
+    SDA_KERNEL_ROOT,
+    KernelBootConfiguration,
+    read_kernel_boot_configuration,
+    read_runtime_configuration,
+)
+
+_PROCESS_EVIDENCE: dict[str, Any] | None = None
 
 OBSERVATION_ALTITUDES = ("scenario", "mechanic", "provider", "physical")
 _INPUT_TYPES = ("json", "text", "number", "boolean")
@@ -350,8 +359,8 @@ def _with_timeout(timeout_ms: int, work: Callable[[], Any]) -> Any:
 
 def _connect_boundary(boot_configuration: KernelBootConfiguration) -> Any:
     return create_database_connect_boundary(
-        connection_string_value=connection_string(boot_configuration.connection_environment_variable),
-        connection_name=boot_configuration.connection_environment_variable,
+        connection_string_value=connection_string(boot_configuration),
+        connection_name=boot_configuration.connection_credential_reference,
         request_timeout_ms=boot_configuration.request_timeout_ms,
     )
 
@@ -379,6 +388,7 @@ def execute_kernel_command(
     *,
     boot_configuration: KernelBootConfiguration,
     command_operations: Mapping[str, Any] | None = None,
+    on_observation: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
@@ -393,6 +403,39 @@ def execute_kernel_command(
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
         data_access = create_data_access(query=read_query)
+        observation_sink = on_observation
+        if os.environ.get("SIDEFX_OBSERVE") == "1":
+            # Only declared telemetry leaves the observation channel. The
+            # allowlist is declared authority (read-observation-telemetry-authority),
+            # read once through the same declared-invocation path; the seam
+            # applies it.
+            telemetry = execute_database_command(
+                {
+                    "deliveryType": "sfx-command-delivery.v1",
+                    "operation": "invoke",
+                    "request": {
+                        "object": "capability",
+                        "verb": "invoke",
+                        "subject": "read-observation-telemetry-authority",
+                        "input": {"contractId": "observation-telemetry-request.v1"},
+                    },
+                },
+                sda_root=boot_configuration.sda_root,
+                data_access=data_access,
+                session_evidence=session_evidence,
+                read_query=read_query,
+                command_operations=command_operations,
+            )
+            telemetry_result = (telemetry.get("outcome") or {}).get("result")
+            authority_document = (
+                telemetry_result.get("outcome")
+                if isinstance(telemetry_result, Mapping) and telemetry_result.get("outcome") is not None
+                else telemetry_result
+            )
+            filter_observation = create_observation_filter(authority_document)
+            observation_sink = lambda value: (
+                on_observation(filter_observation(value)) if on_observation is not None else None
+            )
         result = execute_database_command(
             envelope,
             sda_root=boot_configuration.sda_root,
@@ -400,6 +443,7 @@ def execute_kernel_command(
             session_evidence=session_evidence,
             read_query=read_query,
             command_operations=command_operations,
+            on_observation=observation_sink,
         )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):
@@ -412,7 +456,7 @@ def execute_kernel_command(
                 evidence["timings"] = timings
             timings["processSetup"] = setup_time
             timings["processTotal"] = time.perf_counter() * 1000.0
-            evidence["process"] = {"childCalls": []}
+            evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
     return result
 
 
@@ -458,8 +502,11 @@ def run_kernel_entry(
         boot_configuration = boot
         if values.get("config") is not None:
             boot_configuration = read_runtime_configuration(Path(str(values["config"])))
-        if os.environ.get("SIDEFX_OBSERVE") == "1":
-            raise RuntimeError("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:python")
+        observe = (
+            (lambda value: err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"))
+            if os.environ.get("SIDEFX_OBSERVE") == "1"
+            else None
+        )
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
         if preflight.envelope:
             parsed = preflight
@@ -470,13 +517,19 @@ def run_kernel_entry(
             if parsed.request is None:
                 raise KernelCarrierError("USAGE_ERROR", "A command operand is required.", 2)
             request = dict(parsed.request)
-            if parsed.verb != "project" and values.get("input") is not None:
-                request["input"] = _canonical_input(values, source)
+            if parsed.verb != "project":
+                if parsed.verb == "observe" and request.get("display") is None:
+                    request["display"] = True
+                if values.get("input") is not None:
+                    request["input"] = _canonical_input(values, source)
             envelope = {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
         result = _with_timeout(
             timeout_ms,
             lambda: execute_kernel_command(
-                envelope, boot_configuration=boot_configuration, command_operations=command_operations
+                envelope,
+                boot_configuration=boot_configuration,
+                command_operations=command_operations,
+                on_observation=observe,
             ),
         )
         if parsed.envelope:
@@ -507,6 +560,8 @@ def run_kernel_entry(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    global _PROCESS_EVIDENCE
+    _PROCESS_EVIDENCE = restrict_memory_process(SDA_KERNEL_ROOT)
     return run_kernel_entry(list(sys.argv[1:] if argv is None else argv))
 
 

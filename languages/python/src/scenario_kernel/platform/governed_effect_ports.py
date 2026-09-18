@@ -434,7 +434,29 @@ def observe_governed_http_exchange(
     })
 
 
+def invoke_credential_vault(
+    configuration: object,
+    input_value: object,
+    options: object,
+    effect_context: GovernedEffectContext | None = None,
+) -> dict[str, Any]:
+    """The declared credential vault port: store/apply, never a reveal.
+
+    The vault port reads only the host realization's released key handle; a
+    host with no keystore or a foreign vault fails closed.
+    """
+
+    from ..kernel.bootstrap.credential_realization import create_platform_credential_store_realization
+    from ..kernel.bootstrap.credential_store import invoke_secret_vault
+
+    context = effect_context or create_governed_effect_context()
+    if getattr(context, "credential_store_realization", None) is None:
+        context.credential_store_realization = create_platform_credential_store_realization()
+    return invoke_secret_vault(configuration, input_value, context)
+
+
 PLATFORM_EFFECT_PORTS: dict[str, Callable[..., dict[str, Any]]] = {
     "sda-external-credential-reference-binding-port.v1": bind_external_credential_reference,
     "sda-governed-http-exchange-port.v1": observe_governed_http_exchange,
+    "sda-credential-vault-port.v1": invoke_credential_vault,
 }

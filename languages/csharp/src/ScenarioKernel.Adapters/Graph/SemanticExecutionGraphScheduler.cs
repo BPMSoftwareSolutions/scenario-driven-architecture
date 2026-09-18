@@ -181,13 +181,17 @@ public sealed class SemanticExecutionGraphScheduler
                     var rejected = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
                     var rejectedEntry = new JsonObject
                     {
+                        ["testimonyType"] = "cell-execution-testimony.v1",
                         ["cellId"] = token.CellId,
                         ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                         ["cellExecutionId"] = executionId,
+                        ["rootExecutionId"] = rootExecutionId,
+                        ["parentCellExecutionId"] = token.ParentExecutionId,
                         ["occurrenceId"] = executionId,
                         ["outcomeVariant"] = rejected.OutcomeVariant,
+                        ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
                         ["disposition"] = rejected.Disposition,
-                        ["providerProfileId"] = null,
+                        ["selectedEdgeIds"] = new JsonArray(),
                         ["logicalOrder"] = logicalOrder++
                     };
                     AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
@@ -258,15 +262,20 @@ public sealed class SemanticExecutionGraphScheduler
             var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, recurrenceCounts, recurrenceLimits);
             var cellEntry = new JsonObject
             {
+                ["testimonyType"] = "cell-execution-testimony.v1",
                 ["cellId"] = token.CellId,
                 ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                 ["cellExecutionId"] = executionId,
+                ["rootExecutionId"] = rootExecutionId,
+                ["parentCellExecutionId"] = token.ParentExecutionId,
                 ["occurrenceId"] = executionId,
                 ["outcomeVariant"] = outcome.OutcomeVariant,
+                ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
                 ["disposition"] = outcome.Disposition,
-                ["providerProfileId"] = profile,
+                ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
                 ["logicalOrder"] = logicalOrder++
             };
+            if (profile is not null) cellEntry["providerProfileId"] = profile;
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachSemanticAddress(cellEntry, cell);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
@@ -317,7 +326,10 @@ public sealed class SemanticExecutionGraphScheduler
                 }
                 var edgeEntry = new JsonObject
                 {
+                    ["testimonyType"] = "edge-execution-testimony.v1",
                     ["edgeId"] = Text(edge, "edgeId"),
+                    ["sourceCellExecutionId"] = executionId,
+                    ["destinationCellId"] = Text(edge["to"]!.AsObject(), "cellId"),
                     ["groupId"] = edge["groupId"]?.DeepClone(),
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
@@ -450,10 +462,23 @@ public sealed class SemanticExecutionGraphScheduler
             && cell["parentCellId"]?.GetValue<string>() is { } providerCellId
             && portInputByProviderCell.TryGetValue(providerCellId, out var providerInput))
             invocationInput = providerInput;
-        var raw = await provider(invocationInput?.DeepClone(), new GraphExecutionContext(
-            Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-            execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone()), cancellationToken);
+        GraphProviderOutcome raw;
+        try
+        {
+            raw = await provider(invocationInput?.DeepClone(), new GraphExecutionContext(
+                Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
+                execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
+                decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone()), cancellationToken);
+        }
+        catch (Exception error)
+        {
+            // A cell's refusal is a cell outcome, not an invocation failure: the
+            // declared graph owns the failure edge. This mirrors the Node
+            // scheduler's CELL_EXECUTION_FAILED containment exactly.
+            return (new GraphProviderOutcome(
+                new JsonObject { ["code"] = "CELL_EXECUTION_FAILED", ["message"] = error.Message },
+                "FAILURE", "failed"), profile);
+        }
         return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 

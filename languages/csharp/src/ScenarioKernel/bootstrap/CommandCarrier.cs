@@ -128,18 +128,17 @@ public static class CommandCarrier
         ReadSessionEvidence sessionEvidence,
         ReadQuerySession readQuery,
         JsonObject? commandOperations = null,
+        Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
         var verb = request["verb"]!.GetValue<string>();
-        if (verb == "observe")
-            throw new InvalidOperationException("OBSERVATION_CHANNEL_NOT_OFFERED_BY_CARRIER:csharp");
-        if (verb == "invoke")
+        if (verb is "invoke" or "observe")
         {
             var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
             return await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, cancellationToken);
+                request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken);
         }
         return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, cancellationToken);
     }

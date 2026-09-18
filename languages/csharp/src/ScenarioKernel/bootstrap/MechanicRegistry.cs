@@ -30,7 +30,7 @@ public static class MechanicRegistry
         return document;
     }
 
-    public static IReadOnlyDictionary<string, GraphProvider> ResolveSchedulerProviders(string sdaRoot, JsonObject? host)
+    public static IReadOnlyDictionary<string, GraphProvider> ResolveSchedulerProviders(string sdaRoot, KernelHostBindings? host)
     {
         var registry = Read(sdaRoot);
         var providers = new Dictionary<string, GraphProvider>(StringComparer.Ordinal);
@@ -46,14 +46,23 @@ public static class MechanicRegistry
                 ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_DECLARATION_INVALID");
             var factory = entry["factory"]?.GetValue<bool>() == true;
             var type = ResolveType(providerModule);
+            // The typed host binding decides the overload: a factory that can
+            // consume the pinned read runner, the governed effect dispatcher or
+            // the observation sink takes it over the host-metadata-only shape.
             var method = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
-                    .FirstOrDefault(candidate => candidate.Name == providerExport
+                    .Where(candidate => candidate.Name == providerExport
                         && candidate.GetParameters().All(parameter =>
-                            parameter.ParameterType == typeof(JsonObject) || parameter.HasDefaultValue))
+                            IsFactoryBindable(parameter.ParameterType) || parameter.HasDefaultValue))
+                    // The scheduler-shaped overload carrying the graph execution
+                    // context is the preferable binding: a dispatch that cannot
+                    // see the context cannot emit effect lineage or a root id.
+                    .OrderByDescending(FactoryBindingRank)
+                    .ThenByDescending(candidate => candidate.GetParameters().Length)
+                    .FirstOrDefault()
                 ?? throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_EXPORT_MISSING:" + providerExport);
             if (!factory)
                 throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_REQUIRED:" + profileId);
-            var created = method.Invoke(null, MethodArguments(method, null, null, host, null));
+            var created = method.Invoke(null, MethodArguments(method, null, null, host?.Metadata, null, host));
             if (created is not GraphProvider provider)
                 throw new InvalidOperationException("SEMANTIC_EXECUTION_GRAPH_PROVIDER_FACTORY_INVALID:" + profileId);
             providers[profileId] = provider;
@@ -61,10 +70,30 @@ public static class MechanicRegistry
         return providers;
     }
 
+    private static bool IsFactoryBindable(Type parameterType) =>
+        parameterType == typeof(JsonObject)
+        || parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>)
+        || parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>)
+        || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>);
+
+    private static int FactoryBindingRank(MethodInfo candidate)
+    {
+        var rank = 0;
+        foreach (var parameter in candidate.GetParameters())
+        {
+            if (parameter.ParameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>))
+                rank = Math.Max(rank, 2);
+            else if (parameter.ParameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>))
+                rank = Math.Max(rank, 1);
+        }
+        return rank;
+    }
+
     public static PortMechanic? ResolvePlatformMechanic(
         JsonObject binding,
         string sdaRoot,
-        IReadOnlyDictionary<string, GraphProvider> providers)
+        IReadOnlyDictionary<string, GraphProvider> providers,
+        KernelHostBindings? host = null)
     {
         var platformCapabilityId = binding["platformCapabilityId"]?.GetValue<string>();
         if (string.IsNullOrEmpty(platformCapabilityId)) return null;
@@ -85,7 +114,7 @@ public static class MechanicRegistry
                 var method = PickPortMethod(type, providerExport);
                 if (method is null) continue;
                 return (configuration, input, context) =>
-                    InvokePortMethodAsync(method, configuration, input, context, providers);
+                    InvokePortMethodAsync(method, configuration, input, context, providers, host);
             }
         }
         return null;
@@ -127,7 +156,8 @@ public static class MechanicRegistry
         JsonObject? configuration,
         JsonNode? input,
         JsonObject? host,
-        IReadOnlyDictionary<string, GraphProvider>? providers)
+        IReadOnlyDictionary<string, GraphProvider>? providers,
+        KernelHostBindings? bindings = null)
     {
         var parameters = method.GetParameters();
         var arguments = new object?[parameters.Length];
@@ -155,6 +185,19 @@ public static class MechanicRegistry
                 arguments[index] = providers;
             else if (parameterType == typeof(GraphBindingProjector))
                 arguments[index] = null;
+            else if (parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>))
+                arguments[index] = bindings?.ReadQuery;
+            else if (parameterType == typeof(Action<JsonObject>))
+                arguments[index] = bindings?.ObservationSink;
+            else if (parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>))
+                arguments[index] = bindings?.InvokePlatformEffect is null
+                    ? null
+                    : new Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>(
+                        (mechanicId, effectConfiguration, effectInput, effectContext) =>
+                            bindings.InvokePlatformEffect(mechanicId, effectConfiguration, effectInput, null!, effectContext, CancellationToken.None)
+                                .GetAwaiter().GetResult());
+            else if (parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>))
+                arguments[index] = bindings?.InvokePlatformEffect;
             else if (parameterType == typeof(string) && name.Contains("rootExecutionId", StringComparison.Ordinal))
                 arguments[index] = host?["rootExecutionId"]?.GetValue<string>()
                     ?? configuration?["rootExecutionId"]?.GetValue<string>();
@@ -169,9 +212,10 @@ public static class MechanicRegistry
         JsonObject configuration,
         JsonNode? input,
         JsonObject? context,
-        IReadOnlyDictionary<string, GraphProvider> providers)
+        IReadOnlyDictionary<string, GraphProvider> providers,
+        KernelHostBindings? bindings = null)
     {
-        var arguments = MethodArguments(method, configuration, input, context, providers);
+        var arguments = MethodArguments(method, configuration, input, context, providers, bindings);
         var raw = method.Invoke(null, arguments);
         return raw switch
         {
