@@ -33,10 +33,11 @@ def create_mechanic_provider(_host: object = None) -> Provider:
             except Exception:
                 return {"outcomeValue": input_value, "outcomeVariant": "VALUE"}
             if outcome is None:
-                path_scope = expression.get("from", "input") if expression.get("op") == "path" else None
-                if path_scope in ("input", "root"):
-                    return {"outcomeValue": False, "outcomeVariant": "FALSE"}
-                raise RuntimeError("LEXICAL_BINDING_NOT_AVAILABLE_AT_CELL_ALTITUDE")
+                # Node parity: absence is one value across targets. An absent
+                # path and a declared null both resolve to null; a nested AST
+                # cell that references a lexical binding owned by an ancestor
+                # reads the decomposition carrier the scheduler already mounted.
+                return {"outcomeValue": None}
             if expression["op"] in _COLLECTION_OPERATORS:
                 count = occurrence.get(context.cell_id, 0)
                 occurrence[context.cell_id] = count + 1

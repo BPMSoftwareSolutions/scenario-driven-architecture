@@ -26,6 +26,83 @@ public static class CredentialRealization
         return Path.Combine(localAppData, "sfx", "credential-vault-keys");
     }
 
+    /// <summary>
+    /// The declared vault configuration may reference a host path root: the
+    /// store locator is declared as <c>%LOCALAPPDATA%\sfx\vault</c>. The boot
+    /// resolves those references before the kernel or a provider sees the
+    /// configuration, so no provider expands a path and no key material or
+    /// plaintext is involved. An unknown reference is left verbatim and the
+    /// provider then fails closed on the unresolvable locator.
+    /// </summary>
+    public static JsonObject ResolveCredentialVaultLocators(JsonObject configuration)
+    {
+        var resolved = configuration;
+        var locator = StringMember(configuration, "storeLocator");
+        if (locator is not null && locator.Contains('%'))
+        {
+            resolved = (JsonObject)configuration.DeepClone();
+            resolved["storeLocator"] = CredentialStore.ExpandEnvironmentReferences(locator);
+        }
+        if (configuration["credentialAuthorities"] is JsonArray authorities)
+        {
+            var expanded = new JsonArray();
+            var changed = false;
+            foreach (var node in authorities)
+            {
+                var authorityLocator = node is JsonObject authority ? StringMember(authority, "storeLocator") : null;
+                if (node is JsonObject authorityObject && authorityLocator is not null && authorityLocator.Contains('%'))
+                {
+                    var clone = (JsonObject)authorityObject.DeepClone();
+                    clone["storeLocator"] = CredentialStore.ExpandEnvironmentReferences(authorityLocator);
+                    expanded.Add(clone);
+                    changed = true;
+                }
+                else expanded.Add(node?.DeepClone());
+            }
+            if (changed)
+            {
+                resolved = resolved == configuration ? (JsonObject)configuration.DeepClone() : resolved;
+                resolved["credentialAuthorities"] = expanded;
+            }
+        }
+        return resolved;
+    }
+
+    private static string? StringMember(JsonObject source, string property) =>
+        source[property] is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0 ? text : null;
+
+    /// <summary>
+    /// The declared graph source carries its Port bindings; the boot resolves
+    /// the vault locators once, before the graph is compiled and executed.
+    /// </summary>
+    public static JsonObject ResolveCredentialVaultLocatorsInGraphSource(JsonObject graphSource)
+    {
+        if (graphSource["interfaceAuthority"] is not JsonObject interfaceAuthority
+            || interfaceAuthority["portBindings"] is not JsonArray bindings) return graphSource;
+        var changed = false;
+        var portBindings = new JsonArray();
+        foreach (var node in bindings)
+        {
+            if (node is not JsonObject binding
+                || binding["configuration"] is not JsonObject configuration) { portBindings.Add(node?.DeepClone()); continue; }
+            var resolved = ResolveCredentialVaultLocators(configuration);
+            if (ReferenceEquals(resolved, configuration)) portBindings.Add(binding.DeepClone());
+            else
+            {
+                var clone = (JsonObject)binding.DeepClone();
+                clone["configuration"] = resolved;
+                portBindings.Add(clone);
+                changed = true;
+            }
+        }
+        if (!changed) return graphSource;
+        var result = (JsonObject)graphSource.DeepClone();
+        var resolvedInterface = (JsonObject)interfaceAuthority.DeepClone();
+        resolvedInterface["portBindings"] = portBindings;
+        result["interfaceAuthority"] = resolvedInterface;
+        return result;
+    }
+
     public static string KeyRecordPath(string? storeLocator, string keyRoot)
     {
         if (string.IsNullOrEmpty(storeLocator)) throw new InvalidOperationException("CREDENTIAL_VAULT_LOCATOR_REQUIRED");

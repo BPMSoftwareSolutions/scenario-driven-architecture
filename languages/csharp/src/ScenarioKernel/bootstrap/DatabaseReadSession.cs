@@ -40,6 +40,12 @@ public static class DatabaseReadSession
     public const string ReaderImpersonation =
         "EXECUTE AS USER='sidefx_reader' WITH NO REVERT; SET LOCK_TIMEOUT 30000;";
 
+    // The Node driver's session sets ARITHABORT ON at login; the ADO.NET driver
+    // leaves it OFF. The declared authority TVF is plan-sensitive to the flag,
+    // so the read session states it explicitly before the pin: same session
+    // options, same plan, same read latency as the Node kernel.
+    public const string SessionSetup = "SET ARITHABORT ON;";
+
     private static readonly JsonSerializerOptions CompactOptions = new()
     {
         WriteIndented = false,
@@ -92,18 +98,21 @@ public static class DatabaseReadSession
         };
     }
 
-    public static async Task<JsonObject> PinModelAsync(SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
+    public static async Task<JsonObject> PinModelAsync(SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken, int requestTimeoutMs = RuntimeConfiguration.DefaultRequestTimeoutMs)
     {
+        var commandTimeoutSeconds = CommandTimeoutSeconds(requestTimeoutMs);
         await using (var applock = new SqlCommand(PinModelApplock, connection, transaction))
         {
+            applock.CommandTimeout = commandTimeoutSeconds;
             await applock.ExecuteNonQueryAsync(cancellationToken);
         }
         long estateModelPk;
         string snapshotId;
         string projectionId;
         await using (var pinnedCommand = new SqlCommand(PinModelStatement, connection, transaction))
-        await using (var reader = await pinnedCommand.ExecuteReaderAsync(cancellationToken))
         {
+            pinnedCommand.CommandTimeout = commandTimeoutSeconds;
+            await using var reader = await pinnedCommand.ExecuteReaderAsync(cancellationToken);
             if (!await reader.ReadAsync(cancellationToken)) throw new InvalidOperationException("NO_LOADED_SNAPSHOT");
             estateModelPk = reader.GetInt64(0);
             snapshotId = reader.GetString(1);
@@ -112,8 +121,9 @@ public static class DatabaseReadSession
         }
         var definitions = new JsonArray();
         await using (var definitionsCommand = new SqlCommand(PinModelDefinitions, connection, transaction))
-        await using (var reader = await definitionsCommand.ExecuteReaderAsync(cancellationToken))
         {
+            definitionsCommand.CommandTimeout = commandTimeoutSeconds;
+            await using var reader = await definitionsCommand.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
                 definitions.Add(new JsonObject
@@ -133,6 +143,12 @@ public static class DatabaseReadSession
             ["view_definition_digest"] = DigestBytes(Encoding.UTF8.GetBytes(Stable(definitions)))
         };
     }
+
+    // The read session's declared request bound applies per SQL command exactly
+    // as the Node pool's requestTimeout does; the driver default (30 s) is only
+    // the floor when the configuration declares none.
+    public static int CommandTimeoutSeconds(int requestTimeoutMs) =>
+        Math.Max(1, (int)Math.Ceiling(Math.Max(1, requestTimeoutMs) / 1000.0));
 }
 
 public sealed class ReadSessionEvidence
@@ -161,14 +177,16 @@ public sealed class ReadQuerySession
     private readonly SqlTransaction transaction;
     private readonly JsonObject pinned;
     private readonly int queryRowLimit;
+    private readonly int commandTimeoutSeconds;
     private readonly SemaphoreSlim gate = new(1, 1);
 
-    public ReadQuerySession(SqlConnection connection, SqlTransaction transaction, JsonObject pinned, int queryRowLimit)
+    public ReadQuerySession(SqlConnection connection, SqlTransaction transaction, JsonObject pinned, int queryRowLimit, int requestTimeoutMs = RuntimeConfiguration.DefaultRequestTimeoutMs)
     {
         this.connection = connection;
         this.transaction = transaction;
         this.pinned = pinned;
         this.queryRowLimit = queryRowLimit;
+        commandTimeoutSeconds = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
     }
 
     public async Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default)
@@ -190,6 +208,7 @@ public sealed class ReadQuerySession
             var recordsets = new List<JsonArray>();
             await using (var command = new SqlCommand(statement, connection, transaction))
             {
+                command.CommandTimeout = commandTimeoutSeconds;
                 command.Parameters.Add(new SqlParameter("@input", SqlDbType.NVarChar, -1)
                 {
                     Value = (object?)inputText ?? DBNull.Value
@@ -210,7 +229,11 @@ public sealed class ReadQuerySession
                 {
                     Value = pinned["view_definition_digest"]!.GetValue<string>()
                 });
-                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                // Sequential access reads the declared records forward-only,
+                // matching the Node driver's streaming read of the same
+                // authority bytes; a buffered reader materializes the large
+                // graph_source column several times slower.
+                await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken);
                 do
                 {
                     var rows = new JsonArray();
@@ -276,16 +299,22 @@ public static class DatabaseReadSessionRunner
         SqlTransaction? transaction = null;
         try
         {
+            await using (var sessionSetup = new SqlCommand(DatabaseReadSession.SessionSetup, connection))
+            {
+                sessionSetup.CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
+                await sessionSetup.ExecuteNonQueryAsync(cancellationToken);
+            }
             transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken);
-            var pinned = await DatabaseReadSession.PinModelAsync(connection, transaction, cancellationToken);
+            var pinned = await DatabaseReadSession.PinModelAsync(connection, transaction, cancellationToken, requestTimeoutMs);
             evidence.Pins = 1;
             await using (var impersonation = new SqlCommand(DatabaseReadSession.ReaderImpersonation, connection, transaction))
             {
+                impersonation.CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
                 await impersonation.ExecuteNonQueryAsync(cancellationToken);
             }
             evidence.ReaderSwitches = 1;
             evidence.SetupMs = Elapsed();
-            var session = new ReadQuerySession(connection, transaction, pinned, queryRowLimit);
+            var session = new ReadQuerySession(connection, transaction, pinned, queryRowLimit, requestTimeoutMs);
             return await invoke(session, evidence);
         }
         finally

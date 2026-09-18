@@ -276,6 +276,7 @@ public sealed class SemanticExecutionGraphScheduler
                 ["logicalOrder"] = logicalOrder++
             };
             if (profile is not null) cellEntry["providerProfileId"] = profile;
+            if (token.IterationId is not null) cellEntry["iterationId"] = token.IterationId;
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachSemanticAddress(cellEntry, cell);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
@@ -334,6 +335,13 @@ public sealed class SemanticExecutionGraphScheduler
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
                 };
+                // The edge's iteration identity: a recurrence edge opens a new
+                // iteration; every other edge stays in the token's iteration.
+                // Node stamps exactly this field into the observed path digest.
+                var edgeIterationId = Text(edge, "kind") == "recurrence"
+                    ? $"iteration:{Text(edge, "recurrenceAuthorityId")}:{recurrenceCounts[Text(edge, "recurrenceAuthorityId")]}"
+                    : token.IterationId;
+                if (edgeIterationId is not null) edgeEntry["iterationId"] = edgeIterationId;
                 var edgeTarget = cells[Text(edge["to"]!.AsObject(), "cellId")];
                 var targetAddress = Text(edgeTarget, "semanticAddress");
                 if (!string.IsNullOrEmpty(targetAddress))
@@ -384,24 +392,20 @@ public sealed class SemanticExecutionGraphScheduler
             }
         }
         if (terminal is null) throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
-        var pathCells = new JsonArray(cellTestimony.Select(item =>
-        {
-            var source = item!.AsObject();
-            return (JsonNode)new JsonObject
+        var pathCells = new JsonArray(cellTestimony.Select(item => item!.AsObject())
+            .OrderBy(item => item["logicalOrder"]?.GetValue<int>() ?? 0)
+            .Select(source => (JsonNode)new JsonObject
             {
-                ["cellId"] = source["cellId"]!.DeepClone(), ["occurrenceId"] = source["occurrenceId"]!.DeepClone(), ["iterationId"] = null,
+                ["cellId"] = source["cellId"]!.DeepClone(), ["occurrenceId"] = source["occurrenceId"]!.DeepClone(), ["iterationId"] = source["iterationId"]?.DeepClone(),
                 ["outcomeVariant"] = source["outcomeVariant"]!.DeepClone(), ["disposition"] = source["disposition"]!.DeepClone()
-            };
-        }).ToArray());
-        var pathEdges = new JsonArray(edgeTestimony.Select(item =>
-        {
-            var source = item!.AsObject();
-            return (JsonNode)new JsonObject
+            }).ToArray());
+        var pathEdges = new JsonArray(edgeTestimony.Select(item => item!.AsObject())
+            .OrderBy(item => item["logicalOrder"]?.GetValue<int>() ?? 0)
+            .Select(source => (JsonNode)new JsonObject
             {
-                ["edgeId"] = source["edgeId"]!.DeepClone(), ["iterationId"] = null,
+                ["edgeId"] = source["edgeId"]!.DeepClone(), ["iterationId"] = source["iterationId"]?.DeepClone(),
                 ["admissionDisposition"] = source["admissionDisposition"]!.DeepClone()
-            };
-        }).ToArray());
+            }).ToArray());
         return new JsonObject
         {
             ["disposition"] = terminal.Disposition,
@@ -442,7 +446,14 @@ public sealed class SemanticExecutionGraphScheduler
             return await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, scenarioRoot, cancellationToken);
         var slot = execution["providerSlotId"]?.GetValue<string>();
         if (slot is null && Text(execution, "kind") == "junction")
-            return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
+        {
+            // A boolean-selection junction is kernel-native: the scheduler states
+            // the TRUE/FALSE variant from the admitted predicate, exactly as Node.
+            var variant = Text(execution, "authorityId") == "junction:boolean-selection.v1"
+                ? (Truthy(input) ? "TRUE" : "FALSE")
+                : Variant(input, cell);
+            return (new GraphProviderOutcome(input?.DeepClone(), variant), null);
+        }
         JsonObject? binding = null;
         var hasBinding = slot is not null && bindings.TryGetValue(slot, out binding);
         if (string.Equals(Text(cell, "altitude"), "physical", StringComparison.Ordinal)
@@ -648,6 +659,20 @@ public sealed class SemanticExecutionGraphScheduler
         return variants?.Count == 1 ? variants[0]!.GetValue<string>() : "SUCCESS";
     }
 
+    // JavaScript truthiness for the kernel-native boolean-selection junction:
+    // null/undefined, false, zero/NaN and the empty string are false; every
+    // object, array and non-empty string is true.
+    private static bool Truthy(JsonNode? value)
+    {
+        if (value is null) return false;
+        if (value is JsonObject or JsonArray) return true;
+        if (value is not JsonValue scalar) return true;
+        if (scalar.TryGetValue<bool>(out var flag)) return flag;
+        if (scalar.TryGetValue<double>(out var number)) return number != 0 && !double.IsNaN(number);
+        if (scalar.TryGetValue<string>(out var text)) return text.Length > 0;
+        return true;
+    }
+
     private static JsonNode? AtDeclaredPath(JsonNode? value, string declaredPath)
     {
         var segments = declaredPath.StartsWith('/')
@@ -670,17 +695,18 @@ public sealed class SemanticExecutionGraphScheduler
     public static string RealizedGraphDigest(string canonicalGraphDigest, JsonNode overlay)
     {
         var normalized = (JsonObject)overlay.DeepClone();
+        var collated = Comparer<string>.Create(GraphCanonical.CompareCollated);
         if (normalized["providerBindings"] is JsonArray bindings)
             normalized["providerBindings"] = new JsonArray(bindings.OfType<JsonObject>()
-                .OrderBy(item => item["slotId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .OrderBy(item => item["slotId"]?.GetValue<string>(), collated)
                 .Select(item => (JsonNode?)item.DeepClone()).ToArray());
         if (normalized["physicalCells"] is JsonArray cells)
             normalized["physicalCells"] = new JsonArray(cells.OfType<JsonObject>()
-                .OrderBy(item => item["cellId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .OrderBy(item => item["cellId"]?.GetValue<string>(), collated)
                 .Select(item => (JsonNode?)item.DeepClone()).ToArray());
         if (normalized["physicalEdges"] is JsonArray edges)
             normalized["physicalEdges"] = new JsonArray(edges.OfType<JsonObject>()
-                .OrderBy(item => item["edgeId"]?.GetValue<string>(), StringComparer.Ordinal)
+                .OrderBy(item => item["edgeId"]?.GetValue<string>(), collated)
                 .Select(item => (JsonNode?)item.DeepClone()).ToArray());
         return Digest(new JsonObject
         {

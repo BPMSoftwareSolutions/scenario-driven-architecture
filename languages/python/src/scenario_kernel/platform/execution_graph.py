@@ -115,6 +115,21 @@ def _admission_status(admission: object) -> str:
     return "unobserved"
 
 
+def _js_boolean(value: JsonValue) -> bool:
+    """JavaScript Boolean() over JSON, so the boolean-selection route agrees
+    with the Node scheduler for every carrier a JSON envelope can hold."""
+
+    if value is None or value is False:
+        return False
+    if value is True:
+        return True
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value != ""
+    return True
+
+
 # The declared per-event display entry: the declared status token and the
 # declared semantic address as its text. No prose is composed here.
 def _display_entry(status: str, text: str, admission: str | None = None) -> dict[str, Any]:
@@ -483,6 +498,8 @@ class SemanticExecutionGraphScheduler:
             return self._execute_fold(cell, input_value, execution_id, root_id, scenario_root)
         slot = execution.get("providerSlotId")
         if slot is None and execution.get("kind") == "junction":
+            if execution.get("authorityId") == "junction:boolean-selection.v1":
+                return input_value, ("TRUE" if _js_boolean(input_value) else "FALSE"), "completed", None
             return input_value, self._variant(input_value, cell), "completed", None
         binding = self._bindings.get(str(slot))
         if cell.get("altitude") == "physical" and execution.get("observational") is True:

@@ -4,8 +4,10 @@ Python equivalents of the two declared effect ports the node runtime executes:
 ``sda-external-credential-reference-binding-port.v1`` binds a one-use external
 credential reference into a governed effect context, and
 ``sda-governed-http-exchange-port.v1`` performs one bounded governed HTTPS
-exchange using that binding. The credential value is read from the process
-environment; no domain resolver is imported.
+exchange using that binding. A declared ``vault`` source resolves through the
+host's credential-store realization and the declared credential vault; the
+``environment`` source is an explicitly injected host seam and never a process
+environment fallback. No domain resolver is imported.
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import http.client
-import os
 import socket
 import ssl
 import uuid
@@ -30,9 +31,13 @@ DEFAULT_CREDENTIAL_LIFETIME_MILLISECONDS = 120000
 @dataclass
 class GovernedEffectContext:
     credential_bindings: dict[str, dict[str, Any]] = field(default_factory=dict)
-    credential_reader: Callable[[str], str | None] = field(
-        default=lambda reference_name: os.environ.get(reference_name)
-    )
+    # There is no default credential reader: a credential never resolves from
+    # the process environment by fallback. A host that admits the declared
+    # environment source injects an explicit reader; the vault source resolves
+    # through the credential-store realization.
+    credential_reader: Callable[[str], str | None] | None = None
+    credential_store_realization: object | None = None
+    secret_vault_key_handle: object | None = None
     random_id: Callable[[], str] = field(default=lambda: str(uuid.uuid4()))
     now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
     allow_loopback_http_for_conformance: bool = False
@@ -51,6 +56,10 @@ def create_governed_effect_context(overrides: Mapping[str, Any] | None = None) -
     context = GovernedEffectContext(allow_loopback_http_for_conformance=resolved.get("allowLoopbackHttpForConformance") is True)
     if callable(resolved.get("credentialReader")):
         context.credential_reader = cast(Callable[[str], str | None], resolved["credentialReader"])
+    if resolved.get("credentialStoreRealization") is not None:
+        context.credential_store_realization = resolved["credentialStoreRealization"]
+    if resolved.get("secretVaultKeyHandle") is not None:
+        context.secret_vault_key_handle = resolved["secretVaultKeyHandle"]
     if callable(resolved.get("randomId")):
         context.random_id = cast(Callable[[], str], resolved["randomId"])
     if callable(resolved.get("now")):
@@ -112,6 +121,35 @@ def _credential_binding_evidence(
     }
 
 
+def _vault_authority_configuration(configuration: object, authority: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The declared vault configuration one credential authority resolves through.
+
+    The vault port's own configuration may carry the locator; the authority's
+    declared locator wins, exactly as the Node port reads it.
+    """
+
+    locator = authority.get("storeLocator")
+    if not isinstance(locator, str) or locator == "":
+        locator = configuration.get("storeLocator") if isinstance(configuration, Mapping) else None
+    if not isinstance(locator, str) or locator == "":
+        return None
+    maximum = configuration.get("maximumSecretBytes") if isinstance(configuration, Mapping) else None
+    return {
+        "operation": "apply",
+        "storeLocator": locator,
+        "maximumSecretBytes": maximum if isinstance(maximum, int) and not isinstance(maximum, bool) else None,
+        "allowedReferenceNames": [authority.get("referenceName")],
+        "referencePolicy": [{
+            "referenceName": authority.get("referenceName"),
+            "requestingCapabilityIds": authority.get("requestingCapabilityIds") or [],
+            "endpointAuthorityDigests": authority.get("endpointAuthorityDigests") or [],
+            "effectScopes": authority.get("effectScopes") or [],
+            "lifetimeMilliseconds": authority.get("lifetimeMilliseconds"),
+            "injectionRule": authority.get("injectionRule"),
+        }],
+    }
+
+
 def bind_external_credential_reference(
     configuration: object,
     input_value: object,
@@ -144,13 +182,45 @@ def bind_external_credential_reference(
         return _credential_binding_evidence(payload, root_execution_id, "IDENTITY_MISMATCH")
     injection_rule = authority.get("injectionRule")
     if (
-        authority.get("source") != "environment"
+        authority.get("source") not in ("environment", "vault")
         or not isinstance(injection_rule, Mapping)
         or not isinstance(injection_rule.get("id"), str)
         or not isinstance(injection_rule.get("headerName"), str)
     ):
         return _credential_binding_evidence(payload, root_execution_id, "UNAUTHORIZED_REFERENCE")
-    credential = context.credential_reader(str(authority.get("referenceName")))
+    if authority.get("source") == "vault":
+        # The vault port reads only the host realization's released key handle
+        # and the declared ciphertext; a sealed or foreign vault fails closed.
+        from ..kernel.bootstrap.credential_store import invoke_secret_vault
+
+        vault_configuration = _vault_authority_configuration(configuration, authority)
+        applied = None if vault_configuration is None else invoke_secret_vault(vault_configuration, payload, context)
+        if not isinstance(applied, Mapping) or applied.get("disposition") != "CREDENTIAL_BOUND":
+            disposition = (
+                str(applied.get("disposition"))
+                if isinstance(applied, Mapping) and applied.get("disposition") in ("IDENTITY_MISMATCH", "UNAUTHORIZED_REFERENCE")
+                else "CREDENTIAL_NOT_AVAILABLE"
+            )
+            detail = (
+                "credential vault is sealed"
+                if isinstance(applied, Mapping) and applied.get("disposition") == "VAULT_SEALED"
+                else "vault credential reference is not available"
+            )
+            return _credential_binding_evidence(payload, root_execution_id, disposition, {"detail": detail})
+        return _credential_binding_evidence(
+            payload,
+            root_execution_id,
+            "BOUND",
+            {
+                "opaqueBindingId": applied.get("opaqueBindingId", "none"),
+                "credentialInjectionRuleId": injection_rule.get("id"),
+                "detail": "one-use credential vault reference bound",
+            },
+        )
+    # The environment source is an explicitly injected host seam, never a
+    # fallback: with no reader on the effect context the reference is unavailable.
+    credential_reader = context.credential_reader
+    credential = credential_reader(str(authority.get("referenceName"))) if callable(credential_reader) else None
     if not isinstance(credential, str) or credential == "":
         return _credential_binding_evidence(payload, root_execution_id, "CREDENTIAL_NOT_AVAILABLE")
     opaque_binding_id = f"opaque-credential-binding:{context.random_id()}"

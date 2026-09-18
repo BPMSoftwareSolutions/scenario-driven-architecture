@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Bootstrap;
 
@@ -81,6 +82,80 @@ public sealed class KernelBootstrapEntryTests
         var failure = JsonNode.Parse(stdout.ToString())!.AsObject();
         Assert.Equal("failed", failure["disposition"]!.GetValue<string>());
         Assert.Equal("DELIVERY_PROTOCOL_REJECTED", failure["errorCode"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ProjectionIsRefusedByTheCarrierWithoutADatabaseSession()
+    {
+        var stderr = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(
+            ["capability", "project", "say-hello-world"], new StringWriter(), stderr, TextReader.Null);
+        Assert.Equal(4, code);
+        Assert.Contains("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp", stderr.ToString());
+    }
+
+    [Fact]
+    public async Task ClosedEnvelopeRefusesTheProjectionLifecycle()
+    {
+        var envelope = """
+            {"deliveryType":"sfx-command-delivery.v1","operation":"project",
+             "request":{"object":"capability","verb":"project","subject":"say-hello-world","workspace":"out"}}
+            """;
+        var stdout = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(
+            ["--stdin-envelope"], stdout, new StringWriter(), new StringReader(envelope));
+        Assert.Equal(4, code);
+        var failure = JsonNode.Parse(stdout.ToString())!.AsObject();
+        Assert.Equal("failed", failure["disposition"]!.GetValue<string>());
+        Assert.Equal("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER", failure["errorCode"]!.GetValue<string>());
+        Assert.Equal("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp",
+            failure["error"]!["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task PhysicalEntryProcessCarriesTheInstalledIsolationProfile()
+    {
+        if (!ConnectionAvailable) return;
+        var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+        var startInfo = new ProcessStartInfo(host)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            WorkingDirectory = RepositoryPaths.RepositoryRoot
+        };
+        startInfo.ArgumentList.Add("exec");
+        startInfo.ArgumentList.Add(typeof(KernelEntry).Assembly.Location);
+        startInfo.ArgumentList.Add("capability");
+        startInfo.ArgumentList.Add("invoke");
+        startInfo.ArgumentList.Add("say-hello-world");
+        startInfo.ArgumentList.Add("--input");
+        startInfo.ArgumentList.Add("{}");
+        startInfo.ArgumentList.Add("--json");
+        using var process = Process.Start(startInfo)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        await process.WaitForExitAsync(cancellation.Token);
+        var output = await stdout;
+        var errors = await stderr;
+        Assert.True(process.ExitCode == 0, errors);
+        var outcome = JsonNode.Parse(output)!.AsObject();
+        Assert.Equal("Hello, World!",
+            outcome["result"]!["outcome"]!["payload"]!["message"]!.GetValue<string>());
+        var evidence = outcome["evidence"]!.AsObject();
+        Assert.Equal(ObservedPathDigest, outcome["result"]!["observedPathDigest"]!.GetValue<string>());
+        Assert.Equal(CanonicalGraphDigest, evidence["graph"]!["canonicalGraphDigest"]!.GetValue<string>());
+        Assert.Equal(RealizedGraphDigest, evidence["graph"]!["realizedGraphDigest"]!.GetValue<string>());
+        var profile = evidence["process"]!.AsObject();
+        Assert.True(JsonNode.DeepEquals(profile["childCalls"], new JsonArray()));
+        Assert.True(profile["fsWriteAllowed"]!.GetValue<bool>());
+        Assert.Equal("NOT_ENFORCED_MANAGED_HOST", profile["fsWriteEnforcement"]!.GetValue<string>());
+        if (profile["childProcessAllowed"]!.GetValue<bool>())
+            Assert.False(string.IsNullOrEmpty(profile["childProcessGap"]!.GetValue<string>()));
+        else
+            Assert.Equal("windows-job-object-active-process-limit",
+                profile["childProcessMechanism"]!.GetValue<string>());
     }
 
     [Fact]

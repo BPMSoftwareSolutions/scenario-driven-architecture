@@ -87,11 +87,19 @@ public static class DeclaredOperationCarrier
                     && estate["export"]?.GetValue<string>() is not null)
                     throw new InvalidOperationException(
                         "ESTATE_PROVIDER_NOT_PERMITTED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
-                var mechanic = MechanicRegistry.ResolvePlatformMechanic(binding, context.SdaRoot, providers, context.Host)
+                // Declared vault locators resolve here, once, before any provider
+                // sees the configuration; mirrors the Node carrier seam.
+                var resolvedConfiguration = CredentialRealization.ResolveCredentialVaultLocators(configuration);
+                var resolvedBinding = ReferenceEquals(resolvedConfiguration, configuration)
+                    ? binding
+                    : (JsonObject)binding.DeepClone();
+                if (!ReferenceEquals(resolvedConfiguration, configuration))
+                    resolvedBinding["configuration"] = resolvedConfiguration;
+                var mechanic = MechanicRegistry.ResolvePlatformMechanic(resolvedBinding, context.SdaRoot, providers, context.Host)
                     ?? throw new InvalidOperationException(
                         "PLATFORM_MECHANIC_NOT_DECLARED:" + capabilityId + ":" + operation["portId"]?.GetValue<string>());
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };
-                current = await mechanic(configuration, current, portContext);
+                current = await mechanic(resolvedConfiguration, current, portContext);
                 try { context.OnState?.Invoke(current, operation, binding); } catch { /* observation is not execution authority */ }
             }
             else if (kind == "invoke-scenario")

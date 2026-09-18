@@ -94,9 +94,12 @@ public static class KernelEntry
     {
         Console.OutputEncoding = Encoding.UTF8;
         // The bootstrap installer is resolver (0), not a declared operation: it
-        // is dispatched before the capability carrier.
+        // is dispatched before the capability carrier, and it spawns the
+        // installer's own commands, so the kernel process profile does not
+        // confine it.
         if (args.Length > 0 && args[0] is "install" or "verify" or "switch")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
+        ProcessIsolation.Install();
         return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
     }
 
@@ -189,6 +192,10 @@ public static class KernelEntry
             parsed.Envelope = true;
             return parsed;
         }
+        if (parsed.Positionals.Count >= 2
+            && parsed.Positionals[0] == "capability" && parsed.Positionals[1] == "project")
+            throw new CarrierError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER",
+                "PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
         if (parsed.Positionals.Count == 0) parsed.HelpRequested = true;
         return parsed;
     }
@@ -210,11 +217,9 @@ public static class KernelEntry
         if (objectName is not ("capability" or "media"))
             throw new CarrierError("COMMAND_REJECTED", $"Unknown entity {objectName}. Run --help.", 2);
         var operations = (JsonObject)commandOperations["operations"]!;
-        if (verb is null || (verb != "project" && !operations.ContainsKey(verb)))
+        if (verb is null || !operations.ContainsKey(verb))
             throw new CarrierError("COMMAND_REJECTED", $"Unknown operation {objectName} {verb}. Run --help.", 2);
-        var spec = verb == "project"
-            ? new JsonObject { ["object"] = "capability", ["subject"] = true }
-            : (JsonObject)operations[verb]!.DeepClone();
+        var spec = (JsonObject)operations[verb]!.DeepClone();
         if (spec["object"]?.GetValue<string>() != objectName)
             throw new CarrierError("COMMAND_REJECTED",
                 $"{verb} addresses {spec["object"]?.GetValue<string>()}, not {objectName}. Run --help.", 2);
@@ -246,30 +251,10 @@ public static class KernelEntry
         }
         if (spec["query"]?.GetValue<bool>() == true && parsed.Values.TryGetValue("query", out var queryValue))
             request["query"] = queryValue?.DeepClone();
-        if (verb == "project")
-        {
-            if (!parsed.Values.TryGetValue("workspace", out var workspace) || workspace is null)
-                throw new CarrierError("USAGE_ERROR", "capability project requires --workspace.", 2);
-            request["workspace"] = workspace.DeepClone();
-            if (parsed.Values.TryGetValue("targets", out var targets))
-            {
-                var list = new JsonArray();
-                foreach (var target in targets!.GetValue<string>().Split(',', StringSplitOptions.RemoveEmptyEntries))
-                    list.Add(target);
-                request["targets"] = list;
-            }
-            if (parsed.Values.TryGetValue("full-mechanics", out var fullMechanics))
-                request["fullMechanics"] = fullMechanics!.DeepClone();
-            if (parsed.Values.TryGetValue("codegen-pattern", out var codegenPatterns))
-                request["codegenPatterns"] = codegenPatterns!.DeepClone();
-        }
-        else
-        {
-            if (parsed.Values.Keys.Any(key => key is "workspace" or "targets" or "full-mechanics" or "codegen-pattern"))
-                throw new CarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2);
-            if (parsed.Values.TryGetValue("display", out var display))
-                request["display"] = display!.DeepClone();
-        }
+        if (parsed.Values.Keys.Any(key => key is "workspace" or "targets" or "full-mechanics" or "codegen-pattern"))
+            throw new CarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2);
+        if (parsed.Values.TryGetValue("display", out var display))
+            request["display"] = display!.DeepClone();
         var trace = parsed.Values.TryGetValue("trace", out var traceValue) && traceValue?.GetValue<bool>() == true;
         if (trace && verb != "observe")
             throw new CarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2);
@@ -388,8 +373,13 @@ public static class KernelEntry
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
+        // The admitted consumer projector is the frozen TypeScript artifact
+        // (M2 policy); projection is authoring/publish tooling, not per-language
+        // kernel execution. This carrier serves every other declared operation
+        // and refuses this one without opening a database session.
         if (envelope["operation"]?.GetValue<string>() == "project")
-            throw new InvalidOperationException("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
+            throw new CarrierError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER",
+                "PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
         var connect = DatabaseConnectBoundary.Create(
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
@@ -446,7 +436,7 @@ public static class KernelEntry
             }
             timings["processSetup"] = setupTime;
             timings["processTotal"] = (double)Environment.TickCount64;
-            outcomeEvidence["process"] = new JsonObject { ["childCalls"] = new JsonArray() };
+            outcomeEvidence["process"] = ProcessIsolation.Evidence();
         }
         return result;
     }
@@ -511,13 +501,10 @@ public static class KernelEntry
                 parsed = ParseCarrier(argv, commandOperations);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
-                if (parsed.Verb != "project")
-                {
-                    if (parsed.Verb == "observe" && !effective.ContainsKey("display"))
-                        effective["display"] = true;
-                    var input = CanonicalInput(parsed, inputReader);
-                    if (input is not null) effective["input"] = input;
-                }
+                if (parsed.Verb == "observe" && !effective.ContainsKey("display"))
+                    effective["display"] = true;
+                var input = CanonicalInput(parsed, inputReader);
+                if (input is not null) effective["input"] = input;
                 envelope = new JsonObject
                 {
                     ["deliveryType"] = "sfx-command-delivery.v1",

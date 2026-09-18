@@ -117,7 +117,7 @@ public static class InvocationBoot
                 throw new InvalidOperationException("CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED");
             selectedAltitudes = requested ?? vocabulary;
         }
-        var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
+        var graphSource = CredentialRealization.ResolveCredentialVaultLocatorsInGraphSource((JsonObject)bundle.GraphSource.DeepClone());
         graphSource["input"] = caseInput?.DeepClone();
         JsonObject? display = null;
         if (graphSource["interfaceAuthority"]?["interfaces"] is JsonArray interfaces)
@@ -485,15 +485,18 @@ public static class InvocationBoot
             try { return JsonNode.Parse(raw); }
             catch (Exception error) { throw new InvalidOperationException("CAPABILITY_INPUT_JSON_REJECTED", error); }
         }
-        if (inputType is "number" or "boolean")
+        if (inputType is "number" or "boolean" or "text")
         {
             var path = declaredInput?["path"]?.GetValue<string>()
                 ?? throw new InvalidOperationException("CAPABILITY_INPUT_NOT_DECLARED");
             var contract = declaredInput?["contract"]?.GetValue<string>()
                 ?? throw new InvalidOperationException("CAPABILITY_INPUT_NOT_DECLARED");
-            JsonNode? scalar = inputType == "number"
-                ? JsonValue.Create(double.Parse(raw, System.Globalization.CultureInfo.InvariantCulture))
-                : JsonValue.Create(raw == "true");
+            JsonNode? scalar = inputType switch
+            {
+                "number" => JsonValue.Create(double.Parse(raw, System.Globalization.CultureInfo.InvariantCulture)),
+                "boolean" => JsonValue.Create(raw == "true"),
+                _ => JsonValue.Create(raw)
+            };
             var canonical = new JsonObject { ["contractId"] = contract };
             SetInputPath(canonical, path, scalar);
             if (declaredInput?["fields"] is JsonObject fields)
@@ -501,8 +504,7 @@ public static class InvocationBoot
                     SetInputPath(canonical, field.Key, field.Value?.DeepClone());
             return canonical;
         }
-        if (inputType != "text") throw new InvalidOperationException("CAPABILITY_INPUT_TYPE_NOT_OFFERED");
-        return JsonValue.Create(raw);
+        throw new InvalidOperationException("CAPABILITY_INPUT_TYPE_NOT_OFFERED");
     }
 
     private static void SetInputPath(JsonObject target, string path, JsonNode? value)

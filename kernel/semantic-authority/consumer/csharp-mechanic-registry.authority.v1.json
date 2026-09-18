@@ -64,6 +64,20 @@
       "providerModule": "Graph/SemanticExecutionGraphEffectProvider.cs",
       "providerExport": "CreatePlatformEffectProvider",
       "factory": true
+    },
+    {
+      "providerProfileId": "node:provider:sda-projected-capability-invocation-port.v2",
+      "effectClassification": "effect",
+      "providerModule": "Consumer/ProjectedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateProjectedCapabilityInvocationProvider",
+      "factory": true
+    },
+    {
+      "providerProfileId": "csharp:provider:sda-projected-capability-invocation-port.v2",
+      "effectClassification": "effect",
+      "providerModule": "Consumer/ProjectedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateProjectedCapabilityInvocationProvider",
+      "factory": true
     }
   ],
   "executionPatterns": [
@@ -166,6 +180,15 @@
       "kind": "direct",
       "providerModule": "Consumer/FilesystemArtifactStoreProvider.cs",
       "providerExport": "StoreArtifact",
+      "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-projected-capability-invocation-port.v2",
+      "kind": "composed",
+      "composition": "invoke-binding-v2",
+      "providerModule": "Consumer/ProjectedCapabilityInvocationProvider.cs",
+      "providerExport": "CreateProjectedCapabilityInvocationProvider",
+      "factory": true,
       "invocation": "configuration"
     }
   ],

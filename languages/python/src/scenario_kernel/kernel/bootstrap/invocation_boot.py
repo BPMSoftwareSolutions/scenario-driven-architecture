@@ -17,9 +17,10 @@ from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 from scenario_kernel.platform.execution_graph import realized_graph_digest
-from scenario_kernel.platform.governed_effect_ports import PLATFORM_EFFECT_PORTS
+from scenario_kernel.platform.governed_effect_ports import PLATFORM_EFFECT_PORTS, create_governed_effect_context
 
 from .authority_read import AuthorityBundle, read_authority
+from .credential_realization import create_platform_credential_store_realization
 from .data_access import DataAccess, create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import ReadQuerySession, ReadSessionEvidence, with_database_read_session
@@ -264,7 +265,13 @@ def invoke_declared_capability_in_session(
             if isinstance(configuration, Mapping) and isinstance(configuration.get("overlayBindings"), list):
                 captured["execution_configuration"] = configuration
 
-    host = {"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS)}
+    # One governed effect context per invocation: the credential binding port
+    # mints a one-use binding the exchange port consumes on a later cell. The
+    # host realization owns key custody; no key material is copied onto the
+    # context, state, results or evidence.
+    effect_context = create_governed_effect_context()
+    effect_context.credential_store_realization = create_platform_credential_store_realization()
+    host = {"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS), "effectContext": effect_context}
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
         testimony_sink = create_testimony_sink(

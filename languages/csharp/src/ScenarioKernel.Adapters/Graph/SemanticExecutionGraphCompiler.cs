@@ -68,7 +68,8 @@ public sealed class SemanticExecutionGraphCompiler
         var effectPortIds = new HashSet<string>(StringComparer.Ordinal)
         {
             "sda-external-credential-reference-binding-port.v1",
-            "sda-governed-http-exchange-port.v1"
+            "sda-governed-http-exchange-port.v1",
+            "sda-credential-vault-port.v1"
         };
         foreach (var entry in declaredEventPorts)
             if (OptionalText(entry["invocation"]) == "effects")
@@ -1147,8 +1148,14 @@ internal static class GraphCanonical
     public static string Sha256(JsonNode value) =>
         $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Canonicalize(value).ToJsonString(Serializer)))).ToLowerInvariant()}";
 
+    // Node's normalizeGraph sorts entity arrays (cells, edges, decompositions,
+    // groups, recurrences, slots) with String.prototype.localeCompare but sorts
+    // every string-array member (source pointers, digests, variants, entry/exit
+    // ids, group edges, constraints) with the default Array.prototype.sort,
+    // which is UTF-16 code-unit order. Entity ordering keeps the observed ICU
+    // collation; string arrays keep ordinal order so canonical bytes match Node.
     private static JsonArray SortedStrings(JsonArray values) =>
-        new(values.Select(item => item!.GetValue<string>()).OrderBy(value => value, Comparer<string>.Create(CompareCollated))
+        new(values.Select(item => item!.GetValue<string>()).OrderBy(value => value, StringComparer.Ordinal)
             .Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
 
     public static JsonObject Normalize(JsonObject graph)
