@@ -9,6 +9,7 @@ import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable }
 import { readAuthority } from './authority-read.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
 import { executeDatabaseCommand, createObservationFilter, loadCommandOperations } from './command-carrier.mjs';
+import { emitDisplay, observationLine, createStreamClock } from './display-output.mjs';
 import { runProject } from './project.mjs';
 
 export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'provider', 'physical']);
@@ -300,9 +301,21 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     }
     const { values } = parsed;
     const bootConfiguration = values.config === undefined ? undefined : await readRuntimeConfiguration(path.resolve(values.config));
-    const observe = process.env.SIDEFX_OBSERVE === '1'
-      ? value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n')
-      : undefined;
+    let observe;
+    if (process.env.SIDEFX_OBSERVE === '1') {
+      if (json) {
+        observe = value => stderr.write('SFX_OBSERVATION ' + JSON.stringify(value) + '\n');
+      } else {
+        // The declared display entry owns the streamed bytes; the terminal
+        // renders the glyph, time and framing. --json keeps the machine stream
+        // exactly as the estate reports it.
+        const clock = createStreamClock();
+        observe = value => {
+          const line = observationLine(value, clock.gap(value));
+          if (line) stderr.write(line + '\n');
+        };
+      }
+    }
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
     let envelope;
     if (parsed.envelope === true) {
@@ -312,6 +325,11 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       if (parsed.verb !== 'project') {
         if (values.input !== undefined) request.input = await canonicalInput(values, stdin);
         if (parsed.verb === 'observe' && request.display === undefined) request.display = true;
+        // A human invocation asks for the capability's declared display
+        // document, because the declared document is the human reading. --json
+        // carries the canonical result and asks only what was requested.
+        else if (!json && request.display === undefined
+          && parsed.commandOperations?.operations?.[parsed.verb]?.display === true) request.display = true;
       }
       envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
     }
@@ -319,8 +337,16 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
         ...(parsed.commandOperations === undefined ? {} : { commandOperations: parsed.commandOperations }) }));
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
-    // result is the delivery. A direct argv invocation reads the outcome alone.
-    stdout.write(`${JSON.stringify(parsed.envelope === true ? result : result.outcome ?? result, null, 2)}\n`);
+    // result is the delivery. A direct argv invocation reads the declared
+    // output: --json is the canonical result, human mode is the declared display
+    // document, emitted by the generic block mechanic. No raw result is dumped
+    // as a human reading.
+    if (parsed.envelope === true) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    else {
+      const outcome = result.outcome ?? result;
+      if (json) stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+      else stdout.write(`${emitDisplay(outcome, values.format)}\n`);
+    }
     return 0;
   } catch (error) {
     if (error.code === 'EPIPE') return 0;

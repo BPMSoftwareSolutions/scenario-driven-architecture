@@ -495,9 +495,25 @@ public static class KernelEntry
             var bootConfiguration = boot;
             if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
                 bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
-            Action<JsonObject>? observe = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"
-                ? value => errorWriter.Write("SFX_OBSERVATION " + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n")
-                : null;
+            Action<JsonObject>? observe = null;
+            if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
+            {
+                if (jsonOutput)
+                    observe = value => errorWriter.Write("SFX_OBSERVATION "
+                        + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
+                else
+                {
+                    // The declared display entry owns the streamed bytes; the
+                    // terminal renders the glyph, time and framing. --json keeps
+                    // the machine stream exactly as the estate reports it.
+                    var clock = new DisplayOutput.StreamClock();
+                    observe = value =>
+                    {
+                        var line = DisplayOutput.ObservationLine(value, clock.Gap(value));
+                        if (line.Length > 0) errorWriter.Write(line + "\n");
+                    };
+                }
+            }
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
@@ -518,7 +534,14 @@ public static class KernelEntry
                 parsed = ParseCarrier(argv, commandOperations);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
+                // Observation always asks for the declared display; a human
+                // invocation asks for the capability's declared display document
+                // too, because the declared document is the human reading. --json
+                // carries the canonical result and asks only what was requested.
                 if (parsed.Verb == "observe" && !effective.ContainsKey("display"))
+                    effective["display"] = true;
+                else if (!jsonOutput && !effective.ContainsKey("display")
+                    && commandOperations?["operations"]?[parsed.Verb!]?["display"]?.GetValue<bool>() == true)
                     effective["display"] = true;
                 var input = CanonicalInput(parsed, inputReader);
                 if (input is not null) effective["input"] = input;
@@ -538,7 +561,23 @@ public static class KernelEntry
             if (parsed.Envelope)
                 outWriter.Write(result.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
             else
-                outWriter.Write((result["outcome"] ?? result).ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+            {
+                // The envelope is the wire protocol; a direct invocation reads the
+                // declared output. --json is the canonical result; human mode is
+                // the declared display document, emitted by the generic block
+                // mechanic. No raw result is dumped as a human reading.
+                var outcome = result["outcome"] as JsonObject ?? result;
+                if (jsonOutput)
+                    outWriter.Write(outcome.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                else
+                {
+                    var format = parsed.Values.TryGetValue("format", out var formatNode)
+                        ? formatNode?.GetValue<string>() : null;
+                    outWriter.Write(DisplayOutput.Emit(outcome, format) + "\n");
+                    if (observe is not null && stderr is not null)
+                    { /* the streamed span is the caller's; entries already printed */ }
+                }
+            }
             return 0;
         }
         catch (Exception error)

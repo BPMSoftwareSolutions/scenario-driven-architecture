@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
 
 namespace ScenarioKernel.Bootstrap;
@@ -301,6 +302,54 @@ public static class CommandCarrier
         {
             throw new InvalidOperationException(OutcomeFailureMessage(outcomeObject));
         }
+        // The declared display projection: the reader capability's own CLI
+        // interface names a declared transformation, and the declared expression
+        // builds the sfx-display-document.v1 document from the declared authority
+        // and the read's outcome. A reader operation's declared display is its
+        // reading; the carrier composes no document of its own.
+        var cli = InvocationBoot.ReadCliConfiguration(bundle);
+        JsonObject? display = null;
+        if (graphSource["interfaceAuthority"]?["interfaces"] is JsonArray interfaces)
+        {
+            foreach (var declared in interfaces.OfType<JsonObject>())
+            {
+                if (declared["kind"]?.GetValue<string>() != "cli") continue;
+                if (declared["configuration"]?["display"] is JsonObject declaredDisplay)
+                    display = (JsonObject)declaredDisplay.DeepClone();
+            }
+        }
+        display ??= cli["display"] as JsonObject;
+        JsonObject? displayProjection = null;
+        if (display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
+            && graphSource["semanticTransformations"] is JsonArray transformations)
+        {
+            foreach (var transformation in transformations.OfType<JsonObject>())
+            {
+                if (transformation["id"]?.GetValue<string>() != transformationId) continue;
+                var reading = InvocationBoot.DeriveReading(cli["readings"], request["observationAltitudes"]);
+                var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+                {
+                    ["selection"] = selection.DeepClone(),
+                    ["selected"] = selected.DeepClone(),
+                    ["scenarioInput"] = readerInput.DeepClone(),
+                    ["authority"] = graphSource.DeepClone(),
+                    ["plan"] = null,
+                    ["execution"] = outcome?.DeepClone(),
+                    ["reading"] = reading,
+                    ["view"] = view,
+                    ["input"] = readerInput.DeepClone(),
+                    ["root"] = readerInput.DeepClone()
+                };
+                var document = new SemanticTransformationEngine()
+                    .TransformInScope(transformation["expression"] as JsonObject ?? new JsonObject(), scope);
+                displayProjection = new JsonObject
+                {
+                    ["document"] = document?.DeepClone(),
+                    ["as"] = display["as"]?.DeepClone() ?? "json"
+                };
+                break;
+            }
+        }
         var evidence = new JsonObject
         {
             ["authoritySource"] = "DATABASE",
@@ -321,6 +370,8 @@ public static class CommandCarrier
             ["evidence"] = evidence
         };
         if (verb == "reveal") outcomeEnvelope["view"] = view;
+        if (displayProjection is not null) outcomeEnvelope["display"] = displayProjection;
+        else if (display is not null) outcomeEnvelope["display"] = display.DeepClone();
         return new JsonObject { ["disposition"] = "terminated", ["outcome"] = outcomeEnvelope };
     }
 

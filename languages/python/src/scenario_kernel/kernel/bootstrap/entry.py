@@ -24,6 +24,7 @@ from .command_carrier import execute_database_command, read_command_operations
 from .data_access import create_data_access
 from .database_connect_boundary import connection_string, create_database_connect_boundary
 from .database_read_session import with_database_read_session
+from .display_output import StreamClock, emit_display, observation_line
 from .invocation_boot import counting_query
 from .observation import create_observation_filter
 from .process_isolation import restrict_memory_process
@@ -502,11 +503,23 @@ def run_kernel_entry(
         boot_configuration = boot
         if values.get("config") is not None:
             boot_configuration = read_runtime_configuration(Path(str(values["config"])))
-        observe = (
-            (lambda value: err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"))
-            if os.environ.get("SIDEFX_OBSERVE") == "1"
-            else None
-        )
+        observe: Callable[[Mapping[str, Any]], None] | None = None
+        if os.environ.get("SIDEFX_OBSERVE") == "1":
+            if json_output:
+                def observe_json(value: Mapping[str, Any]) -> None:
+                    err.write("SFX_OBSERVATION " + json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+                observe = observe_json
+            else:
+                # The declared display entry owns the streamed bytes; the
+                # terminal renders the glyph, time and framing. --json keeps the
+                # machine stream exactly as the estate reports it.
+                clock = StreamClock()
+
+                def observe_human(value: Mapping[str, Any]) -> None:
+                    err.write(observation_line(value, clock.gap(value)) + "\n")
+
+                observe = observe_human
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
         if preflight.envelope:
             parsed = preflight
@@ -519,6 +532,18 @@ def run_kernel_entry(
             request = dict(parsed.request)
             if parsed.verb != "project":
                 if parsed.verb == "observe" and request.get("display") is None:
+                    request["display"] = True
+                # A human invocation asks for the capability's declared display
+                # document, because the declared document is the human reading.
+                # --json carries the canonical result and asks only what was
+                # requested.
+                elif (
+                    not json_output
+                    and request.get("display") is None
+                    and isinstance(command_operations.get("operations"), Mapping)
+                    and isinstance(command_operations["operations"].get(parsed.verb), Mapping)
+                    and command_operations["operations"][parsed.verb].get("display") is True
+                ):
                     request["display"] = True
                 if values.get("input") is not None:
                     request["input"] = _canonical_input(values, source)
@@ -535,7 +560,15 @@ def run_kernel_entry(
         if parsed.envelope:
             out.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
         else:
-            out.write(json.dumps(result.get("outcome", result), ensure_ascii=False, indent=2) + "\n")
+            # The envelope is the wire protocol; a direct invocation reads the
+            # declared output: --json is the canonical result, human mode is the
+            # declared display document, emitted by the generic block mechanic.
+            # No raw result is dumped as a human reading.
+            outcome = result.get("outcome", result)
+            if json_output:
+                out.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
+            else:
+                out.write(emit_display(outcome, values.get("format")) + "\n")
         return 0
     except BrokenPipeError:
         return 0

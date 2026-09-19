@@ -14,11 +14,17 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
+
 from .authority_read import read_authority
 from .data_access import DataAccess, content_bytes
 from .database_read_session import ReadSessionEvidence
 from .declared_operation_carrier import CarrierContext, execute_declared_capability
-from .invocation_boot import invoke_declared_capability_in_session
+from .invocation_boot import (
+    derive_reading,
+    invoke_declared_capability_in_session,
+    read_cli_configuration,
+)
 
 # The kernel carrier's declared operation vocabulary is one admitted authority
 # row in the database; this module holds no operation table of its own. A new
@@ -240,7 +246,7 @@ def _execute_reader_operation(
         plan_graph = plan_holder.get("graph")
         planned_cells = [
             {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
-            for cell in (plan_graph.get("cells") if isinstance(plan_graph, Mapping) else [])
+            for cell in ((plan_graph.get("cells") or []) if isinstance(plan_graph, Mapping) else [])
             if isinstance(cell, Mapping)
         ] if isinstance(plan_graph, Mapping) else []
         cell_testimony = subject_outcome.get("cellTestimony") if isinstance(subject_outcome, Mapping) else None
@@ -283,6 +289,39 @@ def _execute_reader_operation(
         outcome.get("disposition") == "failed" or outcome.get("code") == "CELL_EXECUTION_FAILED"
     ):
         raise RuntimeError(_outcome_failure_message(outcome) or "DECLARED_READ_FAILED")
+    # The declared display projection: the reader capability's own CLI interface
+    # names a declared transformation, and the declared expression builds the
+    # sfx-display-document.v1 document from the declared authority and the read's
+    # outcome. A reader operation's declared display is its reading; the carrier
+    # composes no document of its own.
+    cli = read_cli_configuration(bundle)
+    display: dict[str, Any] | None = None
+    interfaces = graph_source.get("interfaceAuthority")
+    if isinstance(interfaces, Mapping):
+        for declared in interfaces.get("interfaces") or []:
+            if isinstance(declared, Mapping) and declared.get("kind") == "cli":
+                configuration = declared.get("configuration")
+                if isinstance(configuration, Mapping) and isinstance(configuration.get("display"), Mapping):
+                    display = copy.deepcopy(dict(configuration["display"]))
+    if display is None and isinstance(cli.get("display"), Mapping):
+        display = copy.deepcopy(dict(cli["display"]))
+    display_projection: dict[str, Any] | None = None
+    if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str):
+        for transformation in graph_source.get("semanticTransformations") or []:
+            if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
+                reading = derive_reading(cli.get("readings"), request.get("observationAltitudes"))
+                document = evaluate(transformation.get("expression"), {
+                    "selection": copy.deepcopy(selection),
+                    "selected": copy.deepcopy(dict(selected)),
+                    "scenarioInput": copy.deepcopy(reader_input),
+                    "authority": copy.deepcopy(graph_source),
+                    "plan": None,
+                    "execution": copy.deepcopy(outcome),
+                    "reading": reading,
+                    "view": view,
+                })
+                display_projection = {"document": document, "as": display.get("as", "json")}
+                break
     evidence: dict[str, Any] = {
         "authoritySource": "DATABASE",
         "bodyStorage": "NOT_REQUESTED",
@@ -301,6 +340,7 @@ def _execute_reader_operation(
             "executions": [],
             "observations": [],
             **({"view": view} if verb == "reveal" else {}),
+            **({"display": display_projection} if display_projection else ({"display": display} if display else {})),
             "evidence": evidence,
         },
     }
