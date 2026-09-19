@@ -18,6 +18,10 @@ public static class KernelEntry
         new("^[a-z][a-z0-9.-]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex MediaIdentity =
         new("^[a-f0-9]{64}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+    // A declared provider identity (for example rapidapi/yahoo-finance166): the
+    // entity name is the provider's own declared id, never a kernel table.
+    private static readonly System.Text.RegularExpressions.Regex ProviderIdentity =
+        new("^[A-Za-z0-9][A-Za-z0-9._/-]*$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex ErrorCodePattern =
         new(@"\b[A-Z][A-Z0-9_]{2,}\b", System.Text.RegularExpressions.RegexOptions.Compiled);
     // The default delivery bound is the boot's request bound
@@ -70,6 +74,9 @@ public static class KernelEntry
           <entry> capability list [--namespace NAME]
           <entry> capability catalogue
           <entry> capability find <query> [--namespace NAME]
+          <entry> provider list
+          <entry> provider reveal <providerId>
+          <entry> provider set <providerId> --input <change.json>
           <entry> media artifact <digest>
           <entry> --stdin-envelope [--config FILE] [--timeout MS]
 
@@ -233,19 +240,36 @@ public static class KernelEntry
         var objectName = parsed.Positionals[0];
         var verb = parsed.Positionals.Count > 1 ? parsed.Positionals[1] : null;
         var operands = parsed.Positionals.Skip(2).ToList();
-        if (objectName is not ("capability" or "media"))
-            throw new CarrierError("COMMAND_REJECTED", $"Unknown entity {objectName}. Run --help.", 2);
+        // The entity and operation are resolved against the declared vocabulary:
+        // an operation row names its object and its verb (the key when no verb
+        // member is declared), so a new entity is a row, not a grammar branch.
         var operations = (JsonObject)commandOperations["operations"]!;
-        if (verb is null || !operations.ContainsKey(verb))
+        JsonObject? spec = null;
+        string? operation = null;
+        if (verb is not null)
+        {
+            foreach (var member in operations)
+            {
+                if (member.Value is not JsonObject candidate) continue;
+                if (candidate["object"]?.GetValue<string>() != objectName) continue;
+                var declaredVerb = candidate["verb"]?.GetValue<string>() ?? member.Key;
+                if (declaredVerb != verb) continue;
+                spec = (JsonObject)candidate.DeepClone();
+                operation = member.Key;
+                break;
+            }
+        }
+        if (spec is null || operation is null)
             throw new CarrierError("COMMAND_REJECTED", $"Unknown operation {objectName} {verb}. Run --help.", 2);
-        var spec = (JsonObject)operations[verb]!.DeepClone();
-        if (spec["object"]?.GetValue<string>() != objectName)
-            throw new CarrierError("COMMAND_REJECTED",
-                $"{verb} addresses {spec["object"]?.GetValue<string>()}, not {objectName}. Run --help.", 2);
-        var request = new JsonObject { ["object"] = objectName, ["verb"] = verb };
+        var request = new JsonObject { ["object"] = objectName, ["verb"] = spec["verb"]?.GetValue<string>() ?? operation };
         if (spec["subject"]?.GetValue<bool>() == true)
         {
-            var identity = spec["object"]?.GetValue<string>() == "capability" ? CapabilityIdentity : MediaIdentity;
+            var identity = spec["object"]?.GetValue<string>() switch
+            {
+                "provider" => ProviderIdentity,
+                "media" => MediaIdentity,
+                _ => CapabilityIdentity
+            };
             if (operands.Count != 1 || !identity.IsMatch(operands[0]))
                 throw new CarrierError("USAGE_ERROR",
                     $"Supply one {spec["object"]?.GetValue<string>()} identity for {objectName} {verb}.", 2);
@@ -294,7 +318,7 @@ public static class KernelEntry
             }
             else request["observationAltitudes"] = altitudes.DeepClone();
         }
-        parsed.Verb = verb;
+        parsed.Verb = operation;
         parsed.Request = request;
         return parsed;
     }

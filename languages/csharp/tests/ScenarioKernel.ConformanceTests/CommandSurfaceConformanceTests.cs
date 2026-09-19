@@ -60,7 +60,11 @@ public sealed class CommandSurfaceConformanceTests
 
     private static JsonObject Request(string operation, JsonObject spec)
     {
-        var request = new JsonObject { ["object"] = spec["object"]!.GetValue<string>(), ["verb"] = operation };
+        var request = new JsonObject
+        {
+            ["object"] = spec["object"]!.GetValue<string>(),
+            ["verb"] = spec["verb"]?.GetValue<string>() ?? operation
+        };
         if (spec["subject"]?.GetValue<bool>() == true)
             request["subject"] = spec["object"]!.GetValue<string>() == "media" ? new string('a', 64) : "say-hello-world";
         if (spec["query"]?.GetValue<bool>() == true) request["query"] = "hello";
@@ -189,14 +193,18 @@ public sealed class CommandSurfaceConformanceTests
         if (!ConnectionAvailable) return;
         var vocabulary = await LiveVocabularyAsync();
         var operations = (JsonObject)vocabulary["operations"]!;
-        var offered = new[] { "invoke", "observe", "circuit", "reveal", "catalogue", "list", "find", "artifact" };
+        var offered = new[]
+        {
+            "invoke", "observe", "circuit", "reveal", "catalogue", "list", "find", "artifact",
+            "providerList", "providerReveal", "providerSet"
+        };
         Assert.Equal(offered.OrderBy(name => name, StringComparer.Ordinal),
             operations.Select(member => member.Key).OrderBy(name => name, StringComparer.Ordinal));
         foreach (var member in operations)
         {
             var spec = (JsonObject)member.Value!;
             var validated = CommandCarrier.Validate(Envelope(member.Key, Request(member.Key, spec)), vocabulary);
-            Assert.Equal(member.Key, validated["verb"]!.GetValue<string>());
+            Assert.Equal(spec["verb"]?.GetValue<string>() ?? member.Key, validated["verb"]!.GetValue<string>());
         }
     }
 

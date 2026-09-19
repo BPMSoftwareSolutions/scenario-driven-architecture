@@ -64,6 +64,19 @@ export function namedPresentationOperation(commandOperations, name) {
   return object(spec) && typeof spec.reader === 'string' && spec.reader.length > 0 ? name : undefined;
 }
 
+// The declared spec for a request, resolved by the pair (object, verb): a row
+// may be keyed object-qualified while carrying the entity verb the request uses.
+export function declaredOperation(commandOperations, request) {
+  const operations = commandOperations?.operations ?? {};
+  for (const [key, spec] of Object.entries(operations)) {
+    if (!object(spec)) continue;
+    if (spec.object !== request?.object) continue;
+    if ((spec.verb ?? key) !== request?.verb) continue;
+    return spec;
+  }
+  return undefined;
+}
+
 // The capability's CLI interface configuration (input mapping, display projection),
 // read from its own interface declaration. A capability that declares none keeps the
 // canonical input and returns the full outcome unchanged.
@@ -139,8 +152,9 @@ export function validateDatabaseCommand(envelope, commandOperations) {
   if (!object(envelope) || envelope.deliveryType !== 'sfx-command-delivery.v1'
     || !Object.keys(envelope).every(key => ['deliveryType', 'operation', 'request'].includes(key))) throw new Error('DELIVERY_PROTOCOL_REJECTED');
   const request = envelope.request;
-  const spec = Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined;
-  if (!spec || !object(request) || request.object !== spec.object || request.verb !== envelope.operation) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
+  const spec = declaredOperation(commandOperations, request) ?? (Object.hasOwn(operations, envelope.operation) ? operations[envelope.operation] : undefined);
+  const declaredVerb = spec?.verb ?? envelope.operation;
+  if (!spec || !object(request) || request.object !== spec.object || request.verb !== declaredVerb) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
   const present = value => typeof value === 'string' && value.length > 0;
   if (!Object.keys(request).every(key => requestFields.includes(key))
     || (spec.subject ? !present(request.subject) : request.subject !== undefined)
@@ -288,7 +302,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // display transformation turns them into the delivered document. Nothing
   // here shapes, names, counts or orders what a read returns.
   const view = request.as ?? commandOperations.defaultView;
-  const readerCapability = commandOperations.operations[request.verb]?.readers?.[view] ?? commandOperations.operations[request.verb]?.reader;
+  const requestSpec = declaredOperation(commandOperations, request);
+  const readerCapability = requestSpec?.readers?.[view] ?? requestSpec?.reader;
   const declaredCapabilityId = readerCapability ?? selection.capabilityId;
   const bundle = await measure('readAuthority', () => readSelectedAuthority(
     readerCapability === undefined ? selection : { capabilityId: readerCapability },
@@ -342,12 +357,15 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // live circuit. The subject is never an execution input.
   let input;
   if (readerCapability) input = circuitRequest ?? {
-    ...(request.subject === undefined ? {} : { capabilityId: request.subject }),
+    ...(request.subject === undefined ? {} : request.object === 'provider' ? { providerId: request.subject } : { capabilityId: request.subject }),
     ...(request.query === undefined ? {} : { query: request.query }),
     ...(selection.namespaceId === undefined ? {} : { namespaceId: selection.namespaceId }),
     ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
     ...(request.verb === 'circuit' || (request.verb === 'reveal' && view === 'circuit') ? { operation: 'circuit' } : {}),
     ...(request.verb === 'artifact' ? { operation: 'artifact', artifactDigest: request.subject } : {}),
+    // A declared reader operation may carry the canonical command input (for
+    // example the authored change document of provider set).
+    ...(request.input === undefined ? {} : { input: structuredClone(request.input) }),
     ...(typeof request.input?.viewId === 'string' ? { viewId: request.input.viewId } : {}) };
   else if (typeof request.input !== 'string') input = structuredClone(request.input);
   else {
@@ -523,7 +541,9 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   const observedPathDigest = request.verb === 'observe' && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
   return { disposition: 'terminated',
-    outcome: { capabilityId: selection.capabilityId, scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
+    outcome: { capabilityId: request.object === 'provider' && readerCapability !== undefined ? readerCapability : selection.capabilityId,
+      scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
+      ...(request.object === 'provider' && request.subject !== undefined ? { providerId: request.subject } : {}),
       ...(readerCapability !== undefined && request.verb === 'reveal' ? { view } : {}),
       ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
       ...(observationProjection ? { overlay: observationProjection.overlay, story: observationProjection.story } : {}),

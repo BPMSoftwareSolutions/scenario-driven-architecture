@@ -54,6 +54,27 @@ def _named_presentation_operation(command_operations: Mapping[str, Any], name: o
     return name if isinstance(reader, str) and reader else None
 
 
+def _declared_operation(command_operations: Mapping[str, Any], request: object) -> Mapping[str, Any] | None:
+    """The declared spec for a request, resolved by the pair (object, verb).
+
+    A row may be keyed object-qualified while carrying the entity verb the
+    request uses; a row without a verb member is its own verb.
+    """
+
+    operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
+    if not isinstance(operations, Mapping) or not isinstance(request, Mapping):
+        return None
+    for key, candidate in operations.items():
+        if not isinstance(candidate, Mapping):
+            continue
+        if candidate.get("object") != request.get("object"):
+            continue
+        if (candidate.get("verb") or key) != request.get("verb"):
+            continue
+        return candidate
+    return None
+
+
 class DatabaseCommandRejected(RuntimeError):
     """A command envelope the declared vocabulary does not admit."""
 
@@ -97,8 +118,14 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
         raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
     request = envelope.get("request")
     operation = envelope.get("operation")
-    spec = operations.get(operation) if isinstance(operation, str) else None
-    if not isinstance(spec, Mapping) or not isinstance(request, Mapping) or request.get("object") != spec.get("object") or request.get("verb") != operation:
+    spec = _declared_operation(command_operations, request)
+    declared_verb = (spec.get("verb") or operation) if isinstance(spec, Mapping) else operation
+    if (
+        not isinstance(spec, Mapping)
+        or not isinstance(request, Mapping)
+        or request.get("object") != spec.get("object")
+        or request.get("verb") != declared_verb
+    ):
         raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
     if not all(key in _REQUEST_FIELDS for key in request):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
@@ -312,7 +339,9 @@ def _execute_reader_operation(
 ) -> dict[str, Any]:
     operations = authority["operations"]
     verb = str(request["verb"])
-    spec = operations[verb]
+    spec = _declared_operation(authority, request)
+    if not isinstance(spec, Mapping):
+        raise RuntimeError("DATABASE_OPERATION_NOT_OFFERED")
     selected_scenario_id = request.get("scenario")
     if selected_scenario_id is None and isinstance(request.get("input"), Mapping):
         candidate = request["input"].get("scenarioId")
@@ -393,7 +422,9 @@ def _execute_reader_operation(
     else:
         reader_input = {}
         if request.get("subject") is not None:
-            reader_input["capabilityId"] = request["subject"]
+            # The reader's declared request names the subject by its own entity:
+            # a provider read receives providerId, a capability read capabilityId.
+            reader_input["providerId" if spec.get("object") == "provider" else "capabilityId"] = request["subject"]
         if request.get("query") is not None:
             reader_input["query"] = request["query"]
         if selection.get("namespaceId") is not None:
@@ -405,6 +436,10 @@ def _execute_reader_operation(
         if verb == "artifact":
             reader_input["operation"] = "artifact"
             reader_input["artifactDigest"] = request["subject"]
+        # A declared reader operation may carry the canonical command input (for
+        # example the authored change document of provider set).
+        if request.get("input") is not None:
+            reader_input["input"] = request["input"]
         declared_input = request.get("input")
         if isinstance(declared_input, Mapping) and isinstance(declared_input.get("viewId"), str):
             reader_input["viewId"] = declared_input["viewId"]
@@ -458,14 +493,16 @@ def _execute_reader_operation(
         "viewDefinitionDigest": bundle.authority.get("viewDefinitionDigest"),
         "readSession": session_evidence.as_dict(),
     }
+    provider_object = spec.get("object") == "provider"
     return {
         "disposition": "terminated",
         "outcome": {
-            "capabilityId": selection.get("capabilityId") or reader_capability,
+            "capabilityId": reader_capability if provider_object else (selection.get("capabilityId") or reader_capability),
             "scenarioId": selected.get("scenario_id"),
             "result": outcome,
             "executions": [],
             "observations": [],
+            **({"providerId": request["subject"]} if provider_object and request.get("subject") is not None else {}),
             **({"view": view} if verb == "reveal" else {}),
             **({"display": display_projection} if display_projection else ({"display": display} if display else {})),
             "evidence": evidence,

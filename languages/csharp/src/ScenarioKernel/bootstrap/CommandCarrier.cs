@@ -85,9 +85,13 @@ public static class CommandCarrier
         var request = closed["request"] as JsonObject;
         var operation = closed["operation"]?.GetValue<string>();
         var spec = operation is null ? null : operations[operation] as JsonObject;
+        // An operation row declares its verb; a row without a verb member is its
+        // own verb (the retained capability operations). The operation key may
+        // therefore be object-qualified while the request carries the verb.
+        var declaredVerb = spec?["verb"]?.GetValue<string>() ?? operation;
         if (spec is null || request is null
             || request["object"]?.GetValue<string>() != spec["object"]?.GetValue<string>()
-            || request["verb"]?.GetValue<string>() != operation)
+            || request["verb"]?.GetValue<string>() != declaredVerb)
             throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
         if (request.Any(member => !RequestFields.Contains(member.Key)))
             throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
@@ -267,7 +271,19 @@ public static class CommandCarrier
     {
         var operations = (JsonObject)authority["operations"]!;
         var verb = request["verb"]!.GetValue<string>();
-        var spec = (JsonObject)operations[verb]!;
+        var operationObject = request["object"]?.GetValue<string>();
+        // The declared spec is resolved by the pair (object, verb): a row may be
+        // keyed object-qualified while carrying the entity verb the request uses.
+        JsonObject? spec = null;
+        foreach (var member in operations)
+        {
+            if (member.Value is not JsonObject candidate) continue;
+            if (candidate["object"]?.GetValue<string>() != operationObject) continue;
+            if ((candidate["verb"]?.GetValue<string>() ?? member.Key) != verb) continue;
+            spec = candidate;
+            break;
+        }
+        if (spec is null) throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
         var selectedScenarioId = request["scenario"]?.GetValue<string>();
         if (selectedScenarioId is null && request["input"] is JsonObject input)
             selectedScenarioId = input["scenarioId"]?.GetValue<string>();
@@ -349,10 +365,25 @@ public static class CommandCarrier
         else
         {
             readerInput = new JsonObject();
-            if (request["subject"] is not null) readerInput["capabilityId"] = request["subject"]!.DeepClone();
+            if (request["subject"] is not null)
+            {
+                // The reader's declared request names the subject by its own
+                // entity: a provider read receives providerId, a capability read
+                // capabilityId.
+                var subjectField = spec["object"]?.GetValue<string>() switch
+                {
+                    "provider" => "providerId",
+                    _ => "capabilityId"
+                };
+                readerInput[subjectField] = request["subject"]!.DeepClone();
+            }
             if (request["query"] is not null) readerInput["query"] = request["query"]!.DeepClone();
             if (selection["namespaceId"] is not null) readerInput["namespaceId"] = selection["namespaceId"]!.DeepClone();
             if (selectedScenarioId is not null) readerInput["scenarioId"] = selectedScenarioId;
+            // A declared reader operation may carry the canonical command input
+            // (for example the authored change document of provider set); it is
+            // passed through under the read's own input member.
+            if (request["input"] is not null) readerInput["input"] = request["input"]!.DeepClone();
             if (verb == "circuit" || (verb == "reveal" && view == "circuit")) readerInput["operation"] = "circuit";
             if (verb == "artifact")
             {
@@ -446,15 +477,21 @@ public static class CommandCarrier
             ["viewDefinitionDigest"] = bundle.Authority["viewDefinitionDigest"]?.DeepClone(),
             ["readSession"] = sessionEvidence.ToJson()
         };
+        var providerObject = spec["object"]?.GetValue<string>() == "provider";
         var outcomeEnvelope = new JsonObject
         {
-            ["capabilityId"] = selection["capabilityId"]?.DeepClone() ?? readerCapability,
+            // A provider operation names the provider it addressed; the reader is
+            // the capability that served it. A capability operation keeps its
+            // subject as the capabilityId.
+            ["capabilityId"] = providerObject ? readerCapability : selection["capabilityId"]?.DeepClone() ?? readerCapability,
             ["scenarioId"] = selected["scenario_id"]?.DeepClone(),
             ["result"] = outcome?.DeepClone(),
             ["executions"] = new JsonArray(),
             ["observations"] = new JsonArray(),
             ["evidence"] = evidence
         };
+        if (providerObject && request["subject"] is not null)
+            outcomeEnvelope["providerId"] = request["subject"]!.DeepClone();
         if (verb == "reveal") outcomeEnvelope["view"] = view;
         if (displayProjection is not null) outcomeEnvelope["display"] = displayProjection;
         else if (display is not null) outcomeEnvelope["display"] = display.DeepClone();

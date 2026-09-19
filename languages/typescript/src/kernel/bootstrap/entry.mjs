@@ -16,6 +16,9 @@ export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'pro
 const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
 const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
 const MEDIA_IDENTITY = /^[a-f0-9]{64}$/;
+// A declared provider identity (for example rapidapi/yahoo-finance166): the
+// entity name is the provider's own declared id, never a carrier table.
+const PROVIDER_IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 // The default delivery bound is the boot's request bound: the recorded
 // acceptance's agent-lane invocation is a live governed model exchange and must
 // not be bounded more tightly than the boot's own request timeout.
@@ -131,19 +134,24 @@ async function parseCarrier(argv, resolveCommandOperations) {
   // is built from it, never from a table carried here.
   const commandOperations = await resolveCommandOperations(values.config);
   const operations = commandOperations.operations;
-  const COMMAND_OPERATIONS = Object.freeze([...Object.keys(operations), 'project']);
   const [object, verb, ...operands] = positionals;
-  if (object !== 'capability' && object !== 'media') {
-    throw new KernelCarrierError('COMMAND_REJECTED', `Unknown entity ${object}. Run --help.`, 2);
-  }
-  if (!COMMAND_OPERATIONS.includes(verb)) {
+  if (verb === undefined) throw new KernelCarrierError('COMMAND_REJECTED', 'A command operand is required. Run --help.', 2);
+  // The entity and operation are resolved against the declared vocabulary: an
+  // operation row names its object and its verb (the key when no verb member is
+  // declared), so a new entity is a row, not a grammar branch. The projection
+  // lifecycle is served by the delivery and is not a declared carrier row.
+  const declared = verb === 'project' ? undefined
+    : Object.keys(operations).find(key => operations[key]?.object === object
+      && (operations[key]?.verb ?? key) === verb);
+  const operation = verb === 'project' ? 'project' : declared;
+  const spec = verb === 'project' ? { object: 'capability', subject: true } : operations[declared];
+  if (spec === undefined) {
     throw new KernelCarrierError('COMMAND_REJECTED', `Unknown operation ${object} ${verb}. Run --help.`, 2);
   }
-  const spec = verb === 'project' ? { object: 'capability', subject: true } : operations[verb];
-  if (spec.object !== object) throw new KernelCarrierError('COMMAND_REJECTED', `${verb} addresses ${spec.object}, not ${object}. Run --help.`, 2);
-  const request = { object, verb };
+  const request = { object, verb: spec.verb ?? operation };
   if (spec.subject) {
-    if (operands.length !== 1 || !(spec.object === 'media' ? MEDIA_IDENTITY : CAPABILITY_IDENTITY).test(operands[0])) {
+    const identity = spec.object === 'provider' ? PROVIDER_IDENTITY : spec.object === 'media' ? MEDIA_IDENTITY : CAPABILITY_IDENTITY;
+    if (operands.length !== 1 || !identity.test(operands[0])) {
       throw new KernelCarrierError('USAGE_ERROR', `Supply one ${spec.object} identity for ${object} ${verb}.`, 2);
     }
     request.subject = operands[0];
@@ -185,7 +193,7 @@ async function parseCarrier(argv, resolveCommandOperations) {
       ? (values.trace === true ? [...OBSERVATION_ALTITUDES] : ['scenario'])
       : values['observation-altitude'];
   }
-  return { values, verb, request, commandOperations };
+  return { values, verb: operation, request, commandOperations };
 }
 
 function validateTimeout(value) {

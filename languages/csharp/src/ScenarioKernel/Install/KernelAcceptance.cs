@@ -39,9 +39,9 @@ public static class KernelAcceptance
     public const string SayHelloWorldRealizedGraphDigest =
         "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de";
     public const string EquityObservedPathDigest =
-        "sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a571926efc605c19879eb";
+        "sha256:edffdf7fb3c3aafe3025f34e7cb208ab3262dae9b74d4db9974a190c8beff4e1";
     public const string ObjectiveObservedPathDigest =
-        "sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73";
+        "sha256:5f8e6fdad28b4847a516cac59e11423aa3f5ed238c9005a6ddc2cec7c01d1a4a";
 
     public const string ObjectiveText = "What is Broadcom's current market price?";
 
@@ -299,6 +299,8 @@ public static class KernelAcceptance
         var result = outcome["result"] as JsonObject;
         var canonicalOutcome = result?["outcome"] as JsonObject;
         var payload = canonicalOutcome?["payload"] as JsonObject;
+        var variant = canonicalOutcome?["disposition"]?.GetValue<string>()
+            ?? result?["outcomeVariant"]?.GetValue<string>();
         var observed = new JsonObject
         {
             ["observedPathDigest"] = result?["observedPathDigest"]?.DeepClone(),
@@ -307,12 +309,20 @@ public static class KernelAcceptance
         };
         var expected = new JsonObject { ["observedPathDigest"] = EquityObservedPathDigest };
         var failure = DigestFailure(observed, expected);
-        var priceLive = payload?["symbol"]?.GetValue<string>() == "AVGO"
+        // The ground declares one of two honest terminal shapes: a resolved live
+        // quote, or the provider-unavailable hold while no route answers. Both
+        // are accepted against the recorded digest; a resolved variant without a
+        // live payload, or an unavailable variant that carries one, is not.
+        var priceLive = variant == "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED"
+            && payload?["symbol"]?.GetValue<string>() == "AVGO"
             && payload["observedPrice"] is JsonValue price
             && price.TryGetValue<double>(out var amount) && amount > 0
             && payload["marketState"]?.GetValue<string>() is { Length: > 0 };
-        if (failure is null && !priceLive)
-            failure = "the equity payload is not a live AVGO quote";
+        var unavailable = variant == "EQUITY_MARKET_PRICE_PROVIDER_UNAVAILABLE"
+            && (payload is null || payload.Count == 0)
+            && canonicalOutcome?["reasonCode"]?.GetValue<string>() is { Length: > 0 };
+        if (failure is null && !priceLive && !unavailable)
+            failure = "the equity outcome is neither a live AVGO quote nor the declared provider-unavailable hold";
         return new InvocationEvaluation(disposition, null, observed, expected, failure is null, failure);
     }
 

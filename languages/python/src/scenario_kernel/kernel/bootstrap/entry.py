@@ -41,6 +41,9 @@ OBSERVATION_ALTITUDES = ("scenario", "mechanic", "provider", "physical")
 _INPUT_TYPES = ("json", "text", "number", "boolean")
 _CAPABILITY_IDENTITY = re.compile(r"^[a-z][a-z0-9.-]*$")
 _MEDIA_IDENTITY = re.compile(r"^[a-f0-9]{64}$")
+# A declared provider identity (for example rapidapi/yahoo-finance166): the
+# entity name is the provider's own declared id, never a carrier table.
+_PROVIDER_IDENTITY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 # The default delivery bound is the boot's request bound: the recorded
 # acceptance's agent-lane invocation is a live governed model exchange and must
 # not be bounded more tightly than the boot's own request timeout.
@@ -212,17 +215,39 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
     if input_type is not None and input_type not in _INPUT_TYPES:
         raise KernelCarrierError("USAGE_ERROR", "--input-type must be json, text, number or boolean.", 2)
     object_name, verb, *operands = positionals
-    if object_name not in ("capability", "media"):
-        raise KernelCarrierError("COMMAND_REJECTED", f"Unknown entity {object_name}. Run --help.", 2)
     operations = command_operations.get("operations")
-    if not isinstance(operations, Mapping) or verb not in operations and verb != "project":
+    if not isinstance(operations, Mapping) or verb is None:
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
-    spec = {"object": "capability", "subject": True} if verb == "project" else operations[verb]
-    if spec.get("object") != object_name:
-        raise KernelCarrierError("COMMAND_REJECTED", f"{verb} addresses {spec.get('object')}, not {object_name}. Run --help.", 2)
-    request: dict[str, Any] = {"object": object_name, "verb": verb}
+    # The entity and operation are resolved against the declared vocabulary: an
+    # operation row names its object and its verb (the key when no verb member is
+    # declared), so a new entity is a row, not a grammar branch. The projection
+    # lifecycle is served by the delivery and is not a declared carrier row.
+    if verb == "project":
+        operation: str | None = "project"
+        spec: Mapping[str, Any] = {"object": "capability", "subject": True}
+    else:
+        operation = next(
+            (
+                key
+                for key, candidate in operations.items()
+                if isinstance(candidate, Mapping)
+                and candidate.get("object") == object_name
+                and (candidate.get("verb") or key) == verb
+            ),
+            None,
+        )
+        spec = operations[operation] if operation is not None else None
+    if not isinstance(spec, Mapping) or operation is None:
+        raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
+    request: dict[str, Any] = {"object": object_name, "verb": spec.get("verb") or operation}
     if spec.get("subject"):
-        identity = _CAPABILITY_IDENTITY if spec.get("object") == "capability" else _MEDIA_IDENTITY
+        identity = (
+            _PROVIDER_IDENTITY
+            if spec.get("object") == "provider"
+            else _CAPABILITY_IDENTITY
+            if spec.get("object") == "capability"
+            else _MEDIA_IDENTITY
+        )
         if len(operands) != 1 or not identity.match(operands[0]):
             raise KernelCarrierError("USAGE_ERROR", f"Supply one {spec.get('object')} identity for {object_name} {verb}.", 2)
         request["subject"] = operands[0]
@@ -273,7 +298,7 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
             request["observationAltitudes"] = list(OBSERVATION_ALTITUDES) if values.get("trace") is True else ["scenario"]
         else:
             request["observationAltitudes"] = altitudes
-    return ParsedCarrier(values=values, verb=verb, request=request)
+    return ParsedCarrier(values=values, verb=operation, request=request)
 
 
 def _validate_timeout(value: str) -> None:
