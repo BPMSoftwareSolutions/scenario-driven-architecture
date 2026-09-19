@@ -28,11 +28,27 @@ test('host rid and default roots follow the install matrix', () => {
   assert.ok(defaultInstallRoot({ XDG_DATA_HOME: '/data' }, 'linux').replaceAll('\\', '/').endsWith('sfx/kernel'));
 });
 
-test('a non-Windows manifest resolves the Node entry command', () => {
+test('a non-Windows manifest resolves the Node entry command under the permission model', () => {
   const installRoot = path.join(os.tmpdir(), 'sfx-node-accept-resolve');
   for (const rid of ['osx-x64', 'osx-arm64', 'linux-x64', 'linux-arm64']) {
-    const args = nodeEntryArgs(installRoot, RIDS[rid].hostOs);
+    const hostOs = RIDS[rid].hostOs;
+    const args = nodeEntryArgs(installRoot, hostOs);
     assert.ok(Array.isArray(args) && args.length > 0, `${rid} records entry args`);
+    assert.ok(args.includes('--experimental-permission'), `${rid} carries the Node permission model`);
+    const sfxRoot = hostOs === 'macos'
+      ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
+      : path.join(process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local', 'share'), 'sfx');
+    assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-read=')), [
+      '--allow-fs-read={installRoot}/languages',
+      '--allow-fs-read={installRoot}/node_modules',
+      '--allow-fs-read={installRoot}/kernel',
+      '--allow-fs-read={installRoot}/kernel-host.json',
+      '--allow-fs-read={installRoot}/package.json',
+      `--allow-fs-read=${path.join(sfxRoot, 'vault')}`,
+      `--allow-fs-read=${path.join(sfxRoot, 'credential-vault-keys')}`
+    ], `${rid} grants the install root, authority and vault reads`);
+    assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), [],
+      `${rid} grants no filesystem write`);
     const manifest = buildManifest({
       rid, language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
       publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
@@ -51,17 +67,16 @@ test('a non-Windows manifest resolves the Node entry command', () => {
   }
 });
 
-test('macOS installs declare one host vault and grant only its write roots', () => {
+test('macOS installs declare one host vault and grant only its read roots', () => {
   const boot = nodeBootConfiguration('macos');
   assert.equal(boot.credentialStoreRealization.providerProfileId, 'macos-keychain-credential-store-provider');
   assert.equal(boot.credentialVaultStoreLocator, '~/Library/Application Support/sfx/vault');
   assert.equal(boot.credentialVaultLocatorBindings['%LOCALAPPDATA%\\sfx\\vault'], boot.credentialVaultStoreLocator);
   const args = nodeEntryArgs('/installed', 'macos');
   assert.ok(args.includes('--experimental-permission'));
-  assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), [
-    `--allow-fs-write=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'vault')}`,
-    `--allow-fs-write=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'credential-vault-keys')}`
-  ]);
+  assert.deepEqual(args.filter(arg => arg.startsWith('--allow-fs-write=')), []);
+  assert.ok(args.includes(
+    `--allow-fs-read=${path.join(os.homedir(), 'Library', 'Application Support', 'sfx', 'vault')}`));
   const permissionProbe = spawnSync(process.execPath, [...args.slice(0, -4), '-e',
     `console.log(JSON.stringify([
       process.permission.has('fs.write'),
@@ -70,7 +85,7 @@ test('macOS installs declare one host vault and grant only its write roots', () 
       process.permission.has('fs.read', '/installed/embodiments')
     ]))`], { encoding: 'utf8' });
   assert.equal(permissionProbe.status, 0, permissionProbe.stderr);
-  assert.deepEqual(JSON.parse(permissionProbe.stdout), [false, true, false, false]);
+  assert.deepEqual(JSON.parse(permissionProbe.stdout), [false, false, false, false]);
   for (const host of ['windows', 'linux']) {
     assert.equal(nodeBootConfiguration(host).credentialStoreRealization.providerProfileId,
       host === 'windows' ? 'windows-credential-store-provider' : 'linux-secret-service-credential-store-provider');

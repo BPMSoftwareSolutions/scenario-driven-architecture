@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 
 namespace ScenarioKernel.Bootstrap;
 
@@ -142,7 +143,7 @@ public static class CommandCarrier
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId);
         }
-        return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, cancellationToken);
+        return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery, cancellationToken);
     }
 
     private static async Task<JsonObject> ExecuteReaderOperationAsync(
@@ -151,6 +152,7 @@ public static class CommandCarrier
         string sdaRoot,
         DataAccess dataAccess,
         ReadSessionEvidence sessionEvidence,
+        ReadQuerySession readQuery,
         CancellationToken cancellationToken)
     {
         var operations = (JsonObject)authority["operations"]!;
@@ -189,18 +191,29 @@ public static class CommandCarrier
             readerInput["viewId"] = viewId.DeepClone();
         var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = readerInput;
-        var context = new CarrierContext { SdaRoot = sdaRoot, DataAccess = dataAccess };
+        // A reader operation executes its declared read under the same host
+        // bindings the invocation path adopts: the pinned read session's query
+        // seam and the boot's non-secret roots. Without it the declared read's
+        // SQL port has no executor and the read cannot dispatch.
+        var hostBindings = new KernelHostBindings
+        {
+            Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
+            ReadQuery = InvocationBoot.CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken)
+        };
+        var context = new CarrierContext
+        {
+            SdaRoot = sdaRoot,
+            DataAccess = dataAccess,
+            Host = hostBindings,
+            Mechanics = bundle.Mechanics
+        };
         var outcome = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
             "run-declared-graph", graphSource, context, cancellationToken: cancellationToken);
         if (outcome is JsonObject outcomeObject
             && (outcomeObject["disposition"]?.GetValue<string>() == "failed"
                 || outcomeObject["code"]?.GetValue<string>() == "CELL_EXECUTION_FAILED"))
         {
-            var message = outcomeObject["error"]?["message"]?.GetValue<string>()
-                ?? outcomeObject["message"]?.GetValue<string>()
-                ?? outcomeObject["errorCode"]?.GetValue<string>()
-                ?? "DECLARED_READ_FAILED";
-            throw new InvalidOperationException(message);
+            throw new InvalidOperationException(OutcomeFailureMessage(outcomeObject));
         }
         var evidence = new JsonObject
         {
@@ -223,5 +236,28 @@ public static class CommandCarrier
         };
         if (verb == "reveal") outcomeEnvelope["view"] = view;
         return new JsonObject { ["disposition"] = "terminated", ["outcome"] = outcomeEnvelope };
+    }
+
+    /// <summary>
+    /// A failed declared read is attributable: the read's own message, code or
+    /// error code is raised, with a serialized fallback before the generic
+    /// collapse. The fallback is diagnostic last resort, never a substitute for
+    /// a declared failure's cause.
+    /// </summary>
+    private static string OutcomeFailureMessage(JsonObject outcome)
+    {
+        var candidates = new List<JsonObject>();
+        if (outcome["error"] is JsonObject nested) candidates.Add(nested);
+        candidates.Add(outcome);
+        foreach (var candidate in candidates)
+        {
+            foreach (var key in new[] { "message", "errorCode", "code" })
+            {
+                if (candidate[key]?.GetValue<string>() is { Length: > 0 } value) return value;
+            }
+        }
+        var match = System.Text.RegularExpressions.Regex.Match(
+            outcome.ToJsonString(), "\"message\":\"([^\"]+)\"");
+        return match.Success ? match.Groups[1].Value : "DECLARED_READ_FAILED";
     }
 }

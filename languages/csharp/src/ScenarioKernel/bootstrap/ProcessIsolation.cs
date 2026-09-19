@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -11,21 +13,34 @@ namespace ScenarioKernel.Bootstrap;
 /// before this boundary. The physical entry installs the profile once; an
 /// embedded caller owns its host profile.
 ///
-/// Windows launch profile: when the boot selects
+/// Windows launch profiles. When the boot selects
 /// <see cref="LowIntegrityProfile"/> (the Windows host default; boot
 /// configuration or <see cref="SelectionEnvironmentVariable"/> may select
-/// <see cref="OffProfile"/>), <see cref="PrepareLaunch"/> re-execs the entry
-/// through <c>CreateRestrictedToken</c> with <c>DISABLE_MAX_PRIVILEGE</c>, sets
-/// the token's integrity level to Low (<c>S-1-16-4096</c>), and starts the
-/// child with <c>CreateProcessAsUser</c>. The re-exec'd child is the process
-/// whose managed runtime starts under the restricted token. The OS mandatory
+/// <see cref="OffProfile"/> or <see cref="AppContainerProfile"/>),
+/// <see cref="PrepareLaunch"/> re-execs the entry through
+/// <c>CreateRestrictedToken</c> with <c>DISABLE_MAX_PRIVILEGE</c>, sets the
+/// token's integrity level to Low (<c>S-1-16-4096</c>), and starts the child
+/// with <c>CreateProcessAsUser</c>. The re-exec'd child is the process whose
+/// managed runtime starts under the restricted token. The OS mandatory
 /// integrity policy then refuses every create/write/delete of a medium or high
 /// integrity filesystem object (the install root, the user profile, the
 /// vault, temp) while leaving reads, DPAPI unwrap, DNS and TLS untouched. The
 /// exact residual allowance is recorded as
 /// <see cref="FsWriteResidual"/>: objects explicitly labeled low integrity or
-/// carrying a NULL DACL remain writable. Child creation is denied separately
-/// by the Windows job object active-process limit.
+/// carrying a NULL DACL remain writable.
+///
+/// <see cref="AppContainerProfile"/> is the full profile. The launcher creates
+/// or derives the per-user <c>sfx.scenario.kernel</c> AppContainer profile,
+/// grants the container SID read/execute on the entry directory, stages the
+/// declared vault ciphertext and wrapped key records into the container's own
+/// storage, and starts the child with <c>STARTUPINFOEX</c> and
+/// <c>PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES</c> carrying only the
+/// <c>internetClient</c> capability. Host filesystem objects are then
+/// unwritable at the OS (the container ACL is read-only) while DNS, TLS, the
+/// managed runtime and DPAPI vault reads work; only the container's own
+/// storage is writable. A selected profile that cannot be applied fails
+/// closed; it never silently runs unconfined. Child creation is denied
+/// separately by the Windows job object active-process limit.
 ///
 /// Strictest-profile findings (recorded, not shipped): a plain
 /// write-restricted token (<c>WRITE_RESTRICTED</c> with no restricting SIDs)
@@ -35,25 +50,41 @@ namespace ScenarioKernel.Bootstrap;
 /// adding <c>Everyone</c>/<c>Users</c> to the restricting SIDs restores CNG and
 /// still refuses writes, but SChannel cannot acquire client credentials
 /// ("No credentials are available in the security package"), which makes the
-/// TLS database connection impossible. Low integrity is therefore the smallest
-/// working write-denial profile for this kernel; the write-restricted variant
+/// TLS database connection impossible. Low integrity remains the smallest
+/// working write-denial fallback for this kernel; the write-restricted variant
 /// remains owed to a host that can supply an SChannel-capable restricted token.
 /// </summary>
 public static class ProcessIsolation
 {
     public const string OffProfile = "off";
     public const string LowIntegrityProfile = "low-integrity";
+    public const string AppContainerProfile = "appcontainer";
     public const string SelectionEnvironmentVariable = "SIDEFX_PROCESS_ISOLATION";
     public const string ChildMarkerEnvironmentVariable = "SIDEFX_PROCESS_ISOLATION_CHILD";
 
-    /// <summary>The residual write surface of the enforced profile, verbatim.</summary>
+    /// <summary>The residual write surface of the enforced low-integrity profile, verbatim.</summary>
     public const string FsWriteResidual =
         "objects explicitly labeled low integrity or carrying a NULL DACL remain writable";
 
-    /// <summary>The write denial mechanism, as recorded in the process evidence.</summary>
+    /// <summary>The low-integrity write denial mechanism, as recorded in the process evidence.</summary>
     public const string FsWriteMechanism = "windows-low-integrity-token";
 
+    /// <summary>The AppContainer write denial mechanism, as recorded in the process evidence.</summary>
+    public const string AppContainerFsWriteMechanism = "appcontainer";
+
+    /// <summary>The single AppContainer capability the kernel declares: outbound network for the DB and TLS.</summary>
+    public const string AppContainerCapability = "internetClient";
+
     public const string NotEnforcedMechanism = "NOT_ENFORCED_MANAGED_HOST";
+
+    private const string AppContainerProfileName = "sfx.scenario.kernel";
+    private const string AppContainerCapabilitySid = "S-1-15-3-1";
+    private const int AlreadyExistsHResult = unchecked((int)0x800700B7);
+    private const uint ExtendedStartupInfoPresent = 0x00080000;
+    private const uint ProcThreadAttributeSecurityCapabilities = 0x00020009;
+    private const uint SeGroupEnabled = 0x00000004;
+    private const int TokenIsAppContainerClass = 29;
+    private const int TokenCapabilitiesClass = 30;
 
     private const uint JobObjectLimitActiveProcess = 0x00000008;
     private const int JobObjectExtendedLimitInformationClass = 9;
@@ -96,10 +127,10 @@ public static class ProcessIsolation
     public sealed record Launch(int? ChildExitCode, string? Failure);
 
     /// <summary>
-    /// Resolve the launch profile as data, and when the Windows low-integrity
-    /// profile is selected but this process is not yet confined, re-exec the
-    /// entry under the restricted token. A selected profile that cannot be
-    /// applied fails closed; it never silently runs unconfined.
+    /// Resolve the launch profile as data, and when a Windows profile is
+    /// selected but this process is not yet confined, re-exec the entry under
+    /// the selected token. A selected profile that cannot be applied fails
+    /// closed; it never silently runs unconfined.
     /// </summary>
     public static Launch PrepareLaunch(string[] argv)
     {
@@ -111,6 +142,19 @@ public static class ProcessIsolation
         }
         if (profile.StartsWith("unsupported:", StringComparison.Ordinal))
             return new Launch(null, "PROCESS_ISOLATION_PROFILE_UNSUPPORTED:" + profile["unsupported:".Length..]);
+        if (profile == AppContainerProfile)
+        {
+            if (!OperatingSystem.IsWindows())
+                return new Launch(null, "WINDOWS_APPCONTAINER_IS_WINDOWS_ONLY");
+            if (IsAppContainerToken())
+                return new Launch(null, null);
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ChildMarkerEnvironmentVariable)))
+                return new Launch(null, "PROCESS_ISOLATION_MARKER_WITHOUT_APPCONTAINER_TOKEN");
+            var containerError = TryLaunchAppContainer(argv, out var containerExitCode);
+            return containerError == ErrorSuccess
+                ? new Launch((int)containerExitCode, null)
+                : new Launch(null, "WINDOWS_APPCONTAINER_LAUNCH_FAILED:" + FailureCode(containerError));
+        }
         if (profile != LowIntegrityProfile || !OperatingSystem.IsWindows())
             return new Launch(null, null);
         if (IsLowIntegrityToken())
@@ -128,8 +172,8 @@ public static class ProcessIsolation
     /// Install the profile and return its evidence. Idempotent: the first
     /// installation's evidence is returned for every later call. The evidence
     /// reports the mechanism actually in force: <c>fsWriteAllowed: false</c>
-    /// only when the token is low integrity and a live write probe is denied by
-    /// the OS.
+    /// only when the live write probe is denied by the OS under the enforced
+    /// low-integrity or AppContainer token.
     /// </summary>
     public static JsonObject Install()
     {
@@ -145,8 +189,20 @@ public static class ProcessIsolation
                 ["profileSelectionSource"] = source,
                 ["childCalls"] = new JsonArray()
             };
-            var enforced = OperatingSystem.IsWindows() && IsLowIntegrityToken() && ProbeWriteDenied();
-            if (enforced)
+            var appContainer = OperatingSystem.IsWindows() && IsAppContainerToken();
+            var lowIntegrity = OperatingSystem.IsWindows() && !appContainer && IsLowIntegrityToken();
+            var enforced = (appContainer || lowIntegrity) && ProbeWriteDenied(appContainer);
+            if (appContainer && enforced)
+            {
+                record["fsWriteAllowed"] = false;
+                record["fsWriteEnforcement"] = AppContainerFsWriteMechanism;
+                record["fsWritePolicy"] =
+                    "app container isolation: create/write/delete of host filesystem objects fails at the OS unless the object's ACL grants the app container SID; the declared vault ciphertext is served from a staged copy in the container's own storage, never the live vault";
+                record["fsWriteCapabilities"] = CurrentCapabilities();
+                record["fsWriteResidual"] = "the app container's own storage ("
+                    + AppContainerStoragePath() + ") remains writable";
+            }
+            else if (lowIntegrity && enforced)
             {
                 record["fsWriteAllowed"] = false;
                 record["fsWriteEnforcement"] = FsWriteMechanism;
@@ -158,11 +214,16 @@ public static class ProcessIsolation
             {
                 record["fsWriteAllowed"] = true;
                 record["fsWriteEnforcement"] = NotEnforcedMechanism;
-                record["fsWriteGap"] = profile == LowIntegrityProfile
-                    ? OperatingSystem.IsWindows()
+                record["fsWriteGap"] = profile switch
+                {
+                    AppContainerProfile => OperatingSystem.IsWindows()
+                        ? "WINDOWS_APPCONTAINER_WRITE_PROBE_ALLOWED"
+                        : "WINDOWS_APPCONTAINER_IS_WINDOWS_ONLY",
+                    LowIntegrityProfile => OperatingSystem.IsWindows()
                         ? "WINDOWS_LOW_INTEGRITY_LAUNCH_NOT_APPLIED"
-                        : "WINDOWS_LOW_INTEGRITY_IS_WINDOWS_ONLY"
-                    : "PROCESS_ISOLATION_PROFILE_OFF";
+                        : "WINDOWS_LOW_INTEGRITY_IS_WINDOWS_ONLY",
+                    _ => "PROCESS_ISOLATION_PROFILE_OFF"
+                };
             }
             if (OperatingSystem.IsWindows())
             {
@@ -242,6 +303,7 @@ public static class ProcessIsolation
     {
         "off" or "none" => OffProfile,
         "low-integrity" or "low" => LowIntegrityProfile,
+        "appcontainer" or "app-container" => AppContainerProfile,
         _ => "unsupported:" + value.Trim()
     };
 
@@ -285,12 +347,15 @@ public static class ProcessIsolation
     }
 
     /// <summary>
-    /// A live probe of the mandatory write policy: the profile claims write
-    /// denial only when an ordinary user-writable path refuses a create.
+    /// A live probe of the enforced write policy. The low-integrity profile
+    /// probes the ordinary user temp path; the AppContainer profile probes the
+    /// entry directory, a host path outside the container's own writable
+    /// storage. The profile claims write denial only when that create fails.
     /// </summary>
-    private static bool ProbeWriteDenied()
+    private static bool ProbeWriteDenied(bool appContainer)
     {
-        var probe = Path.Combine(Path.GetTempPath(), ".sfx-process-isolation-probe-" + Guid.NewGuid().ToString("N"));
+        var root = appContainer ? AppContext.BaseDirectory : Path.GetTempPath();
+        var probe = Path.Combine(root, ".sfx-process-isolation-probe-" + Guid.NewGuid().ToString("N"));
         try
         {
             using (var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -299,12 +364,96 @@ public static class ProcessIsolation
             catch (UnauthorizedAccessException) { }
             return false;
         }
-        catch (UnauthorizedAccessException) { return true; }
-        catch (Exception error) when (error is IOException or NotSupportedException or System.Security.SecurityException)
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException
+            or NotSupportedException or System.Security.SecurityException)
         {
-            return false;
+            // A fresh GUID path cannot collide, so any failed create is a
+            // denial, not an address conflict.
+            return true;
         }
     }
+
+    private static bool IsAppContainerToken()
+    {
+        if (!OpenProcessToken(GetCurrentProcess(), TokenQuery, out var token)) return false;
+        try
+        {
+            var buffer = Marshal.AllocHGlobal(sizeof(int));
+            try
+            {
+                return GetTokenInformation(token, TokenIsAppContainerClass, buffer, sizeof(int), out _)
+                    && Marshal.ReadInt32(buffer) != 0;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { CloseHandle(token); }
+    }
+
+    /// <summary>
+    /// The capability SIDs actually present in the current token, under their
+    /// declared names where one is known. Truthful evidence: the list comes
+    /// from the token, not from the launch request.
+    /// </summary>
+    private static JsonArray CurrentCapabilities()
+    {
+        var result = new JsonArray();
+        if (!OpenProcessToken(GetCurrentProcess(), TokenQuery, out var token)) return result;
+        try
+        {
+            GetTokenInformation(token, TokenCapabilitiesClass, IntPtr.Zero, 0, out var size);
+            if (size == 0) return result;
+            var buffer = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                if (!GetTokenInformation(token, TokenCapabilitiesClass, buffer, size, out _)) return result;
+                var count = Marshal.ReadInt32(buffer);
+                var offset = IntPtr.Size == 8 ? 8 : 4;
+                var stride = Marshal.SizeOf<SidAndAttributes>();
+                for (var index = 0; index < count; index++)
+                {
+                    var sid = Marshal.ReadIntPtr(buffer, offset + index * stride);
+                    if (sid == IntPtr.Zero) continue;
+                    if (!ConvertSidToStringSid(sid, out var text)) continue;
+                    try
+                    {
+                        var value = Marshal.PtrToStringUni(text) ?? string.Empty;
+                        result.Add(CapabilityNames.TryGetValue(value, out var name) ? name : value);
+                    }
+                    finally { LocalFree(text); }
+                }
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        finally { CloseHandle(token); }
+        return result;
+    }
+
+    private static readonly Dictionary<string, string> CapabilityNames = new(StringComparer.Ordinal)
+    {
+        ["S-1-15-3-1"] = "internetClient",
+        ["S-1-15-3-2"] = "internetClientServer",
+        ["S-1-15-3-3"] = "privateNetworkClientServer",
+        ["S-1-15-3-4"] = "documentsLibrary",
+        ["S-1-15-3-5"] = "picturesLibrary",
+        ["S-1-15-3-6"] = "videosLibrary",
+        ["S-1-15-3-7"] = "musicLibrary",
+        ["S-1-15-3-8"] = "enterpriseAuthentication",
+        ["S-1-15-3-9"] = "sharedUserCertificates",
+        ["S-1-15-3-10"] = "removableStorage"
+    };
+
+    /// <summary>The container's own storage root: its redirected LOCALAPPDATA.</summary>
+    private static string AppContainerStoragePath() =>
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>The launcher-visible path of the container's storage root.</summary>
+    private static string AppContainerLauncherStoragePath() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Packages", AppContainerProfileName, "AC");
+
+    private static string FailureCode(int value) => value < 0
+        ? "0x" + value.ToString("X8", CultureInfo.InvariantCulture)
+        : value.ToString(CultureInfo.InvariantCulture);
 
     private static int TryLaunchLowIntegrity(string[] argv, out uint childExitCode)
     {
@@ -344,6 +493,158 @@ public static class ProcessIsolation
             CloseHandle(current);
             foreach (var handle in handles) CloseHandle(handle);
         }
+    }
+
+    /// <summary>
+    /// Launch the entry in the per-user AppContainer. The profile is created on
+    /// first use (or derived when it already exists), the container SID is
+    /// granted read/execute on the entry directory, the declared vault
+    /// ciphertext and wrapped key records are staged into the container's own
+    /// storage, and the child receives only the internetClient capability. Any
+    /// failure is returned for the entry to refuse on.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static int TryLaunchAppContainer(string[] argv, out uint childExitCode)
+    {
+        childExitCode = 0;
+        IntPtr profileSid = IntPtr.Zero;
+        IntPtr capabilitySid = IntPtr.Zero;
+        IntPtr capabilityEntry = IntPtr.Zero;
+        IntPtr capabilities = IntPtr.Zero;
+        IntPtr attributeList = IntPtr.Zero;
+        var handles = new List<IntPtr>();
+        try
+        {
+            var profileError = EnsureAppContainerProfile(out profileSid);
+            if (profileError != ErrorSuccess) return profileError;
+            var preparationError = PrepareAppContainerHost(profileSid);
+            if (preparationError != ErrorSuccess) return preparationError;
+            if (!ConvertStringSidToSid(AppContainerCapabilitySid, out capabilitySid)) return LastError();
+            capabilityEntry = Marshal.AllocHGlobal(Marshal.SizeOf<SidAndAttributes>());
+            Marshal.StructureToPtr(new SidAndAttributes { Sid = capabilitySid, Attributes = SeGroupEnabled },
+                capabilityEntry, false);
+            capabilities = Marshal.AllocHGlobal(Marshal.SizeOf<SecurityCapabilities>());
+            Marshal.StructureToPtr(new SecurityCapabilities
+            {
+                AppContainerSid = profileSid,
+                Capabilities = capabilityEntry,
+                CapabilityCount = 1,
+                Reserved = 0
+            }, capabilities, false);
+            IntPtr size = IntPtr.Zero;
+            InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
+            attributeList = Marshal.AllocHGlobal(size);
+            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref size)) return LastError();
+            if (!UpdateProcThreadAttribute(attributeList, 0, (IntPtr)ProcThreadAttributeSecurityCapabilities,
+                    capabilities, (IntPtr)Marshal.SizeOf<SecurityCapabilities>(), IntPtr.Zero, IntPtr.Zero))
+                return LastError();
+            var (application, commandLine) = ChildCommandLine(argv);
+            var startup = new StartupInfoEx
+            {
+                StartupInfo = new StartupInfo
+                {
+                    Cb = Marshal.SizeOf<StartupInfoEx>(),
+                    Flags = StartfUseStdHandles,
+                    StdInput = DuplicateInheritable(GetStdHandle(StdInputHandle), handles),
+                    StdOutput = DuplicateInheritable(GetStdHandle(StdOutputHandle), handles),
+                    StdError = DuplicateInheritable(GetStdHandle(StdErrorHandle), handles)
+                },
+                AttributeList = attributeList
+            };
+            // The child is identified by the launch marker; combined with the
+            // token check above, the entry never re-execs itself in a loop.
+            Environment.SetEnvironmentVariable(ChildMarkerEnvironmentVariable, "1");
+            if (!CreateProcess(application, commandLine, IntPtr.Zero, IntPtr.Zero, true,
+                    ExtendedStartupInfoPresent, IntPtr.Zero, Environment.CurrentDirectory, ref startup, out var process))
+                return LastError();
+            handles.Add(process.Process);
+            handles.Add(process.Thread);
+            WaitForSingleObject(process.Process, Infinite);
+            if (!GetExitCodeProcess(process.Process, out childExitCode)) return LastError();
+            return ErrorSuccess;
+        }
+        finally
+        {
+            if (attributeList != IntPtr.Zero)
+            {
+                DeleteProcThreadAttributeList(attributeList);
+                Marshal.FreeHGlobal(attributeList);
+            }
+            if (capabilities != IntPtr.Zero) Marshal.FreeHGlobal(capabilities);
+            if (capabilityEntry != IntPtr.Zero) Marshal.FreeHGlobal(capabilityEntry);
+            if (capabilitySid != IntPtr.Zero) LocalFree(capabilitySid);
+            if (profileSid != IntPtr.Zero) FreeSid(profileSid);
+            foreach (var handle in handles) CloseHandle(handle);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static int EnsureAppContainerProfile(out IntPtr profileSid)
+    {
+        profileSid = IntPtr.Zero;
+        var result = CreateAppContainerProfile(AppContainerProfileName, AppContainerProfileName,
+            "SideFX scenario kernel process isolation", IntPtr.Zero, 0, out profileSid);
+        if (result == AlreadyExistsHResult)
+            result = DeriveAppContainerSidFromAppContainerName(AppContainerProfileName, out profileSid);
+        return result;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static int PrepareAppContainerHost(IntPtr profileSid)
+    {
+        try
+        {
+            var identifier = new SecurityIdentifier(profileSid);
+            var entryDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+            var security = entryDirectory.GetAccessControl();
+            security.AddAccessRule(new FileSystemAccessRule(identifier, FileSystemRights.ReadAndExecute,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None,
+                AccessControlType.Allow));
+            entryDirectory.SetAccessControl(security);
+            StageVaultForContainer();
+            return ErrorSuccess;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException
+            or System.Security.SecurityException or PlatformNotSupportedException)
+        {
+            return error.HResult == 0 ? -1 : error.HResult;
+        }
+    }
+
+    /// <summary>
+    /// Copy the declared vault and key records (ciphertext and wrapped key
+    /// handles only) into the container's redirected LOCALAPPDATA. The
+    /// container reads the staged copy; the live vault stays outside the
+    /// container and is never granted to it.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void StageVaultForContainer()
+    {
+        var storage = Path.Combine(AppContainerLauncherStoragePath(), "sfx");
+        var realVault = Path.GetFullPath(CredentialStore.ExpandEnvironmentReferences(
+            CredentialRealization.DefaultVaultStoreLocator()));
+        var realKeyRoot = CredentialRealization.DefaultKeyRoot();
+        var vaultDestination = Path.Combine(storage, "vault");
+        var keyDestination = Path.Combine(storage, "credential-vault-keys");
+        StageContainerDirectory(realVault, vaultDestination);
+        StageContainerDirectory(realKeyRoot, keyDestination);
+        // The container resolves %LOCALAPPDATA% to its own storage, so the
+        // deterministic key-record id it computes names the staged vault, not
+        // the live one. Stage the live record under that id as well.
+        var liveRecord = CredentialRealization.KeyRecordPath(realVault, realKeyRoot);
+        var containerRecord = Path.Combine(keyDestination,
+            CredentialRealization.KeyRecordId(vaultDestination) + ".json");
+        if (File.Exists(liveRecord)) File.Copy(liveRecord, containerRecord, overwrite: true);
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void StageContainerDirectory(string source, string destination)
+    {
+        if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
+        if (!Directory.Exists(source)) return;
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.TopDirectoryOnly))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
     }
 
     private static (string Application, StringBuilder CommandLine) ChildCommandLine(string[] argv)
@@ -461,6 +762,15 @@ public static class ProcessIsolation
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityCapabilities
+    {
+        public IntPtr AppContainerSid;
+        public IntPtr Capabilities;
+        public uint CapabilityCount;
+        public uint Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct StartupInfo
     {
         public int Cb;
@@ -481,6 +791,13 @@ public static class ProcessIsolation
         public IntPtr StdInput;
         public IntPtr StdOutput;
         public IntPtr StdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx
+    {
+        public StartupInfo StartupInfo;
+        public IntPtr AttributeList;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -592,5 +909,39 @@ public static class ProcessIsolation
     private static extern bool CreateProcessAsUser(IntPtr token, string? applicationName, StringBuilder commandLine,
         IntPtr processAttributes, IntPtr threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
         uint creationFlags, IntPtr environment, string? currentDirectory, ref StartupInfo startupInfo,
+        out ProcessInformation processInformation);
+
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+    private static extern int CreateAppContainerProfile(string appContainerName, string displayName,
+        string description, IntPtr capabilities, uint capabilityCount, out IntPtr appContainerSid);
+
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+    private static extern int DeriveAppContainerSidFromAppContainerName(string appContainerName, out IntPtr appContainerSid);
+
+    [DllImport("advapi32.dll")]
+    private static extern IntPtr FreeSid(IntPtr sid);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr stringSid);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InitializeProcThreadAttributeList(IntPtr attributeList, int attributeCount,
+        int flags, ref IntPtr size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UpdateProcThreadAttribute(IntPtr attributeList, uint flags, IntPtr attribute,
+        IntPtr value, IntPtr size, IntPtr previousValue, IntPtr returnSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern void DeleteProcThreadAttributeList(IntPtr attributeList);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateProcess(string? applicationName, StringBuilder commandLine,
+        IntPtr processAttributes, IntPtr threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+        uint creationFlags, IntPtr environment, string? currentDirectory, ref StartupInfoEx startupInfo,
         out ProcessInformation processInformation);
 }

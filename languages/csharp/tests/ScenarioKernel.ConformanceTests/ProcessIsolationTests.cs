@@ -6,11 +6,11 @@ using ScenarioKernel.Bootstrap;
 namespace ScenarioKernel.ConformanceTests;
 
 /// <summary>
-/// The C# process-isolation profile: the Windows low-integrity launch token,
-/// the truthful write-denial evidence, and the recorded fallback when the boot
-/// selects the profile off. The probe runs in its own process because the
-/// launch token is process-lifetime state that must never be installed in the
-/// test host.
+/// The C# process-isolation profiles: the Windows low-integrity launch token
+/// and the AppContainer launch, the truthful write-denial evidence, and the
+/// recorded fallback when the boot selects the profile off. The probe runs in
+/// its own process because the launch token is process-lifetime state that
+/// must never be installed in the test host.
 /// </summary>
 public sealed class ProcessIsolationTests
 {
@@ -83,11 +83,44 @@ public sealed class ProcessIsolationTests
     [Fact]
     public async Task Selection_of_an_unrealizable_profile_fails_closed()
     {
-        var run = await RunProbeAsync("appcontainer");
+        var run = await RunProbeAsync("bubblewrap");
         Assert.Equal(4, run.ExitCode);
         var failure = Line(run.Output, "LAUNCH_FAILED ");
         Assert.StartsWith("PROCESS_ISOLATION_PROFILE_UNSUPPORTED:", failure["message"]!.GetValue<string>());
         Assert.DoesNotContain("INSTALLED ", run.Output);
+    }
+
+    [Fact]
+    public async Task Installed_appcontainer_profile_denies_host_writes_and_carries_internet_client()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var run = await RunProbeAsync(ProcessIsolation.AppContainerProfile);
+        Assert.True(run.ExitCode == 0, $"probe failed: {run.Errors}");
+
+        var installed = Line(run.Output, "INSTALLED ");
+        Assert.True(JsonNode.DeepEquals(installed, Line(run.Output, "AGAIN ")), "the profile is not idempotent");
+        Assert.Equal(ProcessIsolation.AppContainerProfile, installed["profileSelection"]!.GetValue<string>());
+        Assert.False(installed["fsWriteAllowed"]!.GetValue<bool>());
+        Assert.Equal(ProcessIsolation.AppContainerFsWriteMechanism,
+            installed["fsWriteEnforcement"]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(installed["fsWritePolicy"]!.GetValue<string>()));
+        Assert.False(string.IsNullOrEmpty(installed["fsWriteResidual"]!.GetValue<string>()));
+        var capabilities = installed["fsWriteCapabilities"]!.AsArray()
+            .Select(node => node!.GetValue<string>()).ToArray();
+        Assert.Contains(ProcessIsolation.AppContainerCapability, capabilities);
+        Assert.Contains("WRITE_DENIED", run.Output);
+        Assert.DoesNotContain("WRITE_ALLOWED", run.Output);
+        if (installed["childProcessAllowed"]!.GetValue<bool>())
+        {
+            Assert.False(string.IsNullOrEmpty(installed["childProcessGap"]!.GetValue<string>()));
+        }
+        else
+        {
+            Assert.Equal("windows-job-object-active-process-limit",
+                installed["childProcessMechanism"]!.GetValue<string>());
+            Assert.Contains("BLOCKED", run.Output);
+            Assert.DoesNotContain("SPAWNED", run.Output);
+        }
     }
 
     private sealed record ProbeRun(int ExitCode, string Output, string Errors);
@@ -183,7 +216,7 @@ var installed = ProcessIsolation.Install();
 Console.WriteLine("INSTALLED " + installed.ToJsonString());
 try
 {
-    var probe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sda-write-probe-" + Guid.NewGuid().ToString("N"));
+    var probe = System.IO.Path.Combine(AppContext.BaseDirectory, "sda-write-probe-" + Guid.NewGuid().ToString("N"));
     System.IO.File.WriteAllText(probe, "x");
     System.IO.File.Delete(probe);
     Console.WriteLine("WRITE_ALLOWED");

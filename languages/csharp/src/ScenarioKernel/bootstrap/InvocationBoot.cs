@@ -178,26 +178,6 @@ public static class InvocationBoot
             EnsureCredentialRealization();
             return CredentialStore.InvokeSecretVault(vaultConfiguration, vaultInput, effectContext);
         };
-        DeclaredReadResult ReadDeclared(string statement, JsonNode? readInput)
-        {
-            var result = CountedQueryAsync(session: readQuery, sessionEvidence, statement, readInput,
-                    new JsonObject { ["rowLimit"] = 1, ["retainObjects"] = false }, cancellationToken)
-                .GetAwaiter().GetResult();
-            var recordsets = new List<IReadOnlyList<JsonObject>>();
-            if (result?["recordsets"] is JsonArray sets)
-            {
-                foreach (var set in sets)
-                {
-                    var rows = new List<JsonObject>();
-                    if (set is JsonArray array)
-                        foreach (var row in array)
-                            if (row is JsonObject record) rows.Add(record);
-                    recordsets.Add(rows);
-                }
-            }
-            return new DeclaredReadResult(result?["truncated"]?.GetValue<bool>() == true, recordsets);
-        }
-
         var observationSink = observing && selectedAltitudes is not null
             ? KernelObservation.CreateTestimonySink(
                 selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
@@ -205,7 +185,7 @@ public static class InvocationBoot
         var hostBindings = new KernelHostBindings
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
-            ReadQuery = ReadDeclared,
+            ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
             InvokePlatformEffect = (mechanicId, configuration, input, graphContext, host, token) =>
             {
                 // The declared credential vault is the boot's own native seam:
@@ -398,6 +378,39 @@ public static class InvocationBoot
             outcomeEvidence["process"] = new JsonObject { ["childCalls"] = new JsonArray() };
         }
         return result;
+    }
+
+    /// <summary>
+    /// The declared read runner every path adopts: the pinned read session's
+    /// query seam, bounded to one coherent recordset. The carrier's reader
+    /// operations and the invocation path bind the same delegate, so a
+    /// declared read executes under the same host authority on either path.
+    /// </summary>
+    public static Func<string, JsonNode?, DeclaredReadResult> CreateReadQueryBinding(
+        ReadQuerySession readQuery,
+        ReadSessionEvidence sessionEvidence,
+        CancellationToken cancellationToken)
+    {
+        DeclaredReadResult ReadDeclared(string statement, JsonNode? readInput)
+        {
+            var result = CountedQueryAsync(session: readQuery, sessionEvidence, statement, readInput,
+                    new JsonObject { ["rowLimit"] = 1, ["retainObjects"] = false }, cancellationToken)
+                .GetAwaiter().GetResult();
+            var recordsets = new List<IReadOnlyList<JsonObject>>();
+            if (result?["recordsets"] is JsonArray sets)
+            {
+                foreach (var set in sets)
+                {
+                    var rows = new List<JsonObject>();
+                    if (set is JsonArray array)
+                        foreach (var row in array)
+                            if (row is JsonObject record) rows.Add(record);
+                    recordsets.Add(rows);
+                }
+            }
+            return new DeclaredReadResult(result?["truncated"]?.GetValue<bool>() == true, recordsets);
+        }
+        return ReadDeclared;
     }
 
     private static async Task<JsonNode?> CountedQueryAsync(

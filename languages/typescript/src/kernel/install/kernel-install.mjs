@@ -379,22 +379,20 @@ export function buildCompatibilityManifest({ rid, revision, artifactDigest, mani
 }
 
 export function nodeEntryArgs(installRoot, hostOs) {
-  // Off Windows the delivered command is the Node interpreter running the
-  // admitted entry from the install root: the manifest records the args on
-  // every RID, never `null`, so `accept` resolves the declared entry there.
-  if (hostOs === 'linux') {
-    return [
-      `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
-      '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
-    ];
-  }
+  // The delivered command is the Node interpreter running the admitted entry
+  // from the install root under Node's permission model. The Windows host
+  // realizes its DPAPI vault through the vault files and keeps their write
+  // grants; the non-Windows hosts release Keychain/Secret Service keys and
+  // declare read grants only, so no filesystem write is allowed.
+  const sfxRoot = hostOs === 'macos'
+    ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
+    : hostOs === 'linux'
+      ? path.join(process.env.XDG_DATA_HOME ?? path.join(os.homedir(), '.local', 'share'), 'sfx')
+      : path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'sfx');
   // The vault reads are granted by their own roots, never the whole sfx
   // directory: the install root lives under it, and granting the parent would
   // also grant the forbidden `embodiments` path under the install root.
-  const sfxRoot = hostOs === 'macos'
-    ? path.join(os.homedir(), 'Library', 'Application Support', 'sfx')
-    : path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'sfx');
-  return [
+  const args = [
     '--experimental-permission', '--allow-addons', '--allow-child-process',
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/languages`,
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/node_modules`,
@@ -402,12 +400,19 @@ export function nodeEntryArgs(installRoot, hostOs) {
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/${BOOT_CONFIGURATION_NAME}`,
     `--allow-fs-read=${INSTALL_ROOT_TOKEN}/package.json`,
     `--allow-fs-read=${path.join(sfxRoot, 'vault')}`,
-    `--allow-fs-read=${path.join(sfxRoot, 'credential-vault-keys')}`,
-    `--allow-fs-write=${path.join(sfxRoot, 'vault')}`,
-    `--allow-fs-write=${path.join(sfxRoot, 'credential-vault-keys')}`,
+    `--allow-fs-read=${path.join(sfxRoot, 'credential-vault-keys')}`
+  ];
+  if (hostOs === 'windows') {
+    args.push(
+      `--allow-fs-write=${path.join(sfxRoot, 'vault')}`,
+      `--allow-fs-write=${path.join(sfxRoot, 'credential-vault-keys')}`
+    );
+  }
+  args.push(
     `${INSTALL_ROOT_TOKEN}/${NODE_KERNEL_ENTRY}`,
     '--stdin-envelope', '--config', BOOT_CONFIGURATION_NAME
-  ];
+  );
+  return args;
 }
 
 function buildNodeKernel(sourceRoot) {

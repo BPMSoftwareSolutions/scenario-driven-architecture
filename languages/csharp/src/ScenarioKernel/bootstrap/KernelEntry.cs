@@ -100,8 +100,9 @@ public static class KernelEntry
         if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision" or "accept")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
         // The selected launch profile is applied before the carrier runs: on
-        // Windows the entry re-execs itself under the low-integrity token, and
-        // a selected profile that cannot be applied fails closed.
+        // Windows the entry re-execs itself under the low-integrity token or
+        // the AppContainer, and a selected profile that cannot be applied
+        // fails closed.
         var launch = ProcessIsolation.PrepareLaunch(args);
         if (launch.Failure is not null)
         {
