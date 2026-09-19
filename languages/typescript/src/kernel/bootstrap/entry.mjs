@@ -16,7 +16,10 @@ export const OBSERVATION_ALTITUDES = Object.freeze(['scenario', 'mechanic', 'pro
 const INPUT_TYPES = new Set(['json', 'text', 'number', 'boolean']);
 const CAPABILITY_IDENTITY = /^[a-z][a-z0-9.-]*$/;
 const MEDIA_IDENTITY = /^[a-f0-9]{64}$/;
-const DEFAULT_TIMEOUT_MS = 120_000;
+// The default delivery bound is the boot's request bound: the recorded
+// acceptance's agent-lane invocation is a live governed model exchange and must
+// not be bounded more tightly than the boot's own request timeout.
+const DEFAULT_TIMEOUT_MS = 600_000;
 const MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024;
 
 export class KernelCarrierError extends Error {
@@ -70,7 +73,7 @@ Options:
                      scenario, mechanic, provider, physical); observe only
   --trace            Select every observation altitude; observe only
   --json             Canonical JSON on standard output
-  --timeout MS       Delivery timeout in milliseconds (default 120000)
+  --timeout MS       Delivery timeout in milliseconds (default 600000)
   --help, -h         Show this help
 
 The declared observation carrier (SIDEFX_OBSERVE=1) streams SFX_OBSERVATION

@@ -13,6 +13,7 @@ namespace ScenarioKernel.ConformanceTests;
 /// the fail-closed exit. The same contract is exercised natively by the Node
 /// and Python resolver homes.
 /// </summary>
+[Collection("live-agent-lane")]
 public sealed class KernelAcceptanceContractTests
 {
     private static string Delivery(string outcome) =>

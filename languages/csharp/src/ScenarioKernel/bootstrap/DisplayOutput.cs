@@ -18,6 +18,14 @@ public static class DisplayOutput
     private const string Failed = "\u00d7";
     private const string Unobserved = "\u2014";
 
+    // The declared display document's rendering styles: the block vocabulary is
+    // one document shape, and these are the platform emitter's character
+    // styles over it. A named format outside this set is a declared
+    // presentation the operation vocabulary must offer.
+    public static readonly string[] DeclaredFormats = ["text", "markdown"];
+
+    public static bool IsDeclaredFormat(string format) => DeclaredFormats.Contains(format, StringComparer.Ordinal);
+
     public static string Glyph(string? status) => status switch
     {
         "completed" => Completed,

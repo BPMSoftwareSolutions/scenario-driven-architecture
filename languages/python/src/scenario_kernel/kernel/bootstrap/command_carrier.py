@@ -39,6 +39,20 @@ _REQUEST_FIELDS = (
     "as", "scenario", "format", "display", "observationAltitudes",
 )
 
+# The declared display document's rendering styles. A named format outside this
+# set is a declared presentation the operation vocabulary must offer: an
+# operation that declares a reader of its own (the observation's circuit view).
+_DECLARED_FORMAT_STYLES = ("text", "markdown")
+
+
+def _named_presentation_operation(command_operations: Mapping[str, Any], name: object) -> str | None:
+    if not isinstance(name, str):
+        return None
+    operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
+    spec = operations.get(name) if isinstance(operations, Mapping) else None
+    reader = spec.get("reader") if isinstance(spec, Mapping) else None
+    return name if isinstance(reader, str) and reader else None
+
 
 class DatabaseCommandRejected(RuntimeError):
     """A command envelope the declared vocabulary does not admit."""
@@ -127,6 +141,14 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
     formats = spec.get("formats")
     if isinstance(formats, list) and "format" in request and request.get("format") not in formats:
         raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
+    # `formats: true` admits the declared document's rendering styles and the
+    # named presentations the operation vocabulary offers (an operation that
+    # declares a reader); any other name is refused with the declared format
+    # code rather than rendering another document.
+    if spec.get("formats") is True and "format" in request:
+        if (request.get("format") not in _DECLARED_FORMAT_STYLES
+                and _named_presentation_operation(command_operations, request.get("format")) is None):
+            raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
     # Only the narrated view is formatted. A retained circuit is delivered as the
     # publication retains it, so a format there is refused rather than ignored.
     if isinstance(formats, list) and "format" in request and (request.get("as") or command_operations.get("defaultView")) != "meaning":
@@ -156,14 +178,32 @@ def execute_database_command(
     request = validate_database_command(envelope, authority)
     verb = str(request["verb"])
     if verb in ("invoke", "observe"):
-        return invoke_declared_capability_in_session(
+        observed_plan: dict[str, Any] = {}
+
+        def capture_plan(state: Mapping[str, Any]) -> None:
+            if "plan" not in observed_plan:
+                observed_plan["plan"] = copy.deepcopy(state)
+
+        result = invoke_declared_capability_in_session(
             request=request,
             read_query=read_query,
             data_access=data_access,
             sda_root=sda_root,
             session_evidence=session_evidence,
             on_observation=on_observation,
+            on_plan=capture_plan if verb == "observe" else None,
         )
+        if verb == "observe" and request.get("format") is not None:
+            return _apply_observation_presentation(
+                request,
+                authority,
+                result,
+                observed_plan.get("plan"),
+                sda_root=sda_root,
+                data_access=data_access,
+                read_query=read_query,
+            )
+        return result
     return _execute_reader_operation(
         request,
         authority,
@@ -172,6 +212,93 @@ def execute_database_command(
         session_evidence=session_evidence,
         read_query=read_query,
     )
+
+
+def _apply_observation_presentation(
+    request: Mapping[str, Any],
+    authority: Mapping[str, Any],
+    result: dict[str, Any],
+    plan: object,
+    *,
+    sda_root: Path,
+    data_access: DataAccess,
+    read_query: Callable[..., dict[str, Any]],
+) -> dict[str, Any]:
+    """Serve the declared presentation a named observation format selects.
+
+    The format names a declared operation; that operation's declared reader is
+    served over this observation's own captured plan and testimony without
+    executing the subject again, and the declared display transformation emits
+    the presentation document (the declared frames). The domain payload is never
+    substituted for the declared presentation.
+    """
+
+    named = str(request.get("format"))
+    operation = _named_presentation_operation(authority, named)
+    if operation is None:
+        if named in _DECLARED_FORMAT_STYLES:
+            return result
+        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
+    reader_capability = authority["operations"][named]["reader"]
+    bundle = read_authority(data_access, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
+    graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
+    outcome = result.get("outcome") if isinstance(result.get("outcome"), Mapping) else None
+    if not isinstance(outcome, dict):
+        raise RuntimeError("OBSERVATION_OUTCOME_NOT_RESOLVED")
+    observation_result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
+    plan_graph = plan.get("canonicalGraph") if isinstance(plan, Mapping) else None
+    planned_cells = [
+        {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
+        for cell in (plan_graph.get("cells") or [])
+        if isinstance(cell, Mapping)
+    ] if isinstance(plan_graph, Mapping) else []
+    graph_source["input"] = {
+        "contractId": "circuit-view-request.v1",
+        "payload": {
+            "capabilityId": request.get("subject"),
+            "cellTestimony": observation_result.get("cellTestimony") or [],
+            "edgeTestimony": observation_result.get("edgeTestimony") or [],
+            "plannedCells": planned_cells,
+        },
+    }
+    context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
+    presentation = execute_declared_capability("run-declared-graph", graph_source, context)
+    if isinstance(presentation, Mapping) and (
+        presentation.get("disposition") == "failed" or presentation.get("code") == "CELL_EXECUTION_FAILED"
+    ):
+        raise RuntimeError(_outcome_failure_message(presentation) or "DECLARED_PRESENTATION_FAILED")
+    # The reader's declared display is its reading: the declared transformation
+    # builds the presentation document from the read's own outcome.
+    cli = read_cli_configuration(bundle)
+    display: Mapping[str, Any] | None = None
+    interface = graph_source.get("interfaceAuthority")
+    if isinstance(interface, Mapping):
+        for declared in interface.get("interfaces") or []:
+            if isinstance(declared, Mapping) and declared.get("kind") == "cli":
+                configuration = declared.get("configuration")
+                if isinstance(configuration, Mapping) and isinstance(configuration.get("display"), Mapping):
+                    display = configuration["display"]
+    if display is None and isinstance(cli.get("display"), Mapping):
+        display = cli["display"]
+    if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str):
+        for transformation in graph_source.get("semanticTransformations") or []:
+            if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
+                document = evaluate(transformation.get("expression"), {
+                    "selection": {"capabilityId": request.get("subject")},
+                    "selected": {},
+                    "scenarioInput": copy.deepcopy(graph_source.get("input")),
+                    "authority": copy.deepcopy(graph_source),
+                    "plan": None,
+                    "execution": copy.deepcopy(presentation),
+                    "reading": "default",
+                    "view": named,
+                })
+                outcome["display"] = {"document": document, "as": display.get("as", "json")}
+                break
+    if isinstance(presentation, Mapping):
+        nested = presentation.get("outcome")
+        outcome["circuitView"] = copy.deepcopy(nested if isinstance(nested, Mapping) else presentation)
+    return result
 
 
 def _execute_reader_operation(

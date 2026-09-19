@@ -55,6 +55,15 @@ export async function loadCommandOperations(context = {}) {
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const requestFields = ['object', 'verb', 'subject', 'namespace', 'input', 'inputType', 'query', 'as', 'scenario', 'format', 'display', 'observationAltitudes'];
 
+// The declared display document's rendering styles. A named format outside this
+// set is a declared presentation the operation vocabulary must offer: an
+// operation that declares a reader of its own (the observation's circuit view).
+export const DECLARED_FORMAT_STYLES = Object.freeze(['text', 'markdown']);
+export function namedPresentationOperation(commandOperations, name) {
+  const spec = commandOperations?.operations?.[name];
+  return object(spec) && typeof spec.reader === 'string' && spec.reader.length > 0 ? name : undefined;
+}
+
 // The capability's CLI interface configuration (input mapping, display projection),
 // read from its own interface declaration. A capability that declares none keeps the
 // canonical input and returns the full outcome unchanged.
@@ -162,9 +171,15 @@ export function validateDatabaseCommand(envelope, commandOperations) {
       || new Set(request.observationAltitudes).size !== request.observationAltitudes.length))
     throw new Error('CAPABILITY_OBSERVATION_ALTITUDE_NOT_OFFERED');
   if (spec.views && request.as !== undefined && !spec.views.includes(request.as)) throw new Error('CAPABILITY_VIEW_NOT_OFFERED');
-  // A declared format list restricts the reading; `true` admits any named
-  // format the carrier offers (the observation's circuit view).
+  // A declared format list restricts the reading; `true` admits the declared
+  // document's rendering styles and the named presentations the operation
+  // vocabulary offers (an operation that declares a reader), and refuses any
+  // other name with the declared format code rather than rendering another
+  // document.
   if (Array.isArray(spec.formats) && request.format !== undefined && !spec.formats.includes(request.format)) throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
+  if (spec.formats === true && request.format !== undefined
+    && !DECLARED_FORMAT_STYLES.includes(request.format) && namedPresentationOperation(commandOperations, request.format) === undefined)
+    throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
   // Only the narrated view is formatted. A retained circuit is delivered as the
   // publication retains it, so a format there is refused rather than ignored.
   if (Array.isArray(spec.formats) && request.format !== undefined && (request.as ?? commandOperations.defaultView) !== 'meaning') throw new Error('CAPABILITY_FORMAT_NOT_OFFERED');
@@ -463,6 +478,48 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       throw new Error(projection?.error?.message ?? 'OBSERVATION_PROJECTION_FAILED');
     observationProjection = projection?.outcome ?? null;
   }
+  // A named observation format selects a declared presentation: the operation
+  // of that name declares the reader that serves it, and that reader is served
+  // over this observation's own captured plan and testimony without executing
+  // the subject again. The declared frames are the presentation; the domain
+  // payload is never substituted for it.
+  let circuitView = null;
+  if (request.verb === 'observe' && request.format !== undefined
+    && namedPresentationOperation(commandOperations, request.format) !== undefined) {
+    const presentationReader = commandOperations.operations[request.format].reader;
+    const presentationBundle = await readSelectedAuthority({ capabilityId: presentationReader },
+      { retainObjects: false, documents: false });
+    if (!presentationBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + presentationReader);
+    const presentationSource = structuredClone(presentationBundle.graphSource);
+    const plannedCells = (plan?.canonicalGraph?.cells ?? []).map(cell => ({
+      cellId: cell.cellId, parentCellId: cell.parentCellId ?? null, altitude: cell.altitude }));
+    presentationSource.input = { contractId: 'circuit-view-request.v1', payload: {
+      capabilityId: selection.capabilityId,
+      ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
+      cellTestimony: outcome?.cellTestimony ?? [], edgeTestimony: outcome?.edgeTestimony ?? [], plannedCells } };
+    const presentationOutcome = await measure('executeObservationPresentation', () => executeDeclaredCapability(
+      { capabilityId: 'run-declared-graph' }, presentationSource, { ...config, onTestimony: undefined, onState: undefined }));
+    if (presentationOutcome?.disposition === 'failed' || presentationOutcome?.code === 'CELL_EXECUTION_FAILED') {
+      const serialized = JSON.stringify(presentationOutcome);
+      throw new Error(presentationOutcome.error?.message ?? presentationOutcome.message
+        ?? /"message":"([^"]+)"/.exec(serialized)?.[1] ?? 'DECLARED_PRESENTATION_FAILED');
+    }
+    const presentationCli = readCliConfiguration(presentationBundle);
+    const presentationDisplay = presentationSource.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')
+      ?.configuration?.display ?? presentationCli.display ?? null;
+    if (presentationDisplay?.transformationId) {
+      const transformation = (presentationSource.semanticTransformations ?? []).find(
+        entry => entry?.id === presentationDisplay.transformationId);
+      if (transformation) {
+        const evaluateExpression = suppliedEvaluateExpression ?? await loadExpressionEvaluator(sdaRoot);
+        displayProjection = { document: evaluateExpression(transformation.expression, {
+          selection, selected, scenarioInput: presentationSource.input, authority: presentationSource,
+          plan: null, execution: presentationOutcome, reading: 'default', view: request.format }),
+          as: presentationDisplay.as ?? 'json' };
+      }
+    }
+    circuitView = presentationOutcome?.outcome ?? null;
+  }
   const observedPathDigest = request.verb === 'observe' && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
   return { disposition: 'terminated',
@@ -470,6 +527,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       ...(readerCapability !== undefined && request.verb === 'reveal' ? { view } : {}),
       ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
       ...(observationProjection ? { overlay: observationProjection.overlay, story: observationProjection.story } : {}),
+      ...(circuitView !== null ? { circuitView } : {}),
       ...(observedPathDigest !== undefined ? { observedPathDigest } : {}),
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
         snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,

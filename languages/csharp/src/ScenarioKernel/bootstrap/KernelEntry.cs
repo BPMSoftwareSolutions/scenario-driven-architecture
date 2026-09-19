@@ -20,7 +20,11 @@ public static class KernelEntry
         new("^[a-f0-9]{64}$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex ErrorCodePattern =
         new(@"\b[A-Z][A-Z0-9_]{2,}\b", System.Text.RegularExpressions.RegexOptions.Compiled);
-    private const int DefaultTimeoutMs = 120_000;
+    // The default delivery bound is the boot's request bound
+    // (RuntimeConfiguration.DefaultRequestTimeoutMs): the recorded acceptance's
+    // agent-lane invocation is a live governed model exchange and must not be
+    // bounded more tightly than the boot's own request timeout.
+    private const int DefaultTimeoutMs = 600_000;
     private const int MaximumStandardInputBytes = 8 * 1024 * 1024;
 
     private static readonly Dictionary<string, string> ValueOptions = new(StringComparer.Ordinal)
@@ -83,7 +87,7 @@ public static class KernelEntry
           --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
           --trace            Select every observation altitude; observe only
           --json             Canonical JSON on standard output
-          --timeout MS       Delivery timeout in milliseconds (default 120000)
+          --timeout MS       Delivery timeout in milliseconds (default 600000)
           --help, -h         Show this help
 
         Exit 0 means delivery completed; inspect the returned domain disposition.

@@ -41,7 +41,10 @@ OBSERVATION_ALTITUDES = ("scenario", "mechanic", "provider", "physical")
 _INPUT_TYPES = ("json", "text", "number", "boolean")
 _CAPABILITY_IDENTITY = re.compile(r"^[a-z][a-z0-9.-]*$")
 _MEDIA_IDENTITY = re.compile(r"^[a-f0-9]{64}$")
-_DEFAULT_TIMEOUT_MS = 120_000
+# The default delivery bound is the boot's request bound: the recorded
+# acceptance's agent-lane invocation is a live governed model exchange and must
+# not be bounded more tightly than the boot's own request timeout.
+_DEFAULT_TIMEOUT_MS = 600_000
 _MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024
 _ERROR_CODE_PREFIX = re.compile(r"^([A-Z][A-Z0-9_]+)(?=:|$)")
 _ERROR_CODE = re.compile(r"\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b")
@@ -75,7 +78,7 @@ Options:
   --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
   --trace            Select every observation altitude; observe only
   --json             Canonical JSON on standard output
-  --timeout MS       Delivery timeout in milliseconds (default 120000)
+  --timeout MS       Delivery timeout in milliseconds (default 600000)
   --help, -h         Show this help
 
 Exit 0 means delivery completed; inspect the returned domain disposition.

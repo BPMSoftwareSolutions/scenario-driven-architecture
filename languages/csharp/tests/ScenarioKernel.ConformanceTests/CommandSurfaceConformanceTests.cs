@@ -96,14 +96,8 @@ public sealed class CommandSurfaceConformanceTests
         return error.Message;
     }
 
-    [Fact]
-    public void DeclaredBooleanFormatsAdmitsTheNamedObservationFormat()
-    {
-        // The live authority declares observe `"formats": true`: any named format
-        // the carrier offers (the observation's circuit view). A carrier that only
-        // honors a format list collapses this declared command; the boolean form
-        // must validate exactly as the list form does.
-        var vocabulary = DeclaredVocabulary(("observe", new JsonObject
+    private static JsonObject ObservationVocabulary() => DeclaredVocabulary(
+        ("observe", new JsonObject
         {
             ["object"] = "capability",
             ["subject"] = true,
@@ -112,7 +106,25 @@ public sealed class CommandSurfaceConformanceTests
             ["display"] = true,
             ["observationAltitudes"] = true,
             ["formats"] = true
+        }),
+        ("circuit", new JsonObject
+        {
+            ["object"] = "capability",
+            ["subject"] = true,
+            ["input"] = "optional",
+            ["reader"] = "read-capability-circuit"
         }));
+
+    [Fact]
+    public void DeclaredBooleanFormatsAdmitsTheNamedObservationFormat()
+    {
+        // The live authority declares observe `"formats": true`: any named format
+        // the carrier offers (the observation's circuit view). A carrier that only
+        // honors a format list collapses this declared command; the boolean form
+        // must validate exactly as the list form does, and the offered name is the
+        // declared presentation (an operation that declares a reader), never an
+        // arbitrary string.
+        var vocabulary = ObservationVocabulary();
         var validated = CommandCarrier.Validate(Envelope("observe", new JsonObject
         {
             ["object"] = "capability",
@@ -123,6 +135,34 @@ public sealed class CommandSurfaceConformanceTests
             ["observationAltitudes"] = new JsonArray("scenario")
         }), vocabulary);
         Assert.Equal("circuit", validated["format"]!.GetValue<string>());
+        var declaredStyle = CommandCarrier.Validate(Envelope("observe", new JsonObject
+        {
+            ["object"] = "capability",
+            ["verb"] = "observe",
+            ["subject"] = "say-hello-world",
+            ["input"] = new JsonObject(),
+            ["format"] = "markdown",
+            ["observationAltitudes"] = new JsonArray("scenario")
+        }), vocabulary);
+        Assert.Equal("markdown", declaredStyle["format"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void UndeclaredObservationFormatIsRefusedSpecifically()
+    {
+        // `formats: true` admits the declared document's rendering styles and the
+        // declarations the operation vocabulary offers; an undeclared name is not
+        // silently rendered as another document.
+        var vocabulary = ObservationVocabulary();
+        Assert.Equal("CAPABILITY_FORMAT_NOT_OFFERED", RefusalCode("observe", new JsonObject
+        {
+            ["object"] = "capability",
+            ["verb"] = "observe",
+            ["subject"] = "say-hello-world",
+            ["input"] = new JsonObject(),
+            ["format"] = "nonsense",
+            ["observationAltitudes"] = new JsonArray("scenario")
+        }, vocabulary));
     }
 
     [Fact]

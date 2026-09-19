@@ -137,6 +137,16 @@ public static class CommandCarrier
         if (spec["formats"] is JsonArray formats && request["format"] is not null
             && !formats.Any(format => format?.GetValue<string>() == request["format"]!.GetValue<string>()))
             throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
+        // A declared `formats: true` admits the declared document's rendering
+        // styles and any presentation the declared operation vocabulary offers
+        // (an operation that declares a reader). Any other name is refused with
+        // the declared format code rather than rendering another document.
+        if (IsTrue(spec["formats"]) && request["format"] is not null)
+        {
+            var named = request["format"]!.GetValue<string>();
+            if (!DisplayOutput.IsDeclaredFormat(named) && ResolveNamedPresentationOperation(commandOperations, named) is null)
+                throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
+        }
         // Only the narrated view is formatted. A retained circuit is delivered as
         // the publication retains it, so a format there is refused rather than ignored.
         if (spec["formats"] is JsonArray && request["format"] is not null
@@ -167,15 +177,83 @@ public static class CommandCarrier
         if (verb is "invoke" or "observe")
         {
             var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
-            return await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+            JsonObject? observedPlan = null;
+            var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
-                credentialStoreRealizationId);
+                credentialStoreRealizationId,
+                onPlan: verb == "observe" ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null);
+            if (verb == "observe" && request["format"] is not null)
+                return await ApplyObservationPresentationAsync(
+                    request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
+                    cancellationToken, credentialStoreRealizationId);
+            return result;
         }
-        return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
-            cancellationToken, credentialStoreRealizationId);
+        return await ServeReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
+            cancellationToken, credentialStoreRealizationId, circuitTestimony: null, circuitPlan: null);
     }
 
-    private static async Task<JsonObject> ExecuteReaderOperationAsync(
+    /// <summary>
+    /// A named observation format selects a declared presentation of the executed
+    /// invocation, resolved against the declared operation vocabulary: an
+    /// operation that declares a reader is a presentation, and its declared
+    /// reader is served over the observation's own captured plan and testimony,
+    /// without re-executing the subject. The declared document rendering styles
+    /// remain the declared document's rendering. A name the declared vocabulary
+    /// does not offer fails with the declared format code; another document is
+    /// never substituted for the declared one.
+    /// </summary>
+    private static async Task<JsonObject> ApplyObservationPresentationAsync(
+        JsonObject request,
+        JsonObject authority,
+        JsonObject result,
+        JsonObject? observedPlan,
+        string sdaRoot,
+        DataAccess dataAccess,
+        ReadSessionEvidence sessionEvidence,
+        ReadQuerySession readQuery,
+        CancellationToken cancellationToken,
+        string? credentialStoreRealizationId)
+    {
+        var named = request["format"]!.GetValue<string>();
+        if (ResolveNamedPresentationOperation(authority, named) is null)
+        {
+            if (DisplayOutput.IsDeclaredFormat(named)) return result;
+            throw new DatabaseCommandRejectedException("CAPABILITY_FORMAT_NOT_OFFERED");
+        }
+        if (result["outcome"] is not JsonObject observation)
+            throw new InvalidOperationException("OBSERVATION_OUTCOME_NOT_RESOLVED");
+        var observationResult = observation["result"] as JsonObject;
+        var presentationRequest = new JsonObject
+        {
+            ["object"] = "capability",
+            ["verb"] = named,
+            ["subject"] = request["subject"]?.DeepClone()
+        };
+        if (request["namespace"] is not null)
+            presentationRequest["namespace"] = request["namespace"]!.DeepClone();
+        var served = await ServeReaderOperationAsync(presentationRequest, authority, sdaRoot, dataAccess,
+            sessionEvidence, readQuery, cancellationToken, credentialStoreRealizationId,
+            circuitTestimony: observationResult, circuitPlan: observedPlan);
+        if (served["outcome"] is not JsonObject servedOutcome)
+            throw new InvalidOperationException("DECLARED_PRESENTATION_NOT_SERVED:" + named);
+        if (servedOutcome["display"] is not null)
+            observation["display"] = servedOutcome["display"]!.DeepClone();
+        // The declared presentation's own reading: the served reader's outcome
+        // (the circuit view for the declared circuit presentation), alongside the
+        // observation's own result rather than in place of it.
+        if (servedOutcome["result"] is JsonObject servedResult)
+            observation["circuitView"] = (servedResult["outcome"] ?? servedResult).DeepClone();
+        return result;
+    }
+
+    private static string? ResolveNamedPresentationOperation(JsonObject commandOperations, string format)
+    {
+        if (commandOperations["operations"] is not JsonObject operations) return null;
+        if (operations[format] is not JsonObject spec) return null;
+        return spec["reader"]?.GetValue<string>() is { Length: > 0 } ? format : null;
+    }
+
+    private static async Task<JsonObject> ServeReaderOperationAsync(
         JsonObject request,
         JsonObject authority,
         string sdaRoot,
@@ -183,7 +261,9 @@ public static class CommandCarrier
         ReadSessionEvidence sessionEvidence,
         ReadQuerySession readQuery,
         CancellationToken cancellationToken,
-        string? credentialStoreRealizationId = null)
+        string? credentialStoreRealizationId = null,
+        JsonObject? circuitTestimony = null,
+        JsonObject? circuitPlan = null)
     {
         var operations = (JsonObject)authority["operations"]!;
         var verb = request["verb"]!.GetValue<string>();
@@ -210,27 +290,33 @@ public static class CommandCarrier
         // command executes its subject exactly as invoke does, captures the
         // compiled plan and the testimony, and serves the declared circuit read
         // over them. The declared reader names the request contract its own port
-        // requires (circuit-view-request.v1: identity, testimony and plan).
+        // requires (circuit-view-request.v1: identity, testimony and plan). An
+        // observation already executed its subject, so its captured plan and
+        // testimony are served directly instead of executing again.
         JsonObject? circuitRequest = null;
         if (verb == "circuit" && readerCapability == "read-capability-circuit")
         {
-            JsonObject? subjectPlan = null;
-            var subjectRequest = new JsonObject
+            JsonObject? subjectPlan = circuitPlan;
+            JsonObject? subjectOutcome = circuitTestimony;
+            if (subjectOutcome is null)
             {
-                ["object"] = "capability",
-                ["verb"] = "invoke",
-                ["subject"] = request["subject"]!.DeepClone()
-            };
-            if (request["input"] is not null) subjectRequest["input"] = request["input"]!.DeepClone();
-            if (request["inputType"] is not null) subjectRequest["inputType"] = request["inputType"]!.DeepClone();
-            if (request["namespace"] is not null) subjectRequest["namespace"] = request["namespace"]!.DeepClone();
-            if (selectedScenarioId is not null) subjectRequest["scenario"] = selectedScenarioId;
-            var subjectTimings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
-            var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
-                subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,
-                onPlan: graph => subjectPlan = (JsonObject)graph.DeepClone(),
-                cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId);
-            var subjectOutcome = subjectResult["outcome"]?["result"] as JsonObject;
+                var subjectRequest = new JsonObject
+                {
+                    ["object"] = "capability",
+                    ["verb"] = "invoke",
+                    ["subject"] = request["subject"]!.DeepClone()
+                };
+                if (request["input"] is not null) subjectRequest["input"] = request["input"]!.DeepClone();
+                if (request["inputType"] is not null) subjectRequest["inputType"] = request["inputType"]!.DeepClone();
+                if (request["namespace"] is not null) subjectRequest["namespace"] = request["namespace"]!.DeepClone();
+                if (selectedScenarioId is not null) subjectRequest["scenario"] = selectedScenarioId;
+                var subjectTimings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
+                var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+                    subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,
+                    onPlan: graph => subjectPlan = (JsonObject)graph.DeepClone(),
+                    cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId);
+                subjectOutcome = subjectResult["outcome"]?["result"] as JsonObject;
+            }
             var plannedCells = new JsonArray();
             if (subjectPlan?["cells"] is JsonArray cells)
             {

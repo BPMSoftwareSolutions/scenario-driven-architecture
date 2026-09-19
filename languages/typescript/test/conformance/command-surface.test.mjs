@@ -14,6 +14,10 @@ const operations = {
       object: 'capability', subject: true, input: 'required', inputType: true,
       display: true, observationAltitudes: true, formats: true
     },
+    circuit: {
+      object: 'capability', subject: true, input: 'optional',
+      reader: 'read-capability-circuit'
+    },
     reveal: {
       object: 'capability', subject: true, input: 'optional', scenario: true,
       views: ['circuit', 'meaning'], formats: ['text', 'markdown'],
@@ -41,6 +45,18 @@ test('declared boolean formats admits the named observation format', () => {
     input: {}, format: 'circuit', observationAltitudes: ['scenario']
   }), operations);
   assert.equal(request.format, 'circuit');
+});
+
+test('an undeclared observation format is refused specifically', () => {
+  assert.equal(refusal('observe', {
+    object: 'capability', verb: 'observe', subject: 'say-hello-world',
+    input: {}, format: 'nonsense', observationAltitudes: ['scenario']
+  }), 'CAPABILITY_FORMAT_NOT_OFFERED');
+  const declaredStyle = validateDatabaseCommand(envelope('observe', {
+    object: 'capability', verb: 'observe', subject: 'say-hello-world',
+    input: {}, format: 'markdown', observationAltitudes: ['scenario']
+  }), operations);
+  assert.equal(declaredStyle.format, 'markdown');
 });
 
 test('declared view and format refusals carry their specific codes', () => {

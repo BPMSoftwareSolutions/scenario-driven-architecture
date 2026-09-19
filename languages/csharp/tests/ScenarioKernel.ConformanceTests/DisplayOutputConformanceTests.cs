@@ -11,6 +11,7 @@ namespace ScenarioKernel.ConformanceTests;
 /// declares no display document fails with its declared code rather than
 /// printing one.
 /// </summary>
+[Collection("live-agent-lane")]
 public sealed class DisplayOutputConformanceTests
 {
     private static bool ConnectionAvailable
@@ -197,6 +198,61 @@ public sealed class DisplayOutputConformanceTests
         Assert.StartsWith("Circuit say-hello-world", stdout);
         Assert.Contains("ATTESTATION", stdout);
         Assert.DoesNotContain("\"contractId\"", stdout);
+    }
+
+    [Fact]
+    public async Task HumanObserveCircuitFormatServesTheDeclaredFrames()
+    {
+        if (!ConnectionAvailable) return;
+        var (code, stdout, stderr) = await RunTextAsync("capability", "observe", "say-hello-world",
+            "--input", "{}", "--format", "circuit");
+        Assert.True(code == 0, stderr);
+        Assert.StartsWith("Circuit say-hello-world", stdout);
+        Assert.Contains("ATTESTATION", stdout);
+        Assert.DoesNotContain("\"contractId\"", stdout);
+    }
+
+    [Fact]
+    public async Task HumanObserveCircuitFormatServesTheObservationItJustExecuted()
+    {
+        // The known defect: --format circuit printed the domain payload instead of
+        // the declared circuit view over the invocation's own testimony.
+        if (!ConnectionAvailable) return;
+        // The agent lane performs a live governed model exchange; the delivery
+        // bound is raised so a slow provider cannot read as a routing failure.
+        var (code, stdout, stderr) = await RunTextAsync("capability", "observe",
+            "request-capability-from-objective", "--input", "What is Broadcom's current market price?",
+            "--format", "circuit", "--timeout", "600000");
+        Assert.True(code == 0, stderr);
+        Assert.StartsWith("Circuit request-capability-from-objective", stdout);
+        Assert.Contains("ATTESTATION", stdout);
+        Assert.DoesNotContain("\"observedPrice\"", stdout);
+    }
+
+    [Fact]
+    public async Task JsonObserveCircuitFormatCarriesTheDeclaredViewAndFrames()
+    {
+        if (!ConnectionAvailable) return;
+        var (code, stdout, stderr) = await RunTextAsync("capability", "observe", "say-hello-world",
+            "--input", "{}", "--format", "circuit", "--json");
+        Assert.True(code == 0, stderr);
+        var outcome = JsonNode.Parse(stdout)!.AsObject();
+        Assert.Equal("sfx-display-document.v1", outcome["display"]!["document"]!["documentType"]!.GetValue<string>());
+        Assert.StartsWith("Circuit ", outcome["display"]!["document"]!["blocks"]![0]!["text"]!.GetValue<string>());
+        Assert.Equal("circuit-view.v1", outcome["circuitView"]!["contractId"]!.GetValue<string>());
+        Assert.True(outcome["circuitView"]!["attestation"]!["structured"]!.GetValue<bool>());
+        Assert.Equal("Hello, World!", outcome["result"]!["outcome"]!["payload"]!["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task UnofferedObservationFormatFailsWithItsDeclaredCode()
+    {
+        if (!ConnectionAvailable) return;
+        var (code, stdout, stderr) = await RunTextAsync("capability", "observe", "say-hello-world",
+            "--input", "{}", "--format", "nonsense");
+        Assert.Equal(4, code);
+        Assert.True(string.IsNullOrWhiteSpace(stdout));
+        Assert.Contains("CAPABILITY_FORMAT_NOT_OFFERED", stderr);
     }
 
     [Fact]

@@ -33,6 +33,10 @@ _DECLARED_OPERATIONS: dict[str, Any] = {
             "object": "capability", "subject": True, "input": "required",
             "inputType": True, "display": True, "observationAltitudes": True, "formats": True,
         },
+        "circuit": {
+            "object": "capability", "subject": True, "input": "optional",
+            "reader": "read-capability-circuit",
+        },
         "reveal": {
             "object": "capability", "subject": True, "input": "optional",
             "scenario": True, "views": ["circuit", "meaning"], "formats": ["text", "markdown"],
@@ -90,6 +94,20 @@ def test_declared_boolean_formats_admits_the_named_observation_format() -> None:
     assert request["format"] == "circuit"
 
 
+def test_undeclared_observation_format_is_refused_specifically() -> None:
+    assert _refusal_code(
+        "observe",
+        {"object": "capability", "verb": "observe", "subject": "say-hello-world",
+         "input": {}, "format": "nonsense", "observationAltitudes": ["scenario"]},
+    ) == "CAPABILITY_FORMAT_NOT_OFFERED"
+    declared_style = validate_database_command(
+        _envelope("observe", {"object": "capability", "verb": "observe", "subject": "say-hello-world",
+                              "input": {}, "format": "markdown", "observationAltitudes": ["scenario"]}),
+        _DECLARED_OPERATIONS,
+    )
+    assert declared_style["format"] == "markdown"
+
+
 def test_declared_view_and_format_refusals_carry_their_codes() -> None:
     assert _refusal_code(
         "reveal",
@@ -115,6 +133,9 @@ def _entry_environment() -> dict[str, str]:
     source_root = str(REPOSITORY_ROOT / "languages" / "python" / "src")
     existing = environment.get("PYTHONPATH")
     environment["PYTHONPATH"] = source_root if not existing else source_root + os.pathsep + existing
+    # The declared documents carry non-ASCII glyphs; a captured Windows pipe
+    # defaults to the legacy code page, so the child writes UTF-8 explicitly.
+    environment["PYTHONIOENCODING"] = "utf-8"
     environment.pop("SIDEFX_OBSERVE", None)
     return environment
 
@@ -139,3 +160,38 @@ def test_python_circuit_operation_serves_the_declared_ancestor_walk() -> None:
     assert len(view["edges"]) > 0
     assert view["attestation"]["plannedCells"] > 0
     assert view["attestation"]["observedCells"] > 0
+
+
+@requires_connection
+def test_python_observe_circuit_format_serves_the_declared_frames() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-m", "scenario_kernel.kernel.bootstrap.entry",
+         "capability", "observe", "say-hello-world", "--input", "{}", "--format", "circuit"],
+        cwd=REPOSITORY_ROOT,
+        env=_entry_environment(),
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.startswith("Circuit say-hello-world")
+    assert "ATTESTATION" in completed.stdout
+    assert '"contractId"' not in completed.stdout
+
+
+@requires_connection
+def test_python_observe_circuit_format_json_carries_the_declared_reading() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-m", "scenario_kernel.kernel.bootstrap.entry",
+         "capability", "observe", "say-hello-world", "--input", "{}", "--format", "circuit", "--json"],
+        cwd=REPOSITORY_ROOT,
+        env=_entry_environment(),
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert completed.returncode == 0, completed.stderr
+    outcome = json.loads(completed.stdout)
+    assert outcome["display"]["document"]["documentType"] == "sfx-display-document.v1"
+    assert outcome["circuitView"]["contractId"] == "circuit-view.v1"
+    assert outcome["result"]["outcome"]["payload"]["message"] == "Hello, World!"
