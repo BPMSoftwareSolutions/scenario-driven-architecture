@@ -88,20 +88,33 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
     if bool(spec.get("query")) != ("query" in request) or (spec.get("query") and not _present(request.get("query"))):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    # An option the declared operation does not offer is not applicable; only a
+    # malformed value for an offered option is an envelope rejection. A declared
+    # `formats: true` admits any named format the carrier offers (the
+    # observation's circuit view), exactly as a declared format list restricts it.
     if "namespace" in request and not _present(request.get("namespace")):
         raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "scenario" in request and (not spec.get("scenario") or not _present(request.get("scenario"))):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "as" in request and (not spec.get("views") or not _present(request.get("as"))):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "scenario" in request:
+        if not spec.get("scenario"):
+            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
+        if not _present(request.get("scenario")):
+            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+    if "as" in request:
+        if not spec.get("views"):
+            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
+        if not _present(request.get("as")):
+            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
     if "display" in request and spec.get("display") is not True:
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
     if "inputType" in request and spec.get("inputType") is not True:
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
     if "observationAltitudes" in request and spec.get("observationAltitudes") is not True:
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
-    if "format" in request and (not spec.get("formats") or not _present(request.get("format"))):
-        raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
+        raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
+    if "format" in request:
+        if not spec.get("formats"):
+            raise DatabaseCommandRejected("OPTION_NOT_APPLICABLE")
+        if not _present(request.get("format")):
+            raise DatabaseCommandRejected("DATABASE_COMMAND_REJECTED")
     views = spec.get("views")
     if isinstance(views, list) and "as" in request and request.get("as") not in views:
         raise DatabaseCommandRejected("CAPABILITY_VIEW_NOT_OFFERED")
@@ -188,23 +201,80 @@ def _execute_reader_operation(
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
-    reader_input: dict[str, Any] = {}
-    if request.get("subject") is not None:
-        reader_input["capabilityId"] = request["subject"]
-    if request.get("query") is not None:
-        reader_input["query"] = request["query"]
-    if selection.get("namespaceId") is not None:
-        reader_input["namespaceId"] = selection["namespaceId"]
-    if selected_scenario_id is not None:
-        reader_input["scenarioId"] = selected_scenario_id
-    if verb == "circuit" or (verb == "reveal" and view == "circuit"):
-        reader_input["operation"] = "circuit"
-    if verb == "artifact":
-        reader_input["operation"] = "artifact"
-        reader_input["artifactDigest"] = request["subject"]
-    declared_input = request.get("input")
-    if isinstance(declared_input, Mapping) and isinstance(declared_input.get("viewId"), str):
-        reader_input["viewId"] = declared_input["viewId"]
+    # The live ancestor-walk circuit is a reading of one execution: the command
+    # executes its subject exactly as invoke does, captures the compiled plan
+    # and the testimony, and serves the declared circuit read over them. The
+    # declared reader names the request contract its own port requires
+    # (circuit-view-request.v1: identity, testimony and plan).
+    circuit_request: dict[str, Any] | None = None
+    if verb == "circuit" and reader_capability == "read-capability-circuit":
+        subject_request: dict[str, Any] = {
+            "object": "capability",
+            "verb": "invoke",
+            "subject": request.get("subject"),
+        }
+        if request.get("input") is not None:
+            subject_request["input"] = request["input"]
+        if request.get("inputType") is not None:
+            subject_request["inputType"] = request["inputType"]
+        if request.get("namespace") is not None:
+            subject_request["namespace"] = request["namespace"]
+        if selected_scenario_id is not None:
+            subject_request["scenario"] = selected_scenario_id
+        plan_holder: dict[str, Any] = {}
+
+        def capture_plan(state: Mapping[str, Any]) -> None:
+            canonical = state.get("canonicalGraph") if isinstance(state, Mapping) else None
+            if isinstance(canonical, Mapping) and "graph" not in plan_holder:
+                plan_holder["graph"] = canonical
+
+        subject_result = invoke_declared_capability_in_session(
+            request=subject_request,
+            read_query=read_query,
+            data_access=data_access,
+            sda_root=sda_root,
+            session_evidence=session_evidence,
+            on_plan=capture_plan,
+        )
+        subject_outcome = subject_result.get("outcome", {}).get("result")
+        plan_graph = plan_holder.get("graph")
+        planned_cells = [
+            {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
+            for cell in (plan_graph.get("cells") if isinstance(plan_graph, Mapping) else [])
+            if isinstance(cell, Mapping)
+        ] if isinstance(plan_graph, Mapping) else []
+        cell_testimony = subject_outcome.get("cellTestimony") if isinstance(subject_outcome, Mapping) else None
+        edge_testimony = subject_outcome.get("edgeTestimony") if isinstance(subject_outcome, Mapping) else None
+        payload: dict[str, Any] = {
+            "capabilityId": request.get("subject"),
+            "cellTestimony": cell_testimony if isinstance(cell_testimony, list) else [],
+            "edgeTestimony": edge_testimony if isinstance(edge_testimony, list) else [],
+            "plannedCells": planned_cells,
+        }
+        if selected_scenario_id is not None:
+            payload["scenarioId"] = selected_scenario_id
+        circuit_request = {"contractId": "circuit-view-request.v1", "payload": payload}
+    reader_input: dict[str, Any]
+    if circuit_request is not None:
+        reader_input = circuit_request
+    else:
+        reader_input = {}
+        if request.get("subject") is not None:
+            reader_input["capabilityId"] = request["subject"]
+        if request.get("query") is not None:
+            reader_input["query"] = request["query"]
+        if selection.get("namespaceId") is not None:
+            reader_input["namespaceId"] = selection["namespaceId"]
+        if selected_scenario_id is not None:
+            reader_input["scenarioId"] = selected_scenario_id
+        if verb == "circuit" or (verb == "reveal" and view == "circuit"):
+            reader_input["operation"] = "circuit"
+        if verb == "artifact":
+            reader_input["operation"] = "artifact"
+            reader_input["artifactDigest"] = request["subject"]
+        declared_input = request.get("input")
+        if isinstance(declared_input, Mapping) and isinstance(declared_input.get("viewId"), str):
+            reader_input["viewId"] = declared_input["viewId"]
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = reader_input
     context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})

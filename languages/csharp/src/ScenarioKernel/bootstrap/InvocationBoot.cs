@@ -25,7 +25,8 @@ public static class InvocationBoot
         JsonObject timings,
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
-        string? credentialStoreRealizationId = null)
+        string? credentialStoreRealizationId = null,
+        Action<JsonObject>? onPlan = null)
     {
         void Observe(JsonObject value)
         {
@@ -137,6 +138,11 @@ public static class InvocationBoot
             if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
             {
                 captured["plan"] = stateObject.DeepClone();
+                if (onPlan is not null && stateObject["canonicalGraph"] is JsonObject canonicalGraph)
+                {
+                    try { onPlan((JsonObject)canonicalGraph.DeepClone()); }
+                    catch { /* Plan observation is not execution authority. */ }
+                }
                 try
                 {
                     planAltitudeByCellId.Clear();

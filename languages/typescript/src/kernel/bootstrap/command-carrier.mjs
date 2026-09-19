@@ -135,14 +135,27 @@ export function validateDatabaseCommand(envelope, commandOperations) {
   const present = value => typeof value === 'string' && value.length > 0;
   if (!Object.keys(request).every(key => requestFields.includes(key))
     || (spec.subject ? !present(request.subject) : request.subject !== undefined)
-    || (spec.query ? !present(request.query) : request.query !== undefined)
-    || (request.namespace !== undefined && !present(request.namespace))
-    || (request.scenario !== undefined && (!spec.scenario || !present(request.scenario)))
-    || (request.as !== undefined && (!spec.views || !present(request.as)))
-    || (request.display !== undefined && spec.display !== true)
-    || (request.inputType !== undefined && spec.inputType !== true)
-    || (request.observationAltitudes !== undefined && spec.observationAltitudes !== true)
-    || (request.format !== undefined && (!spec.formats || !present(request.format)))) throw new Error('DATABASE_COMMAND_REJECTED');
+    || (spec.query ? !present(request.query) : request.query !== undefined)) throw new Error('DATABASE_COMMAND_REJECTED');
+  // An option the declared operation does not offer is not applicable; only a
+  // malformed value for an offered option is an envelope rejection. A declared
+  // `formats: true` admits any named format the carrier offers (the
+  // observation's circuit view), exactly as a declared format list restricts it.
+  if (request.namespace !== undefined && !present(request.namespace)) throw new Error('DATABASE_COMMAND_REJECTED');
+  if (request.scenario !== undefined) {
+    if (!spec.scenario) throw new Error('OPTION_NOT_APPLICABLE');
+    if (!present(request.scenario)) throw new Error('DATABASE_COMMAND_REJECTED');
+  }
+  if (request.as !== undefined) {
+    if (!spec.views) throw new Error('OPTION_NOT_APPLICABLE');
+    if (!present(request.as)) throw new Error('DATABASE_COMMAND_REJECTED');
+  }
+  if (request.display !== undefined && spec.display !== true) throw new Error('OPTION_NOT_APPLICABLE');
+  if (request.inputType !== undefined && spec.inputType !== true) throw new Error('OPTION_NOT_APPLICABLE');
+  if (request.observationAltitudes !== undefined && spec.observationAltitudes !== true) throw new Error('OPTION_NOT_APPLICABLE');
+  if (request.format !== undefined) {
+    if (!spec.formats) throw new Error('OPTION_NOT_APPLICABLE');
+    if (!present(request.format)) throw new Error('DATABASE_COMMAND_REJECTED');
+  }
   if (spec.observationAltitudes === true && request.observationAltitudes !== undefined
     && (!Array.isArray(request.observationAltitudes) || request.observationAltitudes.length === 0
       || !request.observationAltitudes.every(altitude => typeof altitude === 'string' && altitude.length > 0)
@@ -267,11 +280,53 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
   const selected = bundle.authority.recordsets[0][0];
+  // The live ancestor-walk circuit is a reading of one execution: the command
+  // executes its subject exactly as invoke does, captures the compiled plan and
+  // the testimony, and serves the declared circuit read over them. The declared
+  // reader names the request contract its own port requires
+  // (circuit-view-request.v1: identity, testimony and plan).
+  let circuitRequest = null;
+  if (request.verb === 'circuit' && readerCapability === 'read-capability-circuit') {
+    delivery = await measure('readExecutionDelivery', () => readExecutionDelivery(config));
+    authorityIdentity = delivery;
+    selection.target = delivery.defaultTarget;
+    config.deliveryTarget = delivery.defaultTarget;
+    const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
+    if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
+    const subjectCli = readCliConfiguration(subjectBundle);
+    let subjectInput;
+    if (typeof request.input !== 'string') subjectInput = structuredClone(request.input);
+    else {
+      const inputType = request.inputType ?? subjectCli.input?.type ?? 'json';
+      if (inputType === 'json') {
+        try { subjectInput = JSON.parse(request.input); }
+        catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
+      } else subjectInput = buildCanonicalInput(subjectCli.input, inputType, request.input);
+    }
+    const subjectGraph = structuredClone(subjectBundle.graphSource);
+    subjectGraph.input = subjectInput;
+    let subjectPlan = null;
+    const priorOnState = config.onState;
+    config.onState = value => { if (subjectPlan === null && object(value?.canonicalGraph)) subjectPlan = value; priorOnState?.(value); };
+    try {
+      const subjectOutcome = await measure('executeCircuitSubject', () => executeDeclaredCapability(
+        { capabilityId: 'run-declared-graph' }, subjectGraph, config));
+      const plannedCells = (subjectPlan?.canonicalGraph?.cells ?? []).map(cell => ({
+        cellId: cell.cellId, parentCellId: cell.parentCellId ?? null, altitude: cell.altitude }));
+      circuitRequest = { contractId: 'circuit-view-request.v1', payload: {
+        capabilityId: request.subject,
+        ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
+        cellTestimony: subjectOutcome?.cellTestimony ?? [],
+        edgeTestimony: subjectOutcome?.edgeTestimony ?? [],
+        plannedCells } };
+    } finally { config.onState = priorOnState; }
+  }
   // The read input is the declared selection the reader's own request contract
   // names: a subject for reveal, a query for find, a namespace for a listing, a
-  // carrier for the retained media. The subject is never an execution input.
+  // carrier for the retained media, the observed testimony and plan for the
+  // live circuit. The subject is never an execution input.
   let input;
-  if (readerCapability) input = {
+  if (readerCapability) input = circuitRequest ?? {
     ...(request.subject === undefined ? {} : { capabilityId: request.subject }),
     ...(request.query === undefined ? {} : { query: request.query }),
     ...(selection.namespaceId === undefined ? {} : { namespaceId: selection.namespaceId }),

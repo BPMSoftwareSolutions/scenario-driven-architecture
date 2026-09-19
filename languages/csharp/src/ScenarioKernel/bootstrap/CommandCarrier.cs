@@ -64,6 +64,15 @@ public static class CommandCarrier
     private static bool Present(JsonNode? value) => value is JsonValue text
         && text.TryGetValue<string>(out var content) && content.Length > 0;
 
+    private static bool IsTrue(JsonNode? value) => value is JsonValue flag
+        && flag.TryGetValue<bool>(out var content) && content;
+
+    // A declared format may be a list (the reading restricts the presentation) or
+    // `true` (any named format the carrier offers is admitted). The declared
+    // authority uses the boolean form for the observation's circuit view; a
+    // carrier that only honors the list form collapses a declared command.
+    private static bool OffersAnyFormat(JsonObject spec) => spec["formats"] is JsonArray || IsTrue(spec["formats"]);
+
     public static JsonObject Validate(JsonNode? envelope, JsonObject commandOperations)
     {
         if (commandOperations["operations"] is not JsonObject operations)
@@ -91,18 +100,36 @@ public static class CommandCarrier
             throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
         if (request.ContainsKey("namespace") && !Present(request["namespace"]))
             throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        if (request.ContainsKey("scenario") && (spec["scenario"]?.GetValue<bool>() != true || !Present(request["scenario"])))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        if (request.ContainsKey("as") && (spec["views"] is not JsonArray || !Present(request["as"])))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+        // An option the declared operation does not offer is exactly that: not
+        // applicable. Only a malformed value for an offered option is an
+        // envelope rejection.
+        if (request.ContainsKey("scenario"))
+        {
+            if (spec["scenario"]?.GetValue<bool>() != true)
+                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
+            if (!Present(request["scenario"]))
+                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+        }
+        if (request.ContainsKey("as"))
+        {
+            if (spec["views"] is not JsonArray)
+                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
+            if (!Present(request["as"]))
+                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+        }
         if (request.ContainsKey("display") && spec["display"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("inputType") && spec["inputType"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("observationAltitudes") && spec["observationAltitudes"]?.GetValue<bool>() != true)
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
-        if (request.ContainsKey("format") && (spec["formats"] is not JsonArray || !Present(request["format"])))
-            throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
+        if (request.ContainsKey("format"))
+        {
+            if (!OffersAnyFormat(spec))
+                throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
+            if (!Present(request["format"]))
+                throw new DatabaseCommandRejectedException("DATABASE_COMMAND_REJECTED");
+        }
         if (spec["views"] is JsonArray views && request["as"] is not null
             && !views.Any(view => view?.GetValue<string>() == request["as"]!.GetValue<string>()))
             throw new DatabaseCommandRejectedException("CAPABILITY_VIEW_NOT_OFFERED");
@@ -143,7 +170,8 @@ public static class CommandCarrier
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId);
         }
-        return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery, cancellationToken);
+        return await ExecuteReaderOperationAsync(request, authority, sdaRoot, dataAccess, sessionEvidence, readQuery,
+            cancellationToken, credentialStoreRealizationId);
     }
 
     private static async Task<JsonObject> ExecuteReaderOperationAsync(
@@ -153,7 +181,8 @@ public static class CommandCarrier
         DataAccess dataAccess,
         ReadSessionEvidence sessionEvidence,
         ReadQuerySession readQuery,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? credentialStoreRealizationId = null)
     {
         var operations = (JsonObject)authority["operations"]!;
         var verb = request["verb"]!.GetValue<string>();
@@ -176,19 +205,76 @@ public static class CommandCarrier
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
-        var readerInput = new JsonObject();
-        if (request["subject"] is not null) readerInput["capabilityId"] = request["subject"]!.DeepClone();
-        if (request["query"] is not null) readerInput["query"] = request["query"]!.DeepClone();
-        if (selection["namespaceId"] is not null) readerInput["namespaceId"] = selection["namespaceId"]!.DeepClone();
-        if (selectedScenarioId is not null) readerInput["scenarioId"] = selectedScenarioId;
-        if (verb == "circuit" || (verb == "reveal" && view == "circuit")) readerInput["operation"] = "circuit";
-        if (verb == "artifact")
+        // The live ancestor-walk circuit is a reading of one execution: the
+        // command executes its subject exactly as invoke does, captures the
+        // compiled plan and the testimony, and serves the declared circuit read
+        // over them. The declared reader names the request contract its own port
+        // requires (circuit-view-request.v1: identity, testimony and plan).
+        JsonObject? circuitRequest = null;
+        if (verb == "circuit" && readerCapability == "read-capability-circuit")
         {
-            readerInput["operation"] = "artifact";
-            readerInput["artifactDigest"] = request["subject"]?.DeepClone();
+            JsonObject? subjectPlan = null;
+            var subjectRequest = new JsonObject
+            {
+                ["object"] = "capability",
+                ["verb"] = "invoke",
+                ["subject"] = request["subject"]!.DeepClone()
+            };
+            if (request["input"] is not null) subjectRequest["input"] = request["input"]!.DeepClone();
+            if (request["inputType"] is not null) subjectRequest["inputType"] = request["inputType"]!.DeepClone();
+            if (request["namespace"] is not null) subjectRequest["namespace"] = request["namespace"]!.DeepClone();
+            if (selectedScenarioId is not null) subjectRequest["scenario"] = selectedScenarioId;
+            var subjectTimings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
+            var subjectResult = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
+                subjectRequest, readQuery, sessionEvidence, dataAccess, sdaRoot, subjectTimings,
+                onPlan: graph => subjectPlan = (JsonObject)graph.DeepClone(),
+                cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId);
+            var subjectOutcome = subjectResult["outcome"]?["result"] as JsonObject;
+            var plannedCells = new JsonArray();
+            if (subjectPlan?["cells"] is JsonArray cells)
+            {
+                foreach (var cell in cells.OfType<JsonObject>())
+                {
+                    plannedCells.Add(new JsonObject
+                    {
+                        ["cellId"] = cell["cellId"]?.DeepClone(),
+                        ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
+                        ["altitude"] = cell["altitude"]?.DeepClone()
+                    });
+                }
+            }
+            var payload = new JsonObject
+            {
+                ["capabilityId"] = request["subject"]!.DeepClone(),
+                ["cellTestimony"] = subjectOutcome?["cellTestimony"]?.DeepClone() ?? new JsonArray(),
+                ["edgeTestimony"] = subjectOutcome?["edgeTestimony"]?.DeepClone() ?? new JsonArray(),
+                ["plannedCells"] = plannedCells
+            };
+            if (selectedScenarioId is not null) payload["scenarioId"] = selectedScenarioId;
+            circuitRequest = new JsonObject
+            {
+                ["contractId"] = "circuit-view-request.v1",
+                ["payload"] = payload
+            };
         }
-        if (request["input"] is JsonObject declaredInput && declaredInput["viewId"] is JsonValue viewId)
-            readerInput["viewId"] = viewId.DeepClone();
+        JsonObject readerInput;
+        if (circuitRequest is not null) readerInput = circuitRequest;
+        else
+        {
+            readerInput = new JsonObject();
+            if (request["subject"] is not null) readerInput["capabilityId"] = request["subject"]!.DeepClone();
+            if (request["query"] is not null) readerInput["query"] = request["query"]!.DeepClone();
+            if (selection["namespaceId"] is not null) readerInput["namespaceId"] = selection["namespaceId"]!.DeepClone();
+            if (selectedScenarioId is not null) readerInput["scenarioId"] = selectedScenarioId;
+            if (verb == "circuit" || (verb == "reveal" && view == "circuit")) readerInput["operation"] = "circuit";
+            if (verb == "artifact")
+            {
+                readerInput["operation"] = "artifact";
+                readerInput["artifactDigest"] = request["subject"]?.DeepClone();
+            }
+            if (request["input"] is JsonObject declaredInput && declaredInput["viewId"] is JsonValue viewId)
+                readerInput["viewId"] = viewId.DeepClone();
+        }
         var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = readerInput;
         // A reader operation executes its declared read under the same host
