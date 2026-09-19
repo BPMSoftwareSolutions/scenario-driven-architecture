@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-DATA_ACCESS_AUTHORITY_ID = "sda-node-boot-data-access.v1"
+DATA_ACCESS_AUTHORITY_ID = "sda-kernel-boot-data-access.v1"
 DATA_ACCESS_AUTHORITY_GROUND_READ = """SELECT co.byte_length,
        LOWER(CONVERT(varchar(64),co.content_digest,2)) AS content_digest,
        co.content_bytes
@@ -26,7 +26,7 @@ JOIN source.content_object co
   ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
 WHERE d.estate_model_pk=@estate_model_pk
   AND d.object_kind='AUTHORITY'
-  AND d.declared_id=N'sda-node-boot-data-access.v1'"""
+  AND d.declared_id=N'sda-kernel-boot-data-access.v1'"""
 
 QueryRunner = Callable[..., dict[str, object]]
 SourceResolver = Callable[[Mapping[str, Any], object, Mapping[str, Any]], object]

@@ -174,11 +174,14 @@ def test_usage_failures_exit_two_without_a_connection() -> None:
 
 
 def test_help_writes_the_carrier_surface_on_standard_output() -> None:
+    if not _connection_available():
+        pytest.skip("the declared credential vault does not release the boot credential")
     stdout = io.StringIO()
     stderr = io.StringIO()
     code = bootstrap_entry.run_kernel_entry(["--help"], stdout=stdout, stderr=stderr)
     assert code == 0
     assert "capability invoke <identity>" in stdout.getvalue()
+    assert "provider reveal <identity>" in stdout.getvalue()
     assert stderr.getvalue() == ""
 
 

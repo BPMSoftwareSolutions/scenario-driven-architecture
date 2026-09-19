@@ -52,22 +52,14 @@ _MAXIMUM_STANDARD_INPUT_BYTES = 8 * 1024 * 1024
 _ERROR_CODE_PREFIX = re.compile(r"^([A-Z][A-Z0-9_]+)(?=:|$)")
 _ERROR_CODE = re.compile(r"\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\b")
 
-_HELP = """SideFX kernel entry
+_HELP_HEADER = """SideFX kernel entry
 Invoke a declared capability with no terminal required: the kernel owns the
 carrier (arguments, input, streams, exit disposition) and interprets the
 declared graph.
 
-  <entry> capability invoke <identity> [options]
-  <entry> capability observe <identity> [options]
-  <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
-  <entry> capability circuit <identity> [options]
-  <entry> capability list [--namespace NAME]
-  <entry> capability catalogue
-  <entry> capability find <query> [--namespace NAME]
-  <entry> media artifact <digest>
-  <entry> --stdin-envelope [--config FILE] [--timeout MS]
+"""
 
-Options:
+_HELP_OPTIONS = """Options:
   --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
   --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
   --input VALUE      Canonical JSON, @file.json, or - for standard input
@@ -87,6 +79,35 @@ Options:
 Exit 0 means delivery completed; inspect the returned domain disposition.
 Exit 2: usage/input. Exit 3: not offered by the estate. Exit 4: delivery/integrity.
 """
+
+
+def render_help(command_operations: Mapping[str, Any] | None) -> str:
+    """Render the carrier surface from the declared operation vocabulary.
+
+    Every operation line is a declared row; the entry contributes only the
+    framing. A caller whose estate is unreachable renders the option surface
+    alone rather than a second, hand-kept operation table.
+    """
+
+    lines = [_HELP_HEADER.rstrip("\n"), ""]
+    operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
+    if isinstance(operations, Mapping) and operations:
+        for key, spec in operations.items():
+            if not isinstance(spec, Mapping):
+                continue
+            object_name = spec.get("object") if isinstance(spec.get("object"), str) else str(key)
+            verb = spec.get("verb") if isinstance(spec.get("verb"), str) else str(key)
+            line = f"  <entry> {object_name} {verb}"
+            if spec.get("subject") is True:
+                line += " <identity>"
+            if spec.get("query") is True:
+                line += " <query>"
+            lines.append(line + " [options]")
+    else:
+        lines.append("  (the declared operation vocabulary is not reachable; options below)")
+    lines.append("  <entry> --stdin-envelope [--config FILE] [--timeout MS]")
+    lines.append("")
+    return "\n".join(lines) + _HELP_OPTIONS
 
 
 class KernelCarrierError(Exception):
@@ -220,23 +241,20 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
     # The entity and operation are resolved against the declared vocabulary: an
     # operation row names its object and its verb (the key when no verb member is
-    # declared), so a new entity is a row, not a grammar branch. The projection
-    # lifecycle is served by the delivery and is not a declared carrier row.
-    if verb == "project":
-        operation: str | None = "project"
-        spec: Mapping[str, Any] = {"object": "capability", "subject": True}
-    else:
-        operation = next(
-            (
-                key
-                for key, candidate in operations.items()
-                if isinstance(candidate, Mapping)
-                and candidate.get("object") == object_name
-                and (candidate.get("verb") or key) == verb
-            ),
-            None,
-        )
-        spec = operations[operation] if operation is not None else None
+    # declared), so a new entity is a row, not a grammar branch. An operation
+    # absent from the declared vocabulary (the projection lifecycle among them)
+    # is refused by that absence, never by a rule here.
+    operation = next(
+        (
+            key
+            for key, candidate in operations.items()
+            if isinstance(candidate, Mapping)
+            and candidate.get("object") == object_name
+            and (candidate.get("verb") or key) == verb
+        ),
+        None,
+    )
+    spec = operations[operation] if operation is not None else None
     if not isinstance(spec, Mapping) or operation is None:
         raise KernelCarrierError("COMMAND_REJECTED", f"Unknown operation {object_name} {verb}. Run --help.", 2)
     request: dict[str, Any] = {"object": object_name, "verb": spec.get("verb") or operation}
@@ -267,24 +285,14 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
     ):
         if value is not None:
             request[field_name] = value
-    if verb == "project":
-        if values.get("workspace") is None:
-            raise KernelCarrierError("USAGE_ERROR", "capability project requires --workspace.", 2)
-        request["workspace"] = values["workspace"]
-        if values.get("targets") is not None:
-            request["targets"] = [target for target in str(values["targets"]).split(",") if target]
-        if values.get("full-mechanics") is not None:
-            request["fullMechanics"] = values["full-mechanics"]
-        if values.get("codegen-pattern") is not None:
-            request["codegenPatterns"] = values["codegen-pattern"]
-    else:
-        if any(values.get(key) is not None for key in ("workspace", "targets", "full-mechanics", "codegen-pattern")):
-            raise KernelCarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2)
-        if values.get("display") is not None:
-            request["display"] = values["display"]
-    if values.get("trace") is True and verb != "observe":
+    if any(values.get(key) is not None for key in ("workspace", "targets", "full-mechanics", "codegen-pattern")):
+        raise KernelCarrierError("OPTION_NOT_APPLICABLE", "Projection options apply only to capability project.", 2)
+    if values.get("display") is not None:
+        request["display"] = values["display"]
+    is_observation = spec.get("observationAltitudes") is True
+    if values.get("trace") is True and not is_observation:
         raise KernelCarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2)
-    if values.get("observation-altitude") is not None and verb != "observe":
+    if values.get("observation-altitude") is not None and not is_observation:
         raise KernelCarrierError("OPTION_NOT_APPLICABLE", "--observation-altitude applies only to observation operations.", 2)
     altitudes = values.get("observation-altitude")
     if altitudes is not None and not all(altitude in OBSERVATION_ALTITUDES for altitude in altitudes):
@@ -293,7 +301,7 @@ def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) ->
             "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.",
             2,
         )
-    if verb == "observe":
+    if is_observation:
         if altitudes is None:
             request["observationAltitudes"] = list(OBSERVATION_ALTITUDES) if values.get("trace") is True else ["scenario"]
         else:
@@ -408,7 +416,9 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
         query_row_limit=boot_configuration.query_row_limit,
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
-        data_access = create_data_access(query=counting_query(session, session_evidence))
+        data_access = create_data_access(
+            query=counting_query(session, session_evidence), authority=session.authority
+        )
         return read_command_operations(data_access)
 
 
@@ -421,8 +431,6 @@ def execute_kernel_command(
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
-    if envelope.get("operation") == "project":
-        raise RuntimeError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:python")
     connect = _connect_boundary(boot_configuration)
     setup_time = time.perf_counter() * 1000.0
     with with_database_read_session(
@@ -431,7 +439,7 @@ def execute_kernel_command(
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
-        data_access = create_data_access(query=read_query)
+        data_access = create_data_access(query=read_query, authority=session.authority)
         observation_sink = on_observation
         if os.environ.get("SIDEFX_OBSERVE") == "1":
             # Only declared telemetry leaves the observation channel. The
@@ -525,7 +533,15 @@ def run_kernel_entry(
         boot = read_kernel_boot_configuration()
         preflight = preflight_carrier(argv)
         if preflight.help:
-            out.write(_HELP)
+            help_configuration = boot
+            help_config = preflight.values.get("config")
+            if help_config is not None:
+                help_configuration = read_runtime_configuration(Path(str(help_config)))
+            try:
+                help_operations = load_command_operations_for_entry(help_configuration)
+            except BaseException:  # noqa: BLE001 - an unreachable estate renders options alone
+                help_operations = None
+            out.write(render_help(help_operations))
             return 0
         values = preflight.values
         boot_configuration = boot
@@ -558,23 +574,26 @@ def run_kernel_entry(
             if parsed.request is None:
                 raise KernelCarrierError("USAGE_ERROR", "A command operand is required.", 2)
             request = dict(parsed.request)
-            if parsed.verb != "project":
-                if parsed.verb == "observe" and request.get("display") is None:
-                    request["display"] = True
-                # A human invocation asks for the capability's declared display
-                # document, because the declared document is the human reading.
-                # --json carries the canonical result and asks only what was
-                # requested.
-                elif (
-                    not json_output
-                    and request.get("display") is None
-                    and isinstance(command_operations.get("operations"), Mapping)
-                    and isinstance(command_operations["operations"].get(parsed.verb), Mapping)
-                    and command_operations["operations"][parsed.verb].get("display") is True
-                ):
-                    request["display"] = True
-                if values.get("input") is not None:
-                    request["input"] = _canonical_input(values, source)
+            declared_spec = (
+                command_operations["operations"].get(parsed.verb)
+                if isinstance(command_operations.get("operations"), Mapping)
+                else None
+            )
+            if isinstance(declared_spec, Mapping) and declared_spec.get("observationAltitudes") is True and request.get("display") is None:
+                request["display"] = True
+            # A human invocation asks for the capability's declared display
+            # document, because the declared document is the human reading.
+            # --json carries the canonical result and asks only what was
+            # requested.
+            elif (
+                not json_output
+                and request.get("display") is None
+                and isinstance(declared_spec, Mapping)
+                and declared_spec.get("display") is True
+            ):
+                request["display"] = True
+            if values.get("input") is not None:
+                request["input"] = _canonical_input(values, source)
             envelope = {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
         result = _with_timeout(
             timeout_ms,

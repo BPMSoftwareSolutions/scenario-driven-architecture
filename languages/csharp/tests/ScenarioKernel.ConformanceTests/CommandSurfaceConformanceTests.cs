@@ -196,7 +196,7 @@ public sealed class CommandSurfaceConformanceTests
         var offered = new[]
         {
             "invoke", "observe", "circuit", "reveal", "catalogue", "list", "find", "artifact",
-            "providerList", "providerReveal", "providerSet"
+            "providerList", "providerReveal", "providerSet", "kernelAcceptanceSuite"
         };
         Assert.Equal(offered.OrderBy(name => name, StringComparer.Ordinal),
             operations.Select(member => member.Key).OrderBy(name => name, StringComparer.Ordinal));

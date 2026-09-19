@@ -41,23 +41,14 @@ const record = error => ({
   ...(error.details === undefined ? {} : { details: error.details }),
 });
 
-const help = `SideFX kernel entry
+const helpHeader = `SideFX kernel entry
 Invoke a declared capability with no terminal required: the kernel owns the
 carrier (arguments, input, streams, exit disposition) and interprets the
 declared graph.
 
-  <entry> capability invoke <identity> [options]
-  <entry> capability observe <identity> [options]
-  <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
-  <entry> capability circuit <identity> [options]
-  <entry> capability list [--namespace NAME]
-  <entry> capability catalogue
-  <entry> capability find <query> [--namespace NAME]
-  <entry> capability project <identity> --workspace DIR [--targets node,python,csharp]
-  <entry> media artifact <digest>
-  <entry> --stdin-envelope [--config FILE] [--timeout MS]
+`;
 
-Options:
+const helpOptions = `Options:
   --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
   --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
   --input VALUE      Canonical JSON, @file.json, or - for standard input
@@ -84,6 +75,31 @@ The declared observation carrier (SIDEFX_OBSERVE=1) streams SFX_OBSERVATION
 returned domain disposition. Exit 2: usage/input. Exit 3: not offered by the
 estate. Exit 4: delivery/integrity.
 `;
+
+// Render the carrier surface from the declared operation vocabulary. Every
+// operation line is a declared row; the entry contributes only the framing. A
+// caller whose estate is unreachable renders the option surface alone rather
+// than a second, hand-kept operation table.
+export function renderHelp(commandOperations) {
+  const lines = [helpHeader.replace(/\n$/, ''), ''];
+  const operations = commandOperations?.operations;
+  if (operations !== null && typeof operations === 'object' && !Array.isArray(operations) && Object.keys(operations).length > 0) {
+    for (const [key, spec] of Object.entries(operations)) {
+      if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) continue;
+      const objectName = typeof spec.object === 'string' ? spec.object : key;
+      const verb = typeof spec.verb === 'string' ? spec.verb : key;
+      let line = `  <entry> ${objectName} ${verb}`;
+      if (spec.subject === true) line += ' <identity>';
+      if (spec.query === true) line += ' <query>';
+      lines.push(line + ' [options]');
+    }
+  } else {
+    lines.push('  (the declared operation vocabulary is not reachable; options below)');
+  }
+  lines.push('  <entry> --stdin-envelope [--config FILE] [--timeout MS]');
+  lines.push('');
+  return lines.join('\n') + helpOptions;
+}
 
 // The physical entry's grammar is the database's declared operation vocabulary.
 // A direct argv invocation resolves that authority -- the same retained row the
@@ -176,10 +192,11 @@ async function parseCarrier(argv, resolveCommandOperations) {
       || values['codegen-pattern'] !== undefined) throw new KernelCarrierError('OPTION_NOT_APPLICABLE', 'Projection options apply only to capability project.', 2);
     if (values.display !== undefined) request.display = values.display;
   }
-  if (values.trace === true && verb !== 'observe') {
+  const isObservation = spec.observationAltitudes === true;
+  if (values.trace === true && !isObservation) {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE', '--trace applies only to observation operations.', 2);
   }
-  if (values['observation-altitude'] !== undefined && verb !== 'observe') {
+  if (values['observation-altitude'] !== undefined && !isObservation) {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE',
       '--observation-altitude applies only to observation operations.', 2);
   }
@@ -188,7 +205,7 @@ async function parseCarrier(argv, resolveCommandOperations) {
     throw new KernelCarrierError('OPTION_NOT_APPLICABLE',
       '--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.', 2);
   }
-  if (verb === 'observe') {
+  if (isObservation) {
     request.observationAltitudes = values['observation-altitude'] === undefined
       ? (values.trace === true ? [...OBSERVATION_ALTITUDES] : ['scenario'])
       : values['observation-altitude'];
@@ -307,7 +324,10 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
   try {
     const parsed = await parseCarrier(argv, loadCommandOperationsForEntry);
     if (parsed.help) {
-      stdout.write(help);
+      let helpOperations;
+      try { helpOperations = await loadCommandOperationsForEntry(parsed.values.config); }
+      catch { /* an unreachable estate renders the option surface alone */ }
+      stdout.write(renderHelp(helpOperations));
       return 0;
     }
     const { values } = parsed;
@@ -334,13 +354,13 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     } else {
       const request = { ...parsed.request };
       if (parsed.verb !== 'project') {
+        const declaredSpec = parsed.commandOperations?.operations?.[parsed.verb];
         if (values.input !== undefined) request.input = await canonicalInput(values, stdin);
-        if (parsed.verb === 'observe' && request.display === undefined) request.display = true;
+        if (declaredSpec?.observationAltitudes === true && request.display === undefined) request.display = true;
         // A human invocation asks for the capability's declared display
         // document, because the declared document is the human reading. --json
         // carries the canonical result and asks only what was requested.
-        else if (!json && request.display === undefined
-          && parsed.commandOperations?.operations?.[parsed.verb]?.display === true) request.display = true;
+        else if (!json && request.display === undefined && declaredSpec?.display === true) request.display = true;
       }
       envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
     }

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/resolver-boundary-sterility-input.v1.schema.json",
+  "title": "Resolver Boundary Sterility Input",
+  "description": "Declared resolver boundaries, executable surface, and the governed denied vocabulary evaluated for K029 and K030.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["boundaries", "executables", "vocabulary", "conformanceHarnessPatterns"],
+  "properties": {
+    "boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["language", "manifestRef", "boundaryPath"],
+        "properties": {
+          "language": { "type": "string", "minLength": 1 },
+          "manifestRef": { "type": "string", "minLength": 1 },
+          "boundaryPath": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "executables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "content", "origin"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "content": { "type": "string" },
+          "origin": { "type": "string", "enum": ["RESOLVER_BODY", "PROJECTED"] },
+          "provenanceRef": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "vocabulary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["categoryId", "term"],
+        "properties": {
+          "categoryId": { "type": "string", "minLength": 1 },
+          "term": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "conformanceHarnessPatterns": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

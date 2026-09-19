@@ -57,24 +57,27 @@ RIDS: dict[str, dict[str, str]] = {
     "linux-arm64": {"hostOs": "linux", "hostArch": "arm64", "entryPoint": "KernelEntry"},
 }
 
+# The declared vault realization per host, named by the Python kernel's own
+# realization id. The manifest records this language's realization, never
+# another language's module path.
 VAULT_REALIZATIONS: dict[str, dict[str, str]] = {
     "windows": {
         "providerProfileId": "windows-credential-store-provider",
         "keystore": "DPAPI/CNG",
         "storeLocator": "%LOCALAPPDATA%\\sfx\\vault",
-        "module": "languages/typescript/runtimes/node/windows-credential-store-provider.mjs",
+        "module": "scenario_kernel.kernel.bootstrap.credential_realization",
     },
     "macos": {
         "providerProfileId": "macos-keychain-credential-store-provider",
         "keystore": "Keychain",
         "storeLocator": "~/Library/Application Support/sfx/vault",
-        "module": "languages/typescript/runtimes/node/macos-keychain-credential-store-provider.mjs",
+        "module": "scenario_kernel.kernel.bootstrap.credential_realization",
     },
     "linux": {
         "providerProfileId": "linux-secret-service-credential-store-provider",
         "keystore": "Secret Service/TPM",
         "storeLocator": "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
-        "module": "languages/typescript/runtimes/node/linux-secret-service-credential-store-provider.mjs",
+        "module": "scenario_kernel.kernel.bootstrap.credential_realization",
     },
 }
 
@@ -88,7 +91,7 @@ RECORDED_PARITY = {
 BOOT_CONFIGURATION_NAME = "kernel-host.json"
 METADATA_FILES = {
     "kernel-install-manifest.json", "kernel-manifest.json", "kernel-install-receipt.json",
-    "kernel-acceptance-receipt.json",
+    "kernel-acceptance-receipt.json", "kernel-acceptance-suite.json",
 }
 PYTHON_KERNEL_INPUTS = (
     ("languages/python/src/scenario_kernel", "languages/python/src/scenario_kernel"),
@@ -107,52 +110,17 @@ DEFAULT_MAXIMUM_SECRET_BYTES = 8192
 ACCEPTANCE_RECEIPT_TYPE = "sfx-kernel-acceptance.v1"
 ACCEPTANCE_RECEIPT_NAME = "kernel-acceptance-receipt.json"
 DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000
-OBJECTIVE_TEXT = "What is Broadcom's current market price?"
-SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST = "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba"
-SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST = "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931"
-SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST = "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de"
-EQUITY_OBSERVED_PATH_DIGEST = "sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a571926efc605c19879eb"
-OBJECTIVE_OBSERVED_PATH_DIGEST = "sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73"
 
-# The credential names the acceptance child processes must not see. The boot
-# credential and every downstream provider credential resolve through the
-# declared vault realization, never through the process environment.
-CREDENTIAL_ENVIRONMENT_NAMES = (
+# The credential reference names the boot credential and provider credentials
+# resolve through the declared vault. They are declared install data: the
+# acceptance evaluator scrubs exactly the names the admitted manifest's
+# vaultRealization carries.
+VAULT_CREDENTIAL_REFERENCES = (
     "DB_CONNECTION_STRING",
     "RAPID_API_KEY",
     "LOC_OPENAI_API_KEY",
     "LOC_GEMINI_API_KEY",
     "sidefx-connection-string",
-)
-
-ACCEPTANCE_INVOCATIONS: tuple[dict[str, Any], ...] = (
-    {
-        "id": "invoke-say-hello-world",
-        "command": "capability invoke say-hello-world --input {}",
-        "operation": "invoke",
-        "request": {"object": "capability", "verb": "invoke", "subject": "say-hello-world", "input": {}},
-    },
-    {
-        "id": "invoke-resolve-equity-market-price-evidence",
-        "command": "capability invoke resolve-equity-market-price-evidence --display --input AVGO",
-        "operation": "invoke",
-        "request": {
-            "object": "capability", "verb": "invoke",
-            "subject": "resolve-equity-market-price-evidence", "display": True, "input": "AVGO",
-        },
-    },
-    {
-        "id": "observe-request-capability-from-objective",
-        "command": (
-            "capability observe request-capability-from-objective --input "
-            f'"{OBJECTIVE_TEXT}" --json'
-        ),
-        "operation": "observe",
-        "request": {
-            "object": "capability", "verb": "observe", "subject": "request-capability-from-objective",
-            "display": True, "input": OBJECTIVE_TEXT, "observationAltitudes": ["scenario"],
-        },
-    },
 )
 
 LAUNCHER = """import os
@@ -193,9 +161,11 @@ standard input; the command never reads it from the environment and refuses to
 overwrite an existing entry without --replace. A host whose realization is
 unavailable fails closed with VAULT_SEALED.
 
-accept runs the three recorded acceptance invocations against the admitted
-entry's declared delivery command with every credential environment name
-absent, compares the outcome digests, writes a manifest-stamped
+accept runs the declared acceptance suite (sfx-kernel-acceptance-suite.v1,
+served by the installed kernel's declared acceptance-suite read) against the
+admitted entry's declared delivery command with every credential environment
+name the manifest's vaultRealization declares absent, projects the declared
+observed paths, evaluates the declared conditions, writes a manifest-stamped
 sfx-kernel-acceptance.v1 receipt next to the install manifest, and exits
 nonzero on any mismatch.
 """
@@ -320,6 +290,7 @@ def build_manifest(
         "manifestDigest": None,
         "vaultRealization": {
             **VAULT_REALIZATIONS[profile["hostOs"]],
+            "credentialReferences": list(VAULT_CREDENTIAL_REFERENCES),
             "status": "OBSERVED" if profile["hostOs"] == "windows" else "OWED",
         },
         "parity": dict(RECORDED_PARITY),
@@ -792,215 +763,6 @@ def delivery_command(manifest: dict[str, Any], install_root: Path) -> tuple[str,
     return command, args, entry_path
 
 
-def acceptance_environment(environment: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
-    """The child environment with every credential name removed. The scrub is
-    case-insensitive so the same names are absent on every host."""
-
-    source = dict(environment if environment is not None else os.environ)
-    forbidden = {name.upper() for name in CREDENTIAL_ENVIRONMENT_NAMES}
-    scrubbed = {key: value for key, value in source.items() if key.upper() not in forbidden}
-    present = sorted(key for key in source if key.upper() in forbidden)
-    return scrubbed, present
-
-
-def _acceptance_observed(invocation_id: str, delivery: dict[str, Any]) -> dict[str, Any]:
-    outcome = delivery.get("outcome")
-    if not isinstance(outcome, dict):
-        outcome = {}
-    if invocation_id == "invoke-say-hello-world":
-        result = outcome.get("result")
-        if not isinstance(result, dict):
-            result = {}
-        evidence = outcome.get("evidence")
-        if not isinstance(evidence, dict):
-            evidence = {}
-        graph = evidence.get("graph")
-        if not isinstance(graph, dict):
-            graph = {}
-        return {
-            "observedPathDigest": result.get("observedPathDigest"),
-            "canonicalGraphDigest": graph.get("canonicalGraphDigest"),
-            "realizedGraphDigest": graph.get("realizedGraphDigest"),
-        }
-    if invocation_id == "invoke-resolve-equity-market-price-evidence":
-        result = outcome.get("result")
-        if not isinstance(result, dict):
-            result = {}
-        canonical_outcome = result.get("outcome")
-        if not isinstance(canonical_outcome, dict):
-            canonical_outcome = {}
-        payload = canonical_outcome.get("payload")
-        if not isinstance(payload, dict):
-            payload = {}
-        return {
-            "observedPathDigest": result.get("observedPathDigest"),
-            "outcomeVariant": result.get("outcomeVariant"),
-            "payload": payload,
-        }
-    return {
-        "observedPathDigest": outcome.get("observedPathDigest"),
-        "overlay": isinstance(outcome.get("overlay"), dict),
-        "story": isinstance(outcome.get("story"), dict),
-    }
-
-
-def _acceptance_expected(invocation_id: str) -> dict[str, Any]:
-    if invocation_id == "invoke-say-hello-world":
-        return {
-            "observedPathDigest": SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST,
-            "canonicalGraphDigest": SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
-            "realizedGraphDigest": SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST,
-        }
-    if invocation_id == "invoke-resolve-equity-market-price-evidence":
-        return {"observedPathDigest": EQUITY_OBSERVED_PATH_DIGEST}
-    return {"observedPathDigest": OBJECTIVE_OBSERVED_PATH_DIGEST, "overlay": True, "story": True}
-
-
-def _acceptance_failure(invocation_id: str, observed: dict[str, Any]) -> str | None:
-    expected = _acceptance_expected(invocation_id)
-    mismatched = [key for key, value in expected.items() if observed.get(key) != value]
-    if mismatched:
-        return "digest mismatch on " + ", ".join(mismatched)
-    if invocation_id == "invoke-resolve-equity-market-price-evidence":
-        payload = observed.get("payload")
-        price = payload.get("observedPrice") if isinstance(payload, dict) else None
-        if (
-            not isinstance(payload, dict)
-            or payload.get("symbol") != "AVGO"
-            or not isinstance(price, (int, float))
-            or isinstance(price, bool)
-            or price <= 0
-            or not payload.get("marketState")
-        ):
-            return "the equity payload is not a live AVGO quote"
-    return None
-
-
-def accept_kernel(options: dict[str, Any]) -> dict[str, Any]:
-    """Run the three recorded acceptance invocations against the admitted
-    entry's declared delivery command with all credential environment names
-    absent, compare the outcome digests, write a manifest-stamped
-    sfx-kernel-acceptance.v1 receipt next to the install manifest, and fail
-    closed on any mismatch."""
-
-    timeout_ms = options.get("timeout") or DEFAULT_ACCEPTANCE_TIMEOUT_MS
-    if not isinstance(timeout_ms, int) or timeout_ms < 1:
-        raise KernelInstallError("USAGE_ERROR", "--timeout needs a positive integer.", 2)
-    install_root, requested_manifest = resolve_install_root(options)
-    verified = verify_install(install_root, requested_manifest)
-    manifest = verified["manifest"]
-    command, arguments, entry_path = delivery_command(manifest, install_root)
-    if not entry_path.exists():
-        raise KernelInstallError("KERNEL_ENTRY_NOT_FOUND", f"No {entry_path}.")
-    child_environment, present_before_scrub = acceptance_environment()
-
-    invocations: list[dict[str, Any]] = []
-    failures: list[str] = []
-    for spec in ACCEPTANCE_INVOCATIONS:
-        envelope = {
-            "deliveryType": CARRIER_CONTRACT,
-            "operation": spec["operation"],
-            "request": spec["request"],
-        }
-        started = datetime.now(timezone.utc)
-        try:
-            completed = subprocess.run(
-                [command, *arguments],
-                cwd=str(install_root),
-                env=child_environment,
-                input=json.dumps(envelope, separators=(",", ":")),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                timeout=timeout_ms / 1000.0,
-                check=False,
-            )
-            exit_code = completed.returncode
-            stdout = completed.stdout
-        except subprocess.TimeoutExpired as error:
-            raise KernelInstallError(
-                "ACCEPTANCE_TIMEOUT",
-                f"The acceptance delivery exceeded {timeout_ms}ms.",
-                4,
-                {"command": command, "timeoutMs": timeout_ms},
-            ) from error
-        try:
-            delivery = json.loads(stdout.lstrip("\ufeff"))
-        except ValueError:
-            delivery = None
-        if not isinstance(delivery, dict):
-            delivery = None
-        disposition = delivery.get("disposition") if delivery else None
-        error_code = (delivery.get("errorCode") if delivery else None) or (None if exit_code == 0 else f"EXIT_{exit_code}")
-        observed = _acceptance_observed(spec["id"], delivery or {})
-        expected = _acceptance_expected(spec["id"])
-        failure: str | None = None
-        if exit_code != 0 or disposition != "terminated" or delivery is None or not isinstance(delivery.get("outcome"), dict):
-            failure = (
-                f"delivery did not terminate (exit {exit_code}, disposition {disposition or 'none'}, "
-                f"{error_code or 'no error code'})"
-            )
-        else:
-            failure = _acceptance_failure(spec["id"], observed)
-        if failure is not None:
-            failures.append(f"{spec['id']}: {failure}")
-        invocations.append({
-            "id": spec["id"],
-            "command": spec["command"],
-            "exitCode": exit_code,
-            "durationMilliseconds": (datetime.now(timezone.utc) - started).total_seconds() * 1000.0,
-            "disposition": disposition,
-            "errorCode": error_code,
-            "observed": observed,
-            "expected": expected,
-            "matched": failure is None,
-            **({"failure": failure} if failure is not None else {}),
-        })
-
-    receipt = {
-        "receiptType": ACCEPTANCE_RECEIPT_TYPE,
-        "status": "ACCEPTED" if not failures else "REJECTED",
-        "kernelLanguage": manifest.get("kernelLanguage"),
-        "rid": manifest.get("rid"),
-        "installRoot": str(install_root),
-        "manifestPath": verified["manifestPath"],
-        "manifestDigest": verified["manifestDigest"],
-        "artifactDigest": verified["artifactDigest"],
-        "sdaRevision": manifest.get("sdaRevision"),
-        "sourceState": manifest.get("sourceState", "clean"),
-        "vaultRealization": manifest.get("vaultRealization"),
-        "parity": manifest.get("parity"),
-        "credentialEnvironment": {
-            "scrubbed": list(CREDENTIAL_ENVIRONMENT_NAMES),
-            "presentBeforeScrub": present_before_scrub,
-            "vaultOnly": True,
-            "meaning": (
-                "the acceptance child processes ran with every credential environment name absent; "
-                "the boot credential and provider credentials resolve only through the declared vault"
-            ),
-        },
-        "invocations": invocations,
-        "acceptedAt": datetime.now(timezone.utc).isoformat(),
-    }
-    receipt_path = install_root / ACCEPTANCE_RECEIPT_NAME
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    if failures:
-        raise KernelInstallError(
-            "ACCEPTANCE_REJECTED",
-            f"The installed {manifest.get('kernelLanguage')} kernel failed acceptance: {'; '.join(failures)}",
-            4,
-            {"receipt": str(receipt_path), "failures": failures},
-        )
-    return {
-        "status": "ACCEPTED",
-        "installRoot": str(install_root),
-        "manifestPath": verified["manifestPath"],
-        "receiptPath": str(receipt_path),
-        "manifest": manifest,
-        "receipt": receipt,
-    }
-
-
 def _read_secret_from_standard_input() -> str:
     if sys.stdin.isatty():
         raise KernelInstallError("CREDENTIAL_SECRET_REQUIRED", "provision reads the secret from stdin; pipe it and re-run.", 2)
@@ -1117,6 +879,19 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # noqa: BLE001 - the carrier reports any failure as SIDEFX_FAILURE
         sys.stderr.write(json.dumps({"code": "SIDEFX_FAILURE", "message": str(error)}) + "\n")
         return 4
+
+
+# The declared acceptance evaluator lives in its own module: the evaluator is
+# generic (declared suite document, declared observed paths, declared
+# conditions), and the installer surface re-exports it for callers that reach
+# the contract here.
+from scenario_kernel.kernel.install.kernel_acceptance import (  # noqa: E402
+    ACCEPTANCE_RECEIPT_NAME,
+    ACCEPTANCE_RECEIPT_TYPE,
+    DEFAULT_ACCEPTANCE_TIMEOUT_MS,
+    accept_kernel,
+    acceptance_environment,
+)
 
 
 if __name__ == "__main__":

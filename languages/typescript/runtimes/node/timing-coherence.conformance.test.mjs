@@ -1,13 +1,14 @@
 // The independent IEA timing-coherence oracle (estate retirement W2.1, builder
 // decision 5). The oracle is a pure reading over declared testimony; it is homed
-// on the kernel ground beside the live acceptance command
-// (`src/kernel/bootstrap/timing-coherence.mjs`), which exports it. The declared
+// on the conformance ground beside the live acceptance command
+// (`conformance/timing-coherence/timing-coherence.mjs`, relocated 2026-09-19 out
+// of the Node resolver body), which exports it. The declared
 // `read-invocation-timing` remains the acceptance authority; this test floor is
 // independent of it. See estate docs/invisible-execution-authority.md.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { invocationTimingCoherence, streamedGapClosure, streamedCellEvents }
-  from "../../src/kernel/bootstrap/timing-coherence.mjs";
+  from "../../../../conformance/timing-coherence/timing-coherence.mjs";
 
 // The acceptance reading, exercised on synthetic streams that stand in for the
 // live agent-lane receipt: declared phases bracket the execution, cells complete

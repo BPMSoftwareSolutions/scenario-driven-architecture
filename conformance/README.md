@@ -63,11 +63,24 @@ scenarios/
   It is the admitted home of the retired estate
   `scripts/projected-performance.mjs`.
 
-The IEA timing-coherence acceptance and its independent oracle are homed on the
-kernel bootstrap ground:
-`languages/typescript/src/kernel/bootstrap/timing-coherence.mjs` (with the
-oracle's conformance cases at
-`languages/typescript/runtimes/node/timing-coherence.conformance.test.mjs`).
+- **timing-coherence/** — `timing-coherence.mjs`: the IEA timing-coherence
+  acceptance and its independent oracle, with the oracle's conformance cases at
+  `languages/typescript/runtimes/node/timing-coherence.conformance.test.mjs`.
+  It is the admitted home of the retired estate `src/timing-coherence.mjs`
+  acceptance command.
+
+### Relocation record (2026-09-19)
+
+The timing-coherence acceptance and oracle were relocated out of the Node
+resolver body
+(`languages/typescript/src/kernel/bootstrap/timing-coherence.mjs`) into the
+admitted conformance ground (`conformance/timing-coherence/timing-coherence.mjs`).
+The harness is a reading over declared testimony and live acceptance driver, not
+a resolver decision body; leaving it inside `projectReferences.kernel` subjected
+it to the K030 resolver-boundary vocabulary scan even though it must name the
+estate capabilities it drives. It now reads the resolver floor through explicit
+relative imports and stays runnable as
+`node conformance/timing-coherence/timing-coherence.mjs [--receipt-dir DIR]`.
 
 ## Adding Tests
 

@@ -6,7 +6,7 @@
   "scripts": {
     "test": "npm run test:kernel capabilities/resolve-admitted-market-facts/projected/node/capability.projected.test.mjs capabilities/resolve-strategic-market-signals/projected/node/capability.projected.test.mjs capabilities/detect-established-strategic-market-patterns/projected/node/capability.projected.test.mjs capabilities/decode-physical-capability-capsule/projected/node/capability.projected.test.mjs",
     "test:kernel": "npm run build:tools && node artifacts/tools/dist/interfaces/conformance/observe.js . behavior && node artifacts/tools/dist/interfaces/conformance/observe.js . closure && node --test tools/tests/conformance/",
-    "test:workspace": "npm run build:tools && node --test tools/tests/workspace-placement-verification-capability.test.js tools/tests/language-ecosystem-layout.test.js",
+    "test:workspace": "npm run build:tools && node --test tools/tests/workspace-placement-verification-capability.test.js tools/tests/language-ecosystem-layout.test.js tools/tests/conformance/resolver-boundary-sterility.test.js",
     "test:schemas": "npm run build:tools && node --test tools/tests/conformance/schema-admission.test.js",
     "test:ui-protocol-freeze": "node --test tools/tests/conformance/ui-authority-version-freeze.test.js",
     "test:semantic-presentation": "npm run build:tools && node --test tools/tests/conformance/resolve-declared-ui-presentation.test.js",

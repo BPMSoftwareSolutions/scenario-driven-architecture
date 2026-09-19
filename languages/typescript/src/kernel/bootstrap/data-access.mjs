@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 // circularity"). Every other read the boot needs is declared inside the
 // authority this single statement returns; no statement text, and no repository
 // path, is kept here.
-export const DATA_ACCESS_AUTHORITY_ID = 'sda-node-boot-data-access.v1';
+export const DATA_ACCESS_AUTHORITY_ID = 'sda-kernel-boot-data-access.v1';
 export const DATA_ACCESS_AUTHORITY_GROUND_READ = `SELECT co.byte_length,
        LOWER(CONVERT(varchar(64),co.content_digest,2)) AS content_digest,
        co.content_bytes

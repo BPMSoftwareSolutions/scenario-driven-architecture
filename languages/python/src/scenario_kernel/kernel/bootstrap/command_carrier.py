@@ -31,7 +31,7 @@ from .invocation_boot import (
 # operation is a row there, not a dispatch rule here. The authority is resolved
 # at runtime through the kernel's declared `provider-authority` read, which
 # serves the exact retained row content.
-COMMAND_OPERATIONS_AUTHORITY_ID = "sda-node-command-operations.v1"
+COMMAND_OPERATIONS_AUTHORITY_ID = "sda-kernel-command-operations.v1"
 COMMAND_OPERATIONS_READ_ID = "provider-authority"
 
 _REQUEST_FIELDS = (
@@ -73,6 +73,80 @@ def _declared_operation(command_operations: Mapping[str, Any], request: object) 
             continue
         return candidate
     return None
+
+
+def _resolved_operation(
+    command_operations: Mapping[str, Any], operation: object, request: object
+) -> Mapping[str, Any] | None:
+    """The declared operation a closed envelope names.
+
+    The (object, verb) pair resolves first; a retained capability operation is
+    keyed by its own operation name.
+    """
+
+    paired = _declared_operation(command_operations, request)
+    if isinstance(paired, Mapping):
+        return paired
+    operations = command_operations.get("operations") if isinstance(command_operations, Mapping) else None
+    if isinstance(operations, Mapping) and isinstance(operation, str):
+        direct = operations.get(operation)
+        if isinstance(direct, Mapping):
+            return direct
+    return None
+
+
+def _declared_reader(spec: Mapping[str, Any], view: object) -> str | None:
+    """The declared reader for the selected view.
+
+    A view entry may name its reader directly or declare it with the input
+    projection that view fixes.
+    """
+
+    readers = spec.get("readers")
+    if isinstance(view, str) and isinstance(readers, Mapping):
+        entry = readers.get(view)
+        if isinstance(entry, str):
+            return entry
+        if isinstance(entry, Mapping):
+            declared = entry.get("reader")
+            if isinstance(declared, str):
+                return declared
+    reader = spec.get("reader")
+    return reader if isinstance(reader, str) else None
+
+
+def _apply_input_projection(target: dict[str, Any], projection: object) -> None:
+    if not isinstance(projection, Mapping):
+        return
+    for member, value in projection.items():
+        target[str(member)] = copy.deepcopy(value)
+
+
+def _build_executed_testimony_request(
+    contract_id: str,
+    subject: object,
+    scenario_id: str | None,
+    testimony: Mapping[str, Any] | None,
+    plan: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    canonical = plan.get("canonicalGraph") if isinstance(plan, Mapping) else None
+    plan_graph = canonical if isinstance(canonical, Mapping) else plan
+    planned_cells = [
+        {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
+        for cell in ((plan_graph.get("cells") or []) if isinstance(plan_graph, Mapping) else [])
+        if isinstance(cell, Mapping)
+    ]
+    cell_testimony = testimony.get("cellTestimony") if isinstance(testimony, Mapping) else None
+    edge_testimony = testimony.get("edgeTestimony") if isinstance(testimony, Mapping) else None
+    payload: dict[str, Any] = {
+        "capabilityId": copy.deepcopy(subject),
+        "cellTestimony": copy.deepcopy(cell_testimony) if isinstance(cell_testimony, list) else [],
+        "edgeTestimony": copy.deepcopy(edge_testimony) if isinstance(edge_testimony, list) else [],
+        "plannedCells": planned_cells,
+    }
+    if scenario_id is not None:
+        payload["scenarioId"] = scenario_id
+    return {"contractId": contract_id, "payload": payload}
 
 
 class DatabaseCommandRejected(RuntimeError):
@@ -118,7 +192,7 @@ def validate_database_command(envelope: object, command_operations: Mapping[str,
         raise DatabaseCommandRejected("DELIVERY_PROTOCOL_REJECTED")
     request = envelope.get("request")
     operation = envelope.get("operation")
-    spec = _declared_operation(command_operations, request)
+    spec = _resolved_operation(command_operations, operation, request)
     declared_verb = (spec.get("verb") or operation) if isinstance(spec, Mapping) else operation
     if (
         not isinstance(spec, Mapping)
@@ -203,9 +277,16 @@ def execute_database_command(
 
     authority = command_operations if command_operations is not None else read_command_operations(data_access)
     request = validate_database_command(envelope, authority)
-    verb = str(request["verb"])
-    if verb in ("invoke", "observe"):
+    spec = _resolved_operation(authority, envelope.get("operation"), request)
+    if not isinstance(spec, Mapping):
+        raise DatabaseCommandRejected("DATABASE_OPERATION_NOT_OFFERED")
+    # The operation's declared execution class selects the carrier mechanism: an
+    # invocation executes the selected capability, a declared read serves the
+    # operation's declared reader. No verb names a mechanism here.
+    execution = spec.get("execution") if isinstance(spec.get("execution"), str) else "declared-read"
+    if execution == "invocation":
         observed_plan: dict[str, Any] = {}
+        captures_plan = spec.get("formats") is not None
 
         def capture_plan(state: Mapping[str, Any]) -> None:
             if "plan" not in observed_plan:
@@ -218,9 +299,9 @@ def execute_database_command(
             sda_root=sda_root,
             session_evidence=session_evidence,
             on_observation=on_observation,
-            on_plan=capture_plan if verb == "observe" else None,
+            on_plan=capture_plan if captures_plan else None,
         )
-        if verb == "observe" and request.get("format") is not None:
+        if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(
                 request,
                 authority,
@@ -228,10 +309,11 @@ def execute_database_command(
                 observed_plan.get("plan"),
                 sda_root=sda_root,
                 data_access=data_access,
+                session_evidence=session_evidence,
                 read_query=read_query,
             )
         return result
-    return _execute_reader_operation(
+    return _serve_reader_operation(
         request,
         authority,
         sda_root=sda_root,
@@ -245,10 +327,11 @@ def _apply_observation_presentation(
     request: Mapping[str, Any],
     authority: Mapping[str, Any],
     result: dict[str, Any],
-    plan: object,
+    plan: Mapping[str, Any] | None,
     *,
     sda_root: Path,
     data_access: DataAccess,
+    session_evidence: ReadSessionEvidence,
     read_query: Callable[..., dict[str, Any]],
 ) -> dict[str, Any]:
     """Serve the declared presentation a named observation format selects.
@@ -266,69 +349,43 @@ def _apply_observation_presentation(
         if named in _DECLARED_FORMAT_STYLES:
             return result
         raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
-    reader_capability = authority["operations"][named]["reader"]
-    bundle = read_authority(data_access, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
-    graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
+    spec = authority["operations"][named]
+    if not isinstance(spec, Mapping):
+        raise DatabaseCommandRejected("CAPABILITY_FORMAT_NOT_OFFERED")
     outcome = result.get("outcome") if isinstance(result.get("outcome"), Mapping) else None
     if not isinstance(outcome, dict):
         raise RuntimeError("OBSERVATION_OUTCOME_NOT_RESOLVED")
-    observation_result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
-    plan_graph = plan.get("canonicalGraph") if isinstance(plan, Mapping) else None
-    planned_cells = [
-        {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
-        for cell in (plan_graph.get("cells") or [])
-        if isinstance(cell, Mapping)
-    ] if isinstance(plan_graph, Mapping) else []
-    graph_source["input"] = {
-        "contractId": "circuit-view-request.v1",
-        "payload": {
-            "capabilityId": request.get("subject"),
-            "cellTestimony": observation_result.get("cellTestimony") or [],
-            "edgeTestimony": observation_result.get("edgeTestimony") or [],
-            "plannedCells": planned_cells,
-        },
+    observation_result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else None
+    presentation_request: dict[str, Any] = {
+        "object": spec.get("object") if isinstance(spec.get("object"), str) else "capability",
+        "verb": spec.get("verb") if isinstance(spec.get("verb"), str) else named,
+        "subject": copy.deepcopy(request.get("subject")),
     }
-    context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
-    presentation = execute_declared_capability("run-declared-graph", graph_source, context)
-    if isinstance(presentation, Mapping) and (
-        presentation.get("disposition") == "failed" or presentation.get("code") == "CELL_EXECUTION_FAILED"
-    ):
-        raise RuntimeError(_outcome_failure_message(presentation) or "DECLARED_PRESENTATION_FAILED")
-    # The reader's declared display is its reading: the declared transformation
-    # builds the presentation document from the read's own outcome.
-    cli = read_cli_configuration(bundle)
-    display: Mapping[str, Any] | None = None
-    interface = graph_source.get("interfaceAuthority")
-    if isinstance(interface, Mapping):
-        for declared in interface.get("interfaces") or []:
-            if isinstance(declared, Mapping) and declared.get("kind") == "cli":
-                configuration = declared.get("configuration")
-                if isinstance(configuration, Mapping) and isinstance(configuration.get("display"), Mapping):
-                    display = configuration["display"]
-    if display is None and isinstance(cli.get("display"), Mapping):
-        display = cli["display"]
-    if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str):
-        for transformation in graph_source.get("semanticTransformations") or []:
-            if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
-                document = evaluate(transformation.get("expression"), {
-                    "selection": {"capabilityId": request.get("subject")},
-                    "selected": {},
-                    "scenarioInput": copy.deepcopy(graph_source.get("input")),
-                    "authority": copy.deepcopy(graph_source),
-                    "plan": None,
-                    "execution": copy.deepcopy(presentation),
-                    "reading": "default",
-                    "view": named,
-                })
-                outcome["display"] = {"document": document, "as": display.get("as", "json")}
-                break
-    if isinstance(presentation, Mapping):
-        nested = presentation.get("outcome")
-        outcome["circuitView"] = copy.deepcopy(nested if isinstance(nested, Mapping) else presentation)
+    if request.get("namespace") is not None:
+        presentation_request["namespace"] = copy.deepcopy(request["namespace"])
+    served = _serve_reader_operation(
+        presentation_request,
+        authority,
+        sda_root=sda_root,
+        data_access=data_access,
+        session_evidence=session_evidence,
+        read_query=read_query,
+        testimony=observation_result if isinstance(observation_result, Mapping) else None,
+        plan=plan,
+    )
+    served_outcome = served.get("outcome") if isinstance(served.get("outcome"), Mapping) else None
+    if not isinstance(served_outcome, Mapping):
+        raise RuntimeError("DECLARED_PRESENTATION_NOT_SERVED:" + named)
+    if served_outcome.get("display") is not None:
+        outcome["display"] = copy.deepcopy(served_outcome["display"])
+    served_result = served_outcome.get("result")
+    if isinstance(served_result, Mapping):
+        nested = served_result.get("outcome")
+        outcome["circuitView"] = copy.deepcopy(nested if isinstance(nested, Mapping) else served_result)
     return result
 
 
-def _execute_reader_operation(
+def _serve_reader_operation(
     request: Mapping[str, Any],
     authority: Mapping[str, Any],
     *,
@@ -336,12 +393,13 @@ def _execute_reader_operation(
     data_access: DataAccess,
     session_evidence: ReadSessionEvidence,
     read_query: Callable[..., dict[str, Any]],
+    testimony: Mapping[str, Any] | None = None,
+    plan: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    operations = authority["operations"]
-    verb = str(request["verb"])
     spec = _declared_operation(authority, request)
     if not isinstance(spec, Mapping):
         raise RuntimeError("DATABASE_OPERATION_NOT_OFFERED")
+    verb = str(request.get("verb"))
     selected_scenario_id = request.get("scenario")
     if selected_scenario_id is None and isinstance(request.get("input"), Mapping):
         candidate = request["input"].get("scenarioId")
@@ -352,10 +410,7 @@ def _execute_reader_operation(
     if selected_scenario_id is not None:
         selection["scenarioId"] = selected_scenario_id
     view = request.get("as") or authority.get("defaultView")
-    readers = spec.get("readers")
-    reader_capability = readers.get(view) if isinstance(readers, Mapping) else None
-    if not isinstance(reader_capability, str):
-        reader_capability = spec.get("reader")
+    reader_capability = _declared_reader(spec, view)
     if not isinstance(reader_capability, str):
         raise RuntimeError("CAPABILITY_READER_NOT_DECLARED:" + verb)
     bundle = read_authority(data_access, {"capabilityId": reader_capability}, retain_objects=False, documents=False)
@@ -363,79 +418,76 @@ def _execute_reader_operation(
     if not isinstance(root_recordsets, list) or not root_recordsets or not root_recordsets[0]:
         raise RuntimeError("CAPABILITY_NOT_FOUND")
     selected = root_recordsets[0][0]
-    # The live ancestor-walk circuit is a reading of one execution: the command
-    # executes its subject exactly as invoke does, captures the compiled plan
-    # and the testimony, and serves the declared circuit read over them. The
-    # declared reader names the request contract its own port requires
-    # (circuit-view-request.v1: identity, testimony and plan).
-    circuit_request: dict[str, Any] | None = None
-    if verb == "circuit" and reader_capability == "read-capability-circuit":
-        subject_request: dict[str, Any] = {
-            "object": "capability",
-            "verb": "invoke",
-            "subject": request.get("subject"),
-        }
-        if request.get("input") is not None:
-            subject_request["input"] = request["input"]
-        if request.get("inputType") is not None:
-            subject_request["inputType"] = request["inputType"]
-        if request.get("namespace") is not None:
-            subject_request["namespace"] = request["namespace"]
-        if selected_scenario_id is not None:
-            subject_request["scenario"] = selected_scenario_id
-        plan_holder: dict[str, Any] = {}
+    # The declared request contract: a reader operation whose row declares a
+    # request materializes that contract from its subject's execution (the
+    # captured plan and testimony). An observation already executed its subject,
+    # so the testimony it captured is served directly instead of executing
+    # again. The carrier knows the declared builder, never the operation's verb.
+    reader_request: dict[str, Any] | None = None
+    declared_request = spec.get("request")
+    if isinstance(declared_request, Mapping):
+        if declared_request.get("build") != "executed-testimony":
+            raise RuntimeError("CAPABILITY_READER_REQUEST_NOT_RESOLVED:" + reader_capability)
+        contract_id = declared_request.get("contractId")
+        if not isinstance(contract_id, str):
+            raise RuntimeError("CAPABILITY_READER_REQUEST_CONTRACT_NOT_DECLARED:" + reader_capability)
+        subject_plan: Mapping[str, Any] | None = plan
+        subject_outcome: Mapping[str, Any] | None = testimony
+        if subject_outcome is None:
+            execution = declared_request.get("execution")
+            if not isinstance(execution, Mapping):
+                raise RuntimeError("CAPABILITY_READER_REQUEST_EXECUTION_NOT_DECLARED:" + reader_capability)
+            subject_request: dict[str, Any] = {
+                "object": execution.get("object"),
+                "verb": execution.get("verb"),
+                "subject": request.get("subject"),
+            }
+            if request.get("input") is not None:
+                subject_request["input"] = request["input"]
+            if request.get("inputType") is not None:
+                subject_request["inputType"] = request["inputType"]
+            if request.get("namespace") is not None:
+                subject_request["namespace"] = request["namespace"]
+            if selected_scenario_id is not None:
+                subject_request["scenario"] = selected_scenario_id
+            plan_holder: dict[str, Any] = {}
 
-        def capture_plan(state: Mapping[str, Any]) -> None:
-            canonical = state.get("canonicalGraph") if isinstance(state, Mapping) else None
-            if isinstance(canonical, Mapping) and "graph" not in plan_holder:
-                plan_holder["graph"] = canonical
+            def capture_plan(state: Mapping[str, Any]) -> None:
+                canonical = state.get("canonicalGraph") if isinstance(state, Mapping) else None
+                if isinstance(canonical, Mapping) and "graph" not in plan_holder:
+                    plan_holder["graph"] = canonical
 
-        subject_result = invoke_declared_capability_in_session(
-            request=subject_request,
-            read_query=read_query,
-            data_access=data_access,
-            sda_root=sda_root,
-            session_evidence=session_evidence,
-            on_plan=capture_plan,
+            subject_result = invoke_declared_capability_in_session(
+                request=subject_request,
+                read_query=read_query,
+                data_access=data_access,
+                sda_root=sda_root,
+                session_evidence=session_evidence,
+                on_plan=capture_plan,
+            )
+            subject_outcome = subject_result.get("outcome", {}).get("result")
+            subject_plan = plan_holder.get("graph")
+        reader_request = _build_executed_testimony_request(
+            contract_id, request.get("subject"), selected_scenario_id, subject_outcome, subject_plan
         )
-        subject_outcome = subject_result.get("outcome", {}).get("result")
-        plan_graph = plan_holder.get("graph")
-        planned_cells = [
-            {"cellId": cell.get("cellId"), "parentCellId": cell.get("parentCellId"), "altitude": cell.get("altitude")}
-            for cell in ((plan_graph.get("cells") or []) if isinstance(plan_graph, Mapping) else [])
-            if isinstance(cell, Mapping)
-        ] if isinstance(plan_graph, Mapping) else []
-        cell_testimony = subject_outcome.get("cellTestimony") if isinstance(subject_outcome, Mapping) else None
-        edge_testimony = subject_outcome.get("edgeTestimony") if isinstance(subject_outcome, Mapping) else None
-        payload: dict[str, Any] = {
-            "capabilityId": request.get("subject"),
-            "cellTestimony": cell_testimony if isinstance(cell_testimony, list) else [],
-            "edgeTestimony": edge_testimony if isinstance(edge_testimony, list) else [],
-            "plannedCells": planned_cells,
-        }
-        if selected_scenario_id is not None:
-            payload["scenarioId"] = selected_scenario_id
-        circuit_request = {"contractId": "circuit-view-request.v1", "payload": payload}
     reader_input: dict[str, Any]
-    if circuit_request is not None:
-        reader_input = circuit_request
+    if reader_request is not None:
+        reader_input = reader_request
     else:
         reader_input = {}
         if request.get("subject") is not None:
-            # The reader's declared request names the subject by its own entity:
-            # a provider read receives providerId, a capability read capabilityId.
-            reader_input["providerId" if spec.get("object") == "provider" else "capabilityId"] = request["subject"]
+            # The reader's declared request names the subject by its own entity,
+            # declared on the operation row.
+            subject_field = spec.get("subjectField")
+            if not isinstance(subject_field, str) or not subject_field:
+                raise RuntimeError("CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED:" + verb)
+            reader_input[subject_field] = request["subject"]
         if request.get("query") is not None:
             reader_input["query"] = request["query"]
         if selection.get("namespaceId") is not None:
             reader_input["namespaceId"] = selection["namespaceId"]
         if selected_scenario_id is not None:
             reader_input["scenarioId"] = selected_scenario_id
-        if verb == "circuit" or (verb == "reveal" and view == "circuit"):
-            reader_input["operation"] = "circuit"
-        if verb == "artifact":
-            reader_input["operation"] = "artifact"
-            reader_input["artifactDigest"] = request["subject"]
         # A declared reader operation may carry the canonical command input (for
         # example the authored change document of provider set).
         if request.get("input") is not None:
@@ -443,6 +495,12 @@ def _execute_reader_operation(
         declared_input = request.get("input")
         if isinstance(declared_input, Mapping) and isinstance(declared_input.get("viewId"), str):
             reader_input["viewId"] = declared_input["viewId"]
+        # The operation's declared reader-input projection fixes the members the
+        # declared read expects; a view entry may declare its own projection.
+        _apply_input_projection(reader_input, spec.get("readerInputProjection"))
+        view_projections = spec.get("viewInputProjection")
+        if isinstance(view, str) and isinstance(view_projections, Mapping):
+            _apply_input_projection(reader_input, view_projections.get(view))
     graph_source: dict[str, Any] = copy.deepcopy(dict(bundle.graph_source))
     graph_source["input"] = reader_input
     context = CarrierContext(sda_root=sda_root, data_access=data_access, host={"readQuery": read_query})
@@ -503,7 +561,7 @@ def _execute_reader_operation(
             "executions": [],
             "observations": [],
             **({"providerId": request["subject"]} if provider_object and request.get("subject") is not None else {}),
-            **({"view": view} if verb == "reveal" else {}),
+            **({"view": view} if isinstance(spec.get("views"), list) else {}),
             **({"display": display_projection} if display_projection else ({"display": display} if display else {})),
             "evidence": evidence,
         },

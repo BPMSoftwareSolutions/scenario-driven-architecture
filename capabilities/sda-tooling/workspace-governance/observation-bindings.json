@@ -24,6 +24,12 @@
       "evaluatorId": "typescript-language-declaration-obligation-evaluator.v1",
       "evidenceContractId": "language-declaration-evidence.v1",
       "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/admit-language-declaration/obligation.js"
+    },
+    {
+      "conditionId": "every-executable-file-is-resolver-bound-or-sterile",
+      "evaluatorId": "typescript-resolver-boundary-sterility-obligation-evaluator.v1",
+      "evidenceContractId": "resolver-boundary-sterility-evidence.v1",
+      "configurationRef": "artifacts/tools/dist/capabilities/workspace-governance/verify-resolver-boundary-sterility/obligation.js"
     }
   ]
 }

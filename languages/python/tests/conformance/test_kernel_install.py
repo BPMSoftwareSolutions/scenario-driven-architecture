@@ -225,50 +225,121 @@ import sys
 if os.environ.get("DB_CONNECTION_STRING") is not None or os.environ.get("RAPID_API_KEY") is not None:
     sys.exit(9)
 envelope = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-subject = envelope["request"]["subject"]
-name = {
-    "say-hello-world": "hello.json",
-    "resolve-equity-market-price-evidence": "equity.json",
-}.get(subject, "objective.json")
-sys.stdout.write((pathlib.Path(__file__).parent / name).read_text(encoding="utf-8"))
+responses = json.loads((pathlib.Path(__file__).parent / "responses.json").read_text(encoding="utf-8"))
+response = responses.get(envelope["request"].get("subject"))
+if response is None:
+    sys.exit(3)
+sys.stdout.write(response)
 '''
 
+HELLO_OBSERVED = "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba"
+HELLO_CANONICAL = "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931"
+HELLO_REALIZED = "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de"
+EQUITY_OBSERVED = "sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a571926efc605c19879eb"
+OBJECTIVE_OBSERVED = "sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73"
 
-def _fake_install(tmp_path: Path, hello_observed_digest: str) -> tuple[Path, dict]:
+
+def _delivery(outcome: dict) -> str:
+    return json.dumps({"deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": outcome})
+
+
+def _declared_suite(hello_digest: str) -> dict:
+    return {
+        "suiteType": "sfx-kernel-acceptance-suite.v1",
+        "suiteId": "python-conformance-suite",
+        "invocations": [
+            {
+                "id": "declared-hello", "command": "capability invoke declared-hello", "operation": "invoke",
+                "request": {"object": "capability", "verb": "invoke", "subject": "conformance-hello", "input": {}},
+                "observed": [
+                    {"name": "observedPathDigest", "path": "result.observedPathDigest"},
+                    {"name": "canonicalGraphDigest", "path": "evidence.graph.canonicalGraphDigest"},
+                    {"name": "realizedGraphDigest", "path": "evidence.graph.realizedGraphDigest"},
+                ],
+                "expect": [{"label": "recorded-parity", "conditions": [
+                    {"condition": "equals", "path": "observedPathDigest", "value": hello_digest},
+                    {"condition": "equals", "path": "canonicalGraphDigest", "value": HELLO_CANONICAL},
+                    {"condition": "equals", "path": "realizedGraphDigest", "value": HELLO_REALIZED},
+                ]}],
+            },
+            {
+                "id": "declared-equity", "command": "capability invoke declared-equity", "operation": "invoke",
+                "request": {"object": "capability", "verb": "invoke", "subject": "conformance-equity", "input": {}},
+                "observed": [
+                    {"name": "observedPathDigest", "path": "result.observedPathDigest"},
+                    {"name": "outcomeVariant", "path": "result.outcomeVariant"},
+                    {"name": "payload", "path": "result.outcome.payload"},
+                    {"name": "symbol", "path": "result.outcome.payload.symbol"},
+                    {"name": "observedPrice", "path": "result.outcome.payload.observedPrice"},
+                    {"name": "marketState", "path": "result.outcome.payload.marketState"},
+                    {"name": "reasonCode", "path": "result.outcome.reasonCode"},
+                ],
+                "expect": [
+                    {"label": "resolved-live", "conditions": [
+                        {"condition": "equals", "path": "observedPathDigest", "value": EQUITY_OBSERVED},
+                        {"condition": "equals", "path": "outcomeVariant", "value": "EQUITY_RESOLVED_VARIANT"},
+                        {"condition": "equals", "path": "symbol", "value": "DECLARED_SYMBOL"},
+                        {"condition": "number-greater-than", "path": "observedPrice", "value": 0},
+                        {"condition": "present", "path": "marketState"},
+                    ]},
+                    {"label": "declared-unavailable", "conditions": [
+                        {"condition": "equals", "path": "observedPathDigest", "value": EQUITY_OBSERVED},
+                        {"condition": "equals", "path": "outcomeVariant", "value": "EQUITY_UNAVAILABLE_VARIANT"},
+                        {"condition": "empty", "path": "payload"},
+                        {"condition": "present", "path": "reasonCode"},
+                    ]},
+                ],
+            },
+            {
+                "id": "declared-objective", "command": "capability observe declared-objective", "operation": "observe",
+                "request": {"object": "capability", "verb": "observe", "subject": "conformance-objective",
+                            "observationAltitudes": ["scenario"]},
+                "observed": [
+                    {"name": "observedPathDigest", "path": "observedPathDigest"},
+                    {"name": "overlay", "path": "overlay"},
+                    {"name": "story", "path": "story"},
+                ],
+                "expect": [{"label": "recorded-observation", "conditions": [
+                    {"condition": "equals", "path": "observedPathDigest", "value": OBJECTIVE_OBSERVED},
+                    {"condition": "present", "path": "overlay"},
+                    {"condition": "present", "path": "story"},
+                ]}],
+            },
+        ],
+    }
+
+
+def _fake_install(tmp_path: Path, hello_observed_digest: str, response_hello_digest: str | None = None) -> tuple[Path, dict]:
+    response_digest = response_hello_digest or hello_observed_digest
     staging = tmp_path / "staging"
     staging.mkdir()
     (staging / "fake_entry.py").write_text(_FAKE_ENTRY, encoding="utf-8")
-    (staging / "hello.json").write_text(json.dumps({
-        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
+    (staging / "kernel-acceptance-suite.json").write_text(
+        json.dumps(_declared_suite(hello_observed_digest)), encoding="utf-8")
+    (staging / "responses.json").write_text(json.dumps({
+        "conformance-hello": _delivery({
             "result": {
-                "observedPathDigest": hello_observed_digest,
-                "outcome": {"contractId": "hello-world-greeting.v1", "payload": {"message": "Hello, World!"}},
+                "observedPathDigest": response_digest,
+                "outcome": {"contractId": "declared-hello-contract.v1", "payload": {"message": "Hello, World!"}},
             },
-            "evidence": {"graph": {
-                "canonicalGraphDigest": contract.SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
-                "realizedGraphDigest": contract.SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST,
-            }},
-        },
-    }), encoding="utf-8")
-    (staging / "equity.json").write_text(json.dumps({
-        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
+            "evidence": {"graph": {"canonicalGraphDigest": HELLO_CANONICAL, "realizedGraphDigest": HELLO_REALIZED}},
+        }),
+        "conformance-equity": _delivery({
             "result": {
-                "observedPathDigest": contract.EQUITY_OBSERVED_PATH_DIGEST,
-                "outcomeVariant": "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+                "observedPathDigest": EQUITY_OBSERVED,
+                "outcomeVariant": "EQUITY_RESOLVED_VARIANT",
                 "outcome": {
-                    "contractId": "equity-market-price-evidence.v1",
-                    "payload": {"symbol": "AVGO", "region": "US", "observedPrice": 354.065, "marketState": "REGULAR"},
+                    "contractId": "declared-equity-contract.v1",
+                    "payload": {"symbol": "DECLARED_SYMBOL", "observedPrice": 354.065, "marketState": "REGULAR"},
                 },
             },
-        },
-    }), encoding="utf-8")
-    (staging / "objective.json").write_text(json.dumps({
-        "deliveryType": "sfx-command-delivery.v1", "disposition": "terminated", "outcome": {
-            "observedPathDigest": contract.OBJECTIVE_OBSERVED_PATH_DIGEST,
+        }),
+        "conformance-objective": _delivery({
+            "observedPathDigest": OBJECTIVE_OBSERVED,
             "overlay": {"counts": {"plannedCells": 716, "observedCells": 716}},
-            "story": {"scenario": {"scenarioId": "request-capability-from-objective"}},
+            "story": {"scenario": {"scenarioId": "declared-objective"}},
             "result": {}, "evidence": {},
-        },
+        }),
     }), encoding="utf-8")
     artifact_digest = contract.artifact_digest_of(staging)
     install_dir = tmp_path / artifact_digest.split(":", 1)[1]
@@ -284,7 +355,7 @@ def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("RAPID_API_KEY", "acceptance-decoy-never-observed")
-    install_dir, manifest = _fake_install(tmp_path, contract.SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST)
+    install_dir, manifest = _fake_install(tmp_path, HELLO_OBSERVED)
     accepted = contract.accept_kernel({"installRoot": str(install_dir)})
     assert accepted["status"] == "ACCEPTED"
     receipt_path = install_dir / contract.ACCEPTANCE_RECEIPT_NAME
@@ -294,9 +365,10 @@ def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(
     assert receipt["status"] == "ACCEPTED"
     assert receipt["manifestDigest"] == manifest["manifestDigest"]
     assert receipt["artifactDigest"] == manifest["artifactDigest"]
+    assert receipt["suite"]["suiteId"] == "python-conformance-suite"
     assert len(receipt["invocations"]) == 3
     assert all(invocation["matched"] for invocation in receipt["invocations"])
-    assert receipt["credentialEnvironment"]["scrubbed"] == list(contract.CREDENTIAL_ENVIRONMENT_NAMES)
+    assert receipt["credentialEnvironment"]["scrubbed"] == manifest["vaultRealization"]["credentialReferences"]
     assert "RAPID_API_KEY" in receipt["credentialEnvironment"]["presentBeforeScrub"]
     assert receipt["credentialEnvironment"]["vaultOnly"] is True
 
@@ -304,8 +376,24 @@ def test_accept_runs_the_installed_entry_and_writes_a_manifest_stamped_receipt(
     assert contract.verify_install(install_dir)["status"] == "VERIFIED"
 
 
+def test_accept_evaluates_a_declared_document_passed_in_options(tmp_path: Path) -> None:
+    install_dir, _ = _fake_install(tmp_path, HELLO_OBSERVED)
+    document = _declared_suite(HELLO_OBSERVED)
+    document["invocations"].append({
+        "id": "declared-hello-again", "command": "capability invoke declared-hello-again", "operation": "invoke",
+        "request": {"object": "capability", "verb": "invoke", "subject": "conformance-hello", "input": {}},
+        "observed": [{"name": "observedPathDigest", "path": "result.observedPathDigest"}],
+        "expect": [{"label": "recorded-parity", "conditions": [
+            {"condition": "equals", "path": "observedPathDigest", "value": HELLO_OBSERVED},
+        ]}],
+    })
+    accepted = contract.accept_kernel({"installRoot": str(install_dir), "suiteDocument": document})
+    assert len(accepted["receipt"]["invocations"]) == 4
+    assert all(invocation["matched"] for invocation in accepted["receipt"]["invocations"])
+
+
 def test_accept_fails_closed_on_a_mismatch_and_records_the_rejection(tmp_path: Path) -> None:
-    install_dir, _ = _fake_install(tmp_path, "sha256:" + "0" * 64)
+    install_dir, _ = _fake_install(tmp_path, HELLO_OBSERVED, "sha256:" + "0" * 64)
     with pytest.raises(contract.KernelInstallError) as refusal:
         contract.accept_kernel({"installRoot": str(install_dir)})
     assert refusal.value.code == "ACCEPTANCE_REJECTED"
@@ -315,10 +403,45 @@ def test_accept_fails_closed_on_a_mismatch_and_records_the_rejection(tmp_path: P
     assert receipt["invocations"][0]["matched"] is False
 
 
-def test_acceptance_environment_scrubs_every_credential_name(tmp_path: Path) -> None:
-    environment, present = contract.acceptance_environment({
-        "PATH": "/bin", "RAPID_API_KEY": "decoy", "db_connection_string": "decoy",
-    })
+def test_declared_conditions_evaluate_projected_paths(tmp_path: Path) -> None:
+    from scenario_kernel.kernel.install import kernel_acceptance
+
+    invocation = _declared_suite(HELLO_OBSERVED)["invocations"][1]
+    resolved = kernel_acceptance.evaluate_delivery(invocation, 0, _delivery({
+        "result": {
+            "observedPathDigest": EQUITY_OBSERVED,
+            "outcomeVariant": "EQUITY_RESOLVED_VARIANT",
+            "outcome": {"payload": {"symbol": "DECLARED_SYMBOL", "observedPrice": 1.5, "marketState": "REGULAR"}},
+        },
+    }))
+    assert resolved["matched"] is True
+    assert resolved["matchedExpectation"] == "resolved-live"
+
+    unavailable = kernel_acceptance.evaluate_delivery(invocation, 0, _delivery({
+        "result": {
+            "observedPathDigest": EQUITY_OBSERVED,
+            "outcomeVariant": "EQUITY_UNAVAILABLE_VARIANT",
+            "outcome": {"reasonCode": "DECLARED_REASON"},
+        },
+    }))
+    assert unavailable["matched"] is True
+    assert unavailable["matchedExpectation"] == "declared-unavailable"
+
+    dead = kernel_acceptance.evaluate_delivery(invocation, 0, _delivery({
+        "result": {
+            "observedPathDigest": EQUITY_OBSERVED,
+            "outcomeVariant": "EQUITY_RESOLVED_VARIANT",
+            "outcome": {"payload": {"symbol": "DECLARED_SYMBOL", "observedPrice": 0, "marketState": "REGULAR"}},
+        },
+    }))
+    assert dead["matched"] is False
+    assert "number-greater-than" in dead["failure"]
+
+
+def test_acceptance_environment_scrubs_every_declared_credential_name(tmp_path: Path) -> None:
+    environment, present = contract.acceptance_environment(
+        {"PATH": "/bin", "RAPID_API_KEY": "decoy", "db_connection_string": "decoy"},
+        ["RAPID_API_KEY", "DB_CONNECTION_STRING"])
     assert environment == {"PATH": "/bin"}
     assert present == ["RAPID_API_KEY", "db_connection_string"]
     direct = tmp_path / "kernel-install-manifest.json"

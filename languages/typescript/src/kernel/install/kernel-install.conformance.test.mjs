@@ -9,13 +9,18 @@ import { fileURLToPath } from 'node:url';
 import { applyCredential } from '../../../runtimes/node/secret-vault-provider.mjs';
 import { createGovernedEffectContext } from '../../../runtimes/node/native-mechanic-primitives.mjs';
 import {
-  ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE, CREDENTIAL_ENVIRONMENT_NAMES, EQUITY_OBSERVED_PATH_DIGEST,
-  KernelInstallError, OBJECTIVE_OBSERVED_PATH_DIGEST, RIDS, SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
-  SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST, SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST, acceptKernel,
+  ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE,
+  KernelInstallError, RIDS, acceptKernel,
   acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
   deliveryCommand, hostRid, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs, provisionKernel, resolveInstallRoot, stableJson,
   switchEstate, verifyInstall
 } from './kernel-install.mjs';
+
+const HELLO_OBSERVED = 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba';
+const HELLO_CANONICAL = 'sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931';
+const HELLO_REALIZED = 'sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de';
+const EQUITY_OBSERVED = 'sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a571926efc605c19879eb';
+const OBJECTIVE_OBSERVED = 'sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
 
@@ -253,45 +258,115 @@ function fakeDelivery(outcome) {
   return JSON.stringify({ deliveryType: 'sfx-command-delivery.v1', disposition: 'terminated', outcome });
 }
 
-function fakeInstall(root, helloObservedDigest) {
+function declaredSuite(helloObservedDigest) {
+  return {
+    suiteType: 'sfx-kernel-acceptance-suite.v1',
+    suiteId: 'node-conformance-suite',
+    invocations: [
+      {
+        id: 'declared-hello', command: 'capability invoke declared-hello', operation: 'invoke',
+        request: { object: 'capability', verb: 'invoke', subject: 'conformance-hello', input: {} },
+        observed: [
+          { name: 'observedPathDigest', path: 'result.observedPathDigest' },
+          { name: 'canonicalGraphDigest', path: 'evidence.graph.canonicalGraphDigest' },
+          { name: 'realizedGraphDigest', path: 'evidence.graph.realizedGraphDigest' }
+        ],
+        expect: [{
+          label: 'recorded-parity', conditions: [
+            { condition: 'equals', path: 'observedPathDigest', value: helloObservedDigest },
+            { condition: 'equals', path: 'canonicalGraphDigest', value: HELLO_CANONICAL },
+            { condition: 'equals', path: 'realizedGraphDigest', value: HELLO_REALIZED }
+          ]
+        }]
+      },
+      {
+        id: 'declared-equity', command: 'capability invoke declared-equity', operation: 'invoke',
+        request: { object: 'capability', verb: 'invoke', subject: 'conformance-equity', input: {} },
+        observed: [
+          { name: 'observedPathDigest', path: 'result.observedPathDigest' },
+          { name: 'outcomeVariant', path: 'result.outcomeVariant' },
+          { name: 'payload', path: 'result.outcome.payload' },
+          { name: 'symbol', path: 'result.outcome.payload.symbol' },
+          { name: 'observedPrice', path: 'result.outcome.payload.observedPrice' },
+          { name: 'marketState', path: 'result.outcome.payload.marketState' },
+          { name: 'reasonCode', path: 'result.outcome.reasonCode' }
+        ],
+        expect: [
+          { label: 'resolved-live', conditions: [
+            { condition: 'equals', path: 'observedPathDigest', value: EQUITY_OBSERVED },
+            { condition: 'equals', path: 'outcomeVariant', value: 'EQUITY_RESOLVED_VARIANT' },
+            { condition: 'equals', path: 'symbol', value: 'DECLARED_SYMBOL' },
+            { condition: 'number-greater-than', path: 'observedPrice', value: 0 },
+            { condition: 'present', path: 'marketState' }
+          ] },
+          { label: 'declared-unavailable', conditions: [
+            { condition: 'equals', path: 'observedPathDigest', value: EQUITY_OBSERVED },
+            { condition: 'equals', path: 'outcomeVariant', value: 'EQUITY_UNAVAILABLE_VARIANT' },
+            { condition: 'empty', path: 'payload' },
+            { condition: 'present', path: 'reasonCode' }
+          ] }
+        ]
+      },
+      {
+        id: 'declared-objective', command: 'capability observe declared-objective', operation: 'observe',
+        request: { object: 'capability', verb: 'observe', subject: 'conformance-objective', observationAltitudes: ['scenario'] },
+        observed: [
+          { name: 'observedPathDigest', path: 'observedPathDigest' },
+          { name: 'overlay', path: 'overlay' },
+          { name: 'story', path: 'story' }
+        ],
+        expect: [{
+          label: 'recorded-observation', conditions: [
+            { condition: 'equals', path: 'observedPathDigest', value: OBJECTIVE_OBSERVED },
+            { condition: 'present', path: 'overlay' },
+            { condition: 'present', path: 'story' }
+          ]
+        }]
+      }
+    ]
+  };
+}
+
+function fakeInstall(root, helloObservedDigest, responseHelloDigest = helloObservedDigest) {
   const staging = path.join(root, 'staging');
   fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, 'kernel-acceptance-suite.json'),
+    `${JSON.stringify(declaredSuite(helloObservedDigest), null, 2)}\n`);
   fs.writeFileSync(path.join(staging, 'fake-entry.mjs'), `import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 if (process.env.DB_CONNECTION_STRING !== undefined || process.env.RAPID_API_KEY !== undefined) process.exit(9);
 const envelope = JSON.parse(fs.readFileSync(0, 'utf8'));
 const root = path.dirname(fileURLToPath(import.meta.url));
-const subject = envelope.request.subject;
-const file = subject === 'say-hello-world' ? 'hello.json'
-  : subject === 'resolve-equity-market-price-evidence' ? 'equity.json' : 'objective.json';
-process.stdout.write(fs.readFileSync(path.join(root, file), 'utf8'));
+const responses = JSON.parse(fs.readFileSync(path.join(root, 'responses.json'), 'utf8'));
+const response = responses[envelope.request.subject];
+if (response === undefined) process.exit(3);
+process.stdout.write(response);
 `);
-  fs.writeFileSync(path.join(staging, 'hello.json'), fakeDelivery({
-    result: {
-      observedPathDigest: helloObservedDigest,
-      outcome: { contractId: 'hello-world-greeting.v1', payload: { message: 'Hello, World!' } }
-    },
-    evidence: { graph: {
-      canonicalGraphDigest: SAY_HELLO_WORLD_CANONICAL_GRAPH_DIGEST,
-      realizedGraphDigest: SAY_HELLO_WORLD_REALIZED_GRAPH_DIGEST
-    } }
-  }));
-  fs.writeFileSync(path.join(staging, 'equity.json'), fakeDelivery({
-    result: {
-      observedPathDigest: EQUITY_OBSERVED_PATH_DIGEST,
-      outcomeVariant: 'EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED',
-      outcome: { contractId: 'equity-market-price-evidence.v1',
-        payload: { symbol: 'AVGO', region: 'US', observedPrice: 354.065, marketState: 'REGULAR' } }
-    }
-  }));
-  fs.writeFileSync(path.join(staging, 'objective.json'), fakeDelivery({
-    observedPathDigest: OBJECTIVE_OBSERVED_PATH_DIGEST,
-    overlay: { counts: { plannedCells: 716, observedCells: 716 } },
-    story: { scenario: { scenarioId: 'request-capability-from-objective' } },
-    result: {},
-    evidence: {}
-  }));
+  fs.writeFileSync(path.join(staging, 'responses.json'), JSON.stringify({
+    'conformance-hello': fakeDelivery({
+      result: {
+        observedPathDigest: responseHelloDigest,
+        outcome: { contractId: 'declared-hello-contract.v1', payload: { message: 'Hello, World!' } }
+      },
+      evidence: { graph: { canonicalGraphDigest: HELLO_CANONICAL, realizedGraphDigest: HELLO_REALIZED } }
+    }),
+    'conformance-equity': fakeDelivery({
+      result: {
+        observedPathDigest: EQUITY_OBSERVED,
+        outcomeVariant: 'EQUITY_RESOLVED_VARIANT',
+        outcome: { contractId: 'declared-equity-contract.v1',
+          payload: { symbol: 'DECLARED_SYMBOL', observedPrice: 354.065, marketState: 'REGULAR' } }
+      }
+    }),
+    'conformance-objective': fakeDelivery({
+      observedPathDigest: OBJECTIVE_OBSERVED,
+      overlay: { counts: { plannedCells: 716, observedCells: 716 } },
+      story: { scenario: { scenarioId: 'declared-objective' } },
+      result: {},
+      evidence: {}
+    })
+  }, null, 2));
   const artifactDigest = artifactDigestOf(staging);
   const installDir = path.join(root, artifactDigest.slice('sha256:'.length));
   fs.renameSync(staging, installDir);
@@ -310,7 +385,7 @@ test('accept runs the installed entry and writes a manifest-stamped receipt', ()
   const decoy = process.env.RAPID_API_KEY;
   process.env.RAPID_API_KEY = 'acceptance-decoy-never-observed';
   try {
-    const { installDir, manifest } = fakeInstall(root, SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST);
+    const { installDir, manifest } = fakeInstall(root, HELLO_OBSERVED);
     const accepted = acceptKernel({ installRoot: installDir });
     assert.equal(accepted.status, 'ACCEPTED');
     assert.equal(accepted.receiptPath, path.join(installDir, ACCEPTANCE_RECEIPT_NAME));
@@ -319,9 +394,11 @@ test('accept runs the installed entry and writes a manifest-stamped receipt', ()
     assert.equal(receipt.status, 'ACCEPTED');
     assert.equal(receipt.manifestDigest, manifest.manifestDigest);
     assert.equal(receipt.artifactDigest, manifest.artifactDigest);
+    assert.equal(receipt.suite.suiteId, 'node-conformance-suite');
+    assert.match(receipt.suite.suiteDigest, /^sha256:[0-9a-f]{64}$/);
     assert.equal(receipt.invocations.length, 3);
     assert.ok(receipt.invocations.every(invocation => invocation.matched));
-    assert.deepEqual(receipt.credentialEnvironment.scrubbed, [...CREDENTIAL_ENVIRONMENT_NAMES]);
+    assert.deepEqual(receipt.credentialEnvironment.scrubbed, manifest.vaultRealization.credentialReferences);
     assert.ok(receipt.credentialEnvironment.presentBeforeScrub.includes('RAPID_API_KEY'));
     assert.equal(receipt.credentialEnvironment.vaultOnly, true);
 
@@ -334,22 +411,56 @@ test('accept runs the installed entry and writes a manifest-stamped receipt', ()
   }
 });
 
-test('accept fails closed on a mismatch and records the rejection', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-'));
+test('accept evaluates a declared document passed in options', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-document-'));
   try {
-    const { installDir } = fakeInstall(root, `sha256:${'0'.repeat(64)}`);
-    assert.throws(() => acceptKernel({ installRoot: installDir }),
-      error => error instanceof KernelInstallError && error.code === 'ACCEPTANCE_REJECTED' && error.exitCode === 4);
-    const receipt = JSON.parse(fs.readFileSync(path.join(installDir, ACCEPTANCE_RECEIPT_NAME), 'utf8'));
-    assert.equal(receipt.status, 'REJECTED');
-    assert.equal(receipt.invocations.find(invocation => invocation.id === 'invoke-say-hello-world').matched, false);
+    const { installDir } = fakeInstall(root, HELLO_OBSERVED);
+    const document = declaredSuite(HELLO_OBSERVED);
+    document.invocations.push({
+      id: 'declared-hello-again', command: 'capability invoke declared-hello-again', operation: 'invoke',
+      request: { object: 'capability', verb: 'invoke', subject: 'conformance-hello', input: {} },
+      observed: [{ name: 'observedPathDigest', path: 'result.observedPathDigest' }],
+      expect: [{ label: 'recorded-parity', conditions: [
+        { condition: 'equals', path: 'observedPathDigest', value: HELLO_OBSERVED }
+      ] }]
+    });
+    const accepted = acceptKernel({ installRoot: installDir, suiteDocument: document });
+    assert.equal(accepted.receipt.invocations.length, 4);
+    assert.ok(accepted.receipt.invocations.every(invocation => invocation.matched));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('acceptance environment scrubs every credential name and resolve prefers a manifest', () => {
-  const { environment, present } = acceptanceEnvironment({ PATH: '/bin', RAPID_API_KEY: 'decoy', db_connection_string: 'decoy' });
+test('accept fails closed on a mismatch and records the rejection', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-accept-'));
+  try {
+    const { installDir } = fakeInstall(root, HELLO_OBSERVED, `sha256:${'0'.repeat(64)}`);
+    assert.throws(() => acceptKernel({ installRoot: installDir }),
+      error => error instanceof KernelInstallError && error.code === 'ACCEPTANCE_REJECTED' && error.exitCode === 4);
+    const receipt = JSON.parse(fs.readFileSync(path.join(installDir, ACCEPTANCE_RECEIPT_NAME), 'utf8'));
+    assert.equal(receipt.status, 'REJECTED');
+    assert.equal(receipt.invocations.find(invocation => invocation.id === 'declared-hello').matched, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the manifest declares the vault credential references acceptance scrubs', () => {
+  const manifest = buildManifest({
+    rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+    publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
+    entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
+    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+  });
+  assert.deepEqual(manifest.vaultRealization.credentialReferences,
+    ['DB_CONNECTION_STRING', 'RAPID_API_KEY', 'LOC_OPENAI_API_KEY', 'LOC_GEMINI_API_KEY', 'sidefx-connection-string']);
+});
+
+test('acceptance environment scrubs every declared credential name and resolve prefers a manifest', () => {
+  const { environment, present } = acceptanceEnvironment(
+    { PATH: '/bin', RAPID_API_KEY: 'decoy', db_connection_string: 'decoy' },
+    ['RAPID_API_KEY', 'DB_CONNECTION_STRING']);
   assert.deepEqual(environment, { PATH: '/bin' });
   assert.deepEqual(present.sort(), ['RAPID_API_KEY', 'db_connection_string']);
   assert.throws(() => deliveryCommand({ entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: null }, os.tmpdir()),

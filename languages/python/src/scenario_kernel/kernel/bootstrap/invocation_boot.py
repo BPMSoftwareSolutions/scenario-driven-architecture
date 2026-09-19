@@ -462,7 +462,7 @@ def invoke_declared_capability(
         request_timeout_ms=boot_configuration.request_timeout_ms,
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
-        data_access = create_data_access(query=read_query)
+        data_access = create_data_access(query=read_query, authority=session.authority)
         result = invoke_declared_capability_in_session(
             request=request,
             read_query=read_query,

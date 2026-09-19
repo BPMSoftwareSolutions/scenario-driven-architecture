@@ -10,7 +10,56 @@ import type {
   GovernedPlacementInput
 } from "../../capabilities/workspace-governance/verify-governed-placement/model.js";
 import type { LanguageDeclarationInput } from "../../capabilities/workspace-governance/admit-language-declaration/model.js";
+import type {
+  ResolverBoundaryDeclaration,
+  ResolverBoundaryExecutableFile,
+  ResolverBoundarySterilityInput,
+  ResolverBoundaryVocabularyTerm
+} from "../../capabilities/workspace-governance/verify-resolver-boundary-sterility/model.js";
 import { languageEcosystemRoot } from "./language-ecosystem-root.js";
+
+const EXECUTABLE_EXTENSIONS = /\.(?:js|mjs|cjs|ts|tsx|cs|py|java|swift|kt|cpp|go)$/;
+const PROJECTED_EXECUTABLE_ROOTS = [
+  "capabilities/sda-tooling/projected-tools",
+  "examples/generic-capability/projected"
+] as const;
+
+function toPosix(value: string): string {
+  return value.split(path.sep).join("/");
+}
+
+function globPattern(pattern: string): RegExp {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  return new RegExp(`^${escaped}$`);
+}
+
+function isConformanceHarness(filePath: string, patterns: readonly string[]): boolean {
+  const base = path.basename(filePath);
+  return patterns.some((pattern) => globPattern(pattern).test(base));
+}
+
+function executableFiles(directory: string, patterns: readonly string[]): readonly string[] {
+  if (!fs.existsSync(directory)) return [];
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const resolved = path.join(directory, entry.name);
+    if (entry.isDirectory()) return executableFiles(resolved, patterns);
+    return EXECUTABLE_EXTENSIONS.test(entry.name) && !isConformanceHarness(resolved, patterns) ? [resolved] : [];
+  }).sort();
+}
+
+function projectionProvenance(root: string, filePath: string): string {
+  let directory = path.dirname(filePath);
+  while (directory.startsWith(root)) {
+    for (const name of ["projection-manifest.json", "projection-conformance.json"]) {
+      const candidate = path.join(directory, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    const parent = path.dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  return root;
+}
 
 function sha256(content: string): string {
   return `sha256:${createHash("sha256").update(content).digest("hex")}`;
@@ -93,6 +142,122 @@ export class NodeWorkspaceGovernanceRepository {
       languageConformanceClaims: plainDocuments(languageClaims),
       sharedConformanceDocuments: plainDocuments(jsonFiles(conformanceRoot))
     };
+  }
+
+  loadResolverBoundarySterility(): ResolverBoundarySterilityInput {
+    const policyPath = path.join(
+      this.repositoryRoot, "governance", "resolver-boundary-vocabulary.policy.v1.json"
+    );
+    const policy = JSON.parse(fs.readFileSync(policyPath, "utf8")) as {
+      readonly conformanceHarnessPatterns?: readonly string[];
+      readonly categories?: readonly { readonly categoryId: string; readonly terms: readonly string[] }[];
+    };
+    const conformanceHarnessPatterns = policy.conformanceHarnessPatterns ?? [];
+    const vocabulary: ResolverBoundaryVocabularyTerm[] = (policy.categories ?? []).flatMap((category) =>
+      category.terms.map((term) => ({ categoryId: category.categoryId, term })));
+
+    const languagesRoot = path.join(this.repositoryRoot, "languages");
+    const boundaries: ResolverBoundaryDeclaration[] = [];
+    const declaredBoundaries: { readonly declaration: ResolverBoundaryDeclaration; readonly absolute: string }[] = [];
+    for (const entry of fs.existsSync(languagesRoot)
+      ? fs.readdirSync(languagesRoot, { withFileTypes: true }).filter((candidate) => candidate.isDirectory()).sort(
+        (left, right) => left.name.localeCompare(right.name)
+      )
+      : []) {
+      const bindingDirectory = path.join(languagesRoot, entry.name, "binding");
+      if (!fs.existsSync(bindingDirectory)) continue;
+      for (const bindingFile of fs.readdirSync(bindingDirectory).filter((name) => name.endsWith(".binding.json")).sort()) {
+        const bindingPath = path.join(bindingDirectory, bindingFile);
+        const binding = JSON.parse(fs.readFileSync(bindingPath, "utf8")) as {
+          readonly projectReferences?: { readonly kernel?: string };
+        };
+        const kernelRef = binding.projectReferences?.kernel;
+        if (typeof kernelRef !== "string" || kernelRef.length === 0) continue;
+        const boundaryDirectory = path.join(languagesRoot, entry.name, kernelRef);
+        declaredBoundaries.push({
+          declaration: {
+            language: entry.name,
+            manifestRef: toPosix(path.relative(this.repositoryRoot, bindingPath)),
+            boundaryPath: toPosix(path.relative(this.repositoryRoot, boundaryDirectory))
+          },
+          absolute: boundaryDirectory
+        });
+      }
+    }
+    for (const native of this.nativeMechanicProviderBodies()) declaredBoundaries.push(native);
+
+    const executables: ResolverBoundaryExecutableFile[] = [];
+    const seen = new Set<string>();
+    for (const { declaration, absolute } of declaredBoundaries) {
+      boundaries.push(declaration);
+      const isDirectory = fs.existsSync(absolute) && fs.statSync(absolute).isDirectory();
+      const files = isDirectory
+        ? executableFiles(absolute, conformanceHarnessPatterns)
+        : executableFiles(path.dirname(absolute), conformanceHarnessPatterns).filter((file) => file === absolute);
+      for (const file of files) {
+        const relative = toPosix(path.relative(this.repositoryRoot, file));
+        if (seen.has(relative)) continue;
+        seen.add(relative);
+        executables.push({ path: relative, content: fs.readFileSync(file, "utf8"), origin: "RESOLVER_BODY" });
+      }
+    }
+
+    for (const projectedRoot of PROJECTED_EXECUTABLE_ROOTS) {
+      const root = path.join(this.repositoryRoot, projectedRoot);
+      for (const file of executableFiles(root, [])) {
+        executables.push({
+          path: toPosix(path.relative(this.repositoryRoot, file)),
+          content: fs.readFileSync(file, "utf8"),
+          origin: "PROJECTED",
+          provenanceRef: toPosix(path.relative(this.repositoryRoot, projectionProvenance(root, file)))
+        });
+      }
+    }
+
+    return { boundaries, executables, vocabulary, conformanceHarnessPatterns };
+  }
+
+  private nativeMechanicProviderBodies(): {
+    readonly declaration: ResolverBoundaryDeclaration;
+    readonly absolute: string;
+  }[] {
+    const authorityRoot = path.join(this.repositoryRoot, "kernel", "semantic-authority", "consumer");
+    if (!fs.existsSync(authorityRoot)) return [];
+    const boundaries: { declaration: ResolverBoundaryDeclaration; absolute: string }[] = [];
+    for (const name of fs.readdirSync(authorityRoot).filter((file) => file.endsWith("-mechanic-registry.authority.v1.json")).sort()) {
+      const authorityPath = path.join(authorityRoot, name);
+      const authority = JSON.parse(fs.readFileSync(authorityPath, "utf8")) as Record<string, unknown>;
+      const providerModuleRoot = authority["providerModuleRoot"];
+      if (typeof providerModuleRoot !== "string") continue;
+      const language = typeof authority["language"] === "string" ? authority["language"] : name.split("-")[0] ?? name;
+      const manifestRef = toPosix(path.relative(this.repositoryRoot, authorityPath));
+      const modules: string[] = [];
+      const collect = (value: unknown): void => {
+        if (Array.isArray(value)) {
+          for (const item of value) collect(item);
+          return;
+        }
+        if (!value || typeof value !== "object") return;
+        for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+          if (key === "providerModule" && typeof item === "string") modules.push(item);
+          else collect(item);
+        }
+      };
+      collect(authority);
+      for (const providerModule of [...new Set(modules)].sort()) {
+        const absolute = path.join(this.repositoryRoot, providerModuleRoot, providerModule);
+        if (!fs.existsSync(absolute) || !EXECUTABLE_EXTENSIONS.test(absolute)) continue;
+        boundaries.push({
+          declaration: {
+            language,
+            manifestRef,
+            boundaryPath: toPosix(path.relative(this.repositoryRoot, absolute))
+          },
+          absolute
+        });
+      }
+    }
+    return boundaries;
   }
 
   loadLanguageDeclaration(language: string): LanguageDeclarationInput {

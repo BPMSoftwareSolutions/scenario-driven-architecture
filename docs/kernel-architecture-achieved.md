@@ -159,7 +159,7 @@ constants (declared in each installer and asserted by the schemas):
   (`entry.mjs:268-277`, `entry.py:407-438`, `KernelEntry.cs:399-423`), read
   through the declared `read-observation-telemetry-authority` invocation.
 - The command vocabulary is a database row, not a table in code:
-  `COMMAND_OPERATIONS_AUTHORITY_ID = 'sda-node-command-operations.v1'` and read
+  `COMMAND_OPERATIONS_AUTHORITY_ID = 'sda-kernel-command-operations.v1'` and read
   id `provider-authority` in all three languages
   (`command-carrier.mjs:13-14`, `command_carrier.py:28-29`,
   `CommandCarrier.cs:25-26`). The row's `operations`,
@@ -167,7 +167,7 @@ constants (declared in each installer and asserted by the schemas):
   (`command-carrier.mjs:127-161`, `command_carrier.py:68-146`,
   `CommandCarrier.cs` equivalent).
 - The database ground is one named read of the data-access authority itself:
-  `DATA_ACCESS_AUTHORITY_ID = 'sda-node-boot-data-access.v1'`, with the same
+  `DATA_ACCESS_AUTHORITY_ID = 'sda-kernel-boot-data-access.v1'`, with the same
   fixed SQL statement in all three languages
   (`data-access.mjs:10-19`, `data_access.py:20-30`, `DataAccess.cs:18-30`).
 - The boot credential comes from the vault, never the environment: the
@@ -192,7 +192,7 @@ constants (declared in each installer and asserted by the schemas):
   (`kernel-install.mjs:251-268`).
 - **Vocabulary from rows**: `loadCommandOperationsForEntry`
   (`entry.mjs:87-95`) opens the pinned session and reads
-  `sda-node-command-operations.v1` through `provider-authority` before the
+  `sda-kernel-command-operations.v1` through `provider-authority` before the
   grammar decides anything. The Node grammar additionally admits `project`
   (`entry.mjs:130`), routed on the kernel ground to
   `runProject` (`entry.mjs:253-256`).
@@ -297,7 +297,7 @@ constants (declared in each installer and asserted by the schemas):
   and `entryArgs = [--stdin-envelope, --config, kernel-host.json]`
   (`KernelInstaller.cs:107-109`).
 - **Vocabulary / ground**: same authority ids as Node; the grammar resolves
-  `sda-node-command-operations.v1` through `provider-authority`
+  `sda-kernel-command-operations.v1` through `provider-authority`
   (`CommandCarrier.cs:24-26`, `KernelEntry.cs:348-367`). `project` is refused
   twice: at preflight before any session (`KernelEntry.cs:195-198`) and again
   in `ExecuteKernelCommandAsync` (`KernelEntry.cs:380-382`); the conformance
@@ -375,7 +375,7 @@ constants (declared in each installer and asserted by the schemas):
 The boot's one non-declared read fetches the data-access authority itself:
 
 ```
-DATA_ACCESS_AUTHORITY_ID = 'sda-node-boot-data-access.v1'
+DATA_ACCESS_AUTHORITY_ID = 'sda-kernel-boot-data-access.v1'
 ```
 
 `languages/typescript/src/kernel/bootstrap/data-access.mjs:3-19`,
@@ -391,7 +391,7 @@ JOIN source.content_object co
   ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
 WHERE d.estate_model_pk=@estate_model_pk
   AND d.object_kind='AUTHORITY'
-  AND d.declared_id=N'sda-node-boot-data-access.v1'
+  AND d.declared_id=N'sda-kernel-boot-data-access.v1'
 ```
 
 **Why it is minimal**: the statement is fixed because a declaration of the
@@ -411,7 +411,7 @@ resolver (`tsql` by default; the registry is extensible,
 ### 3.2 Provider authority: the command vocabulary
 
 The carrier's verb table is one retained row,
-`sda-node-command-operations.v1`, served through the declared
+`sda-kernel-command-operations.v1`, served through the declared
 `provider-authority` read (`command-carrier.mjs:7-14,24-53`). The document's
 `operations` map declares object, subject/query/input requirements, view and
 format lists, and observation-altitude support; `defaultView` and
@@ -455,7 +455,7 @@ effect authority marks 18 mechanics `nativeFloor: true` (for example
    `mechanic-definitions`, `provider-authority`, ...) resolves by `sourceKind`
    through the registered resolver; the default `tsql` resolver passes the
    declared statement to the one pinned read session.
-3. The carrier reads `sda-node-command-operations.v1` through
+3. The carrier reads `sda-kernel-command-operations.v1` through
    `provider-authority`, validates the envelope against it, then reads the
    selected capability's declaration.
 4. A graph cell that names a `platformCapabilityId` carries no module path; the

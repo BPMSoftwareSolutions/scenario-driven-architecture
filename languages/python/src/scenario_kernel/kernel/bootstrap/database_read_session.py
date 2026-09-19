@@ -18,8 +18,11 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from typing import cast
 
 import pyodbc
+
+from .data_access import read_ground_authority
 
 PIN_MODEL_APPLOCK = (
     "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
@@ -35,14 +38,10 @@ PIN_MODEL_STATEMENT = (
     "JOIN source.estate_snapshot s ON s.estate_snapshot_pk=m.estate_snapshot_pk "
     "WHERE cm.singleton_id=1"
 )
-PIN_MODEL_DEFINITIONS = (
-    "SELECT s.name+'.'+o.name AS object_name,o.type,m.definition "
-    "FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id "
-    "JOIN sys.sql_modules m ON m.object_id=o.object_id "
-    "WHERE s.name IN('sidefx','analysis') AND o.type IN('V','IF','TF','FN') "
-    "ORDER BY s.name COLLATE Latin1_General_100_BIN2,o.name COLLATE Latin1_General_100_BIN2"
-)
-READER_IMPERSONATION = "EXECUTE AS USER='sidefx_reader' WITH NO REVERT; SET LOCK_TIMEOUT 30000;"
+
+# The estate's model-definition read and reader identity are declared in the
+# session policy of the data-access authority the kernel's single fixed ground
+# read returns. A different estate schema is a declaration, never a kernel edit.
 
 
 def digest_bytes(value: bytes) -> str:
@@ -99,19 +98,33 @@ def pin_model(cursor: pyodbc.Cursor) -> dict[str, object]:
         pass
     if row is None:
         raise RuntimeError("NO_LOADED_SNAPSHOT")
-    pinned: dict[str, object] = {
+    return {
         "estate_model_pk": row[0],
         "snapshot_id": row[1],
         "projection_id": row[2],
     }
-    cursor.execute(PIN_MODEL_DEFINITIONS)
-    definitions = [dict(zip([column[0] for column in cursor.description], record, strict=True))
-                   for record in cursor.fetchall()]
+
+
+def model_definitions(cursor: pyodbc.Cursor, statement: str) -> list[dict[str, object]]:
+    """The declared model-definition read: the estate's declared statement
+    returns the view/function definitions the session digests as the
+    view-definition identity. The statement is data resolved from the
+    authority, not a table in the kernel."""
+
+    cursor.execute(statement)
+    columns = [column[0] for column in cursor.description]
+    definitions = [dict(zip(columns, record, strict=True)) for record in cursor.fetchall()]
     while cursor.nextset():
         pass
-    pinned["definitions"] = normalize_sql(definitions)
-    pinned["view_definition_digest"] = digest_bytes(stable(pinned["definitions"]).encode("utf-8"))
-    return pinned
+    return cast("list[dict[str, object]]", normalize_sql(definitions))
+
+
+def _session_policy_statement(policy: Mapping[str, object], member: str) -> str:
+    entry = policy.get(member)
+    statement = entry.get("statement") if isinstance(entry, Mapping) else None
+    if not isinstance(statement, str) or not statement.strip():
+        raise RuntimeError("DATA_ACCESS_SESSION_POLICY_STATEMENT_NOT_DECLARED:" + member)
+    return statement
 
 
 @dataclass
@@ -140,6 +153,10 @@ class ReadQuerySession:
     query_row_limit: int
     _cursor: pyodbc.Cursor
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    # The data-access authority the session's ground read resolved. Every
+    # consumer on this session builds its DataAccess from this document rather
+    # than repeating the ground read.
+    authority: Mapping[str, object] | None = None
 
     def __call__(self, statement: str, options: Mapping[str, object] | None = None) -> dict[str, object]:
         declared: Mapping[str, object] = options or {}
@@ -230,10 +247,25 @@ def with_database_read_session(
         cursor.execute("BEGIN TRANSACTION")
         pinned = pin_model(cursor)
         evidence.pins = 1
-        cursor.execute(READER_IMPERSONATION)
+        # The declared session policy is resolved from the data-access authority
+        # the boot's single fixed ground read returns, before the reader identity
+        # is assumed: the definitions read and the reader identity are both
+        # declared rows of that authority. The ground read runs on the same
+        # pinned transaction and counts once, exactly as the consumers' shared
+        # authority read did.
+        pinned["view_definition_digest"] = None
+        session = ReadQuerySession(pinned=pinned, query_row_limit=query_row_limit, _cursor=cursor)
+        evidence.queries += 1
+        authority = read_ground_authority(session)
+        policy = authority.get("sessionPolicy")
+        if not isinstance(policy, Mapping):
+            raise RuntimeError("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED")
+        definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
+        pinned["view_definition_digest"] = digest_bytes(stable(definitions).encode("utf-8"))
+        cursor.execute(_session_policy_statement(policy, "impersonation"))
         evidence.reader_switches = 1
         evidence.setup_ms = (time.perf_counter() - started) * 1000.0
-        session = ReadQuerySession(pinned=pinned, query_row_limit=query_row_limit, _cursor=cursor)
+        session.authority = authority
         yield session, evidence
     finally:
         try:

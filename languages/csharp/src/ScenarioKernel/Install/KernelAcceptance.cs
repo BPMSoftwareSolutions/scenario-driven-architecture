@@ -8,79 +8,35 @@ namespace ScenarioKernel.Install;
 
 /// <summary>
 /// The turnkey cross-host acceptance path (resolver 0), beside
-/// <c>install</c>/<c>verify</c>/<c>switch</c>/<c>provision</c>. It runs the three
-/// recorded acceptance invocations against the admitted entry's declared
-/// delivery command with every credential environment name absent, compares the
-/// outcome digests against the recorded parity facts, writes a manifest-stamped
-/// <c>sfx-kernel-acceptance.v1</c> receipt next to the install manifest, and
-/// fails closed on any mismatch. The identical contract is carried natively by
-/// the Node and Python resolver homes.
+/// <c>install</c>/<c>verify</c>/<c>switch</c>/<c>provision</c>. The suite it
+/// evaluates is declared data (<c>sfx-kernel-acceptance-suite.v1</c>): each
+/// invocation declares its request envelope, the observed paths projected from
+/// the outcome, and the conditions evaluated with the declared vocabulary
+/// (equals, present, number-greater-than, empty, one-of). The suite is read from
+/// the installed kernel's declared acceptance-suite read, so adding an
+/// invocation is a document change in the estate, never an evaluator change.
+/// The child processes run with every credential name declared by the install
+/// manifest's <c>vaultRealization</c> absent; the receipt is manifest-stamped
+/// <c>sfx-kernel-acceptance.v1</c> and any mismatch fails closed with exit 4.
+/// The identical contract is carried natively by the Node and Python resolver
+/// homes.
 /// </summary>
 public static class KernelAcceptance
 {
     public const string ReceiptType = "sfx-kernel-acceptance.v1";
     public const string ReceiptFileName = "kernel-acceptance-receipt.json";
+    public const string SuiteType = "sfx-kernel-acceptance-suite.v1";
+    public const string SuiteFileName = "kernel-acceptance-suite.json";
     public const int DefaultTimeoutMs = 600_000;
 
-    /// <summary>
-    /// The credential names the acceptance child processes must not see. The
-    /// boot credential and every downstream provider credential resolve through
-    /// the declared vault realization, never through the process environment.
-    /// </summary>
-    public static readonly IReadOnlyList<string> CredentialEnvironmentNames = new[]
-    {
-        "DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string"
-    };
-
-    public const string SayHelloWorldObservedPathDigest =
-        "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba";
-    public const string SayHelloWorldCanonicalGraphDigest =
-        "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931";
-    public const string SayHelloWorldRealizedGraphDigest =
-        "sha256:f7655bd9b1897fb19e823a226f0e9538f7ec9f6c85a0374c0f0f866b999a72de";
-    public const string EquityObservedPathDigest =
-        "sha256:edffdf7fb3c3aafe3025f34e7cb208ab3262dae9b74d4db9974a190c8beff4e1";
-    public const string ObjectiveObservedPathDigest =
-        "sha256:5f8e6fdad28b4847a516cac59e11423aa3f5ed238c9005a6ddc2cec7c01d1a4a";
-
-    public const string ObjectiveText = "What is Broadcom's current market price?";
+    // The declared command operation the estate installs to serve the suite.
+    // The names are the protocol seam, not a capability identity: the operation
+    // row resolves the declared read.
+    private const string SuiteReadOperation = "kernelAcceptanceSuite";
+    private const string SuiteReadObject = "kernel";
+    private const string SuiteReadVerb = "acceptance-suite";
 
     public sealed record AcceptanceResult(string Status, string InstallRoot, string ManifestPath, string ReceiptPath, JsonObject Manifest, JsonObject Receipt);
-
-    private sealed record InvocationSpec(string Id, string Command, string Operation, JsonObject Request);
-
-    private static readonly InvocationSpec[] Specs =
-    [
-        new("invoke-say-hello-world", "capability invoke say-hello-world --input {}",
-            "invoke", new JsonObject
-            {
-                ["object"] = "capability",
-                ["verb"] = "invoke",
-                ["subject"] = "say-hello-world",
-                ["input"] = new JsonObject()
-            }),
-        new("invoke-resolve-equity-market-price-evidence",
-            "capability invoke resolve-equity-market-price-evidence --display --input AVGO",
-            "invoke", new JsonObject
-            {
-                ["object"] = "capability",
-                ["verb"] = "invoke",
-                ["subject"] = "resolve-equity-market-price-evidence",
-                ["display"] = true,
-                ["input"] = "AVGO"
-            }),
-        new("observe-request-capability-from-objective",
-            $"capability observe request-capability-from-objective --input \"{ObjectiveText}\" --json",
-            "observe", new JsonObject
-            {
-                ["object"] = "capability",
-                ["verb"] = "observe",
-                ["subject"] = "request-capability-from-objective",
-                ["display"] = true,
-                ["input"] = ObjectiveText,
-                ["observationAltitudes"] = new JsonArray("scenario")
-            })
-    ];
 
     public static AcceptanceResult Accept(JsonObject options)
     {
@@ -94,13 +50,26 @@ public static class KernelAcceptance
         if (!File.Exists(entryPath))
             throw new KernelInstallException("KERNEL_ENTRY_NOT_FOUND", $"No {entryPath}.");
 
+        // The credential names the child processes must not see are declared by
+        // the install manifest's vault realization; the boot credential and
+        // every provider credential resolve through the declared vault.
+        var credentialNames = new List<string>();
+        foreach (var reference in manifest["vaultRealization"]?["credentialReferences"] as JsonArray ?? new JsonArray())
+        {
+            var name = reference?.GetValue<string>();
+            if (!string.IsNullOrEmpty(name)) credentialNames.Add(name);
+        }
+        if (credentialNames.Count == 0)
+            throw new KernelInstallException("KERNEL_ACCEPTANCE_CREDENTIALS_NOT_DECLARED",
+                "The install manifest's vaultRealization declares no credentialReferences; acceptance cannot prove credential non-disclosure.", 4);
+
         var childEnvironment = new Dictionary<string, string>(StringComparer.Ordinal);
         var presentBeforeScrub = new List<string>();
-        var credentialNames = new HashSet<string>(CredentialEnvironmentNames, StringComparer.OrdinalIgnoreCase);
+        var forbidden = new HashSet<string>(credentialNames, StringComparer.OrdinalIgnoreCase);
         foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
         {
             var name = (string)entry.Key;
-            if (credentialNames.Contains(name))
+            if (forbidden.Contains(name))
             {
                 presentBeforeScrub.Add(name);
                 continue;
@@ -108,23 +77,30 @@ public static class KernelAcceptance
             childEnvironment[name] = (string?)entry.Value ?? string.Empty;
         }
 
+        var suite = ResolveSuite(options, installRoot, command, arguments, childEnvironment, timeoutMs);
+        var suiteId = suite["suiteId"]!.GetValue<string>();
+        var suiteDigest = $"sha256:{Sha256Hex(Encoding.UTF8.GetBytes(StableJson(suite)))}";
+
         var invocations = new JsonArray();
         var failures = new List<string>();
-        foreach (var spec in Specs)
+        foreach (var node in suite["invocations"]!.AsArray())
         {
-            var started = Stopwatch.GetTimestamp();
+            var invocation = node!.AsObject();
+            var id = invocation["id"]!.GetValue<string>();
+            var operation = invocation["operation"]!.GetValue<string>();
             var envelope = new JsonObject
             {
                 ["deliveryType"] = CarrierContract,
-                ["operation"] = spec.Operation,
-                ["request"] = spec.Request.DeepClone()
+                ["operation"] = operation,
+                ["request"] = invocation["request"]!.DeepClone()
             };
+            var started = Stopwatch.GetTimestamp();
             var run = RunDelivery(command, arguments, installRoot, envelope, childEnvironment, timeoutMs);
-            var evaluation = EvaluateDelivery(spec.Id, run.ExitCode, run.StandardOutput);
+            var evaluation = EvaluateDelivery(invocation, run.ExitCode, run.StandardOutput);
             var record = new JsonObject
             {
-                ["id"] = spec.Id,
-                ["command"] = spec.Command,
+                ["id"] = id,
+                ["command"] = invocation["command"]?.GetValue<string>() ?? id,
                 ["exitCode"] = run.ExitCode,
                 ["durationMilliseconds"] = Elapsed(started),
                 ["disposition"] = evaluation.Disposition,
@@ -133,10 +109,11 @@ public static class KernelAcceptance
                 ["expected"] = evaluation.Expected,
                 ["matched"] = evaluation.Matched
             };
+            if (evaluation.MatchedExpectation is not null) record["matchedExpectation"] = evaluation.MatchedExpectation;
             if (evaluation.Failure is not null)
             {
                 record["failure"] = evaluation.Failure;
-                failures.Add($"{spec.Id}: {evaluation.Failure}");
+                failures.Add($"{id}: {evaluation.Failure}");
             }
             invocations.Add(record);
         }
@@ -155,12 +132,17 @@ public static class KernelAcceptance
             ["sourceState"] = manifest["sourceState"]?.DeepClone() ?? "clean",
             ["vaultRealization"] = manifest["vaultRealization"]?.DeepClone(),
             ["parity"] = manifest["parity"]?.DeepClone(),
+            ["suite"] = new JsonObject
+            {
+                ["suiteId"] = suiteId,
+                ["suiteDigest"] = suiteDigest
+            },
             ["credentialEnvironment"] = new JsonObject
             {
-                ["scrubbed"] = new JsonArray(CredentialEnvironmentNames.Select(name => (JsonNode?)name).ToArray()),
+                ["scrubbed"] = new JsonArray(credentialNames.Select(name => (JsonNode?)name).ToArray()),
                 ["presentBeforeScrub"] = new JsonArray(presentBeforeScrub.Select(name => (JsonNode?)name).ToArray()),
                 ["vaultOnly"] = true,
-                ["meaning"] = "the acceptance child processes ran with every credential environment name absent; the boot credential and provider credentials resolve only through the declared vault"
+                ["meaning"] = "the acceptance child processes ran with every credential environment name declared by the install manifest's vaultRealization absent; the boot credential and provider credentials resolve only through the declared vault"
             },
             ["invocations"] = invocations,
             ["acceptedAt"] = DateTimeOffset.UtcNow.ToString("o")
@@ -172,6 +154,65 @@ public static class KernelAcceptance
                 $"The installed {manifest["kernelLanguage"]?.GetValue<string>()} kernel failed acceptance: {string.Join("; ", failures)}", 4,
                 new JsonObject { ["receipt"] = receiptPath, ["failures"] = new JsonArray(failures.Select(item => (JsonNode?)item).ToArray()) });
         return new AcceptanceResult("ACCEPTED", installRoot, verified.ManifestPath, receiptPath, manifest, receipt);
+    }
+
+    /// <summary>
+    /// The declared suite for this acceptance run: an explicit document (tests
+    /// and re-recording), the install root's suite file, or the installed
+    /// kernel's declared acceptance-suite read. The latter keeps the document
+    /// estate-owned: the operation row and the read are installed authority.
+    /// </summary>
+    public static JsonObject ResolveSuite(JsonObject options, string installRoot, string command, string[] arguments,
+        IReadOnlyDictionary<string, string> childEnvironment, int timeoutMs)
+    {
+        if (options["suiteDocument"] is JsonObject document) return ValidateSuite(document);
+        var requested = OptionalText(options, "suite");
+        if (requested is not null) return ValidateSuite(ReadJson(Path.GetFullPath(requested)));
+        var local = Path.Combine(installRoot, SuiteFileName);
+        if (File.Exists(local)) return ValidateSuite(ReadJson(local));
+        var envelope = new JsonObject
+        {
+            ["deliveryType"] = CarrierContract,
+            ["operation"] = SuiteReadOperation,
+            ["request"] = new JsonObject { ["object"] = SuiteReadObject, ["verb"] = SuiteReadVerb }
+        };
+        var run = RunDelivery(command, arguments, installRoot, envelope, childEnvironment, timeoutMs);
+        var delivery = ParseDelivery(run.StandardOutput);
+        var outcome = delivery?["outcome"] as JsonObject;
+        var suite = outcome?["result"]?["outcome"] as JsonObject ?? outcome?["result"] as JsonObject ?? outcome;
+        if (run.ExitCode != 0 || delivery?["disposition"]?.GetValue<string>() != "terminated" || suite is null)
+            throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_NOT_RESOLVED",
+                "The installed kernel did not serve the declared acceptance suite; install the estate suite and retry.", 4,
+                new JsonObject
+                {
+                    ["exitCode"] = run.ExitCode,
+                    ["errorCode"] = delivery?["errorCode"]?.DeepClone()
+                });
+        return ValidateSuite(suite);
+    }
+
+    public static JsonObject ValidateSuite(JsonObject suite)
+    {
+        if (suite["suiteType"]?.GetValue<string>() != SuiteType || suite["suiteId"] is not JsonValue
+            || suite["invocations"] is not JsonArray invocations || invocations.Count == 0)
+            throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
+                $"The acceptance suite must be a declared {SuiteType} with at least one invocation.", 4);
+        foreach (var node in invocations)
+        {
+            if (node is not JsonObject invocation)
+                throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED", "Every invocation must be an object.", 4);
+            foreach (var field in new[] { "id", "command", "operation", "request", "observed", "expect" })
+            {
+                if (invocation[field] is null)
+                    throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
+                        $"Invocation {invocation["id"]?.GetValue<string>() ?? "(unnamed)"} declares no {field}.", 4);
+            }
+            if (invocation["observed"] is not JsonArray observed || observed.Count == 0
+                || invocation["expect"] is not JsonArray expect || expect.Count == 0)
+                throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
+                    $"Invocation {invocation["id"]!.GetValue<string>()} must declare observed paths and expectations.", 4);
+        }
+        return suite;
     }
 
     public static (string InstallRoot, string? ManifestPath) ResolveInstallRoot(JsonObject options)
@@ -248,117 +289,154 @@ public static class KernelAcceptance
         return new RunResult(process.ExitCode, stdout.Result, stderr.Result);
     }
 
-    public sealed record InvocationEvaluation(string? Disposition, string? ErrorCode, JsonObject Observed, JsonObject Expected, bool Matched, string? Failure);
+    public sealed record InvocationEvaluation(string? Disposition, string? ErrorCode, JsonObject Observed, JsonArray Expected,
+        bool Matched, string? MatchedExpectation, string? Failure);
 
-    public static InvocationEvaluation EvaluateDelivery(string id, int exitCode, string standardOutput)
+    /// <summary>
+    /// One declared invocation against one delivery: project every declared
+    /// observed path from the outcome, then evaluate the declared alternatives.
+    /// No invocation identity is interpreted; the invocation is data.
+    /// </summary>
+    public static InvocationEvaluation EvaluateDelivery(JsonObject invocation, int exitCode, string standardOutput)
     {
-        JsonObject? delivery = null;
-        try
-        {
-            delivery = JsonNode.Parse(standardOutput.TrimStart('\uFEFF')) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            // A non-JSON standard output is a failed delivery, not a match.
-        }
+        var delivery = ParseDelivery(standardOutput);
         var disposition = delivery?["disposition"]?.GetValue<string>();
         var errorCode = delivery?["errorCode"]?.GetValue<string>()
             ?? (exitCode == 0 ? null : $"EXIT_{exitCode}");
         var outcome = delivery?["outcome"] as JsonObject;
+        var observed = ProjectObserved(outcome, invocation["observed"] as JsonArray);
+        var expected = (invocation["expect"] as JsonArray)?.DeepClone() as JsonArray ?? new JsonArray();
         if (exitCode != 0 || disposition != "terminated" || outcome is null)
-            return new InvocationEvaluation(disposition, errorCode, new JsonObject(), new JsonObject(), false,
+            return new InvocationEvaluation(disposition, errorCode, observed, expected, false, null,
                 $"delivery did not terminate (exit {exitCode}, disposition {disposition ?? "none"}, {errorCode ?? "no error code"})");
-        return id switch
-        {
-            "invoke-say-hello-world" => EvaluateSayHello(outcome, disposition),
-            "invoke-resolve-equity-market-price-evidence" => EvaluateEquity(outcome, disposition),
-            _ => EvaluateObjective(outcome, disposition)
-        };
+        var failure = EvaluateExpectations(observed, expected, out var matched);
+        return new InvocationEvaluation(disposition, errorCode, observed, expected, failure is null, matched, failure);
     }
 
-    private static InvocationEvaluation EvaluateSayHello(JsonObject outcome, string? disposition)
+    private static JsonObject? ParseDelivery(string standardOutput)
     {
-        var observed = new JsonObject
+        try
         {
-            ["observedPathDigest"] = outcome["result"]?["observedPathDigest"]?.DeepClone(),
-            ["canonicalGraphDigest"] = outcome["evidence"]?["graph"]?["canonicalGraphDigest"]?.DeepClone(),
-            ["realizedGraphDigest"] = outcome["evidence"]?["graph"]?["realizedGraphDigest"]?.DeepClone()
-        };
-        var expected = new JsonObject
-        {
-            ["observedPathDigest"] = SayHelloWorldObservedPathDigest,
-            ["canonicalGraphDigest"] = SayHelloWorldCanonicalGraphDigest,
-            ["realizedGraphDigest"] = SayHelloWorldRealizedGraphDigest
-        };
-        var failure = DigestFailure(observed, expected);
-        return new InvocationEvaluation(disposition, null, observed, expected, failure is null, failure);
-    }
-
-    private static InvocationEvaluation EvaluateEquity(JsonObject outcome, string? disposition)
-    {
-        var result = outcome["result"] as JsonObject;
-        var canonicalOutcome = result?["outcome"] as JsonObject;
-        var payload = canonicalOutcome?["payload"] as JsonObject;
-        var variant = canonicalOutcome?["disposition"]?.GetValue<string>()
-            ?? result?["outcomeVariant"]?.GetValue<string>();
-        var observed = new JsonObject
-        {
-            ["observedPathDigest"] = result?["observedPathDigest"]?.DeepClone(),
-            ["outcomeVariant"] = result?["outcomeVariant"]?.DeepClone(),
-            ["payload"] = payload?.DeepClone() ?? new JsonObject()
-        };
-        var expected = new JsonObject { ["observedPathDigest"] = EquityObservedPathDigest };
-        var failure = DigestFailure(observed, expected);
-        // The ground declares one of two honest terminal shapes: a resolved live
-        // quote, or the provider-unavailable hold while no route answers. Both
-        // are accepted against the recorded digest; a resolved variant without a
-        // live payload, or an unavailable variant that carries one, is not.
-        var priceLive = variant == "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED"
-            && payload?["symbol"]?.GetValue<string>() == "AVGO"
-            && payload["observedPrice"] is JsonValue price
-            && price.TryGetValue<double>(out var amount) && amount > 0
-            && payload["marketState"]?.GetValue<string>() is { Length: > 0 };
-        var unavailable = variant == "EQUITY_MARKET_PRICE_PROVIDER_UNAVAILABLE"
-            && (payload is null || payload.Count == 0)
-            && canonicalOutcome?["reasonCode"]?.GetValue<string>() is { Length: > 0 };
-        if (failure is null && !priceLive && !unavailable)
-            failure = "the equity outcome is neither a live AVGO quote nor the declared provider-unavailable hold";
-        return new InvocationEvaluation(disposition, null, observed, expected, failure is null, failure);
-    }
-
-    private static InvocationEvaluation EvaluateObjective(JsonObject outcome, string? disposition)
-    {
-        var overlay = outcome["overlay"] is JsonObject;
-        var story = outcome["story"] is JsonObject;
-        var observed = new JsonObject
-        {
-            ["observedPathDigest"] = outcome["observedPathDigest"]?.DeepClone(),
-            ["overlay"] = overlay,
-            ["story"] = story
-        };
-        var expected = new JsonObject
-        {
-            ["observedPathDigest"] = ObjectiveObservedPathDigest,
-            ["overlay"] = true,
-            ["story"] = true
-        };
-        var failure = DigestFailure(observed, expected);
-        if (failure is null && (!overlay || !story))
-            failure = !overlay && !story ? "the observation carries no overlay and no story" : !overlay ? "the observation carries no overlay" : "the observation carries no story";
-        return new InvocationEvaluation(disposition, null, observed, expected, failure is null, failure);
-    }
-
-    private static string? DigestFailure(JsonObject observed, JsonObject expected)
-    {
-        var mismatched = new List<string>();
-        foreach (var (key, value) in expected)
-        {
-            if (value is not JsonValue expectedValue || !expectedValue.TryGetValue<string>(out var expectedText)) continue;
-            var observedText = observed[key] is JsonValue observedValue && observedValue.TryGetValue<string>(out var text) ? text : null;
-            if (!string.Equals(observedText, expectedText, StringComparison.Ordinal)) mismatched.Add(key);
+            return JsonNode.Parse(standardOutput.TrimStart('\uFEFF')) as JsonObject;
         }
-        return mismatched.Count == 0 ? null : $"digest mismatch on {string.Join(", ", mismatched)}";
+        catch (JsonException)
+        {
+            // A non-JSON standard output is a failed delivery, not a match.
+            return null;
+        }
     }
+
+    /// <summary>
+    /// Project the declared paths from the delivery outcome. A missing segment
+    /// projects JSON null; the declared condition decides whether that is a
+    /// failure.
+    /// </summary>
+    public static JsonObject ProjectObserved(JsonObject? outcome, JsonArray? observed)
+    {
+        var projected = new JsonObject();
+        foreach (var node in observed ?? new JsonArray())
+        {
+            if (node is not JsonObject projection) continue;
+            var name = projection["name"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(name)) continue;
+            projected[name] = Walk(outcome, projection["path"]?.GetValue<string>())?.DeepClone();
+        }
+        return projected;
+    }
+
+    public static JsonNode? Walk(JsonNode? root, string? path)
+    {
+        if (root is null || string.IsNullOrEmpty(path)) return root;
+        JsonNode? current = root;
+        foreach (var segment in path.Split('.'))
+        {
+            if (current is not JsonObject obj || !obj.TryGetPropertyValue(segment, out current)) return null;
+        }
+        return current;
+    }
+
+    /// <summary>
+    /// The declared alternatives are tried in order; the first whose conditions
+    /// all hold is the match. Nothing here interprets an invocation.
+    /// </summary>
+    public static string? EvaluateExpectations(JsonObject observed, JsonArray expect, out string? matchedLabel)
+    {
+        matchedLabel = null;
+        var rejections = new List<string>();
+        foreach (var node in expect)
+        {
+            if (node is not JsonObject alternative) continue;
+            var label = alternative["label"]?.GetValue<string>() ?? "declared";
+            var unmet = new List<string>();
+            foreach (var conditionNode in alternative["conditions"] as JsonArray ?? new JsonArray())
+            {
+                if (conditionNode is not JsonObject condition) continue;
+                var reason = EvaluateCondition(observed, condition);
+                if (reason is not null) unmet.Add(reason);
+            }
+            if (unmet.Count == 0)
+            {
+                matchedLabel = label;
+                return null;
+            }
+            rejections.Add($"{label}: {string.Join("; ", unmet)}");
+        }
+        return "no declared expectation matched (" + string.Join(" | ", rejections) + ")";
+    }
+
+    /// <summary>
+    /// The declared condition vocabulary: equals, present, number-greater-than,
+    /// empty, one-of. Returns null when the condition holds, else the failure.
+    /// </summary>
+    public static string? EvaluateCondition(JsonObject observed, JsonObject condition)
+    {
+        var type = condition["condition"]?.GetValue<string>();
+        var path = condition["path"]?.GetValue<string>();
+        if (string.IsNullOrEmpty(type) || string.IsNullOrEmpty(path))
+            return "malformed declared condition";
+        observed.TryGetPropertyValue(path, out var value);
+        switch (type)
+        {
+            case "equals":
+                return JsonNode.DeepEquals(value, condition["value"]) ? null : $"{type} {path} observed {Describe(value)}";
+            case "present":
+                return Present(value) ? null : $"{type} {path} absent";
+            case "number-greater-than":
+                return value is JsonValue numeric && numeric.TryGetValue<double>(out var number)
+                    && condition["value"] is JsonValue bound && bound.TryGetValue<double>(out var threshold)
+                    && number > threshold
+                    ? null
+                    : $"{type} {path} observed {Describe(value)} is not greater than {Describe(condition["value"])}";
+            case "empty":
+                return IsEmpty(value) ? null : $"{type} {path} is not empty";
+            case "one-of":
+                foreach (var candidate in condition["values"] as JsonArray ?? new JsonArray())
+                {
+                    if (JsonNode.DeepEquals(value, candidate)) return null;
+                }
+                return $"{type} {path} observed {Describe(value)} is not one of the declared values";
+            default:
+                return $"unknown declared condition {type}";
+        }
+    }
+
+    private static bool Present(JsonNode? value)
+    {
+        if (value is null) return false;
+        if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text)) return text.Length > 0;
+        return true;
+    }
+
+    private static bool IsEmpty(JsonNode? value)
+    {
+        if (value is null) return true;
+        if (value is JsonArray array) return array.Count == 0;
+        if (value is JsonObject obj) return obj.Count == 0;
+        if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text)) return text.Length == 0;
+        return false;
+    }
+
+    private static string Describe(JsonNode? value) => value is null ? "null" : value.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
 
     private static double Elapsed(long started) =>
         (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;

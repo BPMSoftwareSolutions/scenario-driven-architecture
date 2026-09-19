@@ -238,6 +238,13 @@
       "description": "Per ADR-0013, every executable file in the repository must either (a) reside inside a declared language-resolver boundary (the projectReferences.kernel path of an admitted language-binding manifest plus its admitted native mechanic-provider bodies) and is therefore permitted to embody the twelve forbidden executable mechanics, or (b) score zero on all twelve forbidden executable mechanics and carry projection provenance. A repository-wide sterility scan runs the twelve-counter evaluator over every executable file; any nonzero forbidden-mechanic count outside a declared resolver boundary yields NON_RESOLVER_HAND_AUTHORED_MECHANIC and rejects admission. Binding manifests may not declare projection, CLI, compatibility, document-generation, or capability-scenario tooling as resolver boundaries.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K030",
+      "name": "Resolver boundary domain sterility",
+      "description": "A declared language-resolver boundary may embody the twelve forbidden executable mechanics, but a resolver body may not name consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names. Resolver bodies are mechanically expressive and semantically domain-neutral: domain meaning must resolve through declared authority at runtime and never appear as resolver literals. A repository-wide vocabulary scan runs the governed denied-vocabulary policy (governance/resolver-boundary-vocabulary.policy.v1.json) over every executable file inside a declared resolver boundary; any occurrence yields RESOLVER_BOUNDARY_DOMAIN_VOCABULARY and rejects admission.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

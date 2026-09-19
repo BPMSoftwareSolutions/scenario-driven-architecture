@@ -37,11 +37,13 @@ public sealed class KernelBootstrapEntryTests
     [Fact]
     public async Task HelpWritesTheCarrierSurfaceOnStandardOutput()
     {
+        if (!ConnectionAvailable) return;
         var stdout = new StringWriter();
         var stderr = new StringWriter();
         var code = await KernelEntry.RunKernelEntryAsync(["--help"], stdout, stderr, TextReader.Null);
         Assert.Equal(0, code);
         Assert.Contains("capability invoke <identity>", stdout.ToString());
+        Assert.Contains("provider reveal <identity>", stdout.ToString());
         Assert.Equal(string.Empty, stderr.ToString());
     }
 
@@ -85,18 +87,20 @@ public sealed class KernelBootstrapEntryTests
     }
 
     [Fact]
-    public async Task ProjectionIsRefusedByTheCarrierWithoutADatabaseSession()
+    public async Task ProjectionIsRefusedByItsAbsenceFromTheDeclaredVocabulary()
     {
+        if (!ConnectionAvailable) return;
         var stderr = new StringWriter();
         var code = await KernelEntry.RunKernelEntryAsync(
             ["capability", "project", "say-hello-world"], new StringWriter(), stderr, TextReader.Null);
-        Assert.Equal(4, code);
-        Assert.Contains("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp", stderr.ToString());
+        Assert.Equal(2, code);
+        Assert.Contains("COMMAND_REJECTED", stderr.ToString());
     }
 
     [Fact]
     public async Task ClosedEnvelopeRefusesTheProjectionLifecycle()
     {
+        if (!ConnectionAvailable) return;
         var envelope = """
             {"deliveryType":"sfx-command-delivery.v1","operation":"project",
              "request":{"object":"capability","verb":"project","subject":"say-hello-world","workspace":"out"}}
@@ -107,9 +111,9 @@ public sealed class KernelBootstrapEntryTests
         Assert.Equal(4, code);
         var failure = JsonNode.Parse(stdout.ToString())!.AsObject();
         Assert.Equal("failed", failure["disposition"]!.GetValue<string>());
-        Assert.Equal("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER", failure["errorCode"]!.GetValue<string>());
-        Assert.Equal("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp",
-            failure["error"]!["message"]!.GetValue<string>());
+        Assert.Equal("DATABASE_OPERATION_NOT_OFFERED", failure["errorCode"]!.GetValue<string>());
+        Assert.Equal("DATABASE_OPERATION_NOT_OFFERED",
+            failure["error"]!["code"]!.GetValue<string>());
     }
 
     [Fact]

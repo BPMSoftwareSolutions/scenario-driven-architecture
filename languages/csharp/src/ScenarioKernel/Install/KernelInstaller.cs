@@ -23,6 +23,9 @@ public static class KernelInstaller
             ["linux-arm64"] = ("linux", "arm64", "KernelEntry")
         };
 
+    // The declared vault realization per host, named by the C# kernel's own
+    // realization id (CredentialRealization). The manifest records this
+    // language's realization, never another language's module path.
     public static readonly IReadOnlyDictionary<string, JsonObject> VaultRealizations =
         new Dictionary<string, JsonObject>(StringComparer.Ordinal)
         {
@@ -31,23 +34,32 @@ public static class KernelInstaller
                 ["providerProfileId"] = "windows-credential-store-provider",
                 ["keystore"] = "DPAPI/CNG",
                 ["storeLocator"] = "%LOCALAPPDATA%\\sfx\\vault",
-                ["module"] = "languages/typescript/runtimes/node/windows-credential-store-provider.mjs"
+                ["module"] = Bootstrap.CredentialRealization.WindowsCredentialStoreRealizationId
             },
             ["macos"] = new JsonObject
             {
                 ["providerProfileId"] = "macos-keychain-credential-store-provider",
                 ["keystore"] = "Keychain",
                 ["storeLocator"] = "~/Library/Application Support/sfx/vault",
-                ["module"] = "languages/typescript/runtimes/node/macos-keychain-credential-store-provider.mjs"
+                ["module"] = Bootstrap.CredentialRealization.MacOsCredentialStoreRealizationId
             },
             ["linux"] = new JsonObject
             {
                 ["providerProfileId"] = "linux-secret-service-credential-store-provider",
                 ["keystore"] = "Secret Service/TPM",
                 ["storeLocator"] = "${XDG_DATA_HOME:-~/.local/share}/sfx/vault",
-                ["module"] = "languages/typescript/runtimes/node/linux-secret-service-credential-store-provider.mjs"
+                ["module"] = Bootstrap.CredentialRealization.LinuxCredentialStoreRealizationId
             }
         };
+
+    /// <summary>
+    /// The credential references the boot credential and provider credentials
+    /// resolve through the declared vault. They are declared install data, not
+    /// an acceptance-time roster: the acceptance evaluators scrub every name the
+    /// admitted manifest's <c>vaultRealization</c> carries.
+    /// </summary>
+    public static readonly JsonArray VaultCredentialReferences = new(
+        "DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string");
 
     public static readonly JsonObject RecordedParity = new()
     {
@@ -121,6 +133,7 @@ public static class KernelInstaller
                 ["keystore"] = VaultRealizations[profile.HostOs]["keystore"]!.DeepClone(),
                 ["storeLocator"] = VaultRealizations[profile.HostOs]["storeLocator"]!.DeepClone(),
                 ["module"] = VaultRealizations[profile.HostOs]["module"]!.DeepClone(),
+                ["credentialReferences"] = VaultCredentialReferences.DeepClone(),
                 ["status"] = profile.HostOs == "windows" ? "OBSERVED" : "OWED"
             },
             ["parity"] = RecordedParity.DeepClone(),

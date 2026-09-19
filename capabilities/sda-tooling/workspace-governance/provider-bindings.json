@@ -25,6 +25,12 @@
       "providerId": "typescript-language-declaration-provider.v1",
       "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/admit-language-declaration/provider.js",
       "requires": ["workspace-governance-repository", "schema-admission"]
+    },
+    {
+      "responsibilityId": "evaluate-declared-resolver-boundary-sterility",
+      "providerId": "typescript-resolver-boundary-sterility-provider.v1",
+      "implementationRef": "artifacts/tools/dist/capabilities/workspace-governance/verify-resolver-boundary-sterility/provider.js",
+      "requires": ["workspace-governance-repository"]
     }
   ]
 }

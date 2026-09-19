@@ -1,0 +1,66 @@
+{
+  "policyType": "resolver-boundary-vocabulary-policy.v1",
+  "policyVersion": "1.0.0",
+  "rule": "K030",
+  "disposition": "RESOLVER_BOUNDARY_DOMAIN_VOCABULARY",
+  "description": "Governed denied vocabulary for K030. A declared language-resolver boundary may embody the twelve forbidden executable mechanics, but its hand-authored bodies may not name consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names. Domain meaning resolves through declared authority at runtime, never as resolver literals. Every term below is a planted estate/agent-lane name; the scan excludes declared conformance-harness files because readings and acceptance drivers are not resolver decision bodies.",
+  "conformanceHarnessPatterns": [
+    "*.conformance.test.*",
+    "*.test.*",
+    "*Tests.cs",
+    "*Test.cs",
+    "test_*.py",
+    "*_test.go",
+    "*Test.java"
+  ],
+  "categories": [
+    {
+      "categoryId": "consumer-capability-id",
+      "terms": [
+        "request-capability-from-objective",
+        "resolve-equity-market-price-evidence",
+        "compose-resolve-equity-market-price-evidence",
+        "obtain-governed-model-response"
+      ]
+    },
+    {
+      "categoryId": "domain-outcome-variant",
+      "terms": [
+        "EQUITY_MARKET_PRICE_EVIDENCE_RESOLVED",
+        "EQUITY_MARKET_PRICE_PROVIDER_UNAVAILABLE"
+      ]
+    },
+    {
+      "categoryId": "domain-field-name",
+      "terms": [
+        "observedPrice",
+        "marketState"
+      ]
+    },
+    {
+      "categoryId": "domain-literal",
+      "terms": [
+        "AVGO",
+        "QQQ",
+        "Broadcom"
+      ]
+    },
+    {
+      "categoryId": "estate-schema-name",
+      "terms": [
+        "equity-market-price-evidence.v1",
+        "live-equity-price-request.v1",
+        "agent-objective-request.v1"
+      ]
+    },
+    {
+      "categoryId": "estate-credential-name",
+      "terms": [
+        "RAPID_API_KEY",
+        "LOC_OPENAI_API_KEY",
+        "LOC_GEMINI_API_KEY",
+        "sidefx-connection-string"
+      ]
+    }
+  ]
+}

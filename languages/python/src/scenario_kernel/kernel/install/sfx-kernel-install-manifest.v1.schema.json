@@ -64,6 +64,11 @@
         "keystore": { "type": "string", "minLength": 1 },
         "storeLocator": { "type": "string", "minLength": 1 },
         "module": { "type": "string", "minLength": 1 },
+        "credentialReferences": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The credential reference names the declared vault serves; acceptance scrubs exactly these names from the child environment."
+        },
         "status": { "enum": ["OBSERVED", "OWED"] }
       }
     },

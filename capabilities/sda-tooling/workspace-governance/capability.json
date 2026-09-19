@@ -136,6 +136,48 @@
     },
     {
       "scenarioType": "scenario.v2",
+      "scenarioId": "verify-resolver-boundary-sterility",
+      "name": "Verify resolver boundary sterility",
+      "input": {
+        "inputId": "resolver-boundary-sterility-input",
+        "contract": {
+          "contractId": "resolver-boundary-sterility-input.v1"
+        }
+      },
+      "event": {
+        "eventId": "resolver-boundary-sterility-verification-requested",
+        "responsibility": {
+          "responsibilityId": "evaluate-declared-resolver-boundary-sterility",
+          "statement": "evaluate repository-wide hand-authored surface against declared resolver boundaries and their governed denied vocabulary"
+        },
+        "executionAuthorityId": "resolver-boundary-sterility-verification.v1"
+      },
+      "outcome": {
+        "outcomeId": "resolver-boundary-sterility-known",
+        "obligation": {
+          "obligationId": "every-executable-file-is-resolver-bound-or-sterile-and-every-resolver-body-is-domain-neutral",
+          "statement": "every executable file either resides inside a declared resolver boundary or scores zero on the twelve forbidden executable mechanics with projection provenance, and no resolver body names consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names",
+          "observableConditions": [
+            {
+              "conditionId": "every-executable-file-is-resolver-bound-or-sterile",
+              "statement": "each executable file is resolver-bound or mechanically sterile with projection provenance, and each resolver body is free of the governed denied vocabulary"
+            }
+          ]
+        },
+        "evidence": {
+          "contract": {
+            "contractId": "resolver-boundary-sterility-evidence.v1"
+          }
+        },
+        "experience": {
+          "experienceId": "resolver-boundaries-are-mechanically-expressive-and-domain-neutral",
+          "actor": "SDA maintainer",
+          "promise": "the maintainer trusts that resolver bodies embody mechanics without naming consumer or estate meaning"
+        }
+      }
+    },
+    {
+      "scenarioType": "scenario.v2",
       "scenarioId": "admit-language-declaration",
       "name": "Admit language declaration",
       "input": {

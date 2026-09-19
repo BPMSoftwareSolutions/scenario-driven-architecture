@@ -71,7 +71,7 @@ public sealed class CommandOutputMatrixConformanceTests
         new("media-artifact-identity", ["media", "artifact", "not-a-digest"], "USAGE_ERROR"),
         new("capability-project",
             ["capability", "project", "say-hello-world", "--workspace", Path.Combine(Path.GetTempPath(), "sfx-output-matrix-projection")],
-            "PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER"),
+            "COMMAND_REJECTED"),
         new("capability-list-format", ["capability", "list", "--format", "markdown"], "OPTION_NOT_APPLICABLE"),
     ];
 

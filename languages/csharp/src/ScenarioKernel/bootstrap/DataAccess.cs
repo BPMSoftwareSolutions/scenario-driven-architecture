@@ -15,7 +15,7 @@ namespace ScenarioKernel.Bootstrap;
 /// </summary>
 public static class DataAccessAuthority
 {
-    public const string AuthorityId = "sda-node-boot-data-access.v1";
+    public const string AuthorityId = "sda-kernel-boot-data-access.v1";
 
     public const string GroundRead = """
         SELECT co.byte_length,
@@ -26,8 +26,29 @@ public static class DataAccessAuthority
           ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
         WHERE d.estate_model_pk=@estate_model_pk
           AND d.object_kind='AUTHORITY'
-          AND d.declared_id=N'sda-node-boot-data-access.v1'
+          AND d.declared_id=N'sda-kernel-boot-data-access.v1'
         """;
+
+    /// <summary>
+    /// The session policy the declared authority carries: the estate's model
+    /// definition read and reader identity. A different estate declares its own
+    /// schemas, tables and reader here; the kernel keeps only the one fixed
+    /// ground read that returns this document.
+    /// </summary>
+    public static JsonObject SessionPolicy(JsonObject authority)
+    {
+        if (authority["sessionPolicy"] is not JsonObject policy)
+            throw new InvalidOperationException("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED");
+        return policy;
+    }
+
+    public static string SessionPolicyStatement(JsonObject policy, string member)
+    {
+        var statement = policy[member]?["statement"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(statement))
+            throw new InvalidOperationException("DATA_ACCESS_SESSION_POLICY_STATEMENT_NOT_DECLARED:" + member);
+        return statement;
+    }
 
     public static byte[] ContentBytes(JsonNode? value)
     {

@@ -2,7 +2,7 @@ node_modules/
 .tmp/
 examples/.generic-capability-test-*/
 tmp/
-
+.vscode/
 # Microsoft Office temporary owner/lock files
 ~$*.docx
 

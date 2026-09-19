@@ -24,7 +24,7 @@ public static class CommandCarrier
     // own. A new operation is a row there, not a dispatch rule here. The
     // authority is resolved at runtime through the kernel's declared
     // `provider-authority` read, which serves the exact retained row content.
-    public const string CommandOperationsAuthorityId = "sda-node-command-operations.v1";
+    public const string CommandOperationsAuthorityId = "sda-kernel-command-operations.v1";
     public const string CommandOperationsReadId = "provider-authority";
 
     private static readonly string[] RequestFields =
@@ -74,6 +74,85 @@ public static class CommandCarrier
     // carrier that only honors the list form collapses a declared command.
     private static bool OffersAnyFormat(JsonObject spec) => spec["formats"] is JsonArray || IsTrue(spec["formats"]);
 
+    /// <summary>
+    /// The declared spec for a request, resolved by the pair (object, verb): a
+    /// row may be keyed object-qualified while carrying the entity verb the
+    /// request uses; a row without a verb member is its own verb.
+    /// </summary>
+    private static JsonObject? DeclaredOperation(JsonObject commandOperations, JsonObject? request)
+    {
+        if (request is null) return null;
+        if (commandOperations["operations"] is not JsonObject operations) return null;
+        var objectName = request["object"]?.GetValue<string>();
+        var verb = request["verb"]?.GetValue<string>();
+        foreach (var member in operations)
+        {
+            if (member.Value is not JsonObject candidate) continue;
+            if (candidate["object"]?.GetValue<string>() != objectName) continue;
+            if ((candidate["verb"]?.GetValue<string>() ?? member.Key) != verb) continue;
+            return candidate;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The declared operation a closed envelope names: the (object, verb) pair
+    /// when the request carries it, otherwise the retained capability operation
+    /// keyed by its own operation name.
+    /// </summary>
+    private static JsonObject? ResolveOperation(JsonObject commandOperations, string? operation, JsonObject? request) =>
+        DeclaredOperation(commandOperations, request)
+        ?? (operation is not null && commandOperations["operations"] is JsonObject operations
+            && operations[operation] is JsonObject direct ? direct : null);
+
+    /// <summary>
+    /// The declared reader for the selected view. A view entry may name its
+    /// reader directly or declare it with the input projection that view fixes.
+    /// </summary>
+    private static string? DeclaredReader(JsonObject spec, string? view)
+    {
+        if (view is not null && spec["readers"] is JsonObject readers)
+        {
+            var entry = readers[view];
+            if (entry is JsonValue scalar && scalar.TryGetValue<string>(out var reader)) return reader;
+            if (entry is JsonObject declared) return declared["reader"]?.GetValue<string>();
+        }
+        return spec["reader"]?.GetValue<string>();
+    }
+
+    private static void ApplyInputProjection(JsonObject target, JsonNode? projection)
+    {
+        if (projection is not JsonObject members) return;
+        foreach (var (member, value) in members) target[member] = value?.DeepClone();
+    }
+
+    private static JsonObject BuildExecutedTestimonyRequest(
+        string contractId, JsonNode subject, string? scenarioId, JsonObject? testimony, JsonObject? plan)
+    {
+        var plannedCells = new JsonArray();
+        if (plan?["cells"] is JsonArray cells)
+        {
+            foreach (var cell in cells.OfType<JsonObject>())
+            {
+                plannedCells.Add(new JsonObject
+                {
+                    ["cellId"] = cell["cellId"]?.DeepClone(),
+                    ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
+                    ["altitude"] = cell["altitude"]?.DeepClone()
+                });
+            }
+        }
+        var payload = new JsonObject
+        {
+            ["capabilityId"] = subject.DeepClone(),
+            ["cellTestimony"] = testimony?["cellTestimony"]?.DeepClone() ?? new JsonArray(),
+            ["edgeTestimony"] = testimony?["edgeTestimony"]?.DeepClone() ?? new JsonArray(),
+            ["plannedCells"] = plannedCells
+        };
+        if (scenarioId is not null) payload["scenarioId"] = scenarioId;
+        return new JsonObject { ["contractId"] = contractId, ["payload"] = payload };
+    }
+
     public static JsonObject Validate(JsonNode? envelope, JsonObject commandOperations)
     {
         if (commandOperations["operations"] is not JsonObject operations)
@@ -84,7 +163,7 @@ public static class CommandCarrier
             throw new DatabaseCommandRejectedException("DELIVERY_PROTOCOL_REJECTED");
         var request = closed["request"] as JsonObject;
         var operation = closed["operation"]?.GetValue<string>();
-        var spec = operation is null ? null : operations[operation] as JsonObject;
+        var spec = ResolveOperation(commandOperations, operation, request);
         // An operation row declares its verb; a row without a verb member is its
         // own verb (the retained capability operations). The operation key may
         // therefore be object-qualified while the request carries the verb.
@@ -177,16 +256,25 @@ public static class CommandCarrier
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
-        var verb = request["verb"]!.GetValue<string>();
-        if (verb is "invoke" or "observe")
+        var spec = ResolveOperation(authority, envelope["operation"]?.GetValue<string>(), request)
+            ?? throw new DatabaseCommandRejectedException("DATABASE_OPERATION_NOT_OFFERED");
+        // The operation's declared execution class selects the carrier mechanism:
+        // an invocation executes the selected capability, a declared read serves
+        // the operation's declared reader. No verb names a mechanism here.
+        var execution = spec["execution"]?.GetValue<string>() ?? "declared-read";
+        if (execution == "invocation")
         {
             var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
             JsonObject? observedPlan = null;
+            // A declared format presentation reads the invocation's own captured
+            // plan and testimony; an operation that declares no formats offers no
+            // presentation and its invocation needs no captured plan.
+            var capturesPlan = spec["formats"] is not null;
             var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId,
-                onPlan: verb == "observe" ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null);
-            if (verb == "observe" && request["format"] is not null)
+                onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null);
+            if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,
                     cancellationToken, credentialStoreRealizationId);
@@ -269,21 +357,9 @@ public static class CommandCarrier
         JsonObject? circuitTestimony = null,
         JsonObject? circuitPlan = null)
     {
-        var operations = (JsonObject)authority["operations"]!;
         var verb = request["verb"]!.GetValue<string>();
-        var operationObject = request["object"]?.GetValue<string>();
-        // The declared spec is resolved by the pair (object, verb): a row may be
-        // keyed object-qualified while carrying the entity verb the request uses.
-        JsonObject? spec = null;
-        foreach (var member in operations)
-        {
-            if (member.Value is not JsonObject candidate) continue;
-            if (candidate["object"]?.GetValue<string>() != operationObject) continue;
-            if ((candidate["verb"]?.GetValue<string>() ?? member.Key) != verb) continue;
-            spec = candidate;
-            break;
-        }
-        if (spec is null) throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
+        var spec = DeclaredOperation(authority, request)
+            ?? throw new InvalidOperationException("DATABASE_OPERATION_NOT_OFFERED");
         var selectedScenarioId = request["scenario"]?.GetValue<string>();
         if (selectedScenarioId is null && request["input"] is JsonObject input)
             selectedScenarioId = input["scenarioId"]?.GetValue<string>();
@@ -291,10 +367,7 @@ public static class CommandCarrier
         if (request["namespace"] is not null) selection["namespaceId"] = request["namespace"]!.DeepClone();
         if (selectedScenarioId is not null) selection["scenarioId"] = selectedScenarioId;
         var view = request["as"]?.GetValue<string>() ?? authority["defaultView"]?.GetValue<string>();
-        var readerCapability = spec["readers"] is JsonObject readers
-            ? readers[view ?? string.Empty]?.GetValue<string>()
-            : null;
-        readerCapability ??= spec["reader"]?.GetValue<string>();
+        var readerCapability = DeclaredReader(spec, view);
         if (readerCapability is null) throw new InvalidOperationException("CAPABILITY_READER_NOT_DECLARED:" + verb);
         var bundle = await AuthorityRead.ReadAuthorityAsync(
             dataAccess, new JsonObject { ["capabilityId"] = readerCapability },
@@ -302,24 +375,30 @@ public static class CommandCarrier
         var rootRows = (bundle.Authority["recordsets"] as JsonArray)?[0] as JsonArray;
         if (rootRows is null || rootRows.Count == 0 || rootRows[0] is not JsonObject selected)
             throw new InvalidOperationException("CAPABILITY_NOT_FOUND");
-        // The live ancestor-walk circuit is a reading of one execution: the
-        // command executes its subject exactly as invoke does, captures the
-        // compiled plan and the testimony, and serves the declared circuit read
-        // over them. The declared reader names the request contract its own port
-        // requires (circuit-view-request.v1: identity, testimony and plan). An
-        // observation already executed its subject, so its captured plan and
-        // testimony are served directly instead of executing again.
-        JsonObject? circuitRequest = null;
-        if (verb == "circuit" && readerCapability == "read-capability-circuit")
+        // The declared request contract: a reader operation whose row declares a
+        // request materializes that contract from its subject's execution (the
+        // captured plan and testimony). An observation already executed its
+        // subject, so the testimony it captured is served directly instead of
+        // executing again. The carrier knows the declared builder, never the
+        // operation's verb.
+        JsonObject? readerRequest = null;
+        if (spec["request"] is JsonObject declaredRequest)
         {
+            var build = declaredRequest["build"]?.GetValue<string>();
+            if (build != "executed-testimony")
+                throw new InvalidOperationException("CAPABILITY_READER_REQUEST_NOT_RESOLVED:" + readerCapability);
+            var contractId = declaredRequest["contractId"]?.GetValue<string>()
+                ?? throw new InvalidOperationException("CAPABILITY_READER_REQUEST_CONTRACT_NOT_DECLARED:" + readerCapability);
             JsonObject? subjectPlan = circuitPlan;
             JsonObject? subjectOutcome = circuitTestimony;
             if (subjectOutcome is null)
             {
+                var execution = declaredRequest["execution"] as JsonObject
+                    ?? throw new InvalidOperationException("CAPABILITY_READER_REQUEST_EXECUTION_NOT_DECLARED:" + readerCapability);
                 var subjectRequest = new JsonObject
                 {
-                    ["object"] = "capability",
-                    ["verb"] = "invoke",
+                    ["object"] = execution["object"]?.GetValue<string>(),
+                    ["verb"] = execution["verb"]?.GetValue<string>(),
                     ["subject"] = request["subject"]!.DeepClone()
                 };
                 if (request["input"] is not null) subjectRequest["input"] = request["input"]!.DeepClone();
@@ -333,49 +412,22 @@ public static class CommandCarrier
                     cancellationToken: cancellationToken, credentialStoreRealizationId: credentialStoreRealizationId);
                 subjectOutcome = subjectResult["outcome"]?["result"] as JsonObject;
             }
-            var plannedCells = new JsonArray();
-            if (subjectPlan?["cells"] is JsonArray cells)
-            {
-                foreach (var cell in cells.OfType<JsonObject>())
-                {
-                    plannedCells.Add(new JsonObject
-                    {
-                        ["cellId"] = cell["cellId"]?.DeepClone(),
-                        ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
-                        ["altitude"] = cell["altitude"]?.DeepClone()
-                    });
-                }
-            }
-            var payload = new JsonObject
-            {
-                ["capabilityId"] = request["subject"]!.DeepClone(),
-                ["cellTestimony"] = subjectOutcome?["cellTestimony"]?.DeepClone() ?? new JsonArray(),
-                ["edgeTestimony"] = subjectOutcome?["edgeTestimony"]?.DeepClone() ?? new JsonArray(),
-                ["plannedCells"] = plannedCells
-            };
-            if (selectedScenarioId is not null) payload["scenarioId"] = selectedScenarioId;
-            circuitRequest = new JsonObject
-            {
-                ["contractId"] = "circuit-view-request.v1",
-                ["payload"] = payload
-            };
+            readerRequest = BuildExecutedTestimonyRequest(
+                contractId, request["subject"]!, selectedScenarioId, subjectOutcome, subjectPlan);
         }
         JsonObject readerInput;
-        if (circuitRequest is not null) readerInput = circuitRequest;
+        if (readerRequest is not null) readerInput = readerRequest;
         else
         {
             readerInput = new JsonObject();
             if (request["subject"] is not null)
             {
                 // The reader's declared request names the subject by its own
-                // entity: a provider read receives providerId, a capability read
-                // capabilityId.
-                var subjectField = spec["object"]?.GetValue<string>() switch
-                {
-                    "provider" => "providerId",
-                    _ => "capabilityId"
-                };
-                readerInput[subjectField] = request["subject"]!.DeepClone();
+                // entity, declared on the operation row.
+                var subjectField = spec["subjectField"]?.GetValue<string>();
+                if (string.IsNullOrEmpty(subjectField))
+                    throw new InvalidOperationException("CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED:" + verb);
+                readerInput[subjectField!] = request["subject"]!.DeepClone();
             }
             if (request["query"] is not null) readerInput["query"] = request["query"]!.DeepClone();
             if (selection["namespaceId"] is not null) readerInput["namespaceId"] = selection["namespaceId"]!.DeepClone();
@@ -384,14 +436,15 @@ public static class CommandCarrier
             // (for example the authored change document of provider set); it is
             // passed through under the read's own input member.
             if (request["input"] is not null) readerInput["input"] = request["input"]!.DeepClone();
-            if (verb == "circuit" || (verb == "reveal" && view == "circuit")) readerInput["operation"] = "circuit";
-            if (verb == "artifact")
-            {
-                readerInput["operation"] = "artifact";
-                readerInput["artifactDigest"] = request["subject"]?.DeepClone();
-            }
             if (request["input"] is JsonObject declaredInput && declaredInput["viewId"] is JsonValue viewId)
                 readerInput["viewId"] = viewId.DeepClone();
+            // The operation's declared reader-input projection fixes the members
+            // the declared read expects (for example the retained publication's
+            // `operation`); a view entry may declare its own projection.
+            ApplyInputProjection(readerInput, spec["readerInputProjection"]);
+            if (view is not null && spec["viewInputProjection"] is JsonObject viewProjections
+                && viewProjections[view] is JsonObject viewProjection)
+                ApplyInputProjection(readerInput, viewProjection);
         }
         var graphSource = (JsonObject)bundle.GraphSource.DeepClone();
         graphSource["input"] = readerInput;
@@ -492,7 +545,8 @@ public static class CommandCarrier
         };
         if (providerObject && request["subject"] is not null)
             outcomeEnvelope["providerId"] = request["subject"]!.DeepClone();
-        if (verb == "reveal") outcomeEnvelope["view"] = view;
+        // A view-selecting operation names the view it served.
+        if (spec["views"] is JsonArray) outcomeEnvelope["view"] = view;
         if (displayProjection is not null) outcomeEnvelope["display"] = displayProjection;
         else if (display is not null) outcomeEnvelope["display"] = display.DeepClone();
         return new JsonObject { ["disposition"] = "terminated", ["outcome"] = outcomeEnvelope };

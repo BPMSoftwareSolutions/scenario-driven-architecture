@@ -61,25 +61,17 @@ public static class KernelEntry
         ["-h"] = "help"
     };
 
-    public const string Help = """
+    // The entry's operation lines are rendered from the declared operation
+    // vocabulary read at runtime; this class spells out no operation of its own.
+    private const string HelpHeader = """
         SideFX kernel entry
         Invoke a declared capability with no terminal required: the kernel owns the
         carrier (arguments, input, streams, exit disposition) and interprets the
         declared graph.
 
-          <entry> capability invoke <identity> [options]
-          <entry> capability observe <identity> [options]
-          <entry> capability reveal <identity> [--as meaning|circuit] [--format text|markdown]
-          <entry> capability circuit <identity> [options]
-          <entry> capability list [--namespace NAME]
-          <entry> capability catalogue
-          <entry> capability find <query> [--namespace NAME]
-          <entry> provider list
-          <entry> provider reveal <providerId>
-          <entry> provider set <providerId> --input <change.json>
-          <entry> media artifact <digest>
-          <entry> --stdin-envelope [--config FILE] [--timeout MS]
+        """;
 
+    private const string HelpOptions = """
         Options:
           --config FILE      Kernel boot configuration file (default: the kernel's own boot config)
           --stdin-envelope   Read the closed sfx-command-delivery.v1 envelope from standard input
@@ -100,6 +92,38 @@ public static class KernelEntry
         Exit 0 means delivery completed; inspect the returned domain disposition.
         Exit 2: usage/input. Exit 3: not offered by the estate. Exit 4: delivery/integrity.
         """;
+
+    /// <summary>
+    /// Renders the carrier surface from the declared operation vocabulary. Every
+    /// operation line is a declared row; the entry contributes only the framing.
+    /// A caller whose estate is unreachable renders the option surface alone
+    /// rather than a second, hand-kept operation table.
+    /// </summary>
+    public static string RenderHelp(JsonObject? commandOperations)
+    {
+        var builder = new StringBuilder();
+        builder.Append(HelpHeader);
+        if (commandOperations?["operations"] is JsonObject operations && operations.Count > 0)
+        {
+            foreach (var member in operations)
+            {
+                if (member.Value is not JsonObject spec) continue;
+                var objectName = spec["object"]?.GetValue<string>() ?? member.Key;
+                var verb = spec["verb"]?.GetValue<string>() ?? member.Key;
+                builder.Append("  <entry> ").Append(objectName).Append(' ').Append(verb);
+                if (spec["subject"]?.GetValue<bool>() == true) builder.Append(" <identity>");
+                if (spec["query"]?.GetValue<bool>() == true) builder.Append(" <query>");
+                builder.Append(" [options]\n");
+            }
+        }
+        else
+        {
+            builder.Append("  (the declared operation vocabulary is not reachable; options below)\n");
+        }
+        builder.Append("  <entry> --stdin-envelope [--config FILE] [--timeout MS]\n\n");
+        builder.Append(HelpOptions);
+        return builder.ToString();
+    }
 
     public static async Task<int> Main(string[] args)
     {
@@ -218,10 +242,7 @@ public static class KernelEntry
             parsed.Envelope = true;
             return parsed;
         }
-        if (parsed.Positionals.Count >= 2
-            && parsed.Positionals[0] == "capability" && parsed.Positionals[1] == "project")
-            throw new CarrierError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER",
-                "PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
+        if (parsed.Envelope) return parsed;
         if (parsed.Positionals.Count == 0) parsed.HelpRequested = true;
         return parsed;
     }
@@ -299,16 +320,17 @@ public static class KernelEntry
         if (parsed.Values.TryGetValue("display", out var display))
             request["display"] = display!.DeepClone();
         var trace = parsed.Values.TryGetValue("trace", out var traceValue) && traceValue?.GetValue<bool>() == true;
-        if (trace && verb != "observe")
+        var isObservation = spec["observationAltitudes"]?.GetValue<bool>() == true;
+        if (trace && !isObservation)
             throw new CarrierError("OPTION_NOT_APPLICABLE", "--trace applies only to observation operations.", 2);
         var altitudes = parsed.Values.TryGetValue("observation-altitude", out var altitudeNode) ? altitudeNode as JsonArray : null;
-        if (altitudes is not null && verb != "observe")
+        if (altitudes is not null && !isObservation)
             throw new CarrierError("OPTION_NOT_APPLICABLE",
                 "--observation-altitude applies only to observation operations.", 2);
         if (altitudes is not null && !altitudes.All(altitude => ObservationAltitudes.Contains(altitude!.GetValue<string>())))
             throw new CarrierError("OPTION_NOT_APPLICABLE",
                 "--observation-altitude names a semantic altitude: scenario, mechanic, provider, physical.", 2);
-        if (verb == "observe")
+        if (isObservation)
         {
             if (altitudes is null)
             {
@@ -403,7 +425,8 @@ public static class KernelEntry
             async (session, evidence) =>
             {
                 var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
+                    session.Authority);
                 return await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
             },
             cancellationToken);
@@ -418,11 +441,9 @@ public static class KernelEntry
     {
         // The admitted consumer projector is the frozen TypeScript artifact
         // (M2 policy); projection is authoring/publish tooling, not per-language
-        // kernel execution. This carrier serves every other declared operation
-        // and refuses this one without opening a database session.
-        if (envelope["operation"]?.GetValue<string>() == "project")
-            throw new CarrierError("PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER",
-                "PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:csharp");
+        // kernel execution. This carrier serves every declared operation; an
+        // operation absent from the declared vocabulary (the projection
+        // lifecycle among them) is refused by that absence, never by a rule here.
         var connect = DatabaseConnectBoundary.Create(
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
@@ -437,7 +458,8 @@ public static class KernelEntry
             {
                 captured = evidence;
                 var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
+                    session.Authority);
                 Action<JsonObject>? observationSink = onObservation;
                 if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
                 {
@@ -517,7 +539,13 @@ public static class KernelEntry
             var preflight = PreflightCarrier(argv);
             if (preflight.HelpRequested)
             {
-                outWriter.Write(Help);
+                var helpConfiguration = boot;
+                if (preflight.Values.TryGetValue("config", out var helpConfig) && helpConfig is not null)
+                    helpConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(helpConfig.GetValue<string>());
+                JsonObject? helpOperations = null;
+                try { helpOperations = await LoadCommandOperationsForEntryAsync(helpConfiguration); }
+                catch { /* an unreachable estate renders the option surface alone */ }
+                outWriter.Write(RenderHelp(helpOperations));
                 return 0;
             }
             var bootConfiguration = boot;
@@ -562,14 +590,16 @@ public static class KernelEntry
                 parsed = ParseCarrier(argv, commandOperations);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
+                var declaredSpec = commandOperations?["operations"]?[parsed.Verb!] as JsonObject;
+                var isObservation = declaredSpec?["observationAltitudes"]?.GetValue<bool>() == true;
                 // Observation always asks for the declared display; a human
                 // invocation asks for the capability's declared display document
                 // too, because the declared document is the human reading. --json
                 // carries the canonical result and asks only what was requested.
-                if (parsed.Verb == "observe" && !effective.ContainsKey("display"))
+                if (isObservation && !effective.ContainsKey("display"))
                     effective["display"] = true;
                 else if (!jsonOutput && !effective.ContainsKey("display")
-                    && commandOperations?["operations"]?[parsed.Verb!]?["display"]?.GetValue<bool>() == true)
+                    && declaredSpec?["display"]?.GetValue<bool>() == true)
                     effective["display"] = true;
                 var input = CanonicalInput(parsed, inputReader);
                 if (input is not null) effective["input"] = input;

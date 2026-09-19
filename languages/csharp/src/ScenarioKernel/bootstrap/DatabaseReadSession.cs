@@ -30,15 +30,10 @@ public static class DatabaseReadSession
         "JOIN source.estate_snapshot s ON s.estate_snapshot_pk=m.estate_snapshot_pk " +
         "WHERE cm.singleton_id=1";
 
-    public const string PinModelDefinitions =
-        "SELECT s.name+'.'+o.name AS object_name,o.type,m.definition " +
-        "FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id " +
-        "JOIN sys.sql_modules m ON m.object_id=o.object_id " +
-        "WHERE s.name IN('sidefx','analysis') AND o.type IN('V','IF','TF','FN') " +
-        "ORDER BY s.name COLLATE Latin1_General_100_BIN2,o.name COLLATE Latin1_General_100_BIN2";
-
-    public const string ReaderImpersonation =
-        "EXECUTE AS USER='sidefx_reader' WITH NO REVERT; SET LOCK_TIMEOUT 30000;";
+    // The estate's model-definition read and reader identity are declared in the
+    // session policy of the data-access authority the kernel's single fixed
+    // ground read returns (DataAccessAuthority.SessionPolicy). A different
+    // estate schema is a declaration, never a kernel edit.
 
     // The Node driver's session sets ARITHABORT ON at login; the ADO.NET driver
     // leaves it OFF. The declared authority TVF is plan-sensitive to the flag,
@@ -119,10 +114,31 @@ public static class DatabaseReadSession
             projectionId = reader.GetString(2);
             await reader.CloseAsync();
         }
-        var definitions = new JsonArray();
-        await using (var definitionsCommand = new SqlCommand(PinModelDefinitions, connection, transaction))
+        return new JsonObject
         {
-            definitionsCommand.CommandTimeout = commandTimeoutSeconds;
+            ["estate_model_pk"] = estateModelPk,
+            ["snapshot_id"] = snapshotId,
+            ["projection_id"] = projectionId
+        };
+    }
+
+    /// <summary>
+    /// The declared model-definition read: the estate's declared statement
+    /// returns the view/function definitions the session digests as the
+    /// view-definition identity. The statement is data resolved from the
+    /// authority, not a table in the kernel.
+    /// </summary>
+    public static async Task<JsonArray> ModelDefinitionsAsync(
+        SqlConnection connection,
+        SqlTransaction transaction,
+        string statement,
+        CancellationToken cancellationToken,
+        int requestTimeoutMs = RuntimeConfiguration.DefaultRequestTimeoutMs)
+    {
+        var definitions = new JsonArray();
+        await using (var definitionsCommand = new SqlCommand(statement, connection, transaction))
+        {
+            definitionsCommand.CommandTimeout = CommandTimeoutSeconds(requestTimeoutMs);
             await using var reader = await definitionsCommand.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -135,13 +151,7 @@ public static class DatabaseReadSession
             }
             await reader.CloseAsync();
         }
-        return new JsonObject
-        {
-            ["estate_model_pk"] = estateModelPk,
-            ["snapshot_id"] = snapshotId,
-            ["projection_id"] = projectionId,
-            ["view_definition_digest"] = DigestBytes(Encoding.UTF8.GetBytes(Stable(definitions)))
-        };
+        return definitions;
     }
 
     // The read session's declared request bound applies per SQL command exactly
@@ -188,6 +198,13 @@ public sealed class ReadQuerySession
         this.queryRowLimit = queryRowLimit;
         commandTimeoutSeconds = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
     }
+
+    /// <summary>
+    /// The data-access authority the session's ground read resolved. Every
+    /// consumer on this session builds its DataAccess from this document rather
+    /// than repeating the ground read.
+    /// </summary>
+    public JsonObject? Authority { get; set; }
 
     public async Task<JsonObject> QueryAsync(string statement, JsonObject? options, CancellationToken cancellationToken = default)
     {
@@ -307,14 +324,34 @@ public static class DatabaseReadSessionRunner
             transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken);
             var pinned = await DatabaseReadSession.PinModelAsync(connection, transaction, cancellationToken, requestTimeoutMs);
             evidence.Pins = 1;
-            await using (var impersonation = new SqlCommand(DatabaseReadSession.ReaderImpersonation, connection, transaction))
+            // The declared session policy is resolved from the data-access
+            // authority the boot's single fixed ground read returns, before the
+            // reader identity is assumed: the definitions read and the reader
+            // identity are both declared rows of that authority. The ground read
+            // runs on the same pinned transaction and counts once, exactly as the
+            // consumers' shared authority read did.
+            var policyQuery = new DataAccessQuery((statement, input, options) =>
+                QueryForPolicyAsync(connection, transaction, pinned, evidence, statement, input, options,
+                    requestTimeoutMs, cancellationToken));
+            var authority = await DataAccess.LoadAuthorityAsync(policyQuery);
+            var policy = DataAccessAuthority.SessionPolicy(authority);
+            var definitions = await DatabaseReadSession.ModelDefinitionsAsync(
+                connection, transaction, DataAccessAuthority.SessionPolicyStatement(policy, "modelDefinitions"),
+                cancellationToken, requestTimeoutMs);
+            pinned["view_definition_digest"] = DatabaseReadSession.DigestBytes(
+                Encoding.UTF8.GetBytes(DatabaseReadSession.Stable(definitions)));
+            await using (var impersonation = new SqlCommand(
+                DataAccessAuthority.SessionPolicyStatement(policy, "impersonation"), connection, transaction))
             {
                 impersonation.CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
                 await impersonation.ExecuteNonQueryAsync(cancellationToken);
             }
             evidence.ReaderSwitches = 1;
             evidence.SetupMs = Elapsed();
-            var session = new ReadQuerySession(connection, transaction, pinned, queryRowLimit, requestTimeoutMs);
+            var session = new ReadQuerySession(connection, transaction, pinned, queryRowLimit, requestTimeoutMs)
+            {
+                Authority = authority
+            };
             return await invoke(session, evidence);
         }
         finally
@@ -327,5 +364,65 @@ public static class DatabaseReadSessionRunner
             await connection.DisposeAsync();
             evidence.TotalMs = Elapsed();
         }
+    }
+
+    private static async Task<JsonNode?> QueryForPolicyAsync(
+        SqlConnection connection,
+        SqlTransaction transaction,
+        JsonObject pinned,
+        ReadSessionEvidence evidence,
+        string statement,
+        JsonNode? input,
+        JsonObject? options,
+        int requestTimeoutMs,
+        CancellationToken cancellationToken)
+    {
+        evidence.Queries++;
+        var inputText = input?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        await using var command = new SqlCommand(statement, connection, transaction)
+        {
+            CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs)
+        };
+        command.Parameters.Add(new SqlParameter("@input", SqlDbType.NVarChar, -1)
+        {
+            Value = (object?)inputText ?? DBNull.Value
+        });
+        command.Parameters.Add(new SqlParameter("@estate_model_pk", SqlDbType.BigInt)
+        {
+            Value = pinned["estate_model_pk"]!.GetValue<long>()
+        });
+        command.Parameters.Add(new SqlParameter("@snapshot_id", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["snapshot_id"]!.GetValue<string>()
+        });
+        command.Parameters.Add(new SqlParameter("@projection_id", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["projection_id"]!.GetValue<string>()
+        });
+        command.Parameters.Add(new SqlParameter("@view_definition_digest", SqlDbType.VarChar, 71)
+        {
+            Value = pinned["view_definition_digest"] is JsonValue digest ? digest.GetValue<string>() : DBNull.Value
+        });
+        var recordsets = new List<JsonArray>();
+        await using (var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken))
+        {
+            do
+            {
+                var rows = new JsonArray();
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var row = new JsonObject();
+                    for (var index = 0; index < reader.FieldCount; index++)
+                        row[reader.GetName(index)] = DatabaseReadSession.NormalizeSql(reader.GetValue(index));
+                    rows.Add(row);
+                }
+                recordsets.Add(rows);
+            }
+            while (await reader.NextResultAsync(cancellationToken));
+        }
+        return new JsonObject
+        {
+            ["recordsets"] = new JsonArray(recordsets.Select(rows => (JsonNode?)rows).ToArray())
+        };
     }
 }

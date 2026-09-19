@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/tooling/resolver-boundary-sterility-evidence.v1.schema.json",
+  "title": "Resolver Boundary Sterility Evidence",
+  "description": "Explicit K029 non-resolver mechanic findings and K030 resolver-boundary vocabulary findings for every scanned executable file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidenceType", "scannedResolverBodies", "scannedProjectedExecutables", "vocabularyTerms", "findings", "conforming"],
+  "properties": {
+    "evidenceType": { "const": "resolver-boundary-sterility-evidence.v1" },
+    "scannedResolverBodies": { "type": "integer", "minimum": 0 },
+    "scannedProjectedExecutables": { "type": "integer", "minimum": 0 },
+    "vocabularyTerms": { "type": "integer", "minimum": 0 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "file", "line", "detail"],
+        "properties": {
+          "rule": { "type": "string", "enum": ["K029", "K030"] },
+          "file": { "type": "string", "minLength": 1 },
+          "line": { "type": "integer", "minimum": 1 },
+          "term": { "type": "string", "minLength": 1 },
+          "categoryId": { "type": "string", "minLength": 1 },
+          "mechanic": { "type": "string", "minLength": 1 },
+          "count": { "type": "integer", "minimum": 1 },
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "conforming": { "type": "boolean" }
+  }
+}

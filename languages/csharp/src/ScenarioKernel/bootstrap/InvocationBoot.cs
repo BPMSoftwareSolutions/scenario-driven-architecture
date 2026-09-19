@@ -367,7 +367,8 @@ public static class InvocationBoot
                 captured = evidence;
                 var timings = new JsonObject { ["unit"] = "milliseconds", ["queries"] = new JsonObject() };
                 var dataAccess = await DataAccess.CreateAsync(
-                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken));
+                    (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
+                    session.Authority);
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId);

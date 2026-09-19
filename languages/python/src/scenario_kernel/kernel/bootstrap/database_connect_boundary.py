@@ -18,6 +18,13 @@ import pyodbc
 
 from .boot_credential import release_boot_credential
 
+# One invocation owns one pinned connection, never reused. ODBC driver pooling
+# would hand an impersonated session (EXECUTE AS ... WITH NO REVERT) back out
+# to the next connect, where the reader identity is neither expected nor able
+# to reset the session; the boundary therefore disables pooling so close()
+# really closes.
+pyodbc.pooling = False
+
 if TYPE_CHECKING:
     from .runtime_configuration import KernelBootConfiguration
 

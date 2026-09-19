@@ -10,7 +10,7 @@ import { contentBytes, createDataAccess } from './data-access.mjs';
 // operation table of its own. A new operation is a row there, not a dispatch
 // rule here. The authority is resolved at runtime through the kernel's declared
 // `provider-authority` read, which serves the exact retained row content.
-export const COMMAND_OPERATIONS_AUTHORITY_ID = 'sda-node-command-operations.v1';
+export const COMMAND_OPERATIONS_AUTHORITY_ID = 'sda-kernel-command-operations.v1';
 export const COMMAND_OPERATIONS_READ_ID = 'provider-authority';
 
 function commandOperationsDocument(authority) {
@@ -75,6 +75,59 @@ export function declaredOperation(commandOperations, request) {
     return spec;
   }
   return undefined;
+}
+
+// The declared reader for the selected view. A view entry may name its reader
+// directly or declare it with the input projection that view fixes.
+function declaredReader(spec, view) {
+  if (typeof view === 'string' && object(spec?.readers)) {
+    const entry = spec.readers[view];
+    if (typeof entry === 'string') return entry;
+    if (object(entry) && typeof entry.reader === 'string') return entry.reader;
+  }
+  return typeof spec?.reader === 'string' ? spec.reader : undefined;
+}
+
+function applyInputProjection(target, projection) {
+  if (!object(projection)) return;
+  for (const [member, value] of Object.entries(projection)) target[member] = structuredClone(value);
+}
+
+// The declared reader input for an operation row: the declared subject field,
+// the selection members, the canonical command input through the read's own
+// input member, and the operation's declared input projection (view-fixed
+// projections included). The carrier composes no member of its own.
+function declaredReaderInput(spec, request, view, selection, selectedScenarioId) {
+  const input = {};
+  if (request.subject !== undefined) {
+    const subjectField = spec.subjectField;
+    if (typeof subjectField !== 'string' || subjectField.length === 0)
+      throw new Error('CAPABILITY_READER_SUBJECT_FIELD_NOT_DECLARED:' + String(spec.verb ?? ''));
+    input[subjectField] = structuredClone(request.subject);
+  }
+  if (request.query !== undefined) input.query = structuredClone(request.query);
+  if (selection.namespaceId !== undefined) input.namespaceId = structuredClone(selection.namespaceId);
+  if (selectedScenarioId !== undefined) input.scenarioId = selectedScenarioId;
+  if (request.input !== undefined) input.input = structuredClone(request.input);
+  if (typeof request.input?.viewId === 'string') input.viewId = request.input.viewId;
+  applyInputProjection(input, spec.readerInputProjection);
+  if (typeof view === 'string' && object(spec.viewInputProjection)) applyInputProjection(input, spec.viewInputProjection[view]);
+  return input;
+}
+
+// The declared request contract materialized from an executed subject's plan
+// and testimony (the builder the declared request names). Plan may be the
+// carrier state or the canonical graph; the contract's cells come from either.
+function executedTestimonyRequest(contractId, subject, scenarioId, testimony, plan) {
+  const graph = object(plan) && object(plan.canonicalGraph) ? plan.canonicalGraph : plan;
+  const plannedCells = Array.isArray(graph?.cells) ? graph.cells.map(cell => ({
+    cellId: cell.cellId, parentCellId: cell.parentCellId ?? null, altitude: cell.altitude })) : [];
+  return { contractId, payload: {
+    capabilityId: structuredClone(subject),
+    ...(scenarioId === undefined ? {} : { scenarioId }),
+    cellTestimony: Array.isArray(testimony?.cellTestimony) ? structuredClone(testimony.cellTestimony) : [],
+    edgeTestimony: Array.isArray(testimony?.edgeTestimony) ? structuredClone(testimony.edgeTestimony) : [],
+    plannedCells } };
 }
 
 // The capability's CLI interface configuration (input mapping, display projection),
@@ -280,17 +333,24 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   const commandOperations = suppliedCommandOperations
     ?? await measure('readCommandOperations', () => loadCommandOperations({ readQuery, dataAccess: suppliedDataAccess }));
   const request = structuredClone(validateDatabaseCommand(envelope, commandOperations));
+  const requestSpec = declaredOperation(commandOperations, request);
+  if (requestSpec === undefined) throw new Error('DATABASE_OPERATION_NOT_OFFERED');
+  // The operation's declared execution class selects the carrier mechanism: an
+  // invocation executes the selected capability, a declared read serves the
+  // operation's declared reader. No verb names a mechanism here.
+  const execution = typeof requestSpec.execution === 'string' ? requestSpec.execution : 'declared-read';
+  const capturesPlan = requestSpec.formats !== undefined;
   // A scenario may be selected positionally for a view, or carried in the
   // circuit operation's existing input. Neither is inferred from an identity.
   const selectedScenarioId = request.scenario
     ?? (typeof request.input?.scenarioId === 'string' ? request.input.scenarioId : undefined);
   const selection = { capabilityId: request.subject,
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }),
-    ...(['circuit', 'reveal'].includes(request.verb) && selectedScenarioId !== undefined ? { scenarioId: selectedScenarioId } : {}) };
+    ...(requestSpec.scenario === true && selectedScenarioId !== undefined ? { scenarioId: selectedScenarioId } : {}) };
   const config = { sdaRoot, credentialVault, spawnDeclared, onObservation: observe, readAuthority: readSelectedAuthority, readQuery,
     rootExecutionId, signal, collectProviderExecution, effectContextOverrides, ...(resolveMechanic === undefined ? {} : { resolveMechanic }) };
   let delivery;
-  if (['invoke', 'observe'].includes(request.verb)) {
+  if (execution === 'invocation' || object(requestSpec.request)) {
     delivery = await measure('readExecutionDelivery', () => readExecutionDelivery(config));
     authorityIdentity = delivery;
     selection.target = delivery.defaultTarget;
@@ -302,72 +362,67 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // display transformation turns them into the delivered document. Nothing
   // here shapes, names, counts or orders what a read returns.
   const view = request.as ?? commandOperations.defaultView;
-  const requestSpec = declaredOperation(commandOperations, request);
-  const readerCapability = requestSpec?.readers?.[view] ?? requestSpec?.reader;
+  const readerCapability = declaredReader(requestSpec, view);
   const declaredCapabilityId = readerCapability ?? selection.capabilityId;
   const bundle = await measure('readAuthority', () => readSelectedAuthority(
     readerCapability === undefined ? selection : { capabilityId: readerCapability },
     { retainObjects: false, documents: false, timings: timings.queries }));
   const cli = readCliConfiguration(bundle);
   const selected = bundle.authority.recordsets[0][0];
-  // The live ancestor-walk circuit is a reading of one execution: the command
-  // executes its subject exactly as invoke does, captures the compiled plan and
-  // the testimony, and serves the declared circuit read over them. The declared
-  // reader names the request contract its own port requires
-  // (circuit-view-request.v1: identity, testimony and plan).
-  let circuitRequest = null;
-  if (request.verb === 'circuit' && readerCapability === 'read-capability-circuit') {
-    delivery = await measure('readExecutionDelivery', () => readExecutionDelivery(config));
-    authorityIdentity = delivery;
-    selection.target = delivery.defaultTarget;
-    config.deliveryTarget = delivery.defaultTarget;
-    const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
-    if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
-    const subjectCli = readCliConfiguration(subjectBundle);
-    let subjectInput;
-    if (typeof request.input !== 'string') subjectInput = structuredClone(request.input);
-    else {
-      const inputType = request.inputType ?? subjectCli.input?.type ?? 'json';
-      if (inputType === 'json') {
-        try { subjectInput = JSON.parse(request.input); }
-        catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
-      } else subjectInput = buildCanonicalInput(subjectCli.input, inputType, request.input);
+  // The declared request contract: a reader operation whose row declares a
+  // request materializes that contract from its subject's execution (the
+  // captured plan and testimony). An observation already executed its subject,
+  // so the testimony it captured is served directly instead of executing
+  // again. The carrier knows the declared builder, never the operation's verb.
+  const buildDeclaredRequest = async (capturedPlan, capturedOutcome) => {
+    const declaredRequest = requestSpec.request;
+    if (!object(declaredRequest)) return undefined;
+    if (declaredRequest.build !== 'executed-testimony')
+      throw new Error('CAPABILITY_READER_REQUEST_NOT_RESOLVED:' + String(readerCapability));
+    if (typeof declaredRequest.contractId !== 'string')
+      throw new Error('CAPABILITY_READER_REQUEST_CONTRACT_NOT_DECLARED:' + String(readerCapability));
+    let subjectPlan = capturedPlan ?? null;
+    let subjectOutcome = capturedOutcome ?? null;
+    if (subjectOutcome === null) {
+      const executionTemplate = declaredRequest.execution;
+      if (!object(executionTemplate))
+        throw new Error('CAPABILITY_READER_REQUEST_EXECUTION_NOT_DECLARED:' + String(readerCapability));
+      const subjectBundle = await readSelectedAuthority(selection, { retainObjects: false, documents: false });
+      if (!subjectBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + selection.capabilityId);
+      const subjectCli = readCliConfiguration(subjectBundle);
+      let subjectInput;
+      if (typeof request.input !== 'string') subjectInput = structuredClone(request.input);
+      else {
+        const inputType = request.inputType ?? subjectCli.input?.type ?? 'json';
+        if (inputType === 'json') {
+          try { subjectInput = JSON.parse(request.input); }
+          catch { throw new Error('CAPABILITY_INPUT_JSON_REJECTED'); }
+        } else subjectInput = buildCanonicalInput(subjectCli.input, inputType, request.input);
+      }
+      const subjectGraph = structuredClone(subjectBundle.graphSource);
+      subjectGraph.input = subjectInput;
+      let subjectPlanState = null;
+      const priorOnState = config.onState;
+      config.onState = value => { if (subjectPlanState === null && object(value?.canonicalGraph)) subjectPlanState = value; priorOnState?.(value); };
+      try {
+        const subjectOutcomeResult = await measure('executeCircuitSubject', () => executeDeclaredCapability(
+          { capabilityId: 'run-declared-graph' }, subjectGraph, config));
+        subjectPlan = subjectPlanState;
+        subjectOutcome = subjectOutcomeResult ?? null;
+      } finally { config.onState = priorOnState; }
     }
-    const subjectGraph = structuredClone(subjectBundle.graphSource);
-    subjectGraph.input = subjectInput;
-    let subjectPlan = null;
-    const priorOnState = config.onState;
-    config.onState = value => { if (subjectPlan === null && object(value?.canonicalGraph)) subjectPlan = value; priorOnState?.(value); };
-    try {
-      const subjectOutcome = await measure('executeCircuitSubject', () => executeDeclaredCapability(
-        { capabilityId: 'run-declared-graph' }, subjectGraph, config));
-      const plannedCells = (subjectPlan?.canonicalGraph?.cells ?? []).map(cell => ({
-        cellId: cell.cellId, parentCellId: cell.parentCellId ?? null, altitude: cell.altitude }));
-      circuitRequest = { contractId: 'circuit-view-request.v1', payload: {
-        capabilityId: request.subject,
-        ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
-        cellTestimony: subjectOutcome?.cellTestimony ?? [],
-        edgeTestimony: subjectOutcome?.edgeTestimony ?? [],
-        plannedCells } };
-    } finally { config.onState = priorOnState; }
-  }
+    return executedTestimonyRequest(declaredRequest.contractId, request.subject, selectedScenarioId, subjectOutcome, subjectPlan);
+  };
   // The read input is the declared selection the reader's own request contract
-  // names: a subject for reveal, a query for find, a namespace for a listing, a
-  // carrier for the retained media, the observed testimony and plan for the
-  // live circuit. The subject is never an execution input.
+  // names: the subject field the operation declares, a query for find, a
+  // namespace for a listing, the canonical command input under the read's own
+  // member, and the operation's declared input projection. The subject is never
+  // an execution input.
   let input;
-  if (readerCapability) input = circuitRequest ?? {
-    ...(request.subject === undefined ? {} : request.object === 'provider' ? { providerId: request.subject } : { capabilityId: request.subject }),
-    ...(request.query === undefined ? {} : { query: request.query }),
-    ...(selection.namespaceId === undefined ? {} : { namespaceId: selection.namespaceId }),
-    ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
-    ...(request.verb === 'circuit' || (request.verb === 'reveal' && view === 'circuit') ? { operation: 'circuit' } : {}),
-    ...(request.verb === 'artifact' ? { operation: 'artifact', artifactDigest: request.subject } : {}),
-    // A declared reader operation may carry the canonical command input (for
-    // example the authored change document of provider set).
-    ...(request.input === undefined ? {} : { input: structuredClone(request.input) }),
-    ...(typeof request.input?.viewId === 'string' ? { viewId: request.input.viewId } : {}) };
-  else if (typeof request.input !== 'string') input = structuredClone(request.input);
+  if (readerCapability) {
+    const declared = await buildDeclaredRequest(undefined, undefined);
+    input = declared ?? declaredReaderInput(requestSpec, request, view, selection, selectedScenarioId);
+  } else if (typeof request.input !== 'string') input = structuredClone(request.input);
   else {
     const inputType = request.inputType ?? cli.input?.type ?? 'json';
     if (inputType === 'json') {
@@ -424,7 +479,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     const altitudes = [...(planAltitudeByCellId?.values() ?? [])];
     coversAllAltitudes = altitudes.length > 0 && altitudes.every(altitude => selectedAltitudes.has(altitude));
   };
-  if (request.verb === 'observe') {
+  if (requestSpec.observationAltitudes === true) {
     const declaredReadings = Array.isArray(cli.readings) ? cli.readings : [];
     const vocabulary = new Set(declaredReadings.flatMap(entry => Array.isArray(entry?.altitudes) ? entry.altitudes : []));
     if (vocabulary.size > 0 && request.observationAltitudes !== undefined
@@ -462,7 +517,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // its reading. The reading is the scope field the declared CLI configuration
   // selects from the requested altitudes; the carrier only forwards them.
   let displayProjection = null;
-  if (display?.transformationId && (readerCapability !== undefined || request.verb === 'observe' || request.display === true)) {
+  if (display?.transformationId && (readerCapability !== undefined || requestSpec.observationAltitudes === true || request.display === true)) {
     const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
     if (transformation) {
       const evaluateExpression = suppliedEvaluateExpression ?? await loadExpressionEvaluator(sdaRoot);
@@ -478,7 +533,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // kernel testimony, and joins them on the declared semantic address; the boot
   // parses no id, composes no address and holds no ordering rule.
   let observationProjection = null;
-  if (request.verb === 'observe') {
+  if (requestSpec.observationAltitudes === true) {
     const projectionBundle = await readSelectedAuthority({ capabilityId: 'read-observation-projection' },
       { retainObjects: false, documents: false });
     const projectionSource = structuredClone(projectionBundle.graphSource);
@@ -502,19 +557,27 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // the subject again. The declared frames are the presentation; the domain
   // payload is never substituted for it.
   let circuitView = null;
-  if (request.verb === 'observe' && request.format !== undefined
+  if (execution === 'invocation' && request.format !== undefined
     && namedPresentationOperation(commandOperations, request.format) !== undefined) {
-    const presentationReader = commandOperations.operations[request.format].reader;
+    const presentationSpec = commandOperations.operations[request.format];
+    const presentationReader = declaredReader(presentationSpec, request.format);
     const presentationBundle = await readSelectedAuthority({ capabilityId: presentationReader },
       { retainObjects: false, documents: false });
     if (!presentationBundle.graphSource) throw new Error('DECLARED_GRAPH_SOURCE_MISSING:' + presentationReader);
     const presentationSource = structuredClone(presentationBundle.graphSource);
-    const plannedCells = (plan?.canonicalGraph?.cells ?? []).map(cell => ({
-      cellId: cell.cellId, parentCellId: cell.parentCellId ?? null, altitude: cell.altitude }));
-    presentationSource.input = { contractId: 'circuit-view-request.v1', payload: {
-      capabilityId: selection.capabilityId,
-      ...(selectedScenarioId === undefined ? {} : { scenarioId: selectedScenarioId }),
-      cellTestimony: outcome?.cellTestimony ?? [], edgeTestimony: outcome?.edgeTestimony ?? [], plannedCells } };
+    // The named operation's declared request contract is served over this
+    // observation's own captured plan and testimony; a named operation with no
+    // declared request serves its declared reader input instead.
+    if (object(presentationSpec.request)) {
+      if (typeof presentationSpec.request.contractId !== 'string')
+        throw new Error('CAPABILITY_READER_REQUEST_CONTRACT_NOT_DECLARED:' + String(presentationReader));
+      presentationSource.input = executedTestimonyRequest(presentationSpec.request.contractId, selection.capabilityId,
+        selectedScenarioId, outcome, plan);
+    } else {
+      presentationSource.input = declaredReaderInput(presentationSpec,
+        { object: presentationSpec.object, verb: presentationSpec.verb ?? request.format, subject: selection.capabilityId },
+        request.format, selection, selectedScenarioId);
+    }
     const presentationOutcome = await measure('executeObservationPresentation', () => executeDeclaredCapability(
       { capabilityId: 'run-declared-graph' }, presentationSource, { ...config, onTestimony: undefined, onState: undefined }));
     if (presentationOutcome?.disposition === 'failed' || presentationOutcome?.code === 'CELL_EXECUTION_FAILED') {
@@ -538,13 +601,13 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     }
     circuitView = presentationOutcome?.outcome ?? null;
   }
-  const observedPathDigest = request.verb === 'observe' && typeof outcome?.observedPathDigest === 'string'
+  const observedPathDigest = requestSpec.observationAltitudes === true && typeof outcome?.observedPathDigest === 'string'
     ? outcome.observedPathDigest : undefined;
   return { disposition: 'terminated',
     outcome: { capabilityId: request.object === 'provider' && readerCapability !== undefined ? readerCapability : selection.capabilityId,
       scenarioId: selected.scenario_id, result: outcome, executions: [], observations: [],
       ...(request.object === 'provider' && request.subject !== undefined ? { providerId: request.subject } : {}),
-      ...(readerCapability !== undefined && request.verb === 'reveal' ? { view } : {}),
+      ...(readerCapability !== undefined && Array.isArray(requestSpec.views) ? { view } : {}),
       ...(displayProjection ? { display: displayProjection } : display ? { display } : {}),
       ...(observationProjection ? { overlay: observationProjection.overlay, story: observationProjection.story } : {}),
       ...(circuitView !== null ? { circuitView } : {}),
