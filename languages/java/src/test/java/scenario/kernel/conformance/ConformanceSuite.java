@@ -1523,6 +1523,7 @@ public final class ConformanceSuite {
             "exchangeCount", 0L,
             "transportDisposition", "denied",
             "redactionVerified", true,
+            "httpStatus", 0L,
             "credentialMaterial", "must-not-surface");
         int[] providerCalls = {0};
         int[] physicalCalls = {0};
@@ -1556,7 +1557,8 @@ public final class ConformanceSuite {
                 "reachedStage", "credential-binding",
                 "exchangeCount", 0L,
                 "transportDisposition", "denied",
-                "redactionVerified", true),
+                "redactionVerified", true,
+                "httpStatus", 0L),
             physicalTestimony.get("providerEvidence"), "the physical testimony echoes bounded provider evidence");
         equal("success", physicalTestimony.get("outcomeClassification"), "the physical testimony carries the declared classification");
         equal(providerTestimony.get("outcomeDigest"), physicalTestimony.get("outcomeDigest"),

@@ -158,11 +158,11 @@ func TestSchedulerObservationalEffectDescentInvokesProviderOnce(t *testing.T) {
 	}
 	overlay := schedOverlay(t, graph, nil)
 	providerEvidence := map[string]any{
-		"reachedStage": "credential-binding", "exchangeCount": 0, "transportDisposition": "denied", "redactionVerified": true,
+		"reachedStage": "credential-binding", "exchangeCount": 0, "transportDisposition": "denied", "redactionVerified": true, "httpStatus": 0,
 	}
 	providerValue := map[string]any{
 		"outcomeVariant": "BOUND", "reachedStage": "credential-binding", "exchangeCount": 0,
-		"transportDisposition": "denied", "redactionVerified": true, "credentialMaterial": "must-not-surface",
+		"transportDisposition": "denied", "redactionVerified": true, "httpStatus": 0, "credentialMaterial": "must-not-surface",
 	}
 	providerCalls := 0
 	physicalCalls := 0

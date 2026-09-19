@@ -802,6 +802,9 @@ public final class SemanticExecutionGraphScheduler {
         if (value.get("redactionVerified") instanceof Boolean redactionVerified) {
             evidence.put("redactionVerified", redactionVerified);
         }
+        if (isInteger(value.get("httpStatus")) && ((Number) value.get("httpStatus")).longValue() >= 0) {
+            evidence.put("httpStatus", value.get("httpStatus"));
+        }
         return evidence.isEmpty() ? null : evidence;
     }
 

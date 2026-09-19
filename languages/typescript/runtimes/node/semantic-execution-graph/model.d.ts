@@ -136,6 +136,7 @@ export interface CellProviderEvidence {
     readonly exchangeCount?: number;
     readonly transportDisposition?: string;
     readonly redactionVerified?: boolean;
+    readonly httpStatus?: number;
 }
 export interface CellExecutionTestimony {
     readonly testimonyType: "cell-execution-testimony.v1";

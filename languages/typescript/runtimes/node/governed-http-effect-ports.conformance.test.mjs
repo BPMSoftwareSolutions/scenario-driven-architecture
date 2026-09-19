@@ -349,7 +349,8 @@ test("provider-altitude testimony carries bounded governed exchange evidence and
     reachedStage: "response-complete",
     exchangeCount: 1,
     transportDisposition: "completed",
-    redactionVerified: true
+    redactionVerified: true,
+    httpStatus: 200
   });
   const serialized = JSON.stringify(result.cellTestimony);
   assert.equal(serialized.includes(SECRET), false);

@@ -644,6 +644,11 @@ public sealed class SemanticExecutionGraphScheduler
             evidence ??= new JsonObject();
             evidence[field] = value.DeepClone();
         }
+        if (outcome["httpStatus"] is JsonValue statusValue && statusValue.TryGetValue<int>(out var httpStatus) && httpStatus >= 0)
+        {
+            evidence ??= new JsonObject();
+            evidence["httpStatus"] = httpStatus;
+        }
         if (evidence is not null) testimony["providerEvidence"] = evidence;
     }
 

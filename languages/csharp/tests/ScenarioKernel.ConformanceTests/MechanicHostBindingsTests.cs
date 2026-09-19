@@ -88,7 +88,7 @@ public sealed class MechanicHostBindingsTests
             ["objectFields"] = new JsonObject
             {
                 ["display"] = new JsonArray("entry"),
-                ["providerEvidence"] = new JsonArray("reachedStage", "exchangeCount")
+                ["providerEvidence"] = new JsonArray("reachedStage", "exchangeCount", "httpStatus")
             }
         };
         var filter = KernelObservation.CreateObservationFilter(authority);
@@ -103,13 +103,14 @@ public sealed class MechanicHostBindingsTests
             {
                 ["entry"] = new JsonObject { ["status"] = "completed", ["text"] = "cell:test", ["admission"] = "admitted" }
             },
-            ["providerEvidence"] = new JsonObject { ["reachedStage"] = "response-complete", ["secret"] = "credential" }
+            ["providerEvidence"] = new JsonObject { ["reachedStage"] = "response-complete", ["httpStatus"] = 429, ["secret"] = "credential" }
         });
 
         Assert.Equal("cell:test", filtered["cellId"]!.GetValue<string>());
         Assert.NotNull(filtered["display"]!["entry"]);
         Assert.Null(filtered["display"]!["entry"]!["admission"]);
         Assert.Equal("response-complete", filtered["providerEvidence"]!["reachedStage"]!.GetValue<string>());
+        Assert.Equal(429, filtered["providerEvidence"]!["httpStatus"]!.GetValue<int>());
         Assert.Null(filtered["providerEvidence"]!["secret"]);
         Assert.DoesNotContain("secret", filtered.ToJsonString(), StringComparison.OrdinalIgnoreCase);
     }

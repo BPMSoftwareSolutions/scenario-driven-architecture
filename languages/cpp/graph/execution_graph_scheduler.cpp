@@ -272,6 +272,13 @@ std::optional<JsonValue> provider_evidence(const JsonValue& cell, const JsonValu
   if (const JsonValue* verified = member(value, "redactionVerified")) {
     if (verified->is_boolean()) evidence.set("redactionVerified", *verified);
   }
+  if (const JsonValue* status = member(value, "httpStatus")) {
+    if (status->is_number() && std::isfinite(status->as_number()) &&
+        std::floor(status->as_number()) == status->as_number() &&
+        status->as_number() >= 0.0) {
+      evidence.set("httpStatus", *status);
+    }
+  }
   if (evidence.empty()) return std::nullopt;
   return JsonValue(std::move(evidence));
 }

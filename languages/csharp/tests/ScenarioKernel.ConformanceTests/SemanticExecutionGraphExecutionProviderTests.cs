@@ -464,6 +464,7 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
                 ["exchangeCount"] = 1,
                 ["transportDisposition"] = "completed",
                 ["redactionVerified"] = true,
+                ["httpStatus"] = 429,
                 ["allowedResponseHeaders"] = new JsonObject { ["set-cookie"] = "secret-credential" },
                 ["responseBodyBytes"] = "c2VjcmV0LWNyZWRlbnRpYWw="
             }));
@@ -480,11 +481,12 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
         Assert.Single(observed);
         Assert.Equal("provider", observed[0]["cellAltitude"]!.GetValue<string>());
         var evidence = observed[0]["providerEvidence"]!.AsObject();
-        Assert.Equal(4, evidence.Count);
+        Assert.Equal(5, evidence.Count);
         Assert.Equal("response-complete", evidence["reachedStage"]!.GetValue<string>());
         Assert.Equal(1, evidence["exchangeCount"]!.GetValue<int>());
         Assert.Equal("completed", evidence["transportDisposition"]!.GetValue<string>());
         Assert.True(evidence["redactionVerified"]!.GetValue<bool>());
+        Assert.Equal(429, evidence["httpStatus"]!.GetValue<int>());
         Assert.DoesNotContain("secret-credential", observed[0].ToJsonString(), StringComparison.OrdinalIgnoreCase);
     }
 

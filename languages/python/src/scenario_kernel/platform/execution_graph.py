@@ -83,6 +83,9 @@ def _provider_evidence(outcome: JsonValue) -> dict[str, JsonValue] | None:
     redaction_verified = outcome.get("redactionVerified")
     if isinstance(redaction_verified, bool):
         evidence["redactionVerified"] = redaction_verified
+    http_status = outcome.get("httpStatus")
+    if isinstance(http_status, int) and not isinstance(http_status, bool) and http_status >= 0:
+        evidence["httpStatus"] = http_status
     return evidence or None
 
 

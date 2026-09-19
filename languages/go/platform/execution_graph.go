@@ -908,6 +908,9 @@ func providerEvidenceFor(cell map[string]any, completed GraphProviderOutcome) ma
 	if verified, ok := value["redactionVerified"].(bool); ok {
 		evidence["redactionVerified"] = verified
 	}
+	if status, ok := graphInteger(value["httpStatus"]); ok && status >= 0 {
+		evidence["httpStatus"] = status
+	}
 	if len(evidence) == 0 {
 		return nil
 	}

@@ -450,6 +450,7 @@ public sealed class SemanticExecutionGraphSchedulerTests
             ["exchangeCount"] = 1,
             ["transportDisposition"] = "completed",
             ["redactionVerified"] = true,
+            ["httpStatus"] = 429,
             ["credential"] = "secret-credential",
             ["authorization"] = "Bearer secret-credential",
             ["safeHeaders"] = new JsonObject { ["x-api-key"] = "secret-credential" },
@@ -483,11 +484,12 @@ public sealed class SemanticExecutionGraphSchedulerTests
         foreach (var index in new[] { 0, 1 })
         {
             var evidence = testimony[index]!["providerEvidence"]!.AsObject();
-            Assert.Equal(4, evidence.Count);
+            Assert.Equal(5, evidence.Count);
             Assert.Equal("response-complete", evidence["reachedStage"]!.GetValue<string>());
             Assert.Equal(1, evidence["exchangeCount"]!.GetValue<int>());
             Assert.Equal("completed", evidence["transportDisposition"]!.GetValue<string>());
             Assert.True(evidence["redactionVerified"]!.GetValue<bool>());
+            Assert.Equal(429, evidence["httpStatus"]!.GetValue<int>());
         }
         Assert.Null(testimony[2]!["providerEvidence"]);
         var partial = testimony[3]!["providerEvidence"]!.AsObject();
@@ -645,7 +647,8 @@ public sealed class SemanticExecutionGraphSchedulerTests
             ["reachedStage"] = "response-complete",
             ["exchangeCount"] = 1,
             ["transportDisposition"] = "completed",
-            ["redactionVerified"] = true
+            ["redactionVerified"] = true,
+            ["httpStatus"] = 429
         };
         JsonObject Cell(string cellId, string altitude)
         {
@@ -776,7 +779,8 @@ public sealed class SemanticExecutionGraphSchedulerTests
             ["cell:provider", "cell:physical", "cell:mechanic"],
             testimony.Select(item => item!["cellId"]!.GetValue<string>()));
         var physical = testimony[1]!.AsObject();
-        Assert.Equal(4, physical["providerEvidence"]!.AsObject().Count);
+        Assert.Equal(5, physical["providerEvidence"]!.AsObject().Count);
+        Assert.Equal(429, physical["providerEvidence"]!["httpStatus"]!.GetValue<int>());
         Assert.Equal("success", physical["outcomeClassification"]!.GetValue<string>());
     }
 

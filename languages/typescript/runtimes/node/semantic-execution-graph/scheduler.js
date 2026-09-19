@@ -20,6 +20,8 @@ function providerEvidenceFor(cell, completed) {
         evidence.transportDisposition = value.transportDisposition;
     if (typeof value.redactionVerified === "boolean")
         evidence.redactionVerified = value.redactionVerified;
+    if (Number.isInteger(value.httpStatus) && value.httpStatus >= 0)
+        evidence.httpStatus = value.httpStatus;
     return Object.keys(evidence).length > 0 ? Object.freeze(evidence) : undefined;
 }
 function providerOutcome(value, cell) {

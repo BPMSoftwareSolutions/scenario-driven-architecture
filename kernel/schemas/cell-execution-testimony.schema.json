@@ -31,7 +31,8 @@
         "reachedStage": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
         "exchangeCount": { "type": "integer", "minimum": 0 },
         "transportDisposition": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
-        "redactionVerified": { "type": "boolean" }
+        "redactionVerified": { "type": "boolean" },
+        "httpStatus": { "type": "integer", "minimum": 0 }
       }
     },
     "outcomeContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },

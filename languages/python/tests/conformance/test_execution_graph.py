@@ -201,6 +201,7 @@ _PROVIDER_EVIDENCE = {
     "exchangeCount": 1,
     "transportDisposition": "completed",
     "redactionVerified": True,
+    "httpStatus": 429,
 }
 _PROVIDER_OUTCOME_SECRETS = {
     "authorization": "Bearer super-secret-credential",
@@ -425,6 +426,7 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
         "exchangeCount": 1,
         "transportDisposition": "completed",
         "redactionVerified": True,
+        "httpStatus": 429,
     }
     calls: list[str] = []
 
@@ -483,5 +485,6 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
         "exchangeCount": 1,
         "transportDisposition": "completed",
         "redactionVerified": True,
+        "httpStatus": 429,
     }
     assert physical_testimony["outcomeClassification"] == "success"

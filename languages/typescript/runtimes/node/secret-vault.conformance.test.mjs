@@ -534,7 +534,8 @@ test("provider-altitude testimony carries the vault-backed exchange without the 
     reachedStage: "response-complete",
     exchangeCount: 1,
     transportDisposition: "completed",
-    redactionVerified: true
+    redactionVerified: true,
+    httpStatus: 200
   });
   const serialized = JSON.stringify(result.cellTestimony);
   assert.equal(serialized.includes(SENTINEL), false);

@@ -475,6 +475,7 @@ def test_carrier_entry_streams_redacted_provider_evidence_from_effect_cells() ->
                 "exchangeCount": 1,
                 "transportDisposition": "completed",
                 "redactionVerified": True,
+                "httpStatus": 429,
                 "allowedResponseHeaders": {"set-cookie": "super-secret-credential"},
                 "responseBodyBytes": "super-secret-credential",
             }
@@ -500,5 +501,6 @@ def test_carrier_entry_streams_redacted_provider_evidence_from_effect_cells() ->
         "exchangeCount": 1,
         "transportDisposition": "completed",
         "redactionVerified": True,
+        "httpStatus": 429,
     }
     assert "super-secret-credential" not in json.dumps(observed)

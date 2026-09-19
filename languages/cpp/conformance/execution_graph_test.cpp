@@ -1037,6 +1037,7 @@ void case_observational_effect_descent() {
        {"exchangeCount", 1},
        {"transportDisposition", "completed"},
        {"redactionVerified", true},
+       {"httpStatus", 429},
        {"credential", "super-secret-credential"}});
   int provider_calls = 0;
   int physical_calls = 0;
@@ -1095,7 +1096,8 @@ void case_observational_effect_descent() {
   const JsonValue expected_evidence = object({{"reachedStage", "response-complete"},
                                               {"exchangeCount", 1},
                                               {"transportDisposition", "completed"},
-                                              {"redactionVerified", true}});
+                                              {"redactionVerified", true},
+                                              {"httpStatus", 429}});
   const JsonValue* testimony = member_ptr(result, "cellTestimony");
   const JsonValue* provider_entry = nullptr;
   const JsonValue* physical_entry = nullptr;

@@ -198,12 +198,13 @@ def test_provider_and_physical_testimony_carries_only_the_bounded_exchange_evide
         "exchangeCount": 0,
         "transportDisposition": "denied",
         "redactionVerified": True,
+        "httpStatus": 0,
     }] * 2
 
     serialized = json.dumps(cells)
     assert "super-secret-credential" not in serialized
     for excluded in (
-        "allowedResponseHeaders", "httpStatus", "effectLineage", "lineageId",
+        "allowedResponseHeaders", "effectLineage", "lineageId",
         "requestBodyHash", "responseBodyBytes", "contractId", "timing",
     ):
         assert excluded not in serialized
