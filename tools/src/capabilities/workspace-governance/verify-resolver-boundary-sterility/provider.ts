@@ -1,15 +1,21 @@
 import { evaluateMechanicalSterility } from "../../../consumer-projection/proof/mechanical-sterility-evaluator.js";
 import type { ResponsibilityProvider } from "../../../ports/capability-ports.js";
 import type {
+  ResolverBoundaryDeclaration,
   ResolverBoundaryExecutableFile,
   ResolverBoundaryStatementGround,
   ResolverBoundarySterilityEvidence,
   ResolverBoundarySterilityFinding,
   ResolverBoundarySterilityInput,
-  ResolverBoundaryVocabularyTerm
+  ResolverBoundaryVocabularyTerm,
+  ResolverClassCEntry
 } from "./model.js";
 
 const WORD_CHARACTER = /[A-Za-z0-9_]/;
+
+// Build outputs are not tracked source and cannot be governed as hand-authored
+// Class C surface; the resolver-boundary scan reads the working tree.
+const GENERATED_SURFACE = /(?:^|\/)(?:obj|bin|bin-[^/]+|node_modules)(?:\/|$)/;
 
 // A literal is statement-shaped when, after whitespace canonicalization, it
 // begins at a SQL statement head. The extraction is deliberately literal-only:
@@ -69,6 +75,35 @@ function matches(content: string, term: string): readonly number[] {
 
 function insideBoundary(path: string, boundaries: readonly string[]): boolean {
   return boundaries.some((boundary) => path === boundary || path.startsWith(`${boundary}/`));
+}
+
+function boundaryOf(
+  filePath: string,
+  boundaries: readonly ResolverBoundaryDeclaration[]
+): ResolverBoundaryDeclaration | undefined {
+  return boundaries
+    .filter((boundary) => filePath === boundary.boundaryPath || filePath.startsWith(`${boundary.boundaryPath}/`))
+    .sort((left, right) => right.boundaryPath.length - left.boundaryPath.length)[0];
+}
+
+// The recorded Class C line measure: a trailing newline terminates the last
+// line, so a file with N newlines and a trailing terminator is N lines.
+function sourceLineCount(content: string): number {
+  if (content.length === 0) return 0;
+  const newlines = content.match(/\n/g)?.length ?? 0;
+  return content.endsWith("\n") ? newlines : newlines + 1;
+}
+
+// The existing twelve-counter evaluator is the only classifier for surface that
+// is not declared Class C or primitive. No new counter is introduced.
+function carriesClassCEvidence(file: ResolverBoundaryExecutableFile): boolean {
+  return evaluateMechanicalSterility([{
+    relativePath: file.path,
+    content: file.content,
+    digest: "resolver-class-c-classification",
+    sourcePointers: ["governance/resolver-class-c-baseline.policy.v1.json"],
+    target: "shared"
+  }]).violations.length > 0;
 }
 
 function projectProvenance(file: ResolverBoundaryExecutableFile): string {
@@ -189,6 +224,15 @@ implements ResponsibilityProvider<ResolverBoundarySterilityInput, ResolverBounda
     const boundaryPaths = input.boundaries.map((boundary) => boundary.boundaryPath);
     const resolverBodies = input.executables.filter((file) => file.origin === "RESOLVER_BODY");
     const projectedExecutables = input.executables.filter((file) => file.origin === "PROJECTED");
+    const classCBoundaries = input.classCBoundaries ?? [];
+    const classCEntryByFile = new Map<string, ResolverClassCEntry>();
+    for (const boundary of classCBoundaries) {
+      for (const entry of boundary.entries) classCEntryByFile.set(entry.file, entry);
+    }
+    const recordedClassCFiles = classCEntryByFile.size;
+    const recordedClassCLines = classCBoundaries
+      .flatMap((boundary) => boundary.entries)
+      .reduce((sum, entry) => sum + entry.lines, 0);
 
     if (input.statements.length > input.statementBaseline) {
       findings.push({
@@ -199,6 +243,111 @@ implements ResponsibilityProvider<ResolverBoundarySterilityInput, ResolverBounda
         count: input.statements.length - input.statementBaseline,
         detail: `STATEMENT_AUTHORITY_BASELINE_EXPANDED: ${input.statements.length} enumerated ground statement(s) exceed the shrink-only baseline of ${input.statementBaseline}`
       });
+    }
+
+    const classCBaseline = input.classCBaseline;
+    if (classCBaseline !== undefined) {
+      const expanded = classCBaseline.ceilingFiles > classCBaseline.recordedFiles
+        || classCBaseline.ceilingLines > classCBaseline.recordedLines;
+      const amendment = classCBaseline.amendments.find((candidate) =>
+        candidate.successor.trim().length > 0 && candidate.revisitTrigger.trim().length > 0);
+      if (expanded && amendment === undefined) {
+        findings.push({
+          rule: "K032",
+          file: "governance/resolver-class-c-baseline.policy.v1.json",
+          line: 1,
+          disposition: "RESOLVER_CLASS_C_BASELINE_UNRECORDED",
+          detail: `RESOLVER_CLASS_C_BASELINE_UNRECORDED: the governed Class C ceiling (${classCBaseline.ceilingFiles} file(s), ${classCBaseline.ceilingLines} line(s)) exceeds the recorded baseline (${classCBaseline.recordedFiles} file(s), ${classCBaseline.recordedLines} line(s)) without a recorded amendment naming a successor and a revisit trigger`
+        });
+      }
+      if (recordedClassCFiles > classCBaseline.ceilingFiles || recordedClassCLines > classCBaseline.ceilingLines) {
+        findings.push({
+          rule: "K032",
+          file: "governance/resolver-class-c-baseline.policy.v1.json",
+          line: 1,
+          disposition: "RESOLVER_CLASS_C_BASELINE_UNRECORDED",
+          count: recordedClassCLines - classCBaseline.ceilingLines,
+          detail: `RESOLVER_CLASS_C_BASELINE_UNRECORDED: the recorded Class C entries (${recordedClassCFiles} file(s), ${recordedClassCLines} line(s)) exceed the governed ceiling (${classCBaseline.ceilingFiles} file(s), ${classCBaseline.ceilingLines} line(s))`
+        });
+      }
+    }
+
+    if (classCBoundaries.length > 0 && classCBaseline !== undefined) {
+      const classCBoundaryByPath = new Map(classCBoundaries.map((boundary) => [boundary.boundaryPath, boundary]));
+      for (const boundary of input.boundaries) {
+        const policy = classCBoundaryByPath.get(boundary.boundaryPath);
+        if (policy === undefined) {
+          findings.push({
+            rule: "K032",
+            file: boundary.boundaryPath,
+            line: 1,
+            disposition: "RESOLVER_CLASS_C_UNOBLIGATED",
+            detail: `RESOLVER_CLASS_C_UNOBLIGATED: declared resolver boundary ${boundary.boundaryPath} has no classification in governance/resolver-class-c-baseline.policy.v1.json`
+          });
+          continue;
+        }
+        for (const entry of policy.entries) {
+          if (entry.file !== policy.boundaryPath && !entry.file.startsWith(`${policy.boundaryPath}/`)) {
+            findings.push({
+              rule: "K032",
+              file: entry.file,
+              line: 1,
+              disposition: "RESOLVER_CLASS_C_UNOBLIGATED",
+              detail: `RESOLVER_CLASS_C_UNOBLIGATED: Class C entry ${entry.file} is not inside its declared boundary ${policy.boundaryPath}`
+            });
+          }
+        }
+        if (policy.role === "INTERPRETER") continue;
+        const primitiveSurface = new Set(policy.primitiveSurface ?? []);
+        for (const file of resolverBodies) {
+          const owner = boundaryOf(file.path, input.boundaries);
+          if (owner?.boundaryPath !== boundary.boundaryPath) continue;
+          if (GENERATED_SURFACE.test(file.path)) continue;
+          const entry = classCEntryByFile.get(file.path);
+          if (entry !== undefined) {
+            if ([entry.classification, entry.successor, entry.disposition, entry.revisitTrigger]
+              .some((value) => typeof value !== "string" || value.trim().length === 0)) {
+              findings.push({
+                rule: "K032",
+                file: file.path,
+                line: 1,
+                disposition: "RESOLVER_CLASS_C_UNOBLIGATED",
+                detail: `RESOLVER_CLASS_C_UNOBLIGATED: Class C entry ${file.path} has no recorded classification, successor, disposition or revisit trigger`
+              });
+            }
+            const currentLines = sourceLineCount(file.content);
+            if (currentLines > entry.lines) {
+              findings.push({
+                rule: "K032",
+                file: file.path,
+                line: entry.lines + 1,
+                disposition: "RESOLVER_CLASS_C_GROWTH",
+                count: currentLines - entry.lines,
+                detail: `RESOLVER_CLASS_C_GROWTH: recorded Class C file grew from ${entry.lines} to ${currentLines} line(s); reduction is allowed, growth is not`
+              });
+            }
+            continue;
+          }
+          if (primitiveSurface.has(file.path)) continue;
+          if (carriesClassCEvidence(file)) {
+            findings.push({
+              rule: "K032",
+              file: file.path,
+              line: 1,
+              disposition: "RESOLVER_CLASS_C_GROWTH",
+              detail: `RESOLVER_CLASS_C_GROWTH: new Class C surface inside ${boundary.boundaryPath} is not recorded in governance/resolver-class-c-baseline.policy.v1.json`
+            });
+          } else {
+            findings.push({
+              rule: "K032",
+              file: file.path,
+              line: 1,
+              disposition: "RESOLVER_CLASS_C_UNOBLIGATED",
+              detail: `RESOLVER_CLASS_C_UNOBLIGATED: executable surface inside ${boundary.boundaryPath} is neither a recorded Class C entry nor a declared primitive body`
+            });
+          }
+        }
+      }
     }
 
     for (const file of resolverBodies) {
@@ -264,6 +413,8 @@ implements ResponsibilityProvider<ResolverBoundarySterilityInput, ResolverBounda
       vocabularyTerms: input.vocabulary.length,
       groundStatements: input.statements.length,
       statementBaseline: input.statementBaseline,
+      recordedClassCFiles,
+      recordedClassCLines,
       findings,
       conforming: findings.length === 0
     };

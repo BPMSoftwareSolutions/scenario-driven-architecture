@@ -31,8 +31,8 @@
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",
       "authorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "authorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
-      "note": "17 physical effect mechanics (read-file-bytes, write-file-bytes, write-file-atomically, rename-file, create-directory, list-directory, file-exists, file-stat, file-lstat, realpath, read-environment-credential, perform-http-exchange, execute-bounded-process, read-clock, generate-random-identity, exclusive-create-or-exact-match, atomic-current-pointer-compare-and-swap)."
+      "authorityDigest": "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf",
+      "note": "26 physical effect mechanics (read-file-bytes, write-file-bytes, write-file-atomically, rename-file, create-directory, list-directory, file-exists, file-stat, file-lstat, realpath, read-environment-credential, read-os-environment-credential, perform-http-exchange, execute-bounded-process, read-clock, generate-random-identity, exclusive-create-or-exact-match, atomic-current-pointer-compare-and-swap, resolve-declared-read, open-pinned-session, close-session, execute-declared-change, begin-change-scope, commit-change-scope, abandon-change-scope, resolve-store-capability)."
     }
   ],
   "planes": {

@@ -17,7 +17,7 @@
     {
       "profileId": "csharp-profile-bound-physical-provider.v1",
       "mechanicAuthorityRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "mechanicAuthorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+      "mechanicAuthorityDigest": "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf",
       "providerModule": "Graph/SemanticExecutionGraphScheduler.cs",
       "providerExport": "SemanticExecutionGraphScheduler",
       "effectClassification": "effect",

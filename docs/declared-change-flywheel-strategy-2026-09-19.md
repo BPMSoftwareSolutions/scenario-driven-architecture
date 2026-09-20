@@ -12,6 +12,10 @@ Step 3 now adds `declared-change.v1`, mandatory per-kind admission, and a bounde
 scenario-registration pilot. See [family implementation and verification](declared-change-family-2026-09-19.md).
 The proposal below records the starting state and downstream sequence.
 
+**Shared runtime plan:** [SEJ migration plan](semantic-executable-json-migration-plan-2026-09-19.md)
+sets out how language-independent behavior can be authored once, including the
+later lifecycle extraction and the safety properties it must preserve.
+
 ## Summary
 
 The flywheel already exists. It runs end to end, today, for exactly one artifact

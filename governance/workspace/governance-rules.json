@@ -252,6 +252,13 @@
       "description": "Every database statement executed by any executable body must either (a) appear in the enumerated bootstrap-ground list of the governed statement-authority policy (governance/statement-authority.policy.v1.json) with its site, purpose and a written justification, or (b) be resolved from declared authority at runtime. Statement text may never be constructed by interpolation, concatenation or formatting of a runtime value; values reach a statement only as parameters, and an irreducible statement whose identifiers cannot be bound quotes them exclusively from declared authority with that realization named in the policy. A repository-wide statement scan extracts statement-shaped literals from every resolver body and requires each to match an enumerated ground entry at its own site; any other occurrence yields UNENUMERATED_RESOLVER_STATEMENT, and an enumerated ground count above its shrink-only baseline yields STATEMENT_AUTHORITY_BASELINE_EXPANDED. Either rejects admission.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K032",
+      "name": "Resolver Class C shrink-only baseline",
+      "description": "Class C surface inside declared language-resolver boundaries is the orchestration, validation, DTO stitching, rendering and admission-chain work that is not resolving language; it is recorded with files, lines, classification, named successor, disposition and revisit trigger in the governed Class C baseline policy (governance/resolver-class-c-baseline.policy.v1.json) and must shrink monotonically as admitted semantic executable JSON replaces it. A recorded Class C file that grows beyond its recorded line count, or a new Class C surface inside a boundary, yields RESOLVER_CLASS_C_GROWTH; an executable surface inside a boundary that is neither a recorded Class C entry nor a declared primitive body, a declared boundary with no classification, or a Class C entry without a recorded classification, successor, disposition or revisit trigger yields RESOLVER_CLASS_C_UNOBLIGATED. Reduction is always allowed and needs no amendment. The recorded baseline may move upward only through a policy amendment that names the successor and the revisit trigger; a bare ceiling expansion above the recorded baseline yields RESOLVER_CLASS_C_BASELINE_UNRECORDED. The classifier is the existing twelve-counter mechanical-sterility evaluator that K029 already runs, not a new counter; any occurrence rejects admission.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

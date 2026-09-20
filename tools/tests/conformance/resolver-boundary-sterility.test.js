@@ -53,8 +53,61 @@ const STATEMENT_GROUND = [
   }
 ];
 
-function syntheticInput(executables, vocabulary = VOCABULARY, statements = [], statementBaseline = statements.length) {
-  return { boundaries: [BOUNDARY], executables, vocabulary, statements, statementBaseline, conformanceHarnessPatterns: [] };
+const CLASS_C_BASELINE = {
+  recordedFiles: 0,
+  recordedLines: 0,
+  ceilingFiles: 0,
+  ceilingLines: 0,
+  amendments: []
+};
+
+function syntheticInput(
+  executables,
+  vocabulary = VOCABULARY,
+  statements = [],
+  statementBaseline = statements.length,
+  classCBoundaries = [],
+  classCBaseline = CLASS_C_BASELINE
+) {
+  return {
+    boundaries: [BOUNDARY],
+    executables,
+    vocabulary,
+    statements,
+    statementBaseline,
+    classCBoundaries,
+    classCBaseline,
+    conformanceHarnessPatterns: []
+  };
+}
+
+function classCHome(entries = [], primitiveSurface = []) {
+  return [{ ...BOUNDARY, role: "CLASS_C_HOME", primitiveSurface, entries }];
+}
+
+function classCEntry(file, lines, overrides = {}) {
+  return {
+    file,
+    lines,
+    classification: "admission-chain",
+    successor: "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+    disposition: "OPEN",
+    revisitTrigger: "sej-slice-4-declared-change-workflow",
+    ...overrides
+  };
+}
+
+function classCBaselineFor(classCBoundaries, overrides = {}) {
+  const entries = classCBoundaries.flatMap((boundary) => boundary.entries);
+  const lines = entries.reduce((sum, entry) => sum + entry.lines, 0);
+  return {
+    recordedFiles: entries.length,
+    recordedLines: lines,
+    ceilingFiles: entries.length,
+    ceilingLines: lines,
+    amendments: [],
+    ...overrides
+  };
 }
 
 test("a domain literal planted in a resolver body yields the exact RESOLVER_BOUNDARY_DOMAIN_VOCABULARY finding", async () => {
@@ -196,6 +249,157 @@ test("a nonzero mechanic outside a resolver boundary yields NON_RESOLVER_HAND_AU
   assert.ok(evidence.findings.some((finding) => finding.mechanic === "serialization"));
 });
 
+test("a Class C file planted inside a resolver boundary yields RESOLVER_CLASS_C_GROWTH", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const planted = "languages/typescript/src/kernel/bootstrap/planted-class-c.mjs";
+  const evidence = await provider.execute(syntheticInput([{
+    path: planted,
+    content: "export const envelope = { contractId: 'example.v1' };\n",
+    origin: "RESOLVER_BODY"
+  }], [], [], 0, classCHome()));
+  assert.equal(evidence.conforming, false);
+  assert.ok(evidence.findings.some((finding) =>
+    finding.rule === "K032" && finding.disposition === "RESOLVER_CLASS_C_GROWTH" && finding.file === planted));
+});
+
+test("removing the planted Class C file clears the K032 finding", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const evidence = await provider.execute(syntheticInput([], [], [], 0, classCHome()));
+  assert.equal(evidence.conforming, true);
+  assert.deepEqual(evidence.findings, []);
+});
+
+test("a recorded Class C file that grows beyond its recorded lines yields RESOLVER_CLASS_C_GROWTH", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const file = "languages/typescript/src/kernel/bootstrap/recorded-class-c.mjs";
+  const content = "export const a = { x: 1 };\nexport const b = { y: 2 };\nexport const c = { z: 3 };\n";
+  const classCBoundaries = classCHome([classCEntry(file, 2)]);
+  const evidence = await provider.execute(syntheticInput([{
+    path: file, content, origin: "RESOLVER_BODY"
+  }], [], [], 0, classCBoundaries, classCBaselineFor(classCBoundaries)));
+  assert.equal(evidence.conforming, false);
+  assert.deepEqual(evidence.findings.filter((finding) => finding.rule === "K032").map((finding) => ({
+    file: finding.file, line: finding.line, disposition: finding.disposition, count: finding.count
+  })), [{ file, line: 3, disposition: "RESOLVER_CLASS_C_GROWTH", count: 1 }]);
+});
+
+test("a recorded Class C line reduction is always allowed", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const file = "languages/typescript/src/kernel/bootstrap/recorded-class-c.mjs";
+  const classCBoundaries = classCHome([classCEntry(file, 10)]);
+  const evidence = await provider.execute(syntheticInput([{
+    path: file,
+    content: "export const a = { x: 1 };\nexport const b = { y: 2 };\n",
+    origin: "RESOLVER_BODY"
+  }], [], [], 0, classCBoundaries, classCBaselineFor(classCBoundaries)));
+  assert.equal(evidence.conforming, true, JSON.stringify(evidence.findings, null, 2));
+  assert.deepEqual(evidence.findings, []);
+});
+
+test("a declared boundary with no Class C classification yields RESOLVER_CLASS_C_UNOBLIGATED", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const input = syntheticInput([], [], [], 0, classCHome());
+  input.boundaries.push({
+    language: "node",
+    manifestRef: "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+    boundaryPath: "languages/typescript/runtimes/node/some-provider.mjs"
+  });
+  const evidence = await provider.execute(input);
+  assert.equal(evidence.conforming, false);
+  assert.deepEqual(evidence.findings.map((finding) => ({
+    rule: finding.rule, file: finding.file, disposition: finding.disposition
+  })), [{
+    rule: "K032",
+    file: "languages/typescript/runtimes/node/some-provider.mjs",
+    disposition: "RESOLVER_CLASS_C_UNOBLIGATED"
+  }]);
+});
+
+test("a Class C entry without a recorded successor yields RESOLVER_CLASS_C_UNOBLIGATED", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const file = "languages/typescript/src/kernel/bootstrap/recorded-class-c.mjs";
+  const classCBoundaries = classCHome([classCEntry(file, 1, { successor: "" })]);
+  const evidence = await provider.execute(syntheticInput([{
+    path: file, content: "export const a = { x: 1 };\n", origin: "RESOLVER_BODY"
+  }], [], [], 0, classCBoundaries, classCBaselineFor(classCBoundaries)));
+  assert.equal(evidence.conforming, false);
+  assert.deepEqual(evidence.findings.map((finding) => ({
+    rule: finding.rule, file: finding.file, disposition: finding.disposition
+  })), [{ rule: "K032", file, disposition: "RESOLVER_CLASS_C_UNOBLIGATED" }]);
+});
+
+test("a bare baseline expansion without a recorded successor fails as unrecorded", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const evidence = await provider.execute(syntheticInput([], [], [], 0, [], {
+    recordedFiles: 0,
+    recordedLines: 0,
+    ceilingFiles: 1,
+    ceilingLines: 10,
+    amendments: []
+  }));
+  assert.equal(evidence.conforming, false);
+  assert.deepEqual(evidence.findings.map((finding) => ({
+    rule: finding.rule, file: finding.file, disposition: finding.disposition
+  })), [{
+    rule: "K032",
+    file: "governance/resolver-class-c-baseline.policy.v1.json",
+    disposition: "RESOLVER_CLASS_C_BASELINE_UNRECORDED"
+  }]);
+});
+
+test("an amendment naming successor and revisit trigger admits a raised ceiling", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const file = "languages/typescript/src/kernel/bootstrap/recorded-class-c.mjs";
+  const evidence = await provider.execute(syntheticInput([{
+    path: file, content: "export const a = { x: 1 };\n", origin: "RESOLVER_BODY"
+  }], [], [], 0, classCHome([classCEntry(file, 1)]), {
+    recordedFiles: 0,
+    recordedLines: 0,
+    ceilingFiles: 1,
+    ceilingLines: 1,
+    amendments: [{
+      recordedAt: "2026-09-20",
+      reason: "acceptance pilot opens one recorded Class C entry",
+      successor: "shared sfx-kernel-acceptance-suite decision body",
+      revisitTrigger: "sej-slice-1-acceptance"
+    }]
+  }));
+  assert.equal(evidence.conforming, true, JSON.stringify(evidence.findings, null, 2));
+  assert.deepEqual(evidence.findings, []);
+});
+
+test("recorded Class C entries above the governed ceiling fail as unrecorded", async () => {
+  const { ResolverBoundarySterilityProvider } = await modules();
+  const provider = new ResolverBoundarySterilityProvider();
+  const file = "languages/typescript/src/kernel/bootstrap/recorded-class-c.mjs";
+  const evidence = await provider.execute(syntheticInput([{
+    path: file, content: "export const a = { x: 1 };\n", origin: "RESOLVER_BODY"
+  }], [], [], 0, classCHome([classCEntry(file, 9)]), {
+    recordedFiles: 0,
+    recordedLines: 0,
+    ceilingFiles: 1,
+    ceilingLines: 3,
+    amendments: [{
+      recordedAt: "2026-09-20",
+      reason: "recorded amendment",
+      successor: "shared decision body",
+      revisitTrigger: "sej-slice-1-acceptance"
+    }]
+  }));
+  assert.equal(evidence.conforming, false);
+  assert.ok(evidence.findings.some((finding) =>
+    finding.rule === "K032" && finding.disposition === "RESOLVER_CLASS_C_BASELINE_UNRECORDED"
+    && /exceed the governed ceiling/u.test(finding.detail)));
+});
+
 test("the repository resolver bodies are domain-neutral and the projected surface is mechanically sterile", async () => {
   const { runResolverBoundarySterilityVerification } = await modules();
   const result = await runResolverBoundarySterilityVerification({
@@ -207,8 +411,12 @@ test("the repository resolver bodies are domain-neutral and the projected surfac
   assert.ok(evidence.scannedResolverBodies > 0, "the resolver-body surface cannot be empty");
   assert.ok(evidence.scannedProjectedExecutables > 0, "the projected executable surface cannot be empty");
   assert.equal(evidence.groundStatements > 0, true, "the enumerated statement ground cannot be empty");
+  assert.ok(evidence.recordedClassCFiles > 0, "the Class C baseline cannot be empty");
+  assert.ok(evidence.recordedClassCLines > 0, "the Class C baseline cannot be empty");
   assert.deepEqual(evidence.findings.filter((finding) => finding.rule === "K031"), [],
     JSON.stringify(evidence.findings.filter((finding) => finding.rule === "K031"), null, 2));
+  assert.deepEqual(evidence.findings.filter((finding) => finding.rule === "K032"), [],
+    JSON.stringify(evidence.findings.filter((finding) => finding.rule === "K032"), null, 2));
   assert.equal(result.closure.obligationDisposition.kind, "SATISFIED", JSON.stringify(evidence.findings, null, 2));
   assert.equal(result.closure.experienceDisposition, "REALIZED");
   assert.deepEqual(result.observations.map((item) => item.stepId), [

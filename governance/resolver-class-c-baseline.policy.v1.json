@@ -1,0 +1,1043 @@
+{
+  "policyType": "resolver-class-c-baseline-policy.v1",
+  "policyVersion": "1.0.0",
+  "rule": "K032",
+  "disposition": "RESOLVER_CLASS_C_GROWTH",
+  "unobligatedDisposition": "RESOLVER_CLASS_C_UNOBLIGATED",
+  "unrecordedDisposition": "RESOLVER_CLASS_C_BASELINE_UNRECORDED",
+  "description": "Class C surface inside declared language-resolver boundaries is orchestration, validation, DTO stitching, rendering and admission-chain work that is not resolving language and must shrink monotonically as it is replaced by admitted semantic executable JSON executed by the boundary's own interpreter. A recorded Class C file may not grow beyond its recorded line count; an executable surface inside a boundary that is neither a recorded Class C entry nor a declared primitive body is unclassified and fails; and a Class C entry with no recorded classification, successor, disposition or revisit trigger is unobligated. Reduction is always allowed and needs no amendment. The recorded baseline may move upward only when the policy records an amendment naming the successor and revisit trigger; a bare baseline expansion is rejected as unrecorded. The classifier is the existing twelve-counter mechanical-sterility evaluator that K029 already runs; no new counter is introduced.",
+  "classificationMethod": {
+    "sourceMeasure": "Source lines of the recorded file, counted by the shared loader (line terminators; a trailing newline terminates the last line). Build outputs (obj/, bin/, bin-*/, node_modules/) are excluded from the K032 surface because they are not tracked source.",
+    "fileClassification": "A file inside a declared resolver boundary is Class C when its declared classification is orchestration, validation, dto-stitching, rendering or admission-chain and the existing twelve-counter mechanical-sterility evaluator (tools/src/consumer-projection/proof/mechanical-sterility-evaluator.ts, the evaluator K029 runs) attributes forbidden executable mechanics to it.",
+    "lineJudgement": "A source line is Class C when it belongs to a Class C file. Lines in a boundary's declared primitiveSurface are interpreter or native-seam lines: they carry the generic resolution semantics or the irreplaceable platform effect and are not Class C.",
+    "unrecordedSurface": "An executable file inside a boundary that is not a recorded entry is classified by the existing evaluator alone: evaluator evidence means it is new Class C surface (RESOLVER_CLASS_C_GROWTH); no evaluator evidence means it is unclassified surface (RESOLVER_CLASS_C_UNOBLIGATED). Declared primitive bodies are excluded by name.",
+    "amendments": "An upward move of the ceiling above the recorded baseline is accepted only with a recorded amendment naming the successor and the revisit trigger. Downward moves and file-level reductions are always allowed."
+  },
+  "baseline": {
+    "recordedAt": "2026-09-20",
+    "revision": "d366010e2364fdddc17885a615e63269930582a0",
+    "files": 49,
+    "lines": 11913
+  },
+  "ceiling": {
+    "files": 49,
+    "lines": 11913
+  },
+  "amendments": [],
+  "classCSuccessor": "admitted semantic executable JSON executed by each boundary's admitted interpreter, with digest parity across the admitted corpus before the recorded hand-authored body is deleted",
+  "boundaries": [
+    {
+      "language": "cpp",
+      "manifestRef": "languages/cpp/binding/scenario-kernel-cpp.binding.json",
+      "boundaryPath": "languages/cpp/generated/execution",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/artifact_store_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/contract_catalog_admission.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_compilation_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_declared_read_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_effect_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_execution_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_mechanic_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_overlay_provider.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/execution_graph_scheduler.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/governed_effect_ports.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "cpp",
+      "manifestRef": "kernel/semantic-authority/consumer/cpp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/cpp/graph/transformation_evaluator.cpp",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "languages/csharp/binding/scenario-kernel-csharp.binding.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel",
+      "role": "CLASS_C_HOME",
+      "primitiveSurface": [
+        "languages/csharp/src/ScenarioKernel/bootstrap/CredentialRealization.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/CredentialStore.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseConnectBoundary.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/MechanicRegistry.cs",
+        "languages/csharp/src/ScenarioKernel/bootstrap/ProcessIsolation.cs",
+        "languages/csharp/src/ScenarioKernel/DispositionResolver.cs",
+        "languages/csharp/src/ScenarioKernel/Generated/ExecutionPorts.cs",
+        "languages/csharp/src/ScenarioKernel/Generated/ScenarioKernel.cs",
+        "languages/csharp/src/ScenarioKernel/Install/KernelInstallContract.cs",
+        "languages/csharp/src/ScenarioKernel/Install/KernelInstaller.cs",
+        "languages/csharp/src/ScenarioKernel/Properties/AssemblyInfo.cs",
+        "languages/csharp/src/ScenarioKernel/ScenarioKernel.cs"
+      ],
+      "entries": [
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/AuthorityRead.cs",
+          "lines": 85,
+          "classification": "admission-chain",
+          "successor": "declared authority and read-dispatch rows resolved through the admitted data-access boundary",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/BootCredential.cs",
+          "lines": 77,
+          "classification": "orchestration",
+          "successor": "declared credential operation rows bound to the native vault primitive",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/CommandCarrier.cs",
+          "lines": 577,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/DataAccessAuthoritySchema.cs",
+          "lines": 64,
+          "classification": "validation",
+          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/DeclaredOperationCarrier.cs",
+          "lines": 126,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/DeliveryRead.cs",
+          "lines": 45,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/DisplayOutput.cs",
+          "lines": 337,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/InvocationBoot.cs",
+          "lines": 578,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelEntry.cs",
+          "lines": 710,
+          "classification": "orchestration",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+          "lines": 105,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/bootstrap/RuntimeConfiguration.cs",
+          "lines": 104,
+          "classification": "validation",
+          "successor": "declared runtime configuration precedence resolved as transformation data",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/Install/EstateSwitch.cs",
+          "lines": 94,
+          "classification": "orchestration",
+          "successor": "declared estate switch lifecycle over the native database boundary",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/Install/KernelAcceptance.cs",
+          "lines": 443,
+          "classification": "validation",
+          "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-1-acceptance"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/Install/KernelInstallCommand.cs",
+          "lines": 208,
+          "classification": "admission-chain",
+          "successor": "declared installer lifecycle graph over the native file and digest effect ports",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/Install/KernelProvision.cs",
+          "lines": 146,
+          "classification": "orchestration",
+          "successor": "declared provision lifecycle over the native credential effects",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/csharp/src/ScenarioKernel/Install/ProviderAddCommand.cs",
+          "lines": 450,
+          "classification": "admission-chain",
+          "successor": "declared provider-add lifecycle graph over the declared-change conveyor",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        }
+      ]
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/FilesystemArtifactStoreProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/ProjectedCapabilityInvocationProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/ExecutionPatternResolvers.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompilationProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphDeclaredReadProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphEffectProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphExecutionProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphMechanicProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphOverlayProvider.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "csharp",
+      "manifestRef": "kernel/semantic-authority/consumer/csharp-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "languages/go/binding/scenario-kernel-go.binding.json",
+      "boundaryPath": "languages/go/kernel",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/execution_graph.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_artifact_store_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_compilation_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_consumer_host.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_declared_read_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_effect_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_execution_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_mechanic_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/graph_overlay_provider.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "go",
+      "manifestRef": "kernel/semantic-authority/consumer/go-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/go/platform/platform.go",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "languages/java/binding/scenario-kernel-java.binding.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/kernel",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphArtifactStoreProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphCompilationProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphConsumerHost.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphDeclaredReadProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphEffectProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphExecutionProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphMechanicProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphOverlayProvider.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "java",
+      "manifestRef": "kernel/semantic-authority/consumer/java-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/filesystem_artifact_store_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compilation_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_declared_read_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_effect_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_execution_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_mechanic_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_overlay_provider.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "languages/python/binding/scenario-kernel-python.binding.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/kernel",
+      "role": "CLASS_C_HOME",
+      "primitiveSurface": [
+        "languages/python/src/scenario_kernel/kernel/__init__.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/__init__.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/credential_realization.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/credential_store.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/database_connect_boundary.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/mechanic_registry.py",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/process_isolation.py",
+        "languages/python/src/scenario_kernel/kernel/disposition_resolver.py",
+        "languages/python/src/scenario_kernel/kernel/install/__init__.py",
+        "languages/python/src/scenario_kernel/kernel/scenario_kernel.py"
+      ],
+      "entries": [
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/authority_read.py",
+          "lines": 116,
+          "classification": "admission-chain",
+          "successor": "declared authority and read-dispatch rows resolved through the admitted data-access boundary",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/boot_credential.py",
+          "lines": 87,
+          "classification": "orchestration",
+          "successor": "declared credential operation rows bound to the native vault primitive",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/command_carrier.py",
+          "lines": 579,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/data_access_authority_schema.py",
+          "lines": 61,
+          "classification": "validation",
+          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_operation_carrier.py",
+          "lines": 152,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/delivery_read.py",
+          "lines": 41,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/display_output.py",
+          "lines": 228,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/entry.py",
+          "lines": 649,
+          "classification": "orchestration",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/invocation_boot.py",
+          "lines": 491,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+          "lines": 122,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/bootstrap/runtime_configuration.py",
+          "lines": 107,
+          "classification": "validation",
+          "successor": "declared runtime configuration precedence resolved as transformation data",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/install/kernel_acceptance.py",
+          "lines": 377,
+          "classification": "validation",
+          "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-1-acceptance"
+        },
+        {
+          "file": "languages/python/src/scenario_kernel/kernel/install/kernel_install.py",
+          "lines": 974,
+          "classification": "admission-chain",
+          "successor": "declared installer lifecycle graph over the native file and digest effect ports",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        }
+      ]
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/platform/execution_graph.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "python",
+      "manifestRef": "kernel/semantic-authority/consumer/python-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/python/src/scenario_kernel/platform/execution_pattern_resolvers.py",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/bounded-base64-byte-digest-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/canonical-capability-feature-resolution-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/execution-evidence-evaluators-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/execution-pattern-resolvers.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/external-credential-reference-binding-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/external-observation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/filesystem-artifact-store-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/generic-llm-connector-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-disposable-root-lifecycle-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-external-root-batch-materialization-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-external-root-consumer-projection-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-external-root-observation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-file-system-shaping-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-http-exchange-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-repository-observation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-serial-execution-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-target-execution-observation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-tooling-binding-transaction-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/governed-tooling-migration-operation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/native-mechanic-primitives.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/os-environment-credential-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/schema-contract-admission-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/secret-vault-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-carrier-evaluator-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-carrier-validator/index.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-compilation-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-declared-read-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-effect-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-execution-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-mechanic-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph-overlay-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-execution-graph/scheduler.js",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "node",
+      "manifestRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
+      "boundaryPath": "languages/typescript/runtimes/node/semantic-vector-index-provider.mjs",
+      "role": "INTERPRETER"
+    },
+    {
+      "language": "typescript",
+      "manifestRef": "languages/typescript/binding/scenario-kernel-node.binding.json",
+      "boundaryPath": "languages/typescript/src/kernel",
+      "role": "CLASS_C_HOME",
+      "primitiveSurface": [
+        "languages/typescript/src/kernel/bootstrap/credential-realization.mjs",
+        "languages/typescript/src/kernel/bootstrap/data-access.mjs",
+        "languages/typescript/src/kernel/bootstrap/database-connect-boundary.mjs",
+        "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
+        "languages/typescript/src/kernel/bootstrap/mechanic-registry.mjs",
+        "languages/typescript/src/kernel/bootstrap/process-restriction.mjs",
+        "languages/typescript/src/kernel/disposition-resolver.ts",
+        "languages/typescript/src/kernel/host/capability-host-ports.ts",
+        "languages/typescript/src/kernel/host/index.ts",
+        "languages/typescript/src/kernel/host/load-provider.ts",
+        "languages/typescript/src/kernel/host/tool-capability-host.ts",
+        "languages/typescript/src/kernel/index.ts",
+        "languages/typescript/src/kernel/scenario-kernel.ts"
+      ],
+      "entries": [
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/authority-read.mjs",
+          "lines": 55,
+          "classification": "admission-chain",
+          "successor": "declared authority and read-dispatch rows resolved through the admitted data-access boundary",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/boot-credential.mjs",
+          "lines": 78,
+          "classification": "orchestration",
+          "successor": "declared credential operation rows bound to the native vault primitive",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/change-verification.mjs",
+          "lines": 79,
+          "classification": "validation",
+          "successor": "declared verification recipe evaluated by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+          "lines": 619,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/data-access-authority-schema.mjs",
+          "lines": 44,
+          "classification": "validation",
+          "successor": "admitted sda-kernel-boot-data-access-authority.v1 schema admission",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+          "lines": 202,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/declared-operation-carrier.mjs",
+          "lines": 95,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/delivery-read.mjs",
+          "lines": 17,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/display-output.mjs",
+          "lines": 163,
+          "classification": "rendering",
+          "successor": "declared display-block document emitted by the generic display emitter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/entry.mjs",
+          "lines": 410,
+          "classification": "orchestration",
+          "successor": "declared command carrier graph (execution-pattern.v1 sequence/selection/broadcast/failure) resolved by the admitted pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/execute-declared-change.mjs",
+          "lines": 59,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/inflight-bundle.mjs",
+          "lines": 69,
+          "classification": "admission-chain",
+          "successor": "declared bundle extraction transformation",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/invocation-boot.mjs",
+          "lines": 184,
+          "classification": "dto-stitching",
+          "successor": "admitted SEJ envelope projection (object/path/if/merge) executed by the shared transformation engine",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-2-envelope-construction"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/invoke-from-transaction.mjs",
+          "lines": 164,
+          "classification": "orchestration",
+          "successor": "declared invocation lifecycle graph over the native transaction scope",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/project.mjs",
+          "lines": 154,
+          "classification": "orchestration",
+          "successor": "declared projection lifecycle rows resolved by the capability host",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-6-tooling-and-projector-retirement"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/run-declared-change.mjs",
+          "lines": 50,
+          "classification": "admission-chain",
+          "successor": "declared-change-conveyor.v1 graph resolved by the admitted execution-pattern interpreter",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/run-migration.mjs",
+          "lines": 72,
+          "classification": "orchestration",
+          "successor": "declared migration runner steps resolved from authority",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        },
+        {
+          "file": "languages/typescript/src/kernel/bootstrap/runtime-configuration.mjs",
+          "lines": 74,
+          "classification": "validation",
+          "successor": "declared runtime configuration precedence resolved as transformation data",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-3-boot-and-command-behavior"
+        },
+        {
+          "file": "languages/typescript/src/kernel/install/kernel-acceptance.mjs",
+          "lines": 322,
+          "classification": "validation",
+          "successor": "shared sfx-kernel-acceptance-suite decision body executed by the admitted transformation engine (acceptance pilot)",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-1-acceptance"
+        },
+        {
+          "file": "languages/typescript/src/kernel/install/kernel-install.mjs",
+          "lines": 870,
+          "classification": "admission-chain",
+          "successor": "declared installer lifecycle graph over the native file and digest effect ports",
+          "disposition": "OPEN",
+          "revisitTrigger": "sej-slice-4-declared-change-workflow"
+        }
+      ]
+    }
+  ]
+}

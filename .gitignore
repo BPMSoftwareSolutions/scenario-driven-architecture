@@ -9,6 +9,7 @@ tmp/
 # .NET build output
 bin/
 obj/
+bin-*/
 
 # TypeScript build output
 dist/

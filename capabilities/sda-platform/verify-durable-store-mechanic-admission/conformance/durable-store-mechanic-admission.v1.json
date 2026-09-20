@@ -18,8 +18,8 @@
     {
       "mechanicFamilyId": "platform-effect-mechanics.v1",
       "sourceRef": "kernel/semantic-authority/consumer/platform-effect-mechanics.authority.v1.json",
-      "sourceDigest": "sha256:526b4ee403120209fa446b1607f49b52bd2035f229917a2009447ca45b63a997",
-      "authorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+      "sourceDigest": "sha256:abeded58103e18e5fd978ca5e0a1d09186a4db7317363b4ce9db537547a6db99",
+      "authorityDigest": "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf",
       "admittedMechanics": [
         "exclusive-create-or-exact-match",
         "atomic-current-pointer-compare-and-swap"
@@ -28,10 +28,10 @@
   ],
   "registryBinding": {
     "registryRef": "kernel/semantic-authority/consumer/node-mechanic-registry.authority.v1.json",
-    "registryDigest": "sha256:aaf47021fd633d4b16f32feb1a82c154934b1fa4b55bce03d0b8bfedbeb65d94",
+    "registryDigest": "sha256:468848c9b46a5cf0b19cda2ab0dc3ed80ef8cc20501b6c627d2e05ec5a0eaa92",
     "pinnedMechanicAuthorityDigests": [
       "sha256:533b856ded71d2e6334dd2f4911b1ec5edb265c4cdc3e79620584fe4cdca1877",
-      "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac"
+      "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf"
     ]
   },
   "predecessor": {
@@ -62,7 +62,7 @@
       "partitionId": "EFFECT_MECHANICS_TESTIMONY_GOVERNED",
       "proves": "exclusive-create-or-exact-match and atomic-current-pointer-compare-and-swap compose from admitted filesystem effects (existence check, staged temporary write, atomic rename) under testimony-governed determinism.",
       "evidenceDigests": [
-        "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+        "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf",
         "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"
@@ -87,7 +87,7 @@
       "partitionId": "GENERATION_IDENTITY_AUTHORITY_OWNED",
       "proves": "The CAS mechanic receives the complete expected-current and proposed-next pointer states and performs compare plus atomic replace only; generation identity is never calculated by the mechanic.",
       "evidenceDigests": [
-        "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac",
+        "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf",
         "sha256:f8fb62123b3f2a6c6b7c20d9d772bc53971f658b0223bb12f824ee46459c1919"
       ],
       "disposition": "SATISFIED"

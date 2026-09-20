@@ -310,8 +310,144 @@
         "conformance/execution-graph/mechanics/atomic-current-pointer-compare-and-swap.v1"
       ],
       "nativeFloor": true
+    },
+    {
+      "mechanicId": "resolve-declared-read",
+      "meaning": "Execute a declared read by readId through the bound store provider and return a result whose declared recordset shape is admitted. The statement is resolved from declared authority; the mechanic never accepts statement text.",
+      "input": "declared readId, bound read input, pinned session",
+      "output": "contract-validated read result",
+      "inputContractId": "mechanic:resolve-declared-read:input.v1",
+      "outcomeContractId": "mechanic:resolve-declared-read:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "observation",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/resolve-declared-read.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "open-pinned-session",
+      "meaning": "Acquire the store session under the declared session policy and pin it to the requesting scope. The session policy stays declared; the mechanic only realizes the bound store's session.",
+      "input": "declared sessionPolicy identity, effect context",
+      "output": "pinned session handle",
+      "inputContractId": "mechanic:open-pinned-session:input.v1",
+      "outcomeContractId": "mechanic:open-pinned-session:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/open-pinned-session.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "close-session",
+      "meaning": "Release a pinned store session. A caller cannot omit cleanup; the owning scope closes or rolls back before it completes.",
+      "input": "pinned session handle",
+      "output": "session release testimony",
+      "inputContractId": "mechanic:close-session:input.v1",
+      "outcomeContractId": "mechanic:close-session:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/close-session.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "execute-declared-change",
+      "meaning": "Execute a declared change operation by changeId with driver-bound parameters on the caller's pinned session. Parameter values bind as parameters; statement text is never accepted or constructed from the change document.",
+      "input": "declared changeId, bound parameter map, pinned session",
+      "output": "change result testimony",
+      "inputContractId": "mechanic:execute-declared-change:input.v1",
+      "outcomeContractId": "mechanic:execute-declared-change:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/execute-declared-change.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "begin-change-scope",
+      "meaning": "Begin the declared change scope at the declared transaction isolation on the one native session. The store plugin owns the scope lifetime; the declaration states the required isolation.",
+      "input": "pinned session, declared transaction requirement",
+      "output": "change scope testimony",
+      "inputContractId": "mechanic:begin-change-scope:input.v1",
+      "outcomeContractId": "mechanic:begin-change-scope:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/begin-change-scope.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "commit-change-scope",
+      "meaning": "Commit the declared change scope only after result admission and guard restoration succeed. Reachable solely through the declaring owner; individual statements cannot commit.",
+      "input": "change scope handle, admitted result, restoration testimony",
+      "output": "commit testimony",
+      "inputContractId": "mechanic:commit-change-scope:input.v1",
+      "outcomeContractId": "mechanic:commit-change-scope:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/commit-change-scope.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "abandon-change-scope",
+      "meaning": "Roll back the declared change scope on any failure, cancellation, malformed plan, or early return. Cleanup is mandatory and cannot be skipped by omitting a graph node.",
+      "input": "change scope handle, failure testimony",
+      "output": "abandon testimony",
+      "inputContractId": "mechanic:abandon-change-scope:input.v1",
+      "outcomeContractId": "mechanic:abandon-change-scope:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "effect",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/abandon-change-scope.v1"
+      ],
+      "nativeFloor": true
+    },
+    {
+      "mechanicId": "resolve-store-capability",
+      "meaning": "Report what the bound store supports (same-session read-your-writes, rollback, locks, restoring guards) so a declaration can fail closed rather than fail late against a store that cannot honour it.",
+      "input": "bound store identity",
+      "output": "store capability observation",
+      "inputContractId": "mechanic:resolve-store-capability:input.v1",
+      "outcomeContractId": "mechanic:resolve-store-capability:outcome.v1",
+      "determinism": "testimony-governed",
+      "effectClassification": "observation",
+      "sourceProfiles": [
+        "platform-effect-provider.v1"
+      ],
+      "conformanceRefs": [
+        "conformance/execution-graph/mechanics/resolve-store-capability.v1"
+      ],
+      "nativeFloor": true
     }
   ],
   "digestAlgorithm": "sha256 of canonical recursive-key-order JSON excluding authorityDigest",
-  "authorityDigest": "sha256:3b39afa785c925525086acddb65166fad1e52001ddcd6d66bc65448e5efe0bac"
+  "authorityDigest": "sha256:2fff01f6c1338a5e43f61c969eb71255e626d1815f3a49984cc1210adf2e81bf"
 }

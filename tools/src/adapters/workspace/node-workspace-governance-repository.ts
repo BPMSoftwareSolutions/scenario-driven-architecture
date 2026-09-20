@@ -14,7 +14,9 @@ import type {
   ResolverBoundaryDeclaration,
   ResolverBoundaryExecutableFile,
   ResolverBoundarySterilityInput,
-  ResolverBoundaryVocabularyTerm
+  ResolverBoundaryVocabularyTerm,
+  ResolverClassCBaseline,
+  ResolverClassCBoundary
 } from "../../capabilities/workspace-governance/verify-resolver-boundary-sterility/model.js";
 import { languageEcosystemRoot } from "./language-ecosystem-root.js";
 
@@ -180,6 +182,55 @@ export class NodeWorkspaceGovernanceRepository {
     }));
     const statementBaseline = statementPolicy.baseline?.groundStatements ?? statements.length;
 
+    const classCPolicyPath = path.join(
+      this.repositoryRoot, "governance", "resolver-class-c-baseline.policy.v1.json"
+    );
+    const classCPolicy = JSON.parse(fs.readFileSync(classCPolicyPath, "utf8")) as {
+      readonly baseline?: { readonly files?: number; readonly lines?: number };
+      readonly ceiling?: { readonly files?: number; readonly lines?: number };
+      readonly amendments?: readonly {
+        readonly recordedAt: string;
+        readonly reason: string;
+        readonly successor: string;
+        readonly revisitTrigger: string;
+      }[];
+      readonly boundaries?: readonly {
+        readonly language: string;
+        readonly manifestRef: string;
+        readonly boundaryPath: string;
+        readonly role: "CLASS_C_HOME" | "INTERPRETER";
+        readonly primitiveSurface?: readonly string[];
+        readonly entries?: readonly {
+          readonly file: string;
+          readonly lines: number;
+          readonly classification: string;
+          readonly successor: string;
+          readonly disposition: string;
+          readonly revisitTrigger: string;
+        }[];
+      }[];
+    };
+    const classCBoundaries: ResolverClassCBoundary[] = (classCPolicy.boundaries ?? []).map((boundary) => ({
+      language: boundary.language,
+      manifestRef: boundary.manifestRef,
+      boundaryPath: boundary.boundaryPath,
+      role: boundary.role,
+      primitiveSurface: boundary.primitiveSurface ?? [],
+      entries: boundary.entries ?? []
+    }));
+    const classCBaseline: ResolverClassCBaseline = {
+      recordedFiles: classCPolicy.baseline?.files ?? 0,
+      recordedLines: classCPolicy.baseline?.lines ?? 0,
+      ceilingFiles: classCPolicy.ceiling?.files ?? 0,
+      ceilingLines: classCPolicy.ceiling?.lines ?? 0,
+      amendments: (classCPolicy.amendments ?? []).map((amendment) => ({
+        recordedAt: amendment.recordedAt,
+        reason: amendment.reason,
+        successor: amendment.successor,
+        revisitTrigger: amendment.revisitTrigger
+      }))
+    };
+
     const languagesRoot = path.join(this.repositoryRoot, "languages");
     const boundaries: ResolverBoundaryDeclaration[] = [];
     const declaredBoundaries: { readonly declaration: ResolverBoundaryDeclaration; readonly absolute: string }[] = [];
@@ -238,7 +289,7 @@ export class NodeWorkspaceGovernanceRepository {
       }
     }
 
-    return { boundaries, executables, vocabulary, statements, statementBaseline, conformanceHarnessPatterns };
+    return { boundaries, executables, vocabulary, statements, statementBaseline, classCBoundaries, classCBaseline, conformanceHarnessPatterns };
   }
 
   private nativeMechanicProviderBodies(): {

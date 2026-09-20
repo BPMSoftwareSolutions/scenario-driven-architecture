@@ -12,14 +12,15 @@ implements ObligationEvaluator<ResolverBoundarySterilityEvidence> {
     const ruleK030 = evidence.findings.filter((finding) => finding.rule === "K030").length;
     const ruleK029 = evidence.findings.filter((finding) => finding.rule === "K029").length;
     const ruleK031 = evidence.findings.filter((finding) => finding.rule === "K031").length;
+    const ruleK032 = evidence.findings.filter((finding) => finding.rule === "K032").length;
     return {
       kind: evidence.conforming ? "SATISFIED" : "NOT_SATISFIED",
       conditionEvidence: [{
         conditionId: CONDITION_ID,
         disposition: evidence.conforming ? "SATISFIED" : "NOT_SATISFIED",
         detail: evidence.conforming
-          ? `${evidence.scannedResolverBodies} resolver body(ies) domain-neutral against ${evidence.vocabularyTerms} governed term(s); ${evidence.scannedProjectedExecutables} projected executable(s) mechanically sterile; every resolver statement matches one of ${evidence.groundStatements} enumerated ground(s)`
-          : `${ruleK030} resolver vocabulary finding(s), ${ruleK029} non-resolver mechanic finding(s), and ${ruleK031} resolver statement finding(s)`
+          ? `${evidence.scannedResolverBodies} resolver body(ies) domain-neutral against ${evidence.vocabularyTerms} governed term(s); ${evidence.scannedProjectedExecutables} projected executable(s) mechanically sterile; every resolver statement matches one of ${evidence.groundStatements} enumerated ground(s); ${evidence.recordedClassCFiles} Class C file(s) across ${evidence.recordedClassCLines} line(s) hold the shrink-only baseline`
+          : `${ruleK030} resolver vocabulary finding(s), ${ruleK029} non-resolver mechanic finding(s), ${ruleK031} resolver statement finding(s), and ${ruleK032} Class C baseline finding(s)`
       }]
     };
   }

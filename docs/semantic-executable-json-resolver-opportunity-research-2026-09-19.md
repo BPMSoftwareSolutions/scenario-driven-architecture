@@ -6,6 +6,10 @@
 **Related:** [Kernel domain-leakage remediation strategy](kernel-domain-leakage-remediation-strategy-2026-09-19.md), ADR-0013 §4 (the fractal closure)
 **Question:** how much of the kernel is not resolving language, and what would it cost to move that surface into semantic executable JSON?
 
+**Implementation plan:** [SEJ migration plan](semantic-executable-json-migration-plan-2026-09-19.md)
+turns this research into a staged extraction, beginning with acceptance decisions,
+and distinguishes the current implementation from the historical measurements below.
+
 ## Summary of findings
 
 The central finding is not that SDA should adopt semantic executable JSON. It is
