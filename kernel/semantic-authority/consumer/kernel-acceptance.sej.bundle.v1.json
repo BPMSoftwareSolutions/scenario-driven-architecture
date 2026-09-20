@@ -1,0 +1,7 @@
+{
+  "bundleType": "semantic-transformation-bundle.v1",
+  "authorityRef": "kernel-acceptance.sej.v1.json",
+  "profileDigest": "sha256:21cb8f02e915c83cb26c675f5b0bd8c68a6b60d246d56f685ba1188f5554acdb",
+  "authorityDigest": "sha256:c0c2a12d65a3f013fa9ba590d932228c0cf1bc28fa767dede8a34182e7f21c83",
+  "profileRef": "sej-pure-profile.v1.json"
+}

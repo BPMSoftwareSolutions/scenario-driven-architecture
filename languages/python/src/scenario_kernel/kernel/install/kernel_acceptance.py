@@ -25,6 +25,29 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from functools import cache
+from scenario_kernel.adapters.semantic_transformation_program import load_transformation_program
+
+_SEJ_ROOT = Path(__file__).resolve().parents[6] / "kernel/semantic-authority/consumer"
+_SEJ_BUNDLE = json.loads((_SEJ_ROOT / "kernel-acceptance.sej.bundle.v1.json").read_bytes())
+ACCEPTANCE_SEJ_AUTHORITY_DIGEST = _SEJ_BUNDLE["authorityDigest"]
+
+
+@cache
+def _acceptance_program():
+    return load_transformation_program(
+        (_SEJ_ROOT / _SEJ_BUNDLE["authorityRef"]).read_bytes(),
+        (_SEJ_ROOT / _SEJ_BUNDLE["profileRef"]).read_bytes(), _SEJ_BUNDLE)
+
+
+def _acceptance_decision(entry, value):
+    from scenario_kernel.kernel.install.kernel_install import KernelInstallError
+    try:
+        return _acceptance_program().execute(entry, value)
+    except Exception as error:
+        raise KernelInstallError(getattr(error, "code", "SEJ_EXECUTION_REJECTED"), str(error), 4) from error
+
+
 ACCEPTANCE_RECEIPT_TYPE = "sfx-kernel-acceptance.v1"
 ACCEPTANCE_RECEIPT_NAME = "kernel-acceptance-receipt.json"
 SUITE_TYPE = "sfx-kernel-acceptance-suite.v1"
@@ -38,7 +61,7 @@ SUITE_READ_OPERATION = "kernelAcceptanceSuite"
 SUITE_READ_OBJECT = "kernel"
 SUITE_READ_VERB = "acceptance-suite"
 
-CONDITION_VOCABULARY = ("equals", "present", "number-greater-than", "empty", "one-of")
+CONDITION_VOCABULARY = tuple(_acceptance_program().execute("condition-vocabulary", None))
 
 
 def acceptance_environment(environment: dict[str, str] | None, credential_names: list[str]) -> tuple[dict[str, str], list[str]]:
@@ -52,157 +75,31 @@ def acceptance_environment(environment: dict[str, str] | None, credential_names:
     return scrubbed, present
 
 
+# These are value/ABI adapters; the decisions live in shared SEJ.
 def validate_suite(suite: Any) -> dict[str, Any]:
-    from scenario_kernel.kernel.install.kernel_install import KernelInstallError
-
-    if not isinstance(suite, dict) or suite.get("suiteType") != SUITE_TYPE:
-        raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                                 f"The acceptance suite must be a declared {SUITE_TYPE}.", 4)
-    if not isinstance(suite.get("suiteId"), str) or not suite["suiteId"]:
-        raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED", "The acceptance suite declares no suiteId.", 4)
-    invocations = suite.get("invocations")
-    if not isinstance(invocations, list) or not invocations:
-        raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                                 "The acceptance suite declares no invocations.", 4)
-    for invocation in invocations:
-        if not isinstance(invocation, dict):
-            raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED", "Every invocation must be an object.", 4)
-        missing = [field for field in ("id", "command", "operation", "request", "observed", "expect")
-                   if invocation.get(field) is None]
-        if missing:
-            raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                                     f"Invocation {invocation.get('id', '(unnamed)')} declares no {missing[0]}.", 4)
-        if not isinstance(invocation["observed"], list) or not invocation["observed"]:
-            raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                                     f"Invocation {invocation['id']} must declare observed paths.", 4)
-        if not isinstance(invocation["expect"], list) or not invocation["expect"]:
-            raise KernelInstallError("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                                     f"Invocation {invocation['id']} must declare expectations.", 4)
-    return suite
+    return _acceptance_decision("validate-suite", suite)
 
 
-def walk(root: Any, path: str | None) -> Any:
-    if root is None or not path:
-        return root
-    current = root
-    for segment in path.split("."):
-        if not isinstance(current, dict) or segment not in current:
-            return None
-        current = current[segment]
-    return current
+def walk(root: Any, projection_path: Any) -> Any:
+    return _acceptance_decision("walk", {"root": root, "path": projection_path})
 
 
 def project_observed(outcome: Any, observed: Any) -> dict[str, Any]:
-    from scenario_kernel.kernel.install.kernel_install import stable_json
-
-    projected: dict[str, Any] = {}
-    for projection in observed if isinstance(observed, list) else []:
-        if not isinstance(projection, dict):
-            continue
-        name = projection.get("name")
-        if not isinstance(name, str) or not name:
-            continue
-        value = walk(outcome, projection.get("path"))
-        # Round-trip through the stable serialization so a projected value is
-        # JSON data (tuples, sets and other interpreter types are not admitted).
-        projected[name] = json.loads(stable_json(value))
-    return projected
-
-
-def _json_equal(left: Any, right: Any) -> bool:
-    from scenario_kernel.kernel.install.kernel_install import stable_json
-
-    return stable_json(left) == stable_json(right)
-
-
-def _present(value: Any) -> bool:
-    if value is None:
-        return False
-    if isinstance(value, str):
-        return len(value) > 0
-    return True
-
-
-def _empty(value: Any) -> bool:
-    if value is None:
-        return True
-    if isinstance(value, (str, list, dict)):
-        return len(value) == 0
-    return False
+    return _acceptance_decision("project-observed", {"outcome": outcome, "observed": observed})
 
 
 def evaluate_condition(observed: dict[str, Any], condition: Any) -> str | None:
-    if not isinstance(condition, dict):
-        return "malformed declared condition"
-    kind = condition.get("condition")
-    path = condition.get("path")
-    if not isinstance(kind, str) or not isinstance(path, str) or not path:
-        return "malformed declared condition"
-    value = observed.get(path)
-    if kind == "equals":
-        return None if _json_equal(value, condition.get("value")) else f"equals {path} observed {json.dumps(value)}"
-    if kind == "present":
-        return None if _present(value) else f"present {path} absent"
-    if kind == "number-greater-than":
-        threshold = condition.get("value")
-        numeric = isinstance(value, (int, float)) and not isinstance(value, bool)
-        bound = isinstance(threshold, (int, float)) and not isinstance(threshold, bool)
-        return None if numeric and bound and value > threshold else \
-            f"number-greater-than {path} observed {json.dumps(value)} is not greater than {json.dumps(threshold)}"
-    if kind == "empty":
-        return None if _empty(value) else f"empty {path} is not empty"
-    if kind == "one-of":
-        values = condition.get("values")
-        if not isinstance(values, list) or not values:
-            return f"one-of {path} declares no values"
-        return None if any(_json_equal(value, candidate) for candidate in values) else \
-            f"one-of {path} observed {json.dumps(value)} is not one of the declared values"
-    return f"unknown declared condition {kind}"
+    return _acceptance_decision("evaluate-condition", {"observed": observed, "condition": condition})
 
 
 def evaluate_expectations(observed: dict[str, Any], expect: Any) -> tuple[str | None, str | None]:
-    rejections: list[str] = []
-    for alternative in expect if isinstance(expect, list) else []:
-        if not isinstance(alternative, dict):
-            continue
-        label = alternative.get("label") if isinstance(alternative.get("label"), str) else "declared"
-        unmet = [reason for reason in (
-            evaluate_condition(observed, condition)
-            for condition in (alternative.get("conditions") if isinstance(alternative.get("conditions"), list) else []))
-            if reason is not None]
-        if not unmet:
-            return label, None
-        rejections.append(f"{label}: {'; '.join(unmet)}")
-    return None, "no declared expectation matched (" + " | ".join(rejections) + ")"
+    result = _acceptance_decision("evaluate-expectations", {"observed": observed, "expect": expect})
+    return result["matchedExpectation"], result["failure"]
 
 
 def evaluate_delivery(invocation: dict[str, Any], exit_code: int, standard_output: str) -> dict[str, Any]:
-    delivery: Any = None
-    try:
-        delivery = json.loads(standard_output.lstrip("\ufeff"))
-    except ValueError:
-        delivery = None
-    if not isinstance(delivery, dict):
-        delivery = None
-    disposition = delivery.get("disposition") if delivery else None
-    error_code = (delivery.get("errorCode") if delivery else None) or (None if exit_code == 0 else f"EXIT_{exit_code}")
-    outcome = delivery.get("outcome") if delivery else None
-    observed = project_observed(outcome, invocation.get("observed"))
-    expected = invocation.get("expect") if isinstance(invocation.get("expect"), list) else []
-    if exit_code != 0 or disposition != "terminated" or not isinstance(outcome, dict):
-        return {
-            "disposition": disposition, "errorCode": error_code, "observed": observed, "expected": expected,
-            "matched": False, "matchedExpectation": None,
-            "failure": (
-                f"delivery did not terminate (exit {exit_code}, disposition {disposition or 'none'}, "
-                f"{error_code or 'no error code'})"
-            ),
-        }
-    matched_label, failure = evaluate_expectations(observed, expected)
-    return {
-        "disposition": disposition, "errorCode": error_code, "observed": observed, "expected": expected,
-        "matched": failure is None, "matchedExpectation": matched_label, "failure": failure,
-    }
+    return _acceptance_decision("evaluate-delivery", {
+        "invocation": invocation, "exitCode": exit_code, "standardOutput": standard_output})
 
 
 def _run_delivery(command: str, arguments: list[str], working_directory: Path, envelope: dict[str, Any],

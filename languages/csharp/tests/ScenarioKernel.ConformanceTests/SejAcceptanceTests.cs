@@ -1,0 +1,86 @@
+using System.Text.Json.Nodes;
+using System.Text.Json;
+using ScenarioKernel.Adapters.Consumer;
+using ScenarioKernel.Install;
+using System.Diagnostics;
+using Xunit.Abstractions;
+
+namespace ScenarioKernel.ConformanceTests;
+
+public sealed class SejAcceptanceTests(ITestOutputHelper output)
+{
+    private static byte[] Bytes(string path) => File.ReadAllBytes(Path.Combine(RepositoryPaths.RepositoryRoot, path));
+    private static JsonNode Read(string path) => JsonNode.Parse(Bytes(path), documentOptions: new JsonDocumentOptions { MaxDepth = 256 })!;
+
+    [Fact]
+    public void Shared_acceptance_corpus_resolves_locally()
+    {
+        const string root = "kernel/semantic-authority/consumer/";
+        var bundle = Read(root + "kernel-acceptance.sej.bundle.v1.json").AsObject();
+        var program = SemanticTransformationProgram.Load(Bytes(root + bundle["authorityRef"]!.GetValue<string>()),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle);
+        Assert.Equal(bundle["authorityDigest"]!.GetValue<string>(), KernelAcceptance.SemanticAuthorityDigest);
+        Assert.Throws<SemanticTransformationRefusalException>(() => SemanticTransformationProgram.Load("{}"u8.ToArray(),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle));
+        foreach (var vector in Read("conformance/corpus/sej/kernel-acceptance.v1.json")["vectors"]!.AsArray())
+        {
+            var id = vector!["id"]!.GetValue<string>();
+            JsonNode? Host() => vector["entry"]!.GetValue<string>() switch
+            {
+                "evaluate-delivery" => JsonSerializer.SerializeToNode(KernelAcceptance.EvaluateDelivery(vector["input"]!["invocation"]!.AsObject(),
+                    vector["input"]!["exitCode"]!.GetValue<int>(), vector["input"]!["standardOutput"]!.GetValue<string>()), new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                "validate-suite" => KernelAcceptance.ValidateSuite(vector["input"]!.AsObject()),
+                _ => program.Execute(vector["entry"]!.GetValue<string>(), vector["input"])
+            };
+            if (vector["refused"] is not null)
+            {
+                var error = Assert.Throws<SemanticTransformationRefusalException>(() => program.Execute(vector["entry"]!.GetValue<string>(), vector["input"]));
+                Assert.True(error.Code == vector["refused"]!.GetValue<string>(), id + ": " + error.Code);
+                Assert.Equal(vector["refused"]!.GetValue<string>(), Assert.Throws<KernelInstallException>(() => Host()).Code);
+            }
+            else
+            {
+                var actual = program.Execute(vector["entry"]!.GetValue<string>(), vector["input"]);
+                Assert.True(SemanticTransformationEngine.CanonicalJson(actual) == SemanticTransformationEngine.CanonicalJson(vector["expected"]),
+                    id + ": " + actual?.ToJsonString());
+                Assert.True(SemanticTransformationEngine.CanonicalJson(Host()) == SemanticTransformationEngine.CanonicalJson(vector["expected"]), id + ": native host");
+            }
+        }
+    }
+
+    [Fact]
+    public void Shared_pure_profile_and_denials()
+    {
+        foreach (var vector in Read("conformance/corpus/sej/pure-profile.v1.json")["vectors"]!.AsArray())
+        {
+            JsonNode? Run()
+            {
+                var profile = Read("kernel/semantic-authority/consumer/sej-pure-profile.v1.json");
+                foreach (var limit in vector!["limits"] as JsonObject ?? []) profile["limits"]![limit.Key] = limit.Value!.DeepClone();
+                return new SemanticTransformationProgram(vector["authority"]!, profile).Execute(vector["entry"]!.GetValue<string>(), vector["input"]);
+            }
+            if (vector!["refused"] is not null)
+                Assert.Equal(vector["refused"]!.GetValue<string>(), Assert.Throws<SemanticTransformationRefusalException>(() => Run()).Code);
+            else Assert.True(SemanticTransformationEngine.CanonicalJson(Run()) == SemanticTransformationEngine.CanonicalJson(vector["expected"]), vector["id"]!.ToString());
+        }
+    }
+
+    [Fact]
+    public void Acceptance_meets_declared_budgets()
+    {
+        const string root = "kernel/semantic-authority/consumer/";
+        var bundle = Read(root + "kernel-acceptance.sej.bundle.v1.json").AsObject();
+        var budget = Read("governance/sej-migrations/verification.v1.json")["budgets"]!;
+        var timer = Stopwatch.StartNew();
+        var program = SemanticTransformationProgram.Load(Bytes(root + bundle["authorityRef"]!.GetValue<string>()),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle);
+        var coldMs = timer.Elapsed.TotalMilliseconds;
+        var cases = Read("conformance/corpus/sej/kernel-acceptance.v1.json")["vectors"]!.AsArray()
+            .Where(v => v!["entry"]!.ToString() == "evaluate-delivery" && v["refused"] is null).ToArray();
+        timer.Restart();
+        for (var round = 0; round < 20; round++) foreach (var v in cases) program.Execute("evaluate-delivery", v!["input"]);
+        var warmMs = timer.Elapsed.TotalMilliseconds / (20 * cases.Length);
+        output.WriteLine(JsonSerializer.Serialize(new { target = "csharp", coldMs, warmMs, decisions = 20 * cases.Length }));
+        Assert.True(coldMs < budget["coldLoadMilliseconds"]!.GetValue<double>() && warmMs < budget["warmDecisionMeanMilliseconds"]!.GetValue<double>());
+    }
+}

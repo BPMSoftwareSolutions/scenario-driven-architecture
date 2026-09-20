@@ -22,6 +22,19 @@ import {
   verifyInstall
 } from './kernel-install.mjs';
 
+import { loadTransformationProgram } from '../../../runtimes/node/semantic-transformation-program.mjs';
+
+const sejRoot = new URL('../../../../../kernel/semantic-authority/consumer/', import.meta.url);
+const sejBundle = JSON.parse(fs.readFileSync(new URL('kernel-acceptance.sej.bundle.v1.json', sejRoot), 'utf8'));
+const acceptanceProgram = loadTransformationProgram(
+  fs.readFileSync(new URL(sejBundle.authorityRef, sejRoot)),
+  fs.readFileSync(new URL(sejBundle.profileRef, sejRoot)), sejBundle);
+export const ACCEPTANCE_SEJ_AUTHORITY_DIGEST = sejBundle.authorityDigest;
+const acceptanceDecision = (entry, input) => {
+  try { return acceptanceProgram.execute(entry, input); }
+  catch (error) { throw new KernelInstallError(error.code ?? 'SEJ_EXECUTION_REJECTED', error.message, 4); }
+};
+
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const writeJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -41,7 +54,7 @@ export const SUITE_READ_OPERATION = 'kernelAcceptanceSuite';
 export const SUITE_READ_OBJECT = 'kernel';
 export const SUITE_READ_VERB = 'acceptance-suite';
 
-export const CONDITION_VOCABULARY = Object.freeze(['equals', 'present', 'number-greater-than', 'empty', 'one-of']);
+export const CONDITION_VOCABULARY = Object.freeze(acceptanceDecision('condition-vocabulary', null));
 
 // The child environment with every declared credential name removed. The scrub
 // is case-insensitive so the same names are absent on every host.
@@ -56,134 +69,14 @@ export function acceptanceEnvironment(environment = process.env, credentialNames
   return { environment: scrubbed, present: present.sort() };
 }
 
-export function validateSuite(suite) {
-  if (suite === null || typeof suite !== 'object' || Array.isArray(suite) || suite.suiteType !== SUITE_TYPE)
-    throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED', `The acceptance suite must be a declared ${SUITE_TYPE}.`, 4);
-  if (typeof suite.suiteId !== 'string' || suite.suiteId.length === 0)
-    throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED', 'The acceptance suite declares no suiteId.', 4);
-  if (!Array.isArray(suite.invocations) || suite.invocations.length === 0)
-    throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED', 'The acceptance suite declares no invocations.', 4);
-  for (const invocation of suite.invocations) {
-    if (invocation === null || typeof invocation !== 'object' || Array.isArray(invocation))
-      throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED', 'Every invocation must be an object.', 4);
-    for (const field of ['id', 'command', 'operation', 'request', 'observed', 'expect']) {
-      if (invocation[field] === undefined || invocation[field] === null)
-        throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED',
-          `Invocation ${invocation.id ?? '(unnamed)'} declares no ${field}.`, 4);
-    }
-    if (!Array.isArray(invocation.observed) || invocation.observed.length === 0)
-      throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED',
-        `Invocation ${invocation.id} must declare observed paths.`, 4);
-    if (!Array.isArray(invocation.expect) || invocation.expect.length === 0)
-      throw new KernelInstallError('KERNEL_ACCEPTANCE_SUITE_REJECTED',
-        `Invocation ${invocation.id} must declare expectations.`, 4);
-  }
-  return suite;
-}
-
-export function walk(root, projectionPath) {
-  if (root === null || root === undefined || typeof projectionPath !== 'string' || projectionPath.length === 0) return root ?? null;
-  let current = root;
-  for (const segment of projectionPath.split('.')) {
-    if (current === null || typeof current !== 'object' || Array.isArray(current) || !Object.hasOwn(current, segment)) return null;
-    current = current[segment];
-  }
-  return current === undefined ? null : current;
-}
-
-export function projectObserved(outcome, observed) {
-  const projected = {};
-  for (const projection of Array.isArray(observed) ? observed : []) {
-    if (projection === null || typeof projection !== 'object') continue;
-    if (typeof projection.name !== 'string' || projection.name.length === 0) continue;
-    const value = walk(outcome, projection.path);
-    projected[projection.name] = value === undefined ? null : value;
-  }
-  return projected;
-}
-
-const jsonEqual = (left, right) => stableJson(left) === stableJson(right);
-
-function present(value) {
-  if (value === null || value === undefined) return false;
-  if (typeof value === 'string') return value.length > 0;
-  return true;
-}
-
-function empty(value) {
-  if (value === null || value === undefined) return true;
-  if (typeof value === 'string' || Array.isArray(value)) return value.length === 0;
-  if (typeof value === 'object') return Object.keys(value).length === 0;
-  return false;
-}
-
-// The declared condition vocabulary. Returns null when the condition holds,
-// else the failure.
-export function evaluateCondition(observed, condition) {
-  if (condition === null || typeof condition !== 'object' || Array.isArray(condition)) return 'malformed declared condition';
-  const { condition: type, path: conditionPath } = condition;
-  if (typeof type !== 'string' || typeof conditionPath !== 'string' || conditionPath.length === 0)
-    return 'malformed declared condition';
-  const value = Object.hasOwn(observed, conditionPath) ? observed[conditionPath] : null;
-  if (type === 'equals')
-    return jsonEqual(value, condition.value) ? null : `equals ${conditionPath} observed ${JSON.stringify(value)}`;
-  if (type === 'present')
-    return present(value) ? null : `present ${conditionPath} absent`;
-  if (type === 'number-greater-than') {
-    const numeric = typeof value === 'number' && Number.isFinite(value);
-    const bound = typeof condition.value === 'number' && Number.isFinite(condition.value);
-    return numeric && bound && value > condition.value ? null
-      : `number-greater-than ${conditionPath} observed ${JSON.stringify(value)} is not greater than ${JSON.stringify(condition.value)}`;
-  }
-  if (type === 'empty')
-    return empty(value) ? null : `empty ${conditionPath} is not empty`;
-  if (type === 'one-of') {
-    if (!Array.isArray(condition.values) || condition.values.length === 0) return `one-of ${conditionPath} declares no values`;
-    return condition.values.some(candidate => jsonEqual(value, candidate)) ? null
-      : `one-of ${conditionPath} observed ${JSON.stringify(value)} is not one of the declared values`;
-  }
-  return `unknown declared condition ${type}`;
-}
-
-// The declared alternatives are tried in order; the first whose conditions all
-// hold is the match. Nothing here interprets an invocation.
-export function evaluateExpectations(observed, expect) {
-  const rejections = [];
-  for (const alternative of Array.isArray(expect) ? expect : []) {
-    if (alternative === null || typeof alternative !== 'object') continue;
-    const label = typeof alternative.label === 'string' ? alternative.label : 'declared';
-    const conditions = Array.isArray(alternative.conditions) ? alternative.conditions : [];
-    const unmet = conditions.map(condition => evaluateCondition(observed, condition)).filter(reason => reason !== null);
-    if (unmet.length === 0) return { matchedExpectation: label, failure: null };
-    rejections.push(`${label}: ${unmet.join('; ')}`);
-  }
-  return { matchedExpectation: null, failure: `no declared expectation matched (${rejections.join(' | ')})` };
-}
-
-// One declared invocation against one delivery: project every declared observed
-// path from the outcome, then evaluate the declared alternatives.
-export function evaluateDelivery(invocation, exitCode, standardOutput) {
-  let delivery = null;
-  try { delivery = JSON.parse((standardOutput ?? '').replace(/^\uFEFF/, '')); } catch { delivery = null; }
-  if (delivery === null || typeof delivery !== 'object' || Array.isArray(delivery)) delivery = null;
-  const disposition = delivery?.disposition ?? null;
-  const errorCode = delivery?.errorCode ?? (exitCode === 0 ? null : `EXIT_${exitCode}`);
-  const outcome = delivery?.outcome !== null && typeof delivery?.outcome === 'object' && !Array.isArray(delivery?.outcome)
-    ? delivery.outcome : null;
-  const observed = projectObserved(outcome, invocation.observed);
-  const expected = Array.isArray(invocation.expect) ? invocation.expect : [];
-  if (exitCode !== 0 || disposition !== 'terminated' || outcome === null) {
-    return {
-      disposition, errorCode, observed, expected, matched: false, matchedExpectation: null,
-      failure: `delivery did not terminate (exit ${exitCode}, disposition ${disposition ?? 'none'}, ${errorCode ?? 'no error code'})`
-    };
-  }
-  const evaluated = evaluateExpectations(observed, expected);
-  return {
-    disposition, errorCode, observed, expected, matched: evaluated.failure === null,
-    matchedExpectation: evaluated.matchedExpectation, failure: evaluated.failure
-  };
-}
+// Policy is resolved from one digest-bound shared SEJ authority.
+export const validateSuite = suite => acceptanceDecision('validate-suite', suite);
+export const walk = (root, projectionPath) => acceptanceDecision('walk', { root: root ?? null, path: projectionPath ?? null });
+export const projectObserved = (outcome, observed) => acceptanceDecision('project-observed', { outcome: outcome ?? null, observed });
+export const evaluateCondition = (observed, condition) => acceptanceDecision('evaluate-condition', { observed, condition });
+export const evaluateExpectations = (observed, expect) => acceptanceDecision('evaluate-expectations', { observed, expect });
+export const evaluateDelivery = (invocation, exitCode, standardOutput) =>
+  acceptanceDecision('evaluate-delivery', { invocation, exitCode, standardOutput });
 
 function runDelivery(command, args, workingDirectory, envelope, environment, timeout) {
   const run = spawnSync(command, args, {

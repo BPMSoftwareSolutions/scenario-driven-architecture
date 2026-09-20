@@ -929,8 +929,7 @@ There is no third place for executable meaning to live" (§10, final line).
 ### 8.1 Build and test
 
 ```powershell
-# workspace install
-npm ci
+# language-home install (each home owns its own runtime; the root declares none)
 npm ci --prefix languages/typescript
 
 # Node kernel build + kernel conformance
@@ -945,11 +944,6 @@ languages/python/.venv/Scripts/python -m pytest languages/python/tests/conforman
 # C# kernel + conformance
 dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests
 
-# tools-host build (needed by projection/gate commands)
-npm run build:tools
-
-# language-resolution gate (CI)
-npm run test:language-resolution
 ```
 
 ### 8.2 Publish and install a kernel

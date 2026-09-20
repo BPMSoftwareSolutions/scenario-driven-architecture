@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using ScenarioKernel.Adapters.Consumer;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -23,6 +24,25 @@ namespace ScenarioKernel.Install;
 /// </summary>
 public static class KernelAcceptance
 {
+    private static readonly Lazy<SemanticTransformationProgram> AcceptanceProgram = new(() =>
+        SemanticTransformationProgram.Load(ReadSejResource("Authority"), ReadSejResource("Profile"), SejBundle));
+    private static JsonObject SejBundle => JsonNode.Parse(ReadSejResource("Bundle"))!.AsObject();
+    public static string SemanticAuthorityDigest => SejBundle["authorityDigest"]!.GetValue<string>();
+
+    private static byte[] ReadSejResource(string name)
+    {
+        using var stream = typeof(KernelAcceptance).Assembly.GetManifestResourceStream("Sej.Acceptance." + name)
+            ?? throw new KernelInstallException("SEJ_AUTHORITY_MISSING", "Missing admitted acceptance authority.", 4);
+        using var bytes = new MemoryStream(); stream.CopyTo(bytes); return bytes.ToArray();
+    }
+
+    private static JsonNode? AcceptanceDecision(string entry, JsonNode? input)
+    {
+        try { return AcceptanceProgram.Value.Execute(entry, input); }
+        catch (SemanticTransformationRefusalException error)
+        { throw new KernelInstallException(error.Code, error.Message, 4); }
+    }
+
     public const string ReceiptType = "sfx-kernel-acceptance.v1";
     public const string ReceiptFileName = "kernel-acceptance-receipt.json";
     public const string SuiteType = "sfx-kernel-acceptance-suite.v1";
@@ -191,29 +211,7 @@ public static class KernelAcceptance
         return ValidateSuite(suite);
     }
 
-    public static JsonObject ValidateSuite(JsonObject suite)
-    {
-        if (suite["suiteType"]?.GetValue<string>() != SuiteType || suite["suiteId"] is not JsonValue
-            || suite["invocations"] is not JsonArray invocations || invocations.Count == 0)
-            throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                $"The acceptance suite must be a declared {SuiteType} with at least one invocation.", 4);
-        foreach (var node in invocations)
-        {
-            if (node is not JsonObject invocation)
-                throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED", "Every invocation must be an object.", 4);
-            foreach (var field in new[] { "id", "command", "operation", "request", "observed", "expect" })
-            {
-                if (invocation[field] is null)
-                    throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                        $"Invocation {invocation["id"]?.GetValue<string>() ?? "(unnamed)"} declares no {field}.", 4);
-            }
-            if (invocation["observed"] is not JsonArray observed || observed.Count == 0
-                || invocation["expect"] is not JsonArray expect || expect.Count == 0)
-                throw new KernelInstallException("KERNEL_ACCEPTANCE_SUITE_REJECTED",
-                    $"Invocation {invocation["id"]!.GetValue<string>()} must declare observed paths and expectations.", 4);
-        }
-        return suite;
-    }
+    public static JsonObject ValidateSuite(JsonObject suite) => AcceptanceDecision("validate-suite", suite)!.AsObject();
 
     public static (string InstallRoot, string? ManifestPath) ResolveInstallRoot(JsonObject options)
     {
@@ -299,144 +297,36 @@ public static class KernelAcceptance
     /// </summary>
     public static InvocationEvaluation EvaluateDelivery(JsonObject invocation, int exitCode, string standardOutput)
     {
-        var delivery = ParseDelivery(standardOutput);
-        var disposition = delivery?["disposition"]?.GetValue<string>();
-        var errorCode = delivery?["errorCode"]?.GetValue<string>()
-            ?? (exitCode == 0 ? null : $"EXIT_{exitCode}");
-        var outcome = delivery?["outcome"] as JsonObject;
-        var observed = ProjectObserved(outcome, invocation["observed"] as JsonArray);
-        var expected = (invocation["expect"] as JsonArray)?.DeepClone() as JsonArray ?? new JsonArray();
-        if (exitCode != 0 || disposition != "terminated" || outcome is null)
-            return new InvocationEvaluation(disposition, errorCode, observed, expected, false, null,
-                $"delivery did not terminate (exit {exitCode}, disposition {disposition ?? "none"}, {errorCode ?? "no error code"})");
-        var failure = EvaluateExpectations(observed, expected, out var matched);
-        return new InvocationEvaluation(disposition, errorCode, observed, expected, failure is null, matched, failure);
+        var result = AcceptanceDecision("evaluate-delivery", new JsonObject
+        {
+            ["invocation"] = invocation.DeepClone(), ["exitCode"] = exitCode, ["standardOutput"] = standardOutput
+        })!.AsObject();
+        return new InvocationEvaluation(result["disposition"]?.GetValue<string>(), result["errorCode"]?.GetValue<string>(),
+            result["observed"]!.DeepClone().AsObject(), result["expected"]!.DeepClone().AsArray(), result["matched"]!.GetValue<bool>(),
+            result["matchedExpectation"]?.GetValue<string>(), result["failure"]?.GetValue<string>());
     }
 
-    private static JsonObject? ParseDelivery(string standardOutput)
-    {
-        try
-        {
-            return JsonNode.Parse(standardOutput.TrimStart('\uFEFF')) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            // A non-JSON standard output is a failed delivery, not a match.
-            return null;
-        }
-    }
+    private static JsonObject? ParseDelivery(string standardOutput) =>
+        AcceptanceDecision("parse-delivery", JsonValue.Create(standardOutput)) as JsonObject;
 
-    /// <summary>
-    /// Project the declared paths from the delivery outcome. A missing segment
-    /// projects JSON null; the declared condition decides whether that is a
-    /// failure.
-    /// </summary>
-    public static JsonObject ProjectObserved(JsonObject? outcome, JsonArray? observed)
-    {
-        var projected = new JsonObject();
-        foreach (var node in observed ?? new JsonArray())
-        {
-            if (node is not JsonObject projection) continue;
-            var name = projection["name"]?.GetValue<string>();
-            if (string.IsNullOrEmpty(name)) continue;
-            projected[name] = Walk(outcome, projection["path"]?.GetValue<string>())?.DeepClone();
-        }
-        return projected;
-    }
+    public static JsonObject ProjectObserved(JsonObject? outcome, JsonArray? observed) =>
+        AcceptanceDecision("project-observed", new JsonObject
+        { ["outcome"] = outcome?.DeepClone(), ["observed"] = observed?.DeepClone() })!.AsObject();
 
-    public static JsonNode? Walk(JsonNode? root, string? path)
-    {
-        if (root is null || string.IsNullOrEmpty(path)) return root;
-        JsonNode? current = root;
-        foreach (var segment in path.Split('.'))
-        {
-            if (current is not JsonObject obj || !obj.TryGetPropertyValue(segment, out current)) return null;
-        }
-        return current;
-    }
+    public static JsonNode? Walk(JsonNode? root, string? path) =>
+        AcceptanceDecision("walk", new JsonObject { ["root"] = root?.DeepClone(), ["path"] = path });
 
-    /// <summary>
-    /// The declared alternatives are tried in order; the first whose conditions
-    /// all hold is the match. Nothing here interprets an invocation.
-    /// </summary>
     public static string? EvaluateExpectations(JsonObject observed, JsonArray expect, out string? matchedLabel)
     {
-        matchedLabel = null;
-        var rejections = new List<string>();
-        foreach (var node in expect)
-        {
-            if (node is not JsonObject alternative) continue;
-            var label = alternative["label"]?.GetValue<string>() ?? "declared";
-            var unmet = new List<string>();
-            foreach (var conditionNode in alternative["conditions"] as JsonArray ?? new JsonArray())
-            {
-                if (conditionNode is not JsonObject condition) continue;
-                var reason = EvaluateCondition(observed, condition);
-                if (reason is not null) unmet.Add(reason);
-            }
-            if (unmet.Count == 0)
-            {
-                matchedLabel = label;
-                return null;
-            }
-            rejections.Add($"{label}: {string.Join("; ", unmet)}");
-        }
-        return "no declared expectation matched (" + string.Join(" | ", rejections) + ")";
+        var result = AcceptanceDecision("evaluate-expectations", new JsonObject
+        { ["observed"] = observed.DeepClone(), ["expect"] = expect.DeepClone() })!.AsObject();
+        matchedLabel = result["matchedExpectation"]?.GetValue<string>();
+        return result["failure"]?.GetValue<string>();
     }
 
-    /// <summary>
-    /// The declared condition vocabulary: equals, present, number-greater-than,
-    /// empty, one-of. Returns null when the condition holds, else the failure.
-    /// </summary>
-    public static string? EvaluateCondition(JsonObject observed, JsonObject condition)
-    {
-        var type = condition["condition"]?.GetValue<string>();
-        var path = condition["path"]?.GetValue<string>();
-        if (string.IsNullOrEmpty(type) || string.IsNullOrEmpty(path))
-            return "malformed declared condition";
-        observed.TryGetPropertyValue(path, out var value);
-        switch (type)
-        {
-            case "equals":
-                return JsonNode.DeepEquals(value, condition["value"]) ? null : $"{type} {path} observed {Describe(value)}";
-            case "present":
-                return Present(value) ? null : $"{type} {path} absent";
-            case "number-greater-than":
-                return value is JsonValue numeric && numeric.TryGetValue<double>(out var number)
-                    && condition["value"] is JsonValue bound && bound.TryGetValue<double>(out var threshold)
-                    && number > threshold
-                    ? null
-                    : $"{type} {path} observed {Describe(value)} is not greater than {Describe(condition["value"])}";
-            case "empty":
-                return IsEmpty(value) ? null : $"{type} {path} is not empty";
-            case "one-of":
-                foreach (var candidate in condition["values"] as JsonArray ?? new JsonArray())
-                {
-                    if (JsonNode.DeepEquals(value, candidate)) return null;
-                }
-                return $"{type} {path} observed {Describe(value)} is not one of the declared values";
-            default:
-                return $"unknown declared condition {type}";
-        }
-    }
-
-    private static bool Present(JsonNode? value)
-    {
-        if (value is null) return false;
-        if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text)) return text.Length > 0;
-        return true;
-    }
-
-    private static bool IsEmpty(JsonNode? value)
-    {
-        if (value is null) return true;
-        if (value is JsonArray array) return array.Count == 0;
-        if (value is JsonObject obj) return obj.Count == 0;
-        if (value is JsonValue scalar && scalar.TryGetValue<string>(out var text)) return text.Length == 0;
-        return false;
-    }
-
-    private static string Describe(JsonNode? value) => value is null ? "null" : value.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    public static string? EvaluateCondition(JsonObject observed, JsonObject condition) =>
+        AcceptanceDecision("evaluate-condition", new JsonObject
+        { ["observed"] = observed.DeepClone(), ["condition"] = condition.DeepClone() })?.GetValue<string>();
 
     private static double Elapsed(long started) =>
         (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;

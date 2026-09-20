@@ -263,15 +263,16 @@ function sfxMerge(...values) {
 
 // Joining is text assembly: absence contributes no text, numbers and booleans
 // coerce by their declared text form, and a composite has no portable text form.
-function sfxJoin(value, separator) {
+function sfxJoin(value, separator, execution = null) {
   for (const member of value) if (member !== null && member !== undefined && typeof member === "object") sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
+  execution?.text(value.reduce((count, item) => count + (item == null ? 0 : String(item).length), 0) + Math.max(0, value.length - 1) * separator.length);
   return value.join(separator);
 }
 
 // Values coerce by the declared table: null renders as "null", booleans as
 // "true"/"false", a number by its shortest exact decimal. A composite is not
 // admitted. Each placeholder key is replaced once, in declared key order.
-function sfxFormat(template, values) {
+function sfxFormat(template, values, execution = null) {
   const coerced = Object.entries(values).map(([key, value]) => {
     if (value === null || value === undefined) return [key, "null"];
     if (typeof value === "boolean") return [key, value ? "true" : "false"];
@@ -279,7 +280,11 @@ function sfxFormat(template, values) {
     if (typeof value === "string") return [key, value];
     sfxNotAdmitted("OPERAND_NOT_PRIMITIVE");
   });
-  return coerced.reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+  return coerced.reduce((text, [key, value]) => {
+    const token = `{${key}}`;
+    execution?.text(text.length + (text.split(token).length - 1) * (value.length - token.length));
+    return text.replaceAll(token, execution ? () => value : value);
+  }, template);
 }
 
 // Primitive members only; de-duplicating composites requires either reference
@@ -311,10 +316,66 @@ function sfxTryParseJson(value) {
   catch { return { disposition: "NOT_PARSED", value: null }; }
 }
 
-export function evaluateExpression(expression, scope) {
+export function evaluateExpression(expression, scope, execution = null) {
+  execution?.enter();
+  try {
+    const result = evaluateExpressionCore(expression, scope, execution);
+    execution?.inspect(result);
+    return result;
+  } finally { execution?.leave(); }
+}
+
+// Explicit serialization preserves lexical order even for integer-shaped keys.
+function canonicalJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (value !== null && typeof value === 'object') return '{' + Object.keys(value).sort()
+    .map(key => JSON.stringify(key) + ':' + canonicalJson(value[key])).join(',') + '}';
+  return JSON.stringify(value);
+}
+
+function evaluateExpressionCore(expression, scope, execution) {
   if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
-  const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope);
+  const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope, execution);
   switch (expression.op) {
+    case "call":
+      if (!execution) sfxNotAdmitted('SEJ_PROGRAM_REQUIRED');
+      return execution.call(expression.target, evaluate(expression.value));
+    case "refuse": return sfxNotAdmitted(expression.code);
+    case "type": { const value = evaluate(expression.value); return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value; }
+    case "lookup": {
+      let value = evaluate(expression.value);
+      const path = evaluate(expression.path);
+      if (typeof path !== 'string') sfxNotAdmitted('OPERAND_NOT_TEXT');
+      if (!path) return value;
+      for (const part of path.split('.')) {
+        if (!sfxIsObject(value) || !Object.hasOwn(value, part)) return null;
+        value = value[part];
+      }
+      return value;
+    }
+    case "object-entries": {
+      const value = evaluate(expression.value);
+      if (!sfxIsObject(value)) sfxNotAdmitted('OPERAND_NOT_OBJECT');
+      return Object.keys(value).sort().map(key => ({ key, value: value[key] }));
+    }
+    case "object-from-entries": {
+      const entries = evaluate(expression.value), keys = new Set();
+      if (!Array.isArray(entries)) sfxNotAdmitted('OPERAND_NOT_ARRAY');
+      for (const entry of entries) {
+        if (!sfxIsObject(entry) || typeof entry.key !== 'string' || !Object.hasOwn(entry, 'value')) sfxNotAdmitted('OPERAND_NOT_ENTRY');
+        if (keys.has(entry.key)) sfxNotAdmitted('DUPLICATE_OBJECT_KEY');
+        keys.add(entry.key);
+      }
+      return Object.fromEntries(entries.map(entry => [entry.key, entry.value]));
+    }
+    case "structural-equals": return canonicalJson(evaluate(expression.left)) === canonicalJson(evaluate(expression.right));
+    case "json-canonical": return canonicalJson(evaluate(expression.value));
+    case "matches": {
+      const value = evaluate(expression.value);
+      if (typeof value !== 'string') sfxNotAdmitted('OPERAND_NOT_TEXT');
+      const match = new RegExp(expression.pattern, 'u').exec(value);
+      return match !== null && match.index === 0 && match[0].length === value.length;
+    }
     case "literal": return structuredClone(expression.value);
     case "path": return sfxValueAt(scope[expression.from ?? "input"], expression.path);
     case "object": return Object.fromEntries(Object.entries(expression.fields).map(([key, value]) => [key, evaluate(value) ?? null]));
@@ -343,8 +404,8 @@ export function evaluateExpression(expression, scope) {
     case "if": return sfxTruthy(evaluate(expression.when)) ? evaluate(expression.then) : evaluate(expression.else);
     case "unique": return sfxUnique(evaluate(expression.value));
     case "object-values": return sfxObjectValues(evaluate(expression.value));
-    case "join": return sfxJoin(evaluate(expression.value), expression.separator ?? "");
-    case "format": return sfxFormat(expression.template, Object.fromEntries(Object.entries(expression.values).map(([key, value]) => [key, evaluate(value)])));
+    case "join": return sfxJoin(evaluate(expression.value), expression.separator ?? "", execution);
+    case "format": return sfxFormat(expression.template, Object.fromEntries(Object.entries(expression.values).map(([key, value]) => [key, evaluate(value)])), execution);
     case "trim": return String(evaluate(expression.value)).trim();
     case "lower-case": return String(evaluate(expression.value)).toLowerCase();
     case "escape-html": return String(evaluate(expression.value))
@@ -356,7 +417,14 @@ export function evaluateExpression(expression, scope) {
     case "canonicalize": return canonicalize(evaluate(expression.value));
     case "directed-graph-closure": return directedGraphClosure(evaluate(expression.value));
     case "parse-json": return sfxParseJson(evaluate(expression.value));
-    case "try-parse-json": return sfxTryParseJson(evaluate(expression.value));
+    case "try-parse-json": {
+      const value = evaluate(expression.value);
+      if (execution && typeof value !== 'string') return { disposition: 'NOT_PARSED', value: null };
+      const result = sfxTryParseJson(expression.stripBom === true && typeof value === 'string' ? value.replace(/^\uFEFF/, '') : value);
+      try { execution?.inspect(result.value); }
+      catch (error) { if (error.code === 'SEJ_VALUE_REJECTED') return { disposition: 'NOT_PARSED', value: null }; throw error; }
+      return result;
+    }
     case "let": {
       let nextScope = { ...scope };
       for (const [name, value] of Object.entries(expression.bindings)) nextScope = { ...nextScope, [name]: evaluate(value, nextScope) };

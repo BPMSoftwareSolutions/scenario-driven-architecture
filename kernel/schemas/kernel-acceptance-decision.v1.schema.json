@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/kernel-acceptance-decision.v1.schema.json",
+  "$defs": {
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invocation",
+        "exitCode",
+        "standardOutput"
+      ],
+      "properties": {
+        "invocation": {
+          "$ref": "https://sidefx.local/schemas/sfx-kernel-acceptance-suite.v1.schema.json#/$defs/invocation"
+        },
+        "exitCode": {
+          "type": "number",
+          "description": "Portable finite numeric exit status; native process adapters supply an integer. Only zero permits a match."
+        },
+        "standardOutput": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "errorCode",
+        "observed",
+        "expected",
+        "matched",
+        "matchedExpectation",
+        "failure"
+      ],
+      "properties": {
+        "disposition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observed": {
+          "type": "object"
+        },
+        "expected": {
+          "$ref": "https://sidefx.local/schemas/sfx-kernel-acceptance-suite.v1.schema.json#/$defs/invocation/properties/expect"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "matchedExpectation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

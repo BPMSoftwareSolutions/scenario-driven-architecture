@@ -10,6 +10,11 @@
 turns this research into a staged extraction, beginning with acceptance decisions,
 and distinguishes the current implementation from the historical measurements below.
 
+**2026-09-20 implementation:** the [acceptance pilot](sej-acceptance-pilot-2026-09-20.md)
+now executes one decision body in four native resolvers. Its evidence includes
+the added interpreter cost as well as the removed native policy. ADR-0015 has
+retired the tooling-projection obligation referenced by this historical research.
+
 ## Summary of findings
 
 The central finding is not that SDA should adopt semantic executable JSON. It is

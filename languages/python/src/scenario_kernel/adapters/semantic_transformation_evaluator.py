@@ -15,6 +15,7 @@ import base64
 import copy
 import hashlib
 import json
+import re
 import sys
 from typing import Any
 
@@ -313,13 +314,99 @@ def directed_graph_closure(value: Any) -> dict:
     }
 
 
-def evaluate(expression: Any, scope: dict) -> Any:
+def canonical_json(value: Any) -> str:
+    """Sorted UTF-16 keys and shortest binary64 numbers in ECMAScript notation."""
+    if isinstance(value, dict):
+        return "{" + ",".join(json.dumps(key, ensure_ascii=False) + ":" + canonical_json(value[key])
+            for key in sorted(value, key=lambda key: key.encode("utf-16-be"))) + "}"
+    if isinstance(value, list):
+        return "[" + ",".join(canonical_json(item) for item in value) + "]"
+    if _is_number(value):
+        number = float(value)
+        if number == 0:
+            return "0"
+        negative = "-" if number < 0 else ""
+        mantissa, _, exponent = repr(abs(number)).lower().partition("e")
+        position = (mantissa.index(".") if "." in mantissa else len(mantissa)) + int(exponent or "0")
+        digits = mantissa.replace(".", "")
+        trimmed = digits.lstrip("0")
+        position -= len(digits) - len(trimmed)
+        digits = trimmed.rstrip("0")
+        magnitude = position - 1
+        if -6 <= magnitude < 21:
+            text = "0." + "0" * -position + digits if position <= 0 else digits + "0" * (position - len(digits)) if position >= len(digits) else digits[:position] + "." + digits[position:]
+        else:
+            text = digits[0] + ("." + digits[1:] if len(digits) > 1 else "") + "e" + ("+" if magnitude >= 0 else "") + str(magnitude)
+        return negative + text
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def evaluate(expression: Any, scope: dict, execution=None) -> Any:
+    if execution is not None:
+        execution.enter()
+    try:
+        result = _evaluate(expression, scope, execution)
+        if execution is not None:
+            execution.inspect(result)
+        return result
+    finally:
+        if execution is not None:
+            execution.depth -= 1
+
+
+def _evaluate(expression: Any, scope: dict, execution) -> Any:
     if expression is None or not isinstance(expression, dict):
         return expression
     op = expression.get("op")
 
     def ev(value: Any, next_scope: dict | None = None) -> Any:
-        return evaluate(value, scope if next_scope is None else next_scope)
+        return evaluate(value, scope if next_scope is None else next_scope, execution)
+
+    if op == "call":
+        if execution is None:
+            _refuse("SEJ_PROGRAM_REQUIRED")
+        return execution.call(expression["target"], ev(expression["value"]))
+    if op == "refuse":
+        _refuse(expression["code"])
+    if op == "type":
+        value = ev(expression["value"])
+        return "null" if value is None else "boolean" if isinstance(value, bool) else "number" if _is_number(value) else "string" if isinstance(value, str) else "array" if isinstance(value, list) else "object"
+    if op == "lookup":
+        value, path = ev(expression["value"]), ev(expression["path"])
+        if not isinstance(path, str):
+            _refuse("OPERAND_NOT_TEXT")
+        if path:
+            for part in path.split("."):
+                if not isinstance(value, dict) or part not in value:
+                    return None
+                value = value[part]
+        return value
+    if op == "object-entries":
+        value = ev(expression["value"])
+        if not isinstance(value, dict):
+            _refuse("OPERAND_NOT_OBJECT")
+        return [{"key": key, "value": value[key]} for key in sorted(value, key=lambda text: text.encode("utf-16-be"))]
+    if op == "object-from-entries":
+        entries = ev(expression["value"])
+        if not isinstance(entries, list):
+            _refuse("OPERAND_NOT_ARRAY")
+        result = {}
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get("key"), str) or "value" not in entry:
+                _refuse("OPERAND_NOT_ENTRY")
+            if entry["key"] in result:
+                _refuse("DUPLICATE_OBJECT_KEY")
+            result[entry["key"]] = entry["value"]
+        return result
+    if op == "structural-equals":
+        return canonical_json(ev(expression["left"])) == canonical_json(ev(expression["right"]))
+    if op == "json-canonical":
+        return canonical_json(ev(expression["value"]))
+    if op == "matches":
+        value = ev(expression["value"])
+        if not isinstance(value, str):
+            _refuse("OPERAND_NOT_TEXT")
+        return re.fullmatch(expression["pattern"], value, flags=re.ASCII) is not None
 
     if op == "literal":
         return copy.deepcopy(expression.get("value"))
@@ -434,7 +521,11 @@ def evaluate(expression: Any, scope: dict) -> Any:
                 rendered.append(member)
             else:
                 _refuse("OPERAND_NOT_PRIMITIVE")
-        return expression.get("separator", "").join(rendered)
+        separator = expression.get("separator", "")
+        if execution is not None:
+            units = lambda text: len(text.encode("utf-16-le")) // 2
+            execution.text(sum(units(text) for text in rendered) + max(0, len(rendered) - 1) * units(separator))
+        return separator.join(rendered)
     if op == "format":
         template = expression["template"]
         rendered: list[tuple[str, str]] = []
@@ -452,6 +543,10 @@ def evaluate(expression: Any, scope: dict) -> Any:
                 _refuse("OPERAND_NOT_PRIMITIVE")
         text = template
         for key, replacement in rendered:
+            if execution is not None:
+                units = lambda text: len(text.encode("utf-16-le")) // 2
+                token = "{" + key + "}"
+                execution.text(units(text) + text.count(token) * (units(replacement) - units(token)))
             text = text.replace("{" + key + "}", replacement)
         return text
     if op == "trim":
@@ -482,10 +577,24 @@ def evaluate(expression: Any, scope: dict) -> Any:
             _refuse("VALUE_NOT_PARSABLE")
     if op == "try-parse-json":
         value = ev(expression["value"])
+        if execution is not None and not isinstance(value, str):
+            return {"disposition": "NOT_PARSED", "value": None}
+        if expression.get("stripBom") is True and isinstance(value, str) and value.startswith("\ufeff"):
+            value = value[1:]
         if value is None:
             return {"disposition": "NOT_PARSED", "value": None}
         try:
-            return {"disposition": "PARSED", "value": json.loads(value)}
+            def invalid_constant(_):
+                raise ValueError("Not JSON")
+            parsed = json.loads(value, parse_constant=invalid_constant) if execution is not None else json.loads(value)
+            if execution is not None:
+                try:
+                    execution.inspect(parsed)
+                except Exception as error:
+                    if getattr(error, "code", None) == "SEJ_VALUE_REJECTED":
+                        return {"disposition": "NOT_PARSED", "value": None}
+                    raise
+            return {"disposition": "PARSED", "value": parsed}
         except ValueError:
             return {"disposition": "NOT_PARSED", "value": None}
     if op == "let":

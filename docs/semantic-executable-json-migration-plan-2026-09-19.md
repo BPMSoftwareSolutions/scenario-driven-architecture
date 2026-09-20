@@ -1,12 +1,35 @@
 # SEJ migration plan and acceleration flywheel
 
-**Status:** Proposed implementation plan; no runtime or governance changes made by this document.
+**Status:** Acceptance pilot implemented on 2026-09-20; remaining slices are planned. See the [implementation and evidence record](sej-acceptance-pilot-2026-09-20.md).
 
 **Date:** 2026-09-19
 
 **Code baseline inspected:** `440a650c7658a2fb043e07d4e13f49a67f078d20` — declared-change step 3 implemented.
 
 **Scope:** Shared behavior in language homes, declared-change execution, and the related tooling/projection obligations.
+
+## 2026-09-20 implementation checkpoint
+
+The first turn now has one shared acceptance authority, pinned pure-profile
+loaders in Node, Python, C#, and Go, and native corpus/adapter tests. The three
+acceptance hosts call that authority; their old decision bodies are removed.
+Process launch, credentials, clocks, and receipt persistence remain native.
+The [pilot record](sej-acceptance-pilot-2026-09-20.md) records compatibility
+corrections, performance cost, source changes, and the exact verification scope.
+
+The next turn is the [command-envelope obligation](../governance/sej-migrations/command-envelope.v1.json):
+reuse this admission, loader, primitive corpus, and native verification route to
+remove the three repeated delivery-envelope constructors. Expect no new policy
+primitive. Measure how many native resolver changes that second turn needs;
+the acceleration claim is demonstrated by reuse, not by the first extraction's
+file count.
+
+[ADR-0015](decisions/0015-remove-the-hand-authored-tooling-surface.md) supersedes
+the earlier tooling-projection assumptions in this plan. The removed trees are
+not prerequisites. Native suites and retained `kernel/`, `conformance/`, and
+`governance/` artifacts carry this pilot. Historical measurements below remain
+dated research, not current enforcement claims. Repository-wide K029-K032
+scanner enforcement is not restored by this change.
 
 ## Decision and next turn
 
@@ -16,7 +39,7 @@ generic semantics and its necessary native effects. A new language should consum
 the same acceptance, envelope, routing, and lifecycle definitions rather than
 receive another handwritten copy of them.
 
-**The next implementation turn establishes the migration flywheel through one
+**The first implementation turn establishes the migration flywheel through one
 bounded pilot: extract the pure kernel acceptance evaluator into shared SEJ and
 replace its Node, C#, and Python decision bodies. Retain the obligation,
 verification recipe, and replacement evidence as the reusable route for the next
@@ -532,9 +555,8 @@ Keep four related tracks explicit:
 
 1. **Shared language behavior:** the acceptance-to-carrier sequence above. Inspect
    SEJ itself for misplaced domain policy so leakage does not simply change address.
-2. **Tooling retirement:** migrate semantic classification and planning through
-   the ordinary capability conveyor. Retain admitted filesystem/parser mechanics;
-   honor the frozen projector surface until its prerequisite is satisfied.
+2. **Tooling retirement:** completed under ADR-0015. New verification belongs in
+   native suites or admitted declarations; no tooling projection is owed.
 3. **Statement authority:** operationalize the blocking paper's proposed K031
    with an enumerated bootstrap/identifier ground and bound values. Prove denial
    through executable cases; a keyword scan alone cannot establish provenance.
@@ -551,11 +573,12 @@ and Swift are later product-priority choices: establish bindings and generic
 primitive/effect conformance, then consume shared bodies. Do not port the old
 carrier first or promise a fully native kernel merely because pure SEJ resolves.
 
-The standing [promotion policy](../governance/projected-tool-capability.policy.v1.json)
-still requires canonical feature admission, projected origin, cross-target
-acceptance, legacy-provider equivalence, and repository full-gate evidence. Capture
-what each run covered. A new plan, authority file, or passing narrow vector set
-does not replace that evidence.
+The older [tooling promotion policy](../governance/projected-tool-capability.policy.v1.json)
+does not recreate a retired projector obligation. Under ADR-0015 this pilot uses
+native conformance, pinned authority/profile bytes, independent baseline cases,
+and production adapter/effect checks. Capture what each run covered; pure Go
+conformance is not a Go installation certificate, and this pilot's tests are not
+a repository-wide governance gate.
 
 ## 9. Completion criteria and retained deliverables
 

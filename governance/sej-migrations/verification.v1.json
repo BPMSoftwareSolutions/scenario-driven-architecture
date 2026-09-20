@@ -1,0 +1,47 @@
+{
+  "recipeType": "sej-migration-verification.v1",
+  "id": "native-pure-sej.v1",
+  "trust": "Expected outputs and required targets belong to the reviewed corpus/obligation, never candidate invocation data. CI runs native suites; this record does not grant estate write authority.",
+  "checks": [
+    "Bundle hashes before AST admission",
+    "Closed recursive AST, unresolved/cyclic references, work/depth/value bounds",
+    "Shared expected values and refusal codes through each native resolver",
+    "Production adapter against the acceptance corpus and existing effect/receipt tests",
+    "Schema/obligation references and retired-body scope",
+    "Cold load and warm decision performance recorded alongside the old baseline"
+  ],
+  "commands": [
+    {
+      "target": "node",
+      "cwd": "languages/typescript",
+      "command": "npm run test:sej"
+    },
+    {
+      "target": "python",
+      "cwd": ".",
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py -q",
+      "posixCommand": "languages/python/.venv/bin/python -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py -q"
+    },
+    {
+      "target": "csharp",
+      "cwd": ".",
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"(FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests)&FullyQualifiedName!~against_the_live_ground\" --disable-build-servers -m:1"
+    },
+    {
+      "target": "go",
+      "cwd": "languages/go",
+      "command": "go test ./platform -count=1"
+    }
+  ],
+  "budgets": {
+    "coldLoadMilliseconds": 1000,
+    "warmDecisionMeanMilliseconds": 50,
+    "measure": "20 warm rounds of the 34 retained non-refused baseline delivery cases; exclude process launch/build. Absolute pilot bounds, not speedup claims."
+  },
+  "evidence": "docs/sej-acceptance-pilot-2026-09-20.md",
+  "scopeExclusions": [
+    "No live estate writes",
+    "No claim of complete Go installation support",
+    "No reinstatement of retired tooling/projector gates or repository-wide K032 enforcement"
+  ]
+}

@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -149,6 +151,21 @@ func transform(expression map[string]any, scope map[string]any) (any, error) {
 }
 
 func transformValue(expression any, scope map[string]any) (any, error) {
+	execution, _ := scope[programStateKey].(*transformationExecution)
+	if execution != nil {
+		if err := execution.enter(); err != nil {
+			return nil, err
+		}
+		defer func() { execution.depth-- }()
+	}
+	result, err := transformValueCore(expression, scope)
+	if err == nil && execution != nil {
+		err = execution.inspect(result)
+	}
+	return result, err
+}
+
+func transformValueCore(expression any, scope map[string]any) (any, error) {
 	object, ok := expression.(*jsonObject)
 	if !ok {
 		return cloneValue(expression), nil
@@ -156,6 +173,140 @@ func transformValue(expression any, scope map[string]any) (any, error) {
 	op, _ := object.get("op")
 	operation, _ := op.(string)
 	switch operation {
+	case "call":
+		execution, _ := scope[programStateKey].(*transformationExecution)
+		if execution == nil {
+			return nil, refuse("SEJ_PROGRAM_REQUIRED")
+		}
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		return execution.call(objectText(object, "target"), value)
+	case "refuse":
+		return nil, refuse(objectText(object, "code"))
+	case "type":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		switch value.(type) {
+		case nil:
+			return "null", nil
+		case bool:
+			return "boolean", nil
+		case string:
+			return "string", nil
+		case []any:
+			return "array", nil
+		case *jsonObject:
+			return "object", nil
+		default:
+			return "number", nil
+		}
+	case "lookup":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		path, err := transformValue(objectField(object, "path"), scope)
+		if err != nil {
+			return nil, err
+		}
+		text, ok := path.(string)
+		if !ok {
+			return nil, refuse("OPERAND_NOT_TEXT")
+		}
+		if text != "" {
+			for _, part := range strings.Split(text, ".") {
+				obj, ok := value.(*jsonObject)
+				if !ok {
+					return nil, nil
+				}
+				var exists bool
+				value, exists = obj.get(part)
+				if !exists {
+					return nil, nil
+				}
+			}
+		}
+		return cloneValue(value), nil
+	case "object-entries":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		obj, ok := value.(*jsonObject)
+		if !ok {
+			return nil, refuse("OPERAND_NOT_OBJECT")
+		}
+		keys := append([]string{}, obj.order...)
+		sort.Slice(keys, func(i, j int) bool { return utf16Less(keys[i], keys[j]) })
+		result := []any{}
+		for _, key := range keys {
+			entry := newJSONObject()
+			entry.set("key", key)
+			entry.set("value", cloneValue(obj.fields[key]))
+			result = append(result, entry)
+		}
+		return result, nil
+	case "object-from-entries":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		entries, ok := value.([]any)
+		if !ok {
+			return nil, refuse("OPERAND_NOT_ARRAY")
+		}
+		result := newJSONObject()
+		for _, item := range entries {
+			entry, ok := item.(*jsonObject)
+			if !ok {
+				return nil, refuse("OPERAND_NOT_ENTRY")
+			}
+			key, ok := objectField(entry, "key").(string)
+			entryValue, present := entry.get("value")
+			if !ok || !present {
+				return nil, refuse("OPERAND_NOT_ENTRY")
+			}
+			if _, duplicate := result.get(key); duplicate {
+				return nil, refuse("DUPLICATE_OBJECT_KEY")
+			}
+			result.set(key, cloneValue(entryValue))
+		}
+		return result, nil
+	case "structural-equals":
+		left, err := transformValue(objectField(object, "left"), scope)
+		if err != nil {
+			return nil, err
+		}
+		right, err := transformValue(objectField(object, "right"), scope)
+		if err != nil {
+			return nil, err
+		}
+		a, err := encodeJSONText(canonicalizePureValue(left))
+		if err != nil {
+			return nil, err
+		}
+		b, err := encodeJSONText(canonicalizePureValue(right))
+		return a == b, err
+	case "json-canonical":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		return encodeJSONText(canonicalizePureValue(value))
+	case "matches":
+		value, err := transformValue(objectField(object, "value"), scope)
+		if err != nil {
+			return nil, err
+		}
+		text, ok := value.(string)
+		if !ok {
+			return nil, refuse("OPERAND_NOT_TEXT")
+		}
+		return regexp.MatchString(objectText(object, "pattern"), text)
 	case "literal":
 		return cloneValue(objectField(object, "value")), nil
 	case "path":
@@ -283,7 +434,30 @@ func transformValue(expression any, scope map[string]any) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return tryParseJSON(value), nil
+		if objectField(object, "stripBom") == true {
+			if text, ok := value.(string); ok {
+				value = strings.TrimPrefix(text, "\uFEFF")
+			}
+		}
+		if scope[programStateKey] != nil {
+			if text, ok := value.(string); !ok || !json.Valid([]byte(text)) || !scalarJSONText(text) {
+				result := newJSONObject()
+				result.set("disposition", "NOT_PARSED")
+				result.set("value", nil)
+				return result, nil
+			}
+		}
+		result := tryParseJSON(value).(*jsonObject)
+		if state, ok := scope[programStateKey].(*transformationExecution); ok {
+			if err := state.inspect(objectField(result, "value")); err != nil {
+				if err.Error() != "SEJ_VALUE_REJECTED" {
+					return nil, err
+				}
+				result.set("disposition", "NOT_PARSED")
+				result.set("value", nil)
+			}
+		}
+		return result, nil
 	case "let":
 		next := copyScope(scope)
 		bindings := objectChild(object, "bindings")
@@ -580,6 +754,15 @@ func transformJoin(object *jsonObject, scope map[string]any) (any, error) {
 			}
 		}
 	}
+	if state, ok := scope[programStateKey].(*transformationExecution); ok {
+		length := max(0, len(rendered)-1) * len(utf16.Encode([]rune(separator)))
+		for _, text := range rendered {
+			length += len(utf16.Encode([]rune(text)))
+		}
+		if err := state.text(length); err != nil {
+			return nil, err
+		}
+	}
 	return strings.Join(rendered, separator), nil
 }
 
@@ -597,7 +780,14 @@ func transformFormat(object *jsonObject, scope map[string]any) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			text = strings.ReplaceAll(text, "{"+key+"}", replacement)
+			token := "{" + key + "}"
+			if state, ok := scope[programStateKey].(*transformationExecution); ok {
+				units := func(s string) int { return len(utf16.Encode([]rune(s))) }
+				if err := state.text(units(text) + strings.Count(text, token)*(units(replacement)-units(token))); err != nil {
+					return nil, err
+				}
+			}
+			text = strings.ReplaceAll(text, token, replacement)
 		}
 	}
 	return text, nil
@@ -912,6 +1102,75 @@ func denormalizeValue(value any) any {
 	default:
 		return value
 	}
+}
+
+func canonicalizePureValue(value any) any {
+	if number, ok := numberValue(value); ok && number == 0 {
+		return float64(0)
+	}
+	switch typed := value.(type) {
+	case *jsonObject:
+		keys := append([]string(nil), typed.order...)
+		sort.Slice(keys, func(i, j int) bool { return utf16Less(keys[i], keys[j]) })
+		result := newJSONObject()
+		for _, key := range keys {
+			result.set(key, canonicalizePureValue(typed.fields[key]))
+		}
+		return result
+	case []any:
+		result := make([]any, len(typed))
+		for index, item := range typed {
+			result[index] = canonicalizePureValue(item)
+		}
+		return result
+	default:
+		return value
+	}
+}
+
+func utf16Less(left, right string) bool {
+	a, b := utf16.Encode([]rune(left)), utf16.Encode([]rune(right))
+	for i := 0; i < len(a) && i < len(b); i++ {
+		if a[i] != b[i] {
+			return a[i] < b[i]
+		}
+	}
+	return len(a) < len(b)
+}
+
+// encoding/json replaces isolated escaped surrogates; pure SEJ refuses them.
+func scalarJSONText(text string) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '\\' {
+			continue
+		}
+		i++
+		if i >= len(text) || text[i] != 'u' {
+			continue
+		}
+		if i+4 >= len(text) {
+			return false
+		}
+		code, err := strconv.ParseUint(text[i+1:i+5], 16, 16)
+		if err != nil {
+			return false
+		}
+		i += 4
+		if code >= 0xDC00 && code <= 0xDFFF {
+			return false
+		}
+		if code >= 0xD800 && code <= 0xDBFF {
+			if i+6 >= len(text) || text[i+1:i+3] != `\u` {
+				return false
+			}
+			low, err := strconv.ParseUint(text[i+3:i+7], 16, 16)
+			if err != nil || low < 0xDC00 || low > 0xDFFF {
+				return false
+			}
+			i += 6
+		}
+	}
+	return true
 }
 
 func canonicalizeValue(value any) any {

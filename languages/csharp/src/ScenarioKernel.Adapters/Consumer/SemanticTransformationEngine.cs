@@ -25,6 +25,12 @@ public sealed class SemanticTransformationRefusalException : InvalidOperationExc
 /// authority; no target's runtime is the specification.</summary>
 public sealed class SemanticTransformationEngine
 {
+    private SemanticTransformationProgram.Execution? _execution;
+    internal JsonNode? TransformProgram(JsonObject expression, JsonNode? input, SemanticTransformationProgram.Execution execution)
+    {
+        _execution = execution;
+        return Transform(expression, input);
+    }
     public JsonNode? Transform(JsonObject expression, JsonNode? input, JsonNode? root = null) =>
         Evaluate(expression, new Dictionary<string, JsonNode?>
         {
@@ -42,6 +48,18 @@ public sealed class SemanticTransformationEngine
 
     private JsonNode? Evaluate(JsonNode? expression, Dictionary<string, JsonNode?> scope)
     {
+        _execution?.Enter();
+        try
+        {
+            var result = EvaluateCore(expression, scope);
+            _execution?.Inspect(result);
+            return result;
+        }
+        finally { _execution?.Leave(); }
+    }
+
+    private JsonNode? EvaluateCore(JsonNode? expression, Dictionary<string, JsonNode?> scope)
+    {
         if (expression is not JsonObject authority || authority["op"] is not JsonValue operationValue)
             return expression?.DeepClone();
         var operation = operationValue.GetValue<string>();
@@ -50,6 +68,15 @@ public sealed class SemanticTransformationEngine
 
         return operation switch
         {
+            "call" => (_execution ?? throw Refuse("SEJ_PROGRAM_REQUIRED")).Call(authority["target"]!.GetValue<string>(), Eval("value")),
+            "refuse" => throw Refuse(authority["code"]!.GetValue<string>()),
+            "type" => JsonValue.Create(Eval("value")?.GetValueKind().ToString().ToLowerInvariant() switch { "true" or "false" => "boolean", null => "null", var kind => kind }),
+            "lookup" => Lookup(Eval("value"), Eval("path")),
+            "object-entries" => ObjectEntries(Eval("value")),
+            "object-from-entries" => ObjectFromEntries(Eval("value")),
+            "structural-equals" => JsonValue.Create(CanonicalJson(Eval("left")) == CanonicalJson(Eval("right"))),
+            "json-canonical" => JsonValue.Create(CanonicalJson(Eval("value"))),
+            "matches" => JsonValue.Create(Matches(Eval("value"), authority["pattern"]!.GetValue<string>())),
             "literal" => authority["value"]?.DeepClone(),
             "path" => AtPath(scope.GetValueOrDefault(authority["from"]?.GetValue<string>() ?? "input"), authority["path"]?.GetValue<string>() ?? "")?.DeepClone(),
             "object" => EvaluateObject(authority["fields"] as JsonObject ?? throw Refuse("OPERAND_NOT_OBJECT"), scope),
@@ -86,13 +113,90 @@ public sealed class SemanticTransformationEngine
             "canonicalize" => Canonicalize(Eval("value")),
             "directed-graph-closure" => DirectedGraphClosure(Eval("value")),
             "parse-json" => ParseJson(Eval("value")),
-            "try-parse-json" => TryParseJson(Eval("value")),
+            "try-parse-json" => TryParseJson(authority["stripBom"]?.GetValue<bool>() == true ? StripBom(Eval("value")) : Eval("value")),
             "let" => EvaluateLet(authority, scope),
             _ => throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '{operation}'")
         };
     }
 
     private static SemanticTransformationRefusalException Refuse(string code) => new(code);
+
+    private static JsonNode? StripBom(JsonNode? value) => IsString(value) && AsString(value).StartsWith('\uFEFF')
+        ? JsonValue.Create(AsString(value)[1..]) : value;
+
+    private static bool Matches(JsonNode? value, string pattern)
+    {
+        if (!IsString(value)) throw Refuse("OPERAND_NOT_TEXT");
+        var text = AsString(value);
+        var match = System.Text.RegularExpressions.Regex.Match(text, pattern,
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        return match.Success && match.Index == 0 && match.Length == text.Length;
+    }
+
+    private static JsonNode? Lookup(JsonNode? value, JsonNode? path)
+    {
+        if (!IsString(path)) throw Refuse("OPERAND_NOT_TEXT");
+        var text = AsString(path);
+        if (text.Length > 0) foreach (var part in text.Split('.'))
+        {
+            if (value is not JsonObject obj || !obj.TryGetPropertyValue(part, out value)) return null;
+        }
+        return value?.DeepClone();
+    }
+
+    private static JsonArray ObjectEntries(JsonNode? value)
+    {
+        if (value is not JsonObject obj) throw Refuse("OPERAND_NOT_OBJECT");
+        return new JsonArray(obj.OrderBy(field => field.Key, StringComparer.Ordinal)
+            .Select(field => (JsonNode)new JsonObject { ["key"] = field.Key, ["value"] = field.Value?.DeepClone() }).ToArray());
+    }
+
+    private static JsonObject ObjectFromEntries(JsonNode? value)
+    {
+        if (value is not JsonArray array) throw Refuse("OPERAND_NOT_ARRAY");
+        var result = new JsonObject();
+        foreach (var item in array)
+        {
+            if (item is not JsonObject entry || !IsString(entry["key"]) || !entry.ContainsKey("value")) throw Refuse("OPERAND_NOT_ENTRY");
+            var key = AsString(entry["key"]);
+            if (result.ContainsKey(key)) throw Refuse("DUPLICATE_OBJECT_KEY");
+            result[key] = entry["value"]?.DeepClone();
+        }
+        return result;
+    }
+
+    public static string CanonicalJson(JsonNode? value)
+    {
+        static string Quote(string text)
+        {
+            var result = new StringBuilder("\"");
+            foreach (var ch in text) result.Append(ch switch
+            {
+                '"' => "\\\"", '\\' => "\\\\", '\b' => "\\b", '\f' => "\\f", '\n' => "\\n", '\r' => "\\r", '\t' => "\\t",
+                < ' ' => "\\u" + ((int)ch).ToString("x4"), _ => ch.ToString()
+            });
+            return result.Append('"').ToString();
+        }
+        if (value is null) return "null";
+        if (value is JsonObject obj) return "{" + string.Join(",", obj.OrderBy(field => field.Key, StringComparer.Ordinal)
+            .Select(field => Quote(field.Key) + ":" + CanonicalJson(field.Value))) + "}";
+        if (value is JsonArray array) return "[" + string.Join(",", array.Select(CanonicalJson)) + "]";
+        if (IsString(value)) return Quote(AsString(value));
+        if (value is JsonValue boolean && boolean.TryGetValue<bool>(out var flag)) return flag ? "true" : "false";
+        if (!TryGetNumber(value, out var number) || !double.IsFinite(number)) throw Refuse("SEJ_VALUE_REJECTED");
+        if (number == 0) return "0";
+        var parts = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture).ToLowerInvariant().Split('e');
+        var mantissa = parts[0];
+        var position = (mantissa.Contains('.') ? mantissa.IndexOf('.') : mantissa.Length) + (parts.Length == 2 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
+        var digits = mantissa.Replace(".", ""); var trimmed = digits.TrimStart('0');
+        position -= digits.Length - trimmed.Length; digits = trimmed.TrimEnd('0');
+        var magnitude = position - 1;
+        string text;
+        if (magnitude >= -6 && magnitude < 21)
+            text = position <= 0 ? "0." + new string('0', -position) + digits : position >= digits.Length ? digits + new string('0', position - digits.Length) : digits.Insert(position, ".");
+        else text = digits[0] + (digits.Length > 1 ? "." + digits[1..] : "") + "e" + (magnitude >= 0 ? "+" : "") + magnitude.ToString(CultureInfo.InvariantCulture);
+        return (number < 0 ? "-" : "") + text;
+    }
 
     private JsonObject EvaluateObject(JsonObject fields, Dictionary<string, JsonNode?> scope)
     {
@@ -168,16 +272,21 @@ public sealed class SemanticTransformationEngine
         if (value is null) return NotParsed();
         try
         {
+            var parsed = JsonNode.Parse(AsString(value));
+            try { _execution?.Inspect(parsed); }
+            catch (SemanticTransformationRefusalException error) when (error.Code == "SEJ_VALUE_REJECTED") { return NotParsed(); }
             return new JsonObject
             {
                 ["disposition"] = "PARSED",
-                ["value"] = JsonNode.Parse(AsString(value))
+                ["value"] = parsed
             };
         }
         catch (JsonException)
         {
             return NotParsed();
         }
+        catch (InvalidOperationException error) when (_execution is not null && error is not SemanticTransformationRefusalException)
+        { return NotParsed(); }
     }
 
     private static JsonObject NotParsed() => new()
@@ -214,7 +323,9 @@ public sealed class SemanticTransformationEngine
                 JsonValue scalar when scalar.TryGetValue<string>(out var text) => text,
                 _ => throw Refuse("OPERAND_NOT_PRIMITIVE")
             };
-            result = result.Replace($"{{{value.Key}}}", rendered, StringComparison.Ordinal);
+            var token = $"{{{value.Key}}}";
+            _execution?.Text(result.Length + (long)(result.Split(token, StringSplitOptions.None).Length - 1) * (rendered.Length - token.Length));
+            result = result.Replace(token, rendered, StringComparison.Ordinal);
         }
         return result;
     }
@@ -234,6 +345,7 @@ public sealed class SemanticTransformationEngine
                 _ => throw Refuse("OPERAND_NOT_PRIMITIVE")
             };
         }
+        _execution?.Text(rendered.Sum(text => (long)text.Length) + (long)Math.Max(0, rendered.Length - 1) * separator.Length);
         return string.Join(separator, rendered);
     }
 

@@ -40,6 +40,9 @@ const EQUITY_OBSERVED = 'sha256:c507678e9cd9600d502a2f86f3fbc9d0c102270be93a5719
 const OBJECTIVE_OBSERVED = 'sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..');
+// The Node runtime is declared and installed by the TypeScript home, so that is
+// the tree the staging gate reads -- the repository root declares no packages.
+const NODE_DEPENDENCY_ROOT = path.join(REPOSITORY_ROOT, 'languages', 'typescript');
 
 test('host rid and default roots follow the install matrix', () => {
   assert.equal(hostRid('win32', 'x64'), 'win-x64');
@@ -188,9 +191,9 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
 });
 
 test('the staged runtime dependency set is present and recorded in the manifest', () => {
-  const staged = collectStagedDependencies(REPOSITORY_ROOT);
+  const staged = collectStagedDependencies(NODE_DEPENDENCY_ROOT);
   const names = staged.map(entry => entry.name);
-  for (const required of ['mssql', 'mammoth', 'pdf-parse', '@cucumber/gherkin', '@cucumber/messages', '@sda/semantic-execution-graph-resolver']) {
+  for (const required of ['mssql', 'ajv', 'typescript', '@sda/semantic-execution-graph-resolver']) {
     assert.ok(names.includes(required), `${required} is a declared runtime dependency`);
   }
   const mssql = staged.find(entry => entry.name === 'mssql');

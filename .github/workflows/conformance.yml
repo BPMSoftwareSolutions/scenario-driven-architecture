@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: languages/typescript/package-lock.json
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -29,10 +30,13 @@ jobs:
         with:
           python-version: "3.13"
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: languages/go/go.mod
+          cache: false
+
       - name: Install JavaScript dependencies
-        run: |
-          npm ci
-          npm ci --prefix languages/typescript
+        run: npm ci --prefix languages/typescript
 
       - name: Install Python reference toolchain
         run: |
@@ -48,3 +52,7 @@ jobs:
 
       - name: Node kernel conformance
         run: npm --prefix languages/typescript test
+
+      - name: Go native SEJ and platform conformance
+        working-directory: languages/go
+        run: go test ./platform -count=1

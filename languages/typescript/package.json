@@ -10,10 +10,21 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "npm run build && node --test dist/test/conformance/execution-vector.test.js test/conformance/command-surface.test.mjs"
+    "test": "npm run build && node --test dist/test/conformance/execution-vector.test.js test/conformance/command-surface.test.mjs && npm run test:sej",
+    "test:sej": "node --test test/conformance/sej-acceptance.test.mjs runtimes/node/semantic-transformation-evaluator.conformance.test.mjs src/kernel/install/kernel-install.conformance.test.mjs",
+    "benchmark:sej": "node test/conformance/sej-baseline.benchmark.mjs",
+    "test:projected-consumer": "node --test ../../examples/generic-capability/projected/node/capability.projected.test.mjs"
+  },
+  "dependencies": {
+    "@sda/semantic-execution-graph-resolver": "file:runtimes/node/semantic-execution-graph",
+    "ajv": "^8.17.1",
+    "mssql": "12.7.0",
+    "typescript": "^5.9.3"
+  },
+  "optionalDependencies": {
+    "@primno/dpapi": "2.0.1"
   },
   "devDependencies": {
-    "@types/node": "^20.19.43",
-    "typescript": "^5.9.3"
+    "@types/node": "^20.19.43"
   }
 }

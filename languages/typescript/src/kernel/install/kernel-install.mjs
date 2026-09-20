@@ -116,12 +116,16 @@ const RECORDED_PARITY = Object.freeze({
 const BOOT_CONFIGURATION_NAME = 'kernel-host.json';
 const METADATA_FILES = new Set(['kernel-install-manifest.json', 'kernel-manifest.json', 'kernel-install-receipt.json', 'kernel-acceptance-receipt.json', 'kernel-acceptance-suite.json']);
 const NODE_KERNEL_ENTRY = 'languages/typescript/src/kernel/bootstrap/entry.mjs';
+// The Node kernel's runtime dependencies belong to the TypeScript home, not the
+// repository root: that home declares them and installs them under its own tree,
+// which is where Node's resolution walk from the entry point finds them.
+const NODE_DEPENDENCY_ROOT = 'languages/typescript';
 const NODE_KERNEL_INPUTS = Object.freeze([
   ['languages/typescript/src/kernel', 'languages/typescript/src/kernel'],
   ['languages/typescript/runtimes/node', 'languages/typescript/runtimes/node'],
   ['languages/typescript/dist', 'languages/typescript/dist'],
   ['kernel/semantic-authority', 'kernel/semantic-authority'],
-  ['node_modules', 'node_modules']
+  ['languages/typescript/node_modules', 'languages/typescript/node_modules']
 ]);
 
 const HELP = `SideFX Node kernel install (resolver 0)
@@ -346,15 +350,15 @@ export function buildManifest({
 // the declared production dependencies (plus any optional dependency the host
 // profile installed). The presence check is the staging sufficiency gate: an
 // absent required module fails the install closed before any tree is admitted.
-export function collectStagedDependencies(sourceRoot) {
-  const workspace = readJson(path.join(sourceRoot, 'package.json'));
+export function collectStagedDependencies(dependencyRoot) {
+  const workspace = readJson(path.join(dependencyRoot, 'package.json'));
   const staged = [];
   const missing = [];
   for (const section of RUNTIME_DEPENDENCY_SECTIONS) {
     const required = section === 'dependencies';
     const declared = workspace[section] ?? {};
     for (const name of Object.keys(declared).sort()) {
-      const installedFile = path.join(sourceRoot, 'node_modules', ...name.split('/'), 'package.json');
+      const installedFile = path.join(dependencyRoot, 'node_modules', ...name.split('/'), 'package.json');
       if (!fs.existsSync(installedFile)) {
         if (required) missing.push(name);
         continue;
@@ -369,7 +373,7 @@ export function collectStagedDependencies(sourceRoot) {
   }
   if (missing.length > 0) {
     throw new KernelInstallError('KERNEL_RUNTIME_DEPENDENCY_MISSING',
-      `Runtime dependencies are not installed under ${sourceRoot}/node_modules: ${missing.join(', ')}.`, 4,
+      `Runtime dependencies are not installed under ${dependencyRoot}/node_modules: ${missing.join(', ')}.`, 4,
       { missing });
   }
   return staged;
@@ -377,7 +381,7 @@ export function collectStagedDependencies(sourceRoot) {
 
 function assertStagedDependencies(staging, stagedDependencies) {
   const missing = stagedDependencies
-    .filter(dependency => !fs.existsSync(path.join(staging, 'node_modules', ...dependency.name.split('/'), 'package.json')))
+    .filter(dependency => !fs.existsSync(path.join(staging, NODE_DEPENDENCY_ROOT, 'node_modules', ...dependency.name.split('/'), 'package.json')))
     .map(dependency => dependency.name);
   if (missing.length > 0) {
     throw new KernelInstallError('KERNEL_RUNTIME_DEPENDENCY_MISSING',
@@ -461,7 +465,7 @@ export function nodeBootConfiguration(hostOs) {
 
 function publishNode(sourceRoot, staging, hostOs) {
   buildNodeKernel(sourceRoot);
-  const stagedDependencies = collectStagedDependencies(sourceRoot);
+  const stagedDependencies = collectStagedDependencies(path.join(sourceRoot, NODE_DEPENDENCY_ROOT));
   for (const [from, to] of NODE_KERNEL_INPUTS) {
     const source = path.join(sourceRoot, from);
     if (!fs.existsSync(source)) throw new KernelInstallError('KERNEL_SOURCE_ASSET_MISSING', `Missing ${from} under the source root.`, 4);

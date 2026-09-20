@@ -1,0 +1,83 @@
+{
+  "obligationType": "sej-migration-obligation.v1",
+  "id": "kernel-acceptance-decisions.v1",
+  "responsibility": "Acceptance admission, observation projection, predicates, alternatives, and pure delivery decisions.",
+  "status": "IMPLEMENTED",
+  "sourceRevision": "52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c",
+  "sourceBodies": [
+    {
+      "path": "languages/typescript/src/kernel/install/kernel-acceptance.mjs",
+      "digest": "sha256:4d106648d2cb4c732733f29ed841f0222cfaeafa5cd694b8b4005f017673cb01",
+      "symbols": [
+        "validateSuite",
+        "walk",
+        "projectObserved",
+        "evaluateCondition",
+        "evaluateExpectations",
+        "evaluateDelivery"
+      ]
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/kernel/install/kernel_acceptance.py",
+      "digest": "sha256:ce9eda96d5d7fb78dee036141bbda550643c555920fb5dae3f7898fe8028e270",
+      "symbols": [
+        "validate_suite",
+        "walk",
+        "project_observed",
+        "evaluate_condition",
+        "evaluate_expectations",
+        "evaluate_delivery"
+      ]
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/Install/KernelAcceptance.cs",
+      "digest": "sha256:d0dacc51d4a720d2dd78485ea181fecb30722e6b45271d5aa32a1ec52dfe0932",
+      "symbols": [
+        "ValidateSuite",
+        "ParseDelivery",
+        "ProjectObserved",
+        "Walk",
+        "Present",
+        "IsEmpty",
+        "EvaluateCondition",
+        "EvaluateExpectations",
+        "EvaluateDelivery"
+      ]
+    }
+  ],
+  "contracts": [
+    "kernel/schemas/sfx-kernel-acceptance-suite.v1.schema.json",
+    "kernel/schemas/kernel-acceptance-decision.v1.schema.json"
+  ],
+  "authorityBundle": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
+  "corpora": [
+    "conformance/corpus/sej/kernel-acceptance.v1.json",
+    "conformance/corpus/sej/pure-profile.v1.json"
+  ],
+  "requiredTargets": [
+    "node",
+    "python",
+    "csharp",
+    "go"
+  ],
+  "nativeBoundaries": [
+    "Process launch, timeout, environment and credential scrubbing",
+    "Suite retrieval, clocks, receipt persistence",
+    "Language JSON value ownership and native primitive resolution"
+  ],
+  "verificationRecipe": "governance/sej-migrations/verification.v1.json",
+  "reuse": [
+    "Digest-bound authority/profile loader",
+    "Closed pure AST admission and bounded local execution",
+    "51 acceptance cases plus shared primitive/refusal corpus",
+    "Native target runners and production adapter equivalence checks"
+  ],
+  "nextObligation": "governance/sej-migrations/command-envelope.v1.json",
+  "completionCriteria": [
+    "All four native runners resolve the same authority and profile digests",
+    "Original valid corpus preserved with separately stated contract corrections",
+    "Three production adapters call SEJ; old decision implementations removed",
+    "Effect tests and retained bounded performance evidence",
+    "Next obligation names reused components without claiming it is implemented"
+  ]
+}
