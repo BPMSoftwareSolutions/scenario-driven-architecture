@@ -125,15 +125,52 @@ public static class KernelEntry
         return builder.ToString();
     }
 
+    /// <summary>
+    /// The positionals <c>provider add</c> after any delivery options. Options
+    /// that take a value are known here only to keep their values out of the
+    /// scan; the command itself parses them again.
+    /// </summary>
+    private static readonly HashSet<string> ValueOptionsWithoutPositionals = new(StringComparer.Ordinal)
+    {
+        "--config", "--input", "--estate", "--sda-root", "--workspace", "--timeout"
+    };
+
+    private static int FindProviderAdd(string[] args)
+    {
+        for (var index = 0; index < args.Length; index++)
+        {
+            if (args[index].StartsWith("--", StringComparison.Ordinal))
+            {
+                if (ValueOptionsWithoutPositionals.Contains(args[index]) && index + 1 < args.Length) index++;
+                continue;
+            }
+            if (args[index] == "provider" && index + 1 < args.Length && args[index + 1] == "add") return index;
+        }
+        return -1;
+    }
+
     public static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         // The bootstrap installer is resolver (0), not a declared operation: it
         // is dispatched before the capability carrier, and it spawns the
         // installer's own commands, so the kernel process profile does not
-        // confine it.
+        // confine it. `provider add` is the same class: it drives the declared
+        // provider change and the declared lifecycle and must spawn the
+        // lifecycle runner.
         if (args.Length > 0 && args[0] is "install" or "verify" or "switch" or "provision" or "accept")
             return await Install.KernelInstallCommand.RunAsync(args, Console.Out, Console.Error);
+        // `sfx provider add` arrives as positionals behind the delivery's options
+        // (`--config kernel-host.json provider add ...`); the two positionals are
+        // removed and the command parses its own options.
+        var providerAdd = FindProviderAdd(args);
+        if (providerAdd >= 0)
+        {
+            var rest = new List<string>(args.Length - 2);
+            for (var index = 0; index < args.Length; index++)
+                if (index != providerAdd && index != providerAdd + 1) rest.Add(args[index]);
+            return await Install.ProviderAddCommand.RunAsync(rest.ToArray(), Console.Out, Console.Error);
+        }
         // The selected launch profile is applied before the carrier runs: on
         // Windows the entry re-execs itself under the low-integrity token or
         // the AppContainer, and a selected profile that cannot be applied
