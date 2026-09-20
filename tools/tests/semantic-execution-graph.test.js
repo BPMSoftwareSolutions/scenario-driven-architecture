@@ -371,6 +371,7 @@ test("provider and physical altitude testimony carries only bounded redacted pro
     exchangeCount: 1,
     transportDisposition: "completed",
     redactionVerified: true,
+    httpStatus: 429,
     authorizationHeader: "Bearer provider-evidence-secret",
     requestBodyText: "provider-evidence-request-body",
     allowedResponseHeaders: { "set-cookie": "provider-evidence-cookie" },
@@ -403,13 +404,13 @@ test("provider and physical altitude testimony carries only bounded redacted pro
 
   const byId = new Map(result.cellTestimony.map((item) => [item.cellId, item]));
   assert.deepEqual(byId.get(provider.cellId).providerEvidence, {
-    reachedStage: "response-complete", exchangeCount: 1, transportDisposition: "completed", redactionVerified: true
+    reachedStage: "response-complete", exchangeCount: 1, transportDisposition: "completed", redactionVerified: true, httpStatus: 429
   });
   assert.deepEqual(byId.get(physical.cellId).providerEvidence, {
-    reachedStage: "connection-admission", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true
+    reachedStage: "connection-admission", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true, httpStatus: 429
   });
   assert.deepEqual(Object.keys(byId.get(provider.cellId).providerEvidence).sort(),
-    ["exchangeCount", "reachedStage", "redactionVerified", "transportDisposition"]);
+    ["exchangeCount", "httpStatus", "reachedStage", "redactionVerified", "transportDisposition"]);
   assert.equal(Object.hasOwn(byId.get(root.cellId), "providerEvidence"), false);
   assert.equal(Object.hasOwn(byId.get(mechanic.cellId), "providerEvidence"), false);
 
@@ -1804,7 +1805,7 @@ test("an observational effect descent echoes the provider outcome without re-inv
   assert.equal(new SemanticExecutionGraphValidator().validate(graph, overlay).disposition, "ADMITTED");
 
   const providerEvidence = {
-    reachedStage: "credential-binding", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true
+    reachedStage: "credential-binding", exchangeCount: 0, transportDisposition: "denied", redactionVerified: true, httpStatus: 0
   };
   const providerOutcome = { outcomeVariant: "BOUND", ...providerEvidence, credentialMaterial: "must-not-surface" };
   let providerCalls = 0;
