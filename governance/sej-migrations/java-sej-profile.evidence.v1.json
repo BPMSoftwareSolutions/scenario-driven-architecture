@@ -1,0 +1,117 @@
+{
+  "evidenceType": "sej-migration-evidence.v1",
+  "obligation": "java-sej-profile.v1",
+  "recordedDate": "2026-09-20",
+  "sourceRevision": "fe9eba0c9e3bd76b0b696a053f45185204757df7",
+  "scope": "Working-tree Java pure-profile implementation and native proof; no deployment, commit, live estate, or installed Java kernel certificate.",
+  "digestConvention": "SHA-256 over UTF-8 bytes with CRLF normalized to LF. The authority/profile/corpus files are LF-pinned in .gitattributes; bundle digests bind raw bytes.",
+  "artifacts": [
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java",
+      "digest": "sha256:0ff2143a1b8542c7b9a420abc473646e3e02896178e48df5975108552a5f9c8b",
+      "role": "Digest-bound pure program loader, closed recursive AST admission, limits, document bindings, bounded declared selection"
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java",
+      "digest": "sha256:6394771d4ab4c404ec5d8b7fccf39814369f44f6340756309e43a803805f8b4c",
+      "role": "Generic interpreter with execution hooks and the previously missing operations (structural-equals, json-canonical, lookup, object-entries, object-from-entries, matches, type, call, refuse, document-select, stripBom try-parse-json)"
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java",
+      "digest": "sha256:0313ee1d3d986b97f9c0b6350a72a0f5732ee2f7ffbb07aca8785b481cc53abc",
+      "role": "JSON parsing with exact fallback for integers outside the long range so unselected document values cannot fail a whole document"
+    },
+    {
+      "path": "languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java",
+      "digest": "sha256:ec37205e7e17199ff61d333c82a77f97bdfa32f8f01647342554b0fb1ddeed23",
+      "role": "Native runner for the shared corpora, admission denials, document bounds, envelope fixtures, the cross-target parity digest, and the recorded budgets"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/command-envelope.sej.v1.json",
+      "digest": "sha256:ba41f3532228405f924e6190961f327bf5b5cc750d18e00839e92df4516239b7",
+      "role": "Shared command-envelope declaration using existing sej-pure.v1 primitives only"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/command-envelope.sej.bundle.v1.json",
+      "digest": "sha256:d2c95b446b1d4f5268099470dafd749f6694d184875697b33e97b051c4315abb",
+      "role": "Pinned envelope authority/profile bundle"
+    },
+    {
+      "path": "conformance/corpus/sej/command-envelope.v1.json",
+      "digest": "sha256:53e068d510979fda1b91c693aa42d4e2a659678e97ce55a5f2af2e68c6f47b1a",
+      "role": "Independent old-host envelope fixtures; absence and explicit null preserved"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json",
+      "digest": "sha256:f434e06fec70f2c16eaa8ff27a99a14db2a354a46044ee16c0dedcbee5e857fb"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json",
+      "digest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
+      "digest": "sha256:e74c73fd63a33f20d23e430fa3d392396211e8b405cba99e45eecf297491e0c3"
+    }
+  ],
+  "corpusCounts": {
+    "acceptance": 51,
+    "pureProfile": 28,
+    "documentSelection": 41,
+    "sharedCasesPerTarget": 120,
+    "commandEnvelope": 8,
+    "javaSuiteTests": 134
+  },
+  "verification": [
+    {
+      "target": "java",
+      "status": "PASSED",
+      "tests": 134,
+      "scope": "All 120 shared cases, 8 command-envelope fixtures, the recorded cross-target parity digest, loader/digest denials, unknown-reference/cycle/duplicate admission, input value denial, and the declared cold/warm budgets.",
+      "command": "javac --release 17 (four adapter sources, then SejConformanceSuite); java -cp languages/java/target/sej-classes;languages/java/target/sej-test-classes scenario.kernel.conformance.SejConformanceSuite"
+    },
+    {
+      "target": "java-existing",
+      "status": "PASSED",
+      "tests": 56,
+      "scope": "Regression check after the interpreter change: consumer 40, kernel 8, generated 5, kernel-mechanics 3. The Java mechanic bridge also remained conformant: 157 vectors, 32/32 mechanics.",
+      "command": "scenario.kernel.conformance.ConformanceSuite <consumer|kernel|generated|kernel-mechanics>; node conformance/execution-graph/run-mechanic-conformance.mjs conformance/execution-graph/java-mechanic-evaluator-bridge.mjs"
+    },
+    {
+      "target": "csharp-reference",
+      "status": "PASSED",
+      "tests": 4,
+      "scope": "SejAcceptanceTests facts execute all 120 shared vectors plus document bounds and budgets; Release build on the current working tree.",
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests\" --disable-build-servers -m:1"
+    }
+  ],
+  "parity": {
+    "meaning": "A temporary probe executed each of the 120 shared cases in C# and Java, classified each outcome as the canonical JSON of the result or REFUSED:<code>, and hashed the identical UTF-8 line sequence.",
+    "cases": 120,
+    "csharpDigest": "sha256:e50a2f1d793eefb8bd2c4928a55a18cee7a8261c45d5403da4a7fbd055b7ef76",
+    "javaDigest": "sha256:e50a2f1d793eefb8bd2c4928a55a18cee7a8261c45d5403da4a7fbd055b7ef76",
+    "equal": true,
+    "bundleAuthorityDigest": "sha256:f434e06fec70f2c16eaa8ff27a99a14db2a354a46044ee16c0dedcbee5e857fb",
+    "bundleProfileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
+  },
+  "budgets": {
+    "recipe": "governance/sej-migrations/verification.v1.json",
+    "javaColdMilliseconds": 5.9,
+    "javaWarmDecisionMeanMilliseconds": 0.44,
+    "decisions": 680,
+    "coldBoundMilliseconds": 1000,
+    "warmBoundMilliseconds": 50
+  },
+  "nativeBoundaries": [
+    "Generic JSON value ownership, finite-number and Unicode semantics",
+    "Digest-bound immutable program loading, closed AST/reference admission, and work/value/document bounds",
+    "No Java acceptance policy body, selectors, or host effects in the pure profile"
+  ],
+  "limitsOfEvidence": [
+    "No Java installer/acceptance host or process/credential/receipt effects; this evidence is a pure-profile result only.",
+    "The command-envelope declaration has a native Java consumer and shared fixtures; Go and the three existing hosts do not yet consume it, so command-envelope.v1 remains queued.",
+    "CI routing was added to .github/workflows/conformance.yml but was not executed in this workspace.",
+    "The C# parity probe was a temporary harness outside the repository. Its digest over all 120 classified outcomes is now pinned in the Java suite, so the retained repository fact is the shared corpus plus the identical per-case canonical digest."
+  ],
+  "next": "governance/sej-migrations/command-envelope.v1.json"
+}

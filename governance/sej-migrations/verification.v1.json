@@ -7,6 +7,7 @@
     "Closed recursive AST, unresolved/cyclic references, work/depth/value bounds",
     "Shared expected values and refusal codes through each native resolver",
     "Shared large-document selections: unobserved bulk admitted; selected and aggregate values, document bytes/nesting, and malformed documents remain bounded",
+    "Shared command-envelope fixtures construct the declared sfx-command-delivery.v1 request envelope in every resolver that consumes the envelope authority",
     "Production adapter against the acceptance corpus and existing effect/receipt tests",
     "Schema/obligation references and retired-body scope",
     "Cold load and warm decision performance recorded alongside the old baseline",
@@ -37,6 +38,12 @@
       "target": "go",
       "cwd": "languages/go",
       "command": "go test ./platform -count=1"
+    },
+    {
+      "target": "java",
+      "cwd": ".",
+      "command": "powershell -NoProfile -Command \"javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java; if ($?) { javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java }; if ($?) { java -cp 'languages/java/target/sej-classes;languages/java/target/sej-test-classes' scenario.kernel.conformance.SejConformanceSuite }\"",
+      "posixCommand": "javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java && javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java && java -cp \"languages/java/target/sej-classes:languages/java/target/sej-test-classes\" scenario.kernel.conformance.SejConformanceSuite"
     }
   ],
   "budgets": {

@@ -1,0 +1,65 @@
+{
+  "obligationType": "sej-migration-obligation.v1",
+  "id": "java-sej-profile.v1",
+  "responsibility": "Bring Java onto the existing bounded pure SEJ profile and unchanged acceptance authority/corpus as the first checkpoint toward C# kernel parity for Java, Go, Python, and Node.",
+  "status": "IMPLEMENTED",
+  "sourceRevision": "fe9eba0c9e3bd76b0b696a053f45185204757df7",
+  "sourceBodies": [
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java",
+      "digest": "sha256:4182594cc3fdc10fcf979080d6e12a94f380630a13b464823d4dcd69c8e4aaf8",
+      "symbols": [
+        "transform",
+        "evaluateExpression",
+        "evaluate"
+      ]
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java",
+      "digest": "sha256:c352784c0e169c6a00e5fd0439d82e99df5b932efa92585a997e25641dbfdb34",
+      "symbols": [
+        "JSON parsing and serialization used by native semantic resolution"
+      ]
+    }
+  ],
+  "contracts": [
+    "kernel/schemas/semantic-transformation-authority.schema.json",
+    "kernel/schemas/semantic-transformation-profile.v1.schema.json",
+    "kernel/schemas/semantic-transformation-bundle.v1.schema.json",
+    "kernel/schemas/kernel-acceptance-decision.v1.schema.json"
+  ],
+  "authorityBundle": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
+  "corpora": [
+    "conformance/corpus/sej/kernel-acceptance.v1.json",
+    "conformance/corpus/sej/pure-profile.v1.json",
+    "conformance/corpus/sej/document-selection.v1.json"
+  ],
+  "requiredTargets": [
+    "csharp",
+    "java",
+    "go",
+    "python",
+    "node"
+  ],
+  "nativeBoundaries": [
+    "Generic JSON value ownership, finite-number and Unicode semantics",
+    "Digest-bound immutable program loading, closed AST/reference admission, and work/value/document bounds",
+    "Native resolution of generic operations; no Java acceptance policy body or host effects in the pure profile"
+  ],
+  "verificationRecipe": "governance/sej-migrations/verification.v1.json",
+  "reuse": [
+    "Existing Java transformation engine and JSON infrastructure",
+    "Unchanged acceptance authority/profile bundle and 120 shared expected-value/refusal cases",
+    "Existing native loaders and four-target proof as implementation references, not alternative policy authorities"
+  ],
+  "nextObligation": "governance/sej-migrations/command-envelope.v1.json",
+  "completionCriteria": [
+    "Java resolves the same pinned authority and profile bytes without changing acceptance policy or weakening expected outputs",
+    "All 120 shared cases pass in Java, including digest tamper denial, recursive admission, document projection, Unicode/numeric parity, and resource bounds",
+    "Add a reproducible native Java command to the verification recipe and .github/workflows/conformance.yml; a missing Java job cannot count as success",
+    "Retain native regression evidence for C#, Go, Python, and Node against the same shared corpus and bundle",
+    "Meet the existing cold-load and warm-decision budgets; preserve declared refusal codes",
+    "No acceptance domain strings, policies, or selectors are newly copied into Java runtime code",
+    "Record pure-profile parity separately from the still-missing Java install/verify/switch/provision/accept host and real effect support"
+  ]
+}

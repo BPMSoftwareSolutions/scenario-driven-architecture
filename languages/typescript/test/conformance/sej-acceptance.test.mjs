@@ -24,7 +24,7 @@ test('SEJ artifacts, obligations, and pure decisions satisfy their declared cont
   check('semantic-transformation-authority.schema.json', authority);
   check('semantic-transformation-profile.v1.schema.json', profile);
   check('semantic-transformation-bundle.v1.schema.json', bundle);
-  for (const name of ['kernel-acceptance', 'command-envelope']) {
+  for (const name of ['kernel-acceptance', 'command-envelope', 'java-sej-profile']) {
     const obligation = read('governance/sej-migrations/' + name + '.v1.json');
     check('sej-migration-obligation.v1.schema.json', obligation);
     for (const path of [...obligation.contracts, ...obligation.corpora, obligation.verificationRecipe,

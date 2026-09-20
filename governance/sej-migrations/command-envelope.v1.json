@@ -28,15 +28,21 @@
     }
   ],
   "contracts": [
-    "kernel/schemas/sfx-kernel-acceptance-suite.v1.schema.json"
+    "kernel/schemas/sfx-kernel-acceptance-suite.v1.schema.json",
+    "kernel/schemas/semantic-transformation-authority.schema.json",
+    "kernel/schemas/semantic-transformation-profile.v1.schema.json",
+    "kernel/schemas/semantic-transformation-bundle.v1.schema.json"
   ],
-  "authorityBundle": null,
-  "corpora": [],
+  "authorityBundle": "kernel/semantic-authority/consumer/command-envelope.sej.bundle.v1.json",
+  "corpora": [
+    "conformance/corpus/sej/command-envelope.v1.json"
+  ],
   "requiredTargets": [
     "node",
     "python",
     "csharp",
-    "go"
+    "go",
+    "java"
   ],
   "nativeBoundaries": [
     "Process launch and receipt persistence remain native"
@@ -44,7 +50,7 @@
   "verificationRecipe": "governance/sej-migrations/verification.v1.json",
   "reuse": [
     "sej-pure.v1 object/path/if/literal operations",
-    "The four admitted pure-program loaders",
+    "The four existing admitted pure-program loaders plus Java after java-sej-profile.v1 completes",
     "The shared pure-profile corpus and native verification recipe"
   ],
   "nextObligation": null,
@@ -52,7 +58,8 @@
     "Capture independent old-host envelope fixtures at its starting revision",
     "Add shared envelope authority and cases using existing primitives",
     "Three hosts consume shared constructor; remove their envelope object builders",
-    "Go resolves the exact same authority locally",
-    "Measure authority/fixture/native files changed and compare with acceptance turn; zero new policy primitives expected"
+    "Go and Java resolve the exact same authority locally",
+    "Measure authority/fixture/native files changed and compare with acceptance turn; zero new policy primitives expected",
+    "Java SEJ profile admission and its native CI route are proven before this five-target obligation is marked implemented"
   ]
 }

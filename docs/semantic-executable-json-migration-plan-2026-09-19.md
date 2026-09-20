@@ -24,12 +24,95 @@ byte/nesting bounds, and applies the existing value/work bounds to selected
 values. The C# live acceptance now passes; retained evidence includes the failure
 and the corrected run, rather than excluding it from the recipe.
 
-The next turn is the [command-envelope obligation](../governance/sej-migrations/command-envelope.v1.json):
-reuse this admission, loader, primitive corpus, and native verification route to
-remove the three repeated delivery-envelope constructors. Expect no new policy
-primitive. Measure how many native resolver changes that second turn needs;
-the acceleration claim is demonstrated by reuse, not by the first extraction's
-file count.
+The next parity checkpoint is the [Java SEJ obligation](../governance/sej-migrations/java-sej-profile.v1.json):
+execute the unchanged acceptance bundle and all 120 shared cases in Java, then
+make Java a required native CI target. The [command-envelope obligation](../governance/sej-migrations/command-envelope.v1.json)
+then reuses that foundation across all five priority targets and removes the
+three repeated delivery-envelope constructors. Expect no new policy primitive
+for envelope construction. Measure the native changes required by each turn;
+the acceleration claim is demonstrated by reuse, not by source volume.
+
+## Priority: Java, Go, Python, and Node reach C# kernel parity
+
+The user-selected parity group is **C#, Java, Go, Python, and Node**. C# supplies
+the current kernel capability inventory and behavior to characterize. Shared
+contracts and independently captured cases establish the portable semantics;
+incidental C# implementation details and defects do not become requirements.
+C++ is outside this immediate catch-up group; Kotlin/Swift presentation support
+does not stand in for a kernel binding.
+
+The language percentage chart measures repository source volume. Equal source
+shares would say little about behavior: syntax, generated code, tests, platform
+adapters, and repeated policy all affect the totals. Report parity by declared
+capability and evidence, with five named targets as the visible denominator.
+
+Source inspection at `fe9eba0` and the retained pilot evidence establish:
+
+| Target | Current acceptance SEJ profile | Kernel lifecycle | Next required proof |
+| --- | --- | --- | --- |
+| C# | 120 shared cases; bounded loader and document selection | Install/verify/switch/provision/accept bodies and provider-add command present; retained live acceptance passed | Capture the remaining portable behavior and refusals as shared contracts/cases |
+| Node | Same 120 shared cases | Install/verify/switch/provision/accept bodies present; declared-change execution exists | Differential lifecycle and effect proof against the declared C# baseline; command coverage must be audited separately |
+| Python | Same 120 shared cases | Install/verify/switch/provision/accept bodies present | Differential lifecycle, command, and effect proof; existing entry points are not a full parity certificate |
+| Go | Same 120 shared cases | Kernel/graph/provider implementations present; no corresponding installer/acceptance host | Consume shared lifecycle semantics through native host/effect bindings and earn installed acceptance |
+| Java | Existing transformation engine, graph scheduler, and providers; current bounded SEJ profile not implemented | No corresponding installer/acceptance host | Resolve the unchanged current bundle and all 120 cases; then consume shared lifecycle semantics |
+
+Thus the current pure SEJ result is **4/5 priority targets proven**, while full
+kernel lifecycle parity remains open. The current native CI workflow also runs
+only C#, Node, Python, and Go. Its green result cannot certify Java. Retain the
+four-target pilot as historical evidence; new queued obligations name all five
+required targets. Java remains explicitly unimplemented until its runner and CI
+proof exist. The older Go/Java README claims of universal support do not supply
+evidence for this newer profile or the missing lifecycle hosts.
+
+Close the gap in this order:
+
+1. **Java joins the shared semantic substrate.** Implement generic profile/bundle
+   admission, missing operations, resource bounds, and the native corpus runner.
+   Reuse the existing Java engine and JSON infrastructure. Keep acceptance paths,
+   policies, diagnostics, and expected outputs in the existing shared documents.
+2. **Extract the remaining common lifecycle behavior.** Start with the queued
+   envelope constructor, then characterize and declare manifest/receipt shaping,
+   validation, routing, transition decisions, and failure behavior. All five
+   resolvers consume the same authority. SEJ defines effect sequencing where the
+   admitted execution model supports it; process, filesystem, database, vault,
+   and network operations remain explicit native effect ports.
+3. **Add the missing Go/Java hosts and close Node/Python differences.** Bind the
+   shared lifecycle to native build, artifact, credential, and execution ports.
+   Audit C#'s provider-add route and declared-change stages as part of command
+   parity. Extend language-bearing manifest/receipt contracts together with
+   working adapters and their proof. Adding an enum value alone proves nothing.
+4. **Require behavioral parity for every claimed capability.** Run identical
+   success/refusal cases, verify effect ordering and cleanup, then retain actual
+   installed acceptance receipts for each applicable target/environment. Preserve
+   per-kind admission, bound parameters, authority/estate pins, and guard-state
+   restoration. Report unavailable environments and unsupported effects explicitly.
+
+```text
+ C# capability + failure behavior
+                |
+                v
+     shared contract / SEJ / corpus
+                |
+      +---------+---------+---------+---------+
+      v         v         v         v         v
+     C#       Java       Go      Python     Node
+   resolver + admitted native host/effect bindings
+      |         |         |         |         |
+      +---------+---------+---------+---------+
+                |
+                v
+     five-target capability evidence
+                |
+                +--> missing mechanism --> next shared obligation
+```
+
+Each capability row must retain its contract/profile version, bundle digest,
+required cases, native command, and result for every target. Distinguish
+**proven**, **implemented but unverified**, **unimplemented**, and **environment
+unavailable**. Pure semantics, command coverage, effects, installation, and live
+acceptance are separate proof layers; aggregate test counts do not substitute
+for this matrix. This is the required reporting/completion model; the complete
+lifecycle matrix and its automatic gate are still work to implement.
 
 [ADR-0015](decisions/0015-remove-the-hand-authored-tooling-surface.md) supersedes
 the earlier tooling-projection assumptions in this plan. The removed trees are
@@ -594,13 +677,14 @@ Keep four related tracks explicit:
    hashes merely to bless drift. Preserve legitimate thin generated seams and
    explicitly inert fixtures; relocating them is optional and not a pilot blocker.
 
-Choose Node/C#/Python for replacement proof and Go for the first reuse proof.
-Then bring Java onto the same pure corpus and required pattern profile, followed
-by C++ as its readiness gaps close. For Go/Java, first inventory existing graph
-schedulers, providers, and execution modes before adding registrations. Kotlin
-and Swift are later product-priority choices: establish bindings and generic
-primitive/effect conformance, then consume shared bodies. Do not port the old
-carrier first or promise a fully native kernel merely because pure SEJ resolves.
+The initial pilot chose Node/C#/Python for replacement proof and Go for reuse.
+The priority above now makes Java, Go, Python, and Node reaching C# kernel parity
+the required catch-up work. Java joins the current pure corpus first; new shared
+behavior names all five required targets. For Go/Java, inventory existing graph
+schedulers, providers, and execution modes before adding registrations. Further
+C++/Kotlin/Swift kernel expansion is outside this immediate priority. Do not port
+the old carrier first or promise a complete kernel host merely because pure SEJ
+resolves.
 
 The older [tooling promotion policy](../governance/projected-tool-capability.policy.v1.json)
 does not recreate a retired projector obligation. Under ADR-0015 this pilot uses

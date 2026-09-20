@@ -274,12 +274,28 @@ async function readEnvelope(stdin) {
   return envelope;
 }
 
+// The positionals `provider add` after any delivery options. Options that take
+// a value are known here only to keep their values out of the scan; the command
+// itself parses them again.
+const PROVIDER_ADD_VALUE_OPTIONS = new Set(['--config', '--input', '--estate', '--sda-root', '--workspace', '--timeout']);
+
+export function findProviderAdd(argv) {
+  for (let index = 0; index < argv.length; index++) {
+    if (argv[index].startsWith('--')) {
+      if (PROVIDER_ADD_VALUE_OPTIONS.has(argv[index]) && index + 1 < argv.length) index++;
+      continue;
+    }
+    if (argv[index] === 'provider' && index + 1 < argv.length && argv[index + 1] === 'add') return index;
+  }
+  return -1;
+}
+
 // One command envelope on the kernel ground: the boot configuration's single
 // vault credential reference, one pinned read session, the kernel's declared
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -322,6 +338,22 @@ async function executeKernelCommand(envelope, { bootConfiguration, onObservation
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
   try {
+    // The bootstrap installer commands are resolver (0), not declared
+    // operations: they are dispatched before the capability carrier, exactly
+    // as the C# entry dispatches them.
+    if (argv.length > 0 && ['install', 'verify', 'switch', 'provision', 'accept'].includes(argv[0])) {
+      const { runCli } = await import('../install/kernel-install.mjs');
+      return await runCli(argv, { stdout, stderr });
+    }
+    // `provider add` is resolver (0), not a declared operation: it drives the
+    // declared provider change and the declared lifecycle and is dispatched
+    // before the capability carrier, exactly as the C# entry dispatches it.
+    const providerAdd = findProviderAdd(argv);
+    if (providerAdd >= 0) {
+      const rest = argv.filter((_, index) => index !== providerAdd && index !== providerAdd + 1);
+      const { runProviderAddCli } = await import('../install/provider-add.mjs');
+      return await runProviderAddCli(rest, { stdout, stderr, stdin });
+    }
     const parsed = await parseCarrier(argv, loadCommandOperationsForEntry);
     if (parsed.help) {
       let helpOperations;

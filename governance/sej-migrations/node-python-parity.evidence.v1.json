@@ -1,0 +1,151 @@
+{
+  "evidenceType": "sej-migration-evidence.v1",
+  "obligation": "step-3-node-python-command-lifecycle-effect-parity (slice of the updated plan; command-envelope.v1 and Java/Go remain separate)",
+  "recordedDate": "2026-09-20",
+  "sourceRevision": "fe9eba0c9e3bd76b0b696a053f45185204757df7",
+  "scope": "Node and Python command surface, declared-change lifecycle, and effect-behavior comparison against the C# kernel contracts; working-tree implementation and native proof. No deployment, commit, or universal admission certificate.",
+  "parityTarget": "languages/csharp/src/ScenarioKernel (Install/ProviderAddCommand.cs, Install/KernelAcceptance.cs, Install/KernelInstallCommand.cs, bootstrap/KernelEntry.cs)",
+  "gapDispositions": [
+    {
+      "gap": "provider add command",
+      "csharp": "ProviderAddCommand.cs: author/prepare/dry-run/preflight/install/verify, HELD stops, PROVIDER_ADD_FAILED exit 4, PROVIDER_ADD_INSTALLED",
+      "nodeBefore": "absent",
+      "pythonBefore": "absent",
+      "change": "languages/typescript/src/kernel/install/provider-add.mjs; languages/python/src/scenario_kernel/kernel/install/provider_add.py; both carriers dispatch the positionals",
+      "disposition": "CLOSED"
+    },
+    {
+      "gap": "kernel entry installer dispatch (install/verify/switch/provision/accept)",
+      "csharp": "KernelEntry.Main dispatches the modes before the carrier",
+      "nodeBefore": "only kernel-install.mjs; the entry rejected the modes",
+      "pythonBefore": "only kernel_install.py; the entry rejected the modes",
+      "change": "entry.mjs and entry.py dispatch the modes to their native installer CLI",
+      "disposition": "CLOSED"
+    },
+    {
+      "gap": "declared-change lifecycle (prepare/dry-run/preflight/install/verify)",
+      "csharp": "provider add drives the Node lifecycle runner from an SDA checkout (the named owed estate dependency); no C# native executor",
+      "nodeBefore": "native implementation present, zero native tests",
+      "pythonBefore": "absent",
+      "change": "Python ports declared_change.py (admission + guard execution law), execute_declared_change.py (scope + pinned resolution), change_verification.py, run_declared_change.py (pyodbc transaction port); Node and Python now carry the same admission/refusal/restoration cases",
+      "disposition": "CLOSED for admission and execution laws; IMPLEMENTED BUT UNVERIFIED for live SQL, which needs a live estate preflight/install receipt per target"
+    },
+    {
+      "gap": "provider add author/verify invocation",
+      "csharp": "ExecuteKernelCommandAsync over the declared provider set and capability routes",
+      "nodeBefore": "no command",
+      "pythonBefore": "no command",
+      "change": "both commands use their native kernel command carrier over declared authority; tests inject the author/verify ports",
+      "disposition": "CLOSED (live invocation needs the estate connection)"
+    },
+    {
+      "gap": "effect-port declarations for Python and C#",
+      "csharp": "csharp-mechanic-registry declares 5 entries; omits the effect ports",
+      "node": "node-mechanic-registry declares 33 event ports including sda-external-credential-reference-binding-port.v1 and sda-governed-http-exchange-port.v1",
+      "python": "python-mechanic-registry declares 4 entries; omits the effect ports",
+      "missingDeclaration": "eventPorts rows for sda-external-credential-reference-binding-port.v1, sda-governed-http-exchange-port.v1, sda-credential-vault-port.v1 in the Python and C# registries",
+      "missingPrimitive": "resolve_platform_mechanic / ResolvePlatformMechanic admit only invocation=configuration; Python and C# dispatch effects through a hard-coded map (PLATFORM_EFFECT_PORTS / GovernedEffectPorts), so registry rows alone would be inert. The honest fix is an invocation-kind-aware effect dispatcher plus shared cases; no checked-in corpus exercises the registry path for effects.",
+      "disposition": "LEFT OPEN with the exact declaration and primitive named"
+    },
+    {
+      "gap": "transformation operation semantics",
+      "csharp": "44-operation native evaluator; closed 29-operation pure profile",
+      "node": "same supported operation set; same profile ceilings",
+      "python": "same supported operation set; same profile ceilings",
+      "disposition": "NO GAP FOUND"
+    },
+    {
+      "gap": "SEJ bundle resolution and limits",
+      "csharp": "loads the embedded authority/profile and verifies both SHA-256 digests before admission",
+      "node": "loads the installed semantic-authority tree and verifies both digests",
+      "python": "loads the installed semantic-authority tree and verifies both digests",
+      "disposition": "NO GAP FOUND; bundle bytes unchanged"
+    },
+    {
+      "gap": "acceptance lifecycle (accept)",
+      "csharp": "explicit suite / install-root suite / declared suite read; case-insensitive credential scrub; manifest-stamped receipt; fail closed",
+      "node": "identical contract",
+      "python": "identical contract",
+      "disposition": "NO GAP FOUND"
+    }
+  ],
+  "sharedCases": {
+    "acceptanceBundle": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
+    "authorityDigest": "sha256:f434e06fec70f2c16eaa8ff27a99a14db2a354a46044ee16c0dedcbee5e857fb",
+    "cases": 120,
+    "refusals": 50,
+    "nodePythonOutcomesEqual": true,
+    "sharedOutcomesDigest": "sha256:aba9646d94212dae0ff4cda33e799b9745438496e5f032b4679c33ddcd258e33",
+    "canonicalization": "Sorted keys, no whitespace, UTF-8; digest over the [id, expected, actual/refusalCode] array the two runners produced independently from the unchanged corpus and bundle",
+    "csharpNote": "C# SejAcceptanceTests executes all 120 vectors and compares to the same expected values, so a green run makes its outcome array equal to the shared array by the same comparison"
+  },
+  "providerAddLifecycleCases": {
+    "corpus": "conformance/corpus/sej/provider-add-lifecycle.v1.json",
+    "cases": 10,
+    "node": "PASSED (languages/typescript/src/kernel/install/provider-add.conformance.test.mjs)",
+    "python": "PASSED (languages/python/tests/conformance/test_provider_add.py)",
+    "csharpReference": "languages/csharp/tests/ScenarioKernel.ConformanceTests/ProviderAddCommandTests.cs asserts the same stage sequences, dispositions and installed flags"
+  },
+  "verification": [
+    {
+      "target": "node",
+      "tests": 184,
+      "scope": "175 SEJ/transformation/install/declared-change/provider-add tests plus 9 execution/command-surface tests; TypeScript build passed; the C# SejAcceptanceTests separately rechecked at 4/4 over all 120 shared vectors",
+      "commands": [
+        "node languages/typescript/node_modules/typescript/bin/tsc -p languages/typescript/tsconfig.json",
+        "node --test languages/typescript/test/conformance/sej-acceptance.test.mjs languages/typescript/runtimes/node/semantic-transformation-evaluator.conformance.test.mjs languages/typescript/src/kernel/install/kernel-install.conformance.test.mjs languages/typescript/src/kernel/install/provider-add.conformance.test.mjs languages/typescript/src/kernel/bootstrap/declared-change.conformance.test.mjs",
+        "node --test languages/typescript/dist/test/conformance/execution-vector.test.js languages/typescript/test/conformance/command-surface.test.mjs"
+      ]
+    },
+    {
+      "target": "python",
+      "tests": 371,
+      "scope": "Full native conformance directory including the new declared-change, provider-add and entry-dispatch tests",
+      "commands": [
+        "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance -q"
+      ]
+    },
+    {
+      "target": "csharp",
+      "tests": 285,
+      "scope": "Full Debug conformance suite, unchanged; the first run aborted on a test-host inactivity flake and the immediate rerun passed 285/285",
+      "commands": [
+        "MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --no-build --no-restore --disable-build-servers -m:1 --blame-hang-timeout 180s --logger \"console;verbosity=minimal\""
+      ]
+    }
+  ],
+  "liveEstateAcceptance": {
+    "status": "ACCEPTED",
+    "kernelLanguage": "csharp",
+    "invocations": 3,
+    "matched": 3,
+    "acceptedAt": "2026-09-20T15:43:21.2611043+00:00",
+    "installRoot": "%LOCALAPPDATA%\\sfx\\kernel\\f1ad0f643ce40d3c1bbf9e61a8ee419ee3aed5fb232b2a803d033dd7ae2ef5a5",
+    "receiptDigest": "sha256:91b504f416a87341042a5bc14ca08dda92e3c908028e04cd8f3d926d34767068",
+    "command": "KernelEntry.exe accept --install-root <installRoot> --timeout 180000",
+    "meaning": "The installed C# kernel ran the estate's declared acceptance suite (sfx-kernel-acceptance-suite.v1 served by read-kernel-acceptance-suite) with every manifest-declared credential name absent and matched all three invocations."
+  },
+  "artifacts": [
+    { "path": "languages/python/src/scenario_kernel/kernel/bootstrap/declared_change.py", "digest": "sha256:f84af291526420336795c45c8691a288ddd3641a94f8892edb3d723fe3e75bde" },
+    { "path": "languages/python/src/scenario_kernel/kernel/bootstrap/change_verification.py", "digest": "sha256:16cfc63df70fb74012d22a09a9868d6fd7470bbc8fe58b6ad30ca316da0c84dd" },
+    { "path": "languages/python/src/scenario_kernel/kernel/bootstrap/execute_declared_change.py", "digest": "sha256:c23cd6e18ba874d07bb4a10ec79909d0dd84f5865166101621329a7d8c629bfa" },
+    { "path": "languages/python/src/scenario_kernel/kernel/bootstrap/run_declared_change.py", "digest": "sha256:4e0971e5a61847cc9c8794d35d9f6ea97e1a0709293f3cf6ee74df2f26ed2767" },
+    { "path": "languages/python/src/scenario_kernel/kernel/bootstrap/entry.py", "digest": "sha256:e4a33ee59ed8a7336f4943bf7961c2b545e712ef560bbd040d02f8014b41febb" },
+    { "path": "languages/python/src/scenario_kernel/kernel/install/provider_add.py", "digest": "sha256:bbb757bc36abbc176db578602fb0e9c0ead3779db740db33937939fc99e7beb6" },
+    { "path": "languages/python/tests/conformance/test_declared_change.py", "digest": "sha256:18eb4f0425e4bb114d767526877d19ca8331df36393b69ab9143cd4320570f0f" },
+    { "path": "languages/python/tests/conformance/test_provider_add.py", "digest": "sha256:384b75f9a7b17065a94a7f15b4915809925192e4225788df640c414ab76024f6" },
+    { "path": "languages/typescript/src/kernel/install/provider-add.mjs", "digest": "sha256:1a1366422bf9186b737248982a380524e46fba192c4c47fa2991bc2de5b332a0" },
+    { "path": "languages/typescript/src/kernel/install/provider-add.conformance.test.mjs", "digest": "sha256:4edde6a1e2fdd4546492453fdd386437f5b2c19a6ac1340dea438d1015fb6c6d" },
+    { "path": "languages/typescript/src/kernel/bootstrap/declared-change.conformance.test.mjs", "digest": "sha256:058b407be102ceed97cd1f2c059b32f76d46bb5a57d3f82fea0440ea828fb68d" },
+    { "path": "languages/typescript/src/kernel/bootstrap/entry.mjs", "digest": "sha256:6bbe6a5da9a7dbb7b8ed8c2d95e58c178c1d345e3b67d2d3a0f7b74c99ae2515" },
+    { "path": "languages/typescript/package.json", "digest": "sha256:683739193aa68b7416ad0bf82a2e6c378d8cefe7c0470d5fe11b974932c8bbb2" },
+    { "path": "conformance/corpus/sej/provider-add-lifecycle.v1.json", "digest": "sha256:ee8d74c4cb55dabc903380ad697185e0d0508d554d511f0eadcd2ef02bd278cd" }
+  ],
+  "digestConvention": "SHA-256 over UTF-8 bytes with CRLF normalized to LF. The shared corpus and bundle are unchanged; this record adds the command/lifecycle proof around them.",
+  "limitsOfEvidence": [
+    "The Python declared-change SQL realization is implemented but not executed against a live estate in this run; only the admission, verification, and guard-ordering laws are proven natively.",
+    "Node and Python provider-add tests inject the author/verify/lifecycle ports; live provider addition is not exercised.",
+    "The effect-port registry gap is reported, not closed: adding rows without an invocation-kind-aware dispatcher and cases would be inert.",
+    "The C# 285-test run is a rerun after one test-host inactivity abort; the abort was not reproduced and no C# file changed in this slice."
+  ]
+}

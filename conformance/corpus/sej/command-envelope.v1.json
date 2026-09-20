@@ -1,0 +1,211 @@
+{
+  "corpusType": "sej-command-envelope-corpus.v1",
+  "description": "Independent fixtures captured from the old Node/Python/C# acceptance hosts at their starting revision: each invocation declared by the shared acceptance suite produces the same sfx-command-delivery.v1 request envelope. Invocation-only fields never enter the envelope; request values are carried unchanged, including absence and explicit null.",
+  "vectors": [
+    {
+      "id": "invocation-probe-invoke",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {}
+        },
+        "observed": [
+          {
+            "name": "value",
+            "path": "result.value"
+          }
+        ],
+        "expect": [
+          {
+            "label": "accepted",
+            "conditions": [
+              {
+                "condition": "present",
+                "path": "value"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {}
+        }
+      }
+    },
+    {
+      "id": "invocation-observe-operation",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability observe probe",
+        "operation": "observe",
+        "request": {
+          "object": "capability",
+          "verb": "observe",
+          "subject": "probe"
+        }
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "observe",
+        "request": {
+          "object": "capability",
+          "verb": "observe",
+          "subject": "probe"
+        }
+      }
+    },
+    {
+      "id": "invocation-explicit-null",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {
+            "value": null
+          }
+        }
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {
+            "value": null
+          }
+        }
+      }
+    },
+    {
+      "id": "invocation-absent-optional-fields",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke"
+        }
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke"
+        }
+      }
+    },
+    {
+      "id": "invocation-empty-request",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": {}
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": {}
+      }
+    },
+    {
+      "id": "invocation-nested-values",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {
+            "labels": [
+              "alpha",
+              "beta"
+            ],
+            "enabled": false,
+            "message": "unicode: \u00e9\u4e2d\u6587",
+            "detail": {
+              "count": 0,
+              "nothing": null
+            }
+          }
+        }
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": {
+          "object": "capability",
+          "verb": "invoke",
+          "subject": "probe",
+          "input": {
+            "labels": [
+              "alpha",
+              "beta"
+            ],
+            "enabled": false,
+            "message": "unicode: \u00e9\u4e2d\u6587",
+            "detail": {
+              "count": 0,
+              "nothing": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "invocation-null-request",
+      "entry": "construct-invocation-envelope",
+      "input": {
+        "id": "probe",
+        "command": "capability invoke probe",
+        "operation": "invoke",
+        "request": null
+      },
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "invoke",
+        "request": null
+      }
+    },
+    {
+      "id": "suite-read-envelope",
+      "entry": "construct-suite-read-envelope",
+      "input": {},
+      "expected": {
+        "deliveryType": "sfx-command-delivery.v1",
+        "operation": "kernelAcceptanceSuite",
+        "request": {
+          "object": "kernel",
+          "verb": "acceptance-suite"
+        }
+      }
+    }
+  ]
+}

@@ -4,9 +4,13 @@ Go implementation of the language-neutral Scenario Kernel.
 
 ## Status
 
-**FULLY SUPPORTED** — the Go binding is active (`IMPLEMENTING` intent), the
-kernel earns computed `ADMITTED` status through the shared conformance harness,
-and the mandatory downstream-consumer mechanic profile resolves `COMPLETE`.
+The Go kernel binding, graph/provider implementations, and bounded pure SEJ
+resolver are present. The [acceptance pilot](../../docs/sej-acceptance-pilot-2026-09-20.md)
+retains proof of all 120 shared SEJ cases through Go's native resolver.
+
+The corresponding installer/acceptance host is still missing. Pure SEJ proof
+does not establish installed kernel lifecycle parity with C#. Closing that gap
+is required by the [five-language parity plan](../../docs/semantic-executable-json-migration-plan-2026-09-19.md).
 
 ## Layout
 
@@ -21,13 +25,15 @@ conformance/         Shared-corpus behavioral tests
 
 ## Verify
 
-Go 1.26 or newer is required. From the repository root:
+Go 1.26 or newer is required. Run the native SEJ/platform verification from its
+module directory:
 
 ```text
-go test ./languages/go/...
-npm test
-npm run test:projection
-npm run test:execution-projection
-npm run test:consumer-projection
+cd languages/go
+go test ./platform -count=1
 ```
+
+This route is included in native CI. The old repository-root npm projection
+harness has been retired; its former status labels do not certify current host
+or effect coverage.
 

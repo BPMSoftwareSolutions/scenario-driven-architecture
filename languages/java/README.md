@@ -4,9 +4,19 @@ Java implementation of the language-neutral Scenario Kernel.
 
 ## Status
 
-**FULLY SUPPORTED** — the Java binding is active (`IMPLEMENTING` intent), the
-kernel earns computed `ADMITTED` status through the shared conformance harness,
-and the mandatory downstream-consumer mechanic profile resolves `COMPLETE`.
+The Java kernel binding, transformation engine, graph scheduler, and providers
+are present. Historical execution-vector/mechanic evidence covers those named
+contracts; it does not establish parity with C#'s kernel lifecycle.
+
+The bounded SEJ profile and its 120-case acceptance corpus resolve locally in
+Java through `SemanticTransformationProgram`: pinned authority/profile digests,
+closed recursive AST admission, resource bounds, document binding and bounded
+selection, and the shared expected-value/refusal cases. The
+[Java profile obligation](../../governance/sej-migrations/java-sej-profile.v1.json)
+is the first checkpoint in the [five-language parity plan](../../docs/semantic-executable-json-migration-plan-2026-09-19.md),
+and Java also resolves the shared command-envelope declaration. Java still lacks
+the corresponding installer/acceptance host and native effect bindings, so this
+is a pure-profile result, not an installed-kernel certificate.
 
 ## Architecture
 
@@ -29,20 +39,18 @@ See **binding/scenario-kernel-java.binding.json** for binding manifest.
 
 ## Getting Started
 
-The implementation requires Java 17 or newer. From the repository root:
+The implementation targets Java 17. The existing dependency-free execution
+conformance suite is in `src/test/java/scenario/kernel/conformance/ConformanceSuite.java`.
+Its five legacy fixtures are separate from the current 120-case SEJ corpus.
 
-```text
-npm test
-npm run test:consumer-projection
-npm run report:conformance
-```
-
-The repository harness compiles Java with `javac --release 17` and runs the
-dependency-free Java conformance suite against all five shared fixtures.
+The old repository-root npm harness has been retired. The native Java SEJ route
+is `scenario.kernel.conformance.SejConformanceSuite`, compiled with `javac` and
+run from the repository root; the verification recipe and the five-language CI
+workflow both invoke it.
 
 ## Important
 
-- Mirror C#, Node, and Python structure for semantic consistency
+- Consume shared semantic authority; implement language and host mechanisms locally
 - Projected records and enums in `src/main/java/scenario/kernel/generated/`
 - Keep kernel core minimal
 - All conformance tests use shared corpus from `/conformance`

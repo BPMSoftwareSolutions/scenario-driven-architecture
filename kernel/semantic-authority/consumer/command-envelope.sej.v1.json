@@ -1,0 +1,50 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "construct-invocation-envelope",
+      "expression": {
+        "op": "object",
+        "fields": {
+          "deliveryType": {
+            "op": "literal",
+            "value": "sfx-command-delivery.v1"
+          },
+          "operation": {
+            "op": "path",
+            "path": "operation",
+            "from": "input"
+          },
+          "request": {
+            "op": "path",
+            "path": "request",
+            "from": "input"
+          }
+        }
+      }
+    },
+    {
+      "id": "construct-suite-read-envelope",
+      "expression": {
+        "op": "object",
+        "fields": {
+          "deliveryType": {
+            "op": "literal",
+            "value": "sfx-command-delivery.v1"
+          },
+          "operation": {
+            "op": "literal",
+            "value": "kernelAcceptanceSuite"
+          },
+          "request": {
+            "op": "literal",
+            "value": {
+              "object": "kernel",
+              "verb": "acceptance-suite"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

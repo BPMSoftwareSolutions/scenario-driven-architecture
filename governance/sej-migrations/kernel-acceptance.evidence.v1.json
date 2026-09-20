@@ -52,7 +52,7 @@
     },
     {
       "path": "languages/typescript/test/conformance/sej-acceptance.test.mjs",
-      "digest": "sha256:a8240ad1e50516524cd65f618ca560f5010030f8386fc402d20ddd73845e3e91"
+      "digest": "sha256:5a924387b366bd4cb562effad537c1f7db2d0b830fc148bb6c8b66731d5915e2"
     },
     {
       "path": "languages/python/tests/conformance/test_sej_acceptance.py",
@@ -104,7 +104,7 @@
     },
     {
       "path": "kernel/schemas/sej-migration-obligation.v1.schema.json",
-      "digest": "sha256:69bb8e904085613a70a65227024493a691b40292477a867906e5cb958b3612a9"
+      "digest": "sha256:174b9e9f901b7333f7f15e4c3c331f4937084313f919907f7fd6db20c44645ca"
     },
     {
       "path": "conformance/corpus/sej/document-selection.v1.json",
@@ -330,5 +330,9 @@
       "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
       "SFX_ACCEPTANCE_EVIDENCE": "local evidence directory"
     }
+  },
+  "parityPlanningAmendment": {
+    "baselineRevision": "fe9eba0c9e3bd76b0b696a053f45185204757df7",
+    "meaning": "Queued Java profile work and future envelope work require all five priority targets. The obligation schema admits java, and the artifact contract test covers the new queued obligation. Runtime proof above remains the original four-target pilot; this amendment does not claim Java implementation or five-target parity."
   }
 }

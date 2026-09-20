@@ -35,6 +35,11 @@ jobs:
           go-version-file: languages/go/go.mod
           cache: false
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install JavaScript dependencies
         run: npm ci --prefix languages/typescript
 
@@ -56,3 +61,16 @@ jobs:
       - name: Go native SEJ and platform conformance
         working-directory: languages/go
         run: go test ./platform -count=1
+
+      - name: Java native SEJ conformance
+        run: |
+          javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes \
+            languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java \
+            languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java \
+            languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java \
+            languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java
+          javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes \
+            -d languages/java/target/sej-test-classes \
+            languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java
+          java -cp "languages/java/target/sej-classes:languages/java/target/sej-test-classes" \
+            scenario.kernel.conformance.SejConformanceSuite

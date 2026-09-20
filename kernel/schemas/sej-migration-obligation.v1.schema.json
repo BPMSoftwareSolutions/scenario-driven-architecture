@@ -101,7 +101,8 @@
           "node",
           "python",
           "csharp",
-          "go"
+          "go",
+          "java"
         ]
       }
     },

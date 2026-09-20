@@ -1,5 +1,6 @@
 package scenario.kernel.adapters;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Executes the canonical transformation vocabulary from authority data against
@@ -20,86 +23,153 @@ import java.util.Map;
  * target's runtime is the specification.
  */
 public final class SemanticTransformationEngine {
+    /**
+     * The native execution boundary a bounded pure program supplies. The engine
+     * resolves generic operations; counting, budget enforcement, declared
+     * document selection, and transformation references belong to the loader
+     * that admitted the program.
+     */
+    public interface ExecutionContext {
+        void enter();
+
+        void leave();
+
+        void text(long length);
+
+        void inspect(Object value);
+
+        Object select(String name, Object selections, boolean stripBom);
+
+        Object call(String target, Object value);
+    }
+
     public Object transform(Map<String, Object> expression, Object input) {
-        return evaluate(expression, Map.of("input", input, "root", input));
+        return transform(expression, input, input, null);
     }
 
     public Object transform(Map<String, Object> expression, Object input, Object root) {
+        return transform(expression, input, root, null);
+    }
+
+    public Object transform(Map<String, Object> expression, Object input, Object root, ExecutionContext execution) {
         Map<String, Object> scope = new LinkedHashMap<>();
         scope.put("input", input);
         scope.put("root", root);
-        return evaluate(expression, scope);
+        return evaluate(expression, scope, execution);
     }
 
     public Object evaluateExpression(Object expression, Object input, Object root) {
+        return evaluateExpression(expression, input, root, null);
+    }
+
+    public Object evaluateExpression(Object expression, Object input, Object root, ExecutionContext execution) {
         Map<String, Object> scope = new LinkedHashMap<>();
         scope.put("input", input);
         scope.put("root", root);
-        return evaluate(expression, scope);
+        return evaluate(expression, scope, execution);
     }
 
-    private Object evaluate(Object expression, Map<String, Object> scope) {
-        if (!(expression instanceof Map<?, ?> raw) || !raw.containsKey("op")) return expression;
+    public Object transformInScope(Map<String, Object> expression, Map<String, Object> scope, ExecutionContext execution) {
+        return evaluate(expression, new LinkedHashMap<>(scope), execution);
+    }
+
+    private Object evaluate(Object expression, Map<String, Object> scope, ExecutionContext execution) {
+        if (!(expression instanceof Map<?, ?> raw) || !raw.containsKey("op")) return deepClone(expression);
         Map<String, Object> authority = object(raw);
+        if (execution != null) execution.enter();
+        try {
+            Object result = evaluateOperation(authority, scope, execution);
+            if (execution != null) execution.inspect(result);
+            return result;
+        } finally {
+            if (execution != null) execution.leave();
+        }
+    }
+
+    private Object evaluateOperation(Map<String, Object> authority, Map<String, Object> scope, ExecutionContext execution) {
         String operation = string(authority.get("op"));
         return switch (operation) {
-            case "literal" -> authority.get("value");
-            case "path" -> atPath(
+            case "document-select" -> requireExecution(execution).select(
+                string(require(authority, "document")),
+                evaluate(require(authority, "selections"), scope, execution),
+                Boolean.TRUE.equals(authority.get("stripBom")));
+            case "call" -> requireExecution(execution).call(
+                string(require(authority, "target")),
+                evaluate(require(authority, "value"), scope, execution));
+            case "refuse" -> throw refuse(string(require(authority, "code")));
+            case "type" -> valueType(evaluate(require(authority, "value"), scope, execution));
+            case "lookup" -> lookup(
+                evaluate(require(authority, "value"), scope, execution),
+                evaluate(require(authority, "path"), scope, execution));
+            case "object-entries" -> objectEntries(evaluate(require(authority, "value"), scope, execution));
+            case "object-from-entries" -> objectFromEntries(evaluate(require(authority, "value"), scope, execution));
+            case "structural-equals" -> canonicalJson(evaluate(require(authority, "left"), scope, execution))
+                .equals(canonicalJson(evaluate(require(authority, "right"), scope, execution)));
+            case "json-canonical" -> canonicalJson(evaluate(require(authority, "value"), scope, execution));
+            case "matches" -> matches(
+                evaluate(require(authority, "value"), scope, execution),
+                string(require(authority, "pattern")));
+            case "literal" -> deepClone(authority.get("value"));
+            case "path" -> deepClone(atPath(
                 scope.get(stringOr(authority.get("from"), "input")),
-                stringOr(authority.get("path"), ""));
-            case "object" -> evaluateObject(object(require(authority, "fields")), scope);
-            case "array" -> evaluateArray(array(require(authority, "items")), scope);
-            case "merge" -> evaluateMerge(array(require(authority, "values")), scope);
-            case "map", "flat-map", "filter", "find", "some", "every" -> evaluateSequence(authority, scope, operation);
+                stringOr(authority.get("path"), "")));
+            case "object" -> evaluateObject(object(require(authority, "fields")), scope, execution);
+            case "array" -> evaluateArray(array(require(authority, "items")), scope, execution);
+            case "merge" -> evaluateMerge(array(require(authority, "values")), scope, execution);
+            case "map", "flat-map", "filter", "find", "some", "every" -> evaluateSequence(authority, scope, operation, execution);
             case "includes" -> includes(
-                evaluate(authority.get("in"), scope), evaluate(authority.get("value"), scope));
+                evaluate(authority.get("in"), scope, execution), evaluate(authority.get("value"), scope, execution));
             case "intersects" -> intersects(
-                evaluate(authority.get("left"), scope), evaluate(authority.get("right"), scope));
+                evaluate(authority.get("left"), scope, execution), evaluate(authority.get("right"), scope, execution));
             case "equals" -> equalsOperands(
-                evaluate(authority.get("left"), scope), evaluate(authority.get("right"), scope));
-            case "length" -> length(evaluate(authority.get("value"), scope));
+                evaluate(authority.get("left"), scope, execution), evaluate(authority.get("right"), scope, execution));
+            case "length" -> length(evaluate(authority.get("value"), scope, execution));
             case "greater-than" -> greaterThan(
-                evaluate(authority.get("left"), scope), evaluate(authority.get("right"), scope));
-            case "if" -> truthy(evaluate(authority.get("when"), scope))
-                ? evaluate(authority.get("then"), scope) : evaluate(authority.get("else"), scope);
-            case "unique" -> unique(evaluate(authority.get("value"), scope));
-            case "object-values" -> objectValues(evaluate(authority.get("value"), scope));
+                evaluate(authority.get("left"), scope, execution), evaluate(authority.get("right"), scope, execution));
+            case "if" -> truthy(evaluate(authority.get("when"), scope, execution))
+                ? evaluate(authority.get("then"), scope, execution) : evaluate(authority.get("else"), scope, execution);
+            case "unique" -> unique(evaluate(authority.get("value"), scope, execution));
+            case "object-values" -> objectValues(evaluate(authority.get("value"), scope, execution));
             case "join" -> join(
-                evaluate(authority.get("value"), scope), stringOr(authority.get("separator"), ""));
-            case "format" -> evaluateFormat(authority, scope);
-            case "trim" -> coerceText(evaluate(authority.get("value"), scope)).strip();
-            case "lower-case" -> coerceText(evaluate(authority.get("value"), scope)).toLowerCase(Locale.ROOT);
-            case "escape-html" -> escapeHtml(coerceText(evaluate(authority.get("value"), scope)));
-            case "sha256" -> sha256(coerceText(evaluate(authority.get("value"), scope)));
+                evaluate(authority.get("value"), scope, execution), stringOr(authority.get("separator"), ""), execution);
+            case "format" -> evaluateFormat(authority, scope, execution);
+            case "trim" -> coerceText(evaluate(authority.get("value"), scope, execution)).strip();
+            case "lower-case" -> coerceText(evaluate(authority.get("value"), scope, execution)).toLowerCase(Locale.ROOT);
+            case "escape-html" -> escapeHtml(coerceText(evaluate(authority.get("value"), scope, execution)));
+            case "sha256" -> sha256(coerceText(evaluate(authority.get("value"), scope, execution)));
             case "base64-decode-utf8" -> new String(
-                Base64.getDecoder().decode(coerceText(evaluate(authority.get("value"), scope))),
+                Base64.getDecoder().decode(coerceText(evaluate(authority.get("value"), scope, execution))),
                 StandardCharsets.UTF_8);
-            case "json-stringify" -> jsonStringify(evaluate(authority.get("value"), scope));
-            case "canonicalize" -> canonicalize(evaluate(authority.get("value"), scope));
-            case "directed-graph-closure" -> directedGraphClosure(evaluate(authority.get("value"), scope));
-            case "parse-json" -> parseJson(evaluate(authority.get("value"), scope));
-            case "try-parse-json" -> tryParseJson(evaluate(authority.get("value"), scope));
-            case "let" -> evaluateLet(authority, scope);
+            case "json-stringify" -> jsonStringify(evaluate(authority.get("value"), scope, execution));
+            case "canonicalize" -> canonicalize(evaluate(authority.get("value"), scope, execution));
+            case "directed-graph-closure" -> directedGraphClosure(evaluate(authority.get("value"), scope, execution));
+            case "parse-json" -> parseJson(evaluate(authority.get("value"), scope, execution));
+            case "try-parse-json" -> tryParseJson(
+                Boolean.TRUE.equals(authority.get("stripBom"))
+                    ? stripBom(evaluate(require(authority, "value"), scope, execution))
+                    : evaluate(require(authority, "value"), scope, execution),
+                execution);
+            case "let" -> evaluateLet(authority, scope, execution);
             default -> throw refuse("MISSING_SDA_PLATFORM_CAPABILITY: transformation operation '" + operation + "'");
         };
     }
 
-    private Map<String, Object> evaluateObject(Map<String, Object> fields, Map<String, Object> scope) {
+    private Map<String, Object> evaluateObject(Map<String, Object> fields, Map<String, Object> scope, ExecutionContext execution) {
         Map<String, Object> result = new LinkedHashMap<>();
-        fields.forEach((name, value) -> result.put(name, evaluate(value, scope)));
+        fields.forEach((name, value) -> result.put(name, evaluate(value, scope, execution)));
         return result;
     }
 
-    private List<Object> evaluateArray(List<Object> items, Map<String, Object> scope) {
+    private List<Object> evaluateArray(List<Object> items, Map<String, Object> scope, ExecutionContext execution) {
         List<Object> result = new ArrayList<>(items.size());
-        for (Object item : items) result.add(evaluate(item, scope));
+        for (Object item : items) result.add(evaluate(item, scope, execution));
         return result;
     }
 
-    private Map<String, Object> evaluateMerge(List<Object> values, Map<String, Object> scope) {
+    private Map<String, Object> evaluateMerge(List<Object> values, Map<String, Object> scope, ExecutionContext execution) {
         Map<String, Object> result = new LinkedHashMap<>();
         for (Object value : values) {
-            Object evaluated = evaluate(value, scope);
+            Object evaluated = evaluate(value, scope, execution);
             if (evaluated == null) continue;
             if (!(evaluated instanceof Map<?, ?> source)) throw refuse("OPERAND_NOT_OBJECT");
             for (Map.Entry<?, ?> entry : source.entrySet()) {
@@ -109,8 +179,8 @@ public final class SemanticTransformationEngine {
         return result;
     }
 
-    private Object evaluateSequence(Map<String, Object> authority, Map<String, Object> scope, String operation) {
-        List<Object> source = array(evaluate(require(authority, "from"), scope));
+    private Object evaluateSequence(Map<String, Object> authority, Map<String, Object> scope, String operation, ExecutionContext execution) {
+        List<Object> source = array(evaluate(require(authority, "from"), scope, execution));
         String variable = string(require(authority, "as"));
         List<Object> result = new ArrayList<>();
         for (int index = 0; index < source.size(); index++) {
@@ -118,16 +188,16 @@ public final class SemanticTransformationEngine {
             next.put(variable, source.get(index));
             next.put(variable + "Index", index);
             if (operation.equals("map")) {
-                result.add(evaluate(require(authority, "value"), next));
+                result.add(evaluate(require(authority, "value"), next, execution));
                 continue;
             }
             if (operation.equals("flat-map")) {
-                Object mapped = evaluate(require(authority, "value"), next);
+                Object mapped = evaluate(require(authority, "value"), next, execution);
                 if (mapped instanceof List<?> items) result.addAll(items);
                 else result.add(mapped);
                 continue;
             }
-            boolean matches = truthy(evaluate(require(authority, "where"), next));
+            boolean matches = truthy(evaluate(require(authority, "where"), next, execution));
             if (operation.equals("filter") && matches) result.add(source.get(index));
             if (operation.equals("find") && matches) return source.get(index);
             if (operation.equals("some") && matches) return true;
@@ -141,23 +211,27 @@ public final class SemanticTransformationEngine {
         };
     }
 
-    private Object evaluateLet(Map<String, Object> authority, Map<String, Object> scope) {
+    private Object evaluateLet(Map<String, Object> authority, Map<String, Object> scope, ExecutionContext execution) {
         Map<String, Object> next = new LinkedHashMap<>(scope);
-        object(require(authority, "bindings")).forEach((name, value) -> next.put(name, evaluate(value, next)));
-        return evaluate(require(authority, "value"), next);
+        object(require(authority, "bindings")).forEach((name, value) -> next.put(name, evaluate(value, next, execution)));
+        return evaluate(require(authority, "value"), next, execution);
     }
 
-    private String evaluateFormat(Map<String, Object> authority, Map<String, Object> scope) {
+    private String evaluateFormat(Map<String, Object> authority, Map<String, Object> scope, ExecutionContext execution) {
         String result = stringOr(authority.get("template"), "");
         for (Map.Entry<String, Object> entry : object(require(authority, "values")).entrySet()) {
-            Object evaluated = evaluate(entry.getValue(), scope);
+            Object evaluated = evaluate(entry.getValue(), scope, execution);
             String rendered;
             if (evaluated == null) rendered = "null";
             else if (evaluated instanceof Boolean booleanValue) rendered = booleanValue ? "true" : "false";
             else if (evaluated instanceof Number) rendered = numberText(evaluated);
             else if (evaluated instanceof String text) rendered = text;
             else throw refuse("OPERAND_NOT_PRIMITIVE");
-            result = result.replace("{" + entry.getKey() + "}", rendered);
+            String token = "{" + entry.getKey() + "}";
+            if (execution != null) {
+                execution.text(result.length() + (long) occurrences(result, token) * (rendered.length() - token.length()));
+            }
+            result = result.replace(token, rendered);
         }
         return result;
     }
@@ -168,7 +242,7 @@ public final class SemanticTransformationEngine {
     }
 
     private static boolean includes(Object container, Object target) {
-        if (container instanceof String text) return text.contains(coerceText(target));
+        if (container instanceof String text) return text.contains(target instanceof String value ? value : "");
         if (container instanceof List<?> members) {
             for (Object member : members) if (strictEqual(member, target)) return true;
             return false;
@@ -229,7 +303,7 @@ public final class SemanticTransformationEngine {
         return result;
     }
 
-    private static String join(Object value, String separator) {
+    private static String join(Object value, String separator, ExecutionContext execution) {
         List<Object> members = array(value);
         List<String> rendered = new ArrayList<>(members.size());
         for (Object member : members) {
@@ -238,6 +312,12 @@ public final class SemanticTransformationEngine {
             else if (member instanceof Number) rendered.add(numberText(member));
             else if (member instanceof String text) rendered.add(text);
             else throw refuse("OPERAND_NOT_PRIMITIVE");
+        }
+        if (execution != null) {
+            long total = 0;
+            for (String text : rendered) total += text.length();
+            total += (long) Math.max(0, rendered.size() - 1) * separator.length();
+            execution.text(total);
         }
         return String.join(separator, rendered);
     }
@@ -251,17 +331,32 @@ public final class SemanticTransformationEngine {
         }
     }
 
-    private static Object tryParseJson(Object value) {
+    private static Object stripBom(Object value) {
+        if (value instanceof String text && text.startsWith("\uFEFF")) return text.substring(1);
+        return value;
+    }
+
+    private static Object tryParseJson(Object value, ExecutionContext execution) {
         if (value == null) return notParsed();
         if (!(value instanceof String text)) return notParsed();
+        Object parsed;
         try {
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("disposition", "PARSED");
-            result.put("value", JsonDocuments.parse(text));
-            return result;
+            parsed = JsonDocuments.parse(text);
         } catch (RuntimeException error) {
             return notParsed();
         }
+        if (execution != null) {
+            try {
+                execution.inspect(parsed);
+            } catch (SemanticTransformationRefusalException error) {
+                if ("SEJ_VALUE_REJECTED".equals(error.getCode())) return notParsed();
+                throw error;
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("disposition", "PARSED");
+        result.put("value", parsed);
+        return result;
     }
 
     private static Map<String, Object> notParsed() {
@@ -269,6 +364,151 @@ public final class SemanticTransformationEngine {
         result.put("disposition", "NOT_PARSED");
         result.put("value", null);
         return result;
+    }
+
+    private static String valueType(Object value) {
+        if (value == null) return "null";
+        if (value instanceof String) return "string";
+        if (value instanceof Boolean) return "boolean";
+        if (value instanceof Number) return "number";
+        if (value instanceof List<?>) return "array";
+        return "object";
+    }
+
+    private static Object lookup(Object value, Object path) {
+        if (!(path instanceof String text)) throw refuse("OPERAND_NOT_TEXT");
+        Object current = value;
+        if (!text.isEmpty()) {
+            for (String part : text.split("\\.", -1)) {
+                if (!(current instanceof Map<?, ?> map) || !map.containsKey(part)) return null;
+                current = map.get(part);
+            }
+        }
+        return deepClone(current);
+    }
+
+    private static List<Object> objectEntries(Object value) {
+        if (!(value instanceof Map<?, ?> map)) throw refuse("OPERAND_NOT_OBJECT");
+        List<String> keys = new ArrayList<>(map.size());
+        for (Object key : map.keySet()) keys.add(String.valueOf(key));
+        Collections.sort(keys);
+        List<Object> result = new ArrayList<>(keys.size());
+        for (String key : keys) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("key", key);
+            entry.put("value", deepClone(map.get(key)));
+            result.add(entry);
+        }
+        return result;
+    }
+
+    private static Map<String, Object> objectFromEntries(Object value) {
+        if (!(value instanceof List<?> entries)) throw refuse("OPERAND_NOT_ARRAY");
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Object item : entries) {
+            if (!(item instanceof Map<?, ?> entry) || !(entry.get("key") instanceof String key) || !entry.containsKey("value")) {
+                throw refuse("OPERAND_NOT_ENTRY");
+            }
+            if (result.containsKey(key)) throw refuse("DUPLICATE_OBJECT_KEY");
+            result.put(key, deepClone(entry.get("value")));
+        }
+        return result;
+    }
+
+    private static boolean matches(Object value, String pattern) {
+        if (!(value instanceof String text)) throw refuse("OPERAND_NOT_TEXT");
+        try {
+            return Pattern.compile(pattern).matcher(text).matches();
+        } catch (PatternSyntaxException error) {
+            throw refuse("SEJ_EXPRESSION_REJECTED");
+        }
+    }
+
+    // Portable structural equality and canonical text use the same JSON value
+    // laws: object keys sort by UTF-16 code unit and numbers render by the
+    // declared ECMAScript-compatible form.
+    public static String canonicalJson(Object value) {
+        StringBuilder output = new StringBuilder();
+        writeCanonical(value, output);
+        return output.toString();
+    }
+
+    private static void writeCanonical(Object value, StringBuilder output) {
+        if (value == null) {
+            output.append("null");
+        } else if (value instanceof String text) {
+            writeJsonString(text, output);
+        } else if (value instanceof Boolean booleanValue) {
+            output.append(booleanValue ? "true" : "false");
+        } else if (value instanceof Number number) {
+            output.append(canonicalNumberText(number));
+        } else if (value instanceof List<?> list) {
+            output.append('[');
+            for (int index = 0; index < list.size(); index++) {
+                if (index > 0) output.append(',');
+                writeCanonical(list.get(index), output);
+            }
+            output.append(']');
+        } else if (value instanceof Map<?, ?> map) {
+            List<String> keys = new ArrayList<>(map.size());
+            for (Object key : map.keySet()) keys.add(String.valueOf(key));
+            Collections.sort(keys);
+            output.append('{');
+            for (int index = 0; index < keys.size(); index++) {
+                if (index > 0) output.append(',');
+                writeJsonString(keys.get(index), output);
+                output.append(':');
+                writeCanonical(map.get(keys.get(index)), output);
+            }
+            output.append('}');
+        } else {
+            throw refuse("SEJ_VALUE_REJECTED");
+        }
+    }
+
+    static String canonicalNumberText(Number value) {
+        double number = value.doubleValue();
+        if (!Double.isFinite(number)) throw refuse("SEJ_VALUE_REJECTED");
+        if (number == 0) return "0";
+        return (number < 0 ? "-" : "") + esNumberText(Math.abs(number));
+    }
+
+    // The shortest round-tripping decimal with the declared exponent window:
+    // decimal for magnitudes -6 through 20, otherwise a lowercase exponent.
+    private static String esNumberText(double number) {
+        String text = Double.toString(number);
+        int exponent = 0;
+        int marker = text.indexOf('E');
+        if (marker >= 0) {
+            exponent = Integer.parseInt(text.substring(marker + 1));
+            text = text.substring(0, marker);
+        }
+        int point = text.indexOf('.');
+        String digits;
+        int position;
+        if (point >= 0) {
+            digits = text.substring(0, point) + text.substring(point + 1);
+            position = point;
+        } else {
+            digits = text;
+            position = text.length();
+        }
+        int first = 0;
+        while (first < digits.length() - 1 && digits.charAt(first) == '0') first++;
+        position -= first;
+        digits = digits.substring(first);
+        int end = digits.length();
+        while (end > 1 && digits.charAt(end - 1) == '0') end--;
+        digits = digits.substring(0, end);
+        position += exponent;
+        int magnitude = position - 1;
+        if (magnitude >= -6 && magnitude < 21) {
+            if (position <= 0) return "0." + "0".repeat(-position) + digits;
+            if (position >= digits.length()) return digits + "0".repeat(position - digits.length());
+            return digits.substring(0, position) + "." + digits.substring(position);
+        }
+        return digits.charAt(0) + (digits.length() > 1 ? "." + digits.substring(1) : "")
+            + "e" + (magnitude >= 0 ? "+" : "") + magnitude;
     }
 
     private static Object canonicalize(Object value) {
@@ -437,12 +677,62 @@ public final class SemanticTransformationEngine {
         return true;
     }
 
+    // Text conversion numbers render by the declared table: a shortest
+    // round-tripping decimal, integral values below 1e15 without a fraction.
     private static String numberText(Object value) {
         double number = ((Number) value).doubleValue();
         if (Double.isNaN(number)) return "NaN";
         if (number == 0) return "0";
         if (number == Math.rint(number) && Math.abs(number) < 1e15) return Long.toString((long) number);
-        return Double.toString(number);
+        return (number < 0 ? "-" : "") + roundTripText(Math.abs(number));
+    }
+
+    private static String roundTripText(double number) {
+        String text = Double.toString(number);
+        int exponent = 0;
+        int marker = text.indexOf('E');
+        if (marker >= 0) {
+            exponent = Integer.parseInt(text.substring(marker + 1));
+            text = text.substring(0, marker);
+        }
+        int point = text.indexOf('.');
+        String digits;
+        int position;
+        if (point >= 0) {
+            digits = text.substring(0, point) + text.substring(point + 1);
+            position = point;
+        } else {
+            digits = text;
+            position = text.length();
+        }
+        int first = 0;
+        while (first < digits.length() - 1 && digits.charAt(first) == '0') first++;
+        position -= first;
+        digits = digits.substring(first);
+        int end = digits.length();
+        while (end > 1 && digits.charAt(end - 1) == '0') end--;
+        digits = digits.substring(0, end);
+        position += exponent;
+        int magnitude = position - 1;
+        if (magnitude >= -4 && magnitude < 15) {
+            if (position <= 0) return "0." + "0".repeat(-position) + digits;
+            if (position >= digits.length()) return digits + "0".repeat(position - digits.length());
+            return digits.substring(0, position) + "." + digits.substring(position);
+        }
+        String exponentText = Integer.toString(Math.abs(magnitude));
+        if (exponentText.length() < 2) exponentText = "0" + exponentText;
+        return digits.charAt(0) + (digits.length() > 1 ? "." + digits.substring(1) : "")
+            + "E" + (magnitude >= 0 ? "+" : "-") + exponentText;
+    }
+
+    private static int occurrences(String text, String token) {
+        int count = 0;
+        int index = text.indexOf(token);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(token, index + token.length());
+        }
+        return count;
     }
 
     private static String coerceText(Object value) {
@@ -743,6 +1033,28 @@ public final class SemanticTransformationEngine {
     private static Object require(Map<String, Object> authority, String property) {
         if (!authority.containsKey(property)) throw refuse("OPERAND_NOT_ADMITTED");
         return authority.get(property);
+    }
+
+    static ExecutionContext requireExecution(ExecutionContext execution) {
+        if (execution == null) throw refuse("SEJ_PROGRAM_REQUIRED");
+        return execution;
+    }
+
+    @SuppressWarnings("unchecked")
+    static Object deepClone(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                result.put(String.valueOf(entry.getKey()), deepClone(entry.getValue()));
+            }
+            return result;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> result = new ArrayList<>(list.size());
+            for (Object item : list) result.add(deepClone(item));
+            return result;
+        }
+        return value;
     }
 
     private static SemanticTransformationRefusalException refuse(String code) {

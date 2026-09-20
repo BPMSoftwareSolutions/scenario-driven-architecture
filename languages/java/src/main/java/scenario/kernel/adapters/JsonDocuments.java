@@ -208,11 +208,13 @@ public final class JsonDocuments {
             }
             if (start == index) throw error("expected JSON value");
             String encoded = source.substring(start, index);
+            if (decimal) return new BigDecimal(encoded);
             try {
-                if (decimal) return new BigDecimal(encoded);
                 return Long.parseLong(encoded);
-            } catch (NumberFormatException error) {
-                throw error("invalid number");
+            } catch (NumberFormatException overflow) {
+                // An integer outside the long range stays exact text; admission
+                // rejects it as unsafe only when a declared selection exposes it.
+                return new BigDecimal(encoded);
             }
         }
 
