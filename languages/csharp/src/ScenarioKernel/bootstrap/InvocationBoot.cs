@@ -26,7 +26,8 @@ public static class InvocationBoot
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
         string? credentialStoreRealizationId = null,
-        Action<JsonObject>? onPlan = null)
+        Action<JsonObject>? onPlan = null,
+        JsonObject? outputContext = null)
     {
         void Observe(JsonObject value)
         {
@@ -133,6 +134,13 @@ public static class InvocationBoot
             }
         }
         display ??= cli["display"] as JsonObject;
+        var outputFacts = outputContext?.DeepClone().AsObject() ?? new JsonObject { ["envelope"] = true };
+        outputFacts["displayRequested"] = request["display"]?.GetValue<bool>() == true;
+        outputFacts["displayAvailable"] = display?["transformationId"] is JsonValue displayId
+            && (graphSource["semanticTransformations"] as JsonArray)?.OfType<JsonObject>()
+                .Any(item => item["id"]?.ToString() == displayId.ToString()) == true;
+        outputFacts["formatRequested"] = request["format"] is not null;
+        var outputExperience = CommandOutputExperience.Resolve(outputFacts);
         var captured = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
         void Capture(JsonNode? state, JsonObject operation, JsonObject? binding)
         {
@@ -216,7 +224,7 @@ public static class InvocationBoot
         // them on the declared semantic address; the boot parses no id, composes
         // no address and holds no ordering rule.
         JsonObject? observationProjection = null;
-        if (observing)
+        if (observing && outputExperience["materialize"]!["observationProjection"]!.GetValue<bool>())
         {
             using var projectionSpan = CommandTimeline.Begin("observation-projection");
             var projectionStarted = Stopwatch.GetTimestamp();
@@ -274,6 +282,10 @@ public static class InvocationBoot
             observationProjection = projection?["outcome"] as JsonObject ?? projection as JsonObject;
             timings["observationProjection"] = Elapsed(projectionStarted);
         }
+        else if (observing)
+        {
+            using var deferred = CommandTimeline.Begin("observation-projection:deferred");
+        }
         JsonObject? displayProjection = null;
         if (display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
             && request["display"]?.GetValue<bool>() == true
@@ -310,6 +322,7 @@ public static class InvocationBoot
         }
         var evidence = new JsonObject
         {
+            ["outputExperience"] = outputExperience.DeepClone(),
             ["timings"] = timings,
             ["authoritySource"] = "DATABASE",
             ["bodyStorage"] = "NOT_REQUESTED",

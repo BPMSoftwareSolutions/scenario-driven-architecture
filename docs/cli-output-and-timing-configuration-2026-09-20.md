@@ -1,5 +1,10 @@
 # CLI results and configurable timing
 
+**Current output contract:** [Shared SEJ output experience](sej-output-experience-2026-09-20.md)
+defines the default complete human display, quiet timing console, and full
+overlay/story projections on request. The installed verification below is
+historical; current configuration and precedence are documented here.
+
 **Performance follow-up:** [One command, one pinned session](cli-performance-2026-09-20.md)
 records the newer accepted artifact, repeated before/after measurements, and
 the remaining observation SQL cost. Install identifiers below describe this
@@ -17,8 +22,9 @@ Optional host settings in the estate's existing `sfx.config.json`:
 ```json
 {
   "cli": {
+    "output": { "profile": "human" },
     "timing": {
-      "console": "summary"
+      "console": "quiet"
     },
     "input": {
       "cmdSingleQuotes": "unwrap"
@@ -31,9 +37,9 @@ Merge `cli` into the existing configuration; keep the selected deliveries.
 
 | Console setting | Behavior for an observed command |
 | --- | --- |
-| `summary` (default) | Declared result/display, kernel duration, launcher total, trace path |
+| `summary` | Declared result/display, kernel duration, launcher total, trace path |
 | `detail` | Declared result/display plus each native timing event |
-| `quiet` | Declared result/display; no timing lines; full trace still retained |
+| `quiet` (default) | Declared result/display; no timing lines; full trace still retained |
 
 Errors remain visible in every mode. These settings control timing output,
 not the capability's declared display blocks or domain success/failure. They
@@ -49,7 +55,7 @@ set "SFX_TIMING="
 
 Precedence is `--json` > `--trace` > `SFX_TIMING` > `cli.timing.console` > default.
 Without an explicit timing setting, `SIDEFX_OBSERVE=1` selects detail; otherwise
-the default is summary. Unknown console values are refused with
+the default is quiet. Unknown console values are refused with
 `COMMAND_TIMING_PRESENTATION_INVALID`. `--trace` also retains its existing
 meaning of selecting every observation altitude.
 
@@ -99,8 +105,8 @@ in force: HTTP 200 alone cannot establish a resolved equity price.
  estate default + environment + parsed command options
                          |
                          v
-             pinned command-timing SEJ
-          activation / mode / console formatting
+       pinned command-output + command-timing SEJ
+       output demand / activation / mode / formatting
                          |
               C# / Node / Python clocks
                          |
@@ -113,10 +119,12 @@ in force: HTTP 200 alone cannot establish a resolved equity price.
   startup through completion     independent of result stdout
 ```
 
-The [timing authority](../kernel/semantic-authority/consumer/command-timing.sej.v1.json)
-owns selection, precedence, validation, and kernel event formatting. Its pinned
-bundle and [27 shared cases](../conformance/corpus/sej/command-timing.v1.json)
-resolve in all five languages without new interpreter primitives. C#, Node, and
+The [output authority](../kernel/semantic-authority/consumer/command-output.sej.v1.json)
+owns profile and presentation selection, precedence, validation and projection
+demand. The [timing authority](../kernel/semantic-authority/consumer/command-timing.sej.v1.json)
+owns activation and event formatting. Their pinned bundles and shared corpora
+(26 output cases and 16 timing cases) resolve in all five languages without new
+interpreter primitives. C#, Node, and
 Python bind clocks/streams. Go/Java corpus parity does not claim native CLI-host
 parity. Process creation, argv transport, trace-file I/O, and launcher framing
 remain platform work.

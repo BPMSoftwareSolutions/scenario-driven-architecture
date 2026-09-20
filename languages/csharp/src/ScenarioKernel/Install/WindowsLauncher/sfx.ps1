@@ -19,7 +19,7 @@ $taskRecords = [Collections.Generic.List[string]]::new()
 $taskTraceWriter = $null
 $taskTracePath = $null
 $taskTraceDirectory = $env:SFX_TIMING_DIRECTORY
-$taskPresentation = 'summary'
+$taskPresentation = 'quiet'
 $taskPolicyReceived = $false
 $taskExit = 4
 $taskNativeDuration = 0.0
@@ -107,6 +107,7 @@ try {
         $taskStart.EnvironmentVariables.Remove('SFX_CLI_START_TIME')
         $taskStart.EnvironmentVariables['SFX_TIMING_CAPTURE'] = '1'
         if (-not $env:SFX_TIMING -and $taskConfig.cli.timing.console) { $taskStart.EnvironmentVariables['SFX_TIMING'] = $taskConfig.cli.timing.console }
+        if (-not $env:SFX_OUTPUT_PROFILE -and $taskConfig.cli.output.profile) { $taskStart.EnvironmentVariables['SFX_OUTPUT_PROFILE'] = $taskConfig.cli.output.profile }
     } finally {
         $taskSelectionDuration = $taskStartup + $taskClock.Elapsed.TotalMilliseconds - $taskConfigStart
         Write-Timing 'selection' 'launcher' 'delivery-selection' 'ended' $taskConfigStart $taskSelectionDuration $taskSelectionDuration

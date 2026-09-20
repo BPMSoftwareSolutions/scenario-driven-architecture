@@ -299,7 +299,7 @@ export function findProviderAdd(argv) {
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, prepareEnvelope }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, prepareEnvelope, outputContext }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -340,7 +340,7 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       }
       const commandResult = await executeDatabaseCommand(envelope,
         { sdaRoot, credentialVault, readQuery, readAuthority: readSelectedAuthority, spawnDeclared: processEvidence.spawnDeclared,
-          onObservation: observationSink, commandOperations });
+          onObservation: observationSink, commandOperations, outputContext });
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;
     });
@@ -436,7 +436,10 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     }
     const result = await timed("command-delivery", () => withTimeout(timeoutMs, () => executeKernelCommand(envelope,
       { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
-        ...(values['stdin-envelope'] ? {} : { prepareEnvelope }) })));
+        ...(values['stdin-envelope'] ? {} : { prepareEnvelope }),
+        outputContext: { json, envelope: values['stdin-envelope'] === true, trace: values.trace === true,
+          profile: process.env.SFX_OUTPUT_PROFILE ?? null, setting: process.env.SFX_TIMING ?? null,
+          environment: process.env.SIDEFX_OBSERVE === '1' } })));
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the declared
     // output: --json is the canonical result, human mode is the declared display

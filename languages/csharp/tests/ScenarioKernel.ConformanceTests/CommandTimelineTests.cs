@@ -6,15 +6,17 @@ namespace ScenarioKernel.ConformanceTests;
 
 public sealed class CommandTimelineTests
 {
-    [Fact]
-    public void Shared_timing_decisions_and_digest_denial()
+    [Theory]
+    [InlineData("command-timing")]
+    [InlineData("command-output")]
+    public void Shared_output_decisions_and_digest_denial(string name)
     {
         var root = Path.Combine(RepositoryPaths.RepositoryRoot, "kernel/semantic-authority/consumer");
-        var bundle = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "command-timing.sej.bundle.v1.json")))!.AsObject();
+        var bundle = JsonNode.Parse(File.ReadAllText(Path.Combine(root, name + ".sej.bundle.v1.json")))!.AsObject();
         var authority = File.ReadAllBytes(Path.Combine(root, bundle["authorityRef"]!.GetValue<string>()));
         var profile = File.ReadAllBytes(Path.Combine(root, bundle["profileRef"]!.GetValue<string>()));
         var program = SemanticTransformationProgram.Load(authority, profile, bundle);
-        var corpus = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot, "conformance/corpus/sej/command-timing.v1.json")))!;
+        var corpus = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot, "conformance/corpus/sej/" + name + ".v1.json")))!;
         foreach (var vector in corpus["vectors"]!.AsArray())
         {
             if (vector!["refused"] is JsonValue refusal)

@@ -1,4 +1,5 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
+import { resolveOutput } from './command-output.mjs';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
@@ -290,7 +291,7 @@ export function createObservationFilter(authority) {
 // the kernel's declared-graph carrier. The ground is supplied by the caller
 // that owns the pinned session (`readQuery`, `readAuthority`); this function
 // never opens a connection, names a repository or selects meaning.
-export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared,
+export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVault, onObservation, spawnDeclared, outputContext,
   readAuthority: suppliedAuthorityReader, readQuery, rootExecutionId, signal, collectProviderExecution, effectContextOverrides,
   evaluateExpression: suppliedEvaluateExpression, resolveMechanic, dataAccess: suppliedDataAccess, commandOperations: suppliedCommandOperations }) {
   const timings = { unit: 'milliseconds', queries: {} };
@@ -457,6 +458,10 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // it now that the boot read uses the estate views.
   const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
     ?? cli.display ?? null;
+  const outputExperience = resolveOutput({ ...(outputContext ?? { envelope: true }),
+    displayRequested: request.display === true,
+    displayAvailable: !!display?.transformationId && (graphSource.semanticTransformations ?? []).some(item => item?.id === display.transformationId),
+    formatRequested: request.format != null });
   // Observation carries no drilldown code. Every invocation captures the
   // compiled plan from the running carrier: the declared display projection and
   // the declared observation projection both join planned topology against
@@ -537,7 +542,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // kernel testimony, and joins them on the declared semantic address; the boot
   // parses no id, composes no address and holds no ordering rule.
   let observationProjection = null;
-  if (requestSpec.observationAltitudes === true) {
+  if (requestSpec.observationAltitudes === true && outputExperience.materialize.observationProjection) {
     const projectionSpan = beginSpan("observation-projection");
     try {
       const projectionBundle = await readSelectedAuthority({ capabilityId: 'read-observation-projection' },
@@ -557,6 +562,8 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
         throw new Error(projection?.error?.message ?? 'OBSERVATION_PROJECTION_FAILED');
       observationProjection = projection?.outcome ?? null;
     } finally { projectionSpan?.close(); }
+  } else if (requestSpec.observationAltitudes === true) {
+    beginSpan('observation-projection:deferred')?.close();
   }
   // A named observation format selects a declared presentation: the operation
   // of that name declares the reader that serves it, and that reader is served
@@ -620,7 +627,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       ...(circuitView !== null ? { circuitView } : {}),
       ...(observedPathDigest !== undefined ? { observedPathDigest } : {}),
       evidence: { timings, authoritySource: 'DATABASE', bodyStorage: 'NOT_REQUESTED', managedAdmission: 'NOT_REQUESTED',
-        snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
+        outputExperience, snapshotId: bundle.authority.snapshotId, projectionDigest: bundle.authority.projectionDigest,
         viewDefinitionDigest: bundle.authority.viewDefinitionDigest,
         ...(observedPathDigest !== undefined ? { observedPathDigest } : {}) } } };
 }

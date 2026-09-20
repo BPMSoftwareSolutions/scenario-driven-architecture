@@ -272,6 +272,7 @@ def execute_database_command(
     read_query: Callable[..., dict[str, Any]],
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    output_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one closed command envelope through declared reads and the carrier."""
 
@@ -300,6 +301,7 @@ def execute_database_command(
             session_evidence=session_evidence,
             on_observation=on_observation,
             on_plan=capture_plan if captures_plan else None,
+            output_context=output_context,
         )
         if captures_plan and request.get("format") is not None:
             return _apply_observation_presentation(

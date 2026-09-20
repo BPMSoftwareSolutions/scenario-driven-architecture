@@ -252,7 +252,8 @@ public static class CommandCarrier
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
-        string? credentialStoreRealizationId = null)
+        string? credentialStoreRealizationId = null,
+        JsonObject? outputContext = null)
     {
         var authority = commandOperations ?? await ReadOperationsAsync(dataAccess, cancellationToken);
         var request = Validate(envelope, authority);
@@ -273,7 +274,8 @@ public static class CommandCarrier
             var result = await InvocationBoot.InvokeDeclaredCapabilityInSessionAsync(
                 request, readQuery, sessionEvidence, dataAccess, sdaRoot, timings, onObservation, cancellationToken,
                 credentialStoreRealizationId,
-                onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null);
+                onPlan: capturesPlan ? graph => observedPlan ??= (JsonObject)graph.DeepClone() : null,
+                outputContext: outputContext);
             if (capturesPlan && request["format"] is not null)
                 return await ApplyObservationPresentationAsync(
                     request, authority, result, observedPlan, sdaRoot, dataAccess, sessionEvidence, readQuery,

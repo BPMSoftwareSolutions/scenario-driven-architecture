@@ -1,0 +1,71 @@
+{
+  "obligationType": "sej-migration-obligation.v1",
+  "id": "command-output.v1",
+  "responsibility": "Resolve output profile, console presentation and optional observation projection demand once in SEJ; preserve complete human display, execution testimony and timing in the three available CLI hosts.",
+  "status": "IMPLEMENTED",
+  "sourceRevision": "a46aa793ae69e020b03f0e818e07df93c16863a5",
+  "sourceState": "working-tree",
+  "sourceBodies": [
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/CommandOutputExperience.cs",
+      "digest": "sha256:ff9eff1a1ba6b2a44c73fced490da3b3d6785b4504bb00b57f267d1b62618b94",
+      "symbols": [
+        "Resolve / Presentation: generic SEJ binding"
+      ]
+    },
+    {
+      "path": "languages/typescript/src/kernel/bootstrap/command-output.mjs",
+      "digest": "sha256:52a313da7b82fd709164a16768caf3a04d57ec8e5fffe9c8ddbf9caec9886c77",
+      "symbols": [
+        "resolveOutput / outputProgram: generic SEJ binding"
+      ]
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/kernel/bootstrap/command_output.py",
+      "digest": "sha256:cf3bac3845be3d4d5e4c6d50a1368a30616d2a1d0c1c1f11f57ab9e820f2e57c",
+      "symbols": [
+        "resolve_output / output_program: generic SEJ binding"
+      ]
+    }
+  ],
+  "contracts": [
+    "kernel/schemas/semantic-transformation-authority.schema.json",
+    "kernel/schemas/semantic-transformation-profile.v1.schema.json",
+    "kernel/schemas/semantic-transformation-bundle.v1.schema.json"
+  ],
+  "authorityBundle": "kernel/semantic-authority/consumer/command-output.sej.bundle.v1.json",
+  "corpora": [
+    "conformance/corpus/sej/command-output.v1.json",
+    "conformance/corpus/sej/command-timing.v1.json"
+  ],
+  "requiredTargets": [
+    "node",
+    "python",
+    "csharp",
+    "go",
+    "java"
+  ],
+  "nativeBoundaries": [
+    "Clock sampling, process launch, environment/config transport, streams, timing persistence and effect execution",
+    "Existing generic display emitters; domain display content remains declared in the estate"
+  ],
+  "verificationRecipe": "governance/sej-migrations/verification.v1.json",
+  "reuse": [
+    "Existing pure SEJ primitives and five native bundle loaders",
+    "Existing declared display and read-observation-projection authorities",
+    "Existing timing capture and admitted command execution"
+  ],
+  "retiredPolicy": [
+    "Presentation selection removed from command-timing authority; command-output now owns it once"
+  ],
+  "nextObligation": "Go/Java native lifecycle bindings and installed acceptance; further generic display/launcher presentation extraction",
+  "completionCriteria": [
+    "Same output decisions and refusals across all five resolvers",
+    "C#/Node/Python human display defers unused overlay/story; evidence/JSON require full projection",
+    "Execution testimony and observed path identity survive deferral",
+    "Actual installed equity output preserves price and provider notes; timing covers startup through exit",
+    "Accepted installed C# artifact and five before/after human command measurements retained"
+  ],
+  "evidence": "governance/sej-migrations/command-output.evidence-2026-09-20.json",
+  "scope": "Semantic policy parity in five targets; native CLI binding in three; installed performance measured in C# only. No new durable testimony store or claim of full Go/Java lifecycle parity."
+}

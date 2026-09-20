@@ -435,6 +435,7 @@ def execute_kernel_command(
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
+    output_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
@@ -494,6 +495,7 @@ def execute_kernel_command(
             read_query=read_query,
             command_operations=command_operations,
             on_observation=observation_sink,
+            output_context=output_context,
         )
     outcome = result.get("outcome")
     if isinstance(outcome, dict):
@@ -666,6 +668,11 @@ def run_kernel_entry(
                 command_operations=command_operations,
                 on_observation=observe,
                 prepare_envelope=None if preflight.envelope else prepare_envelope,
+                output_context={"json": json_output, "envelope": preflight.envelope,
+                                "trace": values.get("trace") is True,
+                                "profile": os.environ.get("SFX_OUTPUT_PROFILE"),
+                                "setting": os.environ.get("SFX_TIMING"),
+                                "environment": os.environ.get("SIDEFX_OBSERVE") == "1"},
             ),
         )
         if timeline and isinstance(result.get("outcome"), dict):

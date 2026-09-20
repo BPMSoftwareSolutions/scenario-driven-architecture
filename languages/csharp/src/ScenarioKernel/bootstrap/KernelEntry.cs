@@ -477,7 +477,8 @@ public static class KernelEntry
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
-        Func<JsonObject, JsonObject>? prepareEnvelope = null)
+        Func<JsonObject, JsonObject>? prepareEnvelope = null,
+        JsonObject? outputContext = null)
     {
         var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
@@ -539,7 +540,7 @@ public static class KernelEntry
                 return await CommandCarrier.ExecuteDatabaseCommandAsync(
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
                     commandOperations, observationSink, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId);
+                    bootConfiguration.CredentialVault.RealizationId, outputContext);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
@@ -670,7 +671,15 @@ public static class KernelEntry
             {
                 var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
                 var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe,
-                    prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope);
+                    prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope,
+                    outputContext: new JsonObject
+                    {
+                        ["json"] = jsonOutput, ["envelope"] = preflight.Envelope,
+                        ["trace"] = preflight.Values.ContainsKey("trace"),
+                        ["profile"] = Environment.GetEnvironmentVariable("SFX_OUTPUT_PROFILE"),
+                        ["setting"] = Environment.GetEnvironmentVariable("SFX_TIMING"),
+                        ["environment"] = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"
+                    });
                 var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
                 if (completed != work)
                     throw new CarrierError("DELIVERY_TIMEOUT",

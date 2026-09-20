@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import RLock
 
 from scenario_kernel.adapters.semantic_transformation_program import load_transformation_program
+from .command_output import output_program
 
 _current = ContextVar("command_timing_span", default=None)
 _module_started = time.perf_counter()
@@ -54,7 +55,7 @@ class CommandTimeline:
     def __init__(self, writer, json_output=False, startup_ms=0, clock=time.perf_counter, *,
                  trace=False, environment=False, setting=None, capture=False):
         self.writer, self.capture, self.clock = writer, capture, clock
-        self.presentation = program().execute("presentation", dict(json=json_output, trace=trace,
+        self.presentation = output_program().execute("presentation", dict(json=json_output, trace=trace,
                                                                    environment=environment, setting=setting))
         self.origin, self.startup = clock(), startup_ms
         self.sequence, self.records, self.lock, self.closed = 0, [], RLock(), False

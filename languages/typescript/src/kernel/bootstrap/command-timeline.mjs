@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { loadTransformationProgram } from '../../../runtimes/node/semantic-transformation-program.mjs';
+import { outputProgram } from './command-output.mjs';
 
 const current = new AsyncLocalStorage();
 let loaded;
@@ -33,7 +34,7 @@ export async function timed(phase, work) {
 export class CommandTimeline {
   constructor(writer, json = false, startup = 0, clock = () => performance.now(), { trace = false, environment = false, setting = null, capture = false } = {}) {
     Object.assign(this, { writer, capture, startup, clock, origin: clock(), sequence: 0, records: [], closed: false });
-    this.presentation = timingProgram().execute('presentation', { json, trace, environment, setting });
+    this.presentation = outputProgram().execute('presentation', { json, trace, environment, setting });
   }
   elapsed() { return this.startup + this.clock() - this.origin; }
   open(phase, includeStartup = false) {

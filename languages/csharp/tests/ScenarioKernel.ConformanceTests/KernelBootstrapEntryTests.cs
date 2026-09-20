@@ -11,6 +11,36 @@ namespace ScenarioKernel.ConformanceTests;
 public sealed class KernelBootstrapEntryTests
 {
     [Theory]
+    [InlineData("human", false, false)]
+    [InlineData("evidence", false, true)]
+    [InlineData("human", true, true)]
+    public async Task Output_policy_defers_only_unused_projections_and_keeps_testimony(string profile, bool json, bool full)
+    {
+        if (!ConnectionAvailable) return;
+        var timeline = new CommandTimeline(TextWriter.Null, false);
+        using var root = timeline.Open("test-command");
+        var envelope = JsonNode.Parse("""
+            {"deliveryType":"sfx-command-delivery.v1","operation":"observe",
+             "request":{"object":"capability","verb":"observe","subject":"say-hello-world","input":{},"display":true}}
+            """)!.AsObject();
+        var delivery = await KernelEntry.ExecuteKernelCommandAsync(envelope,
+            RuntimeConfiguration.ReadKernelBootConfiguration(),
+            outputContext: new JsonObject { ["profile"] = profile, ["json"] = json, ["trace"] = true });
+        var outcome = delivery["outcome"]!;
+        Assert.Contains("hello-world-greeting", outcome["display"]!["document"]!.ToJsonString());
+        Assert.Equal("Hello, World!", outcome["result"]!["outcome"]!["payload"]!["message"]!.GetValue<string>());
+        Assert.NotEmpty(outcome["result"]!["cellTestimony"]!.AsArray());
+        Assert.Equal(ObservedPathDigest, outcome["result"]!["observedPathDigest"]!.GetValue<string>());
+        Assert.Equal(full, outcome["overlay"] is not null);
+        Assert.Equal(full, outcome["story"] is not null);
+        Assert.Equal(full, outcome["evidence"]!["outputExperience"]!["materialize"]!["observationProjection"]!.GetValue<bool>());
+        var phases = timeline.Snapshot().Select(row => row!["phase"]!.GetValue<string>()).ToArray();
+        Assert.Equal(full, phases.Contains("observation-projection"));
+        Assert.Equal(!full, phases.Contains("observation-projection:deferred"));
+        Assert.Contains("session-rollback-and-close", phases);
+    }
+
+    [Theory]
     [InlineData("observe", 0)]
     [InlineData("unknown-operation", 2)]
     public async Task Human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(string verb, int expectedExit)

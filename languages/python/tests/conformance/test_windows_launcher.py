@@ -25,7 +25,7 @@ timeline = CommandTimeline(sys.stderr, "--json" in sys.argv, trace="--trace" in 
     setting=os.environ.get("SFX_TIMING"), capture=os.environ.get("SFX_TIMING_CAPTURE") == "1")
 with timeline.open("kernel-command") as root:
     with span("read"):
-        print(json.dumps({"args":sys.argv[1:],"price":123.45,"currency":"USD","text":"\\u2713"}, ensure_ascii=False), flush=True)
+        print(json.dumps({"args":sys.argv[1:],"price":123.45,"currency":"USD","text":"\\u2713","profile":os.environ.get("SFX_OUTPUT_PROFILE")}, ensure_ascii=False), flush=True)
         if os.environ.get("FIXTURE_ERROR"):
             print("original native error", file=sys.stderr, flush=True)
     root.status = "completed"
@@ -36,7 +36,7 @@ sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
             "command": sys.executable, "cwd": str(tmp_path), "args": [str(child), "--stdin-envelope", *entry_args]
         }}}))
         environment = {k:v for k,v in os.environ.items() if k not in (
-            "SFX_TIMING", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE", "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES")}
+            "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE", "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES")}
         environment["SFX_TIMING_DIRECTORY"] = str(tmp_path / "traces")
         environment.update(env or {})
         command = (["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tmp_path / "sfx.ps1")] if direct
@@ -58,7 +58,7 @@ def test_launcher_preserves_output_exit_errors_and_closes_accounting(launcher, t
     assert payload["price"] == 123.45 and payload["text"] == "\u2713"
     assert "original native error" in result.stderr
     assert "SFX_TIMING " not in result.stderr
-    assert sum(line.startswith("TIMING ") for line in result.stderr.splitlines()) == 3
+    assert not any(line.startswith("TIMING ") for line in result.stderr.splitlines())
     completed = [r for r in records(tmp_path) if r["clockDomain"] == "launcher" and r["status"] != "started"]
     assert completed[0]["clockOrigin"] == "cmd-entry-clock-10ms"
     assert completed[-1]["status"] == ("completed" if exit_code == 0 else "failed")
@@ -131,6 +131,14 @@ def test_invalid_setting_is_explicit(launcher):
     result = launcher(env={"SFX_TIMING":"silent"})
     assert result.returncode != 0
     assert "COMMAND_TIMING_PRESENTATION_INVALID" in result.stderr
+
+
+@pytest.mark.parametrize("override,expected", [(None, "evidence"), ("human", "human")])
+def test_output_profile_is_bound_from_estate_with_environment_override(launcher, override, expected):
+    result = launcher(cli={"output": {"profile": "evidence"}},
+                      env={} if override is None else {"SFX_OUTPUT_PROFILE": override})
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["profile"] == expected
 
 
 def test_missing_configuration_has_a_failed_total(tmp_path):

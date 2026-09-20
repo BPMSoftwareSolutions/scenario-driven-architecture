@@ -1,5 +1,10 @@
 # CLI performance: one command, one pinned session
 
+**Next measured improvement:** [SEJ output experience](sej-output-experience-2026-09-20.md)
+removes the optional full overlay/story projection from default human display.
+The measurements below describe the preceding one-session change, where full
+projection still ran on every observation.
+
 The installed equity observation command improved from **7.707 s to 6.694 s
 median external wall time**, approximately **13%**, across five fresh-process
 runs before and five after. C#, Node and Python now resolve the command grammar

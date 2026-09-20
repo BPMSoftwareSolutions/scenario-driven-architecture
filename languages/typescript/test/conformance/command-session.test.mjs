@@ -27,6 +27,26 @@ for (const [verb, expectedExit] of [['observe', 0], ['unknown-operation', 2]]) {
       const value = JSON.parse(result.stdout);
       assert.equal(value.result.outcome.payload.message, 'Hello, World!');
       assert.equal(value.result.observedPathDigest, 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba');
+      assert.ok(value.result.cellTestimony.length);
+      assert.ok(value.overlay && value.story);
     } else assert.equal(spans.some(row => row.phase === 'executeDeclaredGraph'), false);
+  });
+}
+
+for (const profile of ['human', 'evidence']) {
+  test(`declared ${profile} output keeps the display and controls projection work`, { skip: process.env.SFX_CLI_SQL_TESTS !== '1' }, () => {
+    const args = nodeEntryArgs(root, host).map(value => value.replaceAll('{installRoot}', root)).slice(0, -3);
+    const result = spawnSync(process.execPath,
+      [...args, 'capability', 'observe', 'say-hello-world', '--input', '{}', '--display', '--trace'],
+      { cwd: root, env: { ...process.env, SFX_OUTPUT_PROFILE: profile, SFX_TIMING_CAPTURE: '1' },
+        encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024 });
+    assert.equal(result.status, 0, result.stderr);
+    for (const section of ['Scenario say-hello-world', 'GIVEN', 'WHEN', 'THEN', 'hello-world-greeting'])
+      assert.ok(result.stdout.includes(section), section);
+    const phases = result.stderr.split('\n').filter(line => line.startsWith('SFX_TIMING '))
+      .map(line => JSON.parse(line.slice(11)).phase);
+    assert.equal(phases.includes('observation-projection'), profile === 'evidence');
+    assert.equal(phases.includes('observation-projection:deferred'), profile === 'human');
+    assert.ok(phases.includes('session-rollback-and-close'));
   });
 }

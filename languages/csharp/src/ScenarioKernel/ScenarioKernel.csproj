@@ -19,6 +19,8 @@
     <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\command-envelope.sej.bundle.v1.json" LogicalName="Sej.Envelope.Bundle" />
     <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\command-timing.sej.v1.json" LogicalName="Sej.Timing.Authority" />
     <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\command-timing.sej.bundle.v1.json" LogicalName="Sej.Timing.Bundle" />
+    <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\command-output.sej.v1.json" LogicalName="Sej.Output.Authority" />
+    <EmbeddedResource Include="..\..\..\..\kernel\semantic-authority\consumer\command-output.sej.bundle.v1.json" LogicalName="Sej.Output.Bundle" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -253,20 +253,26 @@ public sealed class ReadQuerySession
                 // matching the Node driver's streaming read of the same
                 // authority bytes; a buffered reader materializes the large
                 // graph_source column several times slower.
-                await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken);
-                do
+                SqlDataReader reader;
+                using (CommandTimeline.Begin("database-execute-reader"))
+                    reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken);
+                await using (reader)
+                using (CommandTimeline.Begin("database-materialize-recordsets"))
                 {
-                    var rows = new JsonArray();
-                    while (await reader.ReadAsync(cancellationToken))
+                    do
                     {
-                        var row = new JsonObject();
-                        for (var index = 0; index < reader.FieldCount; index++)
-                            row[reader.GetName(index)] = DatabaseReadSession.NormalizeSql(reader.GetValue(index));
-                        rows.Add(row);
+                        var rows = new JsonArray();
+                        while (await reader.ReadAsync(cancellationToken))
+                        {
+                            var row = new JsonObject();
+                            for (var index = 0; index < reader.FieldCount; index++)
+                                row[reader.GetName(index)] = DatabaseReadSession.NormalizeSql(reader.GetValue(index));
+                            rows.Add(row);
+                        }
+                        recordsets.Add(rows);
                     }
-                    recordsets.Add(rows);
+                    while (await reader.NextResultAsync(cancellationToken));
                 }
-                while (await reader.NextResultAsync(cancellationToken));
             }
             using var evidenceTiming = CommandTimeline.Begin("database-canonicalize-evidence");
             var truncated = recordsets.Any(rows => rows.Count > rowLimit);

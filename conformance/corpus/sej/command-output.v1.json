@@ -1,0 +1,449 @@
+{
+  "corpusType": "sej-conformance-corpus.v1",
+  "vectors": [
+    {
+      "id": "default-quiet",
+      "entry": "presentation",
+      "input": {},
+      "expected": "quiet"
+    },
+    {
+      "id": "json-machine",
+      "entry": "presentation",
+      "input": {
+        "json": true
+      },
+      "expected": "machine"
+    },
+    {
+      "id": "trace-detail",
+      "entry": "presentation",
+      "input": {
+        "trace": true
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "environment-detail",
+      "entry": "presentation",
+      "input": {
+        "environment": true
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "configured-summary",
+      "entry": "presentation",
+      "input": {
+        "setting": "summary",
+        "environment": true
+      },
+      "expected": "summary"
+    },
+    {
+      "id": "configured-detail",
+      "entry": "presentation",
+      "input": {
+        "setting": "detail"
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "configured-quiet",
+      "entry": "presentation",
+      "input": {
+        "setting": "quiet"
+      },
+      "expected": "quiet"
+    },
+    {
+      "id": "trace-overrides-quiet",
+      "entry": "presentation",
+      "input": {
+        "trace": true,
+        "setting": "quiet"
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "json-overrides-trace",
+      "entry": "presentation",
+      "input": {
+        "json": true,
+        "trace": true,
+        "setting": "quiet"
+      },
+      "expected": "machine"
+    },
+    {
+      "id": "empty-default",
+      "entry": "presentation",
+      "input": {
+        "setting": ""
+      },
+      "expected": "quiet"
+    },
+    {
+      "id": "invalid-setting",
+      "entry": "presentation",
+      "input": {
+        "setting": "silent"
+      },
+      "refused": "COMMAND_TIMING_PRESENTATION_INVALID"
+    },
+    {
+      "id": "human-display",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "json-full",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "envelope-full",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "envelope": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "evidence-profile",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "profile": "evidence"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "evidence",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "selected-evidence-profile"
+      }
+    },
+    {
+      "id": "explicit-human",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "profile": "human"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "trace-is-diagnostics",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "trace": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "detail"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "summary-is-diagnostics",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "setting": "summary"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "summary"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "detail-is-diagnostics",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "setting": "detail"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "detail"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "missing-display",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": false
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "display-requirements-unproven"
+      }
+    },
+    {
+      "id": "display-not-requested",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": false,
+        "displayAvailable": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "display-requirements-unproven"
+      }
+    },
+    {
+      "id": "named-format",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "formatRequested": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "declared-format"
+      }
+    },
+    {
+      "id": "empty-facts",
+      "entry": "resolve",
+      "input": {},
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "display-requirements-unproven"
+      }
+    },
+    {
+      "id": "json-overrides-quiet",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true,
+        "setting": "quiet"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "empty-profile",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "profile": ""
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "unknown-profile",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "profile": "silent-drop-data"
+      },
+      "refused": "COMMAND_OUTPUT_PROFILE_INVALID"
+    }
+  ]
+}

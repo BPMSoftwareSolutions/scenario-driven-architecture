@@ -1,0 +1,539 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "presentation",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "path",
+          "from": "input",
+          "path": "json"
+        },
+        "then": {
+          "op": "literal",
+          "value": "machine"
+        },
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "path",
+            "from": "input",
+            "path": "trace"
+          },
+          "then": {
+            "op": "literal",
+            "value": "detail"
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "setting"
+              },
+              "right": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "path",
+                "from": "input",
+                "path": "environment"
+              },
+              "then": {
+                "op": "literal",
+                "value": "detail"
+              },
+              "else": {
+                "op": "literal",
+                "value": "quiet"
+              }
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "setting"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": ""
+                }
+              },
+              "then": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "environment"
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "detail"
+                },
+                "else": {
+                  "op": "literal",
+                  "value": "quiet"
+                }
+              },
+              "else": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "setting"
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "quiet"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "quiet"
+                },
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "from": "input",
+                      "path": "setting"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "detail"
+                    }
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": "detail"
+                  },
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "from": "input",
+                        "path": "setting"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "summary"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": "summary"
+                    },
+                    "else": {
+                      "op": "refuse",
+                      "code": "COMMAND_TIMING_PRESENTATION_INVALID"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "resolve",
+      "expression": {
+        "op": "let",
+        "bindings": {
+          "profileName": {
+            "op": "if",
+            "when": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "profile"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": null
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": true
+              },
+              "else": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "profile"
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": ""
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": true
+                },
+                "else": {
+                  "op": "literal",
+                  "value": false
+                }
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": "human"
+            },
+            "else": {
+              "op": "path",
+              "from": "input",
+              "path": "profile"
+            }
+          },
+          "profile": {
+            "op": "lookup",
+            "value": {
+              "op": "literal",
+              "value": {
+                "human": {
+                  "profileId": "human",
+                  "alwaysMaterializeObservation": false
+                },
+                "evidence": {
+                  "profileId": "evidence",
+                  "alwaysMaterializeObservation": true
+                }
+              }
+            },
+            "path": {
+              "op": "path",
+              "from": "profileName",
+              "path": ""
+            }
+          },
+          "machine": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "json"
+              },
+              "right": {
+                "op": "literal",
+                "value": true
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": true
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "envelope"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": true
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": true
+              },
+              "else": {
+                "op": "literal",
+                "value": false
+              }
+            }
+          },
+          "display": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "displayRequested"
+              },
+              "right": {
+                "op": "literal",
+                "value": true
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "displayAvailable"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": true
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": true
+              },
+              "else": {
+                "op": "literal",
+                "value": false
+              }
+            },
+            "else": {
+              "op": "literal",
+              "value": false
+            }
+          }
+        },
+        "value": {
+          "op": "if",
+          "when": {
+            "op": "equals",
+            "left": {
+              "op": "type",
+              "value": {
+                "op": "path",
+                "from": "profile",
+                "path": ""
+              }
+            },
+            "right": {
+              "op": "literal",
+              "value": "null"
+            }
+          },
+          "then": {
+            "op": "refuse",
+            "code": "COMMAND_OUTPUT_PROFILE_INVALID"
+          },
+          "else": {
+            "op": "let",
+            "bindings": {
+              "full": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "machine",
+                  "path": ""
+                },
+                "then": {
+                  "op": "literal",
+                  "value": true
+                },
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "profile",
+                    "path": "alwaysMaterializeObservation"
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": true
+                  },
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "from": "input",
+                        "path": "formatRequested"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": true
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": true
+                    },
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "if",
+                        "when": {
+                          "op": "path",
+                          "from": "display",
+                          "path": ""
+                        },
+                        "then": {
+                          "op": "literal",
+                          "value": false
+                        },
+                        "else": {
+                          "op": "literal",
+                          "value": true
+                        }
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": true
+                      },
+                      "else": {
+                        "op": "literal",
+                        "value": false
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "value": {
+              "op": "object",
+              "fields": {
+                "experienceType": {
+                  "op": "literal",
+                  "value": "command-output-experience.v1"
+                },
+                "profileId": {
+                  "op": "path",
+                  "from": "profile",
+                  "path": "profileId"
+                },
+                "stdout": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "machine",
+                    "path": ""
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": "canonical-json"
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": "declared-display"
+                  }
+                },
+                "diagnostics": {
+                  "op": "object",
+                  "fields": {
+                    "console": {
+                      "op": "call",
+                      "target": "presentation",
+                      "value": {
+                        "op": "path",
+                        "from": "input",
+                        "path": ""
+                      }
+                    }
+                  }
+                },
+                "capture": {
+                  "op": "literal",
+                  "value": {
+                    "timing": true,
+                    "executionTestimony": true
+                  }
+                },
+                "materialize": {
+                  "op": "object",
+                  "fields": {
+                    "observationProjection": {
+                      "op": "path",
+                      "from": "full",
+                      "path": ""
+                    }
+                  }
+                },
+                "reason": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "machine",
+                    "path": ""
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": "canonical-protocol"
+                  },
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "path",
+                      "from": "profile",
+                      "path": "alwaysMaterializeObservation"
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": "selected-evidence-profile"
+                    },
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "equals",
+                        "left": {
+                          "op": "path",
+                          "from": "input",
+                          "path": "formatRequested"
+                        },
+                        "right": {
+                          "op": "literal",
+                          "value": true
+                        }
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": "declared-format"
+                      },
+                      "else": {
+                        "op": "if",
+                        "when": {
+                          "op": "path",
+                          "from": "display",
+                          "path": ""
+                        },
+                        "then": {
+                          "op": "literal",
+                          "value": "declared-display"
+                        },
+                        "else": {
+                          "op": "literal",
+                          "value": "display-requirements-unproven"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

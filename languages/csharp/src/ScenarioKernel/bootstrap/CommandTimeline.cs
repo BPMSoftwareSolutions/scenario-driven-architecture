@@ -34,8 +34,8 @@ public sealed class CommandTimeline
         bool trace = false, bool environment = false, string? setting = null, bool capture = false)
     {
         this.writer = writer; this.capture = capture; startup = startupMilliseconds; this.elapsedClock = elapsedClock;
-        presentation = Program.Value.Execute("presentation", new JsonObject
-        { ["json"] = json, ["trace"] = trace, ["environment"] = environment, ["setting"] = setting })!.GetValue<string>();
+        presentation = CommandOutputExperience.Presentation(new JsonObject
+        { ["json"] = json, ["trace"] = trace, ["environment"] = environment, ["setting"] = setting });
     }
 
     public static bool Enabled(IEnumerable<string> positionals, bool trace, bool environment, bool help) =>

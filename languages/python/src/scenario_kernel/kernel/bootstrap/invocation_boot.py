@@ -8,6 +8,8 @@ declared meaning lives in rows; this function chooses none of it.
 
 from __future__ import annotations
 
+from .command_output import resolve_output
+
 from .command_timeline import span
 
 import copy
@@ -157,6 +159,7 @@ def invoke_declared_capability_in_session(
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
     on_testimony: Callable[[Mapping[str, Any]], None] | None = None,
     on_plan: Callable[[Mapping[str, Any]], None] | None = None,
+    output_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One invocation after the ground has opened its pinned read session."""
 
@@ -250,6 +253,12 @@ def invoke_declared_capability_in_session(
                     display = candidate["display"]
     if display is None and isinstance(cli.get("display"), Mapping):
         display = cli["display"]
+    output_experience = resolve_output({**(output_context if output_context is not None else {"envelope": True}),
+        "displayRequested": request.get("display") is True,
+        "displayAvailable": isinstance(display, Mapping) and bool(display.get("transformationId")) and any(
+            isinstance(item, Mapping) and item.get("id") == display["transformationId"]
+            for item in graph_source.get("semanticTransformations") or []),
+        "formatRequested": request.get("format") is not None})
     captured: dict[str, Any] = {}
 
     def capture(state: object, operation: Mapping[str, Any], binding: Mapping[str, Any] | None) -> None:
@@ -300,7 +309,7 @@ def invoke_declared_capability_in_session(
     # kernel testimony, and joins them on the declared semantic address; the boot
     # parses no id, composes no address and holds no ordering rule.
     observation_projection: Mapping[str, Any] | None = None
-    if observing:
+    if observing and output_experience["materialize"]["observationProjection"]:
         with span("observation-projection"):
             projection_bundle = read_authority(
                 data_access, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
@@ -346,6 +355,9 @@ def invoke_declared_capability_in_session(
                 )
             else:
                 observation_projection = None
+    elif observing:
+        with span("observation-projection:deferred"):
+            pass
     display_projection: dict[str, Any] | None = None
     plan = captured.get("plan")
     if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str) and request.get("display") is True:
@@ -365,6 +377,7 @@ def invoke_declared_capability_in_session(
                     display_projection = {"document": document, "as": display.get("as", "json")}
                     break
     evidence: dict[str, Any] = {
+        "outputExperience": output_experience,
         "timings": timings,
         "authoritySource": "DATABASE",
         "bodyStorage": "NOT_REQUESTED",

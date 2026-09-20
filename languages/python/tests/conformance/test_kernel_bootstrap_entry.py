@@ -46,6 +46,32 @@ requires_connection = pytest.mark.skipif(
 
 
 @requires_connection
+@pytest.mark.parametrize("profile,json_output,full", [("human", False, False), ("evidence", False, True), ("human", True, True)])
+def test_output_policy_defers_only_unused_projections_and_keeps_testimony(profile, json_output, full):
+    from scenario_kernel.kernel.bootstrap.command_timeline import CommandTimeline
+
+    timeline = CommandTimeline(io.StringIO(), False)
+    with timeline.open("test-command"):
+        delivery = bootstrap_entry.execute_kernel_command(
+            {"deliveryType": "sfx-command-delivery.v1", "operation": "observe",
+             "request": {"object": "capability", "verb": "observe", "subject": "say-hello-world", "input": {}, "display": True}},
+            boot_configuration=read_kernel_boot_configuration(),
+            output_context={"profile": profile, "json": json_output, "trace": True})
+    outcome = delivery["outcome"]
+    assert "hello-world-greeting" in json.dumps(outcome["display"]["document"])
+    assert outcome["result"]["outcome"]["payload"]["message"] == "Hello, World!"
+    assert outcome["result"]["cellTestimony"]
+    assert outcome["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    assert ("overlay" in outcome) == full
+    assert ("story" in outcome) == full
+    assert outcome["evidence"]["outputExperience"]["materialize"]["observationProjection"] == full
+    phases = [row["phase"] for row in timeline.snapshot()]
+    assert ("observation-projection" in phases) == full
+    assert ("observation-projection:deferred" in phases) == (not full)
+    assert "session-rollback-and-close" in phases
+
+
+@requires_connection
 @pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
 def test_human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(verb, expected_exit):
     output, errors = io.StringIO(), io.StringIO()

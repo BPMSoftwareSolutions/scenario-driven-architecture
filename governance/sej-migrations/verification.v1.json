@@ -12,7 +12,8 @@
     "Schema/obligation references and retired-body scope",
     "Cold load and warm decision performance recorded alongside the old baseline",
     "C# live-ground acceptance is included; require an ACCEPTED receipt to distinguish live execution from the existing no-connection early return",
-    "Shared command-timing activation/render vectors in all five resolvers; native startup, async-span accounting, failure, and parent-descent timing regressions in the available CLI hosts"
+    "Shared command-timing activation/render vectors in all five resolvers; native startup, async-span accounting, failure, and parent-descent timing regressions in the available CLI hosts",
+    "Shared command-output presentation/profile/projection-demand decisions in all five resolvers; human display, testimony and timing preservation with full projections on request in the three available CLI hosts"
   ],
   "commands": [
     {

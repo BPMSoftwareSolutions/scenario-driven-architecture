@@ -10,6 +10,14 @@
 
 ## 2026-09-20 implementation checkpoint
 
+The [output-experience slice](sej-output-experience-2026-09-20.md) adds the next
+configurable flywheel: declare profiles and projection requirements once,
+resolve them in five languages, bind native CLI mechanisms, and retain installed
+output/performance receipts. The default complete human display and execution
+testimony are preserved while full overlay/story construction becomes optional.
+Its record distinguishes five-target semantic parity from the three available
+native CLI bindings and the installed C# measurement.
+
 The first turn now has one shared acceptance authority, pinned pure-profile
 loaders in Node, Python, C#, and Go, and native corpus/adapter tests. The three
 acceptance hosts call that authority; their old decision bodies are removed.

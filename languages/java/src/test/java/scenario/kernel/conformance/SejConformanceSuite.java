@@ -122,15 +122,17 @@ public final class SejConformanceSuite {
     }
 
     private static void commandTimingCorpus() throws Exception {
-        Map<String, Object> bundle = object(JsonDocuments.read(Path.of(AUTHORITY_ROOT + "command-timing.sej.bundle.v1.json")));
-        SemanticTransformationProgram program = SemanticTransformationProgram.load(
-            bytes(AUTHORITY_ROOT + bundle.get("authorityRef")),
-            bytes(AUTHORITY_ROOT + bundle.get("profileRef")),
-            bundle);
-        for (Object item : array(object(JsonDocuments.read(Path.of("conformance/corpus/sej/command-timing.v1.json"))).get("vectors"))) {
-            Map<String, Object> vector = object(item);
-            run("command timing: " + vector.get("id"), () -> assertOutcome(
-                program, (String) vector.get("entry"), vector.get("input"), vector.get("expected"), (String) vector.get("refused")));
+        for (String family : new String[] { "command-timing", "command-output" }) {
+            Map<String, Object> bundle = object(JsonDocuments.read(Path.of(AUTHORITY_ROOT + family + ".sej.bundle.v1.json")));
+            SemanticTransformationProgram program = SemanticTransformationProgram.load(
+                bytes(AUTHORITY_ROOT + bundle.get("authorityRef")),
+                bytes(AUTHORITY_ROOT + bundle.get("profileRef")),
+                bundle);
+            for (Object item : array(object(JsonDocuments.read(Path.of("conformance/corpus/sej/" + family + ".v1.json"))).get("vectors"))) {
+                Map<String, Object> vector = object(item);
+                run(family + ": " + vector.get("id"), () -> assertOutcome(
+                    program, (String) vector.get("entry"), vector.get("input"), vector.get("expected"), (String) vector.get("refused")));
+            }
         }
     }
 

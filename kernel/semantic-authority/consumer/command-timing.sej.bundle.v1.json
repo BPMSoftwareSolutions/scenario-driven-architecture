@@ -1,7 +1,7 @@
 {
   "bundleType": "semantic-transformation-bundle.v1",
   "authorityRef": "command-timing.sej.v1.json",
-  "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788",
-  "authorityDigest": "sha256:9ca32e733866fb16cf00f7799c473ee2e3221fec1bdc91bb531d5188427cad50",
-  "profileRef": "sej-pure-profile.v1.json"
+  "profileRef": "sej-pure-profile.v1.json",
+  "authorityDigest": "sha256:6c0ddc8227e3f77b79adcfbcc6b440de2142b55fe8da5ff665dc65ca498a3cf8",
+  "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
 }
