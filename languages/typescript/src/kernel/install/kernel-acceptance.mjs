@@ -18,22 +18,30 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  CARRIER_CONTRACT, KernelInstallError, deliveryCommand, resolveInstallRoot, sha256Hex, stableJson,
+  KernelInstallError, deliveryCommand, resolveInstallRoot, sha256Hex, stableJson,
   verifyInstall
 } from './kernel-install.mjs';
 
 import { loadTransformationProgram } from '../../../runtimes/node/semantic-transformation-program.mjs';
 
 const sejRoot = new URL('../../../../../kernel/semantic-authority/consumer/', import.meta.url);
-const sejBundle = JSON.parse(fs.readFileSync(new URL('kernel-acceptance.sej.bundle.v1.json', sejRoot), 'utf8'));
-const acceptanceProgram = loadTransformationProgram(
-  fs.readFileSync(new URL(sejBundle.authorityRef, sejRoot)),
-  fs.readFileSync(new URL(sejBundle.profileRef, sejRoot)), sejBundle);
-export const ACCEPTANCE_SEJ_AUTHORITY_DIGEST = sejBundle.authorityDigest;
-const acceptanceDecision = (entry, input) => {
-  try { return acceptanceProgram.execute(entry, input); }
+function loadPinnedProgram(name) {
+  const bundle = JSON.parse(fs.readFileSync(new URL(`${name}.sej.bundle.v1.json`, sejRoot), 'utf8'));
+  return { bundle, program: loadTransformationProgram(
+    fs.readFileSync(new URL(bundle.authorityRef, sejRoot)),
+    fs.readFileSync(new URL(bundle.profileRef, sejRoot)), bundle) };
+}
+const acceptance = loadPinnedProgram('kernel-acceptance');
+const envelope = loadPinnedProgram('command-envelope');
+export const ACCEPTANCE_SEJ_AUTHORITY_DIGEST = acceptance.bundle.authorityDigest;
+export const ENVELOPE_SEJ_AUTHORITY_DIGEST = envelope.bundle.authorityDigest;
+const decision = (program, entry, input) => {
+  try { return program.execute(entry, input); }
   catch (error) { throw new KernelInstallError(error.code ?? 'SEJ_EXECUTION_REJECTED', error.message, 4); }
 };
+const acceptanceDecision = (entry, input) => decision(acceptance.program, entry, input);
+export const constructInvocationEnvelope = invocation => decision(envelope.program, 'construct-invocation-envelope', invocation);
+export const constructSuiteReadEnvelope = () => decision(envelope.program, 'construct-suite-read-envelope', {});
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const writeJson = (file, value) => {
@@ -46,13 +54,6 @@ export const ACCEPTANCE_RECEIPT_NAME = 'kernel-acceptance-receipt.json';
 export const SUITE_TYPE = 'sfx-kernel-acceptance-suite.v1';
 export const SUITE_FILE_NAME = 'kernel-acceptance-suite.json';
 export const DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000;
-
-// The declared command operation the estate installs to serve the suite. The
-// names are the protocol seam, not a capability identity: the operation row
-// resolves the declared read.
-export const SUITE_READ_OPERATION = 'kernelAcceptanceSuite';
-export const SUITE_READ_OBJECT = 'kernel';
-export const SUITE_READ_VERB = 'acceptance-suite';
 
 export const CONDITION_VOCABULARY = Object.freeze(acceptanceDecision('condition-vocabulary', null));
 
@@ -103,11 +104,7 @@ export function resolveSuite(options, installRoot, command, args, environment, t
   if (options.suite !== undefined) return validateSuite(readJson(path.resolve(options.suite)));
   const local = path.join(installRoot, SUITE_FILE_NAME);
   if (fs.existsSync(local)) return validateSuite(readJson(local));
-  const envelope = {
-    deliveryType: CARRIER_CONTRACT,
-    operation: SUITE_READ_OPERATION,
-    request: { object: SUITE_READ_OBJECT, verb: SUITE_READ_VERB }
-  };
+  const envelope = constructSuiteReadEnvelope();
   const run = runDelivery(command, args, installRoot, envelope, environment, timeout);
   let delivery = null;
   try { delivery = JSON.parse((run.stdout ?? '').replace(/^\uFEFF/, '')); } catch { delivery = null; }
@@ -156,11 +153,7 @@ export function acceptKernel(options = {}) {
   const invocations = [];
   const failures = [];
   for (const invocation of suite.invocations) {
-    const envelope = {
-      deliveryType: CARRIER_CONTRACT,
-      operation: invocation.operation,
-      request: invocation.request
-    };
+    const envelope = constructInvocationEnvelope(invocation);
     const started = Date.now();
     const run = runDelivery(command, args, installRoot, envelope, environment, timeout);
     const evaluated = evaluateDelivery(invocation, run.exitCode, run.stdout);

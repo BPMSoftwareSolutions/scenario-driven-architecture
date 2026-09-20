@@ -8,6 +8,8 @@ declared meaning lives in rows; this function chooses none of it.
 
 from __future__ import annotations
 
+from .command_timeline import span
+
 import copy
 import json
 import time
@@ -17,7 +19,8 @@ from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 from scenario_kernel.platform.execution_graph import realized_graph_digest
-from scenario_kernel.platform.governed_effect_ports import PLATFORM_EFFECT_PORTS, create_governed_effect_context
+from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
+from .mechanic_registry import resolve_effect_ports
 
 from .authority_read import AuthorityBundle, read_authority
 from .credential_realization import create_platform_credential_store_realization
@@ -167,19 +170,20 @@ def invoke_declared_capability_in_session(
                 pass
 
     def measure(name: str, work: Callable[[], Any]) -> Any:
-        started = time.perf_counter()
-        observe({"observationType": "delivery-phase", "phase": name, "status": "started",
-                 "observedAt": observation_timestamp()})
-        try:
-            value = work()
-        except BaseException:
-            observe({"observationType": "delivery-phase", "phase": name, "status": "failed",
+        with span(name):
+            started = time.perf_counter()
+            observe({"observationType": "delivery-phase", "phase": name, "status": "started",
                      "observedAt": observation_timestamp()})
-            raise
-        observe({"observationType": "delivery-phase", "phase": name, "status": "completed",
-                 "observedAt": observation_timestamp()})
-        timings[name] = (time.perf_counter() - started) * 1000.0
-        return value
+            try:
+                value = work()
+            except BaseException:
+                observe({"observationType": "delivery-phase", "phase": name, "status": "failed",
+                         "observedAt": observation_timestamp()})
+                raise
+            observe({"observationType": "delivery-phase", "phase": name, "status": "completed",
+                     "observedAt": observation_timestamp()})
+            timings[name] = (time.perf_counter() - started) * 1000.0
+            return value
 
     delivery = measure("readExecutionDelivery", lambda: read_execution_delivery(data_access))
     selection: dict[str, Any] = {"capabilityId": request.get("subject"), "target": delivery["defaultTarget"]}
@@ -271,7 +275,7 @@ def invoke_declared_capability_in_session(
     # context, state, results or evidence.
     effect_context = create_governed_effect_context()
     effect_context.credential_store_realization = create_platform_credential_store_realization()
-    host = {"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS), "effectContext": effect_context}
+    host = {"readQuery": read_query, "effects": resolve_effect_ports(sda_root), "effectContext": effect_context}
     testimony_sink = on_testimony
     if observing and selected_altitudes is not None:
         testimony_sink = create_testimony_sink(
@@ -297,67 +301,69 @@ def invoke_declared_capability_in_session(
     # parses no id, composes no address and holds no ordering rule.
     observation_projection: Mapping[str, Any] | None = None
     if observing:
-        projection_bundle = read_authority(
-            data_access, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
-        )
-        projection_source: dict[str, Any] = copy.deepcopy(dict(projection_bundle.graph_source))
-        projection_plan = captured.get("plan") if isinstance(captured.get("plan"), Mapping) else {}
-        projection_canonical = projection_plan.get("canonicalGraph") if isinstance(projection_plan, Mapping) else None
-        outcome_mapping = outcome if isinstance(outcome, Mapping) else {}
-        projection_source["input"] = {
-            "contractId": "observation-projection-request.v1",
-            "payload": {
-                "capabilityId": selection.get("capabilityId"),
-                "scenarioId": selected.get("scenario_id"),
-                "graphId": projection_canonical.get("graphId") if isinstance(projection_canonical, Mapping) else None,
-                "canonicalGraphDigest": (
-                    projection_plan.get("canonicalGraphDigest")
-                    if isinstance(projection_plan, Mapping)
-                    else None
-                ) or outcome_mapping.get("canonicalGraphDigest"),
-                "observedPathDigest": outcome_mapping.get("observedPathDigest"),
-                "plan": {"canonicalGraph": projection_canonical},
-                "scenarios": graph_source.get("scenarios") or [],
-                "executionAuthorities": graph_source.get("executionAuthorities") or [],
-                "cellTestimony": outcome_mapping.get("cellTestimony") or [],
-                "edgeTestimony": outcome_mapping.get("edgeTestimony") or [],
-            },
-        }
-        projection_context = CarrierContext(
-            sda_root=sda_root,
-            data_access=data_access,
-            host={"readQuery": read_query, "effects": dict(PLATFORM_EFFECT_PORTS)},
-            mechanics=projection_bundle.mechanics,
-        )
-        projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)
-        if isinstance(projection, Mapping) and (
-            projection.get("disposition") == "failed" or projection.get("code") == "CELL_EXECUTION_FAILED"
-        ):
-            raise RuntimeError(_outcome_failure_message(projection) or "OBSERVATION_PROJECTION_FAILED")
-        if isinstance(projection, Mapping):
-            nested_projection = projection.get("outcome")
-            observation_projection = (
-                nested_projection if isinstance(nested_projection, Mapping) else projection
+        with span("observation-projection"):
+            projection_bundle = read_authority(
+                data_access, {"capabilityId": "read-observation-projection"}, retain_objects=False, documents=False
             )
-        else:
-            observation_projection = None
+            projection_source: dict[str, Any] = copy.deepcopy(dict(projection_bundle.graph_source))
+            projection_plan = captured.get("plan") if isinstance(captured.get("plan"), Mapping) else {}
+            projection_canonical = projection_plan.get("canonicalGraph") if isinstance(projection_plan, Mapping) else None
+            outcome_mapping = outcome if isinstance(outcome, Mapping) else {}
+            projection_source["input"] = {
+                "contractId": "observation-projection-request.v1",
+                "payload": {
+                    "capabilityId": selection.get("capabilityId"),
+                    "scenarioId": selected.get("scenario_id"),
+                    "graphId": projection_canonical.get("graphId") if isinstance(projection_canonical, Mapping) else None,
+                    "canonicalGraphDigest": (
+                        projection_plan.get("canonicalGraphDigest")
+                        if isinstance(projection_plan, Mapping)
+                        else None
+                    ) or outcome_mapping.get("canonicalGraphDigest"),
+                    "observedPathDigest": outcome_mapping.get("observedPathDigest"),
+                    "plan": {"canonicalGraph": projection_canonical},
+                    "scenarios": graph_source.get("scenarios") or [],
+                    "executionAuthorities": graph_source.get("executionAuthorities") or [],
+                    "cellTestimony": outcome_mapping.get("cellTestimony") or [],
+                    "edgeTestimony": outcome_mapping.get("edgeTestimony") or [],
+                },
+            }
+            projection_context = CarrierContext(
+                sda_root=sda_root,
+                data_access=data_access,
+                host={"readQuery": read_query, "effects": resolve_effect_ports(sda_root)},
+                mechanics=projection_bundle.mechanics,
+            )
+            projection = execute_declared_capability("run-declared-graph", projection_source, projection_context)
+            if isinstance(projection, Mapping) and (
+                projection.get("disposition") == "failed" or projection.get("code") == "CELL_EXECUTION_FAILED"
+            ):
+                raise RuntimeError(_outcome_failure_message(projection) or "OBSERVATION_PROJECTION_FAILED")
+            if isinstance(projection, Mapping):
+                nested_projection = projection.get("outcome")
+                observation_projection = (
+                    nested_projection if isinstance(nested_projection, Mapping) else projection
+                )
+            else:
+                observation_projection = None
     display_projection: dict[str, Any] | None = None
     plan = captured.get("plan")
     if isinstance(display, Mapping) and isinstance(display.get("transformationId"), str) and request.get("display") is True:
-        for transformation in graph_source.get("semanticTransformations") or []:
-            if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
-                reading = derive_reading(cli.get("readings"), request.get("observationAltitudes"))
-                document = evaluate(transformation.get("expression"), {
-                    "selection": selection,
-                    "selected": selected,
-                    "scenarioInput": case_input,
-                    "authority": graph_source,
-                    "plan": plan,
-                    "execution": outcome,
-                    "reading": reading,
-                })
-                display_projection = {"document": document, "as": display.get("as", "json")}
-                break
+        with span("display-projection"):
+            for transformation in graph_source.get("semanticTransformations") or []:
+                if isinstance(transformation, Mapping) and transformation.get("id") == display["transformationId"]:
+                    reading = derive_reading(cli.get("readings"), request.get("observationAltitudes"))
+                    document = evaluate(transformation.get("expression"), {
+                        "selection": selection,
+                        "selected": selected,
+                        "scenarioInput": case_input,
+                        "authority": graph_source,
+                        "plan": plan,
+                        "execution": outcome,
+                        "reading": reading,
+                    })
+                    display_projection = {"document": document, "as": display.get("as", "json")}
+                    break
     evidence: dict[str, Any] = {
         "timings": timings,
         "authoritySource": "DATABASE",

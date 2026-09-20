@@ -9,6 +9,8 @@ endpoint before any transport.
 from __future__ import annotations
 
 import json
+from pathlib import Path
+import pytest
 from datetime import datetime, timezone
 from typing import Any
 
@@ -19,6 +21,58 @@ from scenario_kernel.platform.governed_effect_ports import (
     create_governed_effect_context,
     observe_governed_http_exchange,
 )
+from scenario_kernel.kernel.bootstrap.mechanic_registry import (
+    MECHANIC_REGISTRY_REF, resolve_effect_ports, resolve_platform_mechanic,
+)
+
+
+def test_registry_resolves_effects_only_for_the_declared_invocation_kind(tmp_path):
+    root = Path(__file__).resolve().parents[4]
+    ports = resolve_effect_ports(root)
+    identity = "sda-external-credential-reference-binding-port.v1"
+    assert resolve_platform_mechanic({"platformCapabilityId": identity}, root) is None
+    assert resolve_platform_mechanic({"platformCapabilityId": identity}, root, invocation="unknown") is None
+    context = _context()
+    evidence = ports[identity](_credential_configuration(), _binding_request(), {"rootExecutionId": "execution:test"}, context)
+    assert evidence["disposition"] == "BOUND"
+    assert evidence["opaqueBindingId"] in context.credential_bindings
+    assert "sda-governed-http-exchange-port.v1" in ports
+    assert "sda-credential-vault-port.v1" in ports
+    # Only registry data grants the binding. An empty registry never falls back
+    # to a native capability-id map, and a configuration row is not an effect.
+    path = tmp_path / MECHANIC_REGISTRY_REF
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"eventPorts": [{
+        "platformCapabilityId": identity, "kind": "direct", "invocation": "configuration",
+        "providerModule": "platform/governed_effect_ports.py", "providerExport": "bind_external_credential_reference",
+    }]}), encoding="utf-8")
+    assert resolve_effect_ports(tmp_path) == {}
+
+
+def test_registry_selects_export_without_a_capability_id_switch(tmp_path):
+    path = tmp_path / MECHANIC_REGISTRY_REF
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"eventPorts": [{
+        "platformCapabilityId": "fixture:new-effect", "kind": "direct", "invocation": "effects",
+        "providerModule": "platform/governed_effect_ports.py", "providerExport": "observe_governed_http_exchange",
+    }]}), encoding="utf-8")
+    ports = resolve_effect_ports(tmp_path)
+    assert list(ports) == ["fixture:new-effect"]
+    evidence = ports["fixture:new-effect"]({"endpointAuthorities": []}, {}, {}, _context())
+    assert evidence["disposition"] == "rejected-endpoint"
+    assert resolve_platform_mechanic({"platformCapabilityId": "missing"}, tmp_path, invocation="effects") is None
+
+
+@pytest.mark.parametrize("changes", [{"kind": "composed"}, {"providerExport": "missing_export"}])
+def test_registry_refuses_inert_effect_declarations(tmp_path, changes):
+    path = tmp_path / MECHANIC_REGISTRY_REF
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"eventPorts": [{
+        "platformCapabilityId": "fixture:effect", "kind": "direct", "invocation": "effects",
+        "providerModule": "platform/governed_effect_ports.py", "providerExport": "observe_governed_http_exchange", **changes,
+    }]}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="PLATFORM_EFFECT_DECLARATION_INVALID"):
+        resolve_effect_ports(tmp_path)
 
 
 def _context(credential: str = "secret"):

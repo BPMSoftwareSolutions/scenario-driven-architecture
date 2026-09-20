@@ -1,0 +1,140 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "enabled",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "path",
+          "from": "input",
+          "path": "help"
+        },
+        "then": {
+          "op": "literal",
+          "value": false
+        },
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "path",
+            "from": "input",
+            "path": "trace"
+          },
+          "then": {
+            "op": "literal",
+            "value": true
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "path",
+              "from": "input",
+              "path": "environment"
+            },
+            "then": {
+              "op": "literal",
+              "value": true
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "positionals.0"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "capability"
+                }
+              },
+              "then": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "positionals.1"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "observe"
+                }
+              },
+              "else": {
+                "op": "literal",
+                "value": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "render-event",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "equals",
+          "left": {
+            "op": "path",
+            "from": "input",
+            "path": "status"
+          },
+          "right": {
+            "op": "literal",
+            "value": "started"
+          }
+        },
+        "then": {
+          "op": "format",
+          "template": "TIMING +{elapsedMilliseconds} ms {phase} started",
+          "values": {
+            "elapsedMilliseconds": {
+              "op": "path",
+              "from": "input",
+              "path": "elapsedMilliseconds"
+            },
+            "phase": {
+              "op": "path",
+              "from": "input",
+              "path": "phase"
+            }
+          }
+        },
+        "else": {
+          "op": "format",
+          "template": "TIMING +{elapsedMilliseconds} ms {phase} {status}: {durationMilliseconds} ms (self {selfMilliseconds} ms)",
+          "values": {
+            "elapsedMilliseconds": {
+              "op": "path",
+              "from": "input",
+              "path": "elapsedMilliseconds"
+            },
+            "phase": {
+              "op": "path",
+              "from": "input",
+              "path": "phase"
+            },
+            "status": {
+              "op": "path",
+              "from": "input",
+              "path": "status"
+            },
+            "durationMilliseconds": {
+              "op": "path",
+              "from": "input",
+              "path": "durationMilliseconds"
+            },
+            "selfMilliseconds": {
+              "op": "path",
+              "from": "input",
+              "path": "selfMilliseconds"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

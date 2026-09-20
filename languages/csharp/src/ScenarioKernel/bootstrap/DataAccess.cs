@@ -118,6 +118,7 @@ public sealed class DataAccess
 
     public async Task<JsonObject> ReadAsync(string readId, JsonNode? input, JsonObject? options = null)
     {
+        using var timing = CommandTimeline.Begin("declared-read:" + readId);
         if (!reads.TryGetValue(readId, out var entry))
             throw new InvalidOperationException("DATA_ACCESS_READ_NOT_DECLARED:" + readId);
         var sourceKind = entry["sourceKind"]?.GetValue<string>();

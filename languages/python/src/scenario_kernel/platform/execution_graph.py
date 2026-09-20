@@ -252,6 +252,7 @@ class SemanticExecutionGraphScheduler:
         edge_testimony: list[dict[str, Any]] = []
         logical_order = 0
         final: tuple[Disposition, JsonValue, str] | None = None
+        pending_timings: dict[str, tuple[str, float]] = {}
         while queue:
             token = queue.pop(0)
             cell_id = str(token["cellId"])
@@ -267,6 +268,8 @@ class SemanticExecutionGraphScheduler:
                 self._scenario_input_by_execution[execution_id] = token["input"]
             started_at = self._now()
             started_mono = self._monotonic()
+            if "resume" in token and execution_id in pending_timings:
+                started_at, started_mono = pending_timings.pop(execution_id)
             decomposition = self._decompositions.get(cell_id)
             if decomposition is not None and "resume" not in token:
                 if not self._admit(str(cell["input"]["contractId"]), token["input"]):
@@ -296,6 +299,7 @@ class SemanticExecutionGraphScheduler:
                     logical_order += 1
                     final = ("rejected", token["input"], "INPUT_REJECTED")
                     continue
+                pending_timings[execution_id] = (started_at, started_mono)
                 for entry in sorted(cast(list[str], decomposition["entryCellIds"])):
                     queue.append({
                         "cellId": entry, "input": token["input"], "parent": execution_id,

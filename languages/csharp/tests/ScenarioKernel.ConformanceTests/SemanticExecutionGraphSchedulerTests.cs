@@ -748,6 +748,7 @@ public sealed class SemanticExecutionGraphSchedulerTests
             }
         };
         var calls = new List<string>();
+        long clock = 0;
         var scheduler = new SemanticExecutionGraphScheduler(
             plan,
             new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
@@ -759,6 +760,7 @@ public sealed class SemanticExecutionGraphSchedulerTests
                 },
                 ["provider:cell:provider"] = (_, _, _) =>
                 {
+                    clock += System.Diagnostics.Stopwatch.Frequency / 20;
                     calls.Add("provider");
                     return ValueTask.FromResult(new GraphProviderOutcome((JsonObject)providerOutcome.DeepClone()));
                 },
@@ -767,7 +769,7 @@ public sealed class SemanticExecutionGraphSchedulerTests
                     calls.Add("physical");
                     return ValueTask.FromResult(new GraphProviderOutcome(new JsonObject { ["stage"] = "physical" }));
                 }
-            });
+            }, monotonicClock: () => clock);
 
         var result = await scheduler.ExecuteAsync(new JsonObject { ["request"] = 1 });
 
@@ -778,6 +780,8 @@ public sealed class SemanticExecutionGraphSchedulerTests
         Assert.Equal(
             ["cell:provider", "cell:physical", "cell:mechanic"],
             testimony.Select(item => item!["cellId"]!.GetValue<string>()));
+        Assert.Equal(50, testimony[0]!["durationMilliseconds"]!.GetValue<double>(), 3);
+        Assert.Equal(50, testimony[2]!["durationMilliseconds"]!.GetValue<double>(), 3);
         var physical = testimony[1]!.AsObject();
         Assert.Equal(5, physical["providerEvidence"]!.AsObject().Count);
         Assert.Equal(429, physical["providerEvidence"]!["httpStatus"]!.GetValue<int>());

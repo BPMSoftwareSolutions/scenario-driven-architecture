@@ -93,12 +93,19 @@ public static class MechanicRegistry
         JsonObject binding,
         string sdaRoot,
         IReadOnlyDictionary<string, GraphProvider> providers,
-        KernelHostBindings? host = null)
+        KernelHostBindings? host = null,
+        string invocation = "configuration",
+        GraphExecutionContext? execution = null,
+        GovernedEffectContext? effects = null,
+        CancellationToken cancellationToken = default)
     {
+        if (invocation is not ("configuration" or "effects")) return null;
+        if (invocation == "effects" && (execution is null || effects is null))
+            throw new InvalidOperationException("PLATFORM_EFFECT_CONTEXT_REQUIRED");
         var platformCapabilityId = binding["platformCapabilityId"]?.GetValue<string>();
         if (string.IsNullOrEmpty(platformCapabilityId)) return null;
         var registry = Read(sdaRoot);
-        foreach (var section in new[] { "contractAdmissions", "eventPorts", "stateProjections" })
+        foreach (var section in invocation == "effects" ? new[] { "eventPorts" } : new[] { "contractAdmissions", "eventPorts", "stateProjections" })
         {
             if (registry[section] is not JsonArray entries) continue;
             foreach (var node in entries)
@@ -106,19 +113,31 @@ public static class MechanicRegistry
                 if (node is not JsonObject entry) continue;
                 if (entry["platformCapabilityId"]?.GetValue<string>() != platformCapabilityId) continue;
                 if (entry["kind"]?.GetValue<string>() != "direct") continue;
-                if (entry["invocation"]?.GetValue<string>() != "configuration") continue;
+                if (entry["invocation"]?.GetValue<string>() != invocation) continue;
                 var providerModule = entry["providerModule"]?.GetValue<string>();
                 var providerExport = entry["providerExport"]?.GetValue<string>();
                 if (providerModule is null || providerExport is null) continue;
                 var type = ResolveType(providerModule);
-                var method = PickPortMethod(type, providerExport);
+                var method = PickPortMethod(type, providerExport, invocation);
                 if (method is null) continue;
                 return (configuration, input, context) =>
-                    InvokePortMethodAsync(method, configuration, input, context, providers, host);
+                    InvokePortMethodAsync(method, configuration, input, context, providers, host, execution, effects, cancellationToken);
             }
         }
         return null;
     }
+
+    public static Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>
+        CreateEffectDispatcher(string sdaRoot, GovernedEffectContext effects) =>
+        (identity, configuration, input, execution, context, cancellationToken) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var mechanic = ResolvePlatformMechanic(new JsonObject { ["platformCapabilityId"] = identity },
+                sdaRoot, new Dictionary<string, GraphProvider>(), invocation: "effects",
+                execution: execution, effects: effects, cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException($"MISSING_SDA_PLATFORM_CAPABILITY: '{identity}'");
+            return mechanic(configuration, input, context);
+        };
 
     private static Type ResolveType(string providerModule)
     {
@@ -132,10 +151,12 @@ public static class MechanicRegistry
         throw new InvalidOperationException("PLATFORM_MECHANIC_TYPE_NOT_RESOLVED:" + providerModule);
     }
 
-    private static MethodInfo? PickPortMethod(Type type, string providerExport)
+    private static MethodInfo? PickPortMethod(Type type, string providerExport, string invocation)
     {
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(method => method.Name == providerExport)
+            .Where(method => invocation == "effects" || !method.GetParameters().Any(parameter =>
+                parameter.ParameterType == typeof(GraphExecutionContext) || parameter.ParameterType == typeof(GovernedEffectContext)))
             .ToList();
         // A provider that can consume the registry-resolved provider map is the
         // carrier-shaped overload; the carrier supplies the native graph ground.
@@ -149,6 +170,8 @@ public static class MechanicRegistry
         parameterType == typeof(JsonObject)
         || parameterType == typeof(JsonNode)
         || parameterType == typeof(object)
+        || parameterType == typeof(GraphExecutionContext)
+        || parameterType == typeof(GovernedEffectContext)
         || parameterType == typeof(CancellationToken);
 
     private static object?[] MethodArguments(
@@ -157,7 +180,10 @@ public static class MechanicRegistry
         JsonNode? input,
         JsonObject? host,
         IReadOnlyDictionary<string, GraphProvider>? providers,
-        KernelHostBindings? bindings = null)
+        KernelHostBindings? bindings = null,
+        GraphExecutionContext? execution = null,
+        GovernedEffectContext? effects = null,
+        CancellationToken cancellationToken = default)
     {
         var parameters = method.GetParameters();
         var arguments = new object?[parameters.Length];
@@ -180,7 +206,11 @@ public static class MechanicRegistry
                     ? host?["rootInput"]?.DeepClone()
                     : input?.DeepClone();
             else if (parameterType == typeof(CancellationToken))
-                arguments[index] = CancellationToken.None;
+                arguments[index] = cancellationToken;
+            else if (parameterType == typeof(GraphExecutionContext))
+                arguments[index] = execution;
+            else if (parameterType == typeof(GovernedEffectContext))
+                arguments[index] = effects;
             else if (parameterType == typeof(IReadOnlyDictionary<string, GraphProvider>))
                 arguments[index] = providers;
             else if (parameterType == typeof(GraphBindingProjector))
@@ -213,10 +243,20 @@ public static class MechanicRegistry
         JsonNode? input,
         JsonObject? context,
         IReadOnlyDictionary<string, GraphProvider> providers,
-        KernelHostBindings? bindings = null)
+        KernelHostBindings? bindings = null,
+        GraphExecutionContext? execution = null,
+        GovernedEffectContext? effects = null,
+        CancellationToken cancellationToken = default)
     {
-        var arguments = MethodArguments(method, configuration, input, context, providers, bindings);
-        var raw = method.Invoke(null, arguments);
+        cancellationToken.ThrowIfCancellationRequested();
+        var arguments = MethodArguments(method, configuration, input, context, providers, bindings, execution, effects, cancellationToken);
+        object? raw;
+        try { raw = method.Invoke(null, arguments); }
+        catch (TargetInvocationException error) when (error.InnerException is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+            throw;
+        }
         return raw switch
         {
             Task<JsonObject> task => await task,

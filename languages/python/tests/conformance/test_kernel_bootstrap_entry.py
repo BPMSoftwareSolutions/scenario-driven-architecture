@@ -76,6 +76,26 @@ def _entry_environment(*, observe: bool = False) -> dict[str, str]:
     return environment
 
 
+def test_physical_entry_writes_utf8_even_with_legacy_redirected_streams() -> None:
+    environment = _entry_environment()
+    environment["PYTHONIOENCODING"] = "cp1252:strict"
+    script = """
+import sys
+from scenario_kernel.kernel.bootstrap import entry
+entry.restrict_memory_process = lambda root: {}
+def deliver(argv):
+    print('\\u2713 \\u96ea')
+    print('\\u2717 \\u96ea', file=sys.stderr)
+    return 0
+entry.run_kernel_entry = deliver
+raise SystemExit(entry.main([]))
+"""
+    result = subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    assert result.stdout.decode("utf-8").strip() == "\u2713 \u96ea"
+    assert result.stderr.decode("utf-8").strip() == "\u2717 \u96ea"
+
+
 def test_observation_filter_keeps_only_declared_telemetry_members() -> None:
     authority = {
         "observationFields": ["observationType", "cellId", "durationMilliseconds"],

@@ -43,13 +43,15 @@ def _load_export(provider_module: str, provider_export: str) -> object:
     return getattr(module, provider_export, None)
 
 
-def resolve_platform_mechanic(binding: Mapping[str, Any], sda_root: Path) -> Callable[..., object] | None:
+def resolve_platform_mechanic(binding: Mapping[str, Any], sda_root: Path, *, invocation: str = "configuration") -> Callable[..., object] | None:
+    if invocation not in ("configuration", "effects"):
+        return None
     platform_capability_id = binding.get("platformCapabilityId")
     if not isinstance(platform_capability_id, str) or not platform_capability_id:
         return None
     registry = read_python_mechanic_registry(sda_root)
     entries: list[Mapping[str, Any]] = []
-    for section in ("contractAdmissions", "eventPorts", "stateProjections"):
+    for section in (("eventPorts",) if invocation == "effects" else ("contractAdmissions", "eventPorts", "stateProjections")):
         values = registry.get(section)
         if isinstance(values, list):
             entries.extend(entry for entry in values if isinstance(entry, Mapping))
@@ -57,7 +59,7 @@ def resolve_platform_mechanic(binding: Mapping[str, Any], sda_root: Path) -> Cal
         if (
             entry.get("platformCapabilityId") == platform_capability_id
             and entry.get("kind") == "direct"
-            and entry.get("invocation") == "configuration"
+            and entry.get("invocation") == invocation
             and isinstance(entry.get("providerModule"), str)
             and isinstance(entry.get("providerExport"), str)
         ):
@@ -65,6 +67,20 @@ def resolve_platform_mechanic(binding: Mapping[str, Any], sda_root: Path) -> Cal
             if callable(export):
                 return export
     return None
+
+
+def resolve_effect_ports(sda_root: Path) -> dict[str, Callable[..., object]]:
+    """Bind declared effect exports; context and options remain invocation-owned."""
+    ports: dict[str, Callable[..., object]] = {}
+    for entry in read_python_mechanic_registry(sda_root).get("eventPorts", []):
+        if not isinstance(entry, Mapping) or entry.get("invocation") != "effects":
+            continue
+        mechanic = resolve_platform_mechanic(entry, sda_root, invocation="effects")
+        identity = entry.get("platformCapabilityId")
+        if mechanic is None or not isinstance(identity, str) or identity in ports:
+            raise RuntimeError("PLATFORM_EFFECT_DECLARATION_INVALID")
+        ports[identity] = mechanic
+    return ports
 
 
 def resolve_scheduler_providers(sda_root: Path, host: Mapping[str, Any]) -> dict[str, Provider]:

@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test dist/test/conformance/execution-vector.test.js test/conformance/command-surface.test.mjs && npm run test:sej",
-    "test:sej": "node --test test/conformance/sej-acceptance.test.mjs runtimes/node/semantic-transformation-evaluator.conformance.test.mjs src/kernel/install/kernel-install.conformance.test.mjs src/kernel/install/provider-add.conformance.test.mjs src/kernel/bootstrap/declared-change.conformance.test.mjs",
+    "test:sej": "node --test test/conformance/sej-acceptance.test.mjs runtimes/node/semantic-transformation-evaluator.conformance.test.mjs src/kernel/install/kernel-install.conformance.test.mjs src/kernel/install/provider-add.conformance.test.mjs src/kernel/bootstrap/declared-change.conformance.test.mjs test/conformance/command-timeline.test.mjs",
     "benchmark:sej": "node test/conformance/sej-baseline.benchmark.mjs",
     "test:projected-consumer": "node --test ../../examples/generic-capability/projected/node/capability.projected.test.mjs"
   },

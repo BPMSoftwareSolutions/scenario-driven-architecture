@@ -46,19 +46,19 @@ public sealed class SemanticTransformationEngine
     public JsonNode? TransformInScope(JsonObject expression, IReadOnlyDictionary<string, JsonNode?> scope) =>
         Evaluate(expression, new Dictionary<string, JsonNode?>(scope));
 
-    private JsonNode? Evaluate(JsonNode? expression, Dictionary<string, JsonNode?> scope)
+    private JsonNode? Evaluate(JsonNode? expression, Dictionary<string, JsonNode?> scope, bool borrowPath = false)
     {
         _execution?.Enter();
         try
         {
-            var result = EvaluateCore(expression, scope);
+            var result = EvaluateCore(expression, scope, borrowPath);
             _execution?.Inspect(result);
             return result;
         }
         finally { _execution?.Leave(); }
     }
 
-    private JsonNode? EvaluateCore(JsonNode? expression, Dictionary<string, JsonNode?> scope)
+    private JsonNode? EvaluateCore(JsonNode? expression, Dictionary<string, JsonNode?> scope, bool borrowPath)
     {
         if (expression is not JsonObject authority || authority["op"] is not JsonValue operationValue)
             return expression?.DeepClone();
@@ -79,7 +79,7 @@ public sealed class SemanticTransformationEngine
             "json-canonical" => JsonValue.Create(CanonicalJson(Eval("value"))),
             "matches" => JsonValue.Create(Matches(Eval("value"), authority["pattern"]!.GetValue<string>())),
             "literal" => authority["value"]?.DeepClone(),
-            "path" => AtPath(scope.GetValueOrDefault(authority["from"]?.GetValue<string>() ?? "input"), authority["path"]?.GetValue<string>() ?? "")?.DeepClone(),
+            "path" => ReadPath(authority, scope, borrowPath),
             "object" => EvaluateObject(authority["fields"] as JsonObject ?? throw Refuse("OPERAND_NOT_OBJECT"), scope),
             "array" => new JsonArray((authority["items"] as JsonArray ?? throw Refuse("OPERAND_NOT_ARRAY"))
                 .Select(item => Evaluate(item, scope)).ToArray()),
@@ -221,7 +221,11 @@ public sealed class SemanticTransformationEngine
 
     private JsonNode? EvaluateSequence(JsonObject authority, Dictionary<string, JsonNode?> scope, string operation)
     {
-        var source = AsArray(Evaluate(authority["from"], scope));
+        // Sequence operators only read their source. Borrow a path's array
+        // while iterating; retain the normal work/value checks and clone every
+        // value that escapes into an output. Repeated joins must not copy the
+        // entire testimony array for every predicate evaluation.
+        var source = AsArray(Evaluate(authority["from"], scope, borrowPath: true));
         var variable = authority["as"]?.GetValue<string>() ?? throw new InvalidOperationException($"{operation} requires as");
         var result = new JsonArray();
         for (var index = 0; index < source.Count; index++)
@@ -635,6 +639,13 @@ public sealed class SemanticTransformationEngine
             if (current is null) return null;
         }
         return current;
+    }
+
+    private static JsonNode? ReadPath(JsonObject authority, Dictionary<string, JsonNode?> scope, bool borrow)
+    {
+        var value = AtPath(scope.GetValueOrDefault(authority["from"]?.GetValue<string>() ?? "input"),
+            authority["path"]?.GetValue<string>() ?? "");
+        return borrow ? value : value?.DeepClone();
     }
 
     private static bool Truthy(JsonNode? value) => value switch

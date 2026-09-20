@@ -1,3 +1,4 @@
+import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { createHash } from 'node:crypto';
 import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
 
@@ -99,13 +100,13 @@ export async function createDataAccess(context = {}) {
     reads.set(entry.readId, entry);
   }
   const resolvers = new Map([...sourceResolvers, ...Object.entries(context.sources ?? {})]);
-  const read = async (readId, input, options = {}) => {
+  const read = async (readId, input, options = {}) => timed("declared-read:" + readId, async () => {
     const entry = reads.get(readId);
     if (!entry) throw new Error('DATA_ACCESS_READ_NOT_DECLARED:' + readId);
     const resolver = resolvers.get(entry.sourceKind);
     if (typeof resolver !== 'function') throw new Error('DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:' + entry.sourceKind + ':' + readId);
     return mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
-  };
+  });
   const prepareChange = change => prepareDeclaredChange(authority, change);
   const admitChange = async change => {
     const plan = prepareChange(change);

@@ -24,13 +24,13 @@ byte/nesting bounds, and applies the existing value/work bounds to selected
 values. The C# live acceptance now passes; retained evidence includes the failure
 and the corrected run, rather than excluding it from the recipe.
 
-The next parity checkpoint is the [Java SEJ obligation](../governance/sej-migrations/java-sej-profile.v1.json):
-execute the unchanged acceptance bundle and all 120 shared cases in Java, then
-make Java a required native CI target. The [command-envelope obligation](../governance/sej-migrations/command-envelope.v1.json)
-then reuses that foundation across all five priority targets and removes the
-three repeated delivery-envelope constructors. Expect no new policy primitive
-for envelope construction. Measure the native changes required by each turn;
-the acceleration claim is demonstrated by reuse, not by source volume.
+The Java profile checkpoint and native CI route are complete. All five targets
+resolve the unchanged 120-case corpus. The command-envelope obligation is also
+implemented: eight shared cases, three production acceptance hosts rebound, old
+builders removed, and no new policy primitives. Shared timing policy adds ten
+cases on the same foundation. See the [command observability follow-up](sej-command-observability-2026-09-20.md)
+for source accounting, effect-registry changes, installed CLI evidence, measured
+bottlenecks, and remaining lifecycle work.
 
 ## Priority: Java, Go, Python, and Node reach C# kernel parity
 
@@ -46,32 +46,30 @@ shares would say little about behavior: syntax, generated code, tests, platform
 adapters, and repeated policy all affect the totals. Report parity by declared
 capability and evidence, with five named targets as the visible denominator.
 
-Source inspection at `fe9eba0` and the retained pilot evidence establish:
+The `0bdcbd7` baseline plus the verified 2026-09-20 follow-up establish:
 
 | Target | Current acceptance SEJ profile | Kernel lifecycle | Next required proof |
 | --- | --- | --- | --- |
 | C# | 120 shared cases; bounded loader and document selection | Install/verify/switch/provision/accept bodies and provider-add command present; retained live acceptance passed | Capture the remaining portable behavior and refusals as shared contracts/cases |
-| Node | Same 120 shared cases | Install/verify/switch/provision/accept bodies present; declared-change execution exists | Differential lifecycle and effect proof against the declared C# baseline; command coverage must be audited separately |
-| Python | Same 120 shared cases | Install/verify/switch/provision/accept bodies present | Differential lifecycle, command, and effect proof; existing entry points are not a full parity certificate |
+| Node | Same 120 shared cases; shared envelope and timing declarations consumed | Install/verify/switch/provision/accept and provider-add/declared-change surfaces present | Differential lifecycle and effect proof against the declared C# baseline; command coverage must be audited separately |
+| Python | Same 120 shared cases; shared envelope/timing and production effect bindings consumed | Install/verify/switch/provision/accept and provider-add/declared-change surfaces present | Differential lifecycle, command, and effect proof; existing entry points are not a full parity certificate |
 | Go | Same 120 shared cases | Kernel/graph/provider implementations present; no corresponding installer/acceptance host | Consume shared lifecycle semantics through native host/effect bindings and earn installed acceptance |
-| Java | Existing transformation engine, graph scheduler, and providers; current bounded SEJ profile not implemented | No corresponding installer/acceptance host | Resolve the unchanged current bundle and all 120 cases; then consume shared lifecycle semantics |
+| Java | Same 120 shared cases plus eight envelopes and ten timing vectors; native CI route present | No corresponding installer/acceptance host | Consume shared lifecycle semantics with native effects and earn installed acceptance |
 
-Thus the current pure SEJ result is **4/5 priority targets proven**, while full
-kernel lifecycle parity remains open. The current native CI workflow also runs
-only C#, Node, Python, and Go. Its green result cannot certify Java. Retain the
-four-target pilot as historical evidence; new queued obligations name all five
-required targets. Java remains explicitly unimplemented until its runner and CI
-proof exist. The older Go/Java README claims of universal support do not supply
-evidence for this newer profile or the missing lifecycle hosts.
+The pure SEJ result is now **5/5 priority targets proven**; native CI includes Java.
+All five also resolve the shared envelope and timing declarations. Full kernel
+lifecycle parity remains open. The four-target initial pilot is historical
+proof; current obligations and runtime claims use the five-target denominator.
+Go and Java still need native lifecycle/effect and installed acceptance proof.
 
 Close the gap in this order:
 
-1. **Java joins the shared semantic substrate.** Implement generic profile/bundle
+1. **Java joins the shared semantic substrate (complete).** Implement generic profile/bundle
    admission, missing operations, resource bounds, and the native corpus runner.
    Reuse the existing Java engine and JSON infrastructure. Keep acceptance paths,
    policies, diagnostics, and expected outputs in the existing shared documents.
-2. **Extract the remaining common lifecycle behavior.** Start with the queued
-   envelope constructor, then characterize and declare manifest/receipt shaping,
+2. **Extract the remaining common lifecycle behavior.** The envelope constructor
+   is complete. Next characterize and declare manifest/receipt shaping,
    validation, routing, transition decisions, and failure behavior. All five
    resolvers consume the same authority. SEJ defines effect sequencing where the
    admitted execution model supports it; process, filesystem, database, vault,

@@ -1,0 +1,83 @@
+{
+  "evidenceType": "sej-migration-evidence.v1",
+  "obligation": "command-envelope.v1",
+  "recordedDate": "2026-09-20",
+  "sourceRevision": "0bdcbd776437c3baf995d157ea38d45a46890cc1",
+  "scope": "Working-tree host replacement; installed Windows C# acceptance. Go/Java prove pure resolution, not native installation.",
+  "digestConvention": "Artifact SHA-256 normalizes CRLF to LF; executable SEJ bundles pin raw LF bytes.",
+  "artifacts": [
+    {
+      "path": "languages/typescript/src/kernel/install/kernel-acceptance.mjs",
+      "digest": "sha256:798276b8a156259e910dc54b18ea22152a92e413a8c530e277185bfb5def2715",
+      "lineDeltaAgainst0bdcbd7": -7
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/kernel/install/kernel_acceptance.py",
+      "digest": "sha256:8fac69366fda84370ef85ca0bf40847ec434264e49779d6cd25b1c81fdeaf862",
+      "lineDeltaAgainst0bdcbd7": -2
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/Install/KernelAcceptance.cs",
+      "digest": "sha256:252f7325ca29da6a3f9d996dc9b27e69d5dae5d6f36889557421fd3650b13482",
+      "lineDeltaAgainst0bdcbd7": -4
+    }
+  ],
+  "sharedVectors": {
+    "acceptanceAndProfileAndDocument": 120,
+    "commandEnvelope": 8,
+    "commandTiming": 10,
+    "targets": [
+      "node",
+      "python",
+      "csharp",
+      "go",
+      "java"
+    ]
+  },
+  "newPolicyPrimitives": 0,
+  "envelopeNativeLineDelta": -13,
+  "retiredBodies": [
+    "Node acceptKernel and suite-read envelope literals",
+    "Python accept_kernel and suite-read envelope dictionaries",
+    "C# Accept and suite-read envelope JsonObjects"
+  ],
+  "verification": {
+    "pythonFullConformance": 397,
+    "additionalWindowsLauncherTests": 3,
+    "csharpFullMinusLive": 292,
+    "csharpFinalFocused": 17,
+    "javaFullNativeSej": 144,
+    "go": "go test ./... passed",
+    "node": "198 SEJ-route tests + 9 native command/execution-vector tests passed; TypeScript build passed"
+  },
+  "installedCsharp": {
+    "artifactDigest": "sha256:039885e874c5a10dd99a5552d880037e40993295f284f7b751f5e984bcebc4ed",
+    "manifestDigest": "sha256:4e9c911b445e21dfc1ac707f26d4b07c69201b4c017bd36596255348d58987c4",
+    "status": "ACCEPTED",
+    "invocations": [
+      {
+        "id": "invoke-say-hello-world",
+        "matched": true,
+        "durationMilliseconds": 1861.1751
+      },
+      {
+        "id": "invoke-resolve-equity-market-price-evidence",
+        "matched": true,
+        "durationMilliseconds": 5097.484
+      },
+      {
+        "id": "observe-request-capability-from-objective",
+        "matched": true,
+        "durationMilliseconds": 68457.1082
+      }
+    ],
+    "estateSelectionCommit": "f6df7a6"
+  },
+  "remaining": [
+    "Java and Go native lifecycle hosts and effect bindings",
+    "Python live SQL declared-change/provider-add receipts",
+    "Legacy projected consumer effect-map retirement outside production bootstrap",
+    "Manifest/receipt/routing/lifecycle semantic extraction",
+    "Observation projection CPU/allocation profiling"
+  ]
+}

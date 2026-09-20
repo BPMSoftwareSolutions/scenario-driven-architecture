@@ -35,6 +35,7 @@ public static class InvocationBoot
 
         async Task<T> MeasureAsync<T>(string name, Func<Task<T>> work)
         {
+            using var span = CommandTimeline.Begin(name);
             var started = Stopwatch.GetTimestamp();
             Observe(new JsonObject
             {
@@ -184,6 +185,7 @@ public static class InvocationBoot
             EnsureCredentialRealization();
             return CredentialStore.InvokeSecretVault(vaultConfiguration, vaultInput, effectContext);
         };
+        EnsureCredentialRealization();
         var observationSink = observing && selectedAltitudes is not null
             ? KernelObservation.CreateTestimonySink(
                 selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
@@ -192,17 +194,7 @@ public static class InvocationBoot
         {
             Metadata = new JsonObject { ["sdaRoot"] = sdaRoot },
             ReadQuery = CreateReadQueryBinding(readQuery, sessionEvidence, cancellationToken),
-            InvokePlatformEffect = (mechanicId, configuration, input, graphContext, host, token) =>
-            {
-                // The declared credential vault is the boot's own native seam:
-                // it reads only the host realization's released key handle.
-                if (mechanicId == "sda-credential-vault-port.v1")
-                {
-                    EnsureCredentialRealization();
-                    return ValueTask.FromResult<JsonNode?>(CredentialStore.InvokeSecretVault(configuration, input, effectContext));
-                }
-                return GovernedEffectPorts.DispatchAsync(mechanicId, configuration, input, graphContext, host, token, effectContext);
-            },
+            InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
             ObservationSink = observationSink
         };
         var context = new CarrierContext
@@ -226,9 +218,11 @@ public static class InvocationBoot
         JsonObject? observationProjection = null;
         if (observing)
         {
+            using var projectionSpan = CommandTimeline.Begin("observation-projection");
+            var projectionStarted = Stopwatch.GetTimestamp();
             var projectionBundle = await AuthorityRead.ReadAuthorityAsync(
                 dataAccess, new JsonObject { ["capabilityId"] = "read-observation-projection" },
-                retainObjects: false, documents: false, cancellationToken: cancellationToken);
+                retainObjects: false, documents: false, mechanics: bundle.Mechanics, cancellationToken: cancellationToken);
             var projectionSource = (JsonObject)projectionBundle.GraphSource.DeepClone();
             var projectionPlan = captured.GetValueOrDefault("plan") as JsonObject;
             var projectionCanonical = projectionPlan?["canonicalGraph"] as JsonObject;
@@ -255,6 +249,7 @@ public static class InvocationBoot
             {
                 SdaRoot = sdaRoot,
                 DataAccess = dataAccess,
+                Mechanics = bundle.Mechanics,
                 Host = new KernelHostBindings
                 {
                     Metadata = hostBindings.Metadata,
@@ -262,6 +257,11 @@ public static class InvocationBoot
                     InvokePlatformEffect = hostBindings.InvokePlatformEffect
                 }
             };
+            // Both graphs execute within this same pinned read session. Reuse
+            // its already resolved carrier declarations without reusing the
+            // first graph's observation sink or introducing a process cache.
+            foreach (var declaration in context.Declarations)
+                projectionContext.Declarations[declaration.Key] = declaration.Value;
             var projection = await DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
                 "run-declared-graph", projectionSource, projectionContext, cancellationToken: cancellationToken);
             if (projection is JsonObject projectionObject
@@ -272,12 +272,15 @@ public static class InvocationBoot
                     ?? projectionObject["message"]?.GetValue<string>()
                     ?? "OBSERVATION_PROJECTION_FAILED");
             observationProjection = projection?["outcome"] as JsonObject ?? projection as JsonObject;
+            timings["observationProjection"] = Elapsed(projectionStarted);
         }
         JsonObject? displayProjection = null;
         if (display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
             && request["display"]?.GetValue<bool>() == true
             && graphSource["semanticTransformations"] is JsonArray transformations)
         {
+            using var displaySpan = CommandTimeline.Begin("display-projection");
+            var displayStarted = Stopwatch.GetTimestamp();
             foreach (var transformation in transformations.OfType<JsonObject>())
             {
                 if (transformation["id"]?.GetValue<string>() != transformationId) continue;
@@ -303,6 +306,7 @@ public static class InvocationBoot
                 };
                 break;
             }
+            timings["displayProjection"] = Elapsed(displayStarted);
         }
         var evidence = new JsonObject
         {
@@ -352,11 +356,12 @@ public static class InvocationBoot
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
+        var started = Stopwatch.GetTimestamp();
         connect ??= DatabaseConnectBoundary.Create(
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
-        var setupTime = Elapsed(Stopwatch.GetTimestamp());
+        var setupTime = Elapsed(started);
         ReadSessionEvidence? captured = null;
         var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
@@ -380,7 +385,7 @@ public static class InvocationBoot
             if (outcomeEvidence["timings"] is JsonObject outcomeTimings)
             {
                 outcomeTimings["processSetup"] = setupTime;
-                outcomeTimings["processTotal"] = Elapsed(Stopwatch.GetTimestamp());
+                outcomeTimings["processTotal"] = Elapsed(started);
             }
             outcomeEvidence["process"] = new JsonObject { ["childCalls"] = new JsonArray() };
         }

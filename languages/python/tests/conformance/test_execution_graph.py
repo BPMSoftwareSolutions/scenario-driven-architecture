@@ -429,8 +429,10 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
         "httpStatus": 429,
     }
     calls: list[str] = []
+    now = [0.0]
 
     def provider(_: object, __: GraphExecutionContext) -> dict[str, object]:
+        now[0] += 50
         calls.append("provider")
         return {"outcomeValue": dict(provider_outcome), "outcomeVariant": "SUCCESS"}
 
@@ -471,7 +473,7 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
         "provider:cell:mechanic": mechanic,
         "provider:cell:provider": provider,
         "provider:cell:physical": physical,
-    }).execute({"request": 1})
+    }, monotonic=lambda: now[0]).execute({"request": 1})
 
     assert calls == ["provider"]
     assert result["outcome"] == provider_outcome
@@ -488,3 +490,6 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
         "httpStatus": 429,
     }
     assert physical_testimony["outcomeClassification"] == "success"
+
+    assert result["cellTestimony"][0]["durationMilliseconds"] == 50
+    assert result["cellTestimony"][2]["durationMilliseconds"] == 50

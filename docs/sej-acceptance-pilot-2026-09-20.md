@@ -4,6 +4,8 @@
 **Baseline:** `52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c`  
 **Status:** Implemented in the working tree. Native verification scope is recorded below; this is not an estate deployment or a Go installation certificate.
 
+Later checkpoint: [shared envelopes, five-target timing semantics, native effect bindings, and installed CLI evidence](sej-command-observability-2026-09-20.md). Counts and next-step statements below describe this earlier pilot.
+
 ## What changed
 
 One [SEJ authority](../kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json)

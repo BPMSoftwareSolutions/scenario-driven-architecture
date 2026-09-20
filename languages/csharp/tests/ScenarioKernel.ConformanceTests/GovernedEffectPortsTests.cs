@@ -1,11 +1,69 @@
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Graph;
 using ScenarioKernel.Adapters.Schema;
+using ScenarioKernel.Bootstrap;
 
 namespace ScenarioKernel.ConformanceTests;
 
 public sealed class GovernedEffectPortsTests
 {
+    [Fact]
+    public async Task Registry_dispatch_preserves_governed_context_and_cancellation()
+    {
+        var effects = Context();
+        var dispatch = MechanicRegistry.CreateEffectDispatcher(RepositoryPaths.RepositoryRoot, effects);
+        var execution = new GraphExecutionContext("g", "cell:effect", "e", "execution:registry", null, null, null, null);
+        var identity = GovernedEffectPorts.ExternalCredentialReferenceBindingPort;
+        Assert.Null(MechanicRegistry.ResolvePlatformMechanic(new JsonObject { ["platformCapabilityId"] = identity },
+            RepositoryPaths.RepositoryRoot, new Dictionary<string, GraphProvider>()));
+        var evidence = await dispatch(identity, CredentialConfiguration(), BindingRequest(), execution, null, CancellationToken.None);
+        Assert.Equal("BOUND", evidence!["disposition"]!.GetValue<string>());
+        Assert.True(effects.CredentialBindings.ContainsKey(evidence["opaqueBindingId"]!.GetValue<string>()));
+        var denied = await dispatch(GovernedEffectPorts.GovernedHttpExchangePort, new JsonObject(), new JsonObject(), execution, null, CancellationToken.None);
+        Assert.Equal("rejected-endpoint", denied!["disposition"]!.GetValue<string>());
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await dispatch("sda-credential-vault-port.v1", new JsonObject(), new JsonObject(), execution, null, CancellationToken.None));
+        Assert.StartsWith("CREDENTIAL_VAULT_OPERATION_UNSUPPORTED", error.Message);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await dispatch(identity, CredentialConfiguration(), BindingRequest(), execution, null, cancellation.Token));
+    }
+
+    [Theory]
+    [InlineData("effects", "ObserveGovernedHttpExchange", true)]
+    [InlineData("configuration", "ObserveGovernedHttpExchange", false)]
+    [InlineData("effects", "MissingExport", false)]
+    public async Task Registry_data_selects_the_export_and_absent_bindings_fail_closed(string invocation, string export, bool admitted)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sfx-effect-registry-" + Guid.NewGuid());
+        try
+        {
+            var path = Path.Combine(root, MechanicRegistry.RegistryRef);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, new JsonObject
+            {
+                ["eventPorts"] = new JsonArray(new JsonObject
+                {
+                    ["platformCapabilityId"] = "fixture:new-effect", ["kind"] = "direct", ["invocation"] = invocation,
+                    ["providerModule"] = "Graph/GovernedEffectPorts.cs", ["providerExport"] = export
+                })
+            }.ToJsonString());
+            var dispatch = MechanicRegistry.CreateEffectDispatcher(root, Context());
+            var execution = new GraphExecutionContext("g", "cell:effect", "e", "execution:registry", null, null, null, null);
+            if (admitted)
+            {
+                var evidence = await dispatch("fixture:new-effect", new JsonObject(), new JsonObject(), execution, null, CancellationToken.None);
+                Assert.Equal("rejected-endpoint", evidence!["disposition"]!.GetValue<string>());
+            }
+            else await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await dispatch("fixture:new-effect", new JsonObject(), new JsonObject(), execution, null, CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await dispatch(GovernedEffectPorts.GovernedHttpExchangePort, new JsonObject(), new JsonObject(), execution, null, CancellationToken.None));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+    }
+
     private static GovernedEffectContext Context(string credential = "secret") => new()
     {
         CredentialReader = _ => credential,

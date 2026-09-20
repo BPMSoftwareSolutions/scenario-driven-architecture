@@ -307,15 +307,18 @@ public static class DatabaseReadSessionRunner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connect);
+        using var sessionTiming = CommandTimeline.Begin("database-session");
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         double Elapsed() => (System.Diagnostics.Stopwatch.GetTimestamp() - started)
             * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         var evidence = new ReadSessionEvidence();
-        var connection = await connect(cancellationToken);
+        SqlConnection connection;
+        using (CommandTimeline.Begin("database-connect")) connection = await connect(cancellationToken);
         evidence.Connections = 1;
         SqlTransaction? transaction = null;
         try
         {
+            using var setupTiming = CommandTimeline.Begin("session-setup-pin-and-reader");
             await using (var sessionSetup = new SqlCommand(DatabaseReadSession.SessionSetup, connection))
             {
                 sessionSetup.CommandTimeout = DatabaseReadSession.CommandTimeoutSeconds(requestTimeoutMs);
@@ -353,10 +356,12 @@ public static class DatabaseReadSessionRunner
             {
                 Authority = authority
             };
+            setupTiming?.Dispose();
             return await invoke(session, evidence);
         }
         finally
         {
+            using var cleanupTiming = CommandTimeline.Begin("session-rollback-and-close");
             if (transaction is not null)
             {
                 try { await transaction.RollbackAsync(CancellationToken.None); } catch { /* the reader is closing */ }

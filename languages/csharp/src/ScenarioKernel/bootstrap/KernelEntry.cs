@@ -1,4 +1,5 @@
 using System.Text;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -187,7 +188,7 @@ public static class KernelEntry
         }
         if (launch.ChildExitCode is { } childExitCode) return childExitCode;
         ProcessIsolation.Install();
-        return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In);
+        return await RunKernelEntryAsync(args, Console.Out, Console.Error, Console.In, physicalEntry: true);
     }
 
     public sealed class CarrierError : Exception
@@ -451,6 +452,7 @@ public static class KernelEntry
         KernelBootConfiguration bootConfiguration,
         CancellationToken cancellationToken = default)
     {
+        using var timing = CommandTimeline.Begin("command-vocabulary");
         var connect = DatabaseConnectBoundary.Create(
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
@@ -476,6 +478,7 @@ public static class KernelEntry
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default)
     {
+        var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
         // (M2 policy); projection is authoring/publish tooling, not per-language
         // kernel execution. This carrier serves every declared operation; an
@@ -485,7 +488,7 @@ public static class KernelEntry
             DatabaseConnectBoundary.ConnectionString(bootConfiguration),
             bootConfiguration.ConnectionCredentialReference,
             bootConfiguration.RequestTimeoutMs);
-        var setupTime = (double)Environment.TickCount64;
+        var setupTime = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         ReadSessionEvidence? captured = null;
         var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
@@ -539,7 +542,7 @@ public static class KernelEntry
                 outcomeEvidence["timings"] = timings;
             }
             timings["processSetup"] = setupTime;
-            timings["processTotal"] = (double)Environment.TickCount64;
+            timings["processTotal"] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             outcomeEvidence["process"] = ProcessIsolation.Evidence();
         }
         return result;
@@ -563,17 +566,31 @@ public static class KernelEntry
         string[] argv,
         TextWriter? stdout = null,
         TextWriter? stderr = null,
-        TextReader? stdin = null)
+        TextReader? stdin = null,
+        bool physicalEntry = false)
     {
+        var entered = Stopwatch.GetTimestamp();
         var outWriter = stdout ?? Console.Out;
         var errorWriter = stderr ?? Console.Error;
         var inputReader = stdin ?? Console.In;
         var jsonOutput = argv.Contains("--json");
-        var boot = RuntimeConfiguration.ReadKernelBootConfiguration();
         JsonObject? commandOperations = null;
+        CommandTimeline? timeline = null;
+        CommandTimeline.Span? commandSpan = null;
         try
         {
             var preflight = PreflightCarrier(argv);
+            if (CommandTimeline.Enabled(preflight.Positionals, preflight.Values.ContainsKey("trace"),
+                Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1", preflight.HelpRequested))
+            {
+                var startup = physicalEntry
+                    ? Math.Max(0, (DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime()).TotalMilliseconds)
+                    : Stopwatch.GetElapsedTime(entered).TotalMilliseconds;
+                timeline = new CommandTimeline(errorWriter, jsonOutput, startup);
+                commandSpan = timeline.Open("kernel-command", includeStartup: true);
+                timeline.RecordStartup();
+            }
+            var boot = RuntimeConfiguration.ReadKernelBootConfiguration();
             if (preflight.HelpRequested)
             {
                 var helpConfiguration = boot;
@@ -647,36 +664,48 @@ public static class KernelEntry
                     ["request"] = effective
                 };
             }
-            var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe);
-            var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
-            if (completed != work)
-                throw new CarrierError("DELIVERY_TIMEOUT",
-                    $"Delivery exceeded {timeoutMs}ms; external effects may be incomplete.", 4);
-            var result = await work;
-            if (parsed.Envelope)
-                outWriter.Write(result.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
-            else
+            JsonObject result;
+            using (CommandTimeline.Begin("command-delivery"))
             {
-                // The envelope is the wire protocol; a direct invocation reads the
-                // declared output. --json is the canonical result; human mode is
-                // the declared display document, emitted by the generic block
-                // mechanic. No raw result is dumped as a human reading.
-                var outcome = result["outcome"] as JsonObject ?? result;
-                if (jsonOutput)
-                    outWriter.Write(outcome.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe);
+                var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
+                if (completed != work)
+                    throw new CarrierError("DELIVERY_TIMEOUT",
+                        $"Delivery exceeded {timeoutMs}ms; external effects may be incomplete.", 4);
+                result = await work;
+            }
+            if (timeline is not null && result["outcome"]?["evidence"] is JsonObject timingEvidence)
+                timingEvidence["commandSpansBeforeOutput"] = timeline.Snapshot();
+            using (CommandTimeline.Begin("render-and-write-output"))
+            {
+                if (parsed.Envelope)
+                    outWriter.Write(result.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
                 else
                 {
-                    var format = parsed.Values.TryGetValue("format", out var formatNode)
-                        ? formatNode?.GetValue<string>() : null;
-                    outWriter.Write(DisplayOutput.Emit(outcome, format) + "\n");
-                    if (observe is not null && stderr is not null)
-                    { /* the streamed span is the caller's; entries already printed */ }
+                    // The envelope is the wire protocol; a direct invocation reads the
+                    // declared output. --json is the canonical result; human mode is
+                    // the declared display document, emitted by the generic block
+                    // mechanic. No raw result is dumped as a human reading.
+                    var outcome = result["outcome"] as JsonObject ?? result;
+                    if (jsonOutput)
+                        outWriter.Write(outcome.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                    else
+                    {
+                        var format = parsed.Values.TryGetValue("format", out var formatNode)
+                            ? formatNode?.GetValue<string>() : null;
+                        outWriter.Write(DisplayOutput.Emit(outcome, format) + "\n");
+                        if (observe is not null && stderr is not null)
+                        { /* the streamed span is the caller's; entries already printed */ }
+                    }
                 }
+                outWriter.Flush();
             }
+            if (commandSpan is not null) commandSpan.Status = "completed";
             return 0;
         }
         catch (Exception error)
         {
+            if (commandSpan is not null) commandSpan.Status = error is OperationCanceledException ? "cancelled" : "failed";
             var code = ErrorCode(error);
             var record = new JsonObject { ["code"] = code, ["message"] = error.Message };
             if (error is CarrierError { Details: not null } carrier) record["details"] = carrier.Details.DeepClone();
@@ -699,6 +728,7 @@ public static class KernelEntry
             }
             return error is CarrierError carrierError ? carrierError.ExitCode : 4;
         }
+        finally { commandSpan?.Dispose(); }
     }
 
     private static string ErrorCode(Exception error)

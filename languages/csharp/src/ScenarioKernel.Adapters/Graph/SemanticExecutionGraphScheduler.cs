@@ -159,6 +159,7 @@ public sealed class SemanticExecutionGraphScheduler
         var edgeTestimony = new JsonArray();
         var logicalOrder = 0;
         GraphProviderOutcome? terminal = null;
+        var pendingTimings = new Dictionary<string, (DateTimeOffset Wall, long Monotonic)>(StringComparer.Ordinal);
         while (queue.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -174,6 +175,8 @@ public sealed class SemanticExecutionGraphScheduler
                 scenarioInputByExecutionId[executionId] = token.Input;
             var cellStartedAt = wallClock();
             var cellStartedMono = monotonicClock();
+            if (token.ReturnExecutionId is not null && pendingTimings.Remove(executionId, out var entered))
+                (cellStartedAt, cellStartedMono) = entered;
             if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
             {
                 if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
@@ -212,6 +215,7 @@ public sealed class SemanticExecutionGraphScheduler
                             .Append(token.IterationId).ToArray(),
                         DecompositionInputs: (token.DecompositionInputs ?? Array.Empty<JsonNode?>())
                             .Append(token.Input?.DeepClone()).ToArray()));
+                pendingTimings[executionId] = (cellStartedAt, cellStartedMono);
                 continue;
             }
             GraphProviderOutcome outcome;

@@ -79,6 +79,7 @@ public static class DeclaredOperationCarrier
             var kind = operation["kind"]?.GetValue<string>();
             if (kind == "invoke-port")
             {
+                using var portSpan = CommandTimeline.Begin("declared-port:" + operation["portId"]?.GetValue<string>());
                 var binding = ReadEstatePortBinding(bundle, operation["portId"]?.GetValue<string>() ?? string.Empty)
                     ?? throw new InvalidOperationException("ESTATE_PORT_BINDING_NOT_RESOLVED:" + operation["portId"]?.GetValue<string>());
                 var configuration = binding["configuration"] as JsonObject ?? new JsonObject();

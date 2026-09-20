@@ -29,9 +29,9 @@ public static class KernelAcceptance
     private static JsonObject SejBundle => JsonNode.Parse(ReadSejResource("Bundle"))!.AsObject();
     public static string SemanticAuthorityDigest => SejBundle["authorityDigest"]!.GetValue<string>();
 
-    private static byte[] ReadSejResource(string name)
+    private static byte[] ReadSejResource(string name, string family = "Acceptance")
     {
-        using var stream = typeof(KernelAcceptance).Assembly.GetManifestResourceStream("Sej.Acceptance." + name)
+        using var stream = typeof(KernelAcceptance).Assembly.GetManifestResourceStream("Sej." + family + "." + name)
             ?? throw new KernelInstallException("SEJ_AUTHORITY_MISSING", "Missing admitted acceptance authority.", 4);
         using var bytes = new MemoryStream(); stream.CopyTo(bytes); return bytes.ToArray();
     }
@@ -43,18 +43,25 @@ public static class KernelAcceptance
         { throw new KernelInstallException(error.Code, error.Message, 4); }
     }
 
+    private static readonly Lazy<SemanticTransformationProgram> EnvelopeProgram = new(() =>
+        SemanticTransformationProgram.Load(ReadSejResource("Authority", "Envelope"), ReadSejResource("Profile"),
+            JsonNode.Parse(ReadSejResource("Bundle", "Envelope"))!.AsObject()));
+
+    private static JsonObject EnvelopeDecision(string entry, JsonNode input)
+    {
+        try { return EnvelopeProgram.Value.Execute(entry, input)!.AsObject(); }
+        catch (SemanticTransformationRefusalException error)
+        { throw new KernelInstallException(error.Code, error.Message, 4); }
+    }
+
+    public static JsonObject ConstructInvocationEnvelope(JsonObject invocation) => EnvelopeDecision("construct-invocation-envelope", invocation);
+    public static JsonObject ConstructSuiteReadEnvelope() => EnvelopeDecision("construct-suite-read-envelope", new JsonObject());
+
     public const string ReceiptType = "sfx-kernel-acceptance.v1";
     public const string ReceiptFileName = "kernel-acceptance-receipt.json";
     public const string SuiteType = "sfx-kernel-acceptance-suite.v1";
     public const string SuiteFileName = "kernel-acceptance-suite.json";
     public const int DefaultTimeoutMs = 600_000;
-
-    // The declared command operation the estate installs to serve the suite.
-    // The names are the protocol seam, not a capability identity: the operation
-    // row resolves the declared read.
-    private const string SuiteReadOperation = "kernelAcceptanceSuite";
-    private const string SuiteReadObject = "kernel";
-    private const string SuiteReadVerb = "acceptance-suite";
 
     public sealed record AcceptanceResult(string Status, string InstallRoot, string ManifestPath, string ReceiptPath, JsonObject Manifest, JsonObject Receipt);
 
@@ -107,13 +114,7 @@ public static class KernelAcceptance
         {
             var invocation = node!.AsObject();
             var id = invocation["id"]!.GetValue<string>();
-            var operation = invocation["operation"]!.GetValue<string>();
-            var envelope = new JsonObject
-            {
-                ["deliveryType"] = CarrierContract,
-                ["operation"] = operation,
-                ["request"] = invocation["request"]!.DeepClone()
-            };
+            var envelope = ConstructInvocationEnvelope(invocation);
             var started = Stopwatch.GetTimestamp();
             var run = RunDelivery(command, arguments, installRoot, envelope, childEnvironment, timeoutMs);
             var evaluation = EvaluateDelivery(invocation, run.ExitCode, run.StandardOutput);
@@ -190,12 +191,7 @@ public static class KernelAcceptance
         if (requested is not null) return ValidateSuite(ReadJson(Path.GetFullPath(requested)));
         var local = Path.Combine(installRoot, SuiteFileName);
         if (File.Exists(local)) return ValidateSuite(ReadJson(local));
-        var envelope = new JsonObject
-        {
-            ["deliveryType"] = CarrierContract,
-            ["operation"] = SuiteReadOperation,
-            ["request"] = new JsonObject { ["object"] = SuiteReadObject, ["verb"] = SuiteReadVerb }
-        };
+        var envelope = ConstructSuiteReadEnvelope();
         var run = RunDelivery(command, arguments, installRoot, envelope, childEnvironment, timeoutMs);
         var delivery = ParseDelivery(run.StandardOutput);
         var outcome = delivery?["outcome"] as JsonObject;

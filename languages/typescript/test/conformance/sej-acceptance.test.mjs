@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { TransformationProgram, loadTransformationProgram } from '../../runtimes/node/semantic-transformation-program.mjs';
-import { evaluateDelivery, validateSuite, ACCEPTANCE_SEJ_AUTHORITY_DIGEST } from '../../src/kernel/install/kernel-acceptance.mjs';
+import { evaluateDelivery, validateSuite, ACCEPTANCE_SEJ_AUTHORITY_DIGEST, constructInvocationEnvelope, constructSuiteReadEnvelope } from '../../src/kernel/install/kernel-acceptance.mjs';
 
 const root = new URL('../../../../', import.meta.url);
 const read = name => JSON.parse(fs.readFileSync(new URL(name, root), 'utf8'));
@@ -13,6 +13,18 @@ const corpus = read('conformance/corpus/sej/kernel-acceptance.v1.json');
 const bytes = name => fs.readFileSync(new URL('kernel/semantic-authority/consumer/' + name, root));
 const bundle = read('kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json');
 const program = loadTransformationProgram(bytes(bundle.authorityRef), bytes(bundle.profileRef), bundle);
+
+const envelopeBundle = read('kernel/semantic-authority/consumer/command-envelope.sej.bundle.v1.json');
+const envelopeProgram = loadTransformationProgram(bytes(envelopeBundle.authorityRef), bytes(envelopeBundle.profileRef), envelopeBundle);
+for (const vector of read('conformance/corpus/sej/command-envelope.v1.json').vectors) test(`command envelope: ${vector.id}`, () => {
+  assert.deepEqual(envelopeProgram.execute(vector.entry, vector.input), vector.expected);
+  const actual = vector.entry === 'construct-suite-read-envelope'
+    ? constructSuiteReadEnvelope() : constructInvocationEnvelope(vector.input);
+  assert.deepEqual(actual, vector.expected);
+});
+test('command envelope bundle refuses changed authority before execution', () => {
+  assert.throws(() => loadTransformationProgram(Buffer.from('{}'), bytes(envelopeBundle.profileRef), envelopeBundle), /SEJ_AUTHORITY_DIGEST_MISMATCH/);
+});
 
 test('SEJ artifacts, obligations, and pure decisions satisfy their declared contracts', () => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -24,6 +36,10 @@ test('SEJ artifacts, obligations, and pure decisions satisfy their declared cont
   check('semantic-transformation-authority.schema.json', authority);
   check('semantic-transformation-profile.v1.schema.json', profile);
   check('semantic-transformation-bundle.v1.schema.json', bundle);
+  for (const name of ['command-envelope', 'command-timing']) {
+    check('semantic-transformation-authority.schema.json', read(`kernel/semantic-authority/consumer/${name}.sej.v1.json`));
+    check('semantic-transformation-bundle.v1.schema.json', read(`kernel/semantic-authority/consumer/${name}.sej.bundle.v1.json`));
+  }
   for (const name of ['kernel-acceptance', 'command-envelope', 'java-sej-profile']) {
     const obligation = read('governance/sej-migrations/' + name + '.v1.json');
     check('sej-migration-obligation.v1.schema.json', obligation);

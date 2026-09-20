@@ -10,6 +10,8 @@ path, is kept here.
 
 from __future__ import annotations
 
+from .command_timeline import span
+
 import base64
 import hashlib
 import json
@@ -124,15 +126,16 @@ def create_data_access(*, query: QueryRunner, authority: Mapping[str, Any] | Non
         reads[read_id] = entry
 
     def read(read_id: str, input_value: object = None, options: Mapping[str, Any] | None = None) -> object:
-        entry = reads.get(read_id)
-        if entry is None:
-            raise RuntimeError("DATA_ACCESS_READ_NOT_DECLARED:" + read_id)
-        source_kind = entry.get("sourceKind")
-        resolver = _SOURCE_RESOLVERS.get(str(source_kind))
-        if resolver is None:
-            raise RuntimeError(f"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{source_kind}:{read_id}")
-        effective = dict(options or {})
-        context: dict[str, Any] = {"query": query, "authority": resolved, **effective}
-        return map_declared_recordsets(entry, resolver(entry, input_value, context))
+        with span("declared-read:" + read_id):
+            entry = reads.get(read_id)
+            if entry is None:
+                raise RuntimeError("DATA_ACCESS_READ_NOT_DECLARED:" + read_id)
+            source_kind = entry.get("sourceKind")
+            resolver = _SOURCE_RESOLVERS.get(str(source_kind))
+            if resolver is None:
+                raise RuntimeError(f"DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:{source_kind}:{read_id}")
+            effective = dict(options or {})
+            context: dict[str, Any] = {"query": query, "authority": resolved, **effective}
+            return map_declared_recordsets(entry, resolver(entry, input_value, context))
 
     return DataAccess(authority=resolved, read=read)

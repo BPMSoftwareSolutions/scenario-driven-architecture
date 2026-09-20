@@ -13,6 +13,27 @@ public sealed class SejAcceptanceTests(ITestOutputHelper output)
     private static JsonNode Read(string path) => JsonNode.Parse(Bytes(path), documentOptions: new JsonDocumentOptions { MaxDepth = 256 })!;
 
     [Fact]
+    public void Shared_command_envelopes_resolve_through_production_hosts()
+    {
+        const string root = "kernel/semantic-authority/consumer/";
+        var bundle = Read(root + "command-envelope.sej.bundle.v1.json").AsObject();
+        var program = SemanticTransformationProgram.Load(Bytes(root + bundle["authorityRef"]!.GetValue<string>()),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle);
+        var error = Assert.Throws<SemanticTransformationRefusalException>(() => SemanticTransformationProgram.Load("{}"u8.ToArray(),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle));
+        Assert.Equal("SEJ_AUTHORITY_DIGEST_MISMATCH", error.Code);
+        foreach (var vector in Read("conformance/corpus/sej/command-envelope.v1.json")["vectors"]!.AsArray())
+        {
+            var entry = vector!["entry"]!.GetValue<string>();
+            var expected = SemanticTransformationEngine.CanonicalJson(vector["expected"]);
+            Assert.Equal(expected, SemanticTransformationEngine.CanonicalJson(program.Execute(entry, vector["input"])));
+            var actual = entry == "construct-suite-read-envelope" ? KernelAcceptance.ConstructSuiteReadEnvelope()
+                : KernelAcceptance.ConstructInvocationEnvelope(vector["input"]!.AsObject());
+            Assert.Equal(expected, SemanticTransformationEngine.CanonicalJson(actual));
+        }
+    }
+
+    [Fact]
     public void Shared_acceptance_corpus_resolves_locally()
     {
         const string root = "kernel/semantic-authority/consumer/";

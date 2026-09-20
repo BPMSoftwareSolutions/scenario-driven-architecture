@@ -2,7 +2,7 @@
   "obligationType": "sej-migration-obligation.v1",
   "id": "command-envelope.v1",
   "responsibility": "Construct the pure delivery request envelope (deliveryType, operation, request) in the three acceptance hosts; establish omission/null behavior before broader outcome and receipt migration.",
-  "status": "QUEUED",
+  "status": "IMPLEMENTED",
   "sourceRevision": "52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c",
   "sourceBodies": [
     {
@@ -50,7 +50,7 @@
   "verificationRecipe": "governance/sej-migrations/verification.v1.json",
   "reuse": [
     "sej-pure.v1 object/path/if/literal operations",
-    "The four existing admitted pure-program loaders plus Java after java-sej-profile.v1 completes",
+    "All five admitted pure-program loaders, including the proven Java profile and native CI route",
     "The shared pure-profile corpus and native verification recipe"
   ],
   "nextObligation": null,

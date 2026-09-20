@@ -1,3 +1,4 @@
+import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
@@ -314,7 +315,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     declarations.set(declarationKey({ ...selection, scenarioId: bundle.authority.recordsets[0][0].scenario_id }, options), bundle);
     return structuredClone(bundle);
   };
-  const measure = async (name, work) => {
+  const measure = async (name, work) => timed(name, async () => {
     const start = performance.now();
     observe({ observationType: 'delivery-phase', phase: name, status: 'started', observedAt: new Date().toISOString() });
     try {
@@ -327,7 +328,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
       throw error;
     }
     finally { timings[name] = performance.now() - start; }
-  };
+  });
   // The carrier's operation vocabulary is declared authority, resolved from its
   // retained row through the declared authority read -- never a shipped table.
   const commandOperations = suppliedCommandOperations
@@ -518,14 +519,17 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // selects from the requested altitudes; the carrier only forwards them.
   let displayProjection = null;
   if (display?.transformationId && (readerCapability !== undefined || requestSpec.observationAltitudes === true || request.display === true)) {
-    const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
-    if (transformation) {
-      const evaluateExpression = suppliedEvaluateExpression ?? await loadExpressionEvaluator(sdaRoot);
-      const reading = deriveReading(cli.readings, request.observationAltitudes);
-      displayProjection = { document: evaluateExpression(transformation.expression, {
-        selection, selected, scenarioInput: input, rootExecutionId, authority: graphSource,
-        plan, execution: outcome, reading, ...(readerCapability === undefined ? {} : { view }) }), as: display.as ?? 'json' };
-    }
+    const displaySpan = beginSpan("display-projection");
+    try {
+      const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
+      if (transformation) {
+        const evaluateExpression = suppliedEvaluateExpression ?? await loadExpressionEvaluator(sdaRoot);
+        const reading = deriveReading(cli.readings, request.observationAltitudes);
+        displayProjection = { document: evaluateExpression(transformation.expression, {
+          selection, selected, scenarioInput: input, rootExecutionId, authority: graphSource,
+          plan, execution: outcome, reading, ...(readerCapability === undefined ? {} : { view }) }), as: display.as ?? 'json' };
+      }
+    } finally { displaySpan?.close(); }
   }
   // The declared observation projection: the planned-versus-observed overlay and
   // the observed story are declared authority (read-observation-projection). It
@@ -534,22 +538,25 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // parses no id, composes no address and holds no ordering rule.
   let observationProjection = null;
   if (requestSpec.observationAltitudes === true) {
-    const projectionBundle = await readSelectedAuthority({ capabilityId: 'read-observation-projection' },
-      { retainObjects: false, documents: false });
-    const projectionSource = structuredClone(projectionBundle.graphSource);
-    projectionSource.input = { contractId: 'observation-projection-request.v1', payload: {
-      capabilityId: selection.capabilityId, scenarioId: selected.scenario_id,
-      graphId: plan?.canonicalGraph?.graphId ?? null,
-      canonicalGraphDigest: plan?.canonicalGraphDigest ?? outcome?.canonicalGraphDigest ?? null,
-      observedPathDigest: outcome?.observedPathDigest ?? null,
-      plan: { canonicalGraph: plan?.canonicalGraph ?? null },
-      scenarios: graphSource.scenarios ?? [], executionAuthorities: graphSource.executionAuthorities ?? [],
-      cellTestimony: outcome?.cellTestimony ?? [], edgeTestimony: outcome?.edgeTestimony ?? [] } };
-    const projection = await executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, projectionSource,
-      { ...config, onTestimony: undefined, onState: undefined });
-    if (projection?.disposition === 'failed' || projection?.code === 'CELL_EXECUTION_FAILED')
-      throw new Error(projection?.error?.message ?? 'OBSERVATION_PROJECTION_FAILED');
-    observationProjection = projection?.outcome ?? null;
+    const projectionSpan = beginSpan("observation-projection");
+    try {
+      const projectionBundle = await readSelectedAuthority({ capabilityId: 'read-observation-projection' },
+        { retainObjects: false, documents: false });
+      const projectionSource = structuredClone(projectionBundle.graphSource);
+      projectionSource.input = { contractId: 'observation-projection-request.v1', payload: {
+        capabilityId: selection.capabilityId, scenarioId: selected.scenario_id,
+        graphId: plan?.canonicalGraph?.graphId ?? null,
+        canonicalGraphDigest: plan?.canonicalGraphDigest ?? outcome?.canonicalGraphDigest ?? null,
+        observedPathDigest: outcome?.observedPathDigest ?? null,
+        plan: { canonicalGraph: plan?.canonicalGraph ?? null },
+        scenarios: graphSource.scenarios ?? [], executionAuthorities: graphSource.executionAuthorities ?? [],
+        cellTestimony: outcome?.cellTestimony ?? [], edgeTestimony: outcome?.edgeTestimony ?? [] } };
+      const projection = await executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, projectionSource,
+        { ...config, onTestimony: undefined, onState: undefined });
+      if (projection?.disposition === 'failed' || projection?.code === 'CELL_EXECUTION_FAILED')
+        throw new Error(projection?.error?.message ?? 'OBSERVATION_PROJECTION_FAILED');
+      observationProjection = projection?.outcome ?? null;
+    } finally { projectionSpan?.close(); }
   }
   // A named observation format selects a declared presentation: the operation
   // of that name declares the reader that serves it, and that reader is served

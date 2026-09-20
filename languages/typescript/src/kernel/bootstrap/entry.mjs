@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -108,6 +109,7 @@ export function renderHelp(commandOperations) {
 // closed command and resolves the vocabulary inside the invocation session
 // instead, so the carrier keeps one session on that path.
 async function loadCommandOperationsForEntry(configPath) {
+  return timed("command-vocabulary", async () => {
   const config = configPath === undefined ? readKernelBootConfiguration() : await readRuntimeConfiguration(path.resolve(configPath));
   const { connectionCredentialReference, queryRowLimit, requestTimeoutMs } = config;
   const connect = createDatabaseConnectBoundary({ sql,
@@ -115,9 +117,10 @@ async function loadCommandOperationsForEntry(configPath) {
     connectionName: connectionCredentialReference, requestTimeoutMs });
   return await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     readQuery => loadCommandOperations({ readQuery }));
+  });
 }
 
-async function parseCarrier(argv, resolveCommandOperations) {
+function parseCarrierOptions(argv) {
   let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
@@ -134,6 +137,10 @@ async function parseCarrier(argv, resolveCommandOperations) {
   } catch (error) {
     throw new KernelCarrierError('USAGE_ERROR', error.message, 2);
   }
+  return parsed;
+}
+
+async function parseCarrier(argv, resolveCommandOperations, parsed = parseCarrierOptions(argv)) {
   const { values, positionals } = parsed;
   if (values.help) return { values, help: true };
   if (values['stdin-envelope'] === true) {
@@ -299,13 +306,14 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
+  const started = performance.now();
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
   const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
-  const setupTime = performance.now();
+  const setupTime = performance.now() - started;
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
       const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
@@ -329,7 +337,7 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
     });
   if (result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
-    result.outcome.evidence.timings.processTotal = performance.now();
+    result.outcome.evidence.timings.processTotal = performance.now() - started;
     result.outcome.evidence.process = processEvidence;
   }
   return result;
@@ -337,6 +345,7 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
 
 export async function runKernelEntry(argv, { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin } = {}) {
   const json = argv.includes('--json');
+  let timeline, commandSpan;
   try {
     // The bootstrap installer commands are resolver (0), not declared
     // operations: they are dispatched before the capability carrier, exactly
@@ -354,7 +363,14 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       const { runProviderAddCli } = await import('../install/provider-add.mjs');
       return await runProviderAddCli(rest, { stdout, stderr, stdin });
     }
-    const parsed = await parseCarrier(argv, loadCommandOperationsForEntry);
+    const options = parseCarrierOptions(argv);
+    if (timingEnabled(options.positionals, options.values.trace === true,
+      process.env.SIDEFX_OBSERVE === '1', options.values.help === true || options.positionals.length === 0 && !options.values['stdin-envelope'])) {
+      timeline = new CommandTimeline(stderr, json, performance.now());
+      commandSpan = timeline.open('kernel-command', true);
+      timeline.recordStartup();
+    }
+    const parsed = await parseCarrier(argv, loadCommandOperationsForEntry, options);
     if (parsed.help) {
       let helpOperations;
       try { helpOperations = await loadCommandOperationsForEntry(parsed.values.config); }
@@ -396,22 +412,28 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       }
       envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
     }
-    const result = await withTimeout(timeoutMs, () => executeKernelCommand(envelope,
+    const result = await timed("command-delivery", () => withTimeout(timeoutMs, () => executeKernelCommand(envelope,
       { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
-        ...(parsed.commandOperations === undefined ? {} : { commandOperations: parsed.commandOperations }) }));
+        ...(parsed.commandOperations === undefined ? {} : { commandOperations: parsed.commandOperations }) })));
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the declared
     // output: --json is the canonical result, human mode is the declared display
     // document, emitted by the generic block mechanic. No raw result is dumped
     // as a human reading.
-    if (parsed.envelope === true) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    else {
-      const outcome = result.outcome ?? result;
-      if (json) stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
-      else stdout.write(`${emitDisplay(outcome, values.format)}\n`);
-    }
+    if (timeline && result.outcome?.evidence) result.outcome.evidence.commandSpansBeforeOutput = timeline.snapshot();
+    const outputSpan = beginSpan('render-and-write-output');
+    try {
+      if (parsed.envelope === true) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      else {
+        const outcome = result.outcome ?? result;
+        if (json) stdout.write(`${JSON.stringify(outcome, null, 2)}\n`);
+        else stdout.write(`${emitDisplay(outcome, values.format)}\n`);
+      }
+    } finally { outputSpan?.close(); }
+    if (commandSpan) commandSpan.status = "completed";
     return 0;
   } catch (error) {
+    if (commandSpan) commandSpan.status = 'failed';
     if (error.code === 'EPIPE') return 0;
     const errorCode = error.code ?? /^[A-Z][A-Z0-9_]+(?=:|$)/.exec(error.message)?.[0] ?? 'SIDEFX_FAILURE';
     const errorRecord = { ...record(error), code: errorCode };
@@ -425,7 +447,7 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         : `${errorRecord.code}: ${errorRecord.message}${errorRecord.details ? `\n${JSON.stringify(errorRecord.details, null, 2)}` : ''}\n`);
     }
     return error.exitCode ?? 4;
-  }
+  } finally { commandSpan?.close(); }
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

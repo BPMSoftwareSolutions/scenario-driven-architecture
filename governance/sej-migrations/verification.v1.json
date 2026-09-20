@@ -11,7 +11,8 @@
     "Production adapter against the acceptance corpus and existing effect/receipt tests",
     "Schema/obligation references and retired-body scope",
     "Cold load and warm decision performance recorded alongside the old baseline",
-    "C# live-ground acceptance is included; require an ACCEPTED receipt to distinguish live execution from the existing no-connection early return"
+    "C# live-ground acceptance is included; require an ACCEPTED receipt to distinguish live execution from the existing no-connection early return",
+    "Shared command-timing activation/render vectors in all five resolvers; native startup, async-span accounting, failure, and parent-descent timing regressions in the available CLI hosts"
   ],
   "commands": [
     {
@@ -22,13 +23,13 @@
     {
       "target": "python",
       "cwd": ".",
-      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py -q",
-      "posixCommand": "languages/python/.venv/bin/python -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py -q"
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py -q",
+      "posixCommand": "languages/python/.venv/bin/python -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py -q"
     },
     {
       "target": "csharp",
       "cwd": ".",
-      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests|FullyQualifiedName~CommandTimelineTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
       "environment": {
         "MSBUILDDISABLENODEREUSE": "1",
         "DOTNET_CLI_USE_MSBUILD_SERVER": "0"

@@ -1,0 +1,132 @@
+{
+  "corpusType": "sej-conformance-corpus.v1",
+  "vectors": [
+    {
+      "id": "observe",
+      "entry": "enabled",
+      "input": {
+        "positionals": [
+          "capability",
+          "observe"
+        ],
+        "trace": false,
+        "environment": false,
+        "help": false
+      },
+      "expected": true
+    },
+    {
+      "id": "ordinary",
+      "entry": "enabled",
+      "input": {
+        "positionals": [
+          "capability",
+          "invoke"
+        ],
+        "trace": false,
+        "environment": false,
+        "help": false
+      },
+      "expected": false
+    },
+    {
+      "id": "input-observe",
+      "entry": "enabled",
+      "input": {
+        "positionals": [
+          "capability",
+          "invoke",
+          "subject"
+        ],
+        "trace": false,
+        "environment": false,
+        "help": false
+      },
+      "expected": false
+    },
+    {
+      "id": "explicit-trace",
+      "entry": "enabled",
+      "input": {
+        "positionals": [],
+        "trace": true,
+        "environment": false,
+        "help": false
+      },
+      "expected": true
+    },
+    {
+      "id": "environment",
+      "entry": "enabled",
+      "input": {
+        "positionals": [],
+        "trace": false,
+        "environment": true,
+        "help": false
+      },
+      "expected": true
+    },
+    {
+      "id": "help",
+      "entry": "enabled",
+      "input": {
+        "positionals": [
+          "capability",
+          "observe"
+        ],
+        "trace": true,
+        "environment": true,
+        "help": true
+      },
+      "expected": false
+    },
+    {
+      "id": "started",
+      "entry": "render-event",
+      "input": {
+        "phase": "database.connect",
+        "status": "started",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5
+      },
+      "expected": "TIMING +12.5 ms database.connect started"
+    },
+    {
+      "id": "completed",
+      "entry": "render-event",
+      "input": {
+        "phase": "database.connect",
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5
+      },
+      "expected": "TIMING +12.5 ms database.connect completed: 10 ms (self 2.5 ms)"
+    },
+    {
+      "id": "failed",
+      "entry": "render-event",
+      "input": {
+        "phase": "database.connect",
+        "status": "failed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5
+      },
+      "expected": "TIMING +12.5 ms database.connect failed: 10 ms (self 2.5 ms)"
+    },
+    {
+      "id": "cancelled",
+      "entry": "render-event",
+      "input": {
+        "phase": "database.connect",
+        "status": "cancelled",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5
+      },
+      "expected": "TIMING +12.5 ms database.connect cancelled: 10 ms (self 2.5 ms)"
+    }
+  ]
+}

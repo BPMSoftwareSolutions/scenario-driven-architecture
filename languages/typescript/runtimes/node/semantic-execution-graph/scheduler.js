@@ -167,6 +167,7 @@ export class GraphTokenScheduler {
         const completedFirstJoins = new Set();
         let logicalOrder = 0;
         let final = null;
+        const pendingTimings = new Map();
         while (queue.length > 0) {
             const token = queue.shift();
             const cell = this.#cellById.get(token.cellId);
@@ -190,7 +191,8 @@ export class GraphTokenScheduler {
                 this.#cellIdByExecutionId.set(cellExecutionId, cell.cellId);
             if (cell.altitude === "scenario" && !token.resumeCellExecutionId)
                 this.#scenarioInputByExecutionId.set(cellExecutionId, token.input);
-            const cellTiming = { startedAt: this.#now(), startedMono: this.#monotonic() };
+            const cellTiming = pendingTimings.get(cellExecutionId) ?? { startedAt: this.#now(), startedMono: this.#monotonic() };
+            pendingTimings.delete(cellExecutionId);
             const decomposition = this.#graph.decompositions.find((item) => item.parentCellId === cell.cellId);
             if (decomposition && !token.resumeCellExecutionId && !routeCancellation) {
                 if (!this.admit(cell.input.contractId, token.input, "input", cell.cellId)) {
@@ -198,6 +200,7 @@ export class GraphTokenScheduler {
                     await this.complete(cell, cellExecutionId, token, final, [], canonicalDigest, realizedDigest, cellTestimony, logicalOrder++, cellTiming);
                     continue;
                 }
+                pendingTimings.set(cellExecutionId, cellTiming);
                 for (const entryCellId of [...decomposition.entryCellIds].sort())
                     queue.push({
                         cellId: entryCellId,

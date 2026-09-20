@@ -9,6 +9,122 @@ import (
 	"time"
 )
 
+func TestSejCommandEnvelopeCorpus(t *testing.T) {
+	read := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	const root = "kernel/semantic-authority/consumer/"
+	var bundle struct{ AuthorityRef, ProfileRef, AuthorityDigest, ProfileDigest string }
+	if err := json.Unmarshal(read(root+"command-envelope.sej.bundle.v1.json"), &bundle); err != nil {
+		t.Fatal(err)
+	}
+	program, err := LoadTransformationProgram(read(root+bundle.AuthorityRef), read(root+bundle.ProfileRef), bundle.AuthorityDigest, bundle.ProfileDigest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadTransformationProgram([]byte("{}"), read(root+bundle.ProfileRef), bundle.AuthorityDigest, bundle.ProfileDigest); err == nil || err.Error() != "SEJ_AUTHORITY_DIGEST_MISMATCH" {
+		t.Fatalf("tamper admitted: %v", err)
+	}
+	var corpus struct {
+		Vectors []struct {
+			ID, Entry       string
+			Input, Expected json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(read("conformance/corpus/sej/command-envelope.v1.json"), &corpus); err != nil {
+		t.Fatal(err)
+	}
+	for _, vector := range corpus.Vectors {
+		t.Run(vector.ID, func(t *testing.T) {
+			input, err := DecodeJSON(vector.Input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			actual, err := program.Execute(vector.Entry, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected, err := DecodeJSON(vector.Expected)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, err := encodeJSONText(canonicalizeValue(normalizeValue(actual)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := encodeJSONText(canonicalizeValue(expected))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a != e {
+				t.Fatalf("want %s\ngot %s", e, a)
+			}
+		})
+	}
+}
+
+func TestSejCommandTimingCorpus(t *testing.T) {
+	read := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	const root = "kernel/semantic-authority/consumer/"
+	var bundle struct{ AuthorityRef, ProfileRef, AuthorityDigest, ProfileDigest string }
+	if err := json.Unmarshal(read(root+"command-timing.sej.bundle.v1.json"), &bundle); err != nil {
+		t.Fatal(err)
+	}
+	program, err := LoadTransformationProgram(read(root+bundle.AuthorityRef), read(root+bundle.ProfileRef), bundle.AuthorityDigest, bundle.ProfileDigest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadTransformationProgram([]byte("{}"), read(root+bundle.ProfileRef), bundle.AuthorityDigest, bundle.ProfileDigest); err == nil || err.Error() != "SEJ_AUTHORITY_DIGEST_MISMATCH" {
+		t.Fatalf("tamper admitted: %v", err)
+	}
+	var corpus struct {
+		Vectors []struct {
+			ID, Entry       string
+			Input, Expected json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(read("conformance/corpus/sej/command-timing.v1.json"), &corpus); err != nil {
+		t.Fatal(err)
+	}
+	for _, vector := range corpus.Vectors {
+		t.Run(vector.ID, func(t *testing.T) {
+			input, err := DecodeJSON(vector.Input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			actual, err := program.Execute(vector.Entry, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected, err := DecodeJSON(vector.Expected)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, err := encodeJSONText(canonicalizeValue(normalizeValue(actual)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			e, err := encodeJSONText(canonicalizeValue(expected))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a != e {
+				t.Fatalf("want %s\ngot %s", e, a)
+			}
+		})
+	}
+}
+
 func TestSejAcceptanceCorpus(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	read := func(name string) []byte {

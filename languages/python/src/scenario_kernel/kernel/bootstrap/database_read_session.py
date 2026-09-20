@@ -8,6 +8,8 @@ reused across invocations and is always closed.
 
 from __future__ import annotations
 
+from .command_timeline import span
+
 import base64
 import datetime as dt
 import decimal
@@ -238,40 +240,44 @@ def with_database_read_session(
     survives rollback, so the dedicated connection is always closed.
     """
 
-    started = time.perf_counter()
-    evidence = ReadSessionEvidence()
-    connection = connect()
-    evidence.connections = 1
-    try:
-        connection.timeout = max(1, request_timeout_ms // 1000)
-        cursor = connection.cursor()
-        cursor.execute("BEGIN TRANSACTION")
-        pinned = pin_model(cursor)
-        evidence.pins = 1
-        # The declared session policy is resolved from the data-access authority
-        # the boot's single fixed ground read returns, before the reader identity
-        # is assumed: the definitions read and the reader identity are both
-        # declared rows of that authority. The ground read runs on the same
-        # pinned transaction and counts once, exactly as the consumers' shared
-        # authority read did.
-        pinned["view_definition_digest"] = None
-        session = ReadQuerySession(pinned=pinned, query_row_limit=query_row_limit, _cursor=cursor)
-        evidence.queries += 1
-        authority = read_ground_authority(session)
-        assert_data_access_authority(authority)
-        policy = authority.get("sessionPolicy")
-        if not isinstance(policy, Mapping):
-            raise RuntimeError("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED")
-        definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
-        pinned["view_definition_digest"] = digest_bytes(stable(definitions).encode("utf-8"))
-        cursor.execute(_session_policy_statement(policy, "impersonation"))
-        evidence.reader_switches = 1
-        evidence.setup_ms = (time.perf_counter() - started) * 1000.0
-        session.authority = authority
-        yield session, evidence
-    finally:
+    with span("database-session"):
+        started = time.perf_counter()
+        evidence = ReadSessionEvidence()
+        with span("database-connect"):
+            connection = connect()
+        evidence.connections = 1
         try:
-            connection.rollback()
+            with span("session-setup-pin-and-reader"):
+                connection.timeout = max(1, request_timeout_ms // 1000)
+                cursor = connection.cursor()
+                cursor.execute("BEGIN TRANSACTION")
+                pinned = pin_model(cursor)
+                evidence.pins = 1
+                # The declared session policy is resolved from the data-access authority
+                # the boot's single fixed ground read returns, before the reader identity
+                # is assumed: the definitions read and the reader identity are both
+                # declared rows of that authority. The ground read runs on the same
+                # pinned transaction and counts once, exactly as the consumers' shared
+                # authority read did.
+                pinned["view_definition_digest"] = None
+                session = ReadQuerySession(pinned=pinned, query_row_limit=query_row_limit, _cursor=cursor)
+                evidence.queries += 1
+                authority = read_ground_authority(session)
+                assert_data_access_authority(authority)
+                policy = authority.get("sessionPolicy")
+                if not isinstance(policy, Mapping):
+                    raise RuntimeError("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED")
+                definitions = model_definitions(cursor, _session_policy_statement(policy, "modelDefinitions"))
+                pinned["view_definition_digest"] = digest_bytes(stable(definitions).encode("utf-8"))
+                cursor.execute(_session_policy_statement(policy, "impersonation"))
+                evidence.reader_switches = 1
+                evidence.setup_ms = (time.perf_counter() - started) * 1000.0
+                session.authority = authority
+            yield session, evidence
         finally:
-            connection.close()
-        evidence.total_ms = (time.perf_counter() - started) * 1000.0
+            with span("session-rollback-and-close"):
+                try:
+                    connection.rollback()
+                finally:
+                    connection.close()
+            evidence.total_ms = (time.perf_counter() - started) * 1000.0

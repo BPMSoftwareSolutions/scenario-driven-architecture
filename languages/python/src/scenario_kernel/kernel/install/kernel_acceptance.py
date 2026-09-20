@@ -34,18 +34,31 @@ ACCEPTANCE_SEJ_AUTHORITY_DIGEST = _SEJ_BUNDLE["authorityDigest"]
 
 
 @cache
-def _acceptance_program():
+def _program(name):
+    bundle = json.loads((_SEJ_ROOT / (name + ".sej.bundle.v1.json")).read_bytes())
     return load_transformation_program(
-        (_SEJ_ROOT / _SEJ_BUNDLE["authorityRef"]).read_bytes(),
-        (_SEJ_ROOT / _SEJ_BUNDLE["profileRef"]).read_bytes(), _SEJ_BUNDLE)
+        (_SEJ_ROOT / bundle["authorityRef"]).read_bytes(),
+        (_SEJ_ROOT / bundle["profileRef"]).read_bytes(), bundle)
+
+
+def _decision(program, entry, value):
+    from scenario_kernel.kernel.install.kernel_install import KernelInstallError
+    try:
+        return program.execute(entry, value)
+    except Exception as error:
+        raise KernelInstallError(getattr(error, "code", "SEJ_EXECUTION_REJECTED"), str(error), 4) from error
 
 
 def _acceptance_decision(entry, value):
-    from scenario_kernel.kernel.install.kernel_install import KernelInstallError
-    try:
-        return _acceptance_program().execute(entry, value)
-    except Exception as error:
-        raise KernelInstallError(getattr(error, "code", "SEJ_EXECUTION_REJECTED"), str(error), 4) from error
+    return _decision(_program("kernel-acceptance"), entry, value)
+
+
+def construct_invocation_envelope(invocation):
+    return _decision(_program("command-envelope"), "construct-invocation-envelope", invocation)
+
+
+def construct_suite_read_envelope():
+    return _decision(_program("command-envelope"), "construct-suite-read-envelope", {})
 
 
 ACCEPTANCE_RECEIPT_TYPE = "sfx-kernel-acceptance.v1"
@@ -54,14 +67,7 @@ SUITE_TYPE = "sfx-kernel-acceptance-suite.v1"
 SUITE_FILE_NAME = "kernel-acceptance-suite.json"
 DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000
 
-# The declared command operation the estate installs to serve the suite. The
-# names are the protocol seam, not a capability identity: the operation row
-# resolves the declared read.
-SUITE_READ_OPERATION = "kernelAcceptanceSuite"
-SUITE_READ_OBJECT = "kernel"
-SUITE_READ_VERB = "acceptance-suite"
-
-CONDITION_VOCABULARY = tuple(_acceptance_program().execute("condition-vocabulary", None))
+CONDITION_VOCABULARY = tuple(_program("kernel-acceptance").execute("condition-vocabulary", None))
 
 
 def acceptance_environment(environment: dict[str, str] | None, credential_names: list[str]) -> tuple[dict[str, str], list[str]]:
@@ -127,7 +133,7 @@ def _run_delivery(command: str, arguments: list[str], working_directory: Path, e
 
 def resolve_suite(options: dict[str, Any], install_root: Path, command: str, arguments: list[str],
                   environment: dict[str, str], timeout_ms: int) -> dict[str, Any]:
-    from scenario_kernel.kernel.install.kernel_install import CARRIER_CONTRACT, KernelInstallError
+    from scenario_kernel.kernel.install.kernel_install import KernelInstallError
 
     document = options.get("suiteDocument")
     if document is not None:
@@ -138,11 +144,7 @@ def resolve_suite(options: dict[str, Any], install_root: Path, command: str, arg
     local = install_root / SUITE_FILE_NAME
     if local.exists():
         return validate_suite(json.loads(local.read_text(encoding="utf-8-sig")))
-    envelope = {
-        "deliveryType": CARRIER_CONTRACT,
-        "operation": SUITE_READ_OPERATION,
-        "request": {"object": SUITE_READ_OBJECT, "verb": SUITE_READ_VERB},
-    }
+    envelope = construct_suite_read_envelope()
     exit_code, stdout = _run_delivery(command, arguments, install_root, envelope, environment, timeout_ms)
     try:
         delivery = json.loads(stdout.lstrip("\ufeff"))
@@ -202,11 +204,7 @@ def accept_kernel(options: dict[str, Any]) -> dict[str, Any]:
     invocations: list[dict[str, Any]] = []
     failures: list[str] = []
     for invocation in suite["invocations"]:
-        envelope = {
-            "deliveryType": contract.CARRIER_CONTRACT,
-            "operation": invocation["operation"],
-            "request": invocation["request"],
-        }
+        envelope = construct_invocation_envelope(invocation)
         started = datetime.now(timezone.utc)
         exit_code, stdout = _run_delivery(command, arguments, install_root, envelope, child_environment, timeout_ms)
         evaluation = evaluate_delivery(invocation, exit_code, stdout)

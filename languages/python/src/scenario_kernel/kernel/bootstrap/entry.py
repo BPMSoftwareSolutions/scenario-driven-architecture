@@ -14,6 +14,8 @@ import os
 import re
 import sys
 import threading
+from contextvars import copy_context
+from .command_timeline import CommandTimeline, enabled, span, timed, module_startup_ms
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -125,6 +127,7 @@ class ParsedCarrier:
     envelope: bool = False
     verb: str | None = None
     request: dict[str, Any] | None = None
+    positionals: list[str] = field(default_factory=list)
 
 
 _VALUE_OPTIONS = {
@@ -211,7 +214,7 @@ def preflight_carrier(argv: Sequence[str]) -> ParsedCarrier:
         return ParsedCarrier(values=values, envelope=True)
     if not positionals:
         return ParsedCarrier(values=values, help=True)
-    return ParsedCarrier(values=values)
+    return ParsedCarrier(values=values, positionals=positionals)
 
 
 def parse_carrier(argv: Sequence[str], command_operations: Mapping[str, Any]) -> ParsedCarrier:
@@ -381,7 +384,8 @@ def _with_timeout(timeout_ms: int, work: Callable[[], Any]) -> Any:
         finally:
             finished.set()
 
-    thread = threading.Thread(target=target, daemon=True)
+    context = copy_context()
+    thread = threading.Thread(target=lambda: context.run(target), daemon=True)
     thread.start()
     if not finished.wait(timeout_ms / 1000.0):
         raise KernelCarrierError(
@@ -402,6 +406,7 @@ def _connect_boundary(boot_configuration: KernelBootConfiguration) -> Any:
     )
 
 
+@timed("command-vocabulary")
 def load_command_operations_for_entry(boot_configuration: KernelBootConfiguration) -> dict[str, Any]:
     """Resolve the declared operation vocabulary on one pinned read session.
 
@@ -422,6 +427,7 @@ def load_command_operations_for_entry(boot_configuration: KernelBootConfiguratio
         return read_command_operations(data_access)
 
 
+@timed("command-delivery")
 def execute_kernel_command(
     envelope: Mapping[str, Any],
     *,
@@ -431,8 +437,9 @@ def execute_kernel_command(
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
+    started = time.perf_counter()
     connect = _connect_boundary(boot_configuration)
-    setup_time = time.perf_counter() * 1000.0
+    setup_time = (time.perf_counter() - started) * 1000.0
     with with_database_read_session(
         connect=connect,
         query_row_limit=boot_configuration.query_row_limit,
@@ -492,7 +499,7 @@ def execute_kernel_command(
                 timings = {"unit": "milliseconds", "queries": {}}
                 evidence["timings"] = timings
             timings["processSetup"] = setup_time
-            timings["processTotal"] = time.perf_counter() * 1000.0
+            timings["processTotal"] = (time.perf_counter() - started) * 1000.0
             evidence["process"] = dict(_PROCESS_EVIDENCE) if _PROCESS_EVIDENCE is not None else {"childCalls": []}
     return result
 
@@ -551,6 +558,7 @@ def run_kernel_entry(
     source = stdin if stdin is not None else sys.stdin
     json_output = "--json" in argv
     command_operations: dict[str, Any] | None = None
+    timeline = command_span = None
     try:
         # The bootstrap installer commands are resolver (0), not declared
         # operations: they are dispatched before the capability carrier,
@@ -568,8 +576,15 @@ def run_kernel_entry(
 
             rest = [token for index, token in enumerate(argv) if index not in (provider_add, provider_add + 1)]
             return run_provider_add_cli(rest, stdout=out, stderr=err, stdin=source)
-        boot = read_kernel_boot_configuration()
         preflight = preflight_carrier(argv)
+        if enabled(preflight.positionals, preflight.values.get("trace") is True,
+                   os.environ.get("SIDEFX_OBSERVE") == "1", preflight.help):
+            timeline = CommandTimeline(err, json_output, module_startup_ms())
+            command_span = timeline.open("kernel-command")
+            command_span.start = 0
+            command_span.__enter__()
+            timeline.record_startup("module-startup")
+        boot = read_kernel_boot_configuration()
         if preflight.help:
             help_configuration = boot
             help_config = preflight.values.get("config")
@@ -642,22 +657,30 @@ def run_kernel_entry(
                 on_observation=observe,
             ),
         )
-        if parsed.envelope:
-            out.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
-        else:
-            # The envelope is the wire protocol; a direct invocation reads the
-            # declared output: --json is the canonical result, human mode is the
-            # declared display document, emitted by the generic block mechanic.
-            # No raw result is dumped as a human reading.
-            outcome = result.get("outcome", result)
-            if json_output:
-                out.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
+        if timeline and isinstance(result.get("outcome"), dict):
+            result["outcome"].setdefault("evidence", {})["commandSpansBeforeOutput"] = timeline.snapshot()
+        with span("render-and-write-output"):
+            if parsed.envelope:
+                out.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
             else:
-                out.write(emit_display(outcome, values.get("format")) + "\n")
+                # The envelope is the wire protocol; a direct invocation reads the
+                # declared output: --json is the canonical result, human mode is the
+                # declared display document, emitted by the generic block mechanic.
+                # No raw result is dumped as a human reading.
+                outcome = result.get("outcome", result)
+                if json_output:
+                    out.write(json.dumps(outcome, ensure_ascii=False, indent=2) + "\n")
+                else:
+                    out.write(emit_display(outcome, values.get("format")) + "\n")
+            out.flush()
+        if command_span:
+            command_span.status = "completed"
         return 0
     except BrokenPipeError:
         return 0
     except BaseException as error:  # noqa: BLE001 - the entry owns the process disposition
+        if command_span:
+            command_span.status = "failed"
         if isinstance(error, KeyboardInterrupt):
             err.write("DELIVERY_INTERRUPTED: Delivery was interrupted; effects may have occurred.\n")
             return 4
@@ -675,10 +698,18 @@ def run_kernel_entry(
                 stderr_text += "\n" + json.dumps(details, ensure_ascii=False, indent=2)
             err.write(stderr_text + "\n")
         return error.exit_code if isinstance(error, KernelCarrierError) else 4
+    finally:
+        if command_span:
+            command_span.close()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     global _PROCESS_EVIDENCE
+    # Command delivery is UTF-8 even when Windows redirects stdout to a pipe
+    # whose default code page cannot represent declared display text.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     _PROCESS_EVIDENCE = restrict_memory_process(SDA_KERNEL_ROOT)
     return run_kernel_entry(list(sys.argv[1:] if argv is None else argv))
 

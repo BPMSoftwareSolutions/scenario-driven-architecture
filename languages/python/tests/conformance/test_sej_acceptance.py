@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from scenario_kernel.adapters.semantic_transformation_program import TransformationProgram, load_transformation_program
-from scenario_kernel.kernel.install.kernel_acceptance import evaluate_delivery, validate_suite, ACCEPTANCE_SEJ_AUTHORITY_DIGEST
+from scenario_kernel.kernel.install.kernel_acceptance import evaluate_delivery, validate_suite, ACCEPTANCE_SEJ_AUTHORITY_DIGEST, construct_invocation_envelope, construct_suite_read_envelope
 
 ROOT = Path(__file__).resolve().parents[4]
 AUTHORITY = json.loads((ROOT / "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json").read_text(encoding="utf-8"))
@@ -14,6 +14,21 @@ VECTORS = json.loads((ROOT / "conformance/corpus/sej/kernel-acceptance.v1.json")
 BUNDLE = json.loads((ROOT / "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json").read_text(encoding="utf-8"))
 def artifact(name): return (ROOT / "kernel/semantic-authority/consumer" / name).read_bytes()
 PROGRAM = load_transformation_program(artifact(BUNDLE["authorityRef"]), artifact(BUNDLE["profileRef"]), BUNDLE)
+
+ENVELOPE_BUNDLE = json.loads(artifact("command-envelope.sej.bundle.v1.json"))
+ENVELOPE_PROGRAM = load_transformation_program(artifact(ENVELOPE_BUNDLE["authorityRef"]), artifact(ENVELOPE_BUNDLE["profileRef"]), ENVELOPE_BUNDLE)
+
+
+@pytest.mark.parametrize("vector", json.loads((ROOT / "conformance/corpus/sej/command-envelope.v1.json").read_bytes())["vectors"], ids=lambda v: v["id"])
+def test_command_envelope(vector):
+    assert ENVELOPE_PROGRAM.execute(vector["entry"], vector["input"]) == vector["expected"]
+    actual = construct_suite_read_envelope() if vector["entry"] == "construct-suite-read-envelope" else construct_invocation_envelope(vector["input"])
+    assert actual == vector["expected"]
+
+
+def test_command_envelope_tamper_denied():
+    with pytest.raises(Exception, match="SEJ_AUTHORITY_DIGEST_MISMATCH"):
+        load_transformation_program(b"{}", artifact(ENVELOPE_BUNDLE["profileRef"]), ENVELOPE_BUNDLE)
 
 
 def test_acceptance_budget():

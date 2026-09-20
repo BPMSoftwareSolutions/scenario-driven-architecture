@@ -40,7 +40,13 @@
       "operationKind": "for-each",
       "cellAuthorityId": "operation:for-each",
       "implementation": "kernel-scheduler",
-      "requiredDeclarationFields": ["collectionContractId", "collectionValuePath", "elementContractId", "bodyCapabilityId", "maximumIterations"]
+      "requiredDeclarationFields": [
+        "collectionContractId",
+        "collectionValuePath",
+        "elementContractId",
+        "bodyCapabilityId",
+        "maximumIterations"
+      ]
     }
   ],
   "schedulerProviders": [
@@ -190,6 +196,27 @@
       "providerExport": "CreateProjectedCapabilityInvocationProvider",
       "factory": true,
       "invocation": "configuration"
+    },
+    {
+      "platformCapabilityId": "sda-external-credential-reference-binding-port.v1",
+      "kind": "direct",
+      "providerModule": "Graph/GovernedEffectPorts.cs",
+      "providerExport": "BindExternalCredentialReference",
+      "invocation": "effects"
+    },
+    {
+      "platformCapabilityId": "sda-governed-http-exchange-port.v1",
+      "kind": "direct",
+      "providerModule": "Graph/GovernedEffectPorts.cs",
+      "providerExport": "ObserveGovernedHttpExchange",
+      "invocation": "effects"
+    },
+    {
+      "platformCapabilityId": "sda-credential-vault-port.v1",
+      "kind": "direct",
+      "providerModule": "bootstrap/CredentialStore.cs",
+      "providerExport": "InvokeSecretVault",
+      "invocation": "effects"
     }
   ],
   "stateProjections": [],
