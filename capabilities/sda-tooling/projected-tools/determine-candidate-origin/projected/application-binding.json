@@ -1,7 +1,0 @@
-{
-  "bindingType": "projected-consumer-application-binding.v2",
-  "executionPlan": "execution-plans/consumer-execution-plan.node.json",
-  "executionPlanDigest": "sha256:59b88ffe9c6952c4e1d0628e52eda0f36cb8b82d5cc629d3f0abe5683191f88c",
-  "fixtures": "fixtures/fixtures.json",
-  "mechanicalSterility": "projection-conformance.json"
-}

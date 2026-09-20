@@ -1,1 +1,0 @@
-{"authorityType":"semantic-transformation-authority.v1","transformations":[{"id":"transform-resolve-platform-responsibilities","expression":{"op":"object","fields":{"consumerId":{"op":"path","from":"input","path":"consumerId"},"targetResolutions":{"op":"path","from":"input","path":"targetResolutions"},"hostable":{"op":"path","from":"input","path":"hostable"}}}}]}

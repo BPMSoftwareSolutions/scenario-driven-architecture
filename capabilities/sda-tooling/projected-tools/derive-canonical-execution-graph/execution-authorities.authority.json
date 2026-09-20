@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"canonical-execution-graph-derivation.v1","owningScenarioId":"derive-canonical-execution-graph","operations":[{"kind":"invoke-port","portId":"derive-canonical-execution-graph-port"}]}]}

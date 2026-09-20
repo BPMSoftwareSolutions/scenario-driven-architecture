@@ -10,7 +10,7 @@ public sealed class SemanticContractCatalogAdmissionTests
     {
         var plan = JsonNode.Parse(File.ReadAllText(Path.Combine(
             RepositoryPaths.RepositoryRoot,
-            "capabilities/sda-platform/semantic-corpus-artifact-repository/projected/execution-plans/consumer-execution-plan.node.v3.json")))!.AsObject();
+            "conformance/corpus/execution-plans/consumer-execution-plan.node.v3.json")))!.AsObject();
         using var admission = new SemanticContractCatalogAdmission(plan["contractCatalog"]!.AsObject());
 
         var valid = new JsonObject

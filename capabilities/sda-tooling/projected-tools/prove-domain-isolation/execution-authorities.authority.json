@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-domain-isolation-proof.v1","owningScenarioId":"prove-domain-isolation","operations":[{"kind":"invoke-port","portId":"prove-domain-isolation-port"}]}]}

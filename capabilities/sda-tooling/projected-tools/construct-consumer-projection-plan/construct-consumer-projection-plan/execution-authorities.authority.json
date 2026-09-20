@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-projection-planning.v1","owningScenarioId":"construct-consumer-projection-plan","operations":[{"kind":"invoke-port","portId":"construct-projection-plan-port"}]}]}

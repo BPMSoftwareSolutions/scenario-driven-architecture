@@ -1,7 +1,0 @@
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.scenario-driven.dev/tooling/preserve-admitted-projection-input.v1.schema.json",
-  "title": "Preserve Admitted Projection Input",
-  "type": "object"
-}
-

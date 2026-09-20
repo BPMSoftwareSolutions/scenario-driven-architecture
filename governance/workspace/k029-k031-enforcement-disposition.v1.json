@@ -1,0 +1,10 @@
+{
+  "dispositionType": "governance-enforcement-disposition.v1",
+  "date": "2026-09-20",
+  "decision": "docs/tools-and-capabilities-disposition-2026-09-20.md",
+  "archive": "https://github.com/BPMSoftwareSolutions/sda-legacy",
+  "policies": ["K029", "K030", "K031"],
+  "status": "DOCUMENTATION_ONLY",
+  "enforcement": "REMOVED",
+  "statement": "K029, K030 and K031 remain written law in governance/workspace/governance-rules.json, and their supporting policies remain in governance/. Their repository-wide scanners lived in the removed hand-authored tooling tree and were deleted with it, so the policies are no longer machine-enforced. The rules survive; the automatic checking does not. The scanner sources and their full history are preserved in the archived sda-legacy repository. Any future enforcement over the language resolver surface must be reinstated natively per language or as a declared capability."
+}

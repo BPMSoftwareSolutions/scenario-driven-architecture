@@ -49,6 +49,14 @@ Governance rules are enforced by the **Workspace File System Governor**, a valid
 - Binding manifest validity
 - Cross-file consistency
 
+## Removed scanner enforcement
+
+K029, K030 and K031 remain written law in `workspace/governance-rules.json`, but
+their repository-wide scanners were removed with the deleted hand-authored
+tooling tree on 2026-09-20. The rules survive as documentation; the automatic
+checking does not. See `workspace/k029-k031-enforcement-disposition.v1.json`
+and `../docs/tools-and-capabilities-disposition-2026-09-20.md`.
+
 ## Adding Rules
 
 When adding architectural constraints:

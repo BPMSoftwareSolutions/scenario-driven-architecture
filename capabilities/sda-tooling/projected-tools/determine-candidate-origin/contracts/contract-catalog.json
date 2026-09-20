@@ -1,4 +1,0 @@
-{
-  "determine-candidate-origin-input.v1": "../../../projected-implementation-promotion/contracts/determine-candidate-origin-input.schema.json",
-  "candidate-origin-evidence.v1": "../../../projected-implementation-promotion/contracts/candidate-origin-evidence.schema.json"
-}

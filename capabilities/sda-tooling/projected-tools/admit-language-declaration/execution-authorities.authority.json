@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"language-declaration-admission.v1","owningScenarioId":"admit-language-declaration","operations":[{"kind":"invoke-port","portId":"admit-language-declaration-port"}]}]}

@@ -1,4 +1,4 @@
-name: SDA language resolution
+name: SDA native conformance
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  language-resolution:
+  native-suites:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,16 +24,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: 1.26.x
-          cache-dependency-path: languages/go/go.mod
 
       - uses: actions/setup-python@v7
         with:
@@ -50,8 +40,11 @@ jobs:
           languages/python/.venv/bin/python -m pip install --upgrade pip
           languages/python/.venv/bin/python -m pip install -e 'languages/python[dev]'
 
-      - name: Run SDA language-resolution gate
-        run: npm run test:language-resolution
+      - name: C# kernel conformance
+        run: dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release
 
-      - name: Require deterministic tracked outputs
-        run: git diff --exit-code
+      - name: Python kernel conformance
+        run: languages/python/.venv/bin/python -m pytest languages/python/tests/conformance -q
+
+      - name: Node kernel conformance
+        run: npm --prefix languages/typescript test

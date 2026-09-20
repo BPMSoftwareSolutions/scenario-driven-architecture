@@ -1,8 +1,0 @@
-{
-  "bindingType": "responsibility-provider-bindings.v1",
-  "bindings": [
-    { "responsibilityId": "invoke-real-language-suite-and-capture-attributable-results", "providerId": "typescript-language-behavior-observer.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/observe-language-behavior/provider.js", "requires": ["language-toolchain"] },
-    { "responsibilityId": "construct-versioned-implementation-evidence-artifact", "providerId": "typescript-implementation-evidence-publisher.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/publish-implementation-evidence/provider.js", "requires": ["clock", "conformance-evidence-store"] },
-    { "responsibilityId": "compare-fixture-dispositions-across-languages", "providerId": "typescript-cross-language-equivalence-provider.v1", "implementationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/derive-cross-language-equivalence/provider.js", "requires": [] }
-  ]
-}

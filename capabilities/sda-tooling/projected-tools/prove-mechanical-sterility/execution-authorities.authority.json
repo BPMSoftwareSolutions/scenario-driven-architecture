@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-mechanical-sterility-proof.v1","owningScenarioId":"prove-mechanical-sterility","operations":[{"kind":"invoke-port","portId":"prove-mechanical-sterility-port"}]}]}

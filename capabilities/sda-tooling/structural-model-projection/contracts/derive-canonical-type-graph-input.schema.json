@@ -1,6 +1,0 @@
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.scenario-driven.dev/tooling/derive-canonical-type-graph-input.v1.schema.json",
-  "title": "Derive Canonical Type Graph Input",
-  "type": "object"
-}

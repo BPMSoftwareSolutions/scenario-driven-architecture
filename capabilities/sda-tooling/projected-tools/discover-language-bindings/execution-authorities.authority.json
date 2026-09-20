@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"language-binding-discovery.v1","owningScenarioId":"discover-language-bindings","operations":[{"kind":"invoke-port","portId":"discover-language-bindings-port"}]}]}

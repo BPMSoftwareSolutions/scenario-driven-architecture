@@ -91,31 +91,11 @@ async function countFiles(root) {
 }
 
 async function project(request, { sdaRoot }, readQuery) {
-  const workspace = path.resolve(request.workspace);
-  const { documents, snapshotId, projectionDigest } = await readDocuments({ sdaRoot, readQuery }, request.subject);
-  const staged = await stageWorkspace(workspace, documents);
-  const outDir = path.join(workspace, 'projected');
-  await fs.rm(outDir, { recursive: true, force: true });
-  const projectorFile = path.join(sdaRoot, 'artifacts/tools/dist/interfaces/consumer-projection/project.js');
-  try { await fs.access(projectorFile); } catch { throw new Error('SDA_PROJECTION_TOOLS_NOT_BUILT'); }
-  const { projectConsumerCapability } = await import(pathToFileURL(projectorFile).href);
-  await projectConsumerCapability(workspace, {
-    ...(request.targets === undefined ? {} : { projectionTargets: request.targets }),
-    ...(request.fullMechanics === true ? { fullMechanics: true } : {}),
-    ...(request.codegenPatterns === undefined ? {} : { codegenPatterns: request.codegenPatterns }),
-    repositoryRoot: sdaRoot });
-  const planDir = path.join(outDir, 'execution-plans');
-  const planFiles = (await fs.readdir(planDir)).filter(file => file.endsWith('.v3.json')).sort();
-  const plans = [];
-  for (const file of planFiles) plans.push(inspectPlan(file.replace(/^consumer-execution-plan\.|\.v3\.json$/g, ''),
-    JSON.parse(await fs.readFile(path.join(planDir, file), 'utf8'))));
-  const conformance = JSON.parse(await fs.readFile(path.join(outDir, 'projection-conformance.json'), 'utf8'));
-  const written = await countFiles(outDir);
-  return { capabilityId: request.subject, workspace, outDir, targets: plans.map(plan => plan.target),
-    documents: staged.length, files: written.files, bytes: written.bytes,
-    fullMechanics: request.fullMechanics === true, codegenPatterns: request.codegenPatterns ?? [],
-    plans, conformance: conformance.disposition,
-    evidence: { snapshotId, projectionDigest } };
+  void request; void sdaRoot; void readQuery;
+  // The consumer projector was deleted with the tooling tree
+  // (docs/tools-and-capabilities-disposition-2026-09-20.md). The projection
+  // lifecycle refuses explicitly instead of importing it.
+  throw new Error('PROJECTION_LIFECYCLE_NOT_OFFERED_BY_CARRIER:node');
 }
 
 // The projection lifecycle command on the kernel ground. The caller may supply

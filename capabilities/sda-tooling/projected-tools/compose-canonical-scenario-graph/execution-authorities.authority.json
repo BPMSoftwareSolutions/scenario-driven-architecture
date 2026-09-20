@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"canonical-consumer-scenario-composition.v1","owningScenarioId":"compose-canonical-scenario-graph","operations":[{"kind":"invoke-port","portId":"compose-scenario-graph-port"}]}]}

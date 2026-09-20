@@ -33,12 +33,12 @@ function fileBoundConfiguration(reference, configuration) {
 }
 
 const providerAuthorityFiles = {
-  json: "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
-  proof: "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
-  validation: "capabilities/sda-platform/bind-scenario-semantic-carrier-validation/scenario-semantic-carrier-validator.authority.json",
-  extraction: "capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
-  evaluation: "capabilities/sda-platform/bind-scenario-semantic-carrier-evaluation/scenario-semantic-carrier-evaluator.authority.json",
-  vector: "capabilities/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json"
+  json: "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json",
+  proof: "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json",
+  validation: "conformance/corpus/provider-authority/sda-platform/bind-scenario-semantic-carrier-validation/scenario-semantic-carrier-validator.authority.json",
+  extraction: "conformance/corpus/provider-authority/sda-platform/bind-scenario-semantic-carrier-extraction/scenario-semantic-carrier-extractor.authority.json",
+  evaluation: "conformance/corpus/provider-authority/sda-platform/bind-scenario-semantic-carrier-evaluation/scenario-semantic-carrier-evaluator.authority.json",
+  vector: "conformance/corpus/provider-authority/sda-platform/bind-deterministic-semantic-vector-index/deterministic-semantic-vector-indexer.authority.json"
 };
 
 test("the shared reader resolves a stable declared identity and verifies its digest", () => {
@@ -62,7 +62,7 @@ test("a declared extraction provider authority resolves without the absent locat
   const reference = "scenario-semantic-carrier-extractor-provider.v1";
   const bytes = fileBytes(providerAuthorityFiles.extraction);
   const sourceId = "valid-extractor.carrier.ts";
-  const source = fs.readFileSync(new URL("capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/valid-extractor.carrier.ts", repositoryRoot), "utf8");
+  const source = fs.readFileSync(new URL("conformance/corpus/provider-authority/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/fixtures/valid-extractor.carrier.ts", repositoryRoot), "utf8");
   const request = { contractId: "semantic-carrier-extraction-request.v1",
     payload: { source, sourceId, validatorReceipt: evaluateScenarioSemanticCarrier({ contractId: "semantic-carrier-validation-request.v1", payload: { source, sourceId } }) } };
   const configuration = { providerAuthorityRef: reference, providerAuthorityDigest: sha256Bytes(bytes) };
@@ -78,7 +78,7 @@ test("a declared validation provider authority resolves while the grammar stays 
   const reference = "scenario-semantic-carrier-validator-provider.v1";
   const bytes = fileBytes(providerAuthorityFiles.validation);
   const provider = readRepositoryJson(providerAuthorityFiles.validation);
-  const fixtureRoot = "capabilities/sda-platform/verify-scenario-semantic-carrier-validation-conformance/fixtures/";
+  const fixtureRoot = "conformance/corpus/provider-authority/sda-platform/verify-scenario-semantic-carrier-validation-conformance/fixtures/";
   const request = { contractId: "semantic-carrier-validation-request.v1",
     payload: { source: fs.readFileSync(new URL(`${fixtureRoot}valid-validator.carrier.ts`, repositoryRoot), "utf8"), sourceId: "valid-validator.carrier.ts" } };
   const configuration = { grammarAuthorityRef: provider.grammarAuthority.grammarRef,
@@ -91,7 +91,7 @@ test("a declared validation provider authority resolves while the grammar stays 
 test("a declared evaluation provider authority resolves with file-bound profile and contracts", () => {
   const reference = "scenario-semantic-carrier-evaluator-provider.v1";
   const bytes = fileBytes(providerAuthorityFiles.evaluation);
-  const bindRoot = "capabilities/sda-platform/bind-scenario-semantic-carrier-evaluation";
+  const bindRoot = "conformance/corpus/provider-authority/sda-platform/bind-scenario-semantic-carrier-evaluation";
   const evaluationProfileRef = `${bindRoot}/semantic-carrier-evaluation.profile.json`;
   const acceptanceAuthorityRef = `${bindRoot}/semantic-carrier-evaluation.acceptance-authority.json`;
   const inputContractRef = `${bindRoot}/contracts/semantic-carrier-compilation-evaluation-request.v1.schema.json`;
@@ -119,10 +119,10 @@ test("a declared evaluation provider authority resolves with file-bound profile 
 test("a declared proof-binding provider authority resolves with file-bound profile and contracts", () => {
   const reference = "profile-governed-proof-binding-evaluator.v1";
   const bytes = fileBytes(providerAuthorityFiles.proof);
-  const verifyRoot = "capabilities/sda-platform/verify-proof-binding-evaluation-conformance";
+  const verifyRoot = "conformance/corpus/provider-authority/sda-platform/verify-proof-binding-evaluation-conformance";
   const profileRef = `${verifyRoot}/fixtures/generic-proof-binding-profile.v1.json`;
-  const inputContractRef = "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/contracts/profile-governed-proof-binding-evaluation-input.v1.schema.json";
-  const recordContractRef = "capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/contracts/profile-governed-proof-binding-evaluation-record.v1.schema.json";
+  const inputContractRef = "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-proof-binding-evaluation/contracts/profile-governed-proof-binding-evaluation-input.v1.schema.json";
+  const recordContractRef = "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-proof-binding-evaluation/contracts/profile-governed-proof-binding-evaluation-record.v1.schema.json";
   const manifest = readRepositoryJson(`${verifyRoot}/fixtures/fixture-manifest.authority.json`);
   const artifact = manifest.artifacts.find((entry) => entry.artifactId === manifest.cases[0].carrierArtifactId);
   const input = readRepositoryJson(`${verifyRoot}/fixtures/${artifact.path}`);
@@ -142,7 +142,7 @@ test("a declared proof-binding provider authority resolves with file-bound profi
 test("a declared vector-index provider authority resolves with file-bound contracts", () => {
   const reference = "deterministic-semantic-vector-indexer.v1";
   const bytes = fileBytes(providerAuthorityFiles.vector);
-  const bindRoot = "capabilities/sda-platform/bind-deterministic-semantic-vector-index";
+  const bindRoot = "conformance/corpus/provider-authority/sda-platform/bind-deterministic-semantic-vector-index";
   const inputContractRef = `${bindRoot}/contracts/semantic-vector-index-input.v1.schema.json`;
   const recordContractRef = `${bindRoot}/contracts/semantic-vector-index-record.v1.schema.json`;
   const input = { contractId: "semantic-vector-index-input.v1",
@@ -161,14 +161,14 @@ test("a declared vector-index provider authority resolves with file-bound contra
 test("a declared json-ingestion provider authority is read before any file is considered", () => {
   const reference = "profile-governed-json-authority-ingestor.v1";
   const bytes = fileBytes(providerAuthorityFiles.json);
-  const verifyRoot = "capabilities/sda-platform/verify-json-authority-ingestion-conformance";
+  const verifyRoot = "conformance/corpus/provider-authority/sda-platform/verify-json-authority-ingestion-conformance";
   const fixture = (name) => `${verifyRoot}/fixtures/${name}`;
   const configuration = {
     profileRef: fixture("generic-json-ingestion-profile.v1.json"),
     membershipPolicyRef: fixture("generic-json-membership-policy.v1.json"),
     canonicalizationPolicyRef: fixture("generic-json-canonicalization-policy.v1.json"),
-    requestContractRef: "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/contracts/profile-governed-json-authority-ingestion-request.v1.schema.json",
-    receiptContractRef: "capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/contracts/profile-governed-json-authority-ingestion-receipt.v1.schema.json",
+    requestContractRef: "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-json-authority-ingestion/contracts/profile-governed-json-authority-ingestion-request.v1.schema.json",
+    receiptContractRef: "conformance/corpus/provider-authority/sda-platform/bind-profile-governed-json-authority-ingestion/contracts/profile-governed-json-authority-ingestion-receipt.v1.schema.json",
     fixtureManifestRef: fixture("fixture-manifest.authority.json"),
     fixtureManifestSchemaRef: fixture("fixture-manifest.authority.schema.json"),
     schemaCatalogRef: fixture("generic-json-schema-catalog.authority.json"),

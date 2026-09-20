@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"projected-candidate-staging.v1","owningScenarioId":"stage-projected-candidate","operations":[{"kind":"invoke-port","portId":"stage-projected-candidate-port"}]}]}

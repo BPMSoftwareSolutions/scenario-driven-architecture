@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"implementation-admission-decision.v1","owningScenarioId":"decide-implementation-admission","operations":[{"kind":"invoke-port","portId":"decide-implementation-admission-port"}]}]}

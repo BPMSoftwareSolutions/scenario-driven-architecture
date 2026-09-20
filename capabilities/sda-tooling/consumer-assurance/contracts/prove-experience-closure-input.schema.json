@@ -1,1 +1,0 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://schemas.scenario-driven.dev/tooling/prove-experience-closure-input.v1.schema.json","type":"object","additionalProperties":false,"required":["capability","fixtures","results"],"properties":{"capability":{"type":"object"},"fixtures":{"type":"array"},"results":{"type":"object"}}}

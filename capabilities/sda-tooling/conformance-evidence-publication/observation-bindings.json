@@ -1,8 +1,0 @@
-{
-  "bindingType": "observation-bindings.v1",
-  "bindings": [
-    { "conditionId": "language-observation-has-a-result-or-environment-gap", "evaluatorId": "typescript-language-behavior-observation-obligation.v1", "evidenceContractId": "language-behavior-observation-evidence.v1", "configurationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/observe-language-behavior/obligation.js" },
-    { "conditionId": "published-artifact-is-current-attributable-and-complete", "evaluatorId": "typescript-implementation-evidence-publication-obligation.v1", "evidenceContractId": "published-implementation-evidence.v1", "configurationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/publish-implementation-evidence/obligation.js" },
-    { "conditionId": "fixture-language-equivalence-matrix-is-complete", "evaluatorId": "typescript-cross-language-equivalence-obligation.v1", "evidenceContractId": "cross-language-equivalence-evidence.v1", "configurationRef": "artifacts/tools/dist/capabilities/conformance-evidence-publication/derive-cross-language-equivalence/obligation.js" }
-  ]
-}

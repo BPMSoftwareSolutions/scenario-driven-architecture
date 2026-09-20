@@ -10,17 +10,11 @@ languages/kotlin/presentation/android-compose/runtime/src/main/kotlin/scenario/k
 languages/python/src/scenario_kernel/generated/ui_protocol_v3.py text eol=lf
 languages/swift/presentation/swiftui/Sources/ScenarioKernelSwiftUI/Generated/UiProtocolV3.generated.swift text eol=lf
 languages/typescript/src/generated/ui-protocol-v3.generated.ts text eol=lf
-capabilities/sda-platform/project-presentation-capabilities/project-semantic-element-realization/projected/wpf/** text eol=lf
-
-# Projected JSON carriers are digest-bound executable authority. A fresh Windows
-# worktree must materialize the same bytes recorded by their bindings.
-capabilities/**/projected/**/*.json text eol=lf
 
 # Provider admission binds these files by exact bytes; keep their line endings
 # stable across Windows and POSIX checkouts.
 package-lock.json text eol=lf
 kernel/semantic-authority/consumer/node-mechanic-registrations/*.json text eol=lf
-tools/src/primitives/strict-json.ts text eol=lf
 kernel/contracts/execution/scenario-kernel-execution-vector.json text eol=lf
 languages/typescript/runtimes/node/json-authority-ingestion-provider.mjs text eol=lf
 languages/typescript/runtimes/node/proof-binding-evaluation-provider.mjs text eol=lf
@@ -29,58 +23,19 @@ languages/typescript/runtimes/node/admitted-consumer-platform.mjs text eol=lf
 languages/typescript/runtimes/node/platform-effect-provider.mjs text eol=lf
 languages/typescript/runtimes/node/execute-bounded-process.conformance.test.mjs text eol=lf
 languages/typescript/runtimes/node/governed-http-effect-ports.conformance.test.mjs text eol=lf
-capabilities/sda-platform/bind-profile-governed-json-authority-ingestion/profile-governed-json-authority-ingestor.authority.json text eol=lf
-capabilities/sda-platform/verify-json-authority-ingestion-conformance/conformance/json-authority-ingestion-provider-conformance.v1.json text eol=lf
-capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/fixture-manifest.authority.json text eol=lf
-capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/carriers/** text eol=lf
-capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/generic-json-*.json text eol=lf
-capabilities/sda-platform/verify-json-authority-ingestion-conformance/fixtures/schemas/generic-json-*.schema.json text eol=lf
-capabilities/sda-platform/bind-profile-governed-proof-binding-evaluation/profile-governed-proof-binding-evaluator.authority.json text eol=lf
-capabilities/sda-platform/verify-proof-binding-evaluation-conformance/conformance/proof-binding-evaluation-provider-conformance.v1.json text eol=lf
-capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/fixture-manifest.authority.json text eol=lf
-capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/carriers/** text eol=lf
-capabilities/sda-platform/verify-proof-binding-evaluation-conformance/fixtures/generic-proof-binding-profile.v1.json text eol=lf
-capabilities/sda-platform/bind-deterministic-semantic-vector-index/** text eol=lf
-capabilities/sda-platform/verify-semantic-vector-index-conformance/** text eol=lf
-tools/tests/conformance/semantic-vector-index.test.js text eol=lf
 kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json text eol=lf
 
 # Scenario Semantic Carrier validation admission binds provider, grammar,
 # fixtures, and receipts by raw byte digest. Preserve those bytes on Windows.
 languages/typescript/runtimes/node/semantic-carrier-validator/** text eol=lf
-capabilities/sda-platform/bind-scenario-semantic-carrier-validation/** text eol=lf
-capabilities/sda-platform/verify-scenario-semantic-carrier-validation-conformance/** text eol=lf
-tools/tests/conformance/scenario-semantic-carrier-validation.test.js text eol=lf
 
 # Scenario Semantic Carrier extraction admission also binds provider,
 # fixtures, authorities, receipts, and proof sources by raw byte digest.
 languages/typescript/runtimes/node/semantic-carrier-extractor-provider.mjs text eol=lf
-capabilities/sda-platform/bind-scenario-semantic-carrier-extraction/** text eol=lf
-capabilities/sda-platform/verify-scenario-semantic-carrier-extraction-conformance/** text eol=lf
-tools/project-semantic-carrier-extractor-provider-authority.mjs text eol=lf
-tools/tests/conformance/scenario-semantic-carrier-extraction.test.js text eol=lf
 
 # Scenario Semantic Carrier evaluation binds exact provider, profile,
 # acceptance, receipt, and proof authority bytes across platforms.
 languages/typescript/runtimes/node/semantic-carrier-evaluator-provider.mjs text eol=lf
-capabilities/sda-platform/bind-scenario-semantic-carrier-evaluation/** text eol=lf
-capabilities/sda-platform/verify-scenario-semantic-carrier-evaluation-conformance/** text eol=lf
-tools/project-semantic-carrier-evaluator-provider-authority.mjs text eol=lf
-tools/tests/conformance/scenario-semantic-carrier-evaluation.test.js text eol=lf
-
-# The admitted Gherkin compiler and exact-byte fixture corpus use their existing
-# LF blob digests on every host.
-tools/src/gherkin/application/canonical-gherkin-compiler.ts text eol=lf
-capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature text eol=lf
-capabilities/sda-platform/verify-gherkin-compiler-conformance/fixtures/*.feature.md text eol=lf
-tools/tests/conformance/gherkin-semantic-ingestion.test.js text eol=lf
-
-# Wave-0 semantic-corpus candidate authorities and fixtures are byte-addressed
-# across repositories. Executable runtimes are admitted only through projection.
-capabilities/sda-platform/semantic-corpus-derivation/** text eol=lf
-capabilities/sda-platform/verify-semantic-corpus-derivation-conformance/** text eol=lf
-capabilities/sda-platform/semantic-corpus-artifact-repository/** text eol=lf
-capabilities/sda-platform/verify-semantic-corpus-artifact-repository-conformance/** text eol=lf
 
 # Phase-1 durable store mechanic admission pins these kernel authorities by
 # exact bytes; keep line endings stable across Windows and POSIX checkouts.

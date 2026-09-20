@@ -1,7 +1,0 @@
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.scenario-driven.dev/tooling/determine-shape-equivalence-input.v1.schema.json",
-  "title": "Determine Shape Equivalence Input",
-  "description": "A projection plan and admitted implementation facts consumed by the determine-projected-shape-equivalence scenario.",
-  "type": "object"
-}

@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"governed-placement-verification.v1","owningScenarioId":"verify-governed-placement","operations":[{"kind":"invoke-port","portId":"verify-governed-placement-port"}]}]}

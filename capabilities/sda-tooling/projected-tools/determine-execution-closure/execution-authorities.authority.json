@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"execution-closure-evaluation.v1","owningScenarioId":"determine-execution-closure","operations":[{"kind":"invoke-port","portId":"determine-closure-port"}]}]}

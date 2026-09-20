@@ -126,7 +126,7 @@ def test_python_plan_contract_admission_handles_a_ref_bearing_catalog() -> None:
     repository_root = Path(__file__).resolve().parents[4]
     plan = json.loads((
         repository_root
-        / "capabilities/sda-platform/semantic-corpus-artifact-repository/projected/execution-plans/consumer-execution-plan.node.v3.json"
+        / "conformance/corpus/execution-plans/consumer-execution-plan.node.v3.json"
     ).read_text())
     admits = _plan_contract_admission(plan)
     contract_id = "semantic-corpus-artifact-publication-request.v1"

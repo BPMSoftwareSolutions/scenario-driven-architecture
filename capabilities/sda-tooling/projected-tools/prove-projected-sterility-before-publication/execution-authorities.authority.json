@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-prepublication-sterility-proof.v1","owningScenarioId":"prove-projected-sterility-before-publication","operations":[{"kind":"invoke-port","portId":"prove-sterility-port"}]}]}

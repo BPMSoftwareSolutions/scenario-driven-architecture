@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"target-execution-vector-reproduction.v1","owningScenarioId":"reproduce-target-execution-vector","operations":[{"kind":"invoke-port","portId":"reproduce-target-execution-vector-port"}]}]}

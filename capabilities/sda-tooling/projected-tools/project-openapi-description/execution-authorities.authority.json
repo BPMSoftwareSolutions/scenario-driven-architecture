@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"openapi-description-projection.v1","owningScenarioId":"project-openapi-description","operations":[{"kind":"invoke-port","portId":"project-openapi-description-port"}]}]}

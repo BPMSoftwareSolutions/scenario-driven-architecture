@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"implementation-evidence-publication.v1","owningScenarioId":"publish-implementation-evidence","operations":[{"kind":"invoke-port","portId":"publish-implementation-evidence-port"}]}]}

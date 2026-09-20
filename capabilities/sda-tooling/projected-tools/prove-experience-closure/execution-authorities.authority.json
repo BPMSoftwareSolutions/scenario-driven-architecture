@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"consumer-experience-closure-proof.v1","owningScenarioId":"prove-experience-closure","operations":[{"kind":"invoke-port","portId":"prove-experience-closure-port"}]}]}

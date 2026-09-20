@@ -42,14 +42,13 @@ The canonical authority for scenario-driven execution semantics lives in the **k
 - **kernel/** - Language-neutral kernel authority (specification, schemas, contracts, fixtures)
 - **languages/** - Language-specific implementations (C#, Node, Python, Java, Go)
 - **conformance/** - Shared conformance test corpus and validation
-- **capabilities/** - Scenario application domain definitions (independent of runtime)
 - **interfaces/** - Canonical public interface authority and content-addressed projection inputs
 - **governance/** - Workspace governance rules and policies
-- **tools/** - Validation, conformance, and governance tooling
 - **artifacts/** - Reports and generated outputs
 
-The tooling implementation is capability-oriented under
-`capabilities/sda-tooling/` and `tools/src/`. The first executable v2 slice,
+The hand-authored tooling implementation was removed on 2026-09-20 and
+archived to `https://github.com/BPMSoftwareSolutions/sda-legacy`; capability
+authority is read from the estate database. The first executable v2 slice,
 Determine Authority Conformance, runs through the existing Node Scenario
 Kernel while preserving the legacy evidence shape. Enterprise reference
 contracts cover immutable signed bundles, identity- and tenant-scoped

@@ -1,6 +1,0 @@
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.scenario-driven.dev/tooling/target-projection-graph-evidence.v1.schema.json",
-  "title": "Target Projection Graph Evidence",
-  "type": "object"
-}

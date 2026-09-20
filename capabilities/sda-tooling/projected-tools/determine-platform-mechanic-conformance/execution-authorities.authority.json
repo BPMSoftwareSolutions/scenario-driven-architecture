@@ -1,1 +1,0 @@
-{"authorityType":"execution-authorities.v1","executionAuthorities":[{"id":"platform-mechanic-conformance.v1","owningScenarioId":"determine-platform-mechanic-conformance","operations":[{"kind":"invoke-port","portId":"evaluate-platform-mechanics-port"}]}]}
