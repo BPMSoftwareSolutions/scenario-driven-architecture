@@ -27,8 +27,9 @@ export function normalizeSql(value) {
 // The estate's model-definition read and reader identity are declared in the
 // session policy of the data-access authority the kernel's single fixed ground
 // read returns; a different estate schema is a declaration, not a kernel edit.
-export async function pinModel(tx) {
-  await new sql.Request(tx).query("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',@LockMode='Shared',@LockOwner='Transaction',@LockTimeout=30000; IF @r<0 THROW 51000,'Cannot pin inspection model',1;");
+export async function pinModel(tx, { lockMode = 'Shared' } = {}) {
+  if (!['Shared', 'Exclusive'].includes(lockMode)) throw new Error('MODEL_PIN_LOCK_MODE_INVALID');
+  await new sql.Request(tx).input('lock_mode', sql.VarChar(32), lockMode).query("DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',@LockMode=@lock_mode,@LockOwner='Transaction',@LockTimeout=30000; IF @r<0 THROW 51000,'Cannot pin inspection model',1;");
   const pinned = (await new sql.Request(tx).query("SELECT m.estate_model_pk,'sha256:'+LOWER(CONVERT(varchar(64),s.snapshot_digest,2)) snapshot_id,'sha256:'+LOWER(CONVERT(varchar(64),m.mapping_manifest_digest,2)) projection_id FROM source.current_model cm WITH(HOLDLOCK) JOIN source.estate_model m ON m.estate_model_pk=cm.estate_model_pk JOIN source.estate_snapshot s ON s.estate_snapshot_pk=m.estate_snapshot_pk WHERE cm.singleton_id=1")).recordset[0];
   if (!pinned) throw new Error('NO_LOADED_SNAPSHOT');
   return { ...pinned };
@@ -43,7 +44,7 @@ function sessionPolicyStatement(policy, member) {
 
 // One invocation owns one pinned, impersonated connection. Never reuse it across
 // invocations: NO REVERT survives rollback, so its dedicated pool must be closed.
-export async function withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit }, invoke, { beforePin } = {}) {
+export async function withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit }, invoke, { beforePin, isolationLevel } = {}) {
   const started = performance.now();
   const evidence = { connections: 0, pins: 0, readerSwitches: 0, queries: 0 };
   const pool = await connect();
@@ -54,7 +55,7 @@ export async function withDatabaseReadSession({ connect, sql, pinModel, normaliz
     tx = new sql.Transaction(pool);
     tx.on('rollback', () => { begun = false; });
     beginning = true;
-    await tx.begin();
+    await tx.begin(isolationLevel);
     beginning = false;
     begun = true;
     // Bootstrap preflight applies its rollback migration before the same pin and

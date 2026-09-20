@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { prepareDeclaredChange, executePreparedChange } from './declared-change.mjs';
 
 // The kernel boot's irreducible ground: one fixed statement that fetches the
 // declared data-access authority itself. Declarations are rows; if this read
@@ -103,5 +104,10 @@ export async function createDataAccess(context = {}) {
     if (typeof resolver !== 'function') throw new Error('DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:' + entry.sourceKind + ':' + readId);
     return mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
   };
-  return { authority, read };
+  // Changes are resolved from the same pinned authority as reads. Callers name
+  // an operation and parameters; they cannot supply a procedure or SQL text.
+  const prepareChange = (changeId, parameters) => prepareDeclaredChange(authority, changeId, parameters);
+  const executeChange = async (changeId, parameters, options = {}) =>
+    executePreparedChange(prepareChange(changeId, parameters), { ...context, ...options });
+  return { authority, read, prepareChange, executeChange };
 }

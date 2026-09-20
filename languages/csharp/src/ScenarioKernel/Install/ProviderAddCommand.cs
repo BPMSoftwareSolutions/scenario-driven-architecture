@@ -10,8 +10,7 @@ namespace ScenarioKernel.Install;
 /// <summary>
 /// One command adds a provider end to end: author the declared change through
 /// the installed declared read (<c>provider set</c>'s
-/// <c>author-provider-configuration-change</c>), render the install migration
-/// the declared mechanic consumes (<c>model.install_provider_binding_change</c>),
+/// <c>author-provider-configuration-change</c>), prepare a declared change request,
 /// run the lifecycle (dry run, from-transaction preflight, install) and verify
 /// the installed route with a live invocation. Every stage is reported; a HELD
 /// authoring result stops before anything is written or installed.
@@ -24,6 +23,7 @@ namespace ScenarioKernel.Install;
 public static class ProviderAddCommand
 {
     public const string ChangeContract = "provider-binding-change.v1";
+    public const string InstallChangeId = "install-provider-binding-change";
 
     public const string Help = """
         SideFX provider add (resolver 0)
@@ -36,13 +36,13 @@ public static class ProviderAddCommand
                       against the outcome contract and the observed sample and
                       mints the endpoint authority content address; a HELD result
                       installs nothing.
-          render      the install migration is rendered from the declared change
-                      (it calls model.install_provider_binding_change).
-          dry-run     the migration runs uncommitted (ROLLBACK); the result sets
+          prepare     resolve the declared installer and contracts, pin its authority
+                      digest, and bind the change document as a JSON parameter.
+          dry-run     the declared change runs uncommitted (ROLLBACK); the result sets
                       prove the appended route, the contract and the slots.
           preflight   invoke-from-transaction.mjs invokes the target capability
                       from the uncommitted change.
-          install     the same migration commits.
+          install     the same declared change commits after restoring its guards.
           verify      the installed capability is invoked live and its provider
                       testimony reported.
 
@@ -51,7 +51,8 @@ public static class ProviderAddCommand
           --estate DIR        estate root (default: current directory)
           --sda-root DIR      SDA checkout holding the lifecycle runners
                               (default: SDA_ROOT, else <estate>/../scenario-driven-architecture)
-          --workspace DIR     migration/request output (default: %TEMP%\sfx\provider-add)
+          --workspace DIR     change/request output (default: %TEMP%\sfx\provider-add)
+          --config FILE       runtime configuration shared by every lifecycle stage
           --dry-run           stop after the lifecycle preflight; install nothing
           --timeout MS        per lifecycle command bound (default 600000)
           --json              machine-readable stage report
@@ -137,7 +138,15 @@ public static class ProviderAddCommand
         }
     }
 
-    public static async Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr)
+    internal sealed record Dependencies(
+        Func<JsonObject, string, KernelBootConfiguration, Task<JsonObject>> Author,
+        Func<string, JsonObject, KernelBootConfiguration, Task<JsonObject>> Verify,
+        Func<string, int, string[], NodeRun> Run);
+
+    public static Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr) =>
+        ExecuteAsync(options, stderr, new Dependencies(AuthorAsync, VerifyAsync, RunNode));
+
+    internal static async Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr, Dependencies dependencies)
     {
         var specText = ReadInput(options);
         if (JsonNode.Parse(specText) is not JsonObject spec)
@@ -163,8 +172,8 @@ public static class ProviderAddCommand
             ["stages"] = stages
         };
 
-        // ------------------------------------------------ stage 1: author + preflight
-        var authoring = await AuthorAsync(spec, providerId, bootConfiguration);
+        // ------------------------------------------------ stage 1: author
+        var authoring = await dependencies.Author(spec, providerId, bootConfiguration);
         var authorResult = authoring["outcome"]?["result"] as JsonObject;
         // The declared read's own outcome document is the result's outcome; the
         // result's disposition is the read's delivery disposition.
@@ -185,59 +194,80 @@ public static class ProviderAddCommand
             return report;
         }
         var change = authorOutcome?["change"] as JsonObject ?? spec;
-        var digest = authorOutcome?["endpointAuthorityDigest"]?.GetValue<string>();
+        var preflightInput = spec["preflight"]?["input"] as JsonObject
+            ?? throw new KernelInstallException("PROVIDER_PREFLIGHT_INPUT_REQUIRED", "preflight.input is required before installation.", 2);
+        var expected = spec["preflight"]?["expected"] as JsonObject
+            ?? (OptionalText(change["route"] as JsonObject ?? new JsonObject(), "resolvedDisposition") is { } expectedDisposition
+                ? new JsonObject { ["disposition"] = expectedDisposition }
+                : throw new KernelInstallException("PROVIDER_EXPECTED_OUTCOME_REQUIRED", "Declare preflight.expected or route.resolvedDisposition.", 2));
 
-        // ------------------------------------------------ stage 2: render the declared migration
+        // ------------------------------------------------ stage 2: prepare the declared change
         var slug = Slug(providerId);
         var workspace = Path.GetFullPath(OptionalText(options, "workspace")
             ?? Path.Combine(Path.GetTempPath(), "sfx", "provider-add"));
+        // Each invocation owns its request; concurrent adds cannot overwrite it
+        // between dry-run and install.
+        workspace = Path.Combine(workspace, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workspace);
-        var preflightFile = Path.Combine(workspace, $"provider-add-{slug}.preflight.sql");
-        var installFile = Path.Combine(workspace, $"provider-add-{slug}.install.sql");
-        File.WriteAllText(preflightFile, RenderMigration(change, commit: false));
-        File.WriteAllText(installFile, RenderMigration(change, commit: true));
-        stages.Add(new JsonObject
-        {
-            ["stage"] = "render",
-            ["disposition"] = "RENDERED",
-            ["preflightFile"] = preflightFile,
-            ["installFile"] = installFile,
-            ["migrationDigest"] = "sha256:" + Sha256Hex(Encoding.UTF8.GetBytes(File.ReadAllText(installFile)))
-        });
-
+        var changeFile = Path.Combine(workspace, $"provider-add-{slug}.change.json");
+        var changeRequest = CreateChangeRequest(change);
+        File.WriteAllText(changeFile, changeRequest.ToJsonString());
         var sdaRoot = ResolveSdaRoot(options, bootConfiguration);
-        var runner = Path.Combine(sdaRoot, "languages", "typescript", "src", "kernel", "bootstrap", "run-migration.mjs");
+        var runner = Path.Combine(sdaRoot, "languages", "typescript", "src", "kernel", "bootstrap", "run-declared-change.mjs");
         if (!File.Exists(runner))
             throw new KernelInstallException("LIFECYCLE_RUNNER_NOT_FOUND",
                 $"No lifecycle runner at {runner}; supply --sda-root.", 4);
 
+        NodeRun Run(string mode, params string[] extra)
+        {
+            var arguments = new List<string> { mode, changeFile };
+            arguments.AddRange(extra);
+            if (OptionalText(options, "config") is { } configurationFile)
+                arguments.AddRange(["--config", Path.GetFullPath(configurationFile)]);
+            return dependencies.Run(runner, timeoutMs, arguments.ToArray());
+        }
+        var prepared = Run("prepare");
+        var preparation = ExtractDeclaredChangeResult(prepared.StandardOutput);
+        var prepareStage = new JsonObject { ["stage"] = "prepare", ["disposition"] = "FAILED", ["changeFile"] = changeFile };
+        stages.Add(prepareStage);
+        if (prepared.ExitCode != 0 || preparation?["disposition"]?.GetValue<string>() != "PREPARED"
+            || preparation["authorityDigest"] is null || preparation["parametersDigest"] is null || preparation["modelId"] is null)
+        {
+            prepareStage["error"] = Trim(prepared.StandardError);
+            report["disposition"] = "PROVIDER_ADD_FAILED";
+            return report;
+        }
+        changeRequest["authorityDigest"] = preparation["authorityDigest"]!.DeepClone();
+        changeRequest["parametersDigest"] = preparation["parametersDigest"]!.DeepClone();
+        changeRequest["modelId"] = preparation["modelId"]!.DeepClone();
+        File.WriteAllText(changeFile, changeRequest.ToJsonString());
+        prepareStage["disposition"] = "PREPARED";
+        prepareStage["authorityDigest"] = preparation["authorityDigest"]!.DeepClone();
+        prepareStage["requestDigest"] = "sha256:" + Sha256Hex(Encoding.UTF8.GetBytes(File.ReadAllText(changeFile)));
+
         // ------------------------------------------------ stage 3: dry run
-        var dryRun = RunNode(runner, timeoutMs, preflightFile);
+        var dryRun = Run("dry-run");
         stages.Add(LifecycleStage("dry-run", dryRun, expectCommit: false));
+        if (!LifecycleSucceeded(dryRun, "ROLLED_BACK"))
+        {
+            report["disposition"] = "PROVIDER_ADD_FAILED";
+            return report;
+        }
 
         // ------------------------------------------------ stage 4: from-transaction preflight
-        var preflightInput = spec["preflight"]?["input"];
-        if (preflightInput is not null)
+        var requestFile = Path.Combine(workspace, $"provider-add-{slug}.request.json");
+        File.WriteAllText(requestFile, preflightInput.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        var preflightRun = Run("preflight", "--capability", capabilityId, "--input", requestFile);
+        var preflightStage = LifecycleStage("preflight", preflightRun, expectCommit: false);
+        var preflightResult = ExtractDeclaredChangeResult(preflightRun.StandardOutput)?["outcome"] as JsonObject;
+        var preflightOutcome = preflightResult?["outcome"] as JsonObject ?? preflightResult;
+        preflightStage["outcome"] = preflightOutcome?.DeepClone();
+        stages.Add(preflightStage);
+        if (!LifecycleSucceeded(preflightRun, "ROLLED_BACK") || !OutcomeMatches(preflightOutcome, expected))
         {
-            var requestFile = Path.Combine(workspace, $"provider-add-{slug}.request.json");
-            File.WriteAllText(requestFile, preflightInput.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-            var invokeRunner = Path.Combine(sdaRoot, "languages", "typescript", "src", "kernel", "bootstrap", "invoke-from-transaction.mjs");
-            var preflightRun = RunNode(invokeRunner, timeoutMs, preflightFile, capabilityId, requestFile);
-            var stage = LifecycleStage("preflight", preflightRun, expectCommit: false);
-            if (preflightRun.ExitCode == 0)
-            {
-                stage["outcome"] = ExtractPreflightOutcome(preflightRun.StandardOutput);
-            }
-            stages.Add(stage);
-            if (preflightRun.ExitCode != 0)
-            {
-                report["disposition"] = "PROVIDER_ADD_FAILED";
-                return report;
-            }
-        }
-        else
-        {
-            stages.Add(new JsonObject { ["stage"] = "preflight", ["disposition"] = "SKIPPED_NO_PREFLIGHT_INPUT" });
+            preflightStage["disposition"] = "FAILED";
+            report["disposition"] = "PROVIDER_ADD_FAILED";
+            return report;
         }
 
         if (options["dryRun"]?.GetValue<bool>() == true)
@@ -249,9 +279,9 @@ public static class ProviderAddCommand
         }
 
         // ------------------------------------------------ stage 5: install
-        var installRun = RunNode(runner, timeoutMs, installFile);
+        var installRun = Run("install");
         stages.Add(LifecycleStage("install", installRun, expectCommit: true));
-        if (installRun.ExitCode != 0)
+        if (!LifecycleSucceeded(installRun, "COMMITTED"))
         {
             report["disposition"] = "PROVIDER_ADD_FAILED";
             return report;
@@ -261,15 +291,14 @@ public static class ProviderAddCommand
         // ------------------------------------------------ stage 6: verify live
         var verify = spec["verify"] as JsonObject;
         var verifyCapability = verify?["capabilityId"]?.GetValue<string>() ?? capabilityId;
-        var verifyInput = verify?["input"] as JsonObject ?? spec["preflight"]?["input"] as JsonObject;
-        if (verifyInput is not null)
+        var verifyInput = verify?["input"] as JsonObject ?? preflightInput;
+        var verified = await dependencies.Verify(verifyCapability, verifyInput, bootConfiguration);
+        stages.Add(verified);
+        if (!OutcomeMatches(verified["outcome"] as JsonObject, verify?["expected"] as JsonObject ?? expected))
         {
-            var verified = await VerifyAsync(verifyCapability, verifyInput, bootConfiguration);
-            stages.Add(verified);
-        }
-        else
-        {
-            stages.Add(new JsonObject { ["stage"] = "verify", ["disposition"] = "SKIPPED_NO_VERIFY_INPUT" });
+            verified["disposition"] = "FAILED";
+            report["disposition"] = "PROVIDER_ADD_FAILED";
+            return report;
         }
         report["disposition"] = "PROVIDER_ADD_INSTALLED";
         return report;
@@ -318,37 +347,26 @@ public static class ProviderAddCommand
         };
     }
 
-    /// <summary>
-    /// The migration the declared install mechanic consumes. It carries no
-    /// provider meaning: the change document is the declaration and
-    /// model.install_provider_binding_change is the declared installer.
-    /// </summary>
-    public static string RenderMigration(JsonObject change, bool commit)
+    public static JsonObject CreateChangeRequest(JsonObject change) => new()
     {
-        var document = change.ToJsonString(new JsonSerializerOptions { WriteIndented = false }).Replace("'", "''");
-        var disposition = commit ? "COMMIT" : "ROLLBACK";
-        return $"""
-            -- generated by sfx provider add; the declared change is the document below.
-            -- installation is the standard lifecycle: run-migration.mjs, from-transaction preflight, commit.
-            SET NOCOUNT ON;
-            SET XACT_ABORT ON;
-            DECLARE @trigger_name nvarchar(517), @triggers CURSOR;
-            SET @triggers=CURSOR LOCAL FAST_FORWARD FOR
-             SELECT QUOTENAME(s.name)+N'.'+QUOTENAME(t.name)
-             FROM sys.triggers t JOIN sys.objects o ON o.object_id=t.parent_id
-             JOIN sys.schemas s ON s.schema_id=o.schema_id
-             WHERE o.type='U' AND s.name IN ('model','source')
-             AND (t.name LIKE 'guard%' OR t.name LIKE '%immutable%');
-            OPEN @triggers;
-            FETCH NEXT FROM @triggers INTO @trigger_name;
-            WHILE @@FETCH_STATUS=0 BEGIN EXEC(N'DROP TRIGGER '+@trigger_name); FETCH NEXT FROM @triggers INTO @trigger_name; END;
-            CLOSE @triggers; DEALLOCATE @triggers;
-            GO
-            BEGIN TRANSACTION;
-            EXEC model.install_provider_binding_change @document = N'{document}';
-            SELECT N'provider_change_installed' AS result_set;
-            {disposition} TRANSACTION;
-            """;
+        ["requestType"] = "declared-change-request.v1",
+        ["changeId"] = InstallChangeId,
+        ["parameters"] = new JsonObject { ["document"] = change.DeepClone() }
+    };
+
+    private static bool OutcomeMatches(JsonObject? outcome, JsonObject expected) =>
+        outcome is not null && expected.Count > 0 && expected.All(pair =>
+            JsonNode.DeepEquals(pair.Key.Split('.').Aggregate((JsonNode?)outcome, (value, key) =>
+                value is JsonObject member ? member[key] : null), pair.Value));
+
+    private static bool LifecycleSucceeded(NodeRun run, string disposition) =>
+        run.ExitCode == 0 && ExtractDeclaredChangeResult(run.StandardOutput)?["disposition"]?.GetValue<string>() == disposition;
+
+    private static JsonObject? ExtractDeclaredChangeResult(string output)
+    {
+        var line = output.Split('\n').LastOrDefault(line => line.StartsWith("DECLARED_CHANGE ", StringComparison.Ordinal));
+        try { return line is null ? null : JsonNode.Parse(line["DECLARED_CHANGE ".Length..]) as JsonObject; }
+        catch (JsonException) { return null; }
     }
 
     private static string ResolveSdaRoot(JsonObject options, KernelBootConfiguration bootConfiguration)
@@ -369,7 +387,7 @@ public static class ProviderAddCommand
         return builder.ToString().Trim('-');
     }
 
-    private sealed record NodeRun(int ExitCode, string StandardOutput, string StandardError);
+    internal sealed record NodeRun(int ExitCode, string StandardOutput, string StandardError);
 
     private static NodeRun RunNode(string script, int timeoutMs, params string[] arguments)
     {
@@ -401,38 +419,13 @@ public static class ProviderAddCommand
         var value = new JsonObject
         {
             ["stage"] = stage,
-            ["disposition"] = run.ExitCode == 0 ? (expectCommit ? "COMMITTED" : "ROLLED_BACK") : "FAILED",
+            ["disposition"] = LifecycleSucceeded(run, expectCommit ? "COMMITTED" : "ROLLED_BACK")
+                ? (expectCommit ? "COMMITTED" : "ROLLED_BACK") : "FAILED",
             ["exitCode"] = run.ExitCode
         };
         if (run.ExitCode != 0)
             value["error"] = Trim(run.StandardError.Length > 0 ? run.StandardError : run.StandardOutput);
         return value;
-    }
-
-    /// <summary>
-    /// The preflight's last OUTCOME line is the live invocation result; only the
-    /// canonical disposition, variant and provider testimony are retained.
-    /// </summary>
-    public static JsonObject? ExtractPreflightOutcome(string standardOutput)
-    {
-        foreach (var line in standardOutput.Split('\n').Reverse())
-        {
-            if (!line.StartsWith("OUTCOME ", StringComparison.Ordinal)) continue;
-            try
-            {
-                var outcome = JsonNode.Parse(line["OUTCOME ".Length..]) as JsonObject;
-                if (outcome is null) return null;
-                var canonical = outcome["outcome"] as JsonObject ?? outcome;
-                return new JsonObject
-                {
-                    ["disposition"] = canonical["disposition"]?.DeepClone() ?? outcome["disposition"]?.DeepClone(),
-                    ["outcomeVariant"] = outcome["outcomeVariant"]?.DeepClone(),
-                    ["providerTestimony"] = canonical["providerTestimony"]?.DeepClone()
-                };
-            }
-            catch (JsonException) { return null; }
-        }
-        return null;
     }
 
     private static string Trim(string value)

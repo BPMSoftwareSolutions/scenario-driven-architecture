@@ -7,6 +7,7 @@ import { createDatabaseConnectBoundary, connectionString, sql } from './database
 import { withDatabaseReadSession, digest, hash, normalizeSql, pinModel, stable } from './database-read-session.mjs';
 import { readAuthority } from './authority-read.mjs';
 import { invokeDeclaredCapabilityInSession } from './invocation-boot.mjs';
+import { executeDeclaredChangeInTransaction } from './execute-declared-change.mjs';
 
 // The lifecycle preflight on the kernel ground. It applies an authored rollback
 // experiment uncommitted inside one pinned read session, reads and invokes the
@@ -52,21 +53,25 @@ function physicalTraceOverrides() {
   };
 }
 
-export async function invokeFromTransaction({ experimentFile, capabilityId = 'hello-world-sql', inputFile, casesFile, bundleFile, bootConfiguration } = {}) {
-  if (typeof experimentFile !== 'string' || experimentFile.length === 0) throw new Error('PREFLIGHT_EXPERIMENT_FILE_REQUIRED');
+export async function invokeFromTransaction({ experimentFile, declaredChangeFile, capabilityId = 'hello-world-sql', inputFile, casesFile, bundleFile, bootConfiguration } = {}) {
+  if (Boolean(experimentFile) === Boolean(declaredChangeFile)) throw new Error('PREFLIGHT_ONE_CHANGE_SOURCE_REQUIRED');
   const config = bootConfiguration ?? readKernelBootConfiguration();
   const { connectionCredentialReference, queryRowLimit, requestTimeoutMs, sdaRoot, credentialVault } = config;
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
   const input = JSON.parse(await fs.readFile(inputFile ?? path.resolve('examples/hello-world-sql.request.json'), 'utf8'));
-  const experiment = await fs.readFile(experimentFile, 'utf8');
-  const at = experiment.lastIndexOf('ROLLBACK TRANSACTION;');
-  if (at < 0) throw new Error('NO_ROLLBACK_IN_EXPERIMENT');
-  const batches = experiment.slice(0, at).split(/^\s*GO\s*$/mi).map(batch => batch.trim()).filter(Boolean);
+  const changeRequest = declaredChangeFile ? JSON.parse(await fs.readFile(declaredChangeFile, 'utf8')) : null;
+  let batches = [];
+  if (experimentFile) {
+    const experiment = await fs.readFile(experimentFile, 'utf8');
+    const at = experiment.lastIndexOf('ROLLBACK TRANSACTION;');
+    if (at < 0) throw new Error('NO_ROLLBACK_IN_EXPERIMENT');
+    batches = experiment.slice(0, at).split(/^\s*GO\s*$/mi).map(batch => batch.trim()).filter(Boolean);
+  }
   const effectContextOverrides = physicalTraceOverrides();
 
-  const outcome = { experimentFile, capabilityId, input, readPath: null, result: null };
+  const outcome = { experimentFile, declaredChangeFile, capabilityId, input, readPath: null, result: null };
   try {
     await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
       async (readQuery, sessionEvidence) => {
@@ -116,9 +121,10 @@ export async function invokeFromTransaction({ experimentFile, capabilityId = 'he
         }
       },
       { beforePin: async tx => {
-        for (const batch of batches) await new sql.Request(tx).batch(batch);
+        if (changeRequest) outcome.change = await executeDeclaredChangeInTransaction({ transaction: tx, sql, request: changeRequest });
+        else for (const batch of batches) await new sql.Request(tx).batch(batch);
         console.log('EXPERIMENT APPLIED (uncommitted)');
-      } });
+      }, isolationLevel: changeRequest ? sql.ISOLATION_LEVEL.SERIALIZABLE : undefined });
   } catch (error) {
     outcome.error = { message: error.message, stack: error.stack };
   }

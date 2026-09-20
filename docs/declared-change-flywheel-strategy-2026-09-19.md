@@ -5,6 +5,11 @@
 **Scope:** `provider add` lifecycle, declared change documents, the data-access fabric, estate schema projection, authoring
 **Related:** [data-access fabric](data-access-fabric-design-2026-09-19.md), [statement authority and blocking](statement-authority-and-violation-blocking-strategy-2026-09-19.md), [SEJ resolver opportunity](semantic-executable-json-resolver-opportunity-research-2026-09-19.md), ADR-0012, ADR-0013
 
+**Implementation update:** Sequencing steps 1–2 are implemented for the provider
+pilot. `prepare` replaces `render`; the request uses bound parameters and a
+restoring guard scope. See [implementation and live verification](declared-change-provider-pilot-2026-09-19.md).
+The proposal below records the starting state and downstream sequence.
+
 ## Summary
 
 The flywheel already exists. It runs end to end, today, for exactly one artifact
