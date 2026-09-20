@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "declared-change.v1",
+  "title": "Declared change envelope",
+  "description": "The selected estate authority must separately admit the kind, payload contract, installer and privileges. This structural schema alone grants nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractId", "changeKind", "payload"],
+  "properties": {
+    "contractId": { "const": "declared-change.v1" },
+    "changeKind": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "required": ["contractId"],
+      "properties": { "contractId": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

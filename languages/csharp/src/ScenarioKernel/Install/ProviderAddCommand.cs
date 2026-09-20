@@ -23,7 +23,6 @@ namespace ScenarioKernel.Install;
 public static class ProviderAddCommand
 {
     public const string ChangeContract = "provider-binding-change.v1";
-    public const string InstallChangeId = "install-provider-binding-change";
 
     public const string Help = """
         SideFX provider add (resolver 0)
@@ -151,6 +150,7 @@ public static class ProviderAddCommand
         var specText = ReadInput(options);
         if (JsonNode.Parse(specText) is not JsonObject spec)
             throw new KernelInstallException("PROVIDER_SPEC_INVALID", "The change document must be a JSON object.", 2);
+        spec = ProviderPayload(spec);
         var providerId = OptionalText(spec, "providerId")
             ?? throw new KernelInstallException("PROVIDER_SPEC_INVALID", "The change document declares no providerId.", 2);
         var capabilityId = OptionalText(spec, "capabilityId")
@@ -200,6 +200,7 @@ public static class ProviderAddCommand
             ?? (OptionalText(change["route"] as JsonObject ?? new JsonObject(), "resolvedDisposition") is { } expectedDisposition
                 ? new JsonObject { ["disposition"] = expectedDisposition }
                 : throw new KernelInstallException("PROVIDER_EXPECTED_OUTCOME_REQUIRED", "Declare preflight.expected or route.resolvedDisposition.", 2));
+        change["preflight"] = spec["preflight"]!.DeepClone();
 
         // ------------------------------------------------ stage 2: prepare the declared change
         var slug = Slug(providerId);
@@ -255,9 +256,7 @@ public static class ProviderAddCommand
         }
 
         // ------------------------------------------------ stage 4: from-transaction preflight
-        var requestFile = Path.Combine(workspace, $"provider-add-{slug}.request.json");
-        File.WriteAllText(requestFile, preflightInput.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-        var preflightRun = Run("preflight", "--capability", capabilityId, "--input", requestFile);
+        var preflightRun = Run("preflight");
         var preflightStage = LifecycleStage("preflight", preflightRun, expectCommit: false);
         var preflightResult = ExtractDeclaredChangeResult(preflightRun.StandardOutput)?["outcome"] as JsonObject;
         var preflightOutcome = preflightResult?["outcome"] as JsonObject ?? preflightResult;
@@ -347,11 +346,26 @@ public static class ProviderAddCommand
         };
     }
 
+    internal static JsonObject ProviderPayload(JsonObject change)
+    {
+        if (OptionalText(change, "contractId") == "declared-change.v1")
+        {
+            if (change.Any(member => member.Key is not ("contractId" or "changeKind" or "payload"))
+                || OptionalText(change, "changeKind") != "provider-binding"
+                || change["payload"] is not JsonObject payload)
+                throw new KernelInstallException("PROVIDER_CHANGE_KIND_REJECTED", "provider add requires the provider-binding change kind.", 2);
+            change = payload;
+        }
+        if (OptionalText(change, "contractId") != ChangeContract)
+            throw new KernelInstallException("PROVIDER_CHANGE_KIND_REJECTED", "The provider payload contract is invalid.", 2);
+        return (JsonObject)change.DeepClone();
+    }
+
     public static JsonObject CreateChangeRequest(JsonObject change) => new()
     {
-        ["requestType"] = "declared-change-request.v1",
-        ["changeId"] = InstallChangeId,
-        ["parameters"] = new JsonObject { ["document"] = change.DeepClone() }
+        ["requestType"] = "declared-change-request.v2",
+        ["change"] = new JsonObject { ["contractId"] = "declared-change.v1",
+            ["changeKind"] = "provider-binding", ["payload"] = ProviderPayload(change) }
     };
 
     private static bool OutcomeMatches(JsonObject? outcome, JsonObject expected) =>

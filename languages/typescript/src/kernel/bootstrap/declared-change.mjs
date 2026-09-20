@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import Ajv from 'ajv';
+import { resolveChangeVerification } from './change-verification.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const text = value => typeof value === 'string' && value.length > 0;
@@ -18,14 +19,62 @@ function contractValidator(authority, contractId) {
   return new Ajv({ strict: true, allErrors: true }).compile(schema);
 }
 
+function one(entries, key, value, code) {
+  if (!text(value)) fail(code, value);
+  const matches = Array.isArray(entries) ? entries.filter(entry => object(entry) && entry[key] === value) : [];
+  if (matches.length !== 1) fail(code, value);
+  return matches[0];
+}
+
+// The envelope is the only caller-controlled install selection. The kind's
+// separately declared admission policy grants one installer and named guard
+// scopes; a request cannot supply SQL, privileges, a changeId, or parameters.
+// Operations deliberately live outside the retired `changes` catalogue: a v1
+// transport runtime cannot discover them while ignoring per-kind admission.
+function resolveKind(authority, change) {
+  if (!object(change) || change.contractId !== 'declared-change.v1' || !text(change.changeKind) || !object(change.payload)
+    || Object.keys(change).some(key => !['contractId', 'changeKind', 'payload'].includes(key)))
+    fail('DECLARED_CHANGE_ENVELOPE_INVALID');
+  const kind = one(authority.changeKinds, 'changeKind', change.changeKind, 'DECLARED_CHANGE_KIND_NOT_ADMITTED');
+  const admission = one(authority.changeAdmissions, 'admissionId', kind.admissionId, 'DECLARED_CHANGE_ADMISSION_REQUIRED');
+  if (admission.lifecycle !== 'ADMITTED' || admission.changeKind !== kind.changeKind
+    || admission.payloadContract !== kind.payloadContract || change.payload.contractId !== kind.payloadContract)
+    fail('DECLARED_CHANGE_KIND_CONTRACT_MISMATCH', kind.changeKind);
+  if (!contractValidator(authority, kind.payloadContract)(change.payload)
+    || !contractValidator(authority, admission.payloadAdmissionContract)(change.payload))
+    fail('DECLARED_CHANGE_INPUT_REJECTED', kind.changeKind);
+  const install = kind.install;
+  if (!object(install) || !text(install.changeId) || !text(install.parameterName)
+    || admission.changeId !== install.changeId || admission.parameterName !== install.parameterName)
+    fail('DECLARED_CHANGE_INSTALL_NOT_GRANTED', kind.changeKind);
+  const privileges = admission.privileges;
+  if (!object(privileges) || Object.keys(privileges).some(key => !['executeProcedure', 'suspendGuardSets'].includes(key))
+    || !object(privileges.executeProcedure)
+    || Object.keys(privileges.executeProcedure).some(key => !['sourceKind', 'name'].includes(key))
+    || !Array.isArray(privileges.suspendGuardSets)
+    || !privileges.suspendGuardSets.every(text)) fail('DECLARED_CHANGE_PRIVILEGES_REQUIRED', kind.changeKind);
+  if (!text(admission.readId)) fail('DECLARED_CHANGE_ADMISSION_READ_REQUIRED', kind.changeKind);
+  const read = one(authority.reads, 'readId', admission.readId, 'DECLARED_CHANGE_ADMISSION_READ_REQUIRED');
+  if (read.classification !== 'observation') fail('DECLARED_CHANGE_ADMISSION_READ_REQUIRED', kind.changeKind);
+  const validateAdmission = contractValidator(authority, admission.resultContract);
+  resolveChangeVerification(kind.verification, change.payload);
+  return { kind, admission, privileges, validateAdmission };
+}
+
 // Admission is completed before any guard is suspended. The pilot vocabulary is
 // deliberately bounded: JSON parameters, a named procedure, one serializable
 // transaction, explicit DML trigger identities, and a result recordset contract.
-export function prepareDeclaredChange(authority, changeId, parameters) {
-  if (!Array.isArray(authority.changes)) fail('DECLARED_CHANGE_NOT_DECLARED', changeId);
-  const matches = authority.changes.filter(entry => entry.changeId === changeId);
+export function prepareDeclaredChange(authority, change) {
+  const { kind, admission, privileges, validateAdmission } = resolveKind(authority, change);
+  const changeId = kind.install.changeId;
+  const parameters = { [kind.install.parameterName]: change.payload };
+  if (!Array.isArray(authority.changeOperations)) fail('DECLARED_CHANGE_NOT_DECLARED', changeId);
+  const matches = authority.changeOperations.filter(entry => entry.changeId === changeId);
   if (matches.length !== 1) fail(matches.length ? 'DECLARED_CHANGE_ID_DUPLICATED' : 'DECLARED_CHANGE_NOT_DECLARED', changeId);
   const entry = structuredClone(matches[0]);
+  if (entry.sourceKind !== privileges.executeProcedure.sourceKind || entry.operation?.kind !== 'procedure'
+    || entry.operation.name !== privileges.executeProcedure.name)
+    fail('DECLARED_CHANGE_INSTALL_NOT_GRANTED', kind.changeKind);
   if (entry.classification !== 'effect') fail('DECLARED_CHANGE_EFFECT_REQUIRED', changeId);
   if (entry.sourceKind !== 'tsql') fail('DECLARED_CHANGE_SOURCE_NOT_SUPPORTED', entry.sourceKind);
   if (entry.scope?.transaction !== 'required' || entry.scope?.isolation !== 'serializable') fail('DECLARED_CHANGE_SCOPE_REQUIRED', changeId);
@@ -34,6 +83,8 @@ export function prepareDeclaredChange(authority, changeId, parameters) {
     fail('DECLARED_CHANGE_PROCEDURE_REQUIRED', changeId);
   if (!object(parameters) || !Array.isArray(entry.parameters) || entry.parameters.length === 0)
     fail('DECLARED_CHANGE_PARAMETERS_REQUIRED', changeId);
+  if (entry.parameters.length !== 1 || entry.parameters[0].name !== kind.install.parameterName
+    || entry.parameters[0].contract !== kind.payloadContract) fail('DECLARED_CHANGE_KIND_CONTRACT_MISMATCH', kind.changeKind);
   const names = new Set();
   for (const parameter of entry.parameters) {
     if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(parameter.name ?? '') || names.has(parameter.name)
@@ -48,6 +99,8 @@ export function prepareDeclaredChange(authority, changeId, parameters) {
   for (const condition of entry.preconditions) {
     if (!text(condition.declaredGuardSuspension) || condition.restoreRequired !== true)
       fail('DECLARED_CHANGE_GUARD_RESTORE_REQUIRED', changeId);
+    if (!privileges.suspendGuardSets.includes(condition.declaredGuardSuspension))
+      fail('DECLARED_CHANGE_GUARD_NOT_GRANTED', condition.declaredGuardSuspension);
     const sets = (authority.guardSuspensions ?? []).filter(set => set.guardSetId === condition.declaredGuardSuspension);
     if (sets.length !== 1 || !Array.isArray(sets[0].guards)) fail('DECLARED_CHANGE_GUARD_SET_NOT_DECLARED', condition.declaredGuardSuspension);
     for (const guard of sets[0].guards) {
@@ -59,8 +112,9 @@ export function prepareDeclaredChange(authority, changeId, parameters) {
     }
   }
   const validateResult = contractValidator(authority, entry.resultContract);
-  return { entry, parameters: structuredClone(parameters), guards, validateResult,
-    authorityDigest: changeAuthorityDigest(authority), parametersDigest: changeAuthorityDigest(parameters) };
+  return { entry, change: structuredClone(change), kind: structuredClone(kind), admission: structuredClone(admission),
+    parameters: structuredClone(parameters), guards, validateResult, validateAdmission,
+    authorityDigest: changeAuthorityDigest(authority), parametersDigest: changeAuthorityDigest(change) };
 }
 
 const quote = value => '[' + value.replaceAll(']', ']]') + ']';
@@ -130,6 +184,6 @@ export async function executePreparedChange(plan, { sql, transaction } = {}) {
     } catch (error) { failure = failure ? new AggregateError([failure, error], 'DECLARED_CHANGE_AND_GUARD_RESTORE_FAILED') : error; }
   }
   if (failure) throw failure;
-  return { changeId: plan.entry.changeId, authorityDigest: plan.authorityDigest,
+  return { changeId: plan.entry.changeId, changeKind: plan.kind.changeKind, authorityDigest: plan.authorityDigest,
     guardsRestored: observed.length, recordsets: result.recordsets };
 }

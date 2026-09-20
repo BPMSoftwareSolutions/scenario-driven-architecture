@@ -1,0 +1,70 @@
+{
+  "contractId": "declared-change.v1",
+  "changeKind": "scenario-registration",
+  "payload": {
+    "contractId": "scenario-registration-change.v1",
+    "capabilityId": "say-hello-world",
+    "scenario": {
+      "scenarioId": "declared-change-hello-world",
+      "name": "Register a scenario through the admitted change family",
+      "inputId": "hello-world-request",
+      "inputContract": "hello-world-request.v1",
+      "eventId": "declared-change-hello-world-requested",
+      "eventAuthority": "declared-change-hello-world.v1",
+      "outcomeId": "hello-world-greeting",
+      "outcomeContract": "hello-world-greeting.v1",
+      "terminal": true,
+      "root": false,
+      "given": "an admitted non-root scenario change",
+      "when": "its fixture invokes the registered scenario",
+      "then": "the exact greeting is Hello, World!"
+    },
+    "operations": [
+      {
+        "operationId": "declared-change-hello-world.operation.1",
+        "kind": "invoke-port",
+        "portId": "say-hello-world-port"
+      }
+    ],
+    "portBindings": [
+      {
+        "configuration": {
+          "transformationAuthorityRef": "semantic-transformation.authority.json",
+          "transformationId": "say-hello-world-transform.v1"
+        },
+        "platformCapabilityId": "sda-authority-transformation-port.v1",
+        "portId": "say-hello-world-port"
+      }
+    ],
+    "fixtures": [
+      {
+        "fixtureId": "declared-change-hello-world-exact-greeting",
+        "input": {
+          "contractId": "hello-world-request.v1",
+          "payload": {}
+        },
+        "expected": {
+          "disposition": "terminated",
+          "terminalScenarioId": "declared-change-hello-world",
+          "scenarioSequence": [
+            "declared-change-hello-world"
+          ],
+          "outcomeAssertions": [
+            {
+              "conditionId": "exact-contract",
+              "operator": "equals",
+              "path": "contractId",
+              "value": "hello-world-greeting.v1"
+            },
+            {
+              "conditionId": "exact-message",
+              "operator": "equals",
+              "path": "payload.message",
+              "value": "Hello, World!"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

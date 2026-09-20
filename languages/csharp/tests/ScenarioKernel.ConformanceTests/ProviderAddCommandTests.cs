@@ -18,10 +18,11 @@ public sealed class ProviderAddCommandTests
     {
         var change = ChangeDocument();
         var request = ProviderAddCommand.CreateChangeRequest(change);
-        Assert.Equal("install-provider-binding-change", request["changeId"]!.GetValue<string>());
-        Assert.True(JsonNode.DeepEquals(change, request["parameters"]!["document"]));
+        Assert.Equal("declared-change-request.v2", request["requestType"]!.GetValue<string>());
+        Assert.Equal("provider-binding", request["change"]!["changeKind"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(change, request["change"]!["payload"]));
         change["providerId"] = "changed";
-        Assert.Equal("fixture/provider", request["parameters"]!["document"]!["providerId"]!.GetValue<string>());
+        Assert.Equal("fixture/provider", request["change"]!["payload"]!["providerId"]!.GetValue<string>());
         Assert.Null(request["operation"]);
         Assert.Null(request["statement"]);
     }
@@ -56,7 +57,7 @@ public sealed class ProviderAddCommandTests
                 preparedFile ??= args[1];
                 Assert.Equal(preparedFile, args[1]);
                 var request = JsonNode.Parse(File.ReadAllText(args[1]))!;
-                Assert.Equal("O'Brien'; COMMIT; -- 雪", request["parameters"]!["document"]!["preflight"]!["input"]!["value"]!.GetValue<string>());
+                Assert.Equal("O'Brien'; COMMIT; -- 雪", request["change"]!["payload"]!["preflight"]!["input"]!["value"]!.GetValue<string>());
                 if (mode != "prepare") Assert.Equal("sha256:fixture", request["authorityDigest"]!.GetValue<string>());
                 if (mode == fail && !badReceipt) return new ProviderAddCommand.NodeRun(1, "", "fixture failure");
                 var result = new JsonObject { ["disposition"] = mode switch
@@ -81,6 +82,19 @@ public sealed class ProviderAddCommandTests
             return (report, calls);
         }
         finally { if (Directory.Exists(workspace)) Directory.Delete(workspace, recursive: true); }
+    }
+
+    [Fact]
+    public void EnvelopeAndLegacyProviderDocumentProduceTheSameRequest()
+    {
+        var legacy = ProviderAddCommand.CreateChangeRequest(ChangeDocument());
+        Assert.True(JsonNode.DeepEquals(legacy, ProviderAddCommand.CreateChangeRequest(legacy["change"]!.AsObject())));
+        var wrong = legacy["change"]!.DeepClone().AsObject();
+        wrong["changeKind"] = "scenario-registration";
+        Assert.Throws<KernelInstallException>(() => ProviderAddCommand.CreateChangeRequest(wrong));
+        wrong["changeKind"] = "provider-binding";
+        wrong["privileges"] = new JsonObject();
+        Assert.Throws<KernelInstallException>(() => ProviderAddCommand.CreateChangeRequest(wrong));
     }
 
     [Fact]

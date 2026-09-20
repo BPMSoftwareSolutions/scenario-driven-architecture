@@ -8,6 +8,8 @@
 **Implementation update:** Sequencing steps 1–2 are implemented for the provider
 pilot. `prepare` replaces `render`; the request uses bound parameters and a
 restoring guard scope. See [implementation and live verification](declared-change-provider-pilot-2026-09-19.md).
+Step 3 now adds `declared-change.v1`, mandatory per-kind admission, and a bounded
+scenario-registration pilot. See [family implementation and verification](declared-change-family-2026-09-19.md).
 The proposal below records the starting state and downstream sequence.
 
 ## Summary

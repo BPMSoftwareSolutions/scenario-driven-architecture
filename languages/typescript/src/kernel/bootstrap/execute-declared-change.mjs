@@ -1,27 +1,32 @@
 import { createDataAccess } from './data-access.mjs';
 import { pinModel } from './database-read-session.mjs';
+import { executePreparedChange } from './declared-change.mjs';
 
 // Authority is read on the same model pin and connection as the write. Preparing
 // retains its digest and model identity so dry-run/preflight/install cannot
 // silently resolve different declarations or a different selected estate.
 export async function resolveChangeInTransaction({ transaction, sql, request, pin = pinModel, prepare = false }) {
-  if (request?.requestType !== 'declared-change-request.v1' || typeof request.changeId !== 'string')
+  if (request?.requestType !== 'declared-change-request.v2'
+    || Object.keys(request).some(key => !['requestType', 'change', 'authorityDigest', 'parametersDigest', 'modelId'].includes(key)))
     throw new Error('DECLARED_CHANGE_REQUEST_INVALID');
   const pinned = await pin(transaction, { lockMode: 'Exclusive' });
   const access = await createDataAccess({ sql, transaction,
-    query: statement => new sql.Request(transaction).input('estate_model_pk', sql.BigInt, pinned.estate_model_pk).query(statement) });
-  const plan = access.prepareChange(request.changeId, request.parameters);
+    query: (statement, { input } = {}) => new sql.Request(transaction)
+      .input('estate_model_pk', sql.BigInt, pinned.estate_model_pk)
+      .input('input', sql.NVarChar(sql.MAX), input === undefined ? null : JSON.stringify(input)).query(statement) });
+  const plan = access.prepareChange(request.change);
   const modelId = String(pinned.estate_model_pk);
   if (!prepare && (request.authorityDigest !== plan.authorityDigest || request.modelId !== modelId))
     throw new Error('DECLARED_CHANGE_AUTHORITY_CHANGED_REPREPARE');
   if (!prepare && request.parametersDigest !== plan.parametersDigest)
     throw new Error('DECLARED_CHANGE_PARAMETERS_CHANGED_REPREPARE');
-  return { access, plan, modelId };
+  const admittedPlan = await access.admitChange(request.change);
+  return { access, plan: admittedPlan, modelId };
 }
 
 export async function executeDeclaredChangeInTransaction(context) {
-  const { access, modelId } = await resolveChangeInTransaction(context);
-  return { ...await access.executeChange(context.request.changeId, context.request.parameters), modelId };
+  const { plan, modelId } = await resolveChangeInTransaction(context);
+  return { ...await executePreparedChange(plan, context), modelId };
 }
 
 // This scope owns exactly one transaction. Named procedures must not manage its

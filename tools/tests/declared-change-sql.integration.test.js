@@ -1,6 +1,7 @@
 "use strict";
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { admitFixtureKind, fixtureChange } = require('./fixtures/declared-change-authority');
 const { randomUUID } = require('node:crypto');
 
 // Opt-in: uses only uniquely named fixture objects and removes them in finally.
@@ -19,7 +20,7 @@ test('SQL Server: bound writes, restoring guards, rollback and commit', {
   const suffix = randomUUID().replaceAll('-', '');
   const table = 'sda_change_rows_' + suffix, procedure = 'sda_change_install_' + suffix;
   const guard = 'sda_change_guard_' + suffix, disabled = 'sda_change_disabled_' + suffix;
-  const authority = { reads: [], changes: [{ changeId: 'fixture', sourceKind: 'tsql', classification: 'effect',
+  const authority = admitFixtureKind({ reads: [], changeOperations: [{ changeId: 'fixture', sourceKind: 'tsql', classification: 'effect',
     operation: { kind: 'procedure', name: 'dbo.' + procedure },
     parameters: [{ name: 'document', contract: 'document', binding: 'parameter', encoding: 'json' }],
     resultContract: 'result', scope: { transaction: 'required', isolation: 'serializable' },
@@ -29,9 +30,9 @@ test('SQL Server: bound writes, restoring guards, rollback and commit', {
       document: { type: 'object', required: ['value'], properties: { value: { type: 'string' } } },
       result: { type: 'array', minItems: 1, maxItems: 1, items: { type: 'array', minItems: 1, maxItems: 1,
         items: { type: 'object', required: ['disposition'], properties: { disposition: { const: 'INSTALLED' } } } } }
-    } };
+    } });
   const run = (value, commit) => withDeclaredChangeScope({ connect, sql }, async transaction =>
-    (await createDataAccess({ authority, sql, transaction })).executeChange('fixture', { document: { value } }), { commit });
+    (await createDataAccess({ authority, sql, transaction, query: () => new sql.Request(transaction).query("SELECT N'ADMITTED' AS disposition") })).executeChange(fixtureChange(value, 'document')), { commit });
   const rows = async () => (await new sql.Request(observer).query(`SELECT document FROM dbo.[${table}];`)).recordset;
   const assertGuards = async () => {
     const states = (await new sql.Request(observer).input('guard', sql.NVarChar(128), guard)
@@ -60,7 +61,7 @@ test('SQL Server: bound writes, restoring guards, rollback and commit', {
     });
     await t.test('commit persists the exact bound JSON and restores original guard states', async () => {
       await run(value, true);
-      assert.deepEqual((await rows()).map(row => JSON.parse(row.document)), [{ value }]);
+      assert.deepEqual((await rows()).map(row => JSON.parse(row.document)), [fixtureChange(value, 'document').payload]);
       await assertGuards();
     });
     for (const failure of ['fail', 'drop-guard', 'bad-result']) await t.test(failure + ' rolls back writes and guards', async () => {

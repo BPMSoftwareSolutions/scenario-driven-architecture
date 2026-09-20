@@ -104,10 +104,16 @@ export async function createDataAccess(context = {}) {
     if (typeof resolver !== 'function') throw new Error('DATA_ACCESS_SOURCE_KIND_NOT_RESOLVED:' + entry.sourceKind + ':' + readId);
     return mapDeclaredRecordsets(entry, await resolver(entry, input, { ...context, ...options }));
   };
-  // Changes are resolved from the same pinned authority as reads. Callers name
-  // an operation and parameters; they cannot supply a procedure or SQL text.
-  const prepareChange = (changeId, parameters) => prepareDeclaredChange(authority, changeId, parameters);
-  const executeChange = async (changeId, parameters, options = {}) =>
-    executePreparedChange(prepareChange(changeId, parameters), { ...context, ...options });
-  return { authority, read, prepareChange, executeChange };
+  const prepareChange = change => prepareDeclaredChange(authority, change);
+  const admitChange = async change => {
+    const plan = prepareChange(change);
+    const admission = await read(plan.admission.readId, plan.change.payload, { retainObjects: false });
+    if (admission?.truncated || admission?.recordsets?.length !== 1 || admission.recordsets[0]?.length !== 1
+      || admission.recordsets[0][0]?.disposition !== 'ADMITTED' || !plan.validateAdmission(admission.recordsets))
+      throw new Error('DECLARED_CHANGE_ADMISSION_HELD:' + plan.kind.changeKind + ':'
+        + (admission?.recordsets?.[0]?.[0]?.reason ?? 'ADMITTED_RESULT_REQUIRED'));
+    return plan;
+  };
+  const executeChange = async change => executePreparedChange(await admitChange(change), context);
+  return { authority, read, prepareChange, admitChange, executeChange };
 }

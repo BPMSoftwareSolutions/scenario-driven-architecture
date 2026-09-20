@@ -1,5 +1,10 @@
 # Declared provider change: implemented pilot
 
+**Family update:** [Step 3](declared-change-family-2026-09-19.md) supersedes this
+pilot's v1 transport and `changes` catalogue with a discriminated envelope,
+mandatory per-kind admission, and `changeOperations`. This document records the
+original pilot and its evidence.
+
 **Status:** Implemented and verified against the connected estate, 2026-09-19.
 
 `provider add` now runs **author → prepare → dry-run → preflight → install →

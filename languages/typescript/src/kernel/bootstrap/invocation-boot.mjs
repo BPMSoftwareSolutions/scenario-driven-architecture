@@ -110,6 +110,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const delivery = await measure('readExecutionDelivery', () => readExecutionDelivery({ readQuery }));
   authorityIdentity = delivery;
   const selection = { capabilityId: request.subject,
+    ...(request.scenarioId === undefined ? {} : { scenarioId: request.scenarioId }),
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
   let plan = null;
   const capturePlan = value => {
