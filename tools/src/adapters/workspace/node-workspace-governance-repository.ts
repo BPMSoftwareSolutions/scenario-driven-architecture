@@ -156,6 +156,30 @@ export class NodeWorkspaceGovernanceRepository {
     const vocabulary: ResolverBoundaryVocabularyTerm[] = (policy.categories ?? []).flatMap((category) =>
       category.terms.map((term) => ({ categoryId: category.categoryId, term })));
 
+    const statementPolicyPath = path.join(
+      this.repositoryRoot, "governance", "statement-authority.policy.v1.json"
+    );
+    const statementPolicy = JSON.parse(fs.readFileSync(statementPolicyPath, "utf8")) as {
+      readonly baseline?: { readonly groundStatements?: number };
+      readonly statements?: readonly {
+        readonly statementId: string;
+        readonly site: string;
+        readonly purpose: string;
+        readonly realization: string;
+        readonly match: readonly string[];
+        readonly justification: string;
+      }[];
+    };
+    const statements = (statementPolicy.statements ?? []).map((statement) => ({
+      statementId: statement.statementId,
+      site: statement.site,
+      purpose: statement.purpose,
+      realization: statement.realization,
+      match: statement.match,
+      justification: statement.justification
+    }));
+    const statementBaseline = statementPolicy.baseline?.groundStatements ?? statements.length;
+
     const languagesRoot = path.join(this.repositoryRoot, "languages");
     const boundaries: ResolverBoundaryDeclaration[] = [];
     const declaredBoundaries: { readonly declaration: ResolverBoundaryDeclaration; readonly absolute: string }[] = [];
@@ -214,7 +238,7 @@ export class NodeWorkspaceGovernanceRepository {
       }
     }
 
-    return { boundaries, executables, vocabulary, conformanceHarnessPatterns };
+    return { boundaries, executables, vocabulary, statements, statementBaseline, conformanceHarnessPatterns };
   }
 
   private nativeMechanicProviderBodies(): {

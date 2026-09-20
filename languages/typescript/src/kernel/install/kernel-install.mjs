@@ -59,17 +59,52 @@ const VAULT_REALIZATIONS = Object.freeze({
   linux: { providerProfileId: 'linux-secret-service-credential-store-provider', keystore: 'Secret Service/TPM', storeLocator: '${XDG_DATA_HOME:-~/.local/share}/sfx/vault', module: 'languages/typescript/runtimes/node/linux-secret-service-credential-store-provider.mjs', export: 'createLinuxSecretServiceCredentialStoreRealization' }
 });
 
-export const DEFAULT_CREDENTIAL_REFERENCE = 'DB_CONNECTION_STRING';
 export const DEFAULT_MAXIMUM_SECRET_BYTES = 8192;
 export const RUNTIME_DEPENDENCY_SECTIONS = Object.freeze(['dependencies', 'optionalDependencies']);
 
-// The credential reference names the boot credential and provider credentials
-// resolve through the declared vault. They are declared install data: the
-// acceptance evaluator scrubs exactly the names the admitted manifest's
-// vaultRealization carries.
-export const VAULT_CREDENTIAL_REFERENCES = Object.freeze([
-  'DB_CONNECTION_STRING', 'RAPID_API_KEY', 'LOC_OPENAI_API_KEY', 'LOC_GEMINI_API_KEY', 'sidefx-connection-string'
-]);
+// The estate declaration that carries this installation's credential roster.
+// The installer reads it from the estate root the install command received and
+// stamps it into the manifest's vaultRealization; no credential name is a
+// literal in this body.
+export const VAULT_REFERENCES_DECLARATION = 'config/kernel-vault-references.json';
+export const VAULT_REFERENCES_DECLARATION_TYPE = 'sfx-kernel-vault-references.v1';
+
+export function readDeclaredVaultReferences(estateRoot) {
+  if (typeof estateRoot !== 'string' || estateRoot.length === 0) {
+    throw new KernelInstallError('KERNEL_VAULT_REFERENCES_NOT_DECLARED',
+      `install needs the estate root that declares ${VAULT_REFERENCES_DECLARATION} (--estate).`, 4);
+  }
+  const estate = path.resolve(estateRoot);
+  const declarationPath = path.join(estate, VAULT_REFERENCES_DECLARATION);
+  if (!fs.existsSync(declarationPath)) {
+    throw new KernelInstallError('KERNEL_VAULT_REFERENCES_NOT_DECLARED',
+      `The estate ${estate} declares no ${VAULT_REFERENCES_DECLARATION}.`, 4,
+      { estate, declaration: VAULT_REFERENCES_DECLARATION });
+  }
+  let declaration;
+  try {
+    declaration = readJson(declarationPath);
+  } catch (error) {
+    throw new KernelInstallError('KERNEL_VAULT_REFERENCES_NOT_DECLARED',
+      `The estate declaration ${declarationPath} is not a usable JSON object.`, 4,
+      { estate, cause: error.message });
+  }
+  const declared = declaration !== null && typeof declaration === 'object' && !Array.isArray(declaration)
+    ? declaration : {};
+  const credentialReferences = Array.isArray(declared.credentialReferences)
+    ? declared.credentialReferences.filter(name => typeof name === 'string' && name.length > 0)
+    : [];
+  const bootCredentialReference = typeof declared.bootCredentialReference === 'string'
+    ? declared.bootCredentialReference
+    : null;
+  if (declared.declarationType !== VAULT_REFERENCES_DECLARATION_TYPE || credentialReferences.length === 0
+    || bootCredentialReference === null || !credentialReferences.includes(bootCredentialReference)) {
+    throw new KernelInstallError('KERNEL_VAULT_REFERENCES_NOT_DECLARED',
+      `The estate declaration ${declarationPath} carries no usable credentialReferences and bootCredentialReference.`, 4,
+      { estate, declaration: VAULT_REFERENCES_DECLARATION });
+  }
+  return { credentialReferences, bootCredentialReference };
+}
 
 const RECORDED_PARITY = Object.freeze({
   fixture: 'say-hello-world',
@@ -94,19 +129,20 @@ Publish the Node ScenarioKernel into a digest-named, immutable install root with
 an admission manifest and a receipt, then switch or verify an estate's process
 deliveries against it.
 
-  kernel-install.mjs install [--rid <rid>] [--output-dir <dir>] [options]
+  kernel-install.mjs install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [options]
   kernel-install.mjs verify  --install-root <dir>
   kernel-install.mjs switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
-  kernel-install.mjs provision [--install-root DIR] [options]   (secret on stdin)
+  kernel-install.mjs provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
   kernel-install.mjs accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
 Options:
   --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
+  --estate DIR            the estate root declaring config/kernel-vault-references.json; install stamps its roster and provision resolves its boot reference
   --output-dir DIR        install root (default: the host OS convention)
   --source-root DIR       SDA checkout (default: this repository)
   --kernel-language NAME  node (default: node)
   --allow-dirty           admit a working tree; the source state is recorded
-  --reference-name NAME   provision: credential reference (default: DB_CONNECTION_STRING)
+  --reference-name NAME   provision: credential reference (default: the estate's declared boot credential reference)
   --replace               provision: explicitly overwrite an existing vault entry
   --store-locator LOC     provision: declared vault locator (default: the host profile location)
   --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)
@@ -265,8 +301,14 @@ function writeJson(file, value) {
 export function buildManifest({
   rid, language, revision, sourceState, publishCommand, artifactDigest,
   entryPoint, entryInterpreter, entryArgs, observationStatus, vaultStatus, conformanceReceipt,
-  stagedDependencies = []
+  credentialReferences, bootCredentialReference, stagedDependencies = []
 }) {
+  if (!Array.isArray(credentialReferences) || credentialReferences.length === 0
+    || typeof bootCredentialReference !== 'string' || bootCredentialReference.length === 0
+    || !credentialReferences.includes(bootCredentialReference)) {
+    throw new KernelInstallError('KERNEL_VAULT_REFERENCES_NOT_DECLARED',
+      'The manifest needs the estate-declared vault credential references; none were supplied.', 4);
+  }
   const profile = RIDS[rid];
   const manifest = {
     manifestType: MANIFEST_TYPE,
@@ -285,7 +327,12 @@ export function buildManifest({
     publishCommand,
     artifactDigest,
     manifestDigest: null,
-    vaultRealization: { ...VAULT_REALIZATIONS[profile.hostOs], credentialReferences: [...VAULT_CREDENTIAL_REFERENCES], status: vaultStatus },
+    vaultRealization: {
+      ...VAULT_REALIZATIONS[profile.hostOs],
+      credentialReferences: [...credentialReferences],
+      bootCredentialReference,
+      status: vaultStatus
+    },
     parity: { ...RECORDED_PARITY },
     conformanceReceipt,
     stagedDependencies,
@@ -442,6 +489,7 @@ export function installKernel(options = {}) {
   const rid = options.rid ?? hostRid();
   const profile = RIDS[rid];
   if (!profile) throw new KernelInstallError('KERNEL_RID_UNSUPPORTED', `Unsupported rid ${rid}.`, 2, { supported: Object.keys(RIDS) });
+  const vaultReferences = readDeclaredVaultReferences(options.estate);
   const outputDir = path.resolve(options.outputDir ?? defaultInstallRoot());
   const sourceRoot = path.resolve(options.sourceRoot ?? process.env.SDA_ROOT ?? DEFAULT_SOURCE_ROOT);
   if (!fs.existsSync(path.join(sourceRoot, NODE_KERNEL_ENTRY))) {
@@ -462,7 +510,7 @@ export function installKernel(options = {}) {
     const artifactDigest = artifactDigestOf(staging);
     const digestHex = artifactDigest.slice('sha256:'.length);
     const installDir = path.join(outputDir, digestHex);
-    const publishCommand = `node languages/typescript/src/kernel/install/kernel-install.mjs install --rid ${rid} --output-dir ${outputDir} --source-root ${sourceRoot} --kernel-language node${options.allowDirty === true ? ' --allow-dirty' : ''}`;
+    const publishCommand = `node languages/typescript/src/kernel/install/kernel-install.mjs install --rid ${rid} --output-dir ${outputDir} --source-root ${sourceRoot} --kernel-language node --estate ${path.resolve(options.estate)}${options.allowDirty === true ? ' --allow-dirty' : ''}`;
     const manifest = buildManifest({
       rid, language: 'node', revision, sourceState, publishCommand, artifactDigest,
       entryPoint: NODE_KERNEL_ENTRY,
@@ -471,6 +519,8 @@ export function installKernel(options = {}) {
       observationStatus: 'OFFERED',
       vaultStatus: profile.hostOs === 'windows' ? 'OBSERVED' : 'OWED',
       conformanceReceipt: 'evidence/vault-20260916/kernel-install/live-invoke.node.receipt.json',
+      credentialReferences: vaultReferences.credentialReferences,
+      bootCredentialReference: vaultReferences.bootCredentialReference,
       stagedDependencies
     });
     const compatibility = buildCompatibilityManifest({ rid, revision, artifactDigest, manifestDigest: manifest.manifestDigest, entryPoint: NODE_KERNEL_ENTRY });
@@ -646,8 +696,8 @@ export async function provisionKernel(options = {}, secret, overrides = {}) {
   if (typeof secret !== 'string' || secret.length === 0) {
     throw new KernelInstallError('CREDENTIAL_SECRET_REQUIRED', 'provision needs a non-empty secret.', 2);
   }
-  const referenceName = options.referenceName ?? DEFAULT_CREDENTIAL_REFERENCE;
-  if (typeof referenceName !== 'string' || referenceName.length === 0) {
+  let referenceName = options.referenceName;
+  if (referenceName !== undefined && (typeof referenceName !== 'string' || referenceName.length === 0)) {
     throw new KernelInstallError('USAGE_ERROR', '--reference-name needs a non-empty value.', 2);
   }
   const maximumSecretBytes = options.maximumSecretBytes ?? DEFAULT_MAXIMUM_SECRET_BYTES;
@@ -655,6 +705,7 @@ export async function provisionKernel(options = {}, secret, overrides = {}) {
   // another OS cannot be provisioned from this host and fails closed.
   const hostOs = RIDS[hostRid()].hostOs;
   let manifestStoreLocator;
+  let manifestBootReference = null;
   if (options.installRoot !== undefined) {
     const verified = verifyInstall({ installRoot: options.installRoot, manifest: options.manifest });
     if (verified.manifest.hostOs !== hostOs) {
@@ -663,9 +714,20 @@ export async function provisionKernel(options = {}, secret, overrides = {}) {
         { targetHostOs: verified.manifest.hostOs, hostOs });
     }
     manifestStoreLocator = verified.manifest.vaultRealization?.storeLocator;
+    if (typeof verified.manifest.vaultRealization?.bootCredentialReference === 'string') {
+      manifestBootReference = verified.manifest.vaultRealization.bootCredentialReference;
+    }
   } else if (options.rid !== undefined && RIDS[options.rid]?.hostOs !== hostOs) {
     throw new KernelInstallError('VAULT_SEALED', `The ${options.rid} target cannot be realized on ${hostOs}.`, 4,
       { targetRid: options.rid, hostOs });
+  }
+  if (referenceName === undefined || referenceName === null) {
+    referenceName = manifestBootReference
+      ?? (options.estate !== undefined ? readDeclaredVaultReferences(options.estate).bootCredentialReference : null);
+  }
+  if (typeof referenceName !== 'string' || referenceName.length === 0) {
+    throw new KernelInstallError('CREDENTIAL_REFERENCE_NOT_DECLARED',
+      'provision needs --reference-name, --estate, or an admitted install whose manifest declares bootCredentialReference.', 4);
   }
   const storeLocator = options.storeLocator ?? manifestStoreLocator ?? VAULT_REALIZATIONS[hostOs]?.storeLocator;
   if (typeof storeLocator !== 'string' || storeLocator.length === 0) {

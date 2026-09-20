@@ -148,7 +148,7 @@
         "eventId": "resolver-boundary-sterility-verification-requested",
         "responsibility": {
           "responsibilityId": "evaluate-declared-resolver-boundary-sterility",
-          "statement": "evaluate repository-wide hand-authored surface against declared resolver boundaries and their governed denied vocabulary"
+          "statement": "evaluate repository-wide hand-authored surface against declared resolver boundaries, their governed denied vocabulary, and their governed statement-authority ground"
         },
         "executionAuthorityId": "resolver-boundary-sterility-verification.v1"
       },
@@ -156,11 +156,11 @@
         "outcomeId": "resolver-boundary-sterility-known",
         "obligation": {
           "obligationId": "every-executable-file-is-resolver-bound-or-sterile-and-every-resolver-body-is-domain-neutral",
-          "statement": "every executable file either resides inside a declared resolver boundary or scores zero on the twelve forbidden executable mechanics with projection provenance, and no resolver body names consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names",
+          "statement": "every executable file either resides inside a declared resolver boundary or scores zero on the twelve forbidden executable mechanics with projection provenance, no resolver body names consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names, and every statement-shaped literal in a resolver body matches an enumerated ground entry at its own site within the shrink-only statement-authority baseline",
           "observableConditions": [
             {
               "conditionId": "every-executable-file-is-resolver-bound-or-sterile",
-              "statement": "each executable file is resolver-bound or mechanically sterile with projection provenance, and each resolver body is free of the governed denied vocabulary"
+              "statement": "each executable file is resolver-bound or mechanically sterile with projection provenance, each resolver body is free of the governed denied vocabulary, and each resolver statement is enumerated ground or resolved from declared authority"
             }
           ]
         },

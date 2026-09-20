@@ -23,6 +23,7 @@ from typing import cast
 import pyodbc
 
 from .data_access import read_ground_authority
+from .data_access_authority_schema import assert_data_access_authority
 
 PIN_MODEL_APPLOCK = (
     "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource='sidefx:model-write',"
@@ -257,6 +258,7 @@ def with_database_read_session(
         session = ReadQuerySession(pinned=pinned, query_row_limit=query_row_limit, _cursor=cursor)
         evidence.queries += 1
         authority = read_ground_authority(session)
+        assert_data_access_authority(authority)
         policy = authority.get("sessionPolicy")
         if not isinstance(policy, Mapping):
             raise RuntimeError("DATA_ACCESS_SESSION_POLICY_NOT_DECLARED")

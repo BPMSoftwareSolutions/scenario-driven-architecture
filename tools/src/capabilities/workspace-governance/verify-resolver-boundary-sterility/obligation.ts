@@ -11,14 +11,15 @@ implements ObligationEvaluator<ResolverBoundarySterilityEvidence> {
   evaluate(evidence: ResolverBoundarySterilityEvidence): ObligationDisposition {
     const ruleK030 = evidence.findings.filter((finding) => finding.rule === "K030").length;
     const ruleK029 = evidence.findings.filter((finding) => finding.rule === "K029").length;
+    const ruleK031 = evidence.findings.filter((finding) => finding.rule === "K031").length;
     return {
       kind: evidence.conforming ? "SATISFIED" : "NOT_SATISFIED",
       conditionEvidence: [{
         conditionId: CONDITION_ID,
         disposition: evidence.conforming ? "SATISFIED" : "NOT_SATISFIED",
         detail: evidence.conforming
-          ? `${evidence.scannedResolverBodies} resolver body(ies) domain-neutral against ${evidence.vocabularyTerms} governed term(s); ${evidence.scannedProjectedExecutables} projected executable(s) mechanically sterile`
-          : `${ruleK030} resolver vocabulary finding(s) and ${ruleK029} non-resolver mechanic finding(s)`
+          ? `${evidence.scannedResolverBodies} resolver body(ies) domain-neutral against ${evidence.vocabularyTerms} governed term(s); ${evidence.scannedProjectedExecutables} projected executable(s) mechanically sterile; every resolver statement matches one of ${evidence.groundStatements} enumerated ground(s)`
+          : `${ruleK030} resolver vocabulary finding(s), ${ruleK029} non-resolver mechanic finding(s), and ${ruleK031} resolver statement finding(s)`
       }]
     };
   }

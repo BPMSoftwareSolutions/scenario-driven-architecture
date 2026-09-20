@@ -29,6 +29,21 @@ public sealed class KernelAcceptanceContractTests
     private const string ObjectiveObservedDigest =
         "sha256:26c85c04c7ed278950d5d108b8568232cb00a742ebb7f3db3c76a8fc0accfb73";
 
+    private static readonly string[] DeclaredCredentials =
+        ["DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string"];
+
+    private static string CreateDeclaredEstate(string root)
+    {
+        var estate = Path.Combine(root, "estate");
+        WriteJson(Path.Combine(estate, "config", "kernel-vault-references.json"), new JsonObject
+        {
+            ["declarationType"] = KernelInstaller.VaultReferencesDeclarationType,
+            ["bootCredentialReference"] = DeclaredCredentials[0],
+            ["credentialReferences"] = new JsonArray(DeclaredCredentials.Select(item => (JsonNode?)item).ToArray())
+        });
+        return estate;
+    }
+
     private static string Delivery(string outcome) =>
         "{\"deliveryType\":\"sfx-command-delivery.v1\",\"disposition\":\"terminated\",\"outcome\":" + outcome + "}";
 
@@ -267,6 +282,7 @@ public sealed class KernelAcceptanceContractTests
             Assert.All(invocations, item => Assert.True(item!["matched"]!.GetValue<bool>()));
             var scrubbed = receipt["credentialEnvironment"]!["scrubbed"]!.AsArray().Select(item => item!.GetValue<string>()).ToList();
             Assert.Equal(5, scrubbed.Count);
+            Assert.Equal(DeclaredCredentials, scrubbed);
             Assert.Contains("RAPID_API_KEY", scrubbed);
             Assert.Contains("RAPID_API_KEY",
                 receipt["credentialEnvironment"]!["presentBeforeScrub"]!.AsArray().Select(item => item!.GetValue<string>()));
@@ -450,6 +466,7 @@ public sealed class KernelAcceptanceContractTests
                 ["rid"] = KernelInstaller.HostRid(),
                 ["outputDir"] = output,
                 ["sourceRoot"] = RepositoryPaths.RepositoryRoot,
+                ["estate"] = CreateDeclaredEstate(output),
                 ["allowDirty"] = true
             });
             var accepted = KernelAcceptance.Accept(new JsonObject { ["installRoot"] = install.InstallDir });
@@ -513,7 +530,8 @@ public sealed class KernelAcceptanceContractTests
         var installDir = Path.Combine(root, artifactDigest["sha256:".Length..]);
         Directory.Move(staging, installDir);
 
-        var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish", artifactDigest);
+        var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish",
+            artifactDigest, DeclaredCredentials, DeclaredCredentials[0]);
         manifest["entryPoint"] = scriptName;
         manifest["entryInterpreter"] = OperatingSystem.IsWindows() ? "powershell.exe" : "/bin/sh";
         manifest["entryArgs"] = OperatingSystem.IsWindows()

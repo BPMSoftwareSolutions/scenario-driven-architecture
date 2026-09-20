@@ -12,9 +12,26 @@ import {
   ACCEPTANCE_RECEIPT_NAME, ACCEPTANCE_RECEIPT_TYPE,
   KernelInstallError, RIDS, acceptKernel,
   acceptanceEnvironment, artifactDigestOf, buildManifest, collectStagedDependencies, defaultInstallRoot,
-  deliveryCommand, hostRid, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs, provisionKernel, resolveInstallRoot, stableJson,
+  deliveryCommand, hostRid, installKernel, manifestDigestOf, nodeBootConfiguration, nodeEntryArgs,
+  provisionKernel, readDeclaredVaultReferences, resolveInstallRoot, stableJson,
   switchEstate, verifyInstall
 } from './kernel-install.mjs';
+
+const DECLARED_CREDENTIAL_REFERENCES = Object.freeze([
+  'DB_CONNECTION_STRING', 'RAPID_API_KEY', 'LOC_OPENAI_API_KEY', 'LOC_GEMINI_API_KEY', 'sidefx-connection-string'
+]);
+const DECLARED_BOOT_REFERENCE = 'DB_CONNECTION_STRING';
+
+function declaredEstate(root) {
+  const estate = path.join(root, 'estate');
+  fs.mkdirSync(path.join(estate, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(estate, 'config', 'kernel-vault-references.json'), `${JSON.stringify({
+    declarationType: 'sfx-kernel-vault-references.v1',
+    bootCredentialReference: DECLARED_BOOT_REFERENCE,
+    credentialReferences: DECLARED_CREDENTIAL_REFERENCES
+  }, null, 2)}\n`);
+  return estate;
+}
 
 const HELLO_OBSERVED = 'sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba';
 const HELLO_CANONICAL = 'sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931';
@@ -59,7 +76,8 @@ test('a non-Windows manifest resolves the Node entry command under the permissio
       publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
       entryPoint: 'languages/typescript/src/kernel/bootstrap/entry.mjs',
       entryInterpreter: process.execPath, entryArgs: args,
-      observationStatus: 'OFFERED', vaultStatus: 'OWED', conformanceReceipt: 'receipt.json'
+      observationStatus: 'OFFERED', vaultStatus: 'OWED', conformanceReceipt: 'receipt.json',
+      credentialReferences: DECLARED_CREDENTIAL_REFERENCES, bootCredentialReference: DECLARED_BOOT_REFERENCE
     });
     const resolved = deliveryCommand(manifest, installRoot);
     assert.equal(resolved.command, process.execPath);
@@ -103,7 +121,8 @@ test('stable json and manifest digest exclude the audit fields', () => {
     rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
     publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
     entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
-    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+    credentialReferences: DECLARED_CREDENTIAL_REFERENCES, bootCredentialReference: DECLARED_BOOT_REFERENCE
   });
   assert.equal(manifest.manifestType, 'sfx-kernel-install-manifest.v1');
   assert.equal(manifest.manifestDigest, manifestDigestOf(manifest));
@@ -140,7 +159,8 @@ test('verify fails closed on a digest mismatch and switch points the estate at t
       publishCommand: 'publish', artifactDigest, entryPoint: 'KernelEntry.mjs',
       entryInterpreter: process.execPath,
       entryArgs: ['{installRoot}/KernelEntry.mjs', '--stdin-envelope'],
-      observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+      observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+      credentialReferences: DECLARED_CREDENTIAL_REFERENCES, bootCredentialReference: DECLARED_BOOT_REFERENCE
     });
     fs.writeFileSync(path.join(installDir, 'kernel-install-manifest.json'), JSON.stringify(manifest, null, 2));
 
@@ -182,6 +202,7 @@ test('the staged runtime dependency set is present and recorded in the manifest'
     publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
     entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
     observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+    credentialReferences: DECLARED_CREDENTIAL_REFERENCES, bootCredentialReference: DECLARED_BOOT_REFERENCE,
     stagedDependencies: staged
   });
   assert.deepEqual(manifest.stagedDependencies, staged);
@@ -216,7 +237,7 @@ test('provision stores the stdin secret through the realization, refuses overwri
   const environmentDecoy = process.env.DB_CONNECTION_STRING;
   process.env.DB_CONNECTION_STRING = 'environment-decoy-never-stored';
   try {
-    const options = { storeLocator: locator };
+    const options = { storeLocator: locator, estate: declaredEstate(root) };
     const first = await provisionKernel(options, 'provision-sentinel', { realization });
     assert.equal(first.status, 'PROVISIONED');
     assert.equal(first.referenceName, 'DB_CONNECTION_STRING');
@@ -245,7 +266,8 @@ test('provision stores the stdin secret through the realization, refuses overwri
       error => error instanceof KernelInstallError && error.code === 'CREDENTIAL_ALREADY_PROVISIONED');
     const replaced = await provisionKernel({ ...options, replace: true }, 'provision-sentinel-two', { realization });
     assert.equal(replaced.replacement, true);
-    await assert.rejects(() => provisionKernel({ storeLocator: path.join(root, 'sealed-vault') }, 'provision-sentinel', { realization: null }),
+    await assert.rejects(() => provisionKernel(
+      { storeLocator: path.join(root, 'sealed-vault'), estate: declaredEstate(root) }, 'provision-sentinel', { realization: null }),
       error => error instanceof KernelInstallError && error.code === 'VAULT_SEALED');
   } finally {
     if (environmentDecoy === undefined) delete process.env.DB_CONNECTION_STRING;
@@ -374,7 +396,8 @@ process.stdout.write(response);
     rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
     publishCommand: 'publish', artifactDigest, entryPoint: 'fake-entry.mjs',
     entryInterpreter: process.execPath, entryArgs: ['{installRoot}/fake-entry.mjs'],
-    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+    credentialReferences: DECLARED_CREDENTIAL_REFERENCES, bootCredentialReference: DECLARED_BOOT_REFERENCE
   });
   fs.writeFileSync(path.join(installDir, 'kernel-install-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return { installDir, manifest };
@@ -446,15 +469,63 @@ test('accept fails closed on a mismatch and records the rejection', () => {
   }
 });
 
-test('the manifest declares the vault credential references acceptance scrubs', () => {
-  const manifest = buildManifest({
-    rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
-    publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
-    entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
-    observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
-  });
-  assert.deepEqual(manifest.vaultRealization.credentialReferences,
-    ['DB_CONNECTION_STRING', 'RAPID_API_KEY', 'LOC_OPENAI_API_KEY', 'LOC_GEMINI_API_KEY', 'sidefx-connection-string']);
+test('the manifest declares the estate-declared vault credential references acceptance scrubs', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-install-declared-'));
+  try {
+    const declared = readDeclaredVaultReferences(declaredEstate(root));
+    assert.deepEqual(declared.credentialReferences, DECLARED_CREDENTIAL_REFERENCES);
+    assert.equal(declared.bootCredentialReference, DECLARED_BOOT_REFERENCE);
+    const manifest = buildManifest({
+      rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+      publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
+      entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
+      observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json',
+      credentialReferences: declared.credentialReferences, bootCredentialReference: declared.bootCredentialReference
+    });
+    assert.deepEqual(manifest.vaultRealization.credentialReferences, DECLARED_CREDENTIAL_REFERENCES);
+    assert.equal(manifest.vaultRealization.bootCredentialReference, DECLARED_BOOT_REFERENCE);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('install and provision fail closed when the estate declares no vault roster', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sfx-install-undeclared-'));
+  try {
+    assert.throws(() => readDeclaredVaultReferences(undefined),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+    assert.throws(() => readDeclaredVaultReferences(path.join(root, 'no-estate')),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+    assert.throws(() => readDeclaredVaultReferences(root),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+
+    const empty = path.join(root, 'empty-estate');
+    fs.mkdirSync(path.join(empty, 'config'), { recursive: true });
+    fs.writeFileSync(path.join(empty, 'config', 'kernel-vault-references.json'), `${JSON.stringify({
+      declarationType: 'sfx-kernel-vault-references.v1', credentialReferences: []
+    }, null, 2)}\n`);
+    assert.throws(() => readDeclaredVaultReferences(empty),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+
+    assert.throws(() => installKernel({ rid: 'win-x64', outputDir: path.join(root, 'install'), sourceRoot: REPOSITORY_ROOT }),
+      error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+    assert.throws(() => buildManifest({
+      rid: 'win-x64', language: 'node', revision: 'a'.repeat(40), sourceState: 'clean',
+      publishCommand: 'publish', artifactDigest: `sha256:${'b'.repeat(64)}`,
+      entryPoint: 'entry.mjs', entryInterpreter: process.execPath, entryArgs: ['--stdin-envelope'],
+      observationStatus: 'OFFERED', vaultStatus: 'OBSERVED', conformanceReceipt: 'receipt.json'
+    }), error => error instanceof KernelInstallError && error.code === 'KERNEL_VAULT_REFERENCES_NOT_DECLARED');
+
+    const realization = {
+      realizationId: 'conformance-keystore',
+      releaseKeyHandle: () => ({ vaultId: 'vault-conformance', keyVersion: 1, keyBytes: Buffer.alloc(32, 7) })
+    };
+    await assert.rejects(
+      () => provisionKernel({ storeLocator: path.join(root, 'undeclared-vault') }, 'provision-sentinel', { realization }),
+      error => error instanceof KernelInstallError && error.code === 'CREDENTIAL_REFERENCE_NOT_DECLARED');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('acceptance environment scrubs every declared credential name and resolve prefers a manifest', () => {

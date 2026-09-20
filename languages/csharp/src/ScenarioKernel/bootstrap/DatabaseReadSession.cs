@@ -334,6 +334,7 @@ public static class DatabaseReadSessionRunner
                 QueryForPolicyAsync(connection, transaction, pinned, evidence, statement, input, options,
                     requestTimeoutMs, cancellationToken));
             var authority = await DataAccess.LoadAuthorityAsync(policyQuery);
+            DataAccessAuthoritySchema.Validate(authority);
             var policy = DataAccessAuthority.SessionPolicy(authority);
             var definitions = await DatabaseReadSession.ModelDefinitionsAsync(
                 connection, transaction, DataAccessAuthority.SessionPolicyStatement(policy, "modelDefinitions"),

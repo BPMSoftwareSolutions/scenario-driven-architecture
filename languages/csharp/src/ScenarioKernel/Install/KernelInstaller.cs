@@ -53,13 +53,58 @@ public static class KernelInstaller
         };
 
     /// <summary>
-    /// The credential references the boot credential and provider credentials
-    /// resolve through the declared vault. They are declared install data, not
-    /// an acceptance-time roster: the acceptance evaluators scrub every name the
-    /// admitted manifest's <c>vaultRealization</c> carries.
+    /// The estate declaration that carries this installation's credential
+    /// roster. The installer reads it from the estate root the install command
+    /// received and stamps it into the manifest's <c>vaultRealization</c>; no
+    /// credential name is a literal in this body.
     /// </summary>
-    public static readonly JsonArray VaultCredentialReferences = new(
-        "DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string");
+    public const string VaultReferencesDeclaration = "config/kernel-vault-references.json";
+    public const string VaultReferencesDeclarationType = "sfx-kernel-vault-references.v1";
+
+    public sealed record DeclaredVaultReferences(IReadOnlyList<string> CredentialReferences, string BootCredentialReference);
+
+    /// <summary>
+    /// Read the declared credential roster from the estate root the install
+    /// command received. An absent estate path, an absent declaration, or an
+    /// unusable one fails closed with <c>KERNEL_VAULT_REFERENCES_NOT_DECLARED</c>;
+    /// there is no literal fallback.
+    /// </summary>
+    public static DeclaredVaultReferences ReadDeclaredVaultReferences(string? estateRoot)
+    {
+        if (string.IsNullOrWhiteSpace(estateRoot))
+            throw new KernelInstallException("KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+                $"install needs the estate root that declares {VaultReferencesDeclaration} (--estate).", 4);
+        var estate = Path.GetFullPath(estateRoot);
+        var declarationPath = Path.Combine(estate, VaultReferencesDeclaration.Replace('/', Path.DirectorySeparatorChar));
+        if (!File.Exists(declarationPath))
+            throw new KernelInstallException("KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+                $"The estate {estate} declares no {VaultReferencesDeclaration}.", 4,
+                new JsonObject { ["estate"] = estate, ["declaration"] = VaultReferencesDeclaration });
+        JsonObject declaration;
+        try
+        {
+            declaration = ReadJson(declarationPath);
+        }
+        catch (Exception error) when (error is System.Text.Json.JsonException or KernelInstallException)
+        {
+            throw new KernelInstallException("KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+                $"The estate declaration {declarationPath} is not a usable JSON object.", 4,
+                new JsonObject { ["estate"] = estate, ["cause"] = error.Message });
+        }
+        var references = (declaration["credentialReferences"] as JsonArray)?
+            .Select(node => node is JsonValue value && value.TryGetValue<string>(out var name) ? name : null)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
+            .ToList() ?? [];
+        var bootReference = OptionalText(declaration, "bootCredentialReference");
+        if (OptionalText(declaration, "declarationType") != VaultReferencesDeclarationType
+            || references.Count == 0 || string.IsNullOrWhiteSpace(bootReference)
+            || !references.Contains(bootReference, StringComparer.Ordinal))
+            throw new KernelInstallException("KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+                $"The estate declaration {declarationPath} carries no usable credentialReferences and bootCredentialReference.", 4,
+                new JsonObject { ["estate"] = estate, ["declaration"] = VaultReferencesDeclaration });
+        return new DeclaredVaultReferences(references, bootReference!);
+    }
 
     public static readonly JsonObject RecordedParity = new()
     {
@@ -106,8 +151,13 @@ public static class KernelInstaller
 
     public static JsonObject BuildManifest(
         string rid, string revision, string sourceState, string publishCommand, string artifactDigest,
+        IReadOnlyList<string> credentialReferences, string bootCredentialReference,
         JsonArray? stagedDependencies = null)
     {
+        if (credentialReferences.Count == 0 || string.IsNullOrWhiteSpace(bootCredentialReference)
+            || !credentialReferences.Contains(bootCredentialReference, StringComparer.Ordinal))
+            throw new KernelInstallException("KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+                "The manifest needs the estate-declared vault credential references; none were supplied.", 4);
         var profile = Rids[rid];
         var manifest = new JsonObject
         {
@@ -133,7 +183,8 @@ public static class KernelInstaller
                 ["keystore"] = VaultRealizations[profile.HostOs]["keystore"]!.DeepClone(),
                 ["storeLocator"] = VaultRealizations[profile.HostOs]["storeLocator"]!.DeepClone(),
                 ["module"] = VaultRealizations[profile.HostOs]["module"]!.DeepClone(),
-                ["credentialReferences"] = VaultCredentialReferences.DeepClone(),
+                ["credentialReferences"] = new JsonArray(credentialReferences.Select(name => (JsonNode?)name).ToArray()),
+                ["bootCredentialReference"] = bootCredentialReference,
                 ["status"] = profile.HostOs == "windows" ? "OBSERVED" : "OWED"
             },
             ["parity"] = RecordedParity.DeepClone(),
@@ -177,6 +228,7 @@ public static class KernelInstaller
         var rid = OptionalText(options, "rid") ?? HostRid();
         if (!Rids.TryGetValue(rid, out var profile))
             throw new KernelInstallException("KERNEL_RID_UNSUPPORTED", $"Unsupported rid {rid}.", 2);
+        var vaultReferences = ReadDeclaredVaultReferences(OptionalText(options, "estate"));
         var outputDir = Path.GetFullPath(OptionalText(options, "outputDir") ?? DefaultInstallRoot());
         var sourceRoot = Path.GetFullPath(OptionalText(options, "sourceRoot")
             ?? Environment.GetEnvironmentVariable("SDA_ROOT")
@@ -208,7 +260,8 @@ public static class KernelInstaller
             var digestHex = artifactDigest["sha256:".Length..];
             var installDir = Path.Combine(outputDir, digestHex);
             var publishCommand = $"dotnet publish {KernelProject} -c Release -r {rid} --self-contained -o <staging> -p:ArtifactsPath=<artifacts> -p:PathMap=<source>=/_/ -p:Deterministic=true -p:ContinuousIntegrationBuild=true -p:DebugType=None -p:DebugSymbols=false --nologo";
-            var manifest = BuildManifest(rid, revision, sourceState, publishCommand, artifactDigest, stagedDependencies);
+            var manifest = BuildManifest(rid, revision, sourceState, publishCommand, artifactDigest,
+                vaultReferences.CredentialReferences, vaultReferences.BootCredentialReference, stagedDependencies);
             var compatibility = BuildCompatibilityManifest(rid, revision, artifactDigest, manifest["manifestDigest"]!.GetValue<string>(), profile.EntryPoint);
             var manifestPath = Path.GetFullPath(OptionalText(options, "manifest") ?? Path.Combine(installDir, "kernel-install-manifest.json"));
             if (Directory.Exists(installDir))

@@ -7,7 +7,9 @@ import { prepareDeclaredChange, executePreparedChange } from './declared-change.
 // to read the database -- circular (docs/target-architecture.md, "proof by
 // circularity"). Every other read the boot needs is declared inside the
 // authority this single statement returns; no statement text, and no repository
-// path, is kept here.
+// path, is kept here. Enumerated as `node-boot-authority-ground-read` in
+// governance/statement-authority.policy.v1.json (K031): a single literal whose
+// declared id is the authority's own fixed identity.
 export const DATA_ACCESS_AUTHORITY_ID = 'sda-kernel-boot-data-access.v1';
 export const DATA_ACCESS_AUTHORITY_GROUND_READ = `SELECT co.byte_length,
        LOWER(CONVERT(varchar(64),co.content_digest,2)) AS content_digest,
@@ -17,7 +19,7 @@ JOIN source.content_object co
   ON co.content_digest=CONVERT(binary(32),REPLACE(JSON_VALUE(d.definition_json,'$.semantics.contentDigest'),'sha256:',''),2)
 WHERE d.estate_model_pk=@estate_model_pk
   AND d.object_kind='AUTHORITY'
-  AND d.declared_id=N'${DATA_ACCESS_AUTHORITY_ID}'`;
+  AND d.declared_id=N'sda-kernel-boot-data-access.v1'`;
 
 const sourceResolvers = new Map();
 const groundReads = new WeakMap();

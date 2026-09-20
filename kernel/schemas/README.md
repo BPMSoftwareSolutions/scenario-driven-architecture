@@ -41,6 +41,7 @@ The family is organized into three planes.
 - `scenario-execution-observation.schema.json` — per-step execution testimony emitted by the kernel body itself, one per canonical execution-vector step (see K011-K012)
 - `scenario-kernel-execution-closure.schema.json` — verdict that one execution's observation trace fully accounts for the canonical vector, produced by `tools/src/conformance/proof/execution-closure-mechanics.ts` (see K013)
 - `scenario-kernel-implementation-conformance.schema.json` — proves HOW a language binding embodies the schema family: per-object type mapping, claimed execution vector, and declared data-authority (no hardcoded values where canonical authority should govern)
+- `sda-kernel-boot-data-access-authority.v1.schema.json` — the data-access authority the kernel boot's single fixed ground read returns: declared reads, pinned-session policy, guard sets and the admitted change family. Projected byte-for-byte into the three bootstrap homes by `tools/scripts/project-kernel-bootstrap-authority-schemas.mjs` and validated on load there.
 
 These schemas intentionally govern the language-neutral contract surface. Language implementations must prove conformance separately using a shared canonical fixture corpus.
 

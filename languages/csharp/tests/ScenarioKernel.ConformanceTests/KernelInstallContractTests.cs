@@ -15,6 +15,24 @@ namespace ScenarioKernel.ConformanceTests;
 /// </summary>
 public sealed class KernelInstallContractTests
 {
+    private static readonly string[] DeclaredCredentials =
+        ["DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string"];
+
+    private static JsonArray DeclaredCredentialArray() =>
+        new(DeclaredCredentials.Select(item => (JsonNode?)item).ToArray());
+
+    private static string CreateDeclaredEstate(string root)
+    {
+        var estate = Path.Combine(root, "estate");
+        WriteJson(Path.Combine(estate, "config", "kernel-vault-references.json"), new JsonObject
+        {
+            ["declarationType"] = KernelInstaller.VaultReferencesDeclarationType,
+            ["bootCredentialReference"] = DeclaredCredentials[0],
+            ["credentialReferences"] = DeclaredCredentialArray()
+        });
+        return estate;
+    }
+
     [Fact]
     public void Stable_json_and_manifest_digest_exclude_the_audit_fields()
     {
@@ -23,7 +41,8 @@ public sealed class KernelInstallContractTests
             ["b"] = 1,
             ["a"] = new JsonArray(2, new JsonObject { ["d"] = null, ["c"] = "x" })
         }));
-        var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish", "sha256:" + new string('b', 64));
+        var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish",
+            "sha256:" + new string('b', 64), DeclaredCredentials, DeclaredCredentials[0]);
         Assert.Equal(ManifestType, manifest["manifestType"]!.GetValue<string>());
         Assert.Equal(ManifestDigestOf(manifest), manifest["manifestDigest"]!.GetValue<string>());
         manifest.Remove("publishedAt");
@@ -63,7 +82,8 @@ public sealed class KernelInstallContractTests
             var artifactDigest = ArtifactDigestOf(staging);
             var installDir = Path.Combine(root, artifactDigest["sha256:".Length..]);
             Directory.Move(staging, installDir);
-            var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish", artifactDigest);
+            var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish",
+                artifactDigest, DeclaredCredentials, DeclaredCredentials[0]);
             WriteJson(Path.Combine(installDir, "kernel-install-manifest.json"), manifest);
 
             var verified = KernelInstaller.Verify(installDir);
@@ -124,7 +144,7 @@ public sealed class KernelInstallContractTests
             Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.dll");
             Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.SNI.dll");
             var manifest = KernelInstaller.BuildManifest("win-x64", new string('a', 40), "clean", "publish",
-                "sha256:" + new string('b', 64), records);
+                "sha256:" + new string('b', 64), DeclaredCredentials, DeclaredCredentials[0], records);
             Assert.Equal(records.Count, manifest["stagedDependencies"]!.AsArray().Count);
 
             File.Delete(Path.Combine(staging, "Microsoft.Data.SqlClient.dll"));
@@ -149,7 +169,7 @@ public sealed class KernelInstallContractTests
             static byte[] Transform(byte[] value) => value.Select(item => (byte)(item ^ 0x5a)).ToArray();
             var realization = CredentialRealization.CreatePlatformRealization(
                 Transform, Transform, keyRoot, platform: "windows", realizationId: "windows-credential-store-provider");
-            var options = new JsonObject { ["storeLocator"] = locator };
+            var options = new JsonObject { ["storeLocator"] = locator, ["estate"] = CreateDeclaredEstate(root) };
             var first = KernelProvision.Provision(options, "provision-sentinel", realization);
             Assert.Equal("PROVISIONED", first["status"]!.GetValue<string>());
             Assert.Equal("DB_CONNECTION_STRING", first["referenceName"]!.GetValue<string>());
@@ -196,13 +216,64 @@ public sealed class KernelInstallContractTests
                 KernelProvision.Provision(options, "provision-sentinel", realization));
             Assert.Equal("CREDENTIAL_ALREADY_PROVISIONED", refusal.Code);
             var replaced = KernelProvision.Provision(
-                new JsonObject { ["storeLocator"] = locator, ["replace"] = true }, "provision-sentinel-two", realization);
+                new JsonObject { ["storeLocator"] = locator, ["replace"] = true, ["estate"] = CreateDeclaredEstate(root) },
+                "provision-sentinel-two", realization);
             Assert.True(replaced["replacement"]!.GetValue<bool>());
 
             var sealedRealization = CredentialRealization.CreatePlatformRealization(platform: "linux", keyRoot: keyRoot);
             var sealedRefusal = Assert.Throws<KernelInstallException>(() => KernelProvision.Provision(
-                new JsonObject { ["storeLocator"] = Path.Combine(root, "sealed-vault") }, "provision-sentinel", sealedRealization));
+                new JsonObject { ["storeLocator"] = Path.Combine(root, "sealed-vault"), ["estate"] = CreateDeclaredEstate(root) },
+                "provision-sentinel", sealedRealization));
             Assert.Equal("VAULT_SEALED", sealedRefusal.Code);
+
+            var undeclared = Assert.Throws<KernelInstallException>(() => KernelProvision.Provision(
+                new JsonObject { ["storeLocator"] = Path.Combine(root, "undeclared-vault") }, "provision-sentinel", realization));
+            Assert.Equal("CREDENTIAL_REFERENCE_NOT_DECLARED", undeclared.Code);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Install_and_provision_fail_closed_without_a_declared_vault_roster()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "sfx-install-references-" + Guid.NewGuid());
+        try
+        {
+            Directory.CreateDirectory(root);
+            var missing = Assert.Throws<KernelInstallException>(() => KernelInstaller.Install(new JsonObject
+            {
+                ["rid"] = KernelInstaller.HostRid(),
+                ["outputDir"] = root,
+                ["sourceRoot"] = RepositoryPaths.RepositoryRoot,
+                ["estate"] = Path.Combine(root, "no-estate")
+            }));
+            Assert.Equal("KERNEL_VAULT_REFERENCES_NOT_DECLARED", missing.Code);
+
+            var absent = Assert.Throws<KernelInstallException>(() => KernelInstaller.Install(new JsonObject
+            {
+                ["rid"] = KernelInstaller.HostRid(),
+                ["outputDir"] = root,
+                ["sourceRoot"] = RepositoryPaths.RepositoryRoot
+            }));
+            Assert.Equal("KERNEL_VAULT_REFERENCES_NOT_DECLARED", absent.Code);
+
+            var empty = Path.Combine(root, "empty-estate");
+            WriteJson(Path.Combine(empty, "config", "kernel-vault-references.json"), new JsonObject
+            {
+                ["declarationType"] = KernelInstaller.VaultReferencesDeclarationType,
+                ["credentialReferences"] = new JsonArray()
+            });
+            var unusable = Assert.Throws<KernelInstallException>(() => KernelInstaller.Install(new JsonObject
+            {
+                ["rid"] = KernelInstaller.HostRid(),
+                ["outputDir"] = root,
+                ["sourceRoot"] = RepositoryPaths.RepositoryRoot,
+                ["estate"] = empty
+            }));
+            Assert.Equal("KERNEL_VAULT_REFERENCES_NOT_DECLARED", unusable.Code);
         }
         finally
         {
@@ -222,9 +293,14 @@ public sealed class KernelInstallContractTests
                 ["rid"] = rid,
                 ["outputDir"] = output,
                 ["sourceRoot"] = RepositoryPaths.RepositoryRoot,
+                ["estate"] = CreateDeclaredEstate(output),
                 ["allowDirty"] = true
             });
             Assert.Equal("INSTALLED", result.Status);
+            Assert.Equal(DeclaredCredentials, result.Manifest["vaultRealization"]!["credentialReferences"]!
+                .AsArray().Select(node => node!.GetValue<string>()));
+            Assert.Equal(DeclaredCredentials[0],
+                result.Manifest["vaultRealization"]!["bootCredentialReference"]!.GetValue<string>());
             var records = result.Manifest["stagedDependencies"]!.AsArray();
             Assert.Contains(records, item => item!["name"]!.GetValue<string>() == "Microsoft.Data.SqlClient.dll");
             Assert.True(File.Exists(Path.Combine(result.InstallDir, "Microsoft.Data.SqlClient.dll")),

@@ -1,0 +1,197 @@
+{
+  "policyType": "statement-authority-policy.v1",
+  "policyVersion": "1.0.0",
+  "rule": "K031",
+  "disposition": "UNENUMERATED_RESOLVER_STATEMENT",
+  "description": "The enumerated ground for K031. Every database statement that may be executed by a resolver or boot body is either listed below with its site, its purpose and a written justification for why no declaration could replace it, or it is resolved from declared authority at runtime (see declaredStatementSources). Statement text may never be constructed by interpolation, concatenation or formatting of a runtime value; values reach a statement only as driver-bound parameters. Identifiers that T-SQL cannot bind as parameters reach the two enumerated guard toggles only as quoted identities resolved from the declared guard set. The repository-wide statement scan extracts statement-shaped literals from every resolver body and requires each to match an enumerated ground entry at its own site; any other occurrence yields UNENUMERATED_RESOLVER_STATEMENT. The ground count is a shrink-only baseline.",
+  "baseline": {
+    "groundStatements": 18,
+    "recordedAt": "2026-09-19",
+    "revision": "d0977f6a9c2a5afc5ded39aa567b138668d99b7f",
+    "disposition": "SHRINK_ONLY"
+  },
+  "declaredStatementSources": [
+    {
+      "sourceId": "declared-read-statements",
+      "sites": [
+        "languages/typescript/src/kernel/bootstrap/data-access.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs"
+      ],
+      "statementText": "Every read the boot executes after the ground read carries its `statement` in the selected data-access authority row; the resolver passes that text to the query runner unchanged. No read statement is a resolver literal."
+    },
+    {
+      "sourceId": "declared-session-policy-statements",
+      "sites": [
+        "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
+        "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+        "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs"
+      ],
+      "statementText": "The estate's model-definitions read and reader impersonation statement are resolved from the sessionPolicy member of the authority the single ground read returns, before the reader identity is assumed; an absent declaration fails closed with DATA_ACCESS_SESSION_POLICY_NOT_DECLARED."
+    },
+    {
+      "sourceId": "declared-installer-operation",
+      "sites": [
+        "languages/typescript/src/kernel/bootstrap/declared-change.mjs"
+      ],
+      "statementText": "The installer procedure name and its JSON parameter come from the authority's changeOperations row, re-checked against the kind's admission grant; the executor composes no installer statement text."
+    },
+    {
+      "sourceId": "migration-runner-batches",
+      "sites": [
+        "languages/typescript/src/kernel/bootstrap/run-migration.mjs"
+      ],
+      "statementText": "Migrations stay estate authority: the runner reads one authored .sql file and sends its batches, split on GO, on one connection. It carries no statement text; the terminal disposition of the file is read from the authored COMMIT/ROLLBACK markers, never re-authored here."
+    }
+  ],
+  "statements": [
+    {
+      "statementId": "node-boot-authority-ground-read",
+      "site": "languages/typescript/src/kernel/bootstrap/data-access.mjs",
+      "purpose": "fetch the declared data-access authority itself on the boot's own query runner",
+      "realization": "literal",
+      "match": ["SELECT co.byte_length"],
+      "justification": "The kernel boot's irreducible ground: one fixed statement that fetches the declared data-access authority itself. Declarations are rows; if this read were declared, discovering that declaration would require already being able to read the database -- circular. Every other read the boot needs is declared inside the authority this single statement returns; no statement text, and no repository path, is kept here. The declared id inside the statement is the authority's own fixed identity, spelled literally at all three homes."
+    },
+    {
+      "statementId": "node-boot-pin-model-applock",
+      "site": "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
+      "purpose": "take the transaction-scoped applock that serializes against selected-model writes",
+      "realization": "literal",
+      "match": ["DECLARE @r int; EXEC @r=sys.sp_getapplock"],
+      "justification": "The session must serialize against selected-model writes before any declaration can be read, so the applock cannot itself be declared inside the authority fetched after it. The lock resource is the estate's existing model-write name; the only variable is the lock mode, which the driver binds as a parameter."
+    },
+    {
+      "statementId": "node-boot-pin-model-statement",
+      "site": "languages/typescript/src/kernel/bootstrap/database-read-session.mjs",
+      "purpose": "pin the selected estate model, snapshot and projection identity before the authority read",
+      "realization": "literal",
+      "match": ["SELECT m.estate_model_pk"],
+      "justification": "The pin must resolve before the ground read, so the statement that resolves it cannot come from the authority the ground read returns. The statement is fixed; the identity it returns is the snapshot every later declared read is verified against."
+    },
+    {
+      "statementId": "node-declared-change-scope-assertion",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "observe that the executor is inside exactly one serializable transaction before suspending any guard",
+      "realization": "literal",
+      "match": ["SELECT @@TRANCOUNT"],
+      "justification": "The executor must observe its own physical session state -- transaction count, XACT_STATE, isolation level -- before any guard is suspended. That state is the fact being observed and cannot be declared; the statement is fixed and carries no values. The declared operation's scope (transaction required, serializable) is re-checked against this observation, so the declaration is enforced rather than trusted."
+    },
+    {
+      "statementId": "node-declared-change-guard-observation",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "observe each declared guard trigger's object identity, enabled state and definition digest",
+      "realization": "literal",
+      "match": ["SELECT t.object_id"],
+      "justification": "The executor's own proof that a declared guard set exists unchanged is a catalog fact. Schema, table and trigger arrive as driver-bound RPC parameters and never as text; declaring the observation would not replace the physical catalog fact it observes."
+    },
+    {
+      "statementId": "node-declared-change-guard-disable",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "suspend one declared guard for the installer's transaction when it is enabled",
+      "realization": "authority-quoted-identifiers",
+      "match": ["DISABLE TRIGGER"],
+      "justification": "The declared guard set names exact schema/table/trigger identities. T-SQL cannot bind an identifier as a parameter, so the fixed toggle shape quotes identifiers that come only from declared authority, validated as identifiers at admission. No value and no caller-controlled text reaches the statement; the variable members are the two quoted names, and the toggle is confined to this enumerated site."
+    },
+    {
+      "statementId": "node-declared-change-guard-enable",
+      "site": "languages/typescript/src/kernel/bootstrap/declared-change.mjs",
+      "purpose": "restore one declared guard after the installer ran, when it was enabled before suspension",
+      "realization": "authority-quoted-identifiers",
+      "match": ["ENABLE TRIGGER"],
+      "justification": "The restore half of the toggle. Identifiers are quoted from the same declared guard set and the prior enabled state came from the guard observation; the statement shape is fixed to this literal and 'DISABLE TRIGGER '. Restoration is verified by re-observation and any failure prevents commit."
+    },
+    {
+      "statementId": "node-preflight-rollback-marker",
+      "site": "languages/typescript/src/kernel/bootstrap/invoke-from-transaction.mjs",
+      "purpose": "find the terminal rollback marker in an authored preflight experiment before sending its batches",
+      "realization": "literal",
+      "match": ["ROLLBACK TRANSACTION;"],
+      "justification": "The preflight splits the authored experiment at its terminal rollback marker; the literal is the marker it searches for, never a statement the resolver executes. It is enumerated so the statement-shaped text has an explicit ground."
+    },
+    {
+      "statementId": "node-inflight-rollback-marker",
+      "site": "languages/typescript/src/kernel/bootstrap/inflight-bundle.mjs",
+      "purpose": "find the terminal rollback marker in an authored experiment before extracting its bundle",
+      "realization": "literal",
+      "match": ["ROLLBACK TRANSACTION;"],
+      "justification": "The inflight-bundle extractor searches for the same authored rollback marker; the literal is a search key, not an executed statement. It is enumerated so the statement-shaped text has an explicit ground."
+    },
+    {
+      "statementId": "python-boot-authority-ground-read",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/data_access.py",
+      "purpose": "fetch the declared data-access authority itself",
+      "realization": "literal",
+      "match": ["SELECT co.byte_length"],
+      "justification": "The Python mirror of the kernel boot's irreducible ground read: one fixed statement that fetches the declared data-access authority itself. Declarations are rows; if this read were declared, discovering that declaration would require already being able to read the database -- circular. No statement text and no repository path is kept after it."
+    },
+    {
+      "statementId": "python-boot-pin-model-applock",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+      "purpose": "take the transaction-scoped applock that serializes against selected-model writes",
+      "realization": "literal",
+      "match": ["DECLARE @r int; EXEC @r=sys.sp_getapplock"],
+      "justification": "The session must serialize against selected-model writes before any declaration can be read, so the applock cannot come from the authority fetched after it. The lock resource is the estate's existing model-write name; pyodbc sends the fixed statement with no interpolated values."
+    },
+    {
+      "statementId": "python-boot-pin-model-statement",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+      "purpose": "pin the selected estate model, snapshot and projection identity before the authority read",
+      "realization": "literal",
+      "match": ["SELECT m.estate_model_pk"],
+      "justification": "The pin must resolve before the ground read, so the statement that resolves it cannot come from the authority the ground read returns. The statement is fixed and carries no values."
+    },
+    {
+      "statementId": "python-read-session-input-prefix",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+      "purpose": "declare the named kernel parameters pyodbc binds positionally before a declared read statement",
+      "realization": "literal",
+      "match": [
+        "DECLARE @input nvarchar(max)=?",
+        "DECLARE @snapshot_id",
+        "DECLARE @view_definition_digest"
+      ],
+      "justification": "pyodbc does not expose a transaction or RPC object; its positional `?` binding needs the kernel's named parameters declared in front of the declared statement. The prefix is fixed and every value arrives as a bound parameter, never as text; it exists only on the Python driver floor."
+    },
+    {
+      "statementId": "python-read-session-begin-transaction",
+      "site": "languages/python/src/scenario_kernel/kernel/bootstrap/database_read_session.py",
+      "purpose": "open the pinned read transaction on the pyodbc driver floor",
+      "realization": "literal",
+      "match": ["BEGIN TRANSACTION"],
+      "justification": "pyodbc has no transaction object, so the Python home states the transaction boundary explicitly. The statement is fixed and is the driver-floor equivalent of the C# BeginTransaction and the Node Transaction.begin call; no declaration can stand in for opening the session's own transaction."
+    },
+    {
+      "statementId": "csharp-boot-authority-ground-read",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DataAccess.cs",
+      "purpose": "fetch the declared data-access authority itself",
+      "realization": "literal",
+      "match": ["SELECT co.byte_length"],
+      "justification": "The C# mirror of the kernel boot's irreducible ground read: one fixed statement that fetches the declared data-access authority itself. Declarations are rows; if this read were declared, discovering that declaration would require already being able to read the database -- circular. No statement text and no repository path is kept after it."
+    },
+    {
+      "statementId": "csharp-boot-pin-model-applock",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs",
+      "purpose": "take the transaction-scoped applock that serializes against selected-model writes",
+      "realization": "literal",
+      "match": ["DECLARE @r int; EXEC @r=sys.sp_getapplock"],
+      "justification": "The session must serialize against selected-model writes before any declaration can be read, so the applock cannot come from the authority fetched after it. The lock resource is the estate's existing model-write name; the statement is fixed and carries no interpolated values."
+    },
+    {
+      "statementId": "csharp-boot-pin-model-statement",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs",
+      "purpose": "pin the selected estate model, snapshot and projection identity before the authority read",
+      "realization": "literal",
+      "match": ["SELECT m.estate_model_pk"],
+      "justification": "The pin must resolve before the ground read, so the statement that resolves it cannot come from the authority the ground read returns. The statement is fixed and carries no values."
+    },
+    {
+      "statementId": "csharp-session-setup-arithabort",
+      "site": "languages/csharp/src/ScenarioKernel/bootstrap/DatabaseReadSession.cs",
+      "purpose": "state the session option the declared authority read is plan-sensitive to, matching the Node driver",
+      "realization": "literal",
+      "match": ["SET ARITHABORT ON;"],
+      "justification": "The Node driver's session sets ARITHABORT ON at login; the ADO.NET driver leaves it OFF. The declared authority read is plan-sensitive to the flag, so the read session states it explicitly before the pin: same session options, same plan, same read latency as the Node kernel. Session options belong to the physical driver floor and cannot be declared."
+    }
+  ]
+}

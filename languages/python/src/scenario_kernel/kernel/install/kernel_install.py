@@ -10,10 +10,10 @@ and switches or verifies an estate's process deliveries against it.
 Contract (identical in languages/typescript/src/kernel/install and
 languages/csharp/src/ScenarioKernel/Install):
 
-    kernel_install.py install   [--rid <rid>] [--output-dir <dir>] [--allow-dirty]
+    kernel_install.py install   [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [--allow-dirty]
     kernel_install.py verify    --install-root <dir>
     kernel_install.py switch    --estate <dir> (--manifest FILE | --install-root DIR)
-    kernel_install.py provision [--install-root DIR] [--reference-name NAME] [--replace]
+    kernel_install.py provision [--install-root DIR] [--estate DIR] [--reference-name NAME] [--replace]
                                 [--store-locator LOCATOR] [--maximum-secret-bytes N]
                                 (the secret is read from stdin; never from the environment)
     kernel_install.py accept    [--install-root DIR] [--manifest FILE] [--timeout MS]
@@ -104,24 +104,18 @@ PYTHON_KERNEL_INPUTS = (
 # transitive closure into the install root.
 PYTHON_RUNTIME_DEPENDENCIES = ("pyodbc", "cryptography")
 PYTHON_SITE_PACKAGES = "languages/python/site-packages"
-DEFAULT_CREDENTIAL_REFERENCE = "DB_CONNECTION_STRING"
 DEFAULT_MAXIMUM_SECRET_BYTES = 8192
 
 ACCEPTANCE_RECEIPT_TYPE = "sfx-kernel-acceptance.v1"
 ACCEPTANCE_RECEIPT_NAME = "kernel-acceptance-receipt.json"
 DEFAULT_ACCEPTANCE_TIMEOUT_MS = 600_000
 
-# The credential reference names the boot credential and provider credentials
-# resolve through the declared vault. They are declared install data: the
-# acceptance evaluator scrubs exactly the names the admitted manifest's
-# vaultRealization carries.
-VAULT_CREDENTIAL_REFERENCES = (
-    "DB_CONNECTION_STRING",
-    "RAPID_API_KEY",
-    "LOC_OPENAI_API_KEY",
-    "LOC_GEMINI_API_KEY",
-    "sidefx-connection-string",
-)
+# The estate declaration that carries this installation's credential roster.
+# The installer reads it from the estate root the install command received and
+# stamps it into the manifest's vaultRealization; no credential name is a
+# literal in this body.
+VAULT_REFERENCES_DECLARATION = "config/kernel-vault-references.json"
+VAULT_REFERENCES_DECLARATION_TYPE = "sfx-kernel-vault-references.v1"
 
 LAUNCHER = """import os
 import runpy
@@ -142,14 +136,15 @@ Publish the Python ScenarioKernel into a digest-named, immutable install root
 with an admission manifest and a receipt, then switch or verify an estate's
 process deliveries against it.
 
-  kernel_install.py install [--rid <rid>] [--output-dir <dir>] [--allow-dirty]
+  kernel_install.py install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [--allow-dirty]
   kernel_install.py verify  --install-root <dir>
   kernel_install.py switch  --estate <dir> (--manifest FILE | --install-root DIR)
-  kernel_install.py provision [--install-root DIR] [options]   (secret on stdin)
+  kernel_install.py provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
   kernel_install.py accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
 
 Options:
-  --reference-name NAME      provision: credential reference (default: DB_CONNECTION_STRING)
+  --estate DIR               the estate root declaring config/kernel-vault-references.json; install stamps its roster and provision resolves its boot reference
+  --reference-name NAME      provision: credential reference (default: the estate's declared boot credential reference)
   --replace                  provision: explicitly overwrite an existing vault entry
   --store-locator LOCATOR    provision: declared vault locator (default: the host profile location)
   --maximum-secret-bytes N   provision: bound on the secret size (default: 8192)
@@ -177,6 +172,55 @@ class KernelInstallError(Exception):
         self.code = code
         self.exit_code = exit_code
         self.details = details
+
+
+def read_declared_vault_references(estate_root: object) -> dict[str, Any]:
+    """Read the declared credential roster from the estate root the install
+    command received. An absent estate path, an absent declaration, or an
+    unusable one fails closed with ``KERNEL_VAULT_REFERENCES_NOT_DECLARED``;
+    there is no literal fallback."""
+
+    if not isinstance(estate_root, str) or not estate_root:
+        raise KernelInstallError(
+            "KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+            f"install needs the estate root that declares {VAULT_REFERENCES_DECLARATION} (--estate).",
+            4,
+        )
+    estate = Path(estate_root).resolve()
+    declaration_path = estate / VAULT_REFERENCES_DECLARATION
+    if not declaration_path.is_file():
+        raise KernelInstallError(
+            "KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+            f"The estate {estate} declares no {VAULT_REFERENCES_DECLARATION}.",
+            4,
+            {"estate": str(estate), "declaration": VAULT_REFERENCES_DECLARATION},
+        )
+    try:
+        declaration = json.loads(declaration_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as error:
+        raise KernelInstallError(
+            "KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+            f"The estate declaration {declaration_path} is not a usable JSON object.",
+            4,
+            {"estate": str(estate), "cause": str(error)},
+        ) from error
+    declared = declaration if isinstance(declaration, dict) else {}
+    raw_references = declared.get("credentialReferences")
+    credential_references = [
+        name for name in raw_references if isinstance(name, str) and name
+    ] if isinstance(raw_references, list) else []
+    boot_reference = declared.get("bootCredentialReference")
+    if (declared.get("declarationType") != VAULT_REFERENCES_DECLARATION_TYPE
+            or not credential_references
+            or not isinstance(boot_reference, str)
+            or boot_reference not in credential_references):
+        raise KernelInstallError(
+            "KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+            f"The estate declaration {declaration_path} carries no usable credentialReferences and bootCredentialReference.",
+            4,
+            {"estate": str(estate), "declaration": VAULT_REFERENCES_DECLARATION},
+        )
+    return {"credentialReferences": credential_references, "bootCredentialReference": boot_reference}
 
 
 def sha256_hex(value: bytes) -> str:
@@ -268,8 +312,19 @@ def build_manifest(
     entry_point: str,
     entry_interpreter: str | None,
     entry_args: list[str],
+    credential_references: list[str],
+    boot_credential_reference: str,
     staged_dependencies: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    if (not credential_references
+            or not isinstance(boot_credential_reference, str)
+            or not boot_credential_reference
+            or boot_credential_reference not in credential_references):
+        raise KernelInstallError(
+            "KERNEL_VAULT_REFERENCES_NOT_DECLARED",
+            "The manifest needs the estate-declared vault credential references; none were supplied.",
+            4,
+        )
     profile = RIDS[rid]
     manifest: dict[str, Any] = {
         "manifestType": MANIFEST_TYPE,
@@ -290,7 +345,8 @@ def build_manifest(
         "manifestDigest": None,
         "vaultRealization": {
             **VAULT_REALIZATIONS[profile["hostOs"]],
-            "credentialReferences": list(VAULT_CREDENTIAL_REFERENCES),
+            "credentialReferences": list(credential_references),
+            "bootCredentialReference": boot_credential_reference,
             "status": "OBSERVED" if profile["hostOs"] == "windows" else "OWED",
         },
         "parity": dict(RECORDED_PARITY),
@@ -457,6 +513,7 @@ def install_kernel(options: dict[str, Any]) -> InstallResult:
     rid = options.get("rid") or host_rid()
     if rid not in RIDS:
         raise KernelInstallError("KERNEL_RID_UNSUPPORTED", f"Unsupported rid {rid}.", 2)
+    vault_references = read_declared_vault_references(options.get("estate"))
     output_dir = Path(options.get("outputDir") or default_install_root()).resolve()
     source_root = Path(options.get("sourceRoot") or os.environ.get("SDA_ROOT") or DEFAULT_SOURCE_ROOT).resolve()
     entry = source_root / "languages/python/src/scenario_kernel/kernel/bootstrap/entry.py"
@@ -480,7 +537,8 @@ def install_kernel(options: dict[str, Any]) -> InstallResult:
         install_dir = output_dir / digest_hex
         publish_command = (
             f"python -m scenario_kernel.kernel.install.kernel_install install --rid {rid} "
-            f"--output-dir {output_dir} --source-root {source_root} --kernel-language python"
+            f"--output-dir {output_dir} --source-root {source_root} --kernel-language python "
+            f"--estate {Path(options['estate']).resolve()}"
             + (" --allow-dirty" if options.get("allowDirty") else "")
         )
         entry_args = [
@@ -490,7 +548,10 @@ def install_kernel(options: dict[str, Any]) -> InstallResult:
             BOOT_CONFIGURATION_NAME,
         ]
         manifest = build_manifest(rid, revision, source_state, publish_command, artifact_digest,
-                                  "KernelEntry.py", sys.executable, entry_args, staged_dependencies)
+                                  "KernelEntry.py", sys.executable, entry_args,
+                                  vault_references["credentialReferences"],
+                                  vault_references["bootCredentialReference"],
+                                  staged_dependencies)
         compatibility = build_compatibility_manifest(rid, revision, artifact_digest, manifest["manifestDigest"], "KernelEntry.py")
         manifest_path = Path(options.get("manifest") or install_dir / "kernel-install-manifest.json").resolve()
         if install_dir.exists():
@@ -640,14 +701,15 @@ def provision_kernel(options: dict[str, Any], secret: str, realization: object =
 
     if not isinstance(secret, str) or not secret:
         raise KernelInstallError("CREDENTIAL_SECRET_REQUIRED", "provision needs a non-empty secret.", 2)
-    reference_name = options.get("referenceName") or DEFAULT_CREDENTIAL_REFERENCE
-    if not isinstance(reference_name, str) or not reference_name:
+    reference_name = options.get("referenceName")
+    if reference_name is not None and (not isinstance(reference_name, str) or not reference_name):
         raise KernelInstallError("USAGE_ERROR", "--reference-name needs a non-empty value.", 2)
     maximum_secret_bytes = options.get("maximumSecretBytes") or DEFAULT_MAXIMUM_SECRET_BYTES
     # Provisioning realizes the host's own keystore; a target install for
     # another OS cannot be provisioned from this host and fails closed.
     host_os = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
     manifest_locator: str | None = None
+    manifest_boot_reference: str | None = None
     if options.get("installRoot"):
         verified = verify_install(
             Path(options["installRoot"]),
@@ -661,12 +723,24 @@ def provision_kernel(options: dict[str, Any], secret: str, realization: object =
                 {"targetHostOs": target_host_os, "hostOs": host_os})
         manifest_realization = manifest.get("vaultRealization") or {}
         manifest_locator = manifest_realization.get("storeLocator")
+        if isinstance(manifest_realization.get("bootCredentialReference"), str):
+            manifest_boot_reference = manifest_realization["bootCredentialReference"]
     elif options.get("rid"):
         if options["rid"] not in RIDS:
             raise KernelInstallError("KERNEL_RID_UNSUPPORTED", f"Unsupported rid {options['rid']}.", 2)
         if RIDS[options["rid"]]["hostOs"] != host_os:
             raise KernelInstallError("VAULT_SEALED", f"The {options['rid']} target cannot be realized on {host_os}.", 4,
                                      {"targetRid": options["rid"], "hostOs": host_os})
+    if reference_name is None:
+        reference_name = manifest_boot_reference
+        if not reference_name and options.get("estate"):
+            reference_name = read_declared_vault_references(options["estate"])["bootCredentialReference"]
+    if not isinstance(reference_name, str) or not reference_name:
+        raise KernelInstallError(
+            "CREDENTIAL_REFERENCE_NOT_DECLARED",
+            "provision needs --reference-name, --estate, or an admitted install whose manifest declares bootCredentialReference.",
+            4,
+        )
     store_locator = options.get("storeLocator") or manifest_locator or VAULT_REALIZATIONS[host_os]["storeLocator"]
     if not isinstance(store_locator, str) or not store_locator:
         raise KernelInstallError("CREDENTIAL_VAULT_LOCATOR_REQUIRED", "No declared vault locator for this host.", 4)
@@ -783,6 +857,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="mode")
     install = subparsers.add_parser("install", add_help=False)
     install.add_argument("--rid")
+    install.add_argument("--estate")
     install.add_argument("--output-dir", dest="outputDir")
     install.add_argument("--source-root", dest="sourceRoot")
     install.add_argument("--kernel-language", dest="kernelLanguage", default="python")
@@ -798,6 +873,7 @@ def build_parser() -> argparse.ArgumentParser:
     switch.add_argument("--deliveries")
     provision = subparsers.add_parser("provision", add_help=False)
     provision.add_argument("--install-root", dest="installRoot")
+    provision.add_argument("--estate")
     provision.add_argument("--manifest")
     provision.add_argument("--rid")
     provision.add_argument("--reference-name", dest="referenceName")

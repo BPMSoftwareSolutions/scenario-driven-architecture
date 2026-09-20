@@ -67,7 +67,12 @@
         "credentialReferences": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
-          "description": "The credential reference names the declared vault serves; acceptance scrubs exactly these names from the child environment."
+          "description": "The credential reference names the declared vault serves, stamped from the estate's config/kernel-vault-references.json at install time; acceptance scrubs exactly these names from the child environment and fails closed when the field is absent."
+        },
+        "bootCredentialReference": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The estate-declared boot credential reference, stamped at install time; provision resolves it when --reference-name is omitted."
         },
         "status": { "enum": ["OBSERVED", "OWED"] }
       }

@@ -18,7 +18,6 @@ namespace ScenarioKernel.Install;
 /// </summary>
 public static class KernelProvision
 {
-    public const string DefaultReferenceName = "DB_CONNECTION_STRING";
     public const int DefaultMaximumSecretBytes = 8192;
 
     public static string ReadSecretFromStandardInput(TextReader stdin)
@@ -38,8 +37,8 @@ public static class KernelProvision
     {
         if (string.IsNullOrEmpty(secret))
             throw new KernelInstallException("CREDENTIAL_SECRET_REQUIRED", "provision needs a non-empty secret.", 2);
-        var referenceName = OptionalText(options, "referenceName") ?? DefaultReferenceName;
-        if (referenceName.Length == 0)
+        var referenceName = OptionalText(options, "referenceName");
+        if (referenceName is not null && referenceName.Length == 0)
             throw new KernelInstallException("USAGE_ERROR", "--reference-name needs a non-empty value.", 2);
         var maximumSecretBytes = options["maximumSecretBytes"]?.GetValue<int>() ?? DefaultMaximumSecretBytes;
         if (maximumSecretBytes < 1)
@@ -49,6 +48,7 @@ public static class KernelProvision
         // another OS cannot be provisioned from this host and fails closed.
         var hostOs = HostOs();
         string? manifestLocator = null;
+        string? manifestBootReference = null;
         if (OptionalText(options, "installRoot") is { } installRoot)
         {
             var verified = KernelInstaller.Verify(installRoot, OptionalText(options, "manifest"));
@@ -58,6 +58,7 @@ public static class KernelProvision
                     $"The install targets {targetHostOs}; this host realizes {hostOs}.", 4,
                     new JsonObject { ["targetHostOs"] = targetHostOs, ["hostOs"] = hostOs });
             manifestLocator = verified.Manifest["vaultRealization"]?["storeLocator"]?.GetValue<string>();
+            manifestBootReference = verified.Manifest["vaultRealization"]?["bootCredentialReference"]?.GetValue<string>();
         }
         else if (OptionalText(options, "rid") is { } rid)
         {
@@ -68,6 +69,16 @@ public static class KernelProvision
                     $"The {rid} target cannot be realized on {hostOs}.", 4,
                     new JsonObject { ["targetRid"] = rid, ["hostOs"] = hostOs });
         }
+        if (referenceName is null)
+        {
+            var declaredReference = manifestBootReference;
+            if (string.IsNullOrEmpty(declaredReference) && OptionalText(options, "estate") is { } estate)
+                declaredReference = KernelInstaller.ReadDeclaredVaultReferences(estate).BootCredentialReference;
+            referenceName = declaredReference;
+        }
+        if (string.IsNullOrEmpty(referenceName))
+            throw new KernelInstallException("CREDENTIAL_REFERENCE_NOT_DECLARED",
+                "provision needs --reference-name, --estate, or an admitted install whose manifest declares bootCredentialReference.", 4);
         if (!KernelInstaller.VaultRealizations.TryGetValue(hostOs, out var hostRealization))
             throw new KernelInstallException("CREDENTIAL_VAULT_LOCATOR_REQUIRED", $"No declared vault realization for {hostOs}.", 4);
         var storeLocator = OptionalText(options, "storeLocator") ?? manifestLocator

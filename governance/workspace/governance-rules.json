@@ -245,6 +245,13 @@
       "description": "A declared language-resolver boundary may embody the twelve forbidden executable mechanics, but a resolver body may not name consumer capability ids, domain outcome variants, domain field names, domain literals, or estate credential or schema names. Resolver bodies are mechanically expressive and semantically domain-neutral: domain meaning must resolve through declared authority at runtime and never appear as resolver literals. A repository-wide vocabulary scan runs the governed denied-vocabulary policy (governance/resolver-boundary-vocabulary.policy.v1.json) over every executable file inside a declared resolver boundary; any occurrence yields RESOLVER_BOUNDARY_DOMAIN_VOCABULARY and rejects admission.",
       "enabled": true,
       "enforcement": "hard"
+    },
+    {
+      "id": "K031",
+      "name": "Declared statement authority",
+      "description": "Every database statement executed by any executable body must either (a) appear in the enumerated bootstrap-ground list of the governed statement-authority policy (governance/statement-authority.policy.v1.json) with its site, purpose and a written justification, or (b) be resolved from declared authority at runtime. Statement text may never be constructed by interpolation, concatenation or formatting of a runtime value; values reach a statement only as parameters, and an irreducible statement whose identifiers cannot be bound quotes them exclusively from declared authority with that realization named in the policy. A repository-wide statement scan extracts statement-shaped literals from every resolver body and requires each to match an enumerated ground entry at its own site; any other occurrence yields UNENUMERATED_RESOLVER_STATEMENT, and an enumerated ground count above its shrink-only baseline yields STATEMENT_AUTHORITY_BASELINE_EXPANDED. Either rejects admission.",
+      "enabled": true,
+      "enforcement": "hard"
     }
   ]
 }

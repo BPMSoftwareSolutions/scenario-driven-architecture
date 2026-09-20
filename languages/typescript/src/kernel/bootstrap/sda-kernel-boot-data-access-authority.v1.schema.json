@@ -1,0 +1,647 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/sda-kernel-boot-data-access-authority.v1.schema.json",
+  "x-projected-from": "kernel/schemas/sda-kernel-boot-data-access-authority.v1.schema.json",
+  "title": "SDA kernel boot data-access authority v1",
+  "description": "The kernel boot's declared data-access authority: the reads the boot resolves by read id, the pinned-session policy, and the admitted change family. The document is declared data resolved by the kernel's single fixed ground read; this schema is the structural contract the boot validates it against before use, and it is projected byte-for-byte into the three language homes. The embedded change contracts are themselves JSON Schema documents and are the only open member.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "dataAccessType",
+    "authorityId",
+    "authorityVersion",
+    "lifecycle",
+    "family",
+    "runtimeResolution",
+    "sourceKinds",
+    "reads",
+    "digestAlgorithm",
+    "sessionPolicy",
+    "guardSuspensions",
+    "changeContracts",
+    "changeOperations",
+    "changeKinds",
+    "changeAdmissions",
+    "authorityDigest"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://schemas.scenario-driven.dev/kernel/sda-kernel-boot-data-access-authority.v1.schema.json"
+    },
+    "dataAccessType": {
+      "const": "kernel-boot-data-access-authority.v1"
+    },
+    "authorityId": {
+      "const": "sda-kernel-boot-data-access.v1"
+    },
+    "authorityVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "lifecycle": {
+      "type": "string",
+      "enum": [
+        "PROPOSED",
+        "ADMITTED",
+        "HELD",
+        "RETIRED"
+      ]
+    },
+    "family": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtimeResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorityRef",
+        "resolutionKind",
+        "resolverConstant",
+        "resolvedBy",
+        "base"
+      ],
+      "properties": {
+        "authorityRef": {
+          "const": "kernel/semantic-authority/consumer/sda-kernel-boot-data-access.authority.v1.json"
+        },
+        "resolutionKind": {
+          "const": "declared-constant"
+        },
+        "resolverConstant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolvedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "sourceKinds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceKind",
+          "meaning",
+          "realization",
+          "executorParameter"
+        ],
+        "properties": {
+          "sourceKind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "meaning": {
+            "type": "string",
+            "minLength": 1
+          },
+          "realization": {
+            "type": "string",
+            "minLength": 1
+          },
+          "executorParameter": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "reads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/declaredRead"
+      }
+    },
+    "digestAlgorithm": {
+      "const": "sha256 of canonical recursive-key-order JSON excluding authorityDigest"
+    },
+    "sessionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelDefinitions",
+        "impersonation"
+      ],
+      "properties": {
+        "modelDefinitions": {
+          "$ref": "#/$defs/sessionPolicyStatement"
+        },
+        "impersonation": {
+          "$ref": "#/$defs/sessionPolicyStatement"
+        }
+      }
+    },
+    "guardSuspensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/guardSuspension"
+      }
+    },
+    "changeContracts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "changeOperations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/changeOperation"
+      }
+    },
+    "changeKinds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/changeKind"
+      }
+    },
+    "changeAdmissions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/changeAdmission"
+      }
+    },
+    "authorityDigest": {
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sessionPolicyStatement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "statement",
+        "purpose"
+      ],
+      "properties": {
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "declaredRead": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readId",
+        "sourceKind",
+        "statement"
+      ],
+      "properties": {
+        "readId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceKind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "observation",
+            "effect"
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/readParameter"
+          }
+        },
+        "resultMapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recordsets"
+          ],
+          "properties": {
+            "recordsets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/recordset"
+              }
+            }
+          }
+        }
+      }
+    },
+    "readParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parameter",
+        "kind"
+      ],
+      "properties": {
+        "parameter": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "invocation-input-json",
+            "pinned-session"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "recordset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "role",
+        "columns"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "guardSuspension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "guardSetId",
+        "guards",
+        "description"
+      ],
+      "properties": {
+        "guardSetId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/guardIdentity"
+          }
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "guardIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "table",
+        "trigger"
+      ],
+      "properties": {
+        "schema": {
+          "$ref": "#/$defs/identifier"
+        },
+        "table": {
+          "$ref": "#/$defs/identifier"
+        },
+        "trigger": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "changeOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "changeId",
+        "sourceKind",
+        "classification",
+        "operation",
+        "parameters",
+        "resultContract",
+        "scope",
+        "preconditions"
+      ],
+      "properties": {
+        "changeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sourceKind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "classification": {
+          "const": "effect"
+        },
+        "operation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "const": "procedure"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "contract",
+              "binding",
+              "encoding"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+              },
+              "contract": {
+                "$ref": "#/$defs/identifier"
+              },
+              "binding": {
+                "const": "parameter"
+              },
+              "encoding": {
+                "const": "json"
+              }
+            }
+          }
+        },
+        "resultContract": {
+          "$ref": "#/$defs/identifier"
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "transaction",
+            "isolation"
+          ],
+          "properties": {
+            "transaction": {
+              "const": "required"
+            },
+            "isolation": {
+              "const": "serializable"
+            }
+          }
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "declaredGuardSuspension",
+              "restoreRequired"
+            ],
+            "properties": {
+              "declaredGuardSuspension": {
+                "$ref": "#/$defs/identifier"
+              },
+              "restoreRequired": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "changeKind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "changeKind",
+        "payloadContract",
+        "admissionId",
+        "install",
+        "verification"
+      ],
+      "properties": {
+        "changeKind": {
+          "$ref": "#/$defs/identifier"
+        },
+        "payloadContract": {
+          "$ref": "#/$defs/identifier"
+        },
+        "admissionId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "install": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "changeId",
+            "parameterName"
+          ],
+          "properties": {
+            "changeId": {
+              "$ref": "#/$defs/identifier"
+            },
+            "parameterName": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+            }
+          }
+        },
+        "verification": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "capabilityPath",
+                "inputPath",
+                "expectedPath",
+                "dispositionPath"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "capability-invocation"
+                },
+                "capabilityPath": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "inputPath": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "expectedPath": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "dispositionPath": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "capabilityPath",
+                "scenarioPath",
+                "fixturesPath"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "capability-fixtures"
+                },
+                "capabilityPath": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "scenarioPath": {
+                  "$ref": "#/$defs/identifier"
+                },
+                "fixturesPath": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "changeAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "admissionId",
+        "lifecycle",
+        "changeKind",
+        "payloadContract",
+        "payloadAdmissionContract",
+        "changeId",
+        "parameterName",
+        "readId",
+        "resultContract",
+        "privileges"
+      ],
+      "properties": {
+        "admissionId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "lifecycle": {
+          "const": "ADMITTED"
+        },
+        "changeKind": {
+          "$ref": "#/$defs/identifier"
+        },
+        "payloadContract": {
+          "$ref": "#/$defs/identifier"
+        },
+        "payloadAdmissionContract": {
+          "$ref": "#/$defs/identifier"
+        },
+        "changeId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "parameterName": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+        },
+        "readId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "resultContract": {
+          "$ref": "#/$defs/identifier"
+        },
+        "privileges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "executeProcedure",
+            "suspendGuardSets"
+          ],
+          "properties": {
+            "executeProcedure": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceKind",
+                "name"
+              ],
+              "properties": {
+                "sourceKind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"
+                }
+              }
+            },
+            "suspendGuardSets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

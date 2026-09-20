@@ -21,20 +21,21 @@ public static class KernelInstallCommand
         an admission manifest and a receipt, then switch or verify an estate's process
         deliveries against it.
 
-          ScenarioKernel.exe install [--rid <rid>] [--output-dir <dir>] [options]
+          ScenarioKernel.exe install [--rid <rid>] [--estate <dir>] [--output-dir <dir>] [options]
           ScenarioKernel.exe verify  --install-root <dir>
           ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
-          ScenarioKernel.exe provision [--install-root DIR] [options]   (secret on stdin)
+          ScenarioKernel.exe provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
           ScenarioKernel.exe accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
           ScenarioKernel.exe provider add --input <spec.json> [--sda-root DIR] [--dry-run]
 
         Options:
           --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
+          --estate DIR            the estate root declaring config/kernel-vault-references.json; install stamps its roster and provision resolves its boot reference
           --output-dir DIR        install root (default: the host OS convention)
           --source-root DIR       SDA checkout (default: the repository above the binary)
           --kernel-language NAME  csharp (default)
           --allow-dirty           admit a working tree; the source state is recorded
-          --reference-name NAME   provision: credential reference (default: DB_CONNECTION_STRING)
+          --reference-name NAME   provision: credential reference (default: the estate's declared boot credential reference)
           --replace               provision: explicitly overwrite an existing vault entry
           --store-locator LOC     provision: declared vault locator (default: the host profile location)
           --maximum-secret-bytes N  provision: bound on the secret size (default: 8192)

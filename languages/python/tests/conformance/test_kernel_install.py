@@ -18,6 +18,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from scenario_kernel.kernel.install import kernel_install as contract  # noqa: E402
 
+DECLARED_CREDENTIAL_REFERENCES = [
+    "DB_CONNECTION_STRING", "RAPID_API_KEY", "LOC_OPENAI_API_KEY", "LOC_GEMINI_API_KEY", "sidefx-connection-string",
+]
+DECLARED_BOOT_REFERENCE = "DB_CONNECTION_STRING"
+
+
+def _declared_estate(root: Path) -> Path:
+    estate = root / "estate"
+    (estate / "config").mkdir(parents=True, exist_ok=True)
+    (estate / "config" / "kernel-vault-references.json").write_text(json.dumps({
+        "declarationType": "sfx-kernel-vault-references.v1",
+        "bootCredentialReference": DECLARED_BOOT_REFERENCE,
+        "credentialReferences": DECLARED_CREDENTIAL_REFERENCES,
+    }), encoding="utf-8")
+    return estate
+
 
 def test_host_rid_and_default_roots_follow_the_matrix() -> None:
     assert contract.host_rid("Windows", "AMD64") == "win-x64"
@@ -34,7 +50,8 @@ def test_host_rid_and_default_roots_follow_the_matrix() -> None:
 def test_manifest_digest_is_stable_and_excludes_audit_fields() -> None:
     manifest = contract.build_manifest(
         "win-x64", "a" * 40, "clean", "publish", "sha256:" + "b" * 64,
-        "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"])
+        "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
+        DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE)
     assert manifest["manifestType"] == contract.MANIFEST_TYPE
     assert manifest["manifestDigest"] == contract.manifest_digest_of(manifest)
     without_audit = {key: value for key, value in manifest.items() if key != "publishedAt"}
@@ -58,14 +75,18 @@ def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     import tempfile
 
     output = Path(tempfile.mkdtemp()) / "kernel"
+    estate = _declared_estate(tmp_path)
     result = contract.install_kernel({
         "rid": "win-x64",
         "outputDir": str(output),
+        "estate": str(estate),
         "allowDirty": True,
         "kernelLanguage": "python",
     })
     assert result.status == "INSTALLED"
     assert result.install_dir.name == result.manifest["artifactDigest"].split(":", 1)[1]
+    assert result.manifest["vaultRealization"]["credentialReferences"] == DECLARED_CREDENTIAL_REFERENCES
+    assert result.manifest["vaultRealization"]["bootCredentialReference"] == DECLARED_BOOT_REFERENCE
 
     verified = contract.verify_install(result.install_dir)
     assert verified["status"] == "VERIFIED"
@@ -74,14 +95,13 @@ def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     again = contract.install_kernel({
         "rid": "win-x64",
         "outputDir": str(output),
+        "estate": str(estate),
         "allowDirty": True,
         "kernelLanguage": "python",
     })
     assert again.status == "ALREADY_INSTALLED"
     assert again.install_dir == result.install_dir
 
-    estate = tmp_path / "estate"
-    estate.mkdir()
     (estate / "sfx.config.json").write_text(json.dumps({
         "configurationType": "sfx-project.v1",
         "deliveries": {"database-memory": {"type": "process", "command": "old", "cwd": ".", "args": []}},
@@ -135,6 +155,27 @@ def test_staged_python_dependencies_are_the_installed_runtime_closure(tmp_path: 
     assert all(record["kind"] == "python-distribution" for record in records)
 
 
+def test_install_fails_closed_without_a_declared_vault_roster(tmp_path: Path) -> None:
+    output = tmp_path / "kernel"
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.install_kernel({"rid": "win-x64", "outputDir": str(output), "allowDirty": True})
+    assert refusal.value.code == "KERNEL_VAULT_REFERENCES_NOT_DECLARED"
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.install_kernel({
+            "rid": "win-x64", "outputDir": str(output), "estate": str(tmp_path / "no-estate"), "allowDirty": True})
+    assert refusal.value.code == "KERNEL_VAULT_REFERENCES_NOT_DECLARED"
+    empty = tmp_path / "empty-estate"
+    (empty / "config").mkdir(parents=True)
+    (empty / "config" / "kernel-vault-references.json").write_text(json.dumps({
+        "declarationType": "sfx-kernel-vault-references.v1",
+        "credentialReferences": [],
+    }), encoding="utf-8")
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.install_kernel({
+            "rid": "win-x64", "outputDir": str(output), "estate": str(empty), "allowDirty": True})
+    assert refusal.value.code == "KERNEL_VAULT_REFERENCES_NOT_DECLARED"
+
+
 def test_a_missing_declared_python_dependency_fails_staging_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -149,7 +190,7 @@ def test_provision_stores_through_the_realization_refuses_overwrite_and_seals(tm
     from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
 
     locator = str(tmp_path / "vault")
-    options = {"storeLocator": locator}
+    options = {"storeLocator": locator, "estate": str(_declared_estate(tmp_path))}
     first = contract.provision_kernel(options, "provision-sentinel", realization=_ConformanceRealization())
     assert first["status"] == "PROVISIONED"
     assert first["referenceName"] == "DB_CONNECTION_STRING"
@@ -193,8 +234,14 @@ def test_provision_stores_through_the_realization_refuses_overwrite_and_seals(tm
     assert replaced["replacement"] is True
     with pytest.raises(contract.KernelInstallError) as refusal:
         contract.provision_kernel(
-            {"storeLocator": str(tmp_path / "sealed-vault")}, "provision-sentinel", realization=_SealedRealization())
+            {"storeLocator": str(tmp_path / "sealed-vault"), "estate": str(_declared_estate(tmp_path))},
+            "provision-sentinel", realization=_SealedRealization())
     assert refusal.value.code == "VAULT_SEALED"
+    with pytest.raises(contract.KernelInstallError) as refusal:
+        contract.provision_kernel(
+            {"storeLocator": str(tmp_path / "undeclared-vault")}, "provision-sentinel",
+            realization=_ConformanceRealization())
+    assert refusal.value.code == "CREDENTIAL_REFERENCE_NOT_DECLARED"
 
 
 def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_realization(tmp_path: Path) -> None:
@@ -207,6 +254,7 @@ def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_r
     manifest = contract.build_manifest(
         "win-x64", "a" * 40, "clean", "publish", artifact_digest,
         "KernelEntry.py", "python", ["{installRoot}/KernelEntry.py"],
+        DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE,
         [{"name": "pyodbc", "version": "0.0.0", "kind": "python-distribution"}])
     (install_root / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     locator = str(tmp_path / "root-vault")
@@ -214,6 +262,7 @@ def test_provision_against_an_install_root_reads_the_manifest_not_the_injected_r
         {"installRoot": str(install_root), "storeLocator": locator},
         "provision-sentinel", realization=_ConformanceRealization())
     assert result["status"] == "PROVISIONED"
+    assert result["referenceName"] == DECLARED_BOOT_REFERENCE
     assert result["realization"] == "conformance-keystore"
 
 
@@ -346,7 +395,8 @@ def _fake_install(tmp_path: Path, hello_observed_digest: str, response_hello_dig
     staging.rename(install_dir)
     manifest = contract.build_manifest(
         "win-x64", "a" * 40, "clean", "publish", artifact_digest,
-        "fake_entry.py", sys.executable, ["{installRoot}/fake_entry.py"])
+        "fake_entry.py", sys.executable, ["{installRoot}/fake_entry.py"],
+        DECLARED_CREDENTIAL_REFERENCES, DECLARED_BOOT_REFERENCE)
     (install_dir / "kernel-install-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return install_dir, manifest
 

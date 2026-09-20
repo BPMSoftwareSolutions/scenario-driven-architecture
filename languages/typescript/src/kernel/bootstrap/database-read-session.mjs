@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { sql } from './database-connect-boundary.mjs';
 import { loadDataAccessAuthority } from './data-access.mjs';
+import { assertDataAccessAuthoritySchema } from './data-access-authority-schema.mjs';
 
 // The session's identity and result primitives. They live in the kernel ground
 // with the driver: model pin, normalization, and the stable/digest functions
-// that identity every read result.
+// that identity every read result. The applock and pin precede the ground read
+// and are enumerated as `node-boot-pin-model-applock` and
+// `node-boot-pin-model-statement` in governance/statement-authority.policy.v1.json.
 export const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 export const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
 export function stable(value) {
@@ -105,6 +108,7 @@ export async function withDatabaseReadSession({ connect, sql, pinModel, normaliz
     // rows of that authority. The ground read runs on this session's counting
     // seam and is shared with every consumer through the query runner.
     const authority = await loadDataAccessAuthority({ query: readQuery });
+    assertDataAccessAuthoritySchema(authority);
     const policy = authority?.sessionPolicy;
     if (policy === null || typeof policy !== 'object' || Array.isArray(policy))
       throw new Error('DATA_ACCESS_SESSION_POLICY_NOT_DECLARED');

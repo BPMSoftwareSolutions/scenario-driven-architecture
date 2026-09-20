@@ -120,6 +120,10 @@ export function prepareDeclaredChange(authority, change) {
 const quote = value => '[' + value.replaceAll(']', ']]') + ']';
 const qualified = (schema, name) => quote(schema) + '.' + quote(name);
 
+// K031 ground `node-declared-change-scope-assertion`: the executor must observe
+// its own physical session state; the fixed statement carries no values. The
+// declared operation's scope is re-checked against this observation, never
+// trusted in place of it.
 async function assertScope(sql, transaction) {
   const result = await new sql.Request(transaction).query(`SELECT @@TRANCOUNT AS transaction_count, XACT_STATE() AS transaction_state,
     transaction_isolation_level AS isolation_level FROM sys.dm_exec_sessions WHERE session_id=@@SPID;`);
@@ -128,6 +132,8 @@ async function assertScope(sql, transaction) {
     || state?.isolation_level !== sql.ISOLATION_LEVEL.SERIALIZABLE) fail('DECLARED_CHANGE_TRANSACTION_REQUIRED');
 }
 
+// K031 ground `node-declared-change-guard-observation`: the catalog fact behind
+// a declared guard set. Schema, table and trigger are driver-bound parameters.
 async function observeGuard(sql, transaction, guard) {
   const result = await new sql.Request(transaction)
     .input('schema', sql.NVarChar(128), guard.schema)
@@ -147,6 +153,11 @@ async function observeGuard(sql, transaction, guard) {
 // Physical T-SQL realization. All requests use the caller's transaction, never
 // a pool. Identifiers come only from authority and are quoted; every document
 // uses the driver's RPC parameter binding. No trigger is dropped or recreated.
+// The two guard toggles are the only identifier-realized statements and are
+// enumerated as `node-declared-change-guard-disable` and
+// `node-declared-change-guard-enable` in governance/statement-authority.policy.v1.json:
+// T-SQL cannot bind an identifier as a parameter, so the fixed shape quotes
+// identities that admission already validated as identifiers.
 export async function executePreparedChange(plan, { sql, transaction } = {}) {
   if (!sql || !transaction) fail('DECLARED_CHANGE_TRANSACTION_REQUIRED');
   await assertScope(sql, transaction);
@@ -173,9 +184,11 @@ export async function executePreparedChange(plan, { sql, transaction } = {}) {
         const current = await observeGuard(sql, transaction, guard);
         if (current.object_id !== state.object_id || current.parent_id !== state.parent_id
           || current.definition_digest !== state.definition_digest) fail('DECLARED_CHANGE_GUARD_CHANGED', guard.trigger);
-        if (Boolean(current.is_disabled) !== Boolean(state.is_disabled)) await new sql.Request(transaction).query(
-          (state.is_disabled ? 'DISABLE' : 'ENABLE') + ' TRIGGER ' + qualified(guard.schema, guard.trigger)
-          + ' ON ' + qualified(guard.schema, guard.table) + ';');
+        if (Boolean(current.is_disabled) !== Boolean(state.is_disabled)) {
+          const toggle = state.is_disabled ? 'DISABLE TRIGGER ' : 'ENABLE TRIGGER ';
+          await new sql.Request(transaction).query(
+            toggle + qualified(guard.schema, guard.trigger) + ' ON ' + qualified(guard.schema, guard.table) + ';');
+        }
         const restored = await observeGuard(sql, transaction, guard);
         if (Boolean(restored.is_disabled) !== Boolean(state.is_disabled)
           || restored.object_id !== state.object_id || restored.definition_digest !== state.definition_digest)
