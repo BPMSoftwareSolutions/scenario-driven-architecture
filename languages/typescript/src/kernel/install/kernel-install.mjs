@@ -442,13 +442,24 @@ export function nodeEntryArgs(installRoot, hostOs) {
   return args;
 }
 
-function buildNodeKernel(sourceRoot) {
-  const result = spawnSync('npm', ['--prefix', 'languages/typescript', 'run', 'build'], {
-    cwd: sourceRoot, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024
+// The TypeScript build is realized by the compiler the TypeScript home itself
+// declares and installs, run by the Node interpreter already executing this
+// installer. No package manager and no PATH lookup participates: the global
+// npm is not a dependency of the language home or of this installer.
+export function buildNodeKernel(sourceRoot) {
+  const dependencyRoot = path.join(sourceRoot, NODE_DEPENDENCY_ROOT);
+  const compiler = path.join(dependencyRoot, 'node_modules', 'typescript', 'bin', 'tsc');
+  if (!fs.existsSync(compiler)) {
+    throw new KernelInstallError('KERNEL_BUILD_TOOLCHAIN_NOT_CONTAINED',
+      `The Node home's declared TypeScript compiler is not installed at ${NODE_DEPENDENCY_ROOT}/node_modules/typescript/bin/tsc.`, 4,
+      { expected: `${NODE_DEPENDENCY_ROOT}/node_modules/typescript/bin/tsc` });
+  }
+  const result = spawnSync(process.execPath, [compiler, '--project', path.join(dependencyRoot, 'tsconfig.json')], {
+    cwd: sourceRoot, encoding: 'utf8', shell: false, maxBuffer: 64 * 1024 * 1024
   });
-  if (result.error) throw new KernelInstallError('KERNEL_PUBLISH_FAILED', `npm run build could not run: ${result.error.message}`, 4);
+  if (result.error) throw new KernelInstallError('KERNEL_PUBLISH_FAILED', `The contained TypeScript build could not run: ${result.error.message}`, 4);
   if (result.status !== 0) {
-    throw new KernelInstallError('KERNEL_PUBLISH_FAILED', `npm run build failed with exit ${result.status}.`, 4,
+    throw new KernelInstallError('KERNEL_PUBLISH_FAILED', `The contained TypeScript build failed with exit ${result.status}.`, 4,
       { log: `${result.stdout ?? ''}${result.stderr ?? ''}`.slice(-8192) });
   }
 }
@@ -606,6 +617,14 @@ export function verifyInstall(options = {}) {
 }
 
 function newestManifest(installRoot) {
+  // A digest-named install root carries its manifest directly. Switch must
+  // admit it the same way accept's resolveInstallRoot does; only an output
+  // directory (which holds digest-named installs) picks the newest child.
+  const direct = path.join(installRoot, 'kernel-install-manifest.json');
+  if (fs.existsSync(direct)) return direct;
+  if (!fs.existsSync(installRoot) || !fs.statSync(installRoot).isDirectory()) {
+    throw new KernelInstallError('KERNEL_INSTALL_NOT_FOUND', `No admitted install under ${installRoot}.`, 4);
+  }
   const manifests = [];
   for (const entry of fs.readdirSync(installRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;

@@ -52,7 +52,8 @@
   "authorityBundle": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
   "corpora": [
     "conformance/corpus/sej/kernel-acceptance.v1.json",
-    "conformance/corpus/sej/pure-profile.v1.json"
+    "conformance/corpus/sej/pure-profile.v1.json",
+    "conformance/corpus/sej/document-selection.v1.json"
   ],
   "requiredTargets": [
     "node",
@@ -70,7 +71,8 @@
     "Digest-bound authority/profile loader",
     "Closed pure AST admission and bounded local execution",
     "51 acceptance cases plus shared primitive/refusal corpus",
-    "Native target runners and production adapter equivalence checks"
+    "Native target runners and production adapter equivalence checks",
+    "Opaque document binding and bounded declared selection, with large-document and refusal vectors"
   ],
   "nextObligation": "governance/sej-migrations/command-envelope.v1.json",
   "completionCriteria": [

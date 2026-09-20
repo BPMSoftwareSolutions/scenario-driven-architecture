@@ -17,6 +17,13 @@ Process launch, credentials, clocks, and receipt persistence remain native.
 The [pilot record](sej-acceptance-pilot-2026-09-20.md) records compatibility
 corrections, performance cost, source changes, and the exact verification scope.
 
+The live-estate review exposed a real `SEJ_LIMIT_EXCEEDED` failure: acceptance
+inspected the entire delivery before projecting it. The correction declares
+document bindings and selection paths in SEJ, gives document transport its own
+byte/nesting bounds, and applies the existing value/work bounds to selected
+values. The C# live acceptance now passes; retained evidence includes the failure
+and the corrected run, rather than excluding it from the recipe.
+
 The next turn is the [command-envelope obligation](../governance/sej-migrations/command-envelope.v1.json):
 reuse this admission, loader, primitive corpus, and native verification route to
 remove the three repeated delivery-envelope constructors. Expect no new policy
@@ -307,6 +314,28 @@ prove every compiler algorithm already lives in SEJ. Audit that boundary's actua
 meaning rather than treating its name as proof of completed migration.
 
 ## 4. First slice: acceptance decisions from one declaration
+
+### Review every new native string and branch
+
+Before implementing behavior in a language home, ask whether the same string or
+decision would have to be implemented in the other languages. If it names a
+domain field, condition, default, diagnostic, workflow stage, or policy, put the
+meaning in shared authority and add shared expected-output/refusal cases. Reuse
+the existing operations before proposing another native primitive. Moving a
+literal to four language-specific constant files does not remove duplication.
+
+Native code may resolve the generic vocabulary (`path`, `document-select`, JSON
+types and operand names), enforce interpreter admission/resource ceilings, or
+perform a language/host effect. For a new primitive, record the missing generic
+mechanism, its contract and cross-language cases, and the later migrations that
+can reuse it. The useful measurement is how many subsequent behavior changes
+require **zero resolver changes**.
+
+The delivery correction is an example: `standardOutput`, `disposition`,
+`errorCode`, `outcome`, observation paths, and acceptance decisions live in the
+SEJ declaration. Native `document-select` binds a named text document, resolves
+declared selectors, and admits their values. It knows none of those acceptance
+names. It is reusable for another document without another native policy body.
 
 ### Contract and vocabulary check
 

@@ -108,6 +108,11 @@ public sealed class KernelInstallContractTests
             Assert.Equal(Path.Combine(installDir, "KernelEntry.exe"), delivery["command"]!.GetValue<string>());
             Assert.Equal(installDir, delivery["cwd"]!.GetValue<string>());
 
+            // The freshly installed digest root itself is an admitted install:
+            // switch admits it directly instead of searching for a child manifest.
+            var switchedDirect = EstateSwitch.Switch(new JsonObject { ["estate"] = estate, ["installRoot"] = installDir });
+            Assert.Equal(installDir, switchedDirect["installRoot"]!.GetValue<string>());
+
             File.WriteAllText(Path.Combine(installDir, "tampered.txt"), "tampered");
             var refusal = Assert.Throws<KernelInstallException>(() => KernelInstaller.Verify(installDir));
             Assert.Equal("KERNEL_INSTALL_DIGEST_MISMATCH", refusal.Code);

@@ -173,6 +173,16 @@ func transformValueCore(expression any, scope map[string]any) (any, error) {
 	op, _ := object.get("op")
 	operation, _ := op.(string)
 	switch operation {
+	case "document-select":
+		execution, _ := scope[programStateKey].(*transformationExecution)
+		if execution == nil {
+			return nil, refuse("SEJ_PROGRAM_REQUIRED")
+		}
+		selections, err := transformValue(objectField(object, "selections"), scope)
+		if err != nil {
+			return nil, err
+		}
+		return execution.selectDocument(objectText(object, "document"), selections, objectField(object, "stripBom") == true)
 	case "call":
 		execution, _ := scope[programStateKey].(*transformationExecution)
 		if execution == nil {

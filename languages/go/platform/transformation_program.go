@@ -33,8 +33,9 @@ type transformationProfile struct {
 // TransformationProgram admits a closed pure profile and executes locally.
 // No process, filesystem, database, or provider dispatch is exposed to authority.
 type TransformationProgram struct {
-	expressions map[string]any
-	profile     transformationProfile
+	expressions    map[string]any
+	documentInputs map[string][]string
+	profile        transformationProfile
 }
 
 func LoadTransformationProgram(authority, profile []byte, authorityDigest, profileDigest string) (*TransformationProgram, error) {
@@ -64,14 +65,14 @@ func exactObject(value any, required, optional []string) bool {
 }
 
 func NewTransformationProgram(authorityBytes, profileBytes []byte) (*TransformationProgram, error) {
-	program := &TransformationProgram{expressions: map[string]any{}}
+	program := &TransformationProgram{expressions: map[string]any{}, documentInputs: map[string][]string{}}
 	decoder := json.NewDecoder(bytes.NewReader(profileBytes))
 	decoder.DisallowUnknownFields()
 	if !json.Valid(profileBytes) || decoder.Decode(&program.profile) != nil {
 		return nil, refuse("SEJ_PROFILE_REJECTED")
 	}
 	profile := program.profile
-	ceilings := map[string]int{"steps": 200000, "depth": 64, "nodes": 20000, "stringLength": 262144}
+	ceilings := map[string]int{"steps": 200000, "depth": 64, "nodes": 20000, "stringLength": 262144, "documentBytes": 16777216}
 	if profile.ProfileType != "semantic-transformation-profile.v1" || profile.ProfileID == "" || len(profile.Limits) != len(ceilings) || profile.Operations == nil {
 		return nil, refuse("SEJ_PROFILE_REJECTED")
 	}
@@ -80,7 +81,7 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 			return nil, refuse("SEJ_PROFILE_REJECTED")
 		}
 	}
-	supported := strings.Fields("literal path object array let if equals structural-equals greater-than includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every")
+	supported := strings.Fields("literal path object array let if equals structural-equals greater-than includes lookup format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select")
 	for name, spec := range profile.Operations {
 		if !containsString(supported, name) || spec.Required == nil {
 			return nil, refuse("SEJ_PROFILE_REJECTED")
@@ -104,8 +105,21 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 	for _, entry := range definitions {
 		id, valid := DecodedField(entry, "id").(string)
 		_, duplicate := graph[id]
-		if !exactObject(entry, []string{"id", "expression"}, nil) || !valid || id == "" || duplicate {
+		if !exactObject(entry, []string{"id", "expression"}, []string{"documentInputs"}) || !valid || id == "" || duplicate {
 			return nil, refuse("SEJ_AUTHORITY_REJECTED")
+		}
+		if declared, present := entry.(*jsonObject).get("documentInputs"); present {
+			names, ok := declared.([]any)
+			if !ok {
+				return nil, refuse("SEJ_AUTHORITY_REJECTED")
+			}
+			for _, item := range names {
+				name, ok := item.(string)
+				if !ok || name == "" || containsString(program.documentInputs[id], name) {
+					return nil, refuse("SEJ_AUTHORITY_REJECTED")
+				}
+				program.documentInputs[id] = append(program.documentInputs[id], name)
+			}
 		}
 		program.expressions[id] = DecodedField(entry, "expression")
 		graph[id] = nil
@@ -169,6 +183,15 @@ func NewTransformationProgram(authorityBytes, profileBytes []byte) (*Transformat
 		}
 		if operation == "call" {
 			*refs = append(*refs, objectText(expression, "target"))
+		}
+		if operation == "document-select" {
+			declared := false
+			for _, names := range program.documentInputs {
+				declared = declared || containsString(names, objectText(expression, "document"))
+			}
+			if !declared {
+				return refuse("SEJ_REFERENCE_REJECTED")
+			}
 		}
 		if operation == "matches" {
 			pattern := objectText(expression, "pattern")
@@ -280,10 +303,34 @@ func (p *TransformationProgram) inspect(value any) (int, error) {
 
 func (p *TransformationProgram) Execute(id string, input any) (any, error) {
 	input = normalizeValue(input)
+	documents := map[string]string{}
+	byteCount := 0
+	for _, name := range p.documentInputs[id] {
+		source, ok := DecodedField(input, name).(string)
+		if !ok {
+			return nil, refuse("SEJ_DOCUMENT_REJECTED")
+		}
+		byteCount += len(source)
+		if byteCount > p.profile.Limits["documentBytes"] {
+			return nil, refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED")
+		}
+		documents[name] = source
+	}
+	if len(documents) > 0 {
+		values := newJSONObject()
+		for _, key := range input.(*jsonObject).order {
+			value := DecodedField(input, key)
+			if _, bound := documents[key]; bound {
+				value = nil
+			}
+			values.set(key, value)
+		}
+		input = values
+	}
 	if _, err := p.inspect(input); err != nil {
 		return nil, err
 	}
-	state := &transformationExecution{program: p}
+	state := &transformationExecution{program: p, documents: documents, parsed: map[documentKey]json.RawMessage{}}
 	result, err := state.call(id, cloneValue(input))
 	if err != nil {
 		return nil, err
@@ -294,6 +341,145 @@ func (p *TransformationProgram) Execute(id string, input any) (any, error) {
 type transformationExecution struct {
 	program      *TransformationProgram
 	steps, depth int
+	documents    map[string]string
+	parsed       map[documentKey]json.RawMessage
+}
+
+type documentKey struct {
+	name     string
+	stripBom bool
+}
+
+// Documents stay outside the value budget. Only explicit selections become values.
+func (s *transformationExecution) selectDocument(name string, selections any, stripBom bool) (any, error) {
+	source, present := s.documents[name]
+	if !present {
+		return nil, refuse("SEJ_DOCUMENT_REJECTED")
+	}
+	list, ok := selections.([]any)
+	if !ok {
+		return nil, refuse("SEJ_SELECTION_REJECTED")
+	}
+	keys := map[string]bool{}
+	for _, item := range list {
+		key, keyOK := DecodedField(item, "key").(string)
+		_, pathOK := DecodedField(item, "path").(string)
+		mode, _ := DecodedField(item, "mode").(string)
+		if !exactObject(item, []string{"key", "path", "mode"}, nil) || !keyOK || !pathOK || (mode != "type" && mode != "value") || keys[key] {
+			return nil, refuse("SEJ_SELECTION_REJECTED")
+		}
+		keys[key] = true
+	}
+	cacheKey := documentKey{name, stripBom}
+	document, cached := s.parsed[cacheKey]
+	if !cached {
+		if stripBom {
+			source = strings.TrimPrefix(source, "\uFEFF")
+		}
+		nesting, quoted, escaped := 0, false, false
+		for _, ch := range source {
+			if quoted {
+				if escaped {
+					escaped = false
+				} else if ch == '\\' {
+					escaped = true
+				} else if ch == '"' {
+					quoted = false
+				}
+			} else if ch == '"' {
+				quoted = true
+			} else if ch == '{' || ch == '[' {
+				nesting++
+				if nesting > s.program.profile.Limits["depth"] {
+					return nil, refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED")
+				}
+			} else if ch == '}' || ch == ']' {
+				nesting--
+			}
+		}
+		if json.Valid([]byte(source)) {
+			document = json.RawMessage(strings.TrimSpace(source))
+		}
+		s.parsed[cacheKey] = document
+	}
+	if document == nil {
+		return nil, nil
+	}
+	result := newJSONObject()
+	for _, selection := range list {
+		value := document
+		path := DecodedField(selection, "path").(string)
+		if path != "" {
+			for _, segment := range strings.Split(path, ".") {
+				value = documentField(value, segment)
+			}
+		}
+		var selected any
+		if DecodedField(selection, "mode") == "type" {
+			selected = "null"
+			if len(value) > 0 {
+				switch value[0] {
+				case '{':
+					selected = "object"
+				case '[':
+					selected = "array"
+				case '"':
+					selected = "string"
+				case 't', 'f':
+					selected = "boolean"
+				case 'n':
+				default:
+					selected = "number"
+				}
+			}
+		} else if len(value) > 0 {
+			if !scalarJSONText(string(value)) {
+				return nil, refuse("SEJ_VALUE_REJECTED")
+			}
+			var err error
+			selected, err = DecodeJSON(value)
+			if err != nil {
+				return nil, refuse("SEJ_VALUE_REJECTED")
+			}
+			if _, err = s.program.inspect(selected); err != nil {
+				return nil, err
+			}
+		}
+		result.set(DecodedField(selection, "key").(string), selected)
+		if err := s.inspect(result); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// Decode keys separately so encoding/json's replacement of invalid surrogate
+// escapes cannot make an invalid source key alias a valid declared path.
+func documentField(value json.RawMessage, name string) json.RawMessage {
+	if len(value) == 0 || value[0] != '{' {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(value))
+	if _, err := decoder.Token(); err != nil {
+		return nil
+	}
+	var selected json.RawMessage
+	for decoder.More() {
+		start := decoder.InputOffset()
+		key, err := decoder.Token()
+		if err != nil {
+			return nil
+		}
+		validKey := scalarJSONText(string(value[start:decoder.InputOffset()]))
+		var child json.RawMessage
+		if err := decoder.Decode(&child); err != nil {
+			return nil
+		}
+		if key == name && validKey {
+			selected = child
+		}
+	}
+	return selected
 }
 
 func (s *transformationExecution) enter() error {

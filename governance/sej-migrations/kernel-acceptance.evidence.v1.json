@@ -20,63 +20,63 @@
     },
     {
       "path": "languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs",
-      "digest": "sha256:dabd4dd3b8c78b7909c201fd03a6165b54ff386721aaecc2c8336983f0a6b5f4"
+      "digest": "sha256:66e70aa88872a9cd8e4e413b08dca22397310c281ae20339741892c4915f169f"
     },
     {
       "path": "languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py",
-      "digest": "sha256:52f0953db99519c685958bd2d1024e49fe00f18e22fec42eb26a74ad76165bcc"
+      "digest": "sha256:e86f6574fc7c3770eaff90d61e0fdb02ec56e4ddafd67b3b9f41cfcf85daddd9"
     },
     {
       "path": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
-      "digest": "sha256:ee949a26be7f0cce93504bf6c68e6721a98032308be4bfb364431ddb5fcb381d"
+      "digest": "sha256:a9b8fdf2d79934d1d070a3a953c66cbce656068fad647348ea6f001b406f436c"
     },
     {
       "path": "languages/go/platform/transformation.go",
-      "digest": "sha256:75478e5e47e41dff7883e9b9a50e2722d1715f67fa6bb3eda47768958b1d7d92"
+      "digest": "sha256:dfbc241fb1735c21d9379dfe99dfefcaa123598ab2d27bb91d3a39bf226865d0"
     },
     {
       "path": "languages/typescript/runtimes/node/semantic-transformation-program.mjs",
-      "digest": "sha256:ce15a68de7bda4e030168f77eaccec55e3b74a28f1cc5afcb749ab9911eaded3"
+      "digest": "sha256:41378cf22fb53828767e35acc7108f23aa3f68752dea0a42950257735193acc9"
     },
     {
       "path": "languages/python/src/scenario_kernel/adapters/semantic_transformation_program.py",
-      "digest": "sha256:93adcb22eae9392f16444dbd5af80d273b756b1c560bfca1b56acdc846737c77"
+      "digest": "sha256:3f7f1b42416649f4a9d0292894a91cc0daf5fb9a2e29cf2aa46e6a415e4b3e18"
     },
     {
       "path": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationProgram.cs",
-      "digest": "sha256:999da06a4276e5ff38277ec4d113709e6907cca92ef9404a6dde92b3ebe740b1"
+      "digest": "sha256:7d34b3c0224c831905ca312c91753c2c7e818999df071efe82a62c54489be38e"
     },
     {
       "path": "languages/go/platform/transformation_program.go",
-      "digest": "sha256:86bddb07a45b8827e9dedeffaaf9c1cfab6d52030033fb2ca25caf24b26882bf"
+      "digest": "sha256:ef8b21a6480d2f3010d151846e56efdcc17c9a81d418ee7d983c721ddf407220"
     },
     {
       "path": "languages/typescript/test/conformance/sej-acceptance.test.mjs",
-      "digest": "sha256:c23d4e4a4db525fe6537f4cd128b8a5e9f01a1976e2366a9a90e3346c31b30bb"
+      "digest": "sha256:a8240ad1e50516524cd65f618ca560f5010030f8386fc402d20ddd73845e3e91"
     },
     {
       "path": "languages/python/tests/conformance/test_sej_acceptance.py",
-      "digest": "sha256:4a2ab022d9fb73faee18f9dffd0354a2ff9684da696b9fda9094c388485d5e26"
+      "digest": "sha256:28753fc61fca33b9c62a75fc5e1644f879e08f334d654a18c262420de16751c0"
     },
     {
       "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SejAcceptanceTests.cs",
-      "digest": "sha256:91350f45c196f421dfc4f25292a5f486325275e9554551e097f4189f55c552a8"
+      "digest": "sha256:ee05a6bc77d5702ae23cf76142116c515c1a2133627ec3588c9ee7c1b9c7e636"
     },
     {
       "path": "languages/go/platform/transformation_program_test.go",
-      "digest": "sha256:51a0cb4f7535b2cdd43119648b592abec596981cb134b420e2e70933643dff4e"
+      "digest": "sha256:920467a13d5c6b0b545580f1210205be37704221462bb76b077f41b2744d0766"
     },
     {
       "path": "kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json",
-      "digest": "sha256:c0c2a12d65a3f013fa9ba590d932228c0cf1bc28fa767dede8a34182e7f21c83"
+      "digest": "sha256:f434e06fec70f2c16eaa8ff27a99a14db2a354a46044ee16c0dedcbee5e857fb"
     },
     {
       "path": "kernel/semantic-authority/consumer/kernel-acceptance.sej.bundle.v1.json",
-      "digest": "sha256:bf6e0cef0a6515161f42d0fe67e2e9e7af6931966efc76b46eb3f454f8fad5ef"
+      "digest": "sha256:e74c73fd63a33f20d23e430fa3d392396211e8b405cba99e45eecf297491e0c3"
     },
     {
       "path": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json",
-      "digest": "sha256:21cb8f02e915c83cb26c675f5b0bd8c68a6b60d246d56f685ba1188f5554acdb"
+      "digest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
     },
     {
       "path": "conformance/corpus/sej/kernel-acceptance.v1.json",
@@ -88,11 +88,11 @@
     },
     {
       "path": "kernel/schemas/semantic-transformation-authority.schema.json",
-      "digest": "sha256:8b20dd6be362d00ec3e1007446c8923da3f22e68818e7ba1a87219a61e91c7a7"
+      "digest": "sha256:5b2a573456dd30c7ba8d81839c4282b75cf06ebff55bfa4d18e85ed4614e64c7"
     },
     {
       "path": "kernel/schemas/semantic-transformation-profile.v1.schema.json",
-      "digest": "sha256:9932f83e743883fb80919cb76a4999b85ccd310d0bf9e441eff7573d3f29c0b9"
+      "digest": "sha256:e88c407d20c547c3eaf786c26b30fd842b5df1814d6f53190290331e4923f00c"
     },
     {
       "path": "kernel/schemas/semantic-transformation-bundle.v1.schema.json",
@@ -105,19 +105,32 @@
     {
       "path": "kernel/schemas/sej-migration-obligation.v1.schema.json",
       "digest": "sha256:69bb8e904085613a70a65227024493a691b40292477a867906e5cb958b3612a9"
+    },
+    {
+      "path": "conformance/corpus/sej/document-selection.v1.json",
+      "digest": "sha256:f0a4a20d738be9a8322f40cef5aa1c01f333dea0daff404dcc64e51e6dd602e0"
+    },
+    {
+      "path": "governance/sej-migrations/verification.v1.json",
+      "digest": "sha256:d8cf4c202515db7179a84552ba609ca327185d9e645095842f93be0449f4181c"
+    },
+    {
+      "path": "governance/sej-migrations/kernel-acceptance.v1.json",
+      "digest": "sha256:9bb327840834734e8cc1e99bbe32636e4daf3c0e70156194032d3d6269935ee4"
     }
   ],
   "corpusCounts": {
     "acceptance": 51,
     "pureProfile": 28,
-    "totalSharedCasesPerTarget": 79
+    "totalSharedCasesPerTarget": 120,
+    "documentSelection": 41
   },
   "verification": [
     {
       "target": "node",
       "status": "PASSED",
-      "tests": 116,
-      "scope": "107 SEJ/transformation/install tests plus 9 execution/command tests; native TypeScript build passed.",
+      "tests": 159,
+      "scope": "Full native test route: 9 execution/command tests plus 150 SEJ/transformation/install tests, including 126 SEJ tests. TypeScript build passed. Includes a concurrent estate-switch regression test.",
       "commands": [
         "node languages/typescript/node_modules/typescript/bin/tsc -p languages/typescript/tsconfig.json",
         "node --test languages/typescript/test/conformance/sej-acceptance.test.mjs languages/typescript/runtimes/node/semantic-transformation-evaluator.conformance.test.mjs languages/typescript/src/kernel/install/kernel-install.conformance.test.mjs",
@@ -127,8 +140,8 @@
     {
       "target": "python",
       "status": "PASSED",
-      "tests": 300,
-      "scope": "Full native conformance directory, including 80 SEJ tests.",
+      "tests": 342,
+      "scope": "Full native conformance directory, including 122 SEJ tests.",
       "commands": [
         "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance -q"
       ]
@@ -136,16 +149,17 @@
     {
       "target": "csharp",
       "status": "PASSED",
-      "tests": 32,
-      "scope": "SEJ, native adapters, and acceptance contracts excluding the live-ground installation case. Three SEJ facts exercise shared cases, pinned host outputs, and performance.",
+      "tests": 285,
+      "scope": "Full Debug conformance suite passed including live-ground acceptance. Final Unicode-key correction separately rechecked by all four SEJ facts; those facts execute all 120 shared vectors. Release recipe including live acceptance is recorded separately.",
       "commands": [
-        "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --no-restore --filter \"(FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests|FullyQualifiedName~AdapterConformanceTests)&FullyQualifiedName!~against_the_live_ground\" --nologo --disable-build-servers -m:1"
+        "MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 (environment variables)",
+        "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests --no-build --no-restore --disable-build-servers -m:1 --blame-hang-timeout 180s --logger \"console;verbosity=minimal\""
       ]
     },
     {
       "target": "go",
       "status": "PASSED",
-      "scope": "Full platform suite, including 79 shared SEJ subtests, native loader tamper denial, and performance.",
+      "scope": "Full platform suite, including 120 shared SEJ subtests, native loader tamper denial, and performance.",
       "commands": [
         "cd languages/go",
         "go test ./platform -count=1"
@@ -153,11 +167,12 @@
     }
   ],
   "limitsOfEvidence": [
-    "C# live-ground installation test timed out after 30 seconds of inactivity and is not passing evidence.",
-    "No live-estate acceptance or repository-wide governance/full-gate result.",
-    "Java, C++, Kotlin, and Swift are not claimed to resolve this pure profile.",
-    "Local npm shim was unusable; Node and TypeScript entry points were executed directly. CI uses the declared npm scripts.",
-    "Compatibility corrections are documented; not all formerly tolerated malformed inputs retain their old diagnostics."
+    "The original live C# exclusion masked a reproduced SEJ_LIMIT_EXCEEDED failure. It is corrected by bounded document projection; live acceptance passed with a retained ACCEPTED receipt.",
+    "One post-fix attempt hit a 90-second inactivity timeout during installation. A subsequent isolated live run passed in 98 seconds; the scoped recipe uses 180 seconds and disables MSBuild server reuse.",
+    "No repository-wide governance/full-gate result. Java, C++, Kotlin, and Swift are not claimed to resolve this pure profile.",
+    "Node and TypeScript entry points were executed directly; CI uses the language-owned npm scripts.",
+    "Compatibility corrections are documented; not all formerly tolerated malformed inputs retain their old diagnostics.",
+    "Transport byte/nesting bounds apply at interpreter admission, not at process stdout buffering. Full-value suite parsing retains its original pure-value limits."
   ],
   "performance": {
     "nodeBaselineRevision": "52f4186d93d3efc60b5c7bcfbf6b55b6c2dbc56c",
@@ -169,7 +184,8 @@
     "finalNodeColdMilliseconds": 3.4579,
     "finalNodeWarmMeanMilliseconds": 0.5954263235294118,
     "budgetRecipe": "governance/sej-migrations/verification.v1.json",
-    "interpretation": "Shared implementation costs runtime and initial generic source. Efficiency sought is less repeated policy implementation on subsequent migrations."
+    "interpretation": "Shared implementation costs runtime and initial generic source. Efficiency sought is less repeated policy implementation on subsequent migrations.",
+    "scope": "Historical initial-pilot measurements before document projection correction. Current native tests continue to enforce the same cold/warm bounds on the retained 34-case baseline."
   },
   "sourceLedger": [
     {
@@ -197,72 +213,122 @@
       "path": "languages/typescript/runtimes/node/semantic-transformation-evaluator.mjs",
       "classification": "generic-interpreter",
       "beforeLines": 367,
-      "afterLines": 435,
-      "delta": 68
+      "afterLines": 438,
+      "delta": 71
     },
     {
       "path": "languages/python/src/scenario_kernel/adapters/semantic_transformation_evaluator.py",
       "classification": "generic-interpreter",
       "beforeLines": 510,
-      "afterLines": 619,
-      "delta": 109
+      "afterLines": 623,
+      "delta": 113
     },
     {
       "path": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationEngine.cs",
       "classification": "generic-interpreter",
       "beforeLines": 635,
-      "afterLines": 747,
-      "delta": 112
+      "afterLines": 748,
+      "delta": 113
     },
     {
       "path": "languages/go/platform/transformation.go",
       "classification": "generic-interpreter",
       "beforeLines": 1464,
-      "afterLines": 1723,
-      "delta": 259
+      "afterLines": 1733,
+      "delta": 269
     },
     {
       "path": "languages/typescript/runtimes/node/semantic-transformation-program.mjs",
       "classification": "generic-interpreter",
       "beforeLines": 0,
-      "afterLines": 117,
-      "delta": 117
+      "afterLines": 165,
+      "delta": 165
     },
     {
       "path": "languages/python/src/scenario_kernel/adapters/semantic_transformation_program.py",
       "classification": "generic-interpreter",
       "beforeLines": 0,
-      "afterLines": 175,
-      "delta": 175
+      "afterLines": 237,
+      "delta": 237
     },
     {
       "path": "languages/csharp/src/ScenarioKernel.Adapters/Consumer/SemanticTransformationProgram.cs",
       "classification": "generic-interpreter",
       "beforeLines": 0,
-      "afterLines": 152,
-      "delta": 152
+      "afterLines": 238,
+      "delta": 238
     },
     {
       "path": "languages/go/platform/transformation_program.go",
       "classification": "generic-interpreter",
       "beforeLines": 0,
-      "afterLines": 331,
-      "delta": 331
+      "afterLines": 517,
+      "delta": 517
     }
   ],
   "sourceTotals": {
     "acceptanceHostDelta": -320,
-    "genericInterpreterDelta": 1323,
-    "netNativeDelta": 1003
+    "genericInterpreterDelta": 1723,
+    "netNativeDelta": 1403
   },
   "sourceMeasure": "Physical source lines. Excludes tests, JSON authority, schemas, docs, packaging, and concurrent unrelated workspace changes. Host net shrink is not a precise count of only policy statements.",
   "removedPolicy": "Old admission, projection, condition, alternatives and delivery bodies removed from Node/C#/Python acceptance modules. No production fallback to the old bodies.",
   "next": "governance/sej-migrations/command-envelope.v1.json",
   "finalAdmissionRecheck": {
-    "change": "Longest reference path is checked independently of declaration/iteration order.",
-    "nodeTests": 85,
-    "pythonTests": 81,
-    "csharpSejFacts": 3,
-    "go": "full platform suite passed"
+    "change": "Bounded document selection, scalar parity, and all original admission cases.",
+    "nodeTests": 126,
+    "pythonTests": 122,
+    "csharpSejFacts": 4,
+    "go": "full platform suite passed, 120 shared subtests"
+  },
+  "reviewCorrection": {
+    "priorCountsVerifiedIndependently": {
+      "node": 117,
+      "nodeSejRoute": 108,
+      "nodeSejTests": 85,
+      "python": 301,
+      "pythonSejTests": 81,
+      "csharpScopedExcludingLive": 13,
+      "csharpFullExcludingLive": 283
+    },
+    "meaning": "Supersedes the earlier 116/300/32 bookkeeping. Current verification above records the expanded corpus and actual current workspace counts.",
+    "failure": {
+      "code": "SEJ_LIMIT_EXCEEDED",
+      "entry": "evaluate-delivery",
+      "stdoutUtf16Units": 567267,
+      "parsedPayloadNodes": 19236,
+      "selectedObservationNodes": 23,
+      "selectedObservationTextUnits": 245
+    },
+    "correction": "Declare documentInputs and document-select in shared authority. Bound aggregate document UTF-8 bytes separately; retain pure decision value/work limits and admit actual selected values."
+  },
+  "liveEstate": {
+    "status": "ACCEPTED",
+    "kernelLanguage": "csharp",
+    "invocations": 3,
+    "matched": 3,
+    "acceptedAt": "2026-09-20T14:25:18.5412106+00:00",
+    "receiptDigest": "sha256:e0f3cd738b124c08ba920d3903064d574a5c9322aa593899e880da03bfb1ed20",
+    "deliveryMilliseconds": [
+      1828.9009,
+      5163.1403,
+      56089.2204
+    ],
+    "receiptLocation": "SFX_ACCEPTANCE_EVIDENCE/windows-csharp.kernel-acceptance-receipt.json",
+    "meaning": "Only receipt metadata is retained in the repository; raw live delivery values are not fixtures."
+  },
+  "finalRecipeRecheck": {
+    "target": "csharp",
+    "configuration": "Release",
+    "status": "PASSED",
+    "tests": 15,
+    "liveTestSeconds": 77,
+    "scope": "All SejAcceptanceTests and KernelAcceptanceContractTests; includes live-ground acceptance without exclusion, on final resolver code.",
+    "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --no-restore --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
+    "environment": {
+      "MSBUILDDISABLENODEREUSE": "1",
+      "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
+      "SFX_ACCEPTANCE_EVIDENCE": "local evidence directory"
+    }
   }
 }

@@ -630,11 +630,17 @@ def verify_install(install_root: Path, manifest_file: Path | None = None) -> dic
 
 
 def _newest_manifest(install_root: Path) -> Path:
+    # A digest-named install root carries its manifest directly. Switch must
+    # admit it the same way accept's resolve_install_root does; only an output
+    # directory (which holds digest-named installs) picks the newest child.
+    direct = install_root / "kernel-install-manifest.json"
+    if direct.exists():
+        return direct
     candidates = [
         candidate / "kernel-install-manifest.json"
         for candidate in install_root.iterdir()
         if candidate.is_dir() and (candidate / "kernel-install-manifest.json").exists()
-    ]
+    ] if install_root.is_dir() else []
     if not candidates:
         raise KernelInstallError("KERNEL_INSTALL_NOT_FOUND", f"No admitted install under {install_root}.")
     return max(candidates, key=lambda candidate: candidate.stat().st_mtime)

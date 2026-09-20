@@ -3003,30 +3003,8 @@
                 }
               },
               "then": {
-                "op": "if",
-                "when": {
-                  "op": "equals",
-                  "left": {
-                    "op": "type",
-                    "value": {
-                      "op": "path",
-                      "path": "standardOutput",
-                      "from": "input"
-                    }
-                  },
-                  "right": {
-                    "op": "literal",
-                    "value": "string"
-                  }
-                },
-                "then": {
-                  "op": "literal",
-                  "value": true
-                },
-                "else": {
-                  "op": "literal",
-                  "value": false
-                }
+                "op": "literal",
+                "value": true
               },
               "else": {
                 "op": "literal",
@@ -3075,12 +3053,29 @@
           "op": "let",
           "bindings": {
             "delivery": {
-              "op": "call",
-              "target": "parse-delivery",
-              "value": {
-                "op": "path",
-                "path": "standardOutput"
-              }
+              "op": "document-select",
+              "document": "standardOutput",
+              "selections": {
+                "op": "literal",
+                "value": [
+                  {
+                    "key": "disposition",
+                    "path": "disposition",
+                    "mode": "value"
+                  },
+                  {
+                    "key": "errorCode",
+                    "path": "errorCode",
+                    "mode": "value"
+                  },
+                  {
+                    "key": "outcomeType",
+                    "path": "outcome",
+                    "mode": "type"
+                  }
+                ]
+              },
+              "stripBom": true
             },
             "disposition": {
               "op": "if",
@@ -3162,17 +3157,14 @@
                 }
               }
             },
-            "outcome": {
+            "observed": {
               "op": "if",
               "when": {
                 "op": "equals",
                 "left": {
-                  "op": "type",
-                  "value": {
-                    "op": "path",
-                    "path": "outcome",
-                    "from": "delivery"
-                  }
+                  "op": "path",
+                  "path": "outcomeType",
+                  "from": "delivery"
                 },
                 "right": {
                   "op": "literal",
@@ -3180,30 +3172,59 @@
                 }
               },
               "then": {
-                "op": "path",
-                "path": "outcome",
-                "from": "delivery"
-              },
-              "else": {
-                "op": "literal",
-                "value": null
-              }
-            },
-            "observed": {
-              "op": "call",
-              "target": "project-observed",
-              "value": {
-                "op": "object",
-                "fields": {
-                  "outcome": {
-                    "op": "path",
-                    "path": "",
-                    "from": "outcome"
-                  },
-                  "observed": {
+                "op": "document-select",
+                "document": "standardOutput",
+                "selections": {
+                  "op": "map",
+                  "from": {
                     "op": "path",
                     "path": "invocation.observed",
                     "from": "input"
+                  },
+                  "as": "projection",
+                  "value": {
+                    "op": "object",
+                    "fields": {
+                      "key": {
+                        "op": "path",
+                        "path": "name",
+                        "from": "projection"
+                      },
+                      "path": {
+                        "op": "format",
+                        "template": "outcome.{path}",
+                        "values": {
+                          "path": {
+                            "op": "path",
+                            "path": "path",
+                            "from": "projection"
+                          }
+                        }
+                      },
+                      "mode": {
+                        "op": "literal",
+                        "value": "value"
+                      }
+                    }
+                  }
+                },
+                "stripBom": true
+              },
+              "else": {
+                "op": "call",
+                "target": "project-observed",
+                "value": {
+                  "op": "object",
+                  "fields": {
+                    "outcome": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "observed": {
+                      "op": "path",
+                      "path": "invocation.observed",
+                      "from": "input"
+                    }
                   }
                 }
               }
@@ -3243,12 +3264,9 @@
                     "when": {
                       "op": "equals",
                       "left": {
-                        "op": "type",
-                        "value": {
-                          "op": "path",
-                          "path": "",
-                          "from": "outcome"
-                        }
+                        "op": "path",
+                        "path": "outcomeType",
+                        "from": "delivery"
                       },
                       "right": {
                         "op": "literal",
@@ -3421,7 +3439,10 @@
           "op": "refuse",
           "code": "KERNEL_ACCEPTANCE_SUITE_REJECTED"
         }
-      }
+      },
+      "documentInputs": [
+        "standardOutput"
+      ]
     },
     {
       "id": "condition-vocabulary",

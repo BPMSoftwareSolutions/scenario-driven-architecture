@@ -83,4 +83,37 @@ public sealed class SejAcceptanceTests(ITestOutputHelper output)
         output.WriteLine(JsonSerializer.Serialize(new { target = "csharp", coldMs, warmMs, decisions = 20 * cases.Length }));
         Assert.True(coldMs < budget["coldLoadMilliseconds"]!.GetValue<double>() && warmMs < budget["warmDecisionMeanMilliseconds"]!.GetValue<double>());
     }
+
+    [Fact]
+    public void Shared_document_selection_and_delivery_bounds()
+    {
+        var corpus = Read("conformance/corpus/sej/document-selection.v1.json");
+        foreach (var vector in corpus["vectors"]!.AsArray())
+        {
+            var input = vector!["input"]!.DeepClone();
+            foreach (var fixture in vector["documentFixtures"] as JsonObject ?? [])
+                input[fixture.Key] = string.Concat(corpus["documents"]![fixture.Value!.GetValue<string>()]!.AsArray().Select(part =>
+                    part is JsonValue ? part.GetValue<string>() : string.Concat(Enumerable.Repeat(part!["repeat"]!.GetValue<string>(), part["count"]!.GetValue<int>()))));
+            JsonNode? Run()
+            {
+                var profile = Read("kernel/semantic-authority/consumer/sej-pure-profile.v1.json");
+                foreach (var limit in vector["limits"] as JsonObject ?? []) profile["limits"]![limit.Key] = limit.Value!.DeepClone();
+                var authority = vector["authority"] ?? Read("kernel/semantic-authority/consumer/kernel-acceptance.sej.v1.json");
+                return new SemanticTransformationProgram(authority, profile).Execute(vector["entry"]!.GetValue<string>(), input);
+            }
+            if (vector["refused"] is not null)
+            {
+                var error = Assert.Throws<SemanticTransformationRefusalException>(() => Run());
+                Assert.True(error.Code == vector["refused"]!.GetValue<string>(), vector["id"] + ": " + error.Code);
+            }
+            else Assert.True(SemanticTransformationEngine.CanonicalJson(Run()) == SemanticTransformationEngine.CanonicalJson(vector["expected"]), vector["id"]!.ToString());
+            if (vector["authority"] is null && vector["limits"] is null)
+            {
+                JsonNode? Host() => JsonSerializer.SerializeToNode(KernelAcceptance.EvaluateDelivery(input["invocation"]!.AsObject(),
+                    input["exitCode"]!.GetValue<int>(), input["standardOutput"]!.GetValue<string>()), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                if (vector["refused"] is not null) Assert.Equal(vector["refused"]!.GetValue<string>(), Assert.Throws<KernelInstallException>(() => Host()).Code);
+                else Assert.True(SemanticTransformationEngine.CanonicalJson(Host()) == SemanticTransformationEngine.CanonicalJson(vector["expected"]), vector["id"]!.ToString());
+            }
+        }
+    }
 }

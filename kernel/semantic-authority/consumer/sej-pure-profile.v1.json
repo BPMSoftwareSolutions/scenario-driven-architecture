@@ -5,7 +5,8 @@
     "steps": 200000,
     "depth": 64,
     "nodes": 20000,
-    "stringLength": 262144
+    "stringLength": 262144,
+    "documentBytes": 16777216
   },
   "operations": {
     "literal": {
@@ -303,6 +304,24 @@
       "expressions": [
         "from",
         "where"
+      ]
+    },
+    "document-select": {
+      "required": [
+        "document",
+        "selections"
+      ],
+      "optional": [
+        "stripBom"
+      ],
+      "strings": [
+        "document"
+      ],
+      "booleans": [
+        "stripBom"
+      ],
+      "expressions": [
+        "selections"
       ]
     }
   }

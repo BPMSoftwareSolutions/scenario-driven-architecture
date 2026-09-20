@@ -11,8 +11,8 @@ from .semantic_transformation_evaluator import evaluate, _refuse
 
 SUPPORTED = frozenset(("literal path object array let if equals structural-equals greater-than includes lookup "
     "format join try-parse-json call refuse matches type length unique object-entries object-from-entries "
-    "json-canonical map filter find some every").split())
-CEILINGS = {"steps": 200000, "depth": 64, "nodes": 20000, "stringLength": 262144}
+    "json-canonical map filter find some every document-select").split())
+CEILINGS = {"steps": 200000, "depth": 64, "nodes": 20000, "stringLength": 262144, "documentBytes": 16777216}
 
 
 def _exact(value, required, optional=()):
@@ -48,10 +48,15 @@ class TransformationProgram:
                 or not isinstance(authority["transformations"], list) or not authority["transformations"]):
             _refuse("SEJ_AUTHORITY_REJECTED")
         self.expressions = {}
+        self.document_inputs = {}
         graph = {}
         for entry in authority["transformations"]:
-            if not _exact(entry, ("id", "expression")) or not isinstance(entry["id"], str) or not entry["id"] or entry["id"] in graph:
+            if not _exact(entry, ("id", "expression"), ("documentInputs",)) or not isinstance(entry["id"], str) or not entry["id"] or entry["id"] in graph:
                 _refuse("SEJ_AUTHORITY_REJECTED")
+            names = entry.get("documentInputs", [])
+            if not isinstance(names, list) or any(not isinstance(name, str) or not name for name in names) or len(set(names)) != len(names):
+                _refuse("SEJ_AUTHORITY_REJECTED")
+            self.document_inputs[entry["id"]] = names
             self.expressions[entry["id"]] = entry["expression"]
             graph[entry["id"]] = []
         nodes = 0
@@ -84,6 +89,8 @@ class TransformationProgram:
                     admit(child, references, depth + 1)
             if expression["op"] == "call":
                 references.append(expression["target"])
+            if expression["op"] == "document-select" and not any(expression["document"] in names for names in self.document_inputs.values()):
+                _refuse("SEJ_REFERENCE_REJECTED")
             if expression["op"] == "matches" and (len(expression["pattern"]) > 128 or not re.fullmatch(
                     r"\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$", expression["pattern"])):
                 _refuse("SEJ_EXPRESSION_REJECTED")
@@ -146,13 +153,68 @@ class TransformationProgram:
         return nodes
 
     def execute(self, identity, value):
+        documents, byte_count = {}, 0
+        for name in self.document_inputs.get(identity, []):
+            if not isinstance(value, dict) or not isinstance(value.get(name), str):
+                _refuse("SEJ_DOCUMENT_REJECTED")
+            byte_count += len(value[name].encode("utf-8", errors="replace"))
+            if byte_count > self.profile["limits"]["documentBytes"]:
+                _refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED")
+            documents[name] = value[name]
+            value = {**value, name: None}
         self.inspect(value)
-        return _Execution(self).call(identity, copy.deepcopy(value))
+        return _Execution(self, documents).call(identity, copy.deepcopy(value))
 
 
 class _Execution:
-    def __init__(self, program):
+    def __init__(self, program, documents):
         self.program, self.steps, self.depth = program, 0, 0
+        self.documents, self.parsed = documents, {}
+
+    def select(self, name, selections, strip_bom):
+        if name not in self.documents:
+            _refuse("SEJ_DOCUMENT_REJECTED")
+        if (not isinstance(selections, list) or any(not _exact(s, ("key", "path", "mode"))
+                or not isinstance(s["key"], str) or not isinstance(s["path"], str) or s["mode"] not in ("value", "type") for s in selections)
+                or len({s["key"] for s in selections}) != len(selections)):
+            _refuse("SEJ_SELECTION_REJECTED")
+        cache_key = (name, strip_bom)
+        if cache_key not in self.parsed:
+            source = self.documents[name]
+            if strip_bom and source.startswith("\ufeff"):
+                source = source[1:]
+            nesting, quoted, escaped = 0, False, False
+            for ch in source:
+                if quoted:
+                    if escaped: escaped = False
+                    elif ch == "\\": escaped = True
+                    elif ch == '"': quoted = False
+                elif ch == '"': quoted = True
+                elif ch in "{[":
+                    nesting += 1
+                    if nesting > self.program.profile["limits"]["depth"]:
+                        _refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED")
+                elif ch in "}]": nesting -= 1
+            def invalid_constant(_):
+                raise ValueError("Non-JSON number")
+            try:
+                self.parsed[cache_key] = (True, json.loads(source, parse_int=float, parse_constant=invalid_constant))
+            except ValueError:
+                self.parsed[cache_key] = (False, None)
+        valid, document = self.parsed[cache_key]
+        if not valid:
+            return None
+        result = {}
+        for selection in selections:
+            value = document
+            for segment in selection["path"].split(".") if selection["path"] else []:
+                value = value.get(segment) if isinstance(value, dict) else None
+            if selection["mode"] == "type":
+                value = "null" if value is None else "boolean" if isinstance(value, bool) else "number" if isinstance(value, (int, float)) else "string" if isinstance(value, str) else "array" if isinstance(value, list) else "object"
+            self.program.inspect(value)
+            result[selection["key"]] = value
+            self.inspect(result)
+        return result
 
     def enter(self):
         self.steps += 1

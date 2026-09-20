@@ -6,9 +6,11 @@
     "Bundle hashes before AST admission",
     "Closed recursive AST, unresolved/cyclic references, work/depth/value bounds",
     "Shared expected values and refusal codes through each native resolver",
+    "Shared large-document selections: unobserved bulk admitted; selected and aggregate values, document bytes/nesting, and malformed documents remain bounded",
     "Production adapter against the acceptance corpus and existing effect/receipt tests",
     "Schema/obligation references and retired-body scope",
-    "Cold load and warm decision performance recorded alongside the old baseline"
+    "Cold load and warm decision performance recorded alongside the old baseline",
+    "C# live-ground acceptance is included; require an ACCEPTED receipt to distinguish live execution from the existing no-connection early return"
   ],
   "commands": [
     {
@@ -25,7 +27,11 @@
     {
       "target": "csharp",
       "cwd": ".",
-      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"(FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests)&FullyQualifiedName!~against_the_live_ground\" --disable-build-servers -m:1"
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
+      "environment": {
+        "MSBUILDDISABLENODEREUSE": "1",
+        "DOTNET_CLI_USE_MSBUILD_SERVER": "0"
+      }
     },
     {
       "target": "go",
@@ -43,5 +49,9 @@
     "No live estate writes",
     "No claim of complete Go installation support",
     "No reinstatement of retired tooling/projector gates or repository-wide K032 enforcement"
-  ]
+  ],
+  "liveEvidence": {
+    "environmentVariable": "SFX_ACCEPTANCE_EVIDENCE",
+    "meaning": "Set to an evidence directory when the live connection is available. Require windows-csharp.kernel-acceptance-receipt.json with ACCEPTED and every invocation matched; a green no-connection early return is not live evidence."
+  }
 }

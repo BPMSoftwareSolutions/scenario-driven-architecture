@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,14 +34,16 @@ func TestSejAcceptanceCorpus(t *testing.T) {
 	}
 	var corpus struct {
 		Vectors []struct {
-			ID        string          `json:"id"`
-			Entry     string          `json:"entry"`
-			Input     json.RawMessage `json:"input"`
-			Expected  json.RawMessage `json:"expected"`
-			Refused   string          `json:"refused"`
-			Authority json.RawMessage `json:"authority"`
-			Limits    map[string]int  `json:"limits"`
+			ID               string            `json:"id"`
+			Entry            string            `json:"entry"`
+			Input            json.RawMessage   `json:"input"`
+			Expected         json.RawMessage   `json:"expected"`
+			Refused          string            `json:"refused"`
+			Authority        json.RawMessage   `json:"authority"`
+			Limits           map[string]int    `json:"limits"`
+			DocumentFixtures map[string]string `json:"documentFixtures"`
 		} `json:"vectors"`
+		Documents map[string][]json.RawMessage `json:"documents"`
 	}
 	if err := json.Unmarshal(read("conformance/corpus/sej/kernel-acceptance.v1.json"), &corpus); err != nil {
 		t.Fatal(err)
@@ -80,11 +83,36 @@ func TestSejAcceptanceCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	corpus.Vectors = append(acceptance, corpus.Vectors...)
+	retained := corpus.Vectors
+	corpus.Vectors = nil
+	if err := json.Unmarshal(read("conformance/corpus/sej/document-selection.v1.json"), &corpus); err != nil {
+		t.Fatal(err)
+	}
+	corpus.Vectors = append(retained, corpus.Vectors...)
 	for _, vector := range corpus.Vectors {
 		t.Run(vector.ID, func(t *testing.T) {
 			input, err := DecodeJSON(vector.Input)
 			if err != nil {
 				t.Fatal(err)
+			}
+			for key, fixture := range vector.DocumentFixtures {
+				var source strings.Builder
+				for _, part := range corpus.Documents[fixture] {
+					var text string
+					if json.Unmarshal(part, &text) == nil {
+						source.WriteString(text)
+					} else {
+						var repeat struct {
+							Repeat string
+							Count  int
+						}
+						if err := json.Unmarshal(part, &repeat); err != nil {
+							t.Fatal(err)
+						}
+						source.WriteString(strings.Repeat(repeat.Repeat, repeat.Count))
+					}
+				}
+				input.(*jsonObject).set(key, source.String())
 			}
 			selected := program
 			if vector.Authority != nil {

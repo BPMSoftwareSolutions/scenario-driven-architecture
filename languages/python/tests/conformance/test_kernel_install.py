@@ -114,6 +114,11 @@ def test_install_verify_switch_and_fail_closed(tmp_path: Path) -> None:
     assert "{installRoot}" not in " ".join(delivery["args"])
     assert str(result.install_dir) in delivery["cwd"]
 
+    # The freshly installed digest root itself is an admitted install: switch
+    # admits it directly instead of searching for a child manifest.
+    switched_direct = contract.switch_estate({"estate": str(estate), "installRoot": str(result.install_dir)})
+    assert switched_direct["installRoot"] == str(result.install_dir)
+
     staged = {entry["name"].lower() for entry in result.manifest["stagedDependencies"]}
     assert {"pyodbc", "cryptography"} <= staged
     site_packages = result.install_dir / "languages/python/site-packages"

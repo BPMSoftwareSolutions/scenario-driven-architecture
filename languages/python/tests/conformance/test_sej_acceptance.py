@@ -72,3 +72,26 @@ def test_pure_profile(vector):
         assert getattr(error.value, "code", None) == vector["refused"]
     else:
         assert run() == vector["expected"]
+
+
+DOCUMENTS = json.loads((ROOT / "conformance/corpus/sej/document-selection.v1.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("vector", DOCUMENTS["vectors"], ids=lambda v: v["id"])
+def test_document_selection(vector):
+    value = dict(vector["input"])
+    for key, fixture in vector.get("documentFixtures", {}).items():
+        value[key] = "".join(part if isinstance(part, str) else part["repeat"] * part["count"] for part in DOCUMENTS["documents"][fixture])
+    def run():
+        profile = {**PROFILE, "limits": {**PROFILE["limits"], **vector.get("limits", {})}}
+        return TransformationProgram(vector.get("authority", AUTHORITY), profile).execute(vector["entry"], value)
+    runs = [run]
+    if "authority" not in vector and "limits" not in vector:
+        runs.append(lambda: evaluate_delivery(value["invocation"], value["exitCode"], value["standardOutput"]))
+    for execute in runs:
+        if "refused" in vector:
+            with pytest.raises(Exception) as error:
+                execute()
+            assert getattr(error.value, "code", None) == vector["refused"]
+        else:
+            assert execute() == vector["expected"]

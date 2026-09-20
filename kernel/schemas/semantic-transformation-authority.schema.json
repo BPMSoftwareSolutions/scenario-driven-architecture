@@ -28,6 +28,14 @@
           },
           "expression": {
             "$ref": "#/$defs/expression"
+          },
+          "documentInputs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       }
@@ -83,7 +91,8 @@
             "type",
             "object-entries",
             "object-from-entries",
-            "json-canonical"
+            "json-canonical",
+            "document-select"
           ]
         },
         "from": {},
@@ -138,6 +147,13 @@
         },
         "stripBom": {
           "type": "boolean"
+        },
+        "document": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selections": {
+          "$ref": "#/$defs/expression"
         }
       },
       "additionalProperties": false

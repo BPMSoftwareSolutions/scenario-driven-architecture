@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Adapters.Consumer;
@@ -7,13 +9,14 @@ namespace ScenarioKernel.Adapters.Consumer;
 public sealed class SemanticTransformationProgram
 {
     private static readonly HashSet<string> Supported = new(("literal path object array let if equals structural-equals greater-than includes lookup " +
-        "format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every").Split(' '));
-    private static readonly Dictionary<string, int> Ceilings = new() { ["steps"] = 200000, ["depth"] = 64, ["nodes"] = 20000, ["stringLength"] = 262144 };
+        "format join try-parse-json call refuse matches type length unique object-entries object-from-entries json-canonical map filter find some every document-select").Split(' '));
+    private static readonly Dictionary<string, int> Ceilings = new() { ["steps"] = 200000, ["depth"] = 64, ["nodes"] = 20000, ["stringLength"] = 262144, ["documentBytes"] = 16777216 };
     private readonly Dictionary<string, JsonObject> _expressions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string[]> _documentInputs = new(StringComparer.Ordinal);
     internal readonly Dictionary<string, int> Limits = new(StringComparer.Ordinal);
 
     internal static Exception Refuse(string code) => new SemanticTransformationRefusalException(code);
-    private static string? Text(JsonNode? value) => value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : null;
+    private static string? ScalarText(JsonNode? value) => value is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : null;
     private static bool Exact(JsonNode? value, IEnumerable<string> required, IEnumerable<string>? optional = null) =>
         value is JsonObject obj && required.All(obj.ContainsKey) && obj.All(field => required.Concat(optional ?? []).Contains(field.Key));
     private static IEnumerable<string> Names(JsonObject spec, string key) => (spec[key] as JsonArray ?? []).Select(node => node!.GetValue<string>());
@@ -21,7 +24,7 @@ public sealed class SemanticTransformationProgram
     public static SemanticTransformationProgram Load(byte[] authority, byte[] profile, JsonObject bundle)
     {
         static string Digest(byte[] bytes) => "sha256:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        if (Digest(authority) != Text(bundle["authorityDigest"]) || Digest(profile) != Text(bundle["profileDigest"]))
+        if (Digest(authority) != ScalarText(bundle["authorityDigest"]) || Digest(profile) != ScalarText(bundle["profileDigest"]))
             throw Refuse("SEJ_AUTHORITY_DIGEST_MISMATCH");
         return new(JsonNode.Parse(authority)!, JsonNode.Parse(profile)!);
     }
@@ -31,8 +34,8 @@ public sealed class SemanticTransformationProgram
         var authority = authorityNode.DeepClone();
         var profile = profileNode.DeepClone();
         if (!Exact(profile, ["profileType", "profileId", "limits", "operations"])
-            || Text(profile["profileType"]) != "semantic-transformation-profile.v1"
-            || Text(profile["profileId"]) is not { Length: > 0 }
+            || ScalarText(profile["profileType"]) != "semantic-transformation-profile.v1"
+            || ScalarText(profile["profileId"]) is not { Length: > 0 }
             || !Exact(profile["limits"], Ceilings.Keys) || profile["operations"] is not JsonObject operations)
             throw Refuse("SEJ_PROFILE_REJECTED");
         foreach (var (key, ceiling) in Ceilings)
@@ -44,29 +47,33 @@ public sealed class SemanticTransformationProgram
         foreach (var (name, specNode) in operations)
         {
             if (!Supported.Contains(name) || !Exact(specNode, ["required"], ["optional", "expressions", "maps", "lists", "strings", "booleans"])
-                || specNode!.AsObject().Any(field => field.Value is not JsonArray array || array.Any(item => Text(item) is null)))
+                || specNode!.AsObject().Any(field => field.Value is not JsonArray array || array.Any(item => ScalarText(item) is null)))
                 throw Refuse("SEJ_PROFILE_REJECTED");
         }
         Inspect(authority);
-        if (!Exact(authority, ["authorityType", "transformations"]) || Text(authority["authorityType"]) != "semantic-transformation-authority.v1"
+        if (!Exact(authority, ["authorityType", "transformations"]) || ScalarText(authority["authorityType"]) != "semantic-transformation-authority.v1"
             || authority["transformations"] is not JsonArray definitions || definitions.Count == 0)
             throw Refuse("SEJ_AUTHORITY_REJECTED");
         var graph = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var entry in definitions)
         {
-            if (!Exact(entry, ["id", "expression"]) || Text(entry!["id"]) is not { Length: > 0 } id || _expressions.ContainsKey(id)
+            if (!Exact(entry, ["id", "expression"], ["documentInputs"]) || ScalarText(entry!["id"]) is not { Length: > 0 } id || _expressions.ContainsKey(id)
                 || entry["expression"] is not JsonObject expression) throw Refuse("SEJ_AUTHORITY_REJECTED");
+            if (entry.AsObject().ContainsKey("documentInputs") && (entry["documentInputs"] is not JsonArray names
+                || names.Any(name => ScalarText(name) is not { Length: > 0 }) || names.Select(ScalarText).Distinct(StringComparer.Ordinal).Count() != names.Count))
+                throw Refuse("SEJ_AUTHORITY_REJECTED");
+            _documentInputs[id] = (entry["documentInputs"] as JsonArray ?? []).Select(name => ScalarText(name)!).ToArray();
             _expressions[id] = expression; graph[id] = [];
         }
         var nodes = 0;
         void Admit(JsonNode? node, List<string> references, int depth = 0)
         {
             if (++nodes > Limits["nodes"] || depth > Limits["depth"]) throw Refuse("SEJ_LIMIT_EXCEEDED");
-            if (node is not JsonObject expression || Text(expression["op"]) is not { } op || operations[op] is not JsonObject spec
+            if (node is not JsonObject expression || ScalarText(expression["op"]) is not { } op || operations[op] is not JsonObject spec
                 || !Exact(expression, new[] { "op" }.Concat(Names(spec, "required")), Names(spec, "optional")))
                 throw Refuse("SEJ_EXPRESSION_REJECTED");
             foreach (var key in Names(spec, "strings"))
-                if (expression.ContainsKey(key) && Text(expression[key]) is null) throw Refuse("SEJ_EXPRESSION_REJECTED");
+                if (expression.ContainsKey(key) && ScalarText(expression[key]) is null) throw Refuse("SEJ_EXPRESSION_REJECTED");
             foreach (var key in Names(spec, "booleans"))
                 if (expression.ContainsKey(key) && (expression[key] is not JsonValue scalar || !scalar.TryGetValue<bool>(out _))) throw Refuse("SEJ_EXPRESSION_REJECTED");
             foreach (var key in Names(spec, "expressions")) Admit(expression[key], references, depth + 1);
@@ -80,9 +87,11 @@ public sealed class SemanticTransformationProgram
                 if (expression[key] is not JsonArray list) throw Refuse("SEJ_EXPRESSION_REJECTED");
                 foreach (var child in list) Admit(child, references, depth + 1);
             }
-            if (op == "call") references.Add(Text(expression["target"])!);
-            if (op == "matches" && (Text(expression["pattern"])!.Length > 128 || !System.Text.RegularExpressions.Regex.IsMatch(
-                Text(expression["pattern"])!, @"\A\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$\z")))
+            if (op == "call") references.Add(ScalarText(expression["target"])!);
+            if (op == "document-select" && !_documentInputs.Values.Any(names => names.Contains(ScalarText(expression["document"]))))
+                throw Refuse("SEJ_REFERENCE_REJECTED");
+            if (op == "matches" && (ScalarText(expression["pattern"])!.Length > 128 || !System.Text.RegularExpressions.Regex.IsMatch(
+                ScalarText(expression["pattern"])!, @"\A\^\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\[(?:[A-Za-z0-9]|A-Z|a-z|0-9)+\]\*\$\z")))
                 throw Refuse("SEJ_EXPRESSION_REJECTED");
             if (op == "literal") Inspect(expression["value"]);
         }
@@ -131,14 +140,91 @@ public sealed class SemanticTransformationProgram
 
     public JsonNode? Execute(string id, JsonNode? input)
     {
+        var documents = new Dictionary<string, string>(StringComparer.Ordinal);
+        long byteCount = 0;
+        foreach (var name in _documentInputs.GetValueOrDefault(id) ?? [])
+        {
+            if (input is not JsonObject obj || ScalarText(obj[name]) is not { } source) throw Refuse("SEJ_DOCUMENT_REJECTED");
+            byteCount += Encoding.UTF8.GetByteCount(source);
+            if (byteCount > Limits["documentBytes"]) throw Refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED");
+            documents[name] = source;
+        }
+        if (documents.Count > 0)
+        {
+            var values = new JsonObject();
+            foreach (var field in input!.AsObject()) values[field.Key] = documents.ContainsKey(field.Key) ? null : field.Value?.DeepClone();
+            input = values;
+        }
         Inspect(input);
-        return new Execution(this).Call(id, input?.DeepClone());
+        using var execution = new Execution(this, documents);
+        return execution.Call(id, input?.DeepClone());
     }
 
-    internal sealed class Execution(SemanticTransformationProgram program)
+    internal sealed class Execution(SemanticTransformationProgram program, Dictionary<string, string> documents) : IDisposable
     {
         private int _steps, _depth;
         private readonly SemanticTransformationEngine _engine = new();
+        private readonly Dictionary<(string, bool), JsonDocument?> _parsed = new();
+        public void Dispose() { foreach (var document in _parsed.Values) document?.Dispose(); }
+        public JsonNode? Select(string name, JsonNode? selections, bool stripBom)
+        {
+            if (!documents.TryGetValue(name, out var source)) throw Refuse("SEJ_DOCUMENT_REJECTED");
+            if (selections is not JsonArray list || list.Any(s => !Exact(s, ["key", "path", "mode"])
+                || ScalarText(s!["key"]) is null || ScalarText(s["path"]) is null || ScalarText(s["mode"]) is not ("value" or "type"))
+                || list.Select(s => ScalarText(s!["key"])).Distinct(StringComparer.Ordinal).Count() != list.Count)
+                throw Refuse("SEJ_SELECTION_REJECTED");
+            var cacheKey = (name, stripBom);
+            if (!_parsed.TryGetValue(cacheKey, out var document))
+            {
+                if (stripBom && source.StartsWith('\uFEFF')) source = source[1..];
+                var nesting = 0; var quoted = false; var escaped = false;
+                foreach (var ch in source)
+                {
+                    if (quoted) { if (escaped) escaped = false; else if (ch == '\\') escaped = true; else if (ch == '"') quoted = false; }
+                    else if (ch == '"') quoted = true;
+                    else if (ch is '{' or '[') { if (++nesting > program.Limits["depth"]) throw Refuse("SEJ_DOCUMENT_LIMIT_EXCEEDED"); }
+                    else if (ch is '}' or ']') nesting--;
+                }
+                try { document = JsonDocument.Parse(source, new JsonDocumentOptions { MaxDepth = program.Limits["depth"] }); }
+                catch (JsonException) { document = null; }
+                _parsed[cacheKey] = document;
+            }
+            if (document is null) return null;
+            var result = new JsonObject();
+            foreach (var selection in list)
+            {
+                var value = document.RootElement;
+                var path = ScalarText(selection!["path"])!;
+                foreach (var part in path.Length == 0 ? [] : path.Split('.'))
+                    value = DocumentField(value, part);
+                JsonNode? selected;
+                if (ScalarText(selection["mode"]) == "type")
+                    selected = JsonValue.Create(value.ValueKind switch { JsonValueKind.Undefined or JsonValueKind.Null => "null", JsonValueKind.True or JsonValueKind.False => "boolean", var kind => kind.ToString().ToLowerInvariant() });
+                else
+                {
+                    selected = value.ValueKind == JsonValueKind.Undefined ? null : JsonNode.Parse(value.GetRawText());
+                    try { program.Inspect(selected); }
+                    catch (InvalidOperationException error) when (error is not SemanticTransformationRefusalException) { throw Refuse("SEJ_VALUE_REJECTED"); }
+                }
+                result[ScalarText(selection["key"])!] = selected;
+                Inspect(result);
+            }
+            return result;
+        }
+        private static JsonElement DocumentField(JsonElement value, string name)
+        {
+            if (value.ValueKind != JsonValueKind.Object) return default;
+            try { return value.TryGetProperty(name, out var child) ? child : default; }
+            catch (InvalidOperationException)
+            {
+                // An unselected invalid surrogate key cannot alias a valid path.
+                JsonElement selected = default;
+                foreach (var property in value.EnumerateObject())
+                    try { if (property.NameEquals(name)) selected = property.Value; }
+                    catch (InvalidOperationException) { /* This key is outside the scalar-string domain. */ }
+                return selected;
+            }
+        }
         public void Enter() { if (++_steps > program.Limits["steps"] || ++_depth > program.Limits["depth"]) throw Refuse("SEJ_LIMIT_EXCEEDED"); }
         public void Leave() => _depth--;
         public void Text(long length) { if (length > program.Limits["stringLength"]) throw Refuse("SEJ_LIMIT_EXCEEDED"); }

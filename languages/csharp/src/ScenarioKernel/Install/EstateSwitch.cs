@@ -79,6 +79,12 @@ public static class EstateSwitch
 
     private static string NewestManifest(string installRoot)
     {
+        // A digest-named install root carries its manifest directly. Switch
+        // must admit it the same way accept's ResolveInstallRoot does; only an
+        // output directory (which holds digest-named installs) picks the newest
+        // child.
+        var direct = Path.Combine(installRoot, "kernel-install-manifest.json");
+        if (File.Exists(direct)) return direct;
         var candidates = Directory.Exists(installRoot)
             ? Directory.EnumerateDirectories(installRoot)
                 .Select(directory => Path.Combine(directory, "kernel-install-manifest.json"))

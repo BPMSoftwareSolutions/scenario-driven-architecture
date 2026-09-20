@@ -24,7 +24,8 @@
         "steps",
         "depth",
         "nodes",
-        "stringLength"
+        "stringLength",
+        "documentBytes"
       ],
       "properties": {
         "steps": {
@@ -46,6 +47,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 262144
+        },
+        "documentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
         }
       }
     },
@@ -81,7 +87,8 @@
           "filter",
           "find",
           "some",
-          "every"
+          "every",
+          "document-select"
         ]
       },
       "additionalProperties": {

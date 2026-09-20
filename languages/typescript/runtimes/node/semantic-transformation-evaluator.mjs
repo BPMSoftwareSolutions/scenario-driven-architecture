@@ -337,6 +337,9 @@ function evaluateExpressionCore(expression, scope, execution) {
   if (expression === null || typeof expression !== "object" || Array.isArray(expression)) return expression;
   const evaluate = (value, nextScope = scope) => evaluateExpression(value, nextScope, execution);
   switch (expression.op) {
+    case "document-select":
+      if (!execution) sfxNotAdmitted('SEJ_PROGRAM_REQUIRED');
+      return execution.select(expression.document, evaluate(expression.selections), expression.stripBom === true);
     case "call":
       if (!execution) sfxNotAdmitted('SEJ_PROGRAM_REQUIRED');
       return execution.call(expression.target, evaluate(expression.value));

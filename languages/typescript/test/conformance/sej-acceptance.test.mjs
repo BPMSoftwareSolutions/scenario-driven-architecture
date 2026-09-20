@@ -79,6 +79,23 @@ for (const vector of read('conformance/corpus/sej/pure-profile.v1.json').vectors
   else assert.deepEqual(run(), vector.expected);
 });
 
+const documents = read('conformance/corpus/sej/document-selection.v1.json');
+for (const vector of documents.vectors) test(`document selection: ${vector.id}`, () => {
+  const input = structuredClone(vector.input);
+  for (const [key, fixture] of Object.entries(vector.documentFixtures ?? {}))
+    input[key] = documents.documents[fixture].map(part => typeof part === 'string' ? part : part.repeat.repeat(part.count)).join('');
+  const run = () => new TransformationProgram(vector.authority ?? authority, {
+    ...profile, limits: { ...profile.limits, ...vector.limits }
+  }).execute(vector.entry, input);
+  const runs = [run];
+  if (!vector.authority && !vector.limits)
+    runs.push(() => evaluateDelivery(input.invocation, input.exitCode, input.standardOutput));
+  for (const execute of runs) {
+    if (vector.refused) assert.throws(execute, error => error.code === vector.refused);
+    else assert.deepEqual(execute(), vector.expected);
+  }
+});
+
 test('unknown and malformed nested operations are rejected before execution', () => {
   for (const expression of [
     { op: 'host-execute', value: 'anything' },

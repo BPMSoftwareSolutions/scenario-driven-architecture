@@ -362,6 +362,10 @@ def _evaluate(expression: Any, scope: dict, execution) -> Any:
     def ev(value: Any, next_scope: dict | None = None) -> Any:
         return evaluate(value, scope if next_scope is None else next_scope, execution)
 
+    if op == "document-select":
+        if execution is None:
+            _refuse("SEJ_PROGRAM_REQUIRED")
+        return execution.select(expression["document"], ev(expression["selections"]), expression.get("stripBom") is True)
     if op == "call":
         if execution is None:
             _refuse("SEJ_PROGRAM_REQUIRED")
