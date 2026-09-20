@@ -102,12 +102,9 @@ export function renderHelp(commandOperations) {
   return lines.join('\n') + helpOptions;
 }
 
-// The physical entry's grammar is the database's declared operation vocabulary.
-// A direct argv invocation resolves that authority -- the same retained row the
-// delivery validates envelopes against -- on one pinned read session before the
-// grammar decides anything. A --stdin-envelope invocation carries an already
-// closed command and resolves the vocabulary inside the invocation session
-// instead, so the carrier keeps one session on that path.
+// Help has no delivery session, so it reads the declared vocabulary on its own.
+// Human commands resolve grammar inside their delivery session below; closed
+// envelopes also resolve the vocabulary inside that same pinned session.
 async function loadCommandOperationsForEntry(configPath) {
   return timed("command-vocabulary", async () => {
   const config = configPath === undefined ? readKernelBootConfiguration() : await readRuntimeConfiguration(path.resolve(configPath));
@@ -302,7 +299,7 @@ export function findProviderAdd(argv) {
 // reads and its declared-graph carrier. The observation channel is the
 // declared telemetry allowlist (read-observation-telemetry-authority); the
 // projection lifecycle command is routed here too. No meaning is selected.
-export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations }) {
+export async function executeKernelCommand(envelope, { bootConfiguration, onObservation, commandOperations, prepareEnvelope }) {
   if (envelope.operation === 'project') {
     return { disposition: 'terminated', outcome: await runProject({ request: envelope.request, bootConfiguration }) };
   }
@@ -312,10 +309,22 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
   const connect = createDatabaseConnectBoundary({ sql,
     connectionString: await connectionString(config),
     connectionName: connectionCredentialReference, requestTimeoutMs });
-  const processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
+  let processEvidence;
+  let projectionRequest;
   const setupTime = performance.now() - started;
   const result = await withDatabaseReadSession({ connect, sql, pinModel, normalizeSql, stable, hash, digest, queryRowLimit },
     async (readQuery, sessionEvidence) => {
+      if (prepareEnvelope) {
+        await timed('command-vocabulary', async () => {
+          commandOperations = await loadCommandOperations({ readQuery });
+          envelope = await prepareEnvelope(commandOperations);
+        });
+        if (envelope.operation === 'project') {
+          projectionRequest = envelope.request;
+          return null;
+        }
+      }
+      processEvidence = restrictMemoryProcess({ sdaRoot, credentialVault });
       const readSelectedAuthority = (selection, options) => readAuthority(selection, { ...options, query: readQuery });
       let observationSink = onObservation;
       if (process.env.SIDEFX_OBSERVE === '1') {
@@ -335,7 +344,12 @@ export async function executeKernelCommand(envelope, { bootConfiguration, onObse
       if (commandResult.outcome?.evidence) commandResult.outcome.evidence.readSession = sessionEvidence;
       return commandResult;
     });
-  if (result.outcome?.evidence) {
+  // Authoring owns its own session and file permissions. Release the grammar
+  // pin before starting that existing lifecycle.
+  if (projectionRequest) {
+    return { disposition: 'terminated', outcome: await runProject({ request: projectionRequest, bootConfiguration }) };
+  }
+  if (processEvidence && result.outcome?.evidence) {
     result.outcome.evidence.timings.processSetup = setupTime;
     result.outcome.evidence.timings.processTotal = performance.now() - started;
     result.outcome.evidence.process = processEvidence;
@@ -366,19 +380,24 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
     const options = parseCarrierOptions(argv);
     if (timingEnabled(options.positionals, options.values.trace === true,
       process.env.SIDEFX_OBSERVE === '1', options.values.help === true || options.positionals.length === 0 && !options.values['stdin-envelope'])) {
-      timeline = new CommandTimeline(stderr, json, performance.now());
+      timeline = new CommandTimeline(stderr, json, performance.now(), undefined, {
+        trace: options.values.trace === true, environment: process.env.SIDEFX_OBSERVE === '1',
+        setting: process.env.SFX_TIMING ?? null, capture: process.env.SFX_TIMING_CAPTURE === '1'
+      });
       commandSpan = timeline.open('kernel-command', true);
       timeline.recordStartup();
     }
-    const parsed = await parseCarrier(argv, loadCommandOperationsForEntry, options);
-    if (parsed.help) {
+    const help = options.values.help || options.positionals.length === 0 && !options.values['stdin-envelope'];
+    let parsed;
+    if (help) {
       let helpOperations;
-      try { helpOperations = await loadCommandOperationsForEntry(parsed.values.config); }
+      try { helpOperations = await loadCommandOperationsForEntry(options.values.config); }
       catch { /* an unreachable estate renders the option surface alone */ }
       stdout.write(renderHelp(helpOperations));
       return 0;
     }
-    const { values } = parsed;
+    const { values } = options;
+    if (values.timeout !== undefined) validateTimeout(values.timeout);
     const bootConfiguration = values.config === undefined ? undefined : await readRuntimeConfiguration(path.resolve(values.config));
     let observe;
     if (process.env.SIDEFX_OBSERVE === '1') {
@@ -396,10 +415,8 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
       }
     }
     const timeoutMs = values.timeout === undefined ? DEFAULT_TIMEOUT_MS : Number(values.timeout);
-    let envelope;
-    if (parsed.envelope === true) {
-      envelope = await readEnvelope(stdin);
-    } else {
+    const prepareEnvelope = async operations => {
+      parsed = await parseCarrier(argv, async () => operations, options);
       const request = { ...parsed.request };
       if (parsed.verb !== 'project') {
         const declaredSpec = parsed.commandOperations?.operations?.[parsed.verb];
@@ -410,11 +427,16 @@ export async function runKernelEntry(argv, { stdout = process.stdout, stderr = p
         // carries the canonical result and asks only what was requested.
         else if (!json && request.display === undefined && declaredSpec?.display === true) request.display = true;
       }
-      envelope = { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
+      return { deliveryType: 'sfx-command-delivery.v1', operation: parsed.verb, request };
+    };
+    let envelope = {};
+    if (values['stdin-envelope']) {
+      parsed = await parseCarrier(argv, loadCommandOperationsForEntry, options);
+      envelope = await readEnvelope(stdin);
     }
     const result = await timed("command-delivery", () => withTimeout(timeoutMs, () => executeKernelCommand(envelope,
       { ...(bootConfiguration === undefined ? {} : { bootConfiguration }), ...(observe === undefined ? {} : { onObservation: observe }),
-        ...(parsed.commandOperations === undefined ? {} : { commandOperations: parsed.commandOperations }) })));
+        ...(values['stdin-envelope'] ? {} : { prepareEnvelope }) })));
     // The closed envelope is the CLI wire protocol: its full disposition/outcome
     // result is the delivery. A direct argv invocation reads the declared
     // output: --json is the canonical result, human mode is the declared display

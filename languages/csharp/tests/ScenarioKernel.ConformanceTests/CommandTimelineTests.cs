@@ -16,10 +16,34 @@ public sealed class CommandTimelineTests
         var program = SemanticTransformationProgram.Load(authority, profile, bundle);
         var corpus = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.RepositoryRoot, "conformance/corpus/sej/command-timing.v1.json")))!;
         foreach (var vector in corpus["vectors"]!.AsArray())
-            Assert.True(JsonNode.DeepEquals(vector!["expected"], program.Execute(vector["entry"]!.GetValue<string>(), vector["input"])), vector["id"]!.ToString());
+        {
+            if (vector!["refused"] is JsonValue refusal)
+                Assert.Equal(refusal.GetValue<string>(), Assert.Throws<SemanticTransformationRefusalException>(
+                    () => program.Execute(vector["entry"]!.GetValue<string>(), vector["input"])).Code);
+            else Assert.True(JsonNode.DeepEquals(vector["expected"], program.Execute(vector["entry"]!.GetValue<string>(), vector["input"])), vector["id"]!.ToString());
+        }
         Assert.Equal("SEJ_AUTHORITY_DIGEST_MISMATCH", Assert.Throws<SemanticTransformationRefusalException>(
             () => SemanticTransformationProgram.Load("{}"u8.ToArray(), profile, bundle)).Code);
         Assert.True(CommandTimeline.Enabled(["capability", "observe", "example"], false, false, false));
+    }
+
+    [Theory]
+    [InlineData("summary", 1)]
+    [InlineData("detail", 4)]
+    [InlineData("quiet", 0)]
+    public void Console_configuration_preserves_every_captured_span(string setting, int humanLines)
+    {
+        using var writer = new StringWriter();
+        var timeline = new CommandTimeline(writer, false, setting: setting, capture: true);
+        using (var root = timeline.Open("kernel-command"))
+        {
+            using (CommandTimeline.Begin("read")) { }
+            root.Status = "completed";
+        }
+        var lines = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(4, lines.Count(x => x.StartsWith("SFX_TIMING ")));
+        Assert.Equal(humanLines, lines.Count(x => x.StartsWith("TIMING ")));
+        Assert.Equal(2, timeline.Snapshot().Count);
     }
 
     [Fact]

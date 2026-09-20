@@ -127,6 +127,180 @@
         "selfMilliseconds": 2.5
       },
       "expected": "TIMING +12.5 ms database.connect cancelled: 10 ms (self 2.5 ms)"
+    },
+    {
+      "id": "default-summary",
+      "entry": "presentation",
+      "input": {},
+      "expected": "summary"
+    },
+    {
+      "id": "json-machine",
+      "entry": "presentation",
+      "input": {
+        "json": true
+      },
+      "expected": "machine"
+    },
+    {
+      "id": "trace-detail",
+      "entry": "presentation",
+      "input": {
+        "trace": true
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "environment-detail",
+      "entry": "presentation",
+      "input": {
+        "environment": true
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "configured-summary",
+      "entry": "presentation",
+      "input": {
+        "setting": "summary",
+        "environment": true
+      },
+      "expected": "summary"
+    },
+    {
+      "id": "configured-detail",
+      "entry": "presentation",
+      "input": {
+        "setting": "detail"
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "configured-quiet",
+      "entry": "presentation",
+      "input": {
+        "setting": "quiet"
+      },
+      "expected": "quiet"
+    },
+    {
+      "id": "trace-overrides-quiet",
+      "entry": "presentation",
+      "input": {
+        "trace": true,
+        "setting": "quiet"
+      },
+      "expected": "detail"
+    },
+    {
+      "id": "json-overrides-trace",
+      "entry": "presentation",
+      "input": {
+        "json": true,
+        "trace": true,
+        "setting": "quiet"
+      },
+      "expected": "machine"
+    },
+    {
+      "id": "empty-default",
+      "entry": "presentation",
+      "input": {
+        "setting": ""
+      },
+      "expected": "summary"
+    },
+    {
+      "id": "invalid-setting",
+      "entry": "presentation",
+      "input": {
+        "setting": "silent"
+      },
+      "refused": "COMMAND_TIMING_PRESENTATION_INVALID"
+    },
+    {
+      "id": "summary-root",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": null,
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "summary"
+      },
+      "expected": "TIMING kernel 10 ms (completed)"
+    },
+    {
+      "id": "summary-child",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": 1,
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "summary"
+      },
+      "expected": null
+    },
+    {
+      "id": "summary-start",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": null,
+        "status": "started",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "summary"
+      },
+      "expected": null
+    },
+    {
+      "id": "quiet-root",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": null,
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "quiet"
+      },
+      "expected": null
+    },
+    {
+      "id": "machine-no-human",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": null,
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "machine"
+      },
+      "expected": null
+    },
+    {
+      "id": "detail-root",
+      "entry": "render-console",
+      "input": {
+        "phase": "kernel-command",
+        "parentSpanId": null,
+        "status": "completed",
+        "elapsedMilliseconds": 12.5,
+        "durationMilliseconds": 10,
+        "selfMilliseconds": 2.5,
+        "presentation": "detail"
+      },
+      "expected": "TIMING +12.5 ms kernel-command completed: 10 ms (self 2.5 ms)"
     }
   ]
 }

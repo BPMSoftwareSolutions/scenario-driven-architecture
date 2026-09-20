@@ -9,7 +9,25 @@ ROOT = Path(__file__).resolve().parents[4]
 
 @pytest.mark.parametrize("vector", json.loads((ROOT / "conformance/corpus/sej/command-timing.v1.json").read_bytes())["vectors"], ids=lambda v: v["id"])
 def test_shared_timing(vector):
+    if "refused" in vector:
+        with pytest.raises(Exception, match=vector["refused"]):
+            program().execute(vector["entry"], vector["input"])
+        return
     assert program().execute(vector["entry"], vector["input"]) == vector["expected"]
+
+
+@pytest.mark.parametrize("setting,human_lines", [("summary", 1), ("detail", 4), ("quiet", 0)])
+def test_console_configuration_preserves_every_captured_span(setting, human_lines):
+    output = io.StringIO()
+    timeline = CommandTimeline(output, setting=setting, capture=True)
+    with timeline.open("kernel-command") as root:
+        with span("read"):
+            pass
+        root.status = "completed"
+    lines = output.getvalue().splitlines()
+    assert sum(line.startswith("SFX_TIMING ") for line in lines) == 4
+    assert sum(line.startswith("TIMING ") for line in lines) == human_lines
+    assert len(timeline.snapshot()) == 2
 
 def test_clock_accounting_and_timeout_worker_context():
     now = [0.0]

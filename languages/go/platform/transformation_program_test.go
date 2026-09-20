@@ -89,8 +89,8 @@ func TestSejCommandTimingCorpus(t *testing.T) {
 	}
 	var corpus struct {
 		Vectors []struct {
-			ID, Entry       string
-			Input, Expected json.RawMessage
+			ID, Entry, Refused string
+			Input, Expected    json.RawMessage
 		}
 	}
 	if err := json.Unmarshal(read("conformance/corpus/sej/command-timing.v1.json"), &corpus); err != nil {
@@ -103,6 +103,12 @@ func TestSejCommandTimingCorpus(t *testing.T) {
 				t.Fatal(err)
 			}
 			actual, err := program.Execute(vector.Entry, input)
+			if vector.Refused != "" {
+				if err == nil || err.Error() != vector.Refused {
+					t.Fatalf("want refusal %s, got %v", vector.Refused, err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

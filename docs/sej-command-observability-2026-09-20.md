@@ -3,6 +3,16 @@
 Date: 2026-09-20. Source baseline: `0bdcbd7`; follow-up changes are in the working tree.
 The Windows C# install was published, accepted, and selected for `sfx-embody`.
 
+**Follow-up:** [Configurable CLI output and timing](cli-output-and-timing-configuration-2026-09-20.md)
+corrects the noisy default and cmd single-quoted input described below. The
+measurements and original install identifiers here are historical.
+
+**Performance follow-up:** [One command, one pinned session](cli-performance-2026-09-20.md)
+removes the duplicate vocabulary session and records a roughly 13% lower
+median CLI wall time. Profiling located the remaining observation cost in a
+declared SQL read and its transfer/evidence work; the graph interval alone
+does not imply that time was spent in the SEJ interpreter.
+
 The largest measured wall in the reported command is **observation projection**:
 constructing its overlay and story after the provider calls. It is not all network
 time. A second substantial cost is resolving the command vocabulary through a
@@ -60,10 +70,10 @@ cmd entry / PowerShell process creation
   +-- launcher cleanup and final sample
 ```
 
-Started records are flushed before expensive work. `--json` leaves canonical
+In the initial implementation, started records were flushed before expensive work. `--json` leaves canonical
 JSON on stdout and writes `SFX_TIMING` records to stderr; human mode renders kernel
-timing through shared SEJ. The Windows launcher always emits structured timing
-records and preserves the child output and exit code. It honors the selected
+timing through shared SEJ. The initial Windows launcher always emitted structured
+timing records. Both versions preserve the child output and exit code and honor the selected
 delivery's interpreter arguments instead of assuming every target is an EXE.
 
 Each process has its own clock domain and process ID. Durations are monotonic

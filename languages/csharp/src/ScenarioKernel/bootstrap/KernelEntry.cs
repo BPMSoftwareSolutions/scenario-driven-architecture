@@ -476,7 +476,8 @@ public static class KernelEntry
         KernelBootConfiguration bootConfiguration,
         JsonObject? commandOperations = null,
         Action<JsonObject>? onObservation = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<JsonObject, JsonObject>? prepareEnvelope = null)
     {
         var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
@@ -500,6 +501,14 @@ public static class KernelEntry
                 var dataAccess = await DataAccess.CreateAsync(
                     (statement, input, options) => CountedQueryAsync(session, evidence, statement, input, options, cancellationToken),
                     session.Authority);
+                if (prepareEnvelope is not null)
+                {
+                    // Grammar and execution share this connection, transaction,
+                    // model pin, reader identity, and admitted data-access authority.
+                    using var vocabularyTiming = CommandTimeline.Begin("command-vocabulary");
+                    commandOperations = await CommandCarrier.ReadOperationsAsync(dataAccess, cancellationToken);
+                    envelope = prepareEnvelope(commandOperations);
+                }
                 Action<JsonObject>? observationSink = onObservation;
                 if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
                 {
@@ -586,7 +595,9 @@ public static class KernelEntry
                 var startup = physicalEntry
                     ? Math.Max(0, (DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime()).TotalMilliseconds)
                     : Stopwatch.GetElapsedTime(entered).TotalMilliseconds;
-                timeline = new CommandTimeline(errorWriter, jsonOutput, startup);
+                timeline = new CommandTimeline(errorWriter, jsonOutput, startup,
+                    trace: preflight.Values.ContainsKey("trace"), environment: Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1",
+                    setting: Environment.GetEnvironmentVariable("SFX_TIMING"), capture: Environment.GetEnvironmentVariable("SFX_TIMING_CAPTURE") == "1");
                 commandSpan = timeline.Open("kernel-command", includeStartup: true);
                 timeline.RecordStartup();
             }
@@ -627,20 +638,10 @@ public static class KernelEntry
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
-            Parsed parsed;
-            JsonObject envelope;
-            if (preflight.Envelope)
+            var parsed = preflight;
+            JsonObject PrepareEnvelope(JsonObject operations)
             {
-                parsed = preflight;
-                envelope = ReadEnvelope(inputReader);
-            }
-            else
-            {
-                // The physical entry's grammar is the database's declared
-                // operation vocabulary; a direct argv invocation resolves that
-                // authority on one pinned read session before the grammar
-                // decides anything.
-                commandOperations = await LoadCommandOperationsForEntryAsync(bootConfiguration);
+                commandOperations = operations;
                 parsed = ParseCarrier(argv, commandOperations);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
@@ -657,7 +658,7 @@ public static class KernelEntry
                     effective["display"] = true;
                 var input = CanonicalInput(parsed, inputReader);
                 if (input is not null) effective["input"] = input;
-                envelope = new JsonObject
+                return new JsonObject
                 {
                     ["deliveryType"] = "sfx-command-delivery.v1",
                     ["operation"] = parsed.Verb,
@@ -667,7 +668,9 @@ public static class KernelEntry
             JsonObject result;
             using (CommandTimeline.Begin("command-delivery"))
             {
-                var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe);
+                var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
+                var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe,
+                    prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope);
                 var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
                 if (completed != work)
                     throw new CarrierError("DELIVERY_TIMEOUT",

@@ -1,0 +1,8 @@
+{
+  "fixture": "conformance/corpus/performance/equity-observation.v1.json.gz",
+  "uncompressedBytes": 2639410,
+  "compressedBytes": 130879,
+  "sha256": "0a7566a9e932297de52f75476d518f61c895e1e32dd169ec00b96a4a5e70d481",
+  "inputBytes": 1637367,
+  "expectedBytes": 974400
+}

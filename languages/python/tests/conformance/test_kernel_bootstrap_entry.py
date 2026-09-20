@@ -44,6 +44,30 @@ requires_connection = pytest.mark.skipif(
     reason="the declared credential vault does not release the boot credential",
 )
 
+
+@requires_connection
+@pytest.mark.parametrize("verb,expected_exit", [("observe", 0), ("unknown-operation", 2)])
+def test_human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(verb, expected_exit):
+    output, errors = io.StringIO(), io.StringIO()
+    code = bootstrap_entry.run_kernel_entry(
+        ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"],
+        stdout=output, stderr=errors)
+    assert code == expected_exit, errors.getvalue()
+    spans = [json.loads(line[11:]) for line in errors.getvalue().splitlines() if line.startswith("SFX_TIMING ")]
+    completed = [row for row in spans if row["status"] != "started"]
+    for phase in ("database-connect", "session-setup-pin-and-reader", "session-rollback-and-close", "command-vocabulary"):
+        assert sum(row["phase"] == phase for row in completed) == 1
+    session = next(row for row in completed if row["phase"] == "database-session")
+    grammar = next(row for row in completed if row["phase"] == "command-vocabulary")
+    assert grammar["parentSpanId"] == session["spanId"]
+    if expected_exit == 0:
+        value = json.loads(output.getvalue())
+        assert value["result"]["outcome"]["payload"]["message"] == "Hello, World!"
+        assert value["result"]["observedPathDigest"] == SAY_HELLO_WORLD_OBSERVED_PATH_DIGEST
+    else:
+        assert not any(row["phase"] == "executeDeclaredGraph" for row in completed)
+
+
 _DECLARED_OPERATIONS = {
     "operations": {
         "invoke": {
@@ -254,7 +278,8 @@ def test_physical_entry_invokes_say_hello_world_with_node_parity() -> None:
     assert evidence["readSession"]["connections"] == 1
     assert evidence["readSession"]["pins"] == 1
     assert evidence["readSession"]["readerSwitches"] == 1
-    assert evidence["readSession"]["queries"] == 7
+    # The vocabulary read now belongs to this same pinned session.
+    assert evidence["readSession"]["queries"] == 8
 
 
 @requires_connection

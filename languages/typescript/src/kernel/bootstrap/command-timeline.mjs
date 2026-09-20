@@ -31,8 +31,9 @@ export async function timed(phase, work) {
   });
 }
 export class CommandTimeline {
-  constructor(writer, json = false, startup = 0, clock = () => performance.now()) {
-    Object.assign(this, { writer, json, startup, clock, origin: clock(), sequence: 0, records: [], closed: false });
+  constructor(writer, json = false, startup = 0, clock = () => performance.now(), { trace = false, environment = false, setting = null, capture = false } = {}) {
+    Object.assign(this, { writer, capture, startup, clock, origin: clock(), sequence: 0, records: [], closed: false });
+    this.presentation = timingProgram().execute('presentation', { json, trace, environment, setting });
   }
   elapsed() { return this.startup + this.clock() - this.origin; }
   open(phase, includeStartup = false) {
@@ -51,11 +52,14 @@ export class CommandTimeline {
     if (this.closed) return;
     const round = n => Math.round(n * 1000) / 1000;
     const record = { observationType: 'command-timing.v1', clockDomain: 'kernel', processId: process.pid, spanId: span.id, parentSpanId: span.parent?.id ?? null,
-      phase: span.phase, status, startedMilliseconds: round(span.start), elapsedMilliseconds: round(this.elapsed()),
+      phase: span.phase, status, presentation: this.presentation, startedMilliseconds: round(span.start), elapsedMilliseconds: round(this.elapsed()),
       durationMilliseconds: round(duration), selfMilliseconds: round(exclusive) };
     if (status !== 'started') this.records.push(record);
-    try { this.writer.write((this.json ? 'SFX_TIMING ' + JSON.stringify(record)
-      : timingProgram().execute('render-event', record)) + '\n'); }
+    try {
+      if (this.capture || this.presentation === 'machine') this.writer.write('SFX_TIMING ' + JSON.stringify(record) + '\n');
+      const text = timingProgram().execute('render-console', record);
+      if (text !== null) this.writer.write(text + '\n');
+    }
     catch (error) { if (error.code !== 'EPIPE') throw error; }
   }
 }

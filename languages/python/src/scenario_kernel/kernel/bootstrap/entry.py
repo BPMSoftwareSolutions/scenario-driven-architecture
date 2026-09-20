@@ -434,6 +434,7 @@ def execute_kernel_command(
     boot_configuration: KernelBootConfiguration,
     command_operations: Mapping[str, Any] | None = None,
     on_observation: Callable[[Mapping[str, Any]], None] | None = None,
+    prepare_envelope: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """One command envelope on the kernel ground: one pinned read session."""
 
@@ -447,6 +448,11 @@ def execute_kernel_command(
     ) as (session, session_evidence):
         read_query = counting_query(session, session_evidence)
         data_access = create_data_access(query=read_query, authority=session.authority)
+        if prepare_envelope is not None:
+            # Resolve grammar and delivery under this same authority/model pin.
+            with span("command-vocabulary"):
+                command_operations = read_command_operations(data_access)
+                envelope = prepare_envelope(command_operations)
         observation_sink = on_observation
         if os.environ.get("SIDEFX_OBSERVE") == "1":
             # Only declared telemetry leaves the observation channel. The
@@ -579,7 +585,9 @@ def run_kernel_entry(
         preflight = preflight_carrier(argv)
         if enabled(preflight.positionals, preflight.values.get("trace") is True,
                    os.environ.get("SIDEFX_OBSERVE") == "1", preflight.help):
-            timeline = CommandTimeline(err, json_output, module_startup_ms())
+            timeline = CommandTimeline(err, json_output, module_startup_ms(), trace=preflight.values.get("trace") is True,
+                                       environment=os.environ.get("SIDEFX_OBSERVE") == "1", setting=os.environ.get("SFX_TIMING"),
+                                       capture=os.environ.get("SFX_TIMING_CAPTURE") == "1")
             command_span = timeline.open("kernel-command")
             command_span.start = 0
             command_span.__enter__()
@@ -618,11 +626,11 @@ def run_kernel_entry(
 
                 observe = observe_human
         timeout_ms = _DEFAULT_TIMEOUT_MS if values.get("timeout") is None else int(values["timeout"])
-        if preflight.envelope:
-            parsed = preflight
-            envelope = _read_envelope(source)
-        else:
-            command_operations = load_command_operations_for_entry(boot_configuration)
+        parsed = preflight
+
+        def prepare_envelope(operations):
+            nonlocal parsed, command_operations
+            command_operations = operations
             parsed = parse_carrier(argv, command_operations)
             if parsed.request is None:
                 raise KernelCarrierError("USAGE_ERROR", "A command operand is required.", 2)
@@ -647,7 +655,9 @@ def run_kernel_entry(
                 request["display"] = True
             if values.get("input") is not None:
                 request["input"] = _canonical_input(values, source)
-            envelope = {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
+            return {"deliveryType": "sfx-command-delivery.v1", "operation": parsed.verb, "request": request}
+
+        envelope = _read_envelope(source) if preflight.envelope else {}
         result = _with_timeout(
             timeout_ms,
             lambda: execute_kernel_command(
@@ -655,6 +665,7 @@ def run_kernel_entry(
                 boot_configuration=boot_configuration,
                 command_operations=command_operations,
                 on_observation=observe,
+                prepare_envelope=None if preflight.envelope else prepare_envelope,
             ),
         )
         if timeline and isinstance(result.get("outcome"), dict):

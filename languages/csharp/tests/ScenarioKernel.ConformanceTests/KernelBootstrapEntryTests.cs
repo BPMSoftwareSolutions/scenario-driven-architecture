@@ -10,6 +10,34 @@ namespace ScenarioKernel.ConformanceTests;
 /// </summary>
 public sealed class KernelBootstrapEntryTests
 {
+    [Theory]
+    [InlineData("observe", 0)]
+    [InlineData("unknown-operation", 2)]
+    public async Task Human_grammar_and_delivery_hold_one_pin_and_close_it_on_denial(string verb, int expectedExit)
+    {
+        if (!ConnectionAvailable) return;
+        using var output = new StringWriter();
+        using var errors = new StringWriter();
+        var code = await KernelEntry.RunKernelEntryAsync(
+            ["capability", verb, "say-hello-world", "--input", "{}", "--json", "--trace"], output, errors);
+        Assert.Equal(expectedExit, code);
+        var spans = errors.ToString().Split('\n').Where(line => line.StartsWith("SFX_TIMING "))
+            .Select(line => JsonNode.Parse(line[11..])!.AsObject()).Where(row => row["status"]!.ToString() != "started").ToArray();
+        Assert.Single(spans, row => row["phase"]!.ToString() == "database-connect");
+        Assert.Single(spans, row => row["phase"]!.ToString() == "session-setup-pin-and-reader");
+        Assert.Single(spans, row => row["phase"]!.ToString() == "session-rollback-and-close");
+        var session = Assert.Single(spans, row => row["phase"]!.ToString() == "database-session");
+        var grammar = Assert.Single(spans, row => row["phase"]!.ToString() == "command-vocabulary");
+        Assert.Equal(session["spanId"]!.ToString(), grammar["parentSpanId"]!.ToString());
+        if (expectedExit == 0)
+        {
+            var value = JsonNode.Parse(output.ToString())!;
+            Assert.Equal("Hello, World!", value["result"]!["outcome"]!["payload"]!["message"]!.GetValue<string>());
+            Assert.Equal(ObservedPathDigest, value["result"]!["observedPathDigest"]!.GetValue<string>());
+        }
+        else Assert.DoesNotContain(spans, row => row["phase"]!.ToString() == "executeDeclaredGraph");
+    }
+
     private const string ObservedPathDigest =
         "sha256:20864ba25e20de3698d3affd2303f6064a7f50528ae79db9c33f24847a7f70ba";
     private const string CanonicalGraphDigest =
@@ -196,7 +224,8 @@ public sealed class KernelBootstrapEntryTests
         Assert.Equal(1, session["connections"]!.GetValue<int>());
         Assert.Equal(1, session["pins"]!.GetValue<int>());
         Assert.Equal(1, session["readerSwitches"]!.GetValue<int>());
-        Assert.Equal(7, session["queries"]!.GetValue<int>());
+        // The vocabulary read now belongs to this same pinned session.
+        Assert.Equal(8, session["queries"]!.GetValue<int>());
     }
 
     [Fact]

@@ -135,6 +135,256 @@
           }
         }
       }
+    },
+    {
+      "id": "presentation",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "path",
+          "from": "input",
+          "path": "json"
+        },
+        "then": {
+          "op": "literal",
+          "value": "machine"
+        },
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "path",
+            "from": "input",
+            "path": "trace"
+          },
+          "then": {
+            "op": "literal",
+            "value": "detail"
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "setting"
+              },
+              "right": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "path",
+                "from": "input",
+                "path": "environment"
+              },
+              "then": {
+                "op": "literal",
+                "value": "detail"
+              },
+              "else": {
+                "op": "literal",
+                "value": "summary"
+              }
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "setting"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": ""
+                }
+              },
+              "then": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "environment"
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "detail"
+                },
+                "else": {
+                  "op": "literal",
+                  "value": "summary"
+                }
+              },
+              "else": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "setting"
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "quiet"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": "quiet"
+                },
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "from": "input",
+                      "path": "setting"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "detail"
+                    }
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": "detail"
+                  },
+                  "else": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "from": "input",
+                        "path": "setting"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "summary"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": "summary"
+                    },
+                    "else": {
+                      "op": "refuse",
+                      "code": "COMMAND_TIMING_PRESENTATION_INVALID"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "render-console",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "equals",
+          "left": {
+            "op": "path",
+            "from": "input",
+            "path": "presentation"
+          },
+          "right": {
+            "op": "literal",
+            "value": "detail"
+          }
+        },
+        "then": {
+          "op": "call",
+          "target": "render-event",
+          "value": {
+            "op": "path",
+            "from": "input",
+            "path": ""
+          }
+        },
+        "else": {
+          "op": "if",
+          "when": {
+            "op": "equals",
+            "left": {
+              "op": "path",
+              "from": "input",
+              "path": "presentation"
+            },
+            "right": {
+              "op": "literal",
+              "value": "summary"
+            }
+          },
+          "then": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "parentSpanId"
+              },
+              "right": {
+                "op": "literal",
+                "value": null
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "from": "input",
+                  "path": "status"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": "started"
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": null
+              },
+              "else": {
+                "op": "format",
+                "template": "TIMING kernel {durationMilliseconds} ms ({status})",
+                "values": {
+                  "durationMilliseconds": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "durationMilliseconds"
+                  },
+                  "status": {
+                    "op": "path",
+                    "from": "input",
+                    "path": "status"
+                  }
+                }
+              }
+            },
+            "else": {
+              "op": "literal",
+              "value": null
+            }
+          },
+          "else": {
+            "op": "literal",
+            "value": null
+          }
+        }
+      }
     }
   ]
 }

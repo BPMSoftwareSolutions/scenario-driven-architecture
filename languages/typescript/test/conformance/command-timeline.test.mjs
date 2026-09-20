@@ -6,8 +6,24 @@ import { GraphTokenScheduler } from '../../runtimes/node/semantic-execution-grap
 
 const corpus = JSON.parse(fs.readFileSync(new URL('../../../../conformance/corpus/sej/command-timing.v1.json', import.meta.url)));
 for (const vector of corpus.vectors) test('command timing: ' + vector.id, () => {
+  if (vector.refused) {
+    assert.throws(() => timingProgram().execute(vector.entry, vector.input), { code: vector.refused });
+    return;
+  }
   assert.deepEqual(timingProgram().execute(vector.entry, vector.input), vector.expected);
 });
+
+for (const [setting, humanLines] of [['summary', 1], ['detail', 4], ['quiet', 0]]) {
+  test(`console ${setting} preserves every captured span`, async () => {
+    const lines = [], timeline = new CommandTimeline({ write: text => lines.push(text) }, false, 0, undefined, { setting, capture: true });
+    const root = timeline.open('kernel-command');
+    await timed('read', async () => {});
+    root.status = 'completed'; root.close();
+    assert.equal(lines.filter(line => line.startsWith('SFX_TIMING ')).length, 4);
+    assert.equal(lines.filter(line => line.startsWith('TIMING ')).length, humanLines);
+    assert.equal(timeline.snapshot().length, 2);
+  });
+}
 test('startup, async children and self time reconcile without double counting', async () => {
   let now = 0;
   const lines = [], timeline = new CommandTimeline({ write: text => lines.push(text) }, true, 20, () => now);

@@ -23,14 +23,20 @@ public sealed class CommandTimeline
     private readonly Func<double>? elapsedClock;
     private readonly double startup;
     private readonly TextWriter writer;
-    private readonly bool json;
+    private readonly string presentation;
+    private readonly bool capture;
     private readonly object gate = new();
     private int sequence;
     private readonly JsonArray spans = new();
     private bool sealedTimeline;
 
-    public CommandTimeline(TextWriter writer, bool json, double startupMilliseconds = 0, Func<double>? elapsedClock = null)
-    { this.writer = writer; this.json = json; startup = startupMilliseconds; this.elapsedClock = elapsedClock; }
+    public CommandTimeline(TextWriter writer, bool json, double startupMilliseconds = 0, Func<double>? elapsedClock = null,
+        bool trace = false, bool environment = false, string? setting = null, bool capture = false)
+    {
+        this.writer = writer; this.capture = capture; startup = startupMilliseconds; this.elapsedClock = elapsedClock;
+        presentation = Program.Value.Execute("presentation", new JsonObject
+        { ["json"] = json, ["trace"] = trace, ["environment"] = environment, ["setting"] = setting })!.GetValue<string>();
+    }
 
     public static bool Enabled(IEnumerable<string> positionals, bool trace, bool environment, bool help) =>
         Program.Value.Execute("enabled", new JsonObject
@@ -62,6 +68,7 @@ public sealed class CommandTimeline
         {
             ["observationType"] = "command-timing.v1", ["clockDomain"] = "kernel", ["processId"] = Environment.ProcessId, ["spanId"] = span.Id,
             ["parentSpanId"] = span.Parent?.Id, ["phase"] = span.Phase, ["status"] = status,
+            ["presentation"] = presentation,
             ["startedMilliseconds"] = Math.Round(span.Start, 3),
             ["elapsedMilliseconds"] = Math.Round(Elapsed, 3),
             ["durationMilliseconds"] = Math.Round(duration, 3), ["selfMilliseconds"] = Math.Round(self, 3)
@@ -72,8 +79,9 @@ public sealed class CommandTimeline
             if (status != "started") spans.Add(record.DeepClone());
             try
             {
-                writer.WriteLine(json ? "SFX_TIMING " + record.ToJsonString()
-                    : Program.Value.Execute("render-event", record)!.GetValue<string>());
+                if (capture || presentation == "machine") writer.WriteLine("SFX_TIMING " + record.ToJsonString());
+                var text = Program.Value.Execute("render-console", record)?.GetValue<string>();
+                if (text is not null) writer.WriteLine(text);
                 writer.Flush();
             }
             catch (IOException) { /* An observation sink cannot change execution. */ }

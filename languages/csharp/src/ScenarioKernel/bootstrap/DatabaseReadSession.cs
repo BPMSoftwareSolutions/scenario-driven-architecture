@@ -218,11 +218,14 @@ public sealed class ReadQuerySession
         if (committed) throw new InvalidOperationException("DATABASE_READ_SESSION_REQUIRES_PIN");
         if (string.IsNullOrWhiteSpace(statement)) throw new InvalidOperationException("QUERY_TEXT_REQUIRED");
         if (rowLimit < 1 || rowLimit > 100000) throw new InvalidOperationException("INVALID_QUERY_ROW_LIMIT");
-        var inputText = inputValue?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        string? inputText;
+        using (CommandTimeline.Begin("database-serialize-input"))
+            inputText = inputValue?.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
         await gate.WaitAsync(cancellationToken);
         try
         {
             var recordsets = new List<JsonArray>();
+            using (CommandTimeline.Begin("database-execute-and-read"))
             await using (var command = new SqlCommand(statement, connection, transaction))
             {
                 command.CommandTimeout = commandTimeoutSeconds;
@@ -265,6 +268,7 @@ public sealed class ReadQuerySession
                 }
                 while (await reader.NextResultAsync(cancellationToken));
             }
+            using var evidenceTiming = CommandTimeline.Begin("database-canonicalize-evidence");
             var truncated = recordsets.Any(rows => rows.Count > rowLimit);
             var limited = recordsets.Select(rows => new JsonArray(rows.Take(rowLimit).Select(item => item?.DeepClone()).ToArray())).ToList();
             var result = new JsonObject

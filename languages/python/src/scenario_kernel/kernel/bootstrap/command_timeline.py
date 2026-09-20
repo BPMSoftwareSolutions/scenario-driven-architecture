@@ -51,8 +51,11 @@ def timed(phase):
 
 
 class CommandTimeline:
-    def __init__(self, writer, json_output=False, startup_ms=0, clock=time.perf_counter):
-        self.writer, self.json_output, self.clock = writer, json_output, clock
+    def __init__(self, writer, json_output=False, startup_ms=0, clock=time.perf_counter, *,
+                 trace=False, environment=False, setting=None, capture=False):
+        self.writer, self.capture, self.clock = writer, capture, clock
+        self.presentation = program().execute("presentation", dict(json=json_output, trace=trace,
+                                                                   environment=environment, setting=setting))
         self.origin, self.startup = clock(), startup_ms
         self.sequence, self.records, self.lock, self.closed = 0, [], RLock(), False
 
@@ -80,15 +83,17 @@ class CommandTimeline:
                 return
             record = dict(observationType="command-timing.v1", clockDomain="kernel", processId=os.getpid(), spanId=item.id,
                           parentSpanId=item.parent.id if item.parent else None, phase=item.phase,
-                          status=status, startedMilliseconds=round(item.start, 3),
+                          status=status, presentation=self.presentation, startedMilliseconds=round(item.start, 3),
                           elapsedMilliseconds=round(self.elapsed(), 3),
                           durationMilliseconds=round(duration, 3), selfMilliseconds=round(exclusive, 3))
             if status != "started":
                 self.records.append(record)
-            text = ("SFX_TIMING " + json.dumps(record, ensure_ascii=False, separators=(",", ":"))
-                    if self.json_output else program().execute("render-event", record))
             try:
-                self.writer.write(text + "\n")
+                if self.capture or self.presentation == "machine":
+                    self.writer.write("SFX_TIMING " + json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+                text = program().execute("render-console", record)
+                if text is not None:
+                    self.writer.write(text + "\n")
                 self.writer.flush()
             except OSError:
                 pass  # An observation sink cannot change execution.
