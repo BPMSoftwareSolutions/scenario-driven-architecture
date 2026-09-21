@@ -139,6 +139,17 @@ execution from recordset materialization beneath the existing database span.
 Inclusive parent and child times must not be summed. The terminal output
 contains measured durations, not the historical tiny sample numbers.
 
+PowerShell timing correction: direct invocation now starts at script entry,
+not the creation of a potentially long-running interactive shell. A captured
+trace had incorrectly charged 17,503.356 ms of shell age to a command whose
+native process took 5,386.926 ms. The cmd wrapper still supplies its earlier
+entry boundary, including shell launch. This is a generic host-clock correction;
+SEJ output policy, capability selection and provider behavior are unchanged.
+The [correction receipt](../governance/sej-migrations/powershell-clock.evidence-2026-09-20.json)
+records the failing regression, 23 passing launcher tests, and an installed SPY
+run in a deliberately aged PowerShell session. That run returned a populated
+price with exit 0; the reported SPY execution failure was not reproduced.
+
 ## The accelerating flywheel
 
 The reusable unit is an admitted output profile and shared conformance cases.

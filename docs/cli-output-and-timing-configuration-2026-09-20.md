@@ -72,6 +72,12 @@ trace includes rendering, cleanup, and the final launcher sample, necessarily
 later than the result snapshot. No argv, credentials, provider bodies, or SQL
 text are added to timing records. This change adds no automatic deletion policy.
 
+For cmd.exe, the command starts at the wrapper's entry sample and includes the
+PowerShell launch. Direct PowerShell uses `powershell-script-entry`: an existing
+interactive shell's age is excluded. Time before script entry is unmeasured in
+that mode. Earlier traces labelled `powershell-process-creation` can overstate
+the total by including time spent in the shell before the command was entered.
+
 A file-sink failure is reported without replacing the result or exit status.
 Direct C#/Node/Python hosts honor `SFX_TIMING`; use their `--json` stream to retain
 complete timing when bypassing the Windows launcher. Kernel timing activation

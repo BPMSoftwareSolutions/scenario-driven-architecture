@@ -6,8 +6,11 @@ if ($null -eq $rest) { $rest = @() }
 # in the selected kernel's authority. Traces never contain argv or bodies.
 $taskEntryWall = [DateTime]::Now
 $taskClock = [Diagnostics.Stopwatch]::StartNew()
-$taskStartup = [Math]::Max([double]0, ($taskEntryWall.ToUniversalTime() - (Get-Process -Id $PID).StartTime.ToUniversalTime()).TotalMilliseconds)
-$taskOrigin = 'powershell-process-creation'
+# An interactive PowerShell process can predate this command by hours.
+# Its age is not command startup. Without the cmd entry sample, this script
+# entry is the first available command boundary; pre-entry time is unmeasured.
+$taskStartup = 0.0
+$taskOrigin = 'powershell-script-entry'
 $taskCmdTime = [TimeSpan]::Zero
 $taskFromCmd = [bool]$env:SFX_CLI_START_TIME
 if ($taskFromCmd -and [TimeSpan]::TryParse($env:SFX_CLI_START_TIME.Trim(), [ref]$taskCmdTime)) {
@@ -103,6 +106,12 @@ try {
         $taskStart.CreateNoWindow = $true
         $taskStart.RedirectStandardError = $true
         $taskStart.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
+        # The delivered result is the command's output: it travels the success
+        # stream so a caller can pipe, redirect, hash and diff it. Inheriting
+        # stdout writes past PowerShell to the console device, which leaves
+        # `sfx ... > file` empty.
+        $taskStart.RedirectStandardOutput = $true
+        $taskStart.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
         $taskStart.Arguments = (($taskEntryArgs + @($rest)) | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
         $taskStart.EnvironmentVariables.Remove('SFX_CLI_START_TIME')
         $taskStart.EnvironmentVariables['SFX_TIMING_CAPTURE'] = '1'
@@ -117,9 +126,22 @@ try {
     try {
         $taskProcess = [Diagnostics.Process]::Start($taskStart)
         try {
-            # stdout/stdin are inherited; only stderr is redirected, so a large
-            # result or input prompt cannot deadlock two redirected pipes.
-            while ($null -ne ($line = $taskProcess.StandardError.ReadLine())) {
+            # Both pipes are redirected, so neither may be read synchronously
+            # while the other fills. Stderr drains into one asynchronous read
+            # for the whole run; stdout is read line by line on this thread and
+            # emitted to the success stream, so the result stays pipeable.
+            $taskErrorRead = $taskProcess.StandardError.ReadToEndAsync()
+            while ($null -ne ($outLine = $taskProcess.StandardOutput.ReadLine())) {
+                Write-Output $outLine
+            }
+            $taskProcess.WaitForExit()
+            $taskExit = $taskProcess.ExitCode
+            # The diagnostic channel is interpreted once the delivery is done.
+            # Order within it is preserved; the declared presentation policy
+            # still arrives on the first timing record.
+            $taskErrorText = $taskErrorRead.GetAwaiter().GetResult()
+            foreach ($line in ($taskErrorText -split "`r?`n")) {
+                if ($line.Length -eq 0) { continue }
                 $record = $null
                 if ($line.StartsWith('SFX_TIMING ')) {
                     try { $record = $line.Substring(11) | ConvertFrom-Json } catch { }
@@ -136,8 +158,6 @@ try {
                     if ($taskPresentation -eq 'machine') { [Console]::Error.WriteLine($line) }
                 } else { [Console]::Error.WriteLine($line) }
             }
-            $taskProcess.WaitForExit()
-            $taskExit = $taskProcess.ExitCode
         } finally { $taskProcess.Dispose() }
     } finally {
         $taskNativeDuration = $taskStartup + $taskClock.Elapsed.TotalMilliseconds - $taskNativeStart

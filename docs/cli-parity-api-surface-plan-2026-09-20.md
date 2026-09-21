@@ -31,8 +31,10 @@ So the work is not a server project. It is four gaps:
    [CLI consistency audit](capability-cli-consistency-audit-2026-09-19.md). **[verified]**
 3. There is **no inbound transport** of any kind. Every HTTP file in the tree is an outbound
    governed effect port. **[verified]**
-4. Nothing declares the API as an interface. `interface-binding.v2` already admits `cli` and `api`
-   as sibling kinds over the same `scenarioIds` — and **zero instances exist**. **[verified]**
+4. Nothing declares *this* surface as an interface. `interface-binding.v2` admits `cli` and `api` as
+   sibling kinds over the same `scenarioIds` and has **zero instances**. A separate, higher-tier
+   async API *is* declared in `interfaces/sda-api/` — see [correction](#correction-the-async-api-is-declared-but-orphaned).
+   **[verified]**
 
 Gap 2 is the one that blocks everything. An API cannot map refusals to status codes that the kernel
 does not distinguish, and the CLI cannot honour its published exit contract for the same reason.
@@ -148,6 +150,27 @@ all outbound. One reference host must be written.
 `interface-binding.v2` admits `kind: "api"` and explicitly notes *"New API authority uses 'api'."*
 No instance exists for either the CLI or the API. The CLI's surface is currently declared only in the
 estate's operation vocabulary, which no repository contract describes.
+
+## Correction: the async API is declared but orphaned
+
+An earlier draft of this document said nothing declares an API interface. That was incomplete.
+`interfaces/sda-api/` is tracked and carries a real declaration: **[verified]**
+
+| File | State |
+| --- | --- |
+| `interfaces/sda-api/execution-api.authority.json` (`sda-api-interface-authority.v1`, 4 operations: `submit-governed-execution`, `inspect-governed-execution`, `read-execution-events`, `read-execution-evidence`) | present |
+| `interfaces/sda-api/realization-api.authority.json`, `openapi-profile.json`, `openapi-projection-fixture.json`, host profiles | present |
+| `tools/src/enterprise/interfaces/http/execution-api-application.ts` (the reference host) | gone |
+| `tools/src/adapters/api-interface-projection/node-api-interface-authority-loader.ts` (the loader) | gone |
+
+Nothing in the tree reads those authorities today. The declarations survived `52f4186`; every host,
+loader and projector that consumed them did not.
+
+This does not change the plan — that async execution API is a **higher tier** than CLI parity, with
+its own authorization and availability characteristics, and folding it in would overprivilege this
+surface. But it changes the sequencing argument: that tier is not speculative future work, it is an
+orphaned declaration awaiting a host, and whatever session host Phase 3 produces should be the thing
+that eventually serves it too.
 
 ## Why the prior research does not apply
 

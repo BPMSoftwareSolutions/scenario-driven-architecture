@@ -31,7 +31,7 @@ with timeline.open("kernel-command") as root:
     root.status = "completed"
 sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
 ''', encoding="utf-8")
-    def run(args=(), *, cli=None, env=None, direct=False, entry_args=()):
+    def run(args=(), *, cli=None, env=None, direct=False, entry_args=(), warmup_ms=0):
         (tmp_path / "sfx.config.json").write_text(json.dumps({"cli": cli or {}, "deliveries": {"database-memory": {
             "command": sys.executable, "cwd": str(tmp_path), "args": [str(child), "--stdin-envelope", *entry_args]
         }}}))
@@ -39,7 +39,15 @@ sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
             "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE", "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES")}
         environment["SFX_TIMING_DIRECTORY"] = str(tmp_path / "traces")
         environment.update(env or {})
-        command = (["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tmp_path / "sfx.ps1")] if direct
+        carrier = tmp_path / "sfx.ps1"
+        if warmup_ms:
+            carrier = tmp_path / "existing-session.ps1"
+            carrier.write_text(
+                'param([Parameter(ValueFromRemainingArguments=$true)][string[]]$arguments)\n'
+                f'Start-Sleep -Milliseconds {warmup_ms}\n'
+                '& (Join-Path $PSScriptRoot "sfx.ps1") @arguments\n'
+                'exit $LASTEXITCODE\n', encoding="utf-8")
+        command = (["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(carrier)] if direct
                    else ["cmd.exe", "/d", "/c", "sfx.cmd"])
         return subprocess.run(command + list(args), cwd=tmp_path, env=environment,
                               capture_output=True, encoding="utf-8", timeout=20)
@@ -64,6 +72,17 @@ def test_launcher_preserves_output_exit_errors_and_closes_accounting(launcher, t
     assert completed[-1]["status"] == ("completed" if exit_code == 0 else "failed")
     assert abs(sum(r["selfMilliseconds"] for r in completed) - completed[-1]["durationMilliseconds"]) < .02
     assert any(r["clockDomain"] == "kernel" and r["phase"] == "read" for r in records(tmp_path))
+
+
+def test_existing_powershell_session_age_is_not_charged_to_the_command(launcher, tmp_path):
+    result = launcher(["--input", "example"], direct=True, warmup_ms=1200)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["args"] == ["--input", "example"]
+    completed = [r for r in records(tmp_path) if r["clockDomain"] == "launcher" and r["status"] != "started"]
+    startup = next(r for r in completed if r["phase"] == "shell-startup")
+    assert startup["durationMilliseconds"] < 100, "Time before this command belongs to the existing shell session"
+    assert startup["clockOrigin"] == "powershell-script-entry"
+    assert abs(sum(r["selfMilliseconds"] for r in completed) - completed[-1]["durationMilliseconds"]) < .02
 
 
 @pytest.mark.parametrize("mode", ["summary", "detail", "quiet"])
