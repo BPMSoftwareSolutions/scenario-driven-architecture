@@ -79,9 +79,10 @@ public sealed class CommandTimeline
             if (status != "started") spans.Add(record.DeepClone());
             try
             {
+                // Timing belongs to the observation channel: the machine
+                // SFX_TIMING record is the event. No pretty timing line reaches
+                // the operator surface, and a quiet run emits nothing.
                 if (capture || presentation == "machine") writer.WriteLine("SFX_TIMING " + record.ToJsonString());
-                var text = Program.Value.Execute("render-console", record)?.GetValue<string>();
-                if (text is not null) writer.WriteLine(text);
                 writer.Flush();
             }
             catch (IOException) { /* An observation sink cannot change execution. */ }

@@ -86,9 +86,16 @@ public static class KernelEntry
           --scenario NAME    Select a declared scenario
           --observation-altitude NAME  Stream only the named semantic altitude (repeatable)
           --trace            Select every observation altitude; observe only
-          --json             Canonical JSON on standard output
+          --json             Canonical scenario output on standard output (compact)
           --timeout MS       Delivery timeout in milliseconds (default 600000)
           --help, -h         Show this help
+
+        The operator surface carries the capability's declared scenario output and
+        nothing else: --json prints the declared outcome contract document and human
+        mode prints its declared display. Evidence and testimony travel only on the
+        observation channel (the SFX_OBSERVATION stream forwarded to the declared
+        sink). The estate's "developer" section declares compact JSON: an absent
+        section is compact; "compactOutput": false indents the same document.
 
         Exit 0 means delivery completed; inspect the returned domain disposition.
         Exit 2: usage/input. Exit 3: not offered by the estate. Exit 4: delivery/integrity.
@@ -620,32 +627,26 @@ public static class KernelEntry
             if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
                 bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
             Action<JsonObject>? observe = null;
-            JsonObject? observationPresentation = null;
             if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
             {
-                if (jsonOutput)
-                    observe = value => errorWriter.Write("SFX_OBSERVATION "
-                        + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
-                else
-                {
-                    // The declared display entry owns the streamed bytes; the
-                    // terminal renders the declared mark, time and framing.
-                    // The carrier resolves the selected capability's declared
-                    // presentation before it executes; the seed stands in until
-                    // then. --json keeps the machine stream exactly as the
-                    // estate reports it.
-                    var clock = new DisplayOutput.StreamClock();
-                    observe = value =>
-                    {
-                        var line = DisplayOutput.ObservationLine(value, clock.Gap(value),
-                            observationPresentation ?? DisplayOutput.SeedProfile);
-                        if (line.Length > 0) errorWriter.Write(line + "\n");
-                    };
-                }
+                // Evidence and testimony travel only on the observation channel:
+                // the SFX_OBSERVATION stream. The launcher forwards it to the
+                // declared sink and no observation event reaches the operator
+                // surface.
+                observe = value => errorWriter.Write("SFX_OBSERVATION "
+                    + value.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
             }
             var timeoutMs = preflight.Values.TryGetValue("timeout", out var timeout)
                 ? int.Parse(timeout!.GetValue<string>())
                 : DefaultTimeoutMs;
+            // Developer mode is compact JSON only. The host/estate config binds
+            // SFX_DEVELOPER_COMPACT; absent binding is compact. Evidence never
+            // travels the operator surface: full materialization exists only for
+            // the closed delivery envelope, which is the acceptance protocol.
+            var developerEvidence = preflight.Envelope;
+            var compactOutput = DeveloperOutput.CompactOutput(
+                Environment.GetEnvironmentVariable(DeveloperOutput.CompactVariable));
+            var displayExplicit = preflight.Values.ContainsKey("display");
             var parsed = preflight;
             JsonObject PrepareEnvelope(JsonObject operations)
             {
@@ -653,16 +654,10 @@ public static class KernelEntry
                 parsed = ParseCarrier(argv, commandOperations);
                 var request = parsed.Request ?? throw new CarrierError("USAGE_ERROR", "A command operand is required.", 2);
                 var effective = (JsonObject)request.DeepClone();
-                var declaredSpec = commandOperations?["operations"]?[parsed.Verb!] as JsonObject;
-                var isObservation = declaredSpec?["observationAltitudes"]?.GetValue<bool>() == true;
-                // Observation always asks for the declared display; a human
-                // invocation asks for the capability's declared display document
-                // too, because the declared document is the human reading. --json
-                // carries the canonical result and asks only what was requested.
-                if (isObservation && !effective.ContainsKey("display"))
-                    effective["display"] = true;
-                else if (!jsonOutput && !effective.ContainsKey("display")
-                    && declaredSpec?["display"]?.GetValue<bool>() == true)
+                // Human mode is the declared display reading; a machine reading
+                // is the declared scenario output and never materializes the
+                // display unless one was explicitly requested.
+                if (!jsonOutput && !effective.ContainsKey("display"))
                     effective["display"] = true;
                 var input = CanonicalInput(parsed, inputReader);
                 if (input is not null) effective["input"] = input;
@@ -679,14 +674,16 @@ public static class KernelEntry
                 var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
                 var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe,
                     prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope,
-                    onPresentation: presentation => observationPresentation = presentation,
                     outputContext: new JsonObject
                     {
                         ["json"] = jsonOutput, ["envelope"] = preflight.Envelope,
                         ["trace"] = preflight.Values.ContainsKey("trace"),
                         ["profile"] = Environment.GetEnvironmentVariable("SFX_OUTPUT_PROFILE"),
                         ["setting"] = Environment.GetEnvironmentVariable("SFX_TIMING"),
-                        ["environment"] = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1"
+                        ["environment"] = Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1",
+                        ["developerEvidence"] = developerEvidence,
+                        ["displayExplicit"] = displayExplicit,
+                        ["compactOutput"] = compactOutput
                     });
                 var completed = await Task.WhenAny(work, Task.Delay(timeoutMs));
                 if (completed != work)
@@ -702,13 +699,20 @@ public static class KernelEntry
                     outWriter.Write(result.ToJsonString(new JsonSerializerOptions { WriteIndented = false }) + "\n");
                 else
                 {
-                    // The envelope is the wire protocol; a direct invocation reads the
-                    // declared output. --json is the canonical result; human mode is
-                    // the declared display document, emitted by the generic block
-                    // mechanic. No raw result is dumped as a human reading.
+                    // The operator surface is the capability's declared scenario
+                    // output and nothing else: --json prints the declared outcome
+                    // contract document compactly, human mode prints its declared
+                    // display. No evidence, testimony, timing or digest reaches a
+                    // CLI stream.
                     var outcome = result["outcome"] as JsonObject ?? result;
                     if (jsonOutput)
-                        outWriter.Write(outcome.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                    {
+                        var scenarioOutput = ScenarioOutput(outcome);
+                        outWriter.Write((scenarioOutput?.ToJsonString(new JsonSerializerOptions
+                        {
+                            WriteIndented = !compactOutput
+                        }) ?? "null") + "\n");
+                    }
                     else
                     {
                         var format = parsed.Values.TryGetValue("format", out var formatNode)
@@ -756,5 +760,20 @@ public static class KernelEntry
         if (error is CarrierError carrier) return carrier.Code;
         var match = ErrorCodePattern.Match(error.Message);
         return match.Success ? match.Value : "SIDEFX_FAILURE";
+    }
+
+    /// <summary>
+    /// The capability's declared scenario output. The delivery envelope carries
+    /// it as <c>outcome.result</c>; when that result is the graph scheduler's
+    /// record the declared output is its terminal <c>outcome</c> member, and
+    /// otherwise the carrier result itself is the declared output. The operator
+    /// surface prints this node alone: no envelope member travels the CLI.
+    /// </summary>
+    public static JsonNode? ScenarioOutput(JsonObject outcome)
+    {
+        if (outcome["result"] is not JsonObject result) return outcome["result"];
+        return result.ContainsKey("cellTestimony") || result.ContainsKey("edgeTestimony")
+            ? result["outcome"]
+            : result;
     }
 }

@@ -314,6 +314,52 @@
               "op": "literal",
               "value": false
             }
+          },
+          "displayExplicit": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "displayExplicit"
+              },
+              "right": {
+                "op": "literal",
+                "value": true
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": true
+            },
+            "else": {
+              "op": "literal",
+              "value": false
+            }
+          },
+          "evidence": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "from": "input",
+                "path": "developerEvidence"
+              },
+              "right": {
+                "op": "literal",
+                "value": false
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": false
+            },
+            "else": {
+              "op": "literal",
+              "value": true
+            }
           }
         },
         "value": {
@@ -344,8 +390,8 @@
                 "op": "if",
                 "when": {
                   "op": "path",
-                  "from": "machine",
-                  "path": ""
+                  "from": "profile",
+                  "path": "alwaysMaterializeObservation"
                 },
                 "then": {
                   "op": "literal",
@@ -355,12 +401,13 @@
                   "op": "if",
                   "when": {
                     "op": "path",
-                    "from": "profile",
-                    "path": "alwaysMaterializeObservation"
+                    "from": "machine",
+                    "path": ""
                   },
                   "then": {
-                    "op": "literal",
-                    "value": true
+                    "op": "path",
+                    "from": "evidence",
+                    "path": ""
                   },
                   "else": {
                     "op": "if",
@@ -407,6 +454,88 @@
                         "value": false
                       }
                     }
+                  }
+                }
+              },
+              "displayProjection": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "display",
+                  "path": ""
+                },
+                "then": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "machine",
+                    "path": ""
+                  },
+                  "then": {
+                    "op": "if",
+                    "when": {
+                      "op": "path",
+                      "from": "profile",
+                      "path": "alwaysMaterializeObservation"
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": true
+                    },
+                    "else": {
+                      "op": "if",
+                      "when": {
+                        "op": "path",
+                        "from": "displayExplicit",
+                        "path": ""
+                      },
+                      "then": {
+                        "op": "literal",
+                        "value": true
+                      },
+                      "else": {
+                        "op": "path",
+                        "from": "evidence",
+                        "path": ""
+                      }
+                    }
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": true
+                  }
+                },
+                "else": {
+                  "op": "literal",
+                  "value": false
+                }
+              },
+              "executionTestimony": {
+                "op": "if",
+                "when": {
+                  "op": "path",
+                  "from": "profile",
+                  "path": "alwaysMaterializeObservation"
+                },
+                "then": {
+                  "op": "literal",
+                  "value": true
+                },
+                "else": {
+                  "op": "if",
+                  "when": {
+                    "op": "path",
+                    "from": "machine",
+                    "path": ""
+                  },
+                  "then": {
+                    "op": "path",
+                    "from": "evidence",
+                    "path": ""
+                  },
+                  "else": {
+                    "op": "literal",
+                    "value": false
                   }
                 }
               }
@@ -466,6 +595,16 @@
                     "observationProjection": {
                       "op": "path",
                       "from": "full",
+                      "path": ""
+                    },
+                    "displayProjection": {
+                      "op": "path",
+                      "from": "displayProjection",
+                      "path": ""
+                    },
+                    "executionTestimony": {
+                      "op": "path",
+                      "from": "executionTestimony",
                       "path": ""
                     }
                   }

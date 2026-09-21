@@ -1,0 +1,169 @@
+{
+  "evidenceType": "operator-surface-law-verification.v1",
+  "obligation": "Operator surface law: the CLI returns only the capability's declared scenario output; evidence, testimony and timing travel only on the observation channel. The SEJ command-output authority and corpus are unchanged by this change; the decision is host-side (developerEvidence is always false on the operator surface).",
+  "recordedDate": "2026-09-21",
+  "sourceBaseline": "37308d8efad4fce5c7515b8353584b570ed3ff87",
+  "sourceState": "working-tree",
+  "authorityBundle": "kernel/semantic-authority/consumer/command-output.sej.bundle.v1.json",
+  "authorityDigest": "sha256:364b6e891244893c36f783d04be5b06a619020dabf45d690c987d377c4a7a245",
+  "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788",
+  "frozenAuthorityUntouched": [
+    "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.v1.json",
+    "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json",
+    "conformance/corpus/sej/graph-dispatch.v1.json"
+  ],
+  "surfaceLaw": [
+    "stdout is exactly the declared outcome contract document (contractId + payload; disposition when the declared contract carries it)",
+    "no evidence, executions, observations, overlay, story, observed path digest, cell/edge testimony, timings, snapshots or digests on stdout or stderr",
+    "SFX_TIMING and SFX_OBSERVATION are forwarded in memory to the declared observability sink and never printed",
+    "--full and --evidence are removed; the developer section declares compactOutput only",
+    "--stdin-envelope keeps its envelope shape and full materialization; acceptance is untouched"
+  ],
+  "settlementEnvelope": {
+    "home": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs",
+    "field": "completion.outcomeEnvelope = {contractId, payload} or {contractId, payloadRef:{digest, byteLength}}",
+    "boundBytes": 16384,
+    "sejPassThroughVerified": "GraphDispatchPolicy.Reduce copies the whole completion into state.settlements and admit-join returns it unchanged; a focused C# test asserts the extra envelope field survives, so the frozen authority/corpus were not extended and the five graph-dispatch suites were not re-baselined."
+  },
+  "estateArtifacts": [
+    {
+      "path": "C:/lab/repos/sfx-embody/sql/migrations/project-dispatch-pair-result.sql",
+      "digest": "sha256:9eb25ddfb6571bfa2abf7a63e995c43b286be4c5869e744eca0d1660cae80231",
+      "role": "Dry-run copy; declared contract dispatch-pair-result.v1, display transformation dispatch-pair-demo-result-display.v1, join projection reading settlement.outcomeEnvelope, join outcome contract, feature re-declaration"
+    },
+    {
+      "path": "C:/lab/repos/sfx-embody/sql/migrations/project-dispatch-pair-result.commit.sql",
+      "digest": "sha256:0454a222d171d3c6e763b9986cbffe9c804c910535695fc4b98ea4a74fc67df6",
+      "role": "Committed copy (same bytes with COMMIT); installed after the rollback dry run and the from-transaction preflight (DISPOSITION completed)"
+    },
+    {
+      "path": "C:/lab/repos/sfx-embody/sfx.config.json",
+      "digest": "sha256:3fc1451c7ca709ef003cc32d9ca4c9b7bec4e079fd20c020b6575027409a5683",
+      "role": "developer section reduced to compactOutput; observability sink declaration retained"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "languages/csharp/src/ScenarioKernel/Install/WindowsLauncher/sfx.ps1",
+      "digest": "sha256:2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706",
+      "role": "No evidence capture or mediation; SFX_OBSERVATION and SFX_TIMING forwarded to the sink; no timing on stderr; trace file only on --trace"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/KernelEntry.cs",
+      "digest": "sha256:886d11f74a4ca68e6020663fcf6afb01ec8796d1060ff0f43af9c55e6c07cbaf",
+      "role": "--full/--evidence removed; --json prints the scenario output document; human mode prints the declared display; observation events are always machine SFX_OBSERVATION"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/DeveloperOutput.cs",
+      "digest": "sha256:3a1c4d5f6e5353efc13c0ef178bd631abb94f34bd2686a856000311e7fac5d63",
+      "role": "Compact binding only; evidence writer removed"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/CommandTimeline.cs",
+      "digest": "sha256:5ea5aabb26af87e7da6c14b082c2993c55e5ec11c3e26af39cbc49e7746dc305",
+      "role": "Machine SFX_TIMING only; the pretty console timing line was removed from the operator surface"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs",
+      "digest": "sha256:ea63ad9e425f9195b6fc3fd04437485a70ff9524f487e405fb7eddd3a83999dd",
+      "role": "Native settlement envelope widened with the branch's admitted outcome envelope, size-bounded"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/DeveloperOutputTests.cs",
+      "digest": "sha256:51abfa60aba9b8c0380ed05ebeea778565da775018878340947676f0965d448c",
+      "role": "Scenario output extraction, exact contract keys, no evidence/timing keys, settlement pass-through through reduce/join, size-bound reference, removed flags"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/WindowsLauncherDeveloperTests.cs",
+      "digest": "sha256:9abd91f3efb6358c632b216d4456df8c71a8b5d8633ee94a337bd8285736627a",
+      "role": "Real launcher: operator stdout is the contract document, stderr carries no observation/timing, live TcpListener sink receives observation+timing events, trace only on --trace"
+    },
+    {
+      "path": "languages/python/tests/conformance/test_windows_launcher.py",
+      "digest": "sha256:0dbbfb73e9e10357d5a671aa7e78657461a33fc4bba9f8c7e871f45dba3b004d",
+      "role": "Operator-surface assertions; no evidence flags; UTF-8 console wrapper makes the harness decode reliably on this host"
+    },
+    {
+      "path": "docs/operator-surface-law-2026-09-21.md",
+      "digest": "sha256:b572420a87053dbc3d6e271d145138da52bd5d952f690c4494c92ffd5175e52c",
+      "role": "Binding law document"
+    },
+    {
+      "path": "docs/developer-mode-2026-09-21.md",
+      "digest": "sha256:c9a168d603ba99c64d91add5abd4fa4ce3778199527204d7ca53e3491b3cf185",
+      "role": "Superseded pointer"
+    }
+  ],
+  "verification": [
+    {
+      "target": "csharp",
+      "status": "PASSED",
+      "tests": 77,
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --disable-build-servers -m:1",
+      "scope": "77/77 pass including the shared command-output corpus, scenario-output extraction, settlement envelope pass-through and bound, and the real Windows launcher surface/sink tests"
+    },
+    {
+      "target": "node",
+      "status": "PASSED_WITH_PREEXISTING_FLAKE",
+      "tests": 263,
+      "command": "node node_modules/typescript/bin/tsc; node --test dist/test/conformance/execution-vector.test.js test/conformance/command-surface.test.mjs; node --test test/conformance/sej-acceptance.test.mjs runtimes/node/semantic-transformation-evaluator.conformance.test.mjs src/kernel/install/kernel-install.conformance.test.mjs src/kernel/install/provider-add.conformance.test.mjs src/kernel/bootstrap/declared-change.conformance.test.mjs test/conformance/command-timeline.test.mjs test/conformance/semantic-execution-graph-concurrent-dispatch.test.mjs",
+      "scope": "9/9 plus 254/254 on green runs; one pre-existing Windows temp-directory cleanup race (ENOTEMPTY in kernel-install.conformance.test.mjs) failed intermittently in 1 of 3 runs and passed on reruns; unrelated to this change"
+    },
+    {
+      "target": "python",
+      "status": "PASSED",
+      "tests": 507,
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance -q",
+      "scope": "507/507 pass including the updated Windows launcher operator-surface suite"
+    },
+    {
+      "target": "go",
+      "status": "PASSED",
+      "tests": 2,
+      "command": "go test ./platform ./conformance -count=1 (cwd languages/go)",
+      "scope": "Both packages pass"
+    },
+    {
+      "target": "java",
+      "status": "PASSED",
+      "tests": 267,
+      "command": "javac ... SejConformanceSuite; java scenario.kernel.conformance.SejConformanceSuite; javac ... ConformanceSuite; java -ea scenario.kernel.conformance.ConformanceSuite consumer",
+      "scope": "SEJ 214/214 and consumer 53/53 pass"
+    }
+  ],
+  "installed": {
+    "installRoot": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\kernel\\5abb0264adacbcd90f641562c546c4af45d553111b35e4d12eaa82a088b4fb79",
+    "artifactDigest": "sha256:5abb0264adacbcd90f641562c546c4af45d553111b35e4d12eaa82a088b4fb79",
+    "manifestDigest": "sha256:6fa4dfc22448ad61b9ca4f8ed41c4a19af876243e0e3bfd421441d2a6d572de2",
+    "installedVia": "KernelEntry.exe install --estate C:\\lab\\repos\\sfx-embody --source-root C:\\lab\\repos\\scenario-driven-architecture --allow-dirty; switch --install-root; verify -> VERIFIED",
+    "acceptanceReceipt": "ACCEPTED (three declared invocations; exit 0)",
+    "launcherSourceDigest": "sha256:2c29d2fb321c2b0ecb9990a3d181f126a8f83040b0396cfd4ae48301b2d16706",
+    "launcherInstalledMatch": true
+  },
+  "measurements": {
+    "command": "sfx capability observe dispatch-pair-demo --input AVGO --json",
+    "stdoutBytes": 236,
+    "stderrBytes": 0,
+    "exitCode": 0,
+    "declaredOutput": "{\"contractId\":\"dispatch-pair-result.v1\",\"disposition\":\"DISPATCH_PAIR_RESOLVED\",\"payload\":{\"price\":362.66,\"currency\":\"USD\",\"priceReason\":null,\"company\":{\"fixture\":\"delay\",\"ms\":400,\"at\":\"...\"},\"companyReason\":null}}",
+    "beforeThisWork": {
+      "stdoutBytes": 33896,
+      "stderrBytes": 77117,
+      "note": "compact developer envelope plus 230 leaked SFX_TIMING/SFX_OBSERVATION stderr lines"
+    },
+    "humanMode": {
+      "stdoutBytes": 172,
+      "stderrBytes": 0,
+      "document": "dispatch pair result / status DISPATCH_PAIR_RESOLVED / price 362.66 USD / fixture response JSON"
+    },
+    "observability": "230 live events reached the declared sink during the measured run (1 run-start, 228 observations, 1 run-end; observations: 210 command-timing.v1, 6 delivery-phase, 8 edge-execution-testimony.v1, 4 cell-execution-testimony.v1)",
+    "scope": "One measured run on this workstation; provider time varies"
+  },
+  "limitsOfEvidence": [
+    "Only the C# scheduler (the reference home) widens the native settlement envelope. The Node, Python, Java and Go schedulers still settle with metadata only, so a preflight or operator run on those kernels exercises the declared partial output (null price/company plus reason). The installed operator kernel on this machine is C#.",
+    "The live equity leg currently resolves through the declared fallback (rapidapi/yahoo-finance15) when the primary is unavailable. If every route is exhausted the output is DISPATCH_PAIR_PARTIAL with a null price and the branch's declared reason; that path is proven by the from-transaction preflight and the engine-level projection test.",
+    "The operator surface law is enforced on the Windows launcher/C# operator path. Other language kernels' direct CLI surfaces were not changed by this work; their shared authority and corpora remain conformant.",
+    "The Node suite has a pre-existing Windows temp-directory cleanup flake (ENOTEMPTY); two of three full runs were clean.",
+    "No 'Don't restore.' marker was touched. The frozen graph-dispatch authority, bundle and corpus were not modified; the SEJ reduce-completion/admit-join pass-through was verified without extending them."
+  ]
+}

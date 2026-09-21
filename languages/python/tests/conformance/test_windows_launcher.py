@@ -16,27 +16,46 @@ SOURCE = Path(__file__).resolve().parents[4] / "languages/csharp/src/ScenarioKer
 def launcher(tmp_path):
     for name in ("sfx.cmd", "sfx.ps1"):
         shutil.copyfile(SOURCE / name, tmp_path / name)
+    # The console code page decides how PowerShell encodes its stdout into the
+    # pipe; 65001 keeps the declared glyphs byte-exact. The wrapper keeps argv
+    # quoting intact (chcp and the carrier must not share one /c argument).
+    (tmp_path / "sfx-utf8.cmd").write_text(
+        "@echo off\r\nchcp 65001 >nul\r\ncall \"%~dp0sfx.cmd\" %*\r\nexit /b %ERRORLEVEL%\r\n", encoding="ascii")
     child = tmp_path / "child.py"
+    # The child stands in for a kernel delivery: it writes the declared scenario
+    # output to stdout and the observation channel (SFX_OBSERVATION, SFX_TIMING)
+    # to stderr, plus one native diagnostic when asked. It records the developer
+    # bindings it received next to itself.
     child.write_text('''import json, os, sys
-from scenario_kernel.kernel.bootstrap.command_timeline import CommandTimeline, span
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
-timeline = CommandTimeline(sys.stderr, "--json" in sys.argv, trace="--trace" in sys.argv,
-    setting=os.environ.get("SFX_TIMING"), capture=os.environ.get("SFX_TIMING_CAPTURE") == "1")
-with timeline.open("kernel-command") as root:
-    with span("read"):
-        print(json.dumps({"args":sys.argv[1:],"price":123.45,"currency":"USD","text":"\\u2713","profile":os.environ.get("SFX_OUTPUT_PROFILE")}, ensure_ascii=False), flush=True)
-        if os.environ.get("FIXTURE_ERROR"):
-            print("original native error", file=sys.stderr, flush=True)
-    root.status = "completed"
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "bindings.json"), "w", encoding="utf-8") as handle:
+    handle.write(json.dumps({"args":sys.argv[1:],
+        "developerCompact":os.environ.get("SFX_DEVELOPER_COMPACT"),
+        "developerEvidence":os.environ.get("SFX_DEVELOPER_EVIDENCE"),
+        "profile":os.environ.get("SFX_OUTPUT_PROFILE")}))
+print(json.dumps({"contractId":"dispatch-pair-result.v1","disposition":"DISPATCH_PAIR_RESOLVED",
+    "payload":{"price":123.45,"currency":"USD","company":{"fixture":"delay"}}}, ensure_ascii=False), flush=True)
+print("SFX_OBSERVATION " + json.dumps({"testimonyType":"cell-execution-testimony.v1",
+    "cellId":"cell:scenario:dispatch-pair-demo"}), file=sys.stderr, flush=True)
+print("SFX_TIMING " + json.dumps({"observationType":"command-timing.v1","clockDomain":"kernel",
+    "phase":"read","status":"completed"}), file=sys.stderr, flush=True)
+if os.environ.get("FIXTURE_ERROR"):
+    print("original native error", file=sys.stderr, flush=True)
 sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
 ''', encoding="utf-8")
-    def run(args=(), *, cli=None, env=None, direct=False, entry_args=(), warmup_ms=0):
-        (tmp_path / "sfx.config.json").write_text(json.dumps({"cli": cli or {}, "deliveries": {"database-memory": {
+
+    def run(args=(), *, cli=None, developer=None, env=None, direct=False, entry_args=(), warmup_ms=0):
+        config = {"cli": cli or {}, "deliveries": {"database-memory": {
             "command": sys.executable, "cwd": str(tmp_path), "args": [str(child), "--stdin-envelope", *entry_args]
-        }}}))
-        environment = {k:v for k,v in os.environ.items() if k not in (
-            "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE", "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES")}
+        }}}
+        if developer is not None:
+            config["developer"] = developer
+        (tmp_path / "sfx.config.json").write_text(json.dumps(config))
+        environment = {k: v for k, v in os.environ.items() if k not in (
+            "SFX_TIMING", "SFX_OUTPUT_PROFILE", "SFX_TIMING_CAPTURE", "SIDEFX_OBSERVE",
+            "SFX_CLI_START_TIME", "SFX_CMD_INPUT_QUOTES", "SFX_DEVELOPER_COMPACT")}
         environment["SFX_TIMING_DIRECTORY"] = str(tmp_path / "traces")
         environment.update(env or {})
         carrier = tmp_path / "sfx.ps1"
@@ -47,10 +66,12 @@ sys.exit(int(os.environ.get("FIXTURE_EXIT", "0")))
                 f'Start-Sleep -Milliseconds {warmup_ms}\n'
                 '& (Join-Path $PSScriptRoot "sfx.ps1") @arguments\n'
                 'exit $LASTEXITCODE\n', encoding="utf-8")
-        command = (["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(carrier)] if direct
-                   else ["cmd.exe", "/d", "/c", "sfx.cmd"])
+        if direct:
+            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(carrier)]
+        else:
+            command = ["cmd.exe", "/d", "/c", "sfx-utf8.cmd"]
         return subprocess.run(command + list(args), cwd=tmp_path, env=environment,
-                              capture_output=True, encoding="utf-8", timeout=20)
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     return run
 
 
@@ -58,15 +79,21 @@ def records(tmp_path):
     return [json.loads(line) for p in (tmp_path / "traces").glob("*.ndjson") for line in p.read_text(encoding="utf-8").splitlines()]
 
 
+def bindings(tmp_path):
+    return json.loads((tmp_path / "bindings.json").read_text(encoding="utf-8"))
+
+
 @pytest.mark.parametrize("exit_code", [0, 7])
 def test_launcher_preserves_output_exit_errors_and_closes_accounting(launcher, tmp_path, exit_code):
-    result = launcher(["capability", "observe", "example"], env={"FIXTURE_EXIT": str(exit_code), "FIXTURE_ERROR":"1"})
+    result = launcher(["capability", "observe", "example", "--json", "--trace"],
+                      env={"FIXTURE_EXIT": str(exit_code), "FIXTURE_ERROR": "1"})
     assert result.returncode == exit_code, result.stderr
     payload = json.loads(result.stdout)
-    assert payload["price"] == 123.45 and payload["text"] == "\u2713"
+    assert payload["contractId"] == "dispatch-pair-result.v1"
+    assert payload["payload"]["price"] == 123.45
     assert "original native error" in result.stderr
-    assert "SFX_TIMING " not in result.stderr
-    assert not any(line.startswith("TIMING ") for line in result.stderr.splitlines())
+    assert "SFX_TIMING" not in result.stderr
+    assert "SFX_OBSERVATION" not in result.stderr
     completed = [r for r in records(tmp_path) if r["clockDomain"] == "launcher" and r["status"] != "started"]
     assert completed[0]["clockOrigin"] == "cmd-entry-clock-10ms"
     assert completed[-1]["status"] == ("completed" if exit_code == 0 else "failed")
@@ -74,10 +101,27 @@ def test_launcher_preserves_output_exit_errors_and_closes_accounting(launcher, t
     assert any(r["clockDomain"] == "kernel" and r["phase"] == "read" for r in records(tmp_path))
 
 
-def test_existing_powershell_session_age_is_not_charged_to_the_command(launcher, tmp_path):
-    result = launcher(["--input", "example"], direct=True, warmup_ms=1200)
+def test_operator_surface_carries_only_the_scenario_output(launcher, tmp_path):
+    result = launcher(["capability", "observe", "example", "--json"])
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["args"] == ["--input", "example"]
+    payload = json.loads(result.stdout)
+    assert list(payload.keys()) == ["contractId", "disposition", "payload"]
+    assert "SFX_TIMING" not in result.stderr
+    assert "SFX_OBSERVATION" not in result.stderr
+    assert "TIMING" not in result.stderr
+    assert result.stderr == ""
+
+    observed = launcher(["capability", "observe", "example", "--json"], env={"SIDEFX_OBSERVE": "1"})
+    assert observed.returncode == 0, observed.stderr
+    assert json.loads(observed.stdout)["contractId"] == "dispatch-pair-result.v1"
+    assert "SFX_TIMING" not in observed.stderr
+    assert "SFX_OBSERVATION" not in observed.stderr
+
+
+def test_existing_powershell_session_age_is_not_charged_to_the_command(launcher, tmp_path):
+    result = launcher(["--input", "example", "--trace"], direct=True, warmup_ms=1200)
+    assert result.returncode == 0, result.stderr
+    assert bindings(tmp_path)["args"] == ["--input", "example", "--trace"]
     completed = [r for r in records(tmp_path) if r["clockDomain"] == "launcher" and r["status"] != "started"]
     startup = next(r for r in completed if r["phase"] == "shell-startup")
     assert startup["durationMilliseconds"] < 100, "Time before this command belongs to the existing shell session"
@@ -85,84 +129,84 @@ def test_existing_powershell_session_age_is_not_charged_to_the_command(launcher,
     assert abs(sum(r["selfMilliseconds"] for r in completed) - completed[-1]["durationMilliseconds"]) < .02
 
 
-@pytest.mark.parametrize("mode", ["summary", "detail", "quiet"])
-def test_estate_console_policy_keeps_result_and_full_trace(launcher, tmp_path, mode):
-    result = launcher(["--input", "'SPY'"], cli={"timing":{"console":mode}})
+def test_trace_file_is_written_only_for_an_explicit_trace_flag(launcher, tmp_path):
+    result = launcher(["--input", "example"])
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["args"] == ["--input", "SPY"]
-    assert len(records(tmp_path)) == 11
-    assert ("read started" in result.stderr) == (mode == "detail")
-    assert (result.stderr == "") == (mode == "quiet")
+    assert list((tmp_path / "traces").glob("*.ndjson")) == []
+
+    result = launcher(["--input", "example"], env={"SIDEFX_OBSERVE": "1"})
+    assert result.returncode == 0, result.stderr
+    assert list((tmp_path / "traces").glob("*.ndjson")) == []
+
+    result = launcher(["--input", "example", "--trace"])
+    assert result.returncode == 0, result.stderr
+    assert len(list((tmp_path / "traces").glob("*.ndjson"))) == 1
+    assert records(tmp_path)
 
 
-@pytest.mark.parametrize("args,env,mode", [([], {"SFX_TIMING":"detail"}, "detail"),
-    (["--trace"], {"SFX_TIMING":"quiet"}, "detail"), (["--json"], {"SFX_TIMING":"quiet"}, "machine")])
-def test_overrides_and_machine_stdout_are_independent(launcher, tmp_path, args, env, mode):
-    result = launcher(args, cli={"timing":{"console":"quiet"}}, env=env)
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["price"] == 123.45
-    assert {r["presentation"] for r in records(tmp_path) if r["clockDomain"] == "kernel"} == {mode}
-    if mode == "machine":
-        assert all(line.startswith("SFX_TIMING ") for line in result.stderr.splitlines())
-        assert len(result.stderr.splitlines()) == len(records(tmp_path))
-    else:
-        assert "read started" in result.stderr
-        assert "SFX_TIMING " not in result.stderr
+def test_developer_config_binds_compact_only(launcher, tmp_path):
+    default = launcher(["--input", "example"])
+    assert default.returncode == 0, default.stderr
+    assert bindings(tmp_path)["developerCompact"] == "1"
+    assert bindings(tmp_path)["developerEvidence"] is None
+
+    declared = launcher(["--input", "example"], developer={"compactOutput": False})
+    assert declared.returncode == 0, declared.stderr
+    assert bindings(tmp_path)["developerCompact"] == "0"
+
+    declared = launcher(["--input", "example"], developer={"compactOutput": True, "evidence": True})
+    assert declared.returncode == 0, declared.stderr
+    assert bindings(tmp_path)["developerCompact"] == "1"
+    assert bindings(tmp_path)["developerEvidence"] is None
 
 
 @pytest.mark.parametrize("value,expected", [("'SPY'", "SPY"), ("SPY", "SPY"), ("O'Reilly", "O'Reilly"),
     ("'O'Reilly'", "O'Reilly"), ("@input.json", "@input.json"), ("''", ""), ("'two words'", "two words")])
-def test_cmd_input_compatibility(launcher, value, expected):
+def test_cmd_input_compatibility(launcher, tmp_path, value, expected):
     result = launcher(["--input", value])
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["args"] == ["--input", expected]
+    assert bindings(tmp_path)["args"] == ["--input", expected]
 
 
-def test_literal_input_mode_and_direct_powershell_preserve_apostrophes(launcher):
-    for options in ({"cli":{"input":{"cmdSingleQuotes":"literal"}}},
-                    {"env":{"SFX_CMD_INPUT_QUOTES":"literal"}}, {"direct":True}):
+def test_literal_input_mode_and_direct_powershell_preserve_apostrophes(launcher, tmp_path):
+    for options in ({"cli": {"input": {"cmdSingleQuotes": "literal"}}},
+                    {"env": {"SFX_CMD_INPUT_QUOTES": "literal"}}, {"direct": True}):
         result = launcher(["--input", "'SPY'"], **options)
         assert result.returncode == 0, result.stderr
-        assert json.loads(result.stdout)["args"] == ["--input", "'SPY'"]
+        assert bindings(tmp_path)["args"] == ["--input", "'SPY'"]
 
 
-def test_native_argument_quoting_preserves_json_backslashes_and_empty_values(launcher):
+def test_native_argument_quoting_preserves_json_backslashes_and_empty_values(launcher, tmp_path):
     values = ['{"symbol":"SPY","label":"two words"}', 'C:\\path with spaces\\', 'a\\"b', '', "'unchanged'"]
     result = launcher(entry_args=values)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["args"] == values
+    assert bindings(tmp_path)["args"] == values
 
 
 def test_trace_directory_configuration_and_failure_do_not_remove_result(launcher, tmp_path):
     configured = tmp_path / "configured"
-    result = launcher(cli={"timing":{"directory":str(configured)}}, env={"SFX_TIMING_DIRECTORY":""})
+    result = launcher(["--trace"], cli={"timing": {"directory": str(configured)}}, env={"SFX_TIMING_DIRECTORY": ""})
     assert result.returncode == 0, result.stderr
     assert len(list(configured.glob("*.ndjson"))) == 1
     blocked = tmp_path / "file-not-directory"
     blocked.write_text("existing")
-    result = launcher(env={"SFX_TIMING_DIRECTORY":str(blocked)})
+    result = launcher(["--trace"], env={"SFX_TIMING_DIRECTORY": str(blocked)})
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["price"] == 123.45
+    assert json.loads(result.stdout)["contractId"] == "dispatch-pair-result.v1"
     assert "SFX_TIMING_SINK_UNAVAILABLE" in result.stderr
 
 
-def test_invalid_setting_is_explicit(launcher):
-    result = launcher(env={"SFX_TIMING":"silent"})
-    assert result.returncode != 0
-    assert "COMMAND_TIMING_PRESENTATION_INVALID" in result.stderr
-
-
 @pytest.mark.parametrize("override,expected", [(None, "evidence"), ("human", "human")])
-def test_output_profile_is_bound_from_estate_with_environment_override(launcher, override, expected):
+def test_output_profile_is_bound_from_estate_with_environment_override(launcher, tmp_path, override, expected):
     result = launcher(cli={"output": {"profile": "evidence"}},
                       env={} if override is None else {"SFX_OUTPUT_PROFILE": override})
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["profile"] == expected
+    assert bindings(tmp_path)["profile"] == expected
 
 
 def test_missing_configuration_has_a_failed_total(tmp_path):
     environment = dict(os.environ, SFX_TIMING_DIRECTORY=str(tmp_path / "traces"))
-    result = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SOURCE / "sfx.ps1")],
+    result = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SOURCE / "sfx.ps1"), "--trace"],
                             cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=20)
     assert result.returncode == 4
     assert "SFX_CONFIG_NOT_FOUND" in result.stderr

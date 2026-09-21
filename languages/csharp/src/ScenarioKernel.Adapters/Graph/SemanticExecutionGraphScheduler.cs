@@ -51,6 +51,13 @@ public sealed record GraphExecutionContext(
 /// SEJ policy in the constructor, before any provider runs.</summary>
 public sealed class SemanticExecutionGraphScheduler
 {
+    /// <summary>
+    /// The declared bound on a branch outcome payload carried inside a
+    /// settlement record. A larger payload is not embedded; the settlement
+    /// carries its content digest and byte length instead.
+    /// </summary>
+    public const int SettlementOutcomePayloadByteBound = 16 * 1024;
+
     private sealed record Token(
         string CellId,
         JsonNode? Input,
@@ -1004,7 +1011,7 @@ public sealed class SemanticExecutionGraphScheduler
                 : token.IterationId;
             if (edge["joinSlotId"] is JsonValue joinSlotId)
             {
-                CommitJoinEdge(invocation, token, edge, joinSlotId.GetValue<string>(), outcome.Disposition, executionId, edgeIterationId, edgeStartedAt, edgeStartedMono, cancellationToken);
+                CommitJoinEdge(invocation, token, edge, cell, joinSlotId.GetValue<string>(), outcome, executionId, edgeIterationId, edgeStartedAt, edgeStartedMono, cancellationToken);
                 continue;
             }
             JsonNode? edgeInput = outcome.OutcomeValue?.DeepClone();
@@ -1088,8 +1095,9 @@ public sealed class SemanticExecutionGraphScheduler
         InvocationFrame invocation,
         Token token,
         JsonObject edge,
+        JsonObject cell,
         string slotId,
-        string disposition,
+        GraphProviderOutcome outcome,
         string executionId,
         string? edgeIterationId,
         DateTimeOffset startedAt,
@@ -1114,9 +1122,14 @@ public sealed class SemanticExecutionGraphScheduler
             ["occurrenceId"] = executionId,
             ["branchId"] = slotId,
             ["slotId"] = slotId,
-            ["disposition"] = disposition,
+            ["disposition"] = outcome.Disposition,
             ["terminal"] = true,
-            ["afterCancellation"] = cancellationToken.IsCancellationRequested
+            ["afterCancellation"] = cancellationToken.IsCancellationRequested,
+            // The settled branch's admitted outcome envelope travels with the
+            // metadata so the declared join can project the branch outcomes into
+            // the capability's outcome contract. It is size-bounded: an envelope
+            // over the bound is referenced by digest and byte length instead.
+            ["outcomeEnvelope"] = SettlementOutcomeEnvelope(cell, outcome)
         };
         var reduced = GraphDispatchPolicy.Reduce(dispatchAuthority, joinAuthority, completion, state);
         var status = reduced["status"]!.GetValue<string>();
@@ -1152,6 +1165,38 @@ public sealed class SemanticExecutionGraphScheduler
         foreach (var slot in (joinAuthority["requiredSlotIds"] as JsonArray) ?? new JsonArray())
             settlements[slot!.GetValue<string>()] = null;
         return new JsonObject { ["settlements"] = settlements };
+    }
+
+    // The branch's admitted outcome envelope: the declared outcome contract of
+    // the settling cell and the value the kernel admitted against it. The
+    // envelope is content-bounded; over the bound the payload is referenced by
+    // canonical digest and byte length so no settlement record grows with a
+    // provider body.
+    public static JsonObject SettlementOutcomeEnvelope(JsonObject cell, GraphProviderOutcome outcome)
+    {
+        var contractId = cell["outcome"]?["contractId"]?.DeepClone();
+        var payload = outcome.OutcomeValue?.DeepClone();
+        var encoded = payload?.ToJsonString(new JsonSerializerOptions
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            WriteIndented = false
+        });
+        var byteLength = encoded is null ? 0 : Encoding.UTF8.GetByteCount(encoded);
+        if (byteLength > SettlementOutcomePayloadByteBound)
+            return new JsonObject
+            {
+                ["contractId"] = contractId,
+                ["payloadRef"] = new JsonObject
+                {
+                    ["digest"] = Digest(payload!),
+                    ["byteLength"] = byteLength
+                }
+            };
+        return new JsonObject
+        {
+            ["contractId"] = contractId,
+            ["payload"] = payload
+        };
     }
 
     private static int BroadcastBranchOrdinal(JsonObject group, string edgeId)

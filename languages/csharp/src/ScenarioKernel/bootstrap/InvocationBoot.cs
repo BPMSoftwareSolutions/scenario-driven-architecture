@@ -294,8 +294,11 @@ public static class InvocationBoot
             using var deferred = CommandTimeline.Begin("observation-projection:deferred");
         }
         JsonObject? displayProjection = null;
-        if (display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
-            && request["display"]?.GetValue<bool>() == true
+        // The declared output experience owns display materialization: a machine
+        // reading materializes the declared display only on an explicit request,
+        // a selected evidence profile or a full-evidence opt-in.
+        if (outputExperience["materialize"]?["displayProjection"]?.GetValue<bool>() == true
+            && display?["transformationId"]?.GetValue<string>() is { Length: > 0 } transformationId
             && graphSource["semanticTransformations"] is JsonArray transformations)
         {
             using var displaySpan = CommandTimeline.Begin("display-projection");

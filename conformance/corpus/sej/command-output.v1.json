@@ -110,7 +110,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -135,7 +137,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
         },
         "reason": "canonical-protocol"
       }
@@ -160,7 +164,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
         },
         "reason": "canonical-protocol"
       }
@@ -185,7 +191,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
         },
         "reason": "selected-evidence-profile"
       }
@@ -210,7 +218,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -235,7 +245,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -260,7 +272,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -285,7 +299,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -309,7 +325,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": false,
+          "executionTestimony": false
         },
         "reason": "display-requirements-unproven"
       }
@@ -333,7 +351,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": false,
+          "executionTestimony": false
         },
         "reason": "display-requirements-unproven"
       }
@@ -358,7 +378,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-format"
       }
@@ -379,7 +401,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": false,
+          "executionTestimony": false
         },
         "reason": "display-requirements-unproven"
       }
@@ -405,7 +429,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": true
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
         },
         "reason": "canonical-protocol"
       }
@@ -430,7 +456,9 @@
           "executionTestimony": true
         },
         "materialize": {
-          "observationProjection": false
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
         },
         "reason": "declared-display"
       }
@@ -444,6 +472,201 @@
         "profile": "silent-drop-data"
       },
       "refused": "COMMAND_OUTPUT_PROFILE_INVALID"
+    },
+    {
+      "id": "developer-evidence-off-json",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true,
+        "developerEvidence": false
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false,
+          "displayProjection": false,
+          "executionTestimony": false
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "developer-evidence-on-json",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true,
+        "developerEvidence": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "developer-evidence-off-json-explicit-display",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true,
+        "developerEvidence": false,
+        "displayExplicit": true
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "developer-evidence-off-human",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "developerEvidence": false
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false,
+          "displayProjection": true,
+          "executionTestimony": false
+        },
+        "reason": "declared-display"
+      }
+    },
+    {
+      "id": "developer-evidence-off-no-display",
+      "entry": "resolve",
+      "input": {
+        "json": true,
+        "developerEvidence": false
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": false,
+          "displayProjection": false,
+          "executionTestimony": false
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "developer-evidence-off-evidence-profile",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": true,
+        "displayAvailable": true,
+        "json": true,
+        "developerEvidence": false,
+        "profile": "evidence"
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "evidence",
+        "stdout": "canonical-json",
+        "diagnostics": {
+          "console": "machine"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true,
+          "displayProjection": true,
+          "executionTestimony": true
+        },
+        "reason": "canonical-protocol"
+      }
+    },
+    {
+      "id": "developer-evidence-off-format",
+      "entry": "resolve",
+      "input": {
+        "displayRequested": false,
+        "displayAvailable": true,
+        "formatRequested": true,
+        "developerEvidence": false
+      },
+      "expected": {
+        "experienceType": "command-output-experience.v1",
+        "profileId": "human",
+        "stdout": "declared-display",
+        "diagnostics": {
+          "console": "quiet"
+        },
+        "capture": {
+          "timing": true,
+          "executionTestimony": true
+        },
+        "materialize": {
+          "observationProjection": true,
+          "displayProjection": false,
+          "executionTestimony": false
+        },
+        "reason": "declared-format"
+      }
     }
   ]
 }

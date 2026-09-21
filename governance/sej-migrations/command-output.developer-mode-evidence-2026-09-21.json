@@ -1,0 +1,169 @@
+{
+  "evidenceType": "command-output-developer-mode-verification.v1",
+  "obligation": "command-output.v1 (extended in place; bundle digest bumped, corpus extended, all five resolvers green)",
+  "recordedDate": "2026-09-21",
+  "sourceBaseline": "37308d8efad4fce5c7515b8353584b570ed3ff87",
+  "sourceState": "working-tree",
+  "authorityBundle": "kernel/semantic-authority/consumer/command-output.sej.bundle.v1.json",
+  "authorityDigest": "sha256:364b6e891244893c36f783d04be5b06a619020dabf45d690c987d377c4a7a245",
+  "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788",
+  "digestConvention": "Artifact SHA-256 normalizes CRLF to LF; the executable authority, bundle, profile and corpus are LF-pinned and hashed as raw bytes, matching their pinned digests.",
+  "newResolveFacts": [
+    "developerEvidence: false defers the machine full materialization; absent retains the previous corpus decision",
+    "displayExplicit: true retains a declared display document on a machine reading"
+  ],
+  "newMaterializeDecisions": [
+    "observationProjection: profile evidence OR (machine AND developerEvidence) OR named format OR no declared display",
+    "displayProjection: declared display AND (human reading OR explicit display OR evidence profile OR (machine AND developerEvidence))",
+    "executionTestimony: evidence profile OR (machine AND developerEvidence)"
+  ],
+  "corpora": [
+    {
+      "path": "conformance/corpus/sej/command-output.v1.json",
+      "digest": "sha256:462a4a443e2c68726919fa980081ca71872933301e5158712c416e1d76104158",
+      "vectors": 33,
+      "developerVectors": 7,
+      "entries": {
+        "presentation": 11,
+        "resolve": 22
+      }
+    }
+  ],
+  "requiredTargets": [
+    "node",
+    "python",
+    "csharp",
+    "go",
+    "java"
+  ],
+  "nativeBoundaries": [
+    "stdout serialization: compact-by-default rendering, full pretty envelope only on explicit opt-in",
+    "declared materialization binding in the C# invocation boot (observation projection and display projection)",
+    "estate config transport through the Windows launcher, and launcher-mediated evidence file persistence under the write-denying kernel process profile",
+    "trace file persistence only on explicit --trace"
+  ],
+  "artifacts": [
+    {
+      "path": "kernel/semantic-authority/consumer/command-output.sej.v1.json",
+      "digest": "sha256:364b6e891244893c36f783d04be5b06a619020dabf45d690c987d377c4a7a245",
+      "role": "Shared authority extended with developer evidence and display materialization decisions"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/command-output.sej.bundle.v1.json",
+      "digest": "sha256:d7aac39c2ac540cf0f196c3e60f608dcff39a4c4f4e1e7994f4b44cbc26a8dde",
+      "role": "Pinned bundle digest bumped to the extended authority"
+    },
+    {
+      "path": "conformance/corpus/sej/command-output.v1.json",
+      "digest": "sha256:462a4a443e2c68726919fa980081ca71872933301e5158712c416e1d76104158",
+      "role": "26 retained vectors updated with the two new materialize decisions; 7 developer vectors added"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/DeveloperOutput.cs",
+      "digest": "sha256:5485a79eed6166a7b38907d85756bdac3ccd637a65204d8e3acb351233ef773e",
+      "role": "Compact outcome projection, env bindings and the explicit evidence file writer"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/KernelEntry.cs",
+      "digest": "sha256:d22eba11efc092ede5b99513eefa951d6ef09d13027a0d56462022bce860f587",
+      "role": "--full/--evidence options, developer facts in the resolve context, compact stdout default"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/bootstrap/InvocationBoot.cs",
+      "digest": "sha256:c03dc66034761fd6bb672e60e1571bc92f4026b9818e19e4cecdd93b9c91d716",
+      "role": "Binds materialize.displayProjection before building the declared display projection"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel/Install/WindowsLauncher/sfx.ps1",
+      "digest": "sha256:8022f55981a4eefd60a80c9273d2177ec073d58ae0dc12aa20bac76ca9601767",
+      "role": "Estate developer facts, --evidence capture, trace file only on --trace, observability forwarding retained"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/DeveloperOutputTests.cs",
+      "digest": "sha256:a75c785d3ef104fbaa72941cf6f3a4a30561cfc3fddf79976ef0468c0d8bbf72",
+      "role": "Command-output corpus in C#, compact-by-default projection, evidence file writer"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/WindowsLauncherDeveloperTests.cs",
+      "digest": "sha256:9dcd994ae7b1b9560907d4c321d6aa3379c50d7ffe7d0efff71ba61bd52e21ec",
+      "role": "Runs the real launcher: no trace file by default or with SIDEFX_OBSERVE, one on --trace, developer bindings, launcher evidence capture"
+    },
+    {
+      "path": "languages/python/tests/conformance/test_windows_launcher.py",
+      "digest": "sha256:07fb22329e8a36fd8ab09acd14f56647a9e8315d9b0c07ec26ea22264e5b75ef",
+      "role": "Trace-file opt-in, developer env binding, launcher evidence capture"
+    },
+    {
+      "path": "docs/developer-mode-2026-09-21.md",
+      "digest": "sha256:a1f3d0c4deacc5c3786bd95343361bffd653412917af28d6842b3dd1e2e73967",
+      "role": "Declared developer-mode configuration, precedence and trace policy"
+    }
+  ],
+  "verification": [
+    {
+      "target": "csharp",
+      "status": "PASSED",
+      "tests": 72,
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --disable-build-servers -m:1 --blame-hang-timeout 180s",
+      "scope": "72/72 pass including DeveloperOutputTests (33 shared command-output vectors, compact projection, evidence file writer, binding defaults) and WindowsLauncherDeveloperTests (trace file only on --trace, SIDEFX_OBSERVE writes nothing, developer bindings, launcher evidence capture)"
+    },
+    {
+      "target": "node",
+      "status": "PASSED",
+      "tests": 56,
+      "command": "node --test test/conformance/command-timeline.test.mjs",
+      "cwd": "languages/typescript",
+      "scope": "56/56 pass including all 33 command-output vectors (7 new developer vectors) and 16 timing vectors"
+    },
+    {
+      "target": "python",
+      "status": "PASSED",
+      "tests": 215,
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_command_timeline.py -q",
+      "scope": "215/215 pass; the launcher file was updated for the opt-in trace policy but its subprocess harness cannot decode this workspace's PowerShell output encoding, a pre-existing condition recorded in graph-dispatch-policy.evidence-2026-09-21.json. The launcher behavior itself is proven green by WindowsLauncherDeveloperTests in the C# suite on this host."
+    },
+    {
+      "target": "go",
+      "status": "PASSED",
+      "tests": 2,
+      "command": "go test ./platform ./conformance -count=1",
+      "cwd": "languages/go",
+      "scope": "Both packages pass; the shared command-output corpus includes the 7 developer vectors"
+    },
+    {
+      "target": "java",
+      "status": "PASSED",
+      "tests": 214,
+      "command": "javac --release 17 ... SemanticTransformationEngine/Program/RefusalException/JsonDocuments; javac SejConformanceSuite; java scenario.kernel.conformance.SejConformanceSuite",
+      "scope": "SEJ suite 214/214 pass including all 33 command-output vectors, bundle tamper denial and budgets (coldMs=5.942 warmMs=0.3675)"
+    }
+  ],
+  "installed": {
+    "installRoot": "C:\\Users\\Sidney Jones\\AppData\\Local\\sfx\\kernel\\903c4929f467400c67f18aef318ba630160f5719cd6cd99897c292748f0a280a",
+    "artifactDigest": "sha256:903c4929f467400c67f18aef318ba630160f5719cd6cd99897c292748f0a280a",
+    "manifestDigest": "sha256:47a3440330ad90e62d8e7cf82ea2fd689d20040c608416c76a9ff0f4b798c0cc",
+    "acceptanceReceipt": "ACCEPTED (all three declared invocations matched; the observe envelope still carries overlay and story)",
+    "launcherSourceDigest": "sha256:8022f55981a4eefd60a80c9273d2177ec073d58ae0dc12aa20bac76ca9601767",
+    "launcherInstalledMatch": true
+  },
+  "measurements": {
+    "command": "sfx capability observe dispatch-pair-demo --input AVGO --json",
+    "before": { "stdoutBytes": 2147423, "stderrBytes": 96922, "wallSeconds": 16.3 },
+    "afterDefault": { "stdoutBytes": 33914, "stderrBytes": 77142, "wallSeconds": 7.7, "newObservationFiles": 0 },
+    "afterEvidenceOptIn": {
+      "stdoutBytes": 2147482,
+      "evidenceFileBytes": 2100787,
+      "stderrBytes": 96896,
+      "wallSeconds": 20.5,
+      "newObservationFiles": 0
+    },
+    "observability": "20 live events (run-start, 18 observations, run-end) reached the declared sink in each measured run",
+    "scope": "One before/after pair on this workstation; provider and database time vary"
+  },
+  "limitsOfEvidence": [
+    "The Python launcher file could not be executed in this workspace because the harness cannot decode its PowerShell subprocess output; the same environment condition is recorded against the prior graph-dispatch obligation. The launcher behavior was verified by a direct decode-aware harness (trace opt-in, developer bindings, evidence capture).",
+    "The before/after byte counts are one run each, not a benchmark; the compact decision is deterministic, not timing-dependent.",
+    "Direct kernel --evidence writes require a path writable under the selected process-isolation profile; the sfx launcher is the supported persistence path.",
+    "No 'Don't restore.' marker exists in any touched test. The authority, bundle and corpus were intentionally extended; their previous bytes are retained in git history, and the pinned bundle digest was bumped so every resolver admits only the new authority."
+  ]
+}

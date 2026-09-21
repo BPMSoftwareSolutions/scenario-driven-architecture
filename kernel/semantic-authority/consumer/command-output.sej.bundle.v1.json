@@ -2,6 +2,6 @@
   "bundleType": "semantic-transformation-bundle.v1",
   "authorityRef": "command-output.sej.v1.json",
   "profileRef": "sej-pure-profile.v1.json",
-  "authorityDigest": "sha256:e9cc577d093caa173b77ac1d3cc88868a249bfe45d617029f94a9696162bda4f",
+  "authorityDigest": "sha256:364b6e891244893c36f783d04be5b06a619020dabf45d690c987d377c4a7a245",
   "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
 }
