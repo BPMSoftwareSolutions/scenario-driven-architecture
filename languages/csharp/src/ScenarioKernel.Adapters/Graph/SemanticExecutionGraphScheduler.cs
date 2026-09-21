@@ -87,6 +87,11 @@ public sealed class SemanticExecutionGraphScheduler
         public HashSet<string> EnqueuedJoinActivations { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, (DateTimeOffset Wall, long Monotonic)> PendingTimings { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, int> ActiveBranchScopes { get; } = new(StringComparer.Ordinal);
+        // The branch scopes that currently hold a maximumActiveBranches slot.
+        // A scope is acquired by the first admitted start inside its leg and
+        // released only when that leg's settlement contribution commits, so a
+        // decomposed leg keeps its slot across every descendant token.
+        public HashSet<string> HeldBranchScopes { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, int> RecurrenceCounts { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, int> RecurrenceLimits { get; } = new(StringComparer.Ordinal);
         public Queue<Token> Ready { get; } = new();
@@ -739,7 +744,14 @@ public sealed class SemanticExecutionGraphScheduler
                         .Append(token.IterationId).ToArray(),
                     DecompositionInputs: (token.DecompositionInputs ?? Array.Empty<JsonNode?>())
                         .Append(token.Input?.DeepClone()).ToArray(),
-                    BroadcastActivationKey: token.BroadcastActivationKey));
+                    // The branch scope identity descends with the entry tokens so
+                    // the leg stays one admitted unit: its descendants are planned
+                    // under the same authority, activation and branch ordinal, and
+                    // only the leg's settlement releases the slot.
+                    BroadcastActivationKey: token.BroadcastActivationKey,
+                    DispatchAuthorityId: token.DispatchAuthorityId,
+                    BranchOrdinal: token.BranchOrdinal,
+                    ActivationOrder: token.ActivationOrder));
             invocation.PendingTimings[executionId] = (cellStartedAt, cellStartedMono);
             return;
         }
@@ -810,10 +822,34 @@ public sealed class SemanticExecutionGraphScheduler
         bool deadlineExpired,
         CancellationToken cancellationToken)
     {
+        if (cancelled || deadlineExpired) return;
+        // A pending operation whose leg already holds its branch scope is a
+        // descendant of a running leg: the slot is already charged, so it
+        // starts directly under the invocation-wide effect ceiling and never
+        // competes for another branch permit.
+        for (var index = 0; index < invocation.Pending.Count && invocation.InFlight.Count < effectCeiling; )
+        {
+            var pending = invocation.Pending[index];
+            if (BranchScopeKey(pending.Token) is not { } heldKey || !invocation.HeldBranchScopes.Contains(heldKey))
+            {
+                index++;
+                continue;
+            }
+            invocation.Pending.RemoveAt(index);
+            StartPending(invocation, pending, cancellationToken);
+        }
         foreach (var authority in declaredAuthorities)
         {
             var authorityId = Text(authority, "dispatchAuthorityId");
-            var ready = invocation.Pending.Where(item => item.AuthorityId == authorityId)
+            // One descriptor per leg that does not yet hold its scope: the
+            // leg's first pending operation is its entry into the plan. The
+            // declared order stays causal: activation order, then branch
+            // ordinal, then the order each operation became ready.
+            var ready = invocation.Pending
+                .Where(item => item.AuthorityId == authorityId
+                    && (BranchScopeKey(item.Token) is not { } key || !invocation.HeldBranchScopes.Contains(key)))
+                .GroupBy(item => BranchScopeKey(item.Token) ?? item.Prepared.ExecutionId, StringComparer.Ordinal)
+                .Select(group => group.OrderBy(item => item.StartSequence).First())
                 .OrderBy(item => item.Token.ActivationOrder).ThenBy(item => item.Token.BranchOrdinal).ToList();
             if (ready.Count == 0) continue;
             var descriptors = new JsonArray(ready.Select(item => (JsonNode)new JsonObject
@@ -841,7 +877,6 @@ public sealed class SemanticExecutionGraphScheduler
                 StartPending(invocation, pending, cancellationToken);
             }
         }
-        if (cancelled || deadlineExpired) return;
         // Ordinary (non-broadcast) cells have no dispatch authority to plan
         // against; the invocation-wide admitted effect ceiling still bounds
         // them. The first profile does not arbitrate ordinary cells against
@@ -855,11 +890,33 @@ public sealed class SemanticExecutionGraphScheduler
         }
     }
 
+    // The branch scope identity a token carries: authority, broadcast
+    // activation and declared branch ordinal. Descendant tokens inherit it
+    // through decomposition and routing, so a leg is linked by its scope key,
+    // never by a cell id. A token without an authority is not leg work.
+    private static string? BranchScopeKey(Token token) =>
+        token.DispatchAuthorityId is { } authorityId
+            ? $"{authorityId}|{token.BroadcastActivationKey}|{token.BranchOrdinal}"
+            : null;
+
     private void StartPending(InvocationFrame invocation, PendingStart pending, CancellationToken cancellationToken)
     {
-        if (pending.AuthorityId is { } authorityId)
+        // The first start inside a leg admits and charges its branch scope;
+        // every later descendant start in the same leg rides the held slot.
+        if (pending.AuthorityId is { } authorityId && BranchScopeKey(pending.Token) is { } scopeKey
+            && invocation.HeldBranchScopes.Add(scopeKey))
             invocation.ActiveBranchScopes[authorityId] = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId) + 1;
         invocation.InFlight.Add(new InFlightOperation(pending, StartCell(pending.Prepared, cancellationToken)));
+    }
+
+    // The routed settlement contribution has committed; the leg that owns the
+    // inherited branch scope releases its slot. Idempotent: duplicate
+    // settlements and already-released scopes commit nothing further.
+    private static void ReleaseBranchScope(InvocationFrame invocation, Token token)
+    {
+        if (BranchScopeKey(token) is not { } scopeKey || !invocation.HeldBranchScopes.Remove(scopeKey)) return;
+        if (token.DispatchAuthorityId is { } authorityId)
+            invocation.ActiveBranchScopes[authorityId] = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId) - 1;
     }
 
     private async ValueTask AwaitNextCompletionAsync(
@@ -878,10 +935,9 @@ public sealed class SemanticExecutionGraphScheduler
                 invocation, item.Start.Token, item.Start.Prepared.Cell, item.Start.Prepared.ExecutionId,
                 rootExecutionId, outcome, item.Start.Prepared.Profile,
                 item.Start.StartedAt, item.Start.StartedMono, cancellationToken);
-            // The branch scope releases only after its routed contribution is
-            // committed: the join slot is recorded or the terminal route lands.
-            if (item.Start.AuthorityId is { } authorityId)
-                invocation.ActiveBranchScopes[authorityId] = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId) - 1;
+            // The branch scope is not released here: only the leg's routed
+            // settlement contribution releases it, so a decomposed leg keeps
+            // its slot across descendant operations.
         }
     }
 
@@ -976,10 +1032,13 @@ public sealed class SemanticExecutionGraphScheduler
             var destinationDecompositionInputs = Text(edge, "kind") == "return"
                 ? decompositionInputs.Take(Math.Max(0, decompositionInputs.Count - 1)).ToArray()
                 : decompositionInputs;
+            // Descendant tokens (sequence and return paths inside a leg) keep
+            // the token's branch scope identity until the leg settles; a
+            // declared broadcast edge mints the next activation's identity.
             var broadcastActivationKey = token.BroadcastActivationKey;
-            string? dispatchAuthorityId = null;
-            var branchOrdinal = 0;
-            long activationOrder = 0;
+            string? dispatchAuthorityId = token.DispatchAuthorityId;
+            var branchOrdinal = token.BranchOrdinal;
+            long activationOrder = token.ActivationOrder;
             if (edge["groupId"] is JsonValue groupValue
                 && groups.TryGetValue(groupValue.GetValue<string>(), out var group)
                 && string.Equals(Text(group, "kind"), "broadcast", StringComparison.Ordinal))
@@ -1061,6 +1120,13 @@ public sealed class SemanticExecutionGraphScheduler
         };
         var reduced = GraphDispatchPolicy.Reduce(dispatchAuthority, joinAuthority, completion, state);
         var status = reduced["status"]!.GetValue<string>();
+        // The leg's settlement contribution has reached the convergence
+        // boundary, so the leg releases its branch scope here. Link by the
+        // inherited branch scope key (authority, activation, branch ordinal),
+        // never by cell id: a decomposed leg's contributor is a descendant.
+        // The release is synchronous inside this commit: no new leg can be
+        // planned until the whole contribution is recorded below.
+        ReleaseBranchScope(invocation, token);
         if (status == "IGNORED") return;
         invocation.JoinSettlementStates[joinKey] = reduced["state"]!.AsObject();
         var admission = "buffered";

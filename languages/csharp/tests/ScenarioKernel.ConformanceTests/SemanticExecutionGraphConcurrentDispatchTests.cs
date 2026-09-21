@@ -162,6 +162,90 @@ public sealed class SemanticExecutionGraphConcurrentDispatchTests
         Assert.True(harness.Settled["b"].Task.IsCompleted);
     }
 
+    [Fact]
+    public async Task SerialAuthorityGatesDecomposedScenarioLegs()
+    {
+        var harness = new DispatchHarness(["a", "p"]);
+        var settlements = new List<string>();
+        var scheduler = new SemanticExecutionGraphScheduler(
+            BuildDecomposedPlan(["a", "p"], mode: "serial", capacity: 1, effectPermits: 2),
+            harness.Providers(),
+            observationSink: entry => ObserveJoinSettlement(entry, settlements));
+        var execute = scheduler.ExecuteAsync(new JsonObject { ["request"] = 1 }, "test:root").AsTask();
+
+        await WaitForAsync(() => harness.StartCount == 1, "the first decomposed serial leg to start");
+        Assert.Equal(["a"], harness.StartsSnapshot());
+        // Leg P must stay ungated from the plan: give a rogue start time to
+        // appear, then assert the serial scope is still held by leg A alone.
+        await Task.Delay(250);
+        Assert.False(harness.Started["p"].Task.IsCompleted);
+        Assert.Equal(["a"], harness.StartsSnapshot());
+        Assert.False(execute.IsCompleted);
+
+        harness.Released["a"].TrySetResult(true);
+        await WaitForAsync(() => harness.StartCount == 2, "the next decomposed leg after settlement");
+        // Leg P's provider starts only after leg A's settlement contribution
+        // committed at the join boundary, not when A's provider returned.
+        Assert.Equal(["a", "p"], harness.StartsSnapshot());
+        Assert.Contains("settle-a", settlements);
+        Assert.DoesNotContain("settle-p", settlements);
+        harness.Released["p"].TrySetResult(true);
+        var result = await execute.WaitAsync(WaitTimeout);
+
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        var outcomes = result["outcome"]!.AsArray();
+        Assert.Equal(["a", "p"], outcomes.Select(item => item!["slotId"]!.GetValue<string>()));
+        Assert.All(outcomes, item => Assert.Equal("completed", item!["settlement"]!["disposition"]!.GetValue<string>()));
+        Assert.Equal(["settle-a", "settle-p"], settlements);
+    }
+
+    [Fact]
+    public async Task ConcurrentAuthorityOverlapsDecomposedScenarioLegs()
+    {
+        var harness = new DispatchHarness(["a", "p"]);
+        var settlements = new List<string>();
+        var settlePCommitted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scheduler = new SemanticExecutionGraphScheduler(
+            BuildDecomposedPlan(["a", "p"], mode: "concurrent", capacity: 2, effectPermits: 2),
+            harness.Providers(),
+            observationSink: entry =>
+            {
+                if (ObserveJoinSettlement(entry, settlements) == "settle-p")
+                    settlePCommitted.TrySetResult(true);
+            });
+        var execute = scheduler.ExecuteAsync(new JsonObject { ["request"] = 1 }, "test:root").AsTask();
+
+        await WaitForAsync(() => harness.StartCount == 2, "both decomposed branches to start");
+        Assert.Equal(["a", "p"], harness.StartsSnapshot());
+        Assert.False(execute.IsCompleted);
+
+        harness.Released["p"].TrySetResult(true);
+        await settlePCommitted.Task.WaitAsync(WaitTimeout);
+        // P's commit lands while A is still pending, and A's provider is not
+        // released until after that commit is observed.
+        Assert.False(harness.Settled["a"].Task.IsCompleted);
+        Assert.DoesNotContain("settle-a", settlements);
+        Assert.False(execute.IsCompleted);
+
+        harness.Released["a"].TrySetResult(true);
+        var result = await execute.WaitAsync(WaitTimeout);
+
+        Assert.Equal("completed", result["disposition"]!.GetValue<string>());
+        var outcomes = result["outcome"]!.AsArray();
+        Assert.Equal(["a", "p"], outcomes.Select(item => item!["slotId"]!.GetValue<string>()));
+        Assert.All(outcomes, item => Assert.Equal("completed", item!["settlement"]!["disposition"]!.GetValue<string>()));
+        Assert.Equal(["settle-p", "settle-a"], settlements);
+    }
+
+    private static string? ObserveJoinSettlement(JsonObject entry, List<string> settlements)
+    {
+        if (entry["testimonyType"]?.GetValue<string>() != "edge-execution-testimony.v1") return null;
+        if (entry["edgeId"]?.GetValue<string>() is not { } edgeId
+            || edgeId is not ("settle-a" or "settle-p")) return null;
+        lock (settlements) settlements.Add(edgeId);
+        return edgeId;
+    }
+
     // ---- fixtures ----
 
     private static JsonObject BuildPlan(
@@ -276,6 +360,133 @@ public sealed class SemanticExecutionGraphConcurrentDispatchTests
         };
     }
 
+    // A graph-v2 broadcast whose legs are scenario cells: each leg decomposes
+    // into a provider entry plus a descendant junction, and the leg scenario
+    // itself routes its declared join settlement after the descendant return.
+    // The provider therefore starts inside a decomposition, not on the direct
+    // broadcast leg token.
+    private static JsonObject BuildDecomposedPlan(
+        IReadOnlyList<string> legs,
+        string mode,
+        int capacity,
+        int effectPermits)
+    {
+        var cells = new JsonArray { Cell("cell:root") };
+        var edges = new JsonArray();
+        var broadcastEdges = new JsonArray();
+        var joinEdges = new JsonArray();
+        var decompositions = new JsonArray();
+        foreach (var leg in legs)
+        {
+            cells.Add(ScenarioCell($"cell:scenario:{leg}"));
+            cells.Add(WorkCell($"cell:{leg}", $"cell:scenario:{leg}"));
+            cells.Add(JunctionCell($"cell:tail:{leg}", $"cell:scenario:{leg}"));
+            broadcastEdges.Add($"enter-{leg}");
+            joinEdges.Add($"settle-{leg}");
+            decompositions.Add(new JsonObject
+            {
+                ["parentCellId"] = $"cell:scenario:{leg}",
+                ["entryCellIds"] = new JsonArray($"cell:{leg}"),
+                ["exitCellIds"] = new JsonArray($"cell:tail:{leg}"),
+                ["returnBindingAuthorityId"] = $"binding:return:cell:scenario:{leg}"
+            });
+            edges.Add(Edge($"enter-{leg}", "broadcast", "cell:root", $"cell:scenario:{leg}", "dispatch-pair", null));
+            edges.Add(Edge($"work-{leg}", "sequence", $"cell:{leg}", $"cell:tail:{leg}", null, null));
+            edges.Add(Edge($"return-{leg}", "return", $"cell:tail:{leg}", $"cell:scenario:{leg}", null, null));
+            edges.Add(Edge($"settle-{leg}", "join", $"cell:scenario:{leg}", "cell:join", "collect-pair", leg));
+            edges.Add(Edge($"fail-{leg}", "failure", $"cell:{leg}", "cell:join", "collect-pair", leg));
+        }
+        cells.Add(Cell("cell:join"));
+        var providerCells = cells.OfType<JsonObject>()
+            .Where(cell => cell["execution"]?["providerSlotId"] is not null).ToList();
+        var graph = new JsonObject
+        {
+            ["graphType"] = "sda-semantic-execution-graph.v2",
+            ["graphId"] = "graph:decomposed-dispatch",
+            ["graphVersion"] = "2.0.0",
+            ["rootCellId"] = "cell:root",
+            ["authority"] = new JsonObject
+            {
+                ["capabilityId"] = "decomposed-dispatch",
+                ["authorityDigest"] = FixtureDigest,
+                ["sourceRefs"] = new JsonArray("fixture.json")
+            },
+            ["requiredExecutionFeatures"] = new JsonArray("declared-concurrent-dispatch.v1"),
+            ["readyArbitration"] = "causal-activation-order.v1",
+            ["executionBudget"] = new JsonObject { ["maximumInFlightEffects"] = effectPermits },
+            ["dispatchAuthorities"] = new JsonArray(new JsonObject
+            {
+                ["dispatchAuthorityId"] = "dispatch-pair.v1",
+                ["mode"] = mode,
+                ["legCount"] = legs.Count,
+                ["maximumActiveBranches"] = capacity,
+                ["maximumInFlightEffects"] = effectPermits,
+                ["readyOrder"] = "declared-edge-order",
+                ["branchFailure"] = "collect",
+                ["ownership"] = "join-before-return"
+            }),
+            ["edgeGroups"] = new JsonArray(
+                new JsonObject
+                {
+                    ["groupId"] = "dispatch-pair",
+                    ["kind"] = "broadcast",
+                    ["policy"] = "all",
+                    ["edgeIds"] = broadcastEdges,
+                    ["dispatchAuthorityId"] = "dispatch-pair.v1",
+                    ["completionJoinGroupId"] = "collect-pair"
+                },
+                new JsonObject
+                {
+                    ["groupId"] = "collect-pair",
+                    ["kind"] = "join",
+                    ["policy"] = "all-required",
+                    ["edgeIds"] = joinEdges,
+                    ["joinCellId"] = "cell:join",
+                    ["requiredSlotIds"] = new JsonArray(legs.Select(leg => (JsonNode)JsonValue.Create(leg)).ToArray())
+                }),
+            ["cells"] = cells,
+            ["edges"] = edges,
+            ["decompositions"] = decompositions,
+            ["recurrenceAuthorities"] = new JsonArray(),
+            ["requiredProviderSlots"] = new JsonArray(providerCells
+                .Select(cell => (JsonNode)new JsonObject
+                {
+                    ["slotId"] = cell["execution"]!["providerSlotId"]!.DeepClone(),
+                    ["cellId"] = cell["cellId"]!.DeepClone(),
+                    ["mechanicId"] = "fixture-provider",
+                    ["profileConstraints"] = new JsonArray("profile-bound")
+                }).ToArray())
+        };
+        var graphDigest = SemanticExecutionGraphScheduler.CanonicalGraphDigest(graph);
+        return new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v4",
+            ["target"] = "csharp",
+            ["canonicalGraph"] = graph,
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:decomposed-dispatch:csharp",
+                ["graphId"] = "graph:decomposed-dispatch",
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = new JsonArray(providerCells
+                    .Select(cell => (JsonNode)new JsonObject
+                    {
+                        ["slotId"] = cell["execution"]!["providerSlotId"]!.DeepClone(),
+                        ["cellId"] = cell["cellId"]!.DeepClone(),
+                        ["mechanicId"] = "fixture-provider",
+                        ["providerProfileId"] = $"provider:{cell["cellId"]!.GetValue<string>()}",
+                        ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+                        ["implementationRef"] = "fixture-provider"
+                    }).ToArray()),
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+    }
+
     private static JsonObject Cell(string cellId) => new()
     {
         ["cellId"] = cellId,
@@ -301,7 +512,80 @@ public sealed class SemanticExecutionGraphConcurrentDispatchTests
         ["sourceAuthorityDigests"] = new JsonArray(FixtureDigest)
     };
 
-    private static JsonObject Edge(string edgeId, string kind, string from, string to, string groupId, string? joinSlotId)
+    private static JsonObject ScenarioCell(string cellId) => new()
+    {
+        ["cellId"] = cellId,
+        ["semanticAddress"] = $"fixture/{cellId}",
+        ["altitude"] = "scenario",
+        ["parentCellId"] = null,
+        ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "semantic-value.v1" },
+        ["execution"] = new JsonObject
+        {
+            ["kind"] = "scenario",
+            ["authorityId"] = $"operation:{cellId}",
+            ["authorityDigest"] = FixtureDigest,
+            ["protocolRef"] = "cell-execution-protocol.v1"
+        },
+        ["outcome"] = new JsonObject
+        {
+            ["portId"] = $"{cellId}:outcome",
+            ["contractId"] = "semantic-value.v1",
+            ["variants"] = new JsonArray("SUCCESS", "FAILURE")
+        },
+        ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+        ["sourceAuthorityDigests"] = new JsonArray(FixtureDigest)
+    };
+
+    private static JsonObject WorkCell(string cellId, string parentCellId) => new()
+    {
+        ["cellId"] = cellId,
+        ["semanticAddress"] = $"fixture/{cellId}",
+        ["altitude"] = "mechanic",
+        ["parentCellId"] = parentCellId,
+        ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "semantic-value.v1" },
+        ["execution"] = new JsonObject
+        {
+            ["kind"] = "mechanic",
+            ["authorityId"] = $"operation:{cellId}",
+            ["authorityDigest"] = FixtureDigest,
+            ["protocolRef"] = "cell-execution-protocol.v1",
+            ["providerSlotId"] = $"slot:{cellId}"
+        },
+        ["outcome"] = new JsonObject
+        {
+            ["portId"] = $"{cellId}:outcome",
+            ["contractId"] = "semantic-value.v1",
+            ["variants"] = new JsonArray("SUCCESS", "FAILURE")
+        },
+        ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+        ["sourceAuthorityDigests"] = new JsonArray(FixtureDigest)
+    };
+
+    private static JsonObject JunctionCell(string cellId, string parentCellId) => new()
+    {
+        ["cellId"] = cellId,
+        ["semanticAddress"] = $"fixture/{cellId}",
+        ["altitude"] = "mechanic",
+        ["parentCellId"] = parentCellId,
+        ["input"] = new JsonObject { ["portId"] = $"{cellId}:input", ["contractId"] = "semantic-value.v1" },
+        ["execution"] = new JsonObject
+        {
+            ["kind"] = "junction",
+            ["authorityId"] = "junction:single-route.v1",
+            ["authorityDigest"] = FixtureDigest,
+            ["protocolRef"] = "cell-execution-protocol.v1"
+        },
+        ["outcome"] = new JsonObject
+        {
+            ["portId"] = $"{cellId}:outcome",
+            ["contractId"] = "semantic-value.v1",
+            ["variants"] = new JsonArray("SUCCESS", "FAILURE")
+        },
+        ["sourcePointers"] = new JsonArray($"fixture.json#/{cellId}"),
+        ["sourceAuthorityDigests"] = new JsonArray(FixtureDigest)
+    };
+
+    private static JsonObject Edge(string edgeId, string kind, string from, string to, string? groupId, string? joinSlotId)
     {
         var edge = new JsonObject
         {

@@ -28,6 +28,13 @@ export function compilationSources(input) {
     ...(graph.scenarioOutcomes ? { scenarioOutcomes: graph.scenarioOutcomes } : {}),
     ...(graph.edgeGroups ? { edgeGroups: graph.edgeGroups } : {}),
     ...(graph.recurrenceAuthorities ? { recurrenceAuthorities: graph.recurrenceAuthorities } : {}),
+    // Graph-v2 dispatch declarations pass through the declared-authority shape
+    // untouched, so the compiler's v2 output path can preserve them.
+    ...(graph.graphType !== undefined ? { graphType: graph.graphType } : {}),
+    ...(graph.dispatchAuthorities !== undefined ? { dispatchAuthorities: graph.dispatchAuthorities } : {}),
+    ...(graph.executionBudget !== undefined ? { executionBudget: graph.executionBudget } : {}),
+    ...(graph.requiredExecutionFeatures !== undefined ? { requiredExecutionFeatures: graph.requiredExecutionFeatures } : {}),
+    ...(graph.readyArbitration !== undefined ? { readyArbitration: graph.readyArbitration } : {}),
     ...(graph.sourceRefs ?? input.sourceRefs ? { sourceRefs: graph.sourceRefs ?? input.sourceRefs } : {}),
     ...(input.authorityDigest !== undefined ? { authorityDigest: input.authorityDigest } : {})
   };

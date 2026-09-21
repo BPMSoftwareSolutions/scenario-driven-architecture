@@ -1,6 +1,9 @@
 import { canonicalGraphDigest, realizedGraphDigest } from "./normalizer.js";
 import { SemanticExecutionGraphValidator } from "./validator.js";
 export function createPlanV3(graph, overlay, sourceMap, contractCatalog = {}, bindingAuthorities = []) {
+    // The accepted graph/plan pairs are exact: plan v3 carries graph v1 only.
+    if (graph?.graphType !== "sda-semantic-execution-graph.v1")
+        throw new Error("PLAN_V3_REQUIRES_GRAPH_V1");
     const admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
     if (admission.disposition !== "ADMITTED")
         throw new Error(`PLAN_V3_GRAPH_REJECTED: ${JSON.stringify(admission.findings)}`);

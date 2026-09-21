@@ -124,7 +124,12 @@ export class SemanticExecutionGraphValidator {
                 if (!edgeById.has(edgeId))
                     findings.push(finding("MISSING_GROUP_EDGE", group.groupId, `Group edge '${edgeId}' does not exist.`));
             const members = group.edgeIds.flatMap((id) => edgeById.get(id) ? [edgeById.get(id)] : []);
-            if (members.some((edge) => edge.groupId !== group.groupId || edge.kind !== group.kind))
+            // Graph-v2 declares success, failure and cancellation settlement
+            // routes into the same named join group; graph-v1 keeps its strict
+            // kind equality.
+            const settlementRoute = (edge) => graph.graphType === "sda-semantic-execution-graph.v2" && group.kind === "join"
+                && (edge.kind === "failure" || edge.kind === "cancellation");
+            if (members.some((edge) => edge.groupId !== group.groupId || (edge.kind !== group.kind && !settlementRoute(edge))))
                 findings.push(finding("EDGE_GROUP_MEMBERSHIP_MISMATCH", group.groupId, "Group members must name the group and topology kind."));
             if (group.kind === "selection") {
                 if (group.exhaustive !== true)
@@ -191,6 +196,22 @@ export class SemanticExecutionGraphValidator {
             for (const id of [...overlay.physicalCells.map((cell) => cell.cellId), ...overlay.physicalEdges.map((edge) => edge.edgeId)])
                 if (canonicalIds.has(id))
                     findings.push(finding("OVERLAY_SEMANTIC_MUTATION", id, "Overlay physical identities cannot replace canonical identities."));
+        }
+        // Graph-v2 carries the declared dispatch contract the shared SEJ
+        // policy admits. V1 documents are untouched by these findings.
+        if (graph.graphType === "sda-semantic-execution-graph.v2") {
+            if (!Array.isArray(graph.requiredExecutionFeatures) || graph.requiredExecutionFeatures.length === 0)
+                findings.push(finding("MISSING_REQUIRED_EXECUTION_FEATURES", graph.graphId, "Graph-v2 requires the execution features it declares."));
+            if (graph.readyArbitration !== "causal-activation-order.v1")
+                findings.push(finding("READY_ARBITRATION_UNSUPPORTED", graph.graphId, "Graph-v2 requires the causal-activation-order.v1 ready arbitration."));
+            const declaredDispatchAuthorityIds = new Set((graph.dispatchAuthorities ?? [])
+                .map((authority) => authority?.dispatchAuthorityId)
+                .filter((authorityId) => typeof authorityId === "string" && authorityId.length > 0));
+            for (const group of graph.edgeGroups) {
+                if (group.kind !== "broadcast") continue;
+                if (typeof group.dispatchAuthorityId !== "string" || !declaredDispatchAuthorityIds.has(group.dispatchAuthorityId))
+                    findings.push(finding("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED", group.groupId, "Every graph-v2 broadcast group requires a declared dispatch authority."));
+            }
         }
         const normalizedOnce = normalizeGraph(graph);
         const normalizedTwice = normalizeGraph(normalizedOnce);

@@ -409,15 +409,24 @@ export class SemanticExecutionGraphCompiler {
         for (const declared of sources.recurrenceAuthorities ?? []) {
             recurrenceAuthorities.push(Object.freeze({ ...declared }));
         }
+        // Graph-v2 is declared by the sources themselves; graph-v1 keeps its
+        // exact output, so a v1 document carrying dispatch fields drops them.
+        const graphV2 = optionalText(sources.graphType) === "sda-semantic-execution-graph.v2";
         const graph = normalizeGraph(Object.freeze({
-            graphType: "sda-semantic-execution-graph.v1",
+            graphType: graphV2 ? "sda-semantic-execution-graph.v2" : "sda-semantic-execution-graph.v1",
             graphId: `graph:${capabilityId}`,
             graphVersion: "1.0.0",
             rootCellId: `cell:scenario:${rootScenarioId}`,
             authority: Object.freeze({ capabilityId, authorityDigest, sourceRefs: Object.freeze([...(sources.sourceRefs ?? ["capability.authority.json"])]) }),
             cells: Object.freeze(cells), edges: Object.freeze(edges), decompositions: Object.freeze(decompositions),
             edgeGroups: Object.freeze(edgeGroups), recurrenceAuthorities: Object.freeze(recurrenceAuthorities),
-            requiredProviderSlots: Object.freeze(requiredProviderSlots)
+            requiredProviderSlots: Object.freeze(requiredProviderSlots),
+            ...(graphV2 ? {
+                ...(sources.requiredExecutionFeatures !== undefined ? { requiredExecutionFeatures: sources.requiredExecutionFeatures } : {}),
+                ...(sources.readyArbitration !== undefined ? { readyArbitration: sources.readyArbitration } : {}),
+                ...(sources.executionBudget !== undefined ? { executionBudget: sources.executionBudget } : {}),
+                ...(sources.dispatchAuthorities !== undefined ? { dispatchAuthorities: sources.dispatchAuthorities } : {})
+            } : {})
         }));
         const admission = this.#validator.validate(graph);
         if (admission.disposition !== "ADMITTED")

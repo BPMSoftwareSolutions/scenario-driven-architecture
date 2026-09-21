@@ -42,8 +42,21 @@ function resolvePlan(input, configuration) {
       { canonicalGraph: graph, canonicalGraphDigest: digest });
   }
   if (overlay.canonicalGraphDigest === undefined) overlay = { ...overlay, canonicalGraphDigest: digest };
-  return { canonicalGraph: graph, canonicalGraphDigest: digest, realizationOverlay: overlay,
-    ...(isObject(carrier.contractCatalog) ? { contractCatalog: carrier.contractCatalog } : {}) };
+  // The carrier stamps the plan pair: graph-v1 graph bytes ride plan v3,
+  // graph-v2 declared dispatch rides plan v4, and the dispatch declaration is
+  // preserved on the plan exactly as the other language hosts carry it.
+  const graphV2 = graph.graphType === "sda-semantic-execution-graph.v2";
+  return {
+    executionEmbodimentPlanType: graphV2 ? "consumer-execution-embodiment-plan.v4" : "consumer-execution-embodiment-plan.v3",
+    target: carrier.target ?? "node",
+    canonicalGraph: graph,
+    canonicalGraphDigest: digest,
+    realizationOverlay: overlay,
+    ...(graphV2 ? Object.fromEntries(["dispatchAuthorities", "executionBudget", "readyArbitration", "requiredExecutionFeatures"]
+      .filter(key => graph[key] !== undefined)
+      .map(key => [key, graph[key]])) : {}),
+    ...(isObject(carrier.contractCatalog) ? { contractCatalog: carrier.contractCatalog } : {})
+  };
 }
 
 function resolveFactoryHost(configuration, context) {
@@ -144,6 +157,7 @@ export async function executeSemanticExecutionGraph(configuration, input, contex
     : typeof configuration?.onTestimony === "function" ? configuration.onTestimony : undefined;
   return new GraphTokenScheduler(plan.canonicalGraph, plan.realizationOverlay, {
     providers,
+    planType: plan.executionEmbodimentPlanType,
     ...(rootExecutionId !== undefined ? { rootExecutionId } : {}),
     ...(typeof context.cancelled === "function" ? { cancelled: context.cancelled } : {}),
     ...(admitContract ? { admitContract } : {}),
