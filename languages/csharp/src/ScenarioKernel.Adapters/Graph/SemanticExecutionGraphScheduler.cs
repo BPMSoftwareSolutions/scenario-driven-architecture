@@ -638,6 +638,10 @@ public sealed class SemanticExecutionGraphScheduler
             if (invocation.Pending.Count > 0)
             {
                 StartPlannedOperations(invocation, declaredAuthorities, authorityById, admissions, effectCeiling, cancelled: false, deadlineExpired: false, cancellationToken);
+                if (invocation.InFlight.Count == 0) continue;
+                // A queued leg can only progress when a started operation
+                // settles, so ownership returns to the completion set.
+                await AwaitNextCompletionAsync(invocation, rootExecutionId, cancellationToken);
                 continue;
             }
             await AwaitNextCompletionAsync(invocation, rootExecutionId, cancellationToken);
