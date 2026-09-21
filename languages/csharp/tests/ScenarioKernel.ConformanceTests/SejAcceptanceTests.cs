@@ -119,7 +119,6 @@ public sealed class SejAcceptanceTests(ITestOutputHelper output)
         }
     }
 
-    [Trait("Cost", "High")]
     [Fact]
     public void Acceptance_meets_declared_budgets()
     {
