@@ -514,11 +514,17 @@ public static class CommandCarrier
                 };
                 var document = new SemanticTransformationEngine()
                     .TransformInScope(transformation["expression"] as JsonObject ?? new JsonObject(), scope);
+                // The declared presentation profile travels with the document:
+                // the emitter contributes no character the estate did not
+                // declare. Absent a declared profile the emitter's seed
+                // constants stand in, so installing one is a provable no-op.
                 displayProjection = new JsonObject
                 {
                     ["document"] = document?.DeepClone(),
                     ["as"] = display["as"]?.DeepClone() ?? "json"
                 };
+                if (display["presentation"] is JsonObject declaredPresentation)
+                    displayProjection["presentation"] = declaredPresentation.DeepClone();
                 break;
             }
         }

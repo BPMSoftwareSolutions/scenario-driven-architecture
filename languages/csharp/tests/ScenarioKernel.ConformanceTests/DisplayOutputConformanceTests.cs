@@ -112,6 +112,66 @@ public sealed class DisplayOutputConformanceTests
         Assert.DoesNotContain("-------------", emitted);
     }
 
+    // The presentation profile owns every character the emitter contributes.
+    // A declared profile changes marks, indent, rule character and entry
+    // affixes without touching the document or the emitter.
+    private static JsonObject DeclaredProfile() => new()
+    {
+        ["marks"] = new JsonObject { ["completed"] = "+", ["failed"] = "!", ["unobserved"] = "?" },
+        ["markDefault"] = "",
+        ["markSuffix"] = " ",
+        ["indentUnit"] = "....",
+        ["entry"] = new JsonObject
+        {
+            ["order"] = new JsonArray("text", "timing", "note"),
+            ["affix"] = new JsonObject
+            {
+                ["note"] = new JsonObject { ["prefix"] = " [", ["suffix"] = "]" },
+                ["timing"] = new JsonObject { ["prefix"] = " @", ["suffix"] = "" }
+            }
+        },
+        ["blocks"] = new JsonObject
+        {
+            ["heading"] = new JsonObject { ["text"] = new JsonObject { ["ruleChar"] = "=", ["ruleWidth"] = "text" } },
+            // A field block carries its own affix namespace: a field note and an
+            // entry note are different declared things and are styled apart.
+            ["field"] = new JsonObject
+            {
+                ["separator"] = " = ",
+                ["affix"] = new JsonObject { ["note"] = new JsonObject { ["prefix"] = " <", ["suffix"] = ">" } }
+            }
+        }
+    };
+
+    [Fact]
+    public void DeclaredPresentationProfileDrivesEveryEmittedCharacter()
+    {
+        var emitted = DisplayOutput.EmitDocument(DeclaredDocument(), "text", DeclaredProfile());
+        var lines = emitted.Split('\n');
+
+        // the rule character is declared, not '-'
+        Assert.Equal("Scenario demo", lines[0]);
+        Assert.Equal("=============", lines[1]);
+
+        // the mark is declared, not the seed glyph, and the indent unit is declared
+        Assert.Equal("....+ port @0.05 ms", lines[4]);
+        Assert.DoesNotContain("✓", emitted);
+        Assert.DoesNotContain("×", emitted);
+
+        // the field block uses its own declared separator and note affix
+        Assert.Equal("GIVEN = request <request.v1>", lines[2]);
+    }
+
+    [Fact]
+    public void AbsentProfileKeepsTheSeedPresentationExactly()
+    {
+        var withoutProfile = DisplayOutput.EmitDocument(DeclaredDocument(), "text");
+        var explicitNull = DisplayOutput.EmitDocument(DeclaredDocument(), "text", null);
+        Assert.Equal(withoutProfile, explicitNull);
+        Assert.Contains("  ✓ port  0.05 ms", withoutProfile);
+        Assert.Contains("-------------", withoutProfile);
+    }
+
     [Fact]
     public void LegacyDeclaredSelectionAppliesOverTheResult()
     {
