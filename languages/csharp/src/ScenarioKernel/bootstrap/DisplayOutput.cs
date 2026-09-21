@@ -7,42 +7,29 @@ namespace ScenarioKernel.Bootstrap;
 /// <summary>
 /// The kernel carrier's declared-output mechanic: a generic emitter over the
 /// declared sfx-display-document.v1 block vocabulary. The estate's display
-/// transformation carries every label, value, status, note and timing; this
-/// emitter contributes characters, indentation and the markdown heading style
-/// only. It holds no capability identity and no command-specific string: an
-/// unrecognised block type is skipped, never invented around.
+/// transformation carries every label, value, status, note and timing; the
+/// declared sfx-display-presentation-profile.v1 carries every character the
+/// emitter contributes. The emitter names no estate block type: the profile's
+/// blocks map admits the vocabulary, and each declared entry names a kernel
+/// rendering kind. A profile is resolved by the carrier from the capability's
+/// declared presentation; absent one the kernel seed profile stands in.
 /// </summary>
 public static class DisplayOutput
 {
-    // The declared presentation profile owns every character this emitter
-    // contributes: marks, indent, affixes and per-block templates. A profile is
-    // resolved by the carrier and travels on the display projection; nothing
-    // here is a fallback, because a fallback is the same lock-in under another
-    // name. The built-in constants below exist only as the seed a migration
-    // installs; once the estate declares a profile they are never read.
-    private static string Token(JsonObject? profile, string path, string fallback)
-        => Select(profile, path) is JsonValue value && value.TryGetValue<string>(out var text) ? text : fallback;
-
-    private static int TokenInt(JsonObject? profile, string path, int fallback)
-        => Select(profile, path) is JsonValue value && value.TryGetValue<int>(out var number) ? number : fallback;
-
-    // With a declared profile the mark is the profile's; with none, the seed
-    // glyphs stand in so installing the profile is provably a no-op before any
-    // literal is removed.
-    private static string Mark(JsonObject? profile, string? status)
+    private static readonly Lazy<JsonObject> Seed = new(() =>
     {
-        if (Select(profile, "marks") is not JsonObject marks) return Glyph(status);
-        if (!string.IsNullOrEmpty(status)
-            && marks[status] is JsonValue value && value.TryGetValue<string>(out var text)) return text;
-        return Token(profile, "markDefault", "");
-    }
+        using var stream = typeof(DisplayOutput).Assembly.GetManifestResourceStream("Sej.Display.Seed")
+            ?? throw new InvalidOperationException("DISPLAY_PRESENTATION_SEED_MISSING");
+        using var reader = new StreamReader(stream);
+        return JsonNode.Parse(reader.ReadToEnd())!.AsObject();
+    });
 
-    private static string Affix(JsonObject? profile, string member, string field, string side, string fallback)
-        => Token(profile, $"{member}.affix.{field}.{side}", fallback);
-
-    private const string Completed = "\u2713";
-    private const string Failed = "\u00d7";
-    private const string Unobserved = "\u2014";
+    /// <summary>
+    /// The declared seed a migration installs verbatim. It is the one
+    /// presentation document the emitter reads when the estate declares none;
+    /// once the estate declares a profile the seed is unreachable.
+    /// </summary>
+    public static JsonObject SeedProfile => Seed.Value;
 
     // The declared display document's rendering styles: the block vocabulary is
     // one document shape, and these are the platform emitter's character
@@ -52,13 +39,58 @@ public static class DisplayOutput
 
     public static bool IsDeclaredFormat(string format) => DeclaredFormats.Contains(format, StringComparer.Ordinal);
 
-    public static string Glyph(string? status) => status switch
+    // A declared profile is complete by contract: every token an emitted
+    // document needs must be declared, and a missing token refuses rather than
+    // silently reinstating a code default. The refusal code is the output
+    // surface's delivery-integrity failure, alongside
+    // DISPLAY_DOCUMENT_NOT_DECLARED.
+    private static KernelEntry.CarrierError NotDeclared(string token)
+        => new("DISPLAY_PRESENTATION_TOKEN_NOT_DECLARED",
+            $"The declared presentation profile does not carry '{token}'.", 4);
+
+    private static JsonObject RequiredObject(JsonObject owner, string path)
+        => Select(owner, path) as JsonObject ?? throw NotDeclared(path);
+
+    private static string RequiredText(JsonObject owner, string path)
+        => Select(owner, path) is JsonValue value && value.TryGetValue<string>(out var text)
+            ? text
+            : throw NotDeclared(path);
+
+    private static int RequiredInt(JsonObject owner, string path)
+        => Select(owner, path) is JsonValue value && value.TryGetValue<int>(out var number)
+            ? number
+            : throw NotDeclared(path);
+
+    // The template evaluator: '{token}' resolves only a token the declared
+    // profile supplies to the block kind. An unknown token or an unterminated
+    // brace refuses; the emitter never prints a stray brace or invents a value.
+    private static string Template(JsonObject owner, string path, Dictionary<string, string> tokens)
     {
-        "completed" => Completed,
-        "failed" => Failed,
-        "unobserved" => Unobserved,
-        _ => ""
-    };
+        var template = RequiredText(owner, path);
+        var output = new StringBuilder(template.Length);
+        for (var index = 0; index < template.Length; index++)
+        {
+            if (template[index] != '{')
+            {
+                output.Append(template[index]);
+                continue;
+            }
+            var close = template.IndexOf('}', index + 1);
+            if (close < 0)
+                throw new KernelEntry.CarrierError("DISPLAY_TEMPLATE_MALFORMED",
+                    $"The template '{path}' has an unterminated token.", 4);
+            var name = template[(index + 1)..close];
+            if (!tokens.TryGetValue(name, out var value))
+                throw new KernelEntry.CarrierError("DISPLAY_TEMPLATE_TOKEN_NOT_DECLARED",
+                    $"The template '{path}' names '{{{name}}}', which is not a declared token.", 4);
+            output.Append(value);
+            index = close;
+        }
+        return output.ToString();
+    }
+
+    private static string Affixed(JsonObject owner, string path, string text)
+        => RequiredText(owner, path + ".prefix") + text + RequiredText(owner, path + ".suffix");
 
     // Terminal control characters are dropped; a value the estate declared is
     // never rewritten, only made safe to print.
@@ -76,9 +108,14 @@ public static class DisplayOutput
         return builder.ToString();
     }
 
-    public static string Pretty(JsonNode? value) => value is null
+    public static string Pretty(JsonNode? value) => Pretty(value, "\n");
+
+    // Embedded JSON is rendered with the declared line separator too: the
+    // pretty-printer's framing is a presentation decision like any other.
+    private static string Pretty(JsonNode? value, string lineSeparator) => value is null
         ? "null"
-        : value.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        : value.ToJsonString(new JsonSerializerOptions { WriteIndented = true })
+            .Replace("\r\n", "\n").Replace("\n", lineSeparator);
 
     private static string Scalar(JsonNode? value) => value switch
     {
@@ -117,49 +154,47 @@ public static class DisplayOutput
         return current;
     }
 
-    // The declared field order and each field's affixes come from the profile.
-    // Reordering or rewrapping an entry is a declaration change, not a code
-    // change.
-    private static readonly string[] SeedEntryOrder = ["text", "note", "admission", "timing"];
-
-    private static string[] EntryOrder(JsonObject? profile)
+    // With a declared status mark the profile's mark is printed; a status the
+    // profile does not name renders the declared default mark.
+    private static string Mark(JsonObject profile, string? status)
     {
-        if (Select(profile, "entry.order") is not JsonArray declared || declared.Count == 0) return SeedEntryOrder;
+        var marks = RequiredObject(profile, "marks");
+        if (!string.IsNullOrEmpty(status)
+            && marks[status] is JsonValue value && value.TryGetValue<string>(out var text)) return text;
+        return RequiredText(profile, "markDefault");
+    }
+
+    private static string[] EntryOrder(JsonObject profile)
+    {
+        if (Select(profile, "entry.order") is not JsonArray declared || declared.Count == 0)
+            throw NotDeclared("entry.order");
         var order = new List<string>(declared.Count);
         foreach (var node in declared)
             if (node is JsonValue value && value.TryGetValue<string>(out var field)) order.Add(field);
-        return order.Count > 0 ? order.ToArray() : SeedEntryOrder;
+        if (order.Count != declared.Count) throw NotDeclared("entry.order");
+        return order.ToArray();
     }
 
-    private static string EntryBody(JsonObject entry, JsonObject? profile)
+    private static string EntryBody(JsonObject entry, JsonObject profile)
     {
         var body = new StringBuilder();
         foreach (var field in EntryOrder(profile))
         {
             if (entry[field]?.GetValue<string>() is not { Length: > 0 } value) continue;
-            body.Append(Affix(profile, "entry", field, "prefix", field switch
-                {
-                    "note" => "  (",
-                    "admission" => " ",
-                    "timing" => "  ",
-                    _ => ""
-                }))
-                .Append(Safe(value))
-                .Append(Affix(profile, "entry", field, "suffix", field == "note" ? ")" : ""));
+            body.Append(Affixed(profile, $"entry.affix.{field}", Safe(value)));
         }
         return body.ToString();
     }
 
-    private static string EntryBytes(JsonObject entry, int depth, JsonObject? profile)
+    private static string EntryBytes(JsonObject entry, int depth, JsonObject profile)
     {
         var mark = Mark(profile, entry["status"]?.GetValue<string>());
-        var unit = Token(profile, "indentUnit", "  ");
-        var indent = string.Concat(Enumerable.Repeat(unit, Math.Max(0, depth)));
-        var marked = mark.Length > 0 ? mark + Token(profile, "markSuffix", " ") : "";
+        var indent = string.Concat(Enumerable.Repeat(RequiredText(profile, "indentUnit"), Math.Max(0, depth)));
+        var marked = mark.Length > 0 ? mark + RequiredText(profile, "markSuffix") : "";
         return indent + marked + EntryBody(entry, profile);
     }
 
-    private static IEnumerable<string> TreeBytes(JsonArray? entries, int depth, JsonObject? profile)
+    private static IEnumerable<string> TreeBytes(JsonArray? entries, int depth, JsonObject profile)
     {
         foreach (var node in entries ?? new JsonArray())
         {
@@ -169,75 +204,112 @@ public static class DisplayOutput
         }
     }
 
-    private static string Block(JsonObject block, string? format, JsonObject? profile)
+    // The heading rule is declared policy: 'text' sizes the rule to the heading
+    // text; a non-negative count sizes it absolutely. The token carries its own
+    // line separator so an empty rule leaves no dangling line.
+    private static string Rule(JsonObject spec, string text, string lineSeparator)
     {
+        var ruleChar = RequiredText(spec, "text.ruleChar");
+        var policy = RequiredText(spec, "text.ruleWidth");
+        int width;
+        if (policy == "text") width = text.Length;
+        else if (!int.TryParse(policy, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out width) || width < 0)
+            throw new KernelEntry.CarrierError("DISPLAY_RULE_WIDTH_NOT_DECLARED",
+                $"The heading rule width policy '{policy}' is not 'text' or a non-negative count.", 4);
+        return ruleChar.Length > 0 && width > 0 ? lineSeparator + string.Concat(Enumerable.Repeat(ruleChar, width)) : "";
+    }
+
+    private static string Block(JsonObject block, string? format, JsonObject profile)
+    {
+        var lineSeparator = RequiredText(profile, "lineSeparator");
         var type = block["type"]?.GetValue<string>() ?? "";
-        var newline = Token(profile, "lineSeparator", "\n");
-        switch (type)
+        if (RequiredObject(profile, "blocks")[type] is not JsonObject spec)
+            throw new KernelEntry.CarrierError("DISPLAY_BLOCK_TYPE_NOT_DECLARED",
+                $"The display document uses block type '{type}', which the declared presentation profile does not admit.", 4);
+        var kind = spec["kind"]?.GetValue<string>() ?? throw new KernelEntry.CarrierError(
+            "DISPLAY_BLOCK_KIND_NOT_DECLARED", $"The declared block type '{type}' names no rendering kind.", 4);
+        switch (kind)
         {
             case "heading":
             {
                 var text = Safe(block["text"]?.GetValue<string>());
-                if (format == "markdown") return Token(profile, "blocks.heading.markdown.prefix", "## ") + text;
-                var ruleChar = Token(profile, "blocks.heading.text.ruleChar", "-");
-                var width = Token(profile, "blocks.heading.text.ruleWidth", "text") == "text" ? text.Length : 0;
-                return ruleChar.Length == 0 || width == 0
-                    ? text
-                    : text + newline + string.Concat(Enumerable.Repeat(ruleChar, width));
+                if (format == "markdown")
+                    return Template(spec, "markdown.template", new Dictionary<string, string> { ["text"] = text });
+                return Template(spec, "text.template", new Dictionary<string, string>
+                {
+                    ["text"] = text, ["rule"] = Rule(spec, text, lineSeparator), ["lineSeparator"] = lineSeparator
+                });
             }
             case "field":
             {
                 var label = Safe(block["label"]?.GetValue<string>());
                 var value = Safe(block["value"]?.GetValue<string>());
-                var line = label + Token(profile, "blocks.field.separator", " ") + value;
-                if (block["note"]?.GetValue<string>() is { Length: > 0 } note)
-                    line += Affix(profile, "blocks.field", "note", "prefix", "  (")
-                          + Safe(note)
-                          + Affix(profile, "blocks.field", "note", "suffix", ")");
-                return line;
+                var note = block["note"]?.GetValue<string>() is { Length: > 0 } declared
+                    ? Affixed(spec, "affix.note", Safe(declared)) : "";
+                return Template(spec, "template", new Dictionary<string, string>
+                {
+                    ["label"] = label, ["value"] = value, ["note"] = note, ["lineSeparator"] = lineSeparator
+                });
             }
-            case "lane":
+            case "entries":
             {
                 var lines = new List<string>();
-                if (block["label"]?.GetValue<string>() is { Length: > 0 } label) lines.Add(Safe(label));
-                var depth = TokenInt(profile, "blocks.lane.entryDepth", 1);
+                if (block["label"]?.GetValue<string>() is { Length: > 0 } label)
+                    lines.Add(Template(spec, "labelTemplate", new Dictionary<string, string>
+                    {
+                        ["label"] = Safe(label), ["lineSeparator"] = lineSeparator
+                    }));
+                var depth = RequiredInt(spec, "entryDepth");
                 foreach (var node in block["entries"] as JsonArray ?? new JsonArray())
                     if (node is JsonObject entry) lines.Add(EntryBytes(entry, depth, profile));
-                return string.Join(newline, lines);
+                return string.Join(lineSeparator, lines);
             }
             case "tree":
             {
                 var lines = new List<string>();
-                if (block["label"]?.GetValue<string>() is { Length: > 0 } label) lines.Add(Safe(label));
-                lines.AddRange(TreeBytes(block["entries"] as JsonArray, TokenInt(profile, "blocks.tree.entryDepth", 0), profile));
-                return string.Join(newline, lines);
+                if (block["label"]?.GetValue<string>() is { Length: > 0 } label)
+                    lines.Add(Template(spec, "labelTemplate", new Dictionary<string, string>
+                    {
+                        ["label"] = Safe(label), ["lineSeparator"] = lineSeparator
+                    }));
+                lines.AddRange(TreeBytes(block["entries"] as JsonArray, RequiredInt(spec, "entryDepth"), profile));
+                return string.Join(lineSeparator, lines);
             }
             case "list":
             {
                 var items = block["items"] as JsonArray;
-                if (items is null || items.Count == 0) return Safe(block["emptyText"]?.GetValue<string>());
+                if (items is null || items.Count == 0)
+                    return Template(spec, "emptyTemplate", new Dictionary<string, string>
+                    {
+                        ["emptyText"] = Safe(block["emptyText"]?.GetValue<string>()), ["lineSeparator"] = lineSeparator
+                    });
+                var depth = RequiredInt(spec, "entryDepth");
                 var lines = new List<string>();
-                var depth = TokenInt(profile, "blocks.list.entryDepth", 0);
                 foreach (var node in items)
                     if (node is JsonObject entry) lines.Add(EntryBytes(entry, depth, profile));
-                return string.Join(newline, lines);
+                return string.Join(lineSeparator, lines);
             }
             case "display":
             {
-                var value = block["value"];
-                if (block["as"]?.GetValue<string>() == Token(profile, "blocks.display.jsonMode", "json")) return Pretty(value);
-                return Safe(Scalar(value));
+                var jsonMode = RequiredText(spec, "jsonMode");
+                return block["as"]?.GetValue<string>() == jsonMode
+                    ? Pretty(block["value"], lineSeparator) : Safe(Scalar(block["value"]));
             }
             case "line":
-                return Safe(block["text"]?.GetValue<string>());
+                return Template(spec, "template", new Dictionary<string, string>
+                {
+                    ["text"] = Safe(block["text"]?.GetValue<string>()), ["lineSeparator"] = lineSeparator
+                });
             case "blank":
-                return Token(profile, "blocks.blank.text", "");
+                return Template(spec, "template", new Dictionary<string, string> { ["lineSeparator"] = lineSeparator });
             default:
-                return null!;
+                throw new KernelEntry.CarrierError("DISPLAY_BLOCK_KIND_NOT_DECLARED",
+                    $"The declared block kind '{kind}' has no kernel rendering.", 4);
         }
     }
 
-    public static string EmitDocument(JsonNode? document, string? format, JsonObject? profile = null)
+    public static string EmitDocument(JsonNode? document, string? format, JsonObject profile)
     {
         var blocks = document?["blocks"] as JsonArray;
         if (blocks is null) throw new KernelEntry.CarrierError("DISPLAY_DOCUMENT_MALFORMED",
@@ -246,33 +318,35 @@ public static class DisplayOutput
         foreach (var node in blocks)
         {
             if (node is not JsonObject block) continue;
-            var emitted = Block(block, format, profile);
-            if (emitted is not null) lines.Add(emitted);
+            lines.Add(Block(block, format, profile));
         }
-        return string.Join("\n", lines);
+        return string.Join(RequiredText(profile, "lineSeparator"), lines);
     }
 
     // The whole human-mode dispatch: a declared document owns the reading; a
     // declared legacy selection is applied read-side; a narrative is human
-    // language the estate composed and is printed as delivered. Nothing else is
-    // printed as an envelope.
+    // language the estate composed and is printed as delivered. The declared
+    // presentation travels with the document; absent one the seed stands in.
+    // Nothing else is printed as an envelope.
     public static string Emit(JsonObject outcome, string? format)
     {
         if (outcome["display"] is not JsonObject display)
             throw new KernelEntry.CarrierError("DISPLAY_DOCUMENT_NOT_DECLARED",
                 "The capability declares no display document for human output; use --json for the canonical result.", 4);
-        if (display["document"] is JsonObject document) return EmitDocument(document, format, display["presentation"] as JsonObject);
+        var profile = display["presentation"] as JsonObject ?? SeedProfile;
+        if (display["document"] is JsonObject document) return EmitDocument(document, format, profile);
         if (display["select"]?.GetValue<string>() is { Length: > 0 } path)
         {
             var value = Select(outcome["result"], path);
-            return display["as"]?.GetValue<string>() == "json" ? Pretty(value) : Safe(Scalar(value));
+            return display["as"]?.GetValue<string>() == "json"
+                ? Pretty(value, RequiredText(profile, "lineSeparator")) : Safe(Scalar(value));
         }
         if (outcome["narrative"] is JsonArray narrative)
         {
             var lines = new List<string>();
             foreach (var line in narrative)
                 if (line is JsonValue value && value.TryGetValue<string>(out var text)) lines.Add(Safe(text));
-            if (lines.Count > 0) return string.Join("\n", lines);
+            if (lines.Count > 0) return string.Join(RequiredText(profile, "lineSeparator"), lines);
         }
         throw new KernelEntry.CarrierError("DISPLAY_DOCUMENT_NOT_DECLARED",
             "The capability declares no display document for human output; use --json for the canonical result.", 4);
@@ -281,11 +355,12 @@ public static class DisplayOutput
     /// <summary>
     /// The streamed observation's human line: the declared display entry owns
     /// the bytes (status token, text, note, admission, timing); this emitter
-    /// renders the glyph, the observed time and the entry's indent only. An
-    /// event without a declared display entry keeps a declared-field-only
-    /// mechanical line; the raw event is never printed in human mode.
+    /// renders the declared mark, the observed time and the entry's declared
+    /// indent only. An event without a declared display entry renders the
+    /// declared observation marks over the declared fields; the raw event is
+    /// never printed in human mode.
     /// </summary>
-    public static string ObservationLine(JsonObject observation, string gap = "", JsonObject? profile = null)
+    public static string ObservationLine(JsonObject observation, string gap, JsonObject profile)
     {
         var when = "";
         if (observation["observedAt"]?.GetValue<string>() is { Length: >= 23 } observed)
@@ -293,8 +368,16 @@ public static class DisplayOutput
         string line;
         if (observation["display"]?["entry"] is JsonObject entry)
         {
-            line = string.Join(" ", new[] { " ", Mark(profile, entry["status"]?.GetValue<string>()), when, EntryBody(entry, profile) }
-                .Where(part => part.Length > 0));
+            var mark = Mark(profile, entry["status"]?.GetValue<string>());
+            // The declared entry template owns the frame: the mark carries its
+            // declared suffix and the time carries its own separation, so an
+            // absent segment leaves no dangling space.
+            line = Template(RequiredObject(profile, "observation"), "entryTemplate", new Dictionary<string, string>
+            {
+                ["mark"] = mark.Length > 0 ? mark + RequiredText(profile, "markSuffix") : "",
+                ["when"] = when.Length > 0 ? when + " " : "",
+                ["entry"] = EntryBody(entry, profile)
+            });
         }
         else if (observation["semanticRole"]?.GetValue<string>() is { Length: > 0 } semanticRole)
         {
@@ -305,7 +388,9 @@ public static class DisplayOutput
             var isEdge = observation["edgeId"] is JsonValue;
             var admission = isEdge && observation["admissionDisposition"]?.GetValue<string>() is { Length: > 0 } disposition
                 ? disposition : "";
-            var mark = isEdge ? "\u21b3" : semanticRole == "MECHANIC" ? "\u00b7" : Completed;
+            var mark = isEdge ? RequiredText(profile, "observation.edgeMark")
+                : semanticRole == "MECHANIC" ? RequiredText(profile, "observation.mechanicMark")
+                : RequiredText(profile, "observation.defaultMark");
             line = string.Join(" ", new[] { " ", mark, when, label, admission, duration.TrimStart() }
                 .Where(part => part.Length > 0));
         }

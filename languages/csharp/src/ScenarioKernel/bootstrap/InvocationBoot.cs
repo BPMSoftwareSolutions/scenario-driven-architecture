@@ -27,7 +27,8 @@ public static class InvocationBoot
         CancellationToken cancellationToken = default,
         string? credentialStoreRealizationId = null,
         Action<JsonObject>? onPlan = null,
-        JsonObject? outputContext = null)
+        JsonObject? outputContext = null,
+        Action<JsonObject>? onPresentation = null)
     {
         void Observe(JsonObject value)
         {
@@ -134,6 +135,12 @@ public static class InvocationBoot
             }
         }
         display ??= cli["display"] as JsonObject;
+        // The observation stream renders with the capability's declared
+        // presentation. It is resolved here, before execution, so streamed
+        // lines use the same profile the display document will use; the seed
+        // stands in where the estate declares none.
+        try { onPresentation?.Invoke(display?["presentation"] as JsonObject ?? DisplayOutput.SeedProfile); }
+        catch { /* Presentation observation is not execution authority. */ }
         var outputFacts = outputContext?.DeepClone().AsObject() ?? new JsonObject { ["envelope"] = true };
         outputFacts["displayRequested"] = request["display"]?.GetValue<bool>() == true;
         outputFacts["displayAvailable"] = display?["transformationId"] is JsonValue displayId
@@ -367,7 +374,8 @@ public static class InvocationBoot
         KernelBootConfiguration bootConfiguration,
         Func<CancellationToken, Task<Microsoft.Data.SqlClient.SqlConnection>>? connect = null,
         Action<JsonObject>? onObservation = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<JsonObject>? onPresentation = null)
     {
         var started = Stopwatch.GetTimestamp();
         connect ??= DatabaseConnectBoundary.Create(
@@ -389,7 +397,7 @@ public static class InvocationBoot
                     session.Authority);
                 return await InvokeDeclaredCapabilityInSessionAsync(
                     request, session, evidence, dataAccess, bootConfiguration.SdaRoot, timings, onObservation, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId);
+                    bootConfiguration.CredentialVault.RealizationId, onPresentation: onPresentation);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)

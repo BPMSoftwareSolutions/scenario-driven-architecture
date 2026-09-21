@@ -1,0 +1,46 @@
+{
+  "profileType": "sfx-display-presentation-profile.v1",
+  "profileId": "sfx-default-console.v1",
+  "lineSeparator": "\n",
+  "marks": {
+    "completed": "\u2713",
+    "failed": "\u00d7",
+    "unobserved": "\u2014"
+  },
+  "markDefault": "",
+  "markSuffix": " ",
+  "indentUnit": "  ",
+  "entry": {
+    "order": ["text", "note", "admission", "timing"],
+    "affix": {
+      "text": { "prefix": "", "suffix": "" },
+      "note": { "prefix": "  (", "suffix": ")" },
+      "admission": { "prefix": " ", "suffix": "" },
+      "timing": { "prefix": "  ", "suffix": "" }
+    }
+  },
+  "observation": {
+    "entryTemplate": "  {mark}{when}{entry}",
+    "edgeMark": "\u21b3",
+    "mechanicMark": "\u00b7",
+    "defaultMark": "\u2713"
+  },
+  "blocks": {
+    "heading": {
+      "kind": "heading",
+      "text": { "template": "{text}{rule}", "ruleChar": "-", "ruleWidth": "text" },
+      "markdown": { "template": "## {text}" }
+    },
+    "field": {
+      "kind": "field",
+      "template": "{label} {value}{note}",
+      "affix": { "note": { "prefix": "  (", "suffix": ")" } }
+    },
+    "lane": { "kind": "entries", "labelTemplate": "{label}", "entryDepth": 1 },
+    "tree": { "kind": "tree", "labelTemplate": "{label}", "entryDepth": 0 },
+    "list": { "kind": "list", "entryDepth": 0, "emptyTemplate": "{emptyText}" },
+    "display": { "kind": "display", "jsonMode": "json" },
+    "line": { "kind": "line", "template": "{text}" },
+    "blank": { "kind": "blank", "template": "" }
+  }
+}

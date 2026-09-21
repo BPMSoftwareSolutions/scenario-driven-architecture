@@ -10,9 +10,9 @@
    All batches READ ONLY. Observed results recorded above each batch.
 
    ---------------------------------------------------------------------------
-   WHAT IS HARDCODED TODAY — enumerated from
+   WHAT THE PROFILE CARRIES — enumerated from the pre-profile
    languages/csharp/src/ScenarioKernel/bootstrap/DisplayOutput.cs
-   (Node and Python renderers carry the same 18 decisions.)
+   (Node and Python renderers still carry the same decisions until conformed.)
 
      #   line      literal                              produces
      1   17        "\u2713"                             the ✓
@@ -31,65 +31,92 @@
     14   134-137   label + " " + value                  field separator
     15   137       "  (" + note + ")"                   field note wrapper
     16   142/151/158  depth 1 / 0 / 0                   lane, tree, list start depth
-    17   139-172   8 type names in the switch           the drawable vocabulary
-    18   various   string.Join("\n", ...)               line separator
+     17   139-172   8 type names in the switch           declared: blocks map types, each naming a kernel rendering kind
+     18   various   string.Join("\n", ...)               declared: lineSeparator, block and document joins
 
    ---------------------------------------------------------------------------
-   THE STRATEGY, in one line: the renderer becomes a token+template evaluator.
-   No literal survives in code. The estate declares a PRESENTATION PROFILE;
-   the display document names one; the renderer resolves and applies it.
+   THE STRATEGY, in one line: the renderer is a token+template evaluator.
+   No presentation literal survives in code. The estate declares a PRESENTATION
+   PROFILE; the capability's declared display carries it; the renderer resolves
+   and applies it.
 
-     capability.semantics.cli.display.presentationProfileId   (optional override)
+     capability display declaration
+       semantics.cli.display.presentation    (declared profile, optional)
                     |
-                    v  falls back to
-     estate default profile  sfx-default-console.v1
+                    v  absent -> the kernel seed stands in
+     kernel seed  kernel/semantic-authority/consumer/display-presentation.seed.v1.json
                     |
                     v
-     sfx-display-presentation-profile.v1  -> marks, indent, affixes, templates
+     sfx-display-presentation-profile.v1  -> marks, indent, affixes, templates,
+                                             block vocabulary and kinds
                     |
                     v
-     DisplayOutput.* reads tokens. Contains zero presentation literals.
+     DisplayOutput.* evaluates declared templates and kinds only.
 
-   FAIL CLOSED, matching the existing DISPLAY_DOCUMENT_NOT_DECLARED:
-   no resolvable profile => DISPLAY_PRESENTATION_NOT_DECLARED. No built-in
-   fallback, or you are not data driven — you are data driven *by default*,
-   which is the same lock-in wearing a different coat.
+   FAIL CLOSED for anything declared: a declared profile missing a token an
+   emitted document needs yields DISPLAY_PRESENTATION_TOKEN_NOT_DECLARED; a
+   document naming an undeclared block type yields
+   DISPLAY_BLOCK_TYPE_NOT_DECLARED. The seed remains the one declared document
+   the kernel reads until the estate installs its profile, after which the seed
+   is unreachable.
    ============================================================================ */
 
 
 /* ---- S1  THE SEED PROFILE --------------------------------------------------
-   Every one of the 18 decisions above, expressed as data. Installing this and
-   changing nothing else must produce byte-identical output — that is the
-   migration's acceptance test.
-   OBSERVED: VALID JSON, 1050 bytes, 8 block types, marks round-trip (✓).
+   The exact document at
+   kernel/semantic-authority/consumer/display-presentation.seed.v1.json.
+   Every decision above, expressed as declared data: marks, indent, affixes,
+   templates, the block vocabulary and each block's kernel rendering kind.
+   Installing this and changing nothing else must produce byte-identical output
+   — that is the migration's acceptance test.
+   OBSERVED: execute this batch to record the seed's bytes, block-type count and
+   mark round-trip in the live estate. The row should read VALID JSON, 8 block
+   types and the seed's completed mark (✓).
    --------------------------------------------------------------------------- */
 DECLARE @profile nvarchar(max) = N'{
-  "profileType":"sfx-display-presentation-profile.v1",
-  "profileId":"sfx-default-console.v1",
-  "lineSeparator":"\n",
-  "marks":{"completed":"\u2713","failed":"\u00d7","unobserved":"\u2014"},
-  "markDefault":"",
-  "markSuffix":" ",
-  "indentUnit":"  ",
-  "entry":{
-    "order":["text","note","admission","timing"],
-    "affix":{
-      "text":{"prefix":"","suffix":""},
-      "note":{"prefix":"  (","suffix":")"},
-      "admission":{"prefix":" ","suffix":""},
-      "timing":{"prefix":"  ","suffix":""}
+  "profileType": "sfx-display-presentation-profile.v1",
+  "profileId": "sfx-default-console.v1",
+  "lineSeparator": "\n",
+  "marks": {
+    "completed": "\u2713",
+    "failed": "\u00d7",
+    "unobserved": "\u2014"
+  },
+  "markDefault": "",
+  "markSuffix": " ",
+  "indentUnit": "  ",
+  "entry": {
+    "order": ["text", "note", "admission", "timing"],
+    "affix": {
+      "text": { "prefix": "", "suffix": "" },
+      "note": { "prefix": "  (", "suffix": ")" },
+      "admission": { "prefix": " ", "suffix": "" },
+      "timing": { "prefix": "  ", "suffix": "" }
     }
   },
-  "blocks":{
-    "heading":{"text":{"template":"{text}{lineSeparator}{rule}","ruleChar":"-","ruleWidth":"text"},
-               "markdown":{"template":"## {text}"}},
-    "field":{"template":"{label} {value}{note}","affix":{"note":{"prefix":"  (","suffix":")"}}},
-    "lane":{"labelTemplate":"{label}","entryDepth":1},
-    "tree":{"labelTemplate":"{label}","entryDepth":0},
-    "list":{"entryDepth":0,"emptyTemplate":"{emptyText}"},
-    "display":{"jsonMode":"json"},
-    "line":{"template":"{text}"},
-    "blank":{"template":""}
+  "observation": {
+    "entryTemplate": "  {mark}{when}{entry}",
+    "edgeMark": "\u21b3",
+    "mechanicMark": "\u00b7",
+    "defaultMark": "\u2713"
+  },
+  "blocks": {
+    "heading": {
+      "kind": "heading",
+      "text": { "template": "{text}{rule}", "ruleChar": "-", "ruleWidth": "text" },
+      "markdown": { "template": "## {text}" }
+    },
+    "field": {
+      "kind": "field",
+      "template": "{label} {value}{note}",
+      "affix": { "note": { "prefix": "  (", "suffix": ")" } }
+    },
+    "lane": { "kind": "entries", "labelTemplate": "{label}", "entryDepth": 1 },
+    "tree": { "kind": "tree", "labelTemplate": "{label}", "entryDepth": 0 },
+    "list": { "kind": "list", "entryDepth": 0, "emptyTemplate": "{emptyText}" },
+    "display": { "kind": "display", "jsonMode": "json" },
+    "line": { "kind": "line", "template": "{text}" },
+    "blank": { "kind": "blank", "template": "" }
   }
 }';
 SELECT 'S1-seed-profile' AS result_set,

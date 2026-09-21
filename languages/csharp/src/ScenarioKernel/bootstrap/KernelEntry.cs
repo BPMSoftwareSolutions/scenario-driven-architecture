@@ -478,7 +478,8 @@ public static class KernelEntry
         Action<JsonObject>? onObservation = null,
         CancellationToken cancellationToken = default,
         Func<JsonObject, JsonObject>? prepareEnvelope = null,
-        JsonObject? outputContext = null)
+        JsonObject? outputContext = null,
+        Action<JsonObject>? onPresentation = null)
     {
         var started = Stopwatch.GetTimestamp();
         // The admitted consumer projector is the frozen TypeScript artifact
@@ -540,7 +541,8 @@ public static class KernelEntry
                 return await CommandCarrier.ExecuteDatabaseCommandAsync(
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
                     commandOperations, observationSink, cancellationToken,
-                    bootConfiguration.CredentialVault.RealizationId, outputContext);
+                    bootConfiguration.CredentialVault.RealizationId, outputContext,
+                    onPresentation: onPresentation);
             },
             cancellationToken);
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
@@ -618,6 +620,7 @@ public static class KernelEntry
             if (preflight.Values.TryGetValue("config", out var configFile) && configFile is not null)
                 bootConfiguration = RuntimeConfiguration.ReadRuntimeConfiguration(configFile.GetValue<string>());
             Action<JsonObject>? observe = null;
+            JsonObject? observationPresentation = null;
             if (Environment.GetEnvironmentVariable("SIDEFX_OBSERVE") == "1")
             {
                 if (jsonOutput)
@@ -626,12 +629,16 @@ public static class KernelEntry
                 else
                 {
                     // The declared display entry owns the streamed bytes; the
-                    // terminal renders the glyph, time and framing. --json keeps
-                    // the machine stream exactly as the estate reports it.
+                    // terminal renders the declared mark, time and framing.
+                    // The carrier resolves the selected capability's declared
+                    // presentation before it executes; the seed stands in until
+                    // then. --json keeps the machine stream exactly as the
+                    // estate reports it.
                     var clock = new DisplayOutput.StreamClock();
                     observe = value =>
                     {
-                        var line = DisplayOutput.ObservationLine(value, clock.Gap(value));
+                        var line = DisplayOutput.ObservationLine(value, clock.Gap(value),
+                            observationPresentation ?? DisplayOutput.SeedProfile);
                         if (line.Length > 0) errorWriter.Write(line + "\n");
                     };
                 }
@@ -672,6 +679,7 @@ public static class KernelEntry
                 var envelope = preflight.Envelope ? ReadEnvelope(inputReader) : new JsonObject();
                 var work = ExecuteKernelCommandAsync(envelope, bootConfiguration, commandOperations, observe,
                     prepareEnvelope: preflight.Envelope ? null : PrepareEnvelope,
+                    onPresentation: presentation => observationPresentation = presentation,
                     outputContext: new JsonObject
                     {
                         ["json"] = jsonOutput, ["envelope"] = preflight.Envelope,
