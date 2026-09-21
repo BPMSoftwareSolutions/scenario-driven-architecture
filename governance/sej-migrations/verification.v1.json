@@ -13,7 +13,8 @@
     "Cold load and warm decision performance recorded alongside the old baseline",
     "C# live-ground acceptance is included; require an ACCEPTED receipt to distinguish live execution from the existing no-connection early return",
     "Shared command-timing activation/render vectors in all five resolvers; native startup, async-span accounting, failure, and parent-descent timing regressions in the available CLI hosts",
-    "Shared command-output presentation/profile/projection-demand decisions in all five resolvers; human display, testimony and timing preservation with full projections on request in the three available CLI hosts"
+    "Shared command-output presentation/profile/projection-demand decisions in all five resolvers; human display, testimony and timing preservation with full projections on request in the three available CLI hosts",
+    "Shared graph-dispatch admission, plan, completion-reduction and join decisions in all five resolvers; native concurrent overlap, capacity/failure/deadline mechanisms and graph-v1 compatibility in C#, Node, Python, Go and Java"
   ],
   "commands": [
     {
@@ -24,13 +25,13 @@
     {
       "target": "python",
       "cwd": ".",
-      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py -q",
-      "posixCommand": "languages/python/.venv/bin/python -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py -q"
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py languages/python/tests/conformance/test_execution_graph.py -q",
+      "posixCommand": "languages/python/.venv/bin/python -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py languages/python/tests/conformance/test_execution_graph.py -q"
     },
     {
       "target": "csharp",
       "cwd": ".",
-      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests|FullyQualifiedName~CommandTimelineTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests|FullyQualifiedName~CommandTimelineTests|FullyQualifiedName~SemanticExecutionGraphConcurrentDispatchTests|FullyQualifiedName~SemanticExecutionGraphDispatchAdmissionTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
       "environment": {
         "MSBUILDDISABLENODEREUSE": "1",
         "DOTNET_CLI_USE_MSBUILD_SERVER": "0"
@@ -42,10 +43,15 @@
       "command": "go test ./platform -count=1"
     },
     {
+      "target": "go",
+      "cwd": "languages/go",
+      "command": "go test ./conformance -count=1"
+    },
+    {
       "target": "java",
       "cwd": ".",
-      "command": "powershell -NoProfile -Command \"javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java; if ($?) { javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java }; if ($?) { java -cp 'languages/java/target/sej-classes;languages/java/target/sej-test-classes' scenario.kernel.conformance.SejConformanceSuite }\"",
-      "posixCommand": "javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java && javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java && java -cp \"languages/java/target/sej-classes:languages/java/target/sej-test-classes\" scenario.kernel.conformance.SejConformanceSuite"
+      "command": "powershell -NoProfile -Command \"javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java; if ($?) { javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java }; if ($?) { java -cp 'languages/java/target/sej-classes;languages/java/target/sej-test-classes' scenario.kernel.conformance.SejConformanceSuite }; if ($?) { javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -sourcepath languages/java/src/main/java -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java }; if ($?) { java -ea -cp 'languages/java/target/sej-classes;languages/java/target/sej-test-classes' scenario.kernel.conformance.ConformanceSuite consumer }\"",
+      "posixCommand": "javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationProgram.java languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationRefusalException.java languages/java/src/main/java/scenario/kernel/adapters/JsonDocuments.java && javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java && java -cp \"languages/java/target/sej-classes:languages/java/target/sej-test-classes\" scenario.kernel.conformance.SejConformanceSuite && javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes -sourcepath languages/java/src/main/java -d languages/java/target/sej-test-classes languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java && java -ea -cp \"languages/java/target/sej-classes:languages/java/target/sej-test-classes\" scenario.kernel.conformance.ConformanceSuite consumer"
     }
   ],
   "budgets": {

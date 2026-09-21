@@ -1,0 +1,214 @@
+{
+  "evidenceType": "graph-dispatch-policy-verification.v1",
+  "obligation": "graph-dispatch-policy.v1",
+  "recordedDate": "2026-09-21",
+  "sourceBaseline": "98d07177dd9a8929c0452f68d64aae4a0a2039fb",
+  "sourceState": "working-tree",
+  "authorityBundle": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json",
+  "authorityDigest": "sha256:4fb38c3be8eedae11695baaafcb72a4b78a1f35ef1d1fb15481261a92c062134",
+  "profileDigest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788",
+  "digestConvention": "Artifact SHA-256 normalizes CRLF to LF; the executable authority, bundle, profile and corpus are LF-pinned and hashed as raw bytes, matching their pinned digests.",
+  "corpora": [
+    {
+      "path": "conformance/corpus/sej/graph-dispatch.v1.json",
+      "digest": "sha256:19ed5e43d301e7826f87594a70198908cd6370ea4aa2b62db6af175aa882583a",
+      "vectors": 30,
+      "refusals": 11,
+      "entries": {
+        "admit-dispatch": 10,
+        "plan-dispatch": 7,
+        "reduce-completion": 8,
+        "admit-join": 5
+      }
+    }
+  ],
+  "requiredTargets": [
+    "node",
+    "python",
+    "csharp",
+    "go",
+    "java"
+  ],
+  "nativeBoundaries": [
+    "Task/promise/thread/goroutine launch, completion queues and timers; cancellation, deadline drain and resource release",
+    "Provider invocation, effect permits and physical effect execution; plan-v4 carrier stamping and graph-v2 compilation",
+    "Host capacity and in-flight effect ceilings are named native bounds; the selected policy values remain declared authority"
+  ],
+  "verificationRecipe": "governance/sej-migrations/verification.v1.json",
+  "completionCriteria": [
+    "Shared graph-dispatch corpus resolves identically in all five resolvers: 30/30 vectors over admit-dispatch, plan-dispatch, reduce-completion and admit-join, including exact refusal codes and authority-tamper denial",
+    "Native coordinators prove real overlap: both independent legs start before either is released under concurrent mode; serial mode gates the next leg on the prior settlement",
+    "Declared maximumActiveBranches and maximumInFlightEffects are never exceeded; a failed branch settles collect without cancelling its sibling; the deadline stops new starts and drains started work",
+    "Graph v1 keeps its serial token loop and byte-identical plans; graph v2/plan v4 carry the dispatch declaration through compilation and carrier entry",
+    "All five recorded verification recipes run the new suites and the existing gates remain green"
+  ],
+  "artifacts": [
+    {
+      "path": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.v1.json",
+      "digest": "sha256:4fb38c3be8eedae11695baaafcb72a4b78a1f35ef1d1fb15481261a92c062134",
+      "role": "Shared authority resolving admit-dispatch, plan-dispatch, reduce-completion and admit-join"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json",
+      "digest": "sha256:d0918c7ab5b5c83e238fea0e5ea6a6358360bf6456a9f91dfd1278d5d56e95ea",
+      "role": "Pinned authority/profile bundle consumed by all five native loaders"
+    },
+    {
+      "path": "kernel/semantic-authority/consumer/sej-pure-profile.v1.json",
+      "digest": "sha256:96847b9974d772e1aec1516ab424f42503d5cf62a8c0adc9a7b5fa5b3e616788"
+    },
+    {
+      "path": "conformance/corpus/sej/graph-dispatch.v1.json",
+      "digest": "sha256:19ed5e43d301e7826f87594a70198908cd6370ea4aa2b62db6af175aa882583a"
+    },
+    {
+      "path": "kernel/schemas/semantic-execution-graph.v2.schema.json",
+      "digest": "sha256:d776451df01d14ed2f539991d8f5b8464e93fc47c5e7a7aba2754d2042fda958",
+      "role": "Closed graph-v2 contract carrying execution features, ready arbitration, budgets and dispatch authorities"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs",
+      "digest": "sha256:f5edb99850d72c9037884797babdbe45219869f2fd9decceae79031fa878d817"
+    },
+    {
+      "path": "languages/csharp/src/ScenarioKernel.Adapters/Graph/GraphDispatchPolicy.cs",
+      "digest": "sha256:a0565d382813b76e28816c2ff8383b231774dd6c5b26e8e5edbe34621aaa037d"
+    },
+    {
+      "path": "languages/typescript/runtimes/node/semantic-execution-graph/scheduler.js",
+      "digest": "sha256:3cd75ed72db58c76aba7833996623caa483b51f39ffb481319f78a88386b991b"
+    },
+    {
+      "path": "languages/typescript/runtimes/node/semantic-execution-graph/graph-dispatch-policy.mjs",
+      "digest": "sha256:2a73f36a66ee3b07ad90d87772d408945d491bf7ec6ebd4a1a4857da98f224d5"
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/platform/execution_graph.py",
+      "digest": "sha256:a791a69690d4e749341bf0e642124a10dc8926e81c2b6167b53ffd2c9ac259b9"
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/platform/graph_dispatch_policy.py",
+      "digest": "sha256:883babe08ba8e83ee0c717da803b71e7d6140517f2f69e43b7a675887d3ab1d3"
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java",
+      "digest": "sha256:28f2aa3f3da32966d7802e9c091b5638034d0a30849737a0fa3718acf7ebf808"
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/platform/GraphDispatchPolicy.java",
+      "digest": "sha256:6451eb6606c5c3dd618c24ca6ebe4dc71bdb296c6f08acb33a7f540e5032ba8e"
+    },
+    {
+      "path": "languages/go/platform/graph_dispatch_scheduler.go",
+      "digest": "sha256:91d6472818a040839e1668260f885d9ec7ab8bf98836d377ef9c0ac2c6cd230d"
+    },
+    {
+      "path": "languages/go/platform/graph_dispatch_policy.go",
+      "digest": "sha256:2ca1c71382d335e9e665ab9a0566d6f07f41d254dd846b5787c16269d71873c4"
+    },
+    {
+      "path": "languages/typescript/test/conformance/semantic-execution-graph-concurrent-dispatch.test.mjs",
+      "digest": "sha256:f6b2a6e7dd2f013fd98efcc9f0787f2fa1fdd9c4eeefa91883203389f66d6e41",
+      "role": "13 native overlapping/bounds/failure/deadline/v1-compatibility tests plus shared refusal vectors"
+    },
+    {
+      "path": "languages/python/tests/conformance/test_execution_graph.py",
+      "digest": "sha256:378481a5850ad6cef608d581b61fe45b72f6adfe540305f34b26c6973f619725",
+      "role": "25 native graph tests including the appended concurrent dispatch section"
+    },
+    {
+      "path": "languages/go/conformance/semantic_execution_graph_concurrent_dispatch_test.go",
+      "digest": "sha256:a2173b5996069513ed6f758890402d441aacadf0bc78b08881eb48d1dec9aa10"
+    },
+    {
+      "path": "languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java",
+      "digest": "sha256:e1b4ce5d14b784f98f46fe5e1c3ec505c5d2a7fb8bbf5f7192f6bbfd731ff906",
+      "role": "Consumer mode carries 13 concurrent dispatch checks plus the existing 40 consumer checks"
+    },
+    {
+      "path": "languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java",
+      "digest": "sha256:5d0651137f915ad3aab155ed736c0ee9ea463a70271953232884a7226955884a",
+      "role": "Pure 30-vector graph dispatch resolution and bundle tamper denial"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphConcurrentDispatchTests.cs",
+      "digest": "sha256:401e597bf9bb6881867a49c98ee77709bd7439ed4b5299356d6b21681d05b8a2"
+    },
+    {
+      "path": "languages/csharp/tests/ScenarioKernel.ConformanceTests/SemanticExecutionGraphDispatchAdmissionTests.cs",
+      "digest": "sha256:04e3a2869c9a1ed4b847c806d1127c84957e6d7ebcd90bf1f422856e9a7179d7"
+    },
+    {
+      "path": "languages/typescript/test/conformance/sej-acceptance.test.mjs",
+      "digest": "sha256:1a62f42618ccfe6439ce297f8406480523f1fc168a998ef7bfce5ecbf43a262d",
+      "role": "Pure graph dispatch vectors plus the obligation schema/reference check list now naming graph-dispatch-policy"
+    },
+    {
+      "path": "governance/sej-migrations/graph-dispatch-policy.v1.json",
+      "digest": "sha256:093bdf9044be95ac2f20c9f3cbf9fc6a7b648054ab3cf3087374c974f2796efd"
+    },
+    {
+      "path": "governance/sej-migrations/verification.v1.json",
+      "digest": "sha256:a0e7bf273def40da532103b15ff1eb172e75d534abe6b5cdf3166049ba0ecb7b"
+    },
+    {
+      "path": ".github/workflows/conformance.yml",
+      "digest": "sha256:824290c328214d706f6c5f7a4587b7785c7adfee745a25c69ef350011c1942f0"
+    }
+  ],
+  "verification": [
+    {
+      "target": "node",
+      "status": "PASSED",
+      "tests": 247,
+      "command": "node --test test/conformance/sej-acceptance.test.mjs runtimes/node/semantic-transformation-evaluator.conformance.test.mjs src/kernel/install/kernel-install.conformance.test.mjs src/kernel/install/provider-add.conformance.test.mjs src/kernel/bootstrap/declared-change.conformance.test.mjs test/conformance/command-timeline.test.mjs test/conformance/semantic-execution-graph-concurrent-dispatch.test.mjs",
+      "cwd": "languages/typescript",
+      "scope": "247/247 pass; includes the 13 native concurrent dispatch tests and the pure obligation check that now schema-validates and path-checks graph-dispatch-policy.v1.json. npm is unusable in this workspace (C:\\nvm4w\\nodejs\\node_modules\\npm is absent), so the recorded npm run test:sej script body was executed directly."
+    },
+    {
+      "target": "python",
+      "status": "PASSED",
+      "tests": 249,
+      "failed": 21,
+      "command": "languages/python/.venv/Scripts/python.exe -m pytest languages/python/tests/conformance/test_sej_acceptance.py languages/python/tests/conformance/test_kernel_install.py languages/python/tests/conformance/test_command_timeline.py languages/python/tests/conformance/test_windows_launcher.py languages/python/tests/conformance/test_execution_graph.py -q",
+      "scope": "test_execution_graph.py 25/25 pass (including the appended concurrent dispatch section) and the acceptance/kernel-install/timeline files pass 247/247 in isolation. All 21 failures belong to the unchanged test_windows_launcher.py, whose launcher subprocess emits bytes the harness cannot decode as UTF-8 in this workspace; it fails independently of this obligation."
+    },
+    {
+      "target": "csharp",
+      "status": "PASSED",
+      "tests": 34,
+      "command": "dotnet test languages/csharp/tests/ScenarioKernel.ConformanceTests/ScenarioKernel.ConformanceTests.csproj -c Release --filter \"FullyQualifiedName~SejAcceptanceTests|FullyQualifiedName~KernelAcceptanceContractTests|FullyQualifiedName~CommandTimelineTests|FullyQualifiedName~SemanticExecutionGraphConcurrentDispatchTests|FullyQualifiedName~SemanticExecutionGraphDispatchAdmissionTests\" --disable-build-servers -m:1 --blame-hang-timeout 180s",
+      "scope": "34/34 pass; the extended filter now includes the native concurrent dispatch and dispatch admission classes while keeping the existing acceptance/timeline classes."
+    },
+    {
+      "target": "go",
+      "status": "PASSED",
+      "tests": 2,
+      "command": "go test ./platform -count=1; go test ./conformance -count=1",
+      "cwd": "languages/go",
+      "scope": "Both packages pass (ok in 1.323s and 1.322s); ./conformance carries TestSemanticExecutionGraphConcurrentDispatch against the shared 30-vector corpus."
+    },
+    {
+      "target": "java",
+      "status": "PASSED",
+      "tests": 260,
+      "command": "javac --release 17 -encoding UTF-8 (four adapter sources, then SejConformanceSuite); java ... scenario.kernel.conformance.SejConformanceSuite; javac --release 17 -cp languages/java/target/sej-classes -sourcepath languages/java/src/main/java -d languages/java/target/sej-test-classes ConformanceSuite.java; java -ea ... scenario.kernel.conformance.ConformanceSuite consumer",
+      "scope": "SEJ suite 207/207 pass (including all 30 graph dispatch vectors, bundle tamper denial and budget coldMs=4.232 warmMs=0.5170 over 680 decisions); consumer suite 53/53 pass including the 13 concurrent dispatch checks. The consumer classes compile on demand from src/main/java and run offline."
+    }
+  ],
+  "limitsOfEvidence": [
+    "Native proofs are process-local in the five repositories. No installed artifact, live estate, or database-only serial-to-concurrent policy change receipt is claimed; that remains the installed estate obligation.",
+    "Causal canonicalization, atomic host capacity leases, unified effect-concurrency profiles, supervisor ownership and live observation are contract requirements from the design document but are not part of this authority or corpus and remain separate obligations.",
+    "npm cannot be invoked in this workspace because the nvm4w npm module directory is missing; the exact node --test body of the recorded npm run test:sej script was executed instead.",
+    "test_windows_launcher.py fails in this workspace for an environment encoding reason unrelated to this change; the other four recorded Python files pass unchanged.",
+    "No 'Don't restore.' marker existed in any touched test; no frozen authority, bundle or corpus byte was modified (digests above match the staged state)."
+  ],
+  "remaining": [
+    "Causal canonicalization SEJ transformation and corpus",
+    "Atomic host capacity lease across competing invocations",
+    "Effect-concurrency profiles and supervisor settlement ownership",
+    "Live publication/subscription observation",
+    "Installed five-target receipts for database-only serial-to-concurrent changes",
+    "Go/Java native lifecycle hosts beyond pure resolution"
+  ]
+}

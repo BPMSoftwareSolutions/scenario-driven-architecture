@@ -1,0 +1,80 @@
+{
+  "obligationType": "sej-migration-obligation.v1",
+  "id": "graph-dispatch-policy.v1",
+  "responsibility": "Resolve declaration-controlled concurrent dispatch admission, capacity/ready-order/failure/ownership bounds, completion settlement and join admission once in SEJ; each native coordinator supplies only start/completion, permit, cancellation and deadline mechanisms.",
+  "status": "IMPLEMENTED",
+  "sourceRevision": "98d07177dd9a8929c0452f68d64aae4a0a2039fb",
+  "sourceBodies": [
+    {
+      "path": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs",
+      "digest": "sha256:f5edb99850d72c9037884797babdbe45219869f2fd9decceae79031fa878d817",
+      "symbols": [
+        "SemanticExecutionGraphScheduler: concurrent v2 dispatch, start/completion split, deadline drain and join settlement"
+      ]
+    },
+    {
+      "path": "languages/typescript/runtimes/node/semantic-execution-graph/scheduler.js",
+      "digest": "sha256:3cd75ed72db58c76aba7833996623caa483b51f39ffb481319f78a88386b991b",
+      "symbols": [
+        "GraphTokenScheduler: concurrent v2 dispatch, branch permits, effect permits and deadline drain"
+      ]
+    },
+    {
+      "path": "languages/python/src/scenario_kernel/platform/execution_graph.py",
+      "digest": "sha256:a791a69690d4e749341bf0e642124a10dc8926e81c2b6167b53ffd2c9ac259b9",
+      "symbols": [
+        "SemanticExecutionGraphScheduler: concurrent v2 dispatch, start/completion split and join settlement"
+      ]
+    },
+    {
+      "path": "languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java",
+      "digest": "sha256:28f2aa3f3da32966d7802e9c091b5638034d0a30849737a0fa3718acf7ebf808",
+      "symbols": [
+        "SemanticExecutionGraphScheduler: dispatch invocation, start/completion split, deadline drain and join settlement"
+      ]
+    },
+    {
+      "path": "languages/go/platform/graph_dispatch_scheduler.go",
+      "digest": "sha256:91d6472818a040839e1668260f885d9ec7ab8bf98836d377ef9c0ac2c6cd230d",
+      "symbols": [
+        "SemanticExecutionGraphScheduler.executeConcurrentV2: dispatch invocation, start/completion split and join settlement"
+      ]
+    }
+  ],
+  "contracts": [
+    "kernel/schemas/semantic-transformation-authority.schema.json",
+    "kernel/schemas/semantic-transformation-profile.v1.schema.json",
+    "kernel/schemas/semantic-transformation-bundle.v1.schema.json",
+    "kernel/schemas/semantic-execution-graph.v2.schema.json"
+  ],
+  "authorityBundle": "kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json",
+  "corpora": [
+    "conformance/corpus/sej/graph-dispatch.v1.json"
+  ],
+  "requiredTargets": [
+    "node",
+    "python",
+    "csharp",
+    "go",
+    "java"
+  ],
+  "nativeBoundaries": [
+    "Task/promise/thread/goroutine launch, completion queues and timers; cancellation, deadline drain and resource release",
+    "Provider invocation, effect permits and physical effect execution; plan-v4 carrier stamping and graph-v2 compilation",
+    "Host capacity and in-flight effect ceilings are named native bounds; the selected policy values remain declared authority"
+  ],
+  "verificationRecipe": "governance/sej-migrations/verification.v1.json",
+  "reuse": [
+    "sej-pure.v1 operations and the five admitted pure-program loaders",
+    "Existing graph-v1 serial token loop and compiler; v1 plans remain byte-identical",
+    "Existing execution-graph admission, provider, testimony and effect mechanisms"
+  ],
+  "nextObligation": null,
+  "completionCriteria": [
+    "Shared graph-dispatch corpus resolves identically in all five resolvers: 30/30 vectors over admit-dispatch, plan-dispatch, reduce-completion and admit-join, including exact refusal codes and authority-tamper denial",
+    "Native coordinators prove real overlap: both independent legs start before either is released under concurrent mode; serial mode gates the next leg on the prior settlement",
+    "Declared maximumActiveBranches and maximumInFlightEffects are never exceeded; a failed branch settles collect without cancelling its sibling; the deadline stops new starts and drains started work",
+    "Graph v1 keeps its serial token loop and byte-identical plans; graph v2/plan v4 carry the dispatch declaration through compilation and carrier entry",
+    "All five recorded verification recipes run the new suites and the existing gates remain green"
+  ]
+}

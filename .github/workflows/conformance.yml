@@ -58,11 +58,11 @@ jobs:
       - name: Node kernel conformance
         run: npm --prefix languages/typescript test
 
-      - name: Go native SEJ and platform conformance
+      - name: Go native SEJ, platform, and conformance package
         working-directory: languages/go
-        run: go test ./platform -count=1
+        run: go test ./platform ./conformance -count=1
 
-      - name: Java native SEJ conformance
+      - name: Java native SEJ and consumer graph conformance
         run: |
           javac --release 17 -encoding UTF-8 -d languages/java/target/sej-classes \
             languages/java/src/main/java/scenario/kernel/adapters/SemanticTransformationEngine.java \
@@ -74,3 +74,9 @@ jobs:
             languages/java/src/test/java/scenario/kernel/conformance/SejConformanceSuite.java
           java -cp "languages/java/target/sej-classes:languages/java/target/sej-test-classes" \
             scenario.kernel.conformance.SejConformanceSuite
+          javac --release 17 -encoding UTF-8 -cp languages/java/target/sej-classes \
+            -sourcepath languages/java/src/main/java \
+            -d languages/java/target/sej-test-classes \
+            languages/java/src/test/java/scenario/kernel/conformance/ConformanceSuite.java
+          java -ea -cp "languages/java/target/sej-classes:languages/java/target/sej-test-classes" \
+            scenario.kernel.conformance.ConformanceSuite consumer
