@@ -8,10 +8,12 @@ using static ScenarioKernel.Adapters.Graph.SemanticExecutionGraphCompiler;
 namespace ScenarioKernel.Adapters.Graph;
 
 /// <summary>
-/// Target-native compiler for sda-semantic-execution-graph.v1. Faithful port of
-/// the Node semantic-execution-graph compiler, its transformation compiler,
-/// normalizer and admission validator. Canonical graph digits are compared
-/// across targets, so ordering and digest normalization must reproduce Node.
+/// Target-native compiler for sda-semantic-execution-graph.v1 and v2. Faithful
+/// port of the Node semantic-execution-graph compiler, its transformation
+/// compiler, normalizer and admission validator. Canonical graph digits are
+/// compared across targets, so ordering and digest normalization must reproduce
+/// Node. The v2 path copies the declared dispatch, budget and feature authority;
+/// v1 output bytes are unchanged.
 /// </summary>
 public sealed class SemanticExecutionGraphCompiler
 {
@@ -457,9 +459,10 @@ public sealed class SemanticExecutionGraphCompiler
             edgeGroups.Add((JsonObject)declared!.DeepClone());
         foreach (var declared in (sources["recurrenceAuthorities"] as JsonArray) ?? new JsonArray())
             recurrenceAuthorities.Add((JsonObject)declared!.DeepClone());
-        var graph = GraphCanonical.Normalize(new JsonObject
+        var graphV2 = OptionalText(sources["graphType"]) == "sda-semantic-execution-graph.v2";
+        var graphObject = new JsonObject
         {
-            ["graphType"] = "sda-semantic-execution-graph.v1",
+            ["graphType"] = graphV2 ? "sda-semantic-execution-graph.v2" : "sda-semantic-execution-graph.v1",
             ["graphId"] = $"graph:{capabilityId}",
             ["graphVersion"] = "1.0.0",
             ["rootCellId"] = $"cell:scenario:{rootScenarioId}",
@@ -476,7 +479,11 @@ public sealed class SemanticExecutionGraphCompiler
             ["edgeGroups"] = new JsonArray(edgeGroups.Select(item => (JsonNode)item.DeepClone()).ToArray()),
             ["recurrenceAuthorities"] = new JsonArray(recurrenceAuthorities.Select(item => (JsonNode)item.DeepClone()).ToArray()),
             ["requiredProviderSlots"] = new JsonArray(requiredProviderSlots.Select(item => (JsonNode)item.DeepClone()).ToArray())
-        });
+        };
+        if (graphV2)
+            foreach (var key in new[] { "requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities" })
+                if (sources[key] is not null) graphObject[key] = sources[key]!.DeepClone();
+        var graph = GraphCanonical.Normalize(graphObject);
         var admission = validator.Validate(graph);
         if (admission["disposition"]!.GetValue<string>() != "ADMITTED")
             throw new InvalidOperationException($"SEMANTIC_EXECUTION_GRAPH_REJECTED: {admission["findings"]!.ToJsonString()}");
@@ -1033,6 +1040,26 @@ internal sealed class SemanticExecutionGraphValidator
                 .Concat(((JsonArray)overlay["physicalEdges"]!).Select(edge => edge!["edgeId"]!.GetValue<string>())))
                 if (canonicalIds.Contains(identity))
                     findings.Add(Finding("OVERLAY_SEMANTIC_MUTATION", identity, "Overlay physical identities cannot replace canonical identities."));
+        }
+        if (OptionalText(graph["graphType"]) == "sda-semantic-execution-graph.v2")
+        {
+            var graphId = graph["graphId"]!.GetValue<string>();
+            if (graph["requiredExecutionFeatures"] is not JsonArray requiredExecutionFeatures || requiredExecutionFeatures.Count == 0)
+                findings.Add(Finding("MISSING_REQUIRED_EXECUTION_FEATURES", graphId, "Graph-v2 requires the execution features it declares."));
+            if (OptionalText(graph["readyArbitration"]) != "causal-activation-order.v1")
+                findings.Add(Finding("READY_ARBITRATION_UNSUPPORTED", graphId, "Graph-v2 requires the causal-activation-order.v1 ready arbitration."));
+            var declaredDispatchAuthorityIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var authority in (graph["dispatchAuthorities"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+                if (OptionalText(authority["dispatchAuthorityId"]) is { } authorityId)
+                    declaredDispatchAuthorityIds.Add(authorityId);
+            foreach (var group in ((JsonArray)graph["edgeGroups"]!).OfType<JsonObject>())
+            {
+                if (OptionalText(group["kind"]) != "broadcast") continue;
+                var groupId = group["groupId"]!.GetValue<string>();
+                var dispatchAuthorityId = OptionalText(group["dispatchAuthorityId"]);
+                if (dispatchAuthorityId is null || !declaredDispatchAuthorityIds.Contains(dispatchAuthorityId))
+                    findings.Add(Finding("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED", groupId, "Every graph-v2 broadcast group requires a declared dispatch authority."));
+            }
         }
         var normalizedOnce = GraphCanonical.Normalize(graph);
         var normalizedTwice = GraphCanonical.Normalize(normalizedOnce);

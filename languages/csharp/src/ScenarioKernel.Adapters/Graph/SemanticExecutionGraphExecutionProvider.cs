@@ -221,14 +221,18 @@ public static class SemanticExecutionGraphExecutionProvider
                 new JsonObject { ["canonicalGraph"] = graph.DeepClone(), ["canonicalGraphDigest"] = digest });
         }
         if (overlay["canonicalGraphDigest"] is null) overlay["canonicalGraphDigest"] = digest;
+        var graphV2 = graph["graphType"]?.GetValue<string>() == "sda-semantic-execution-graph.v2";
         var resolvedPlan = new JsonObject
         {
-            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["executionEmbodimentPlanType"] = graphV2 ? "consumer-execution-embodiment-plan.v4" : "consumer-execution-embodiment-plan.v3",
             ["target"] = carrier["target"]?.GetValue<string>() ?? "node",
             ["canonicalGraph"] = graph.DeepClone(),
             ["canonicalGraphDigest"] = digest,
             ["realizationOverlay"] = overlay.DeepClone()
         };
+        if (graphV2)
+            foreach (var key in new[] { "dispatchAuthorities", "executionBudget", "readyArbitration", "requiredExecutionFeatures" })
+                if ((graph[key] ?? carrier[key]) is JsonNode declared) resolvedPlan[key] = declared.DeepClone();
         if (carrier["contractCatalog"] is JsonObject catalog) resolvedPlan["contractCatalog"] = catalog.DeepClone();
         return resolvedPlan;
     }

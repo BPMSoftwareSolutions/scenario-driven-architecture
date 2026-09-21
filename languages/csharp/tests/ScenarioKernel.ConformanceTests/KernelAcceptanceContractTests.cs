@@ -454,6 +454,7 @@ public sealed class KernelAcceptanceContractTests
         }
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public void The_installed_csharp_kernel_passes_the_declared_acceptance_against_the_live_ground()
     {

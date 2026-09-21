@@ -46,7 +46,9 @@ public sealed record GraphExecutionContext(
     }
 }
 
-/// <summary>Target-native scheduler over immutable plan-v3 graph data.</summary>
+/// <summary>Target-native scheduler over immutable plan-v3/graph-v1 data and
+/// plan-v4/graph-v2 data; graph-v2 dispatch authority is admitted by the shared
+/// SEJ policy in the constructor, before any provider runs.</summary>
 public sealed class SemanticExecutionGraphScheduler
 {
     private sealed record Token(
@@ -58,7 +60,72 @@ public sealed class SemanticExecutionGraphScheduler
         IReadOnlyList<string?>? ReturnIterationIds = null,
         IReadOnlyList<JsonNode?>? DecompositionInputs = null,
         JsonNode? EnteringInput = null,
-        string? ReturnSourceCellId = null);
+        string? ReturnSourceCellId = null,
+        // Graph-v2 activation identity. A broadcast activation key is shared by
+        // every leg of one declared broadcast activation and by its downstream
+        // tokens, so join settlements never mix separate activations of the
+        // same static group. Only the direct leg token carries the admitted
+        // dispatch authority and its declared branch ordinal.
+        string? BroadcastActivationKey = null,
+        string? DispatchAuthorityId = null,
+        int BranchOrdinal = 0,
+        long ActivationOrder = 0,
+        // The provider activation whose declared port input this physical cell
+        // consumes; it replaces the static-cell lookup used by graph-v1.
+        string? ProviderActivationKey = null);
+
+    // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
+    // settlements are keyed by activation identity, never by a static cell id,
+    // so repeated and nested activations cannot overwrite each other.
+    private sealed class InvocationFrame
+    {
+        public Dictionary<string, int> Occurrences { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, JsonNode?> PortInputByProviderActivation { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> BroadcastActivationOrdinals { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string> DispatchAuthorityByActivation { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, JsonObject> JoinSettlementStates { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> EnqueuedJoinActivations { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, (DateTimeOffset Wall, long Monotonic)> PendingTimings { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> ActiveBranchScopes { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> RecurrenceCounts { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int> RecurrenceLimits { get; } = new(StringComparer.Ordinal);
+        public Queue<Token> Ready { get; } = new();
+        public List<PendingStart> Pending { get; } = [];
+        public List<InFlightOperation> InFlight { get; } = [];
+        public JsonArray CellTestimony { get; } = new();
+        public JsonArray EdgeTestimony { get; } = new();
+        public int LogicalOrder { get; set; }
+        public long NextActivationOrder { get; set; }
+        public GraphProviderOutcome? Terminal { get; set; }
+    }
+
+    // Everything before the provider call, resolved once by the coordinator.
+    // An immediate outcome (fold, junction, descent, rejection) commits without
+    // ever holding an effect permit; a provider start becomes an owned task.
+    private sealed record PreparedCell(
+        JsonObject Cell,
+        string ExecutionId,
+        string? Profile,
+        JsonNode? ProviderInput,
+        GraphProvider? Provider,
+        GraphExecutionContext? Context,
+        GraphProviderOutcome? Immediate)
+    {
+        public static PreparedCell FromImmediate(JsonObject cell, string executionId, GraphProviderOutcome outcome, string? profile) =>
+            new(cell, executionId, profile, null, null, null, outcome);
+    }
+
+    private sealed record PendingStart(
+        PreparedCell Prepared,
+        Token Token,
+        string? AuthorityId,
+        DateTimeOffset StartedAt,
+        long StartedMono,
+        long StartSequence);
+
+    private sealed record InFlightOperation(
+        PendingStart Start,
+        Task<GraphProviderOutcome> Operation);
 
     private readonly JsonObject graph;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
@@ -81,6 +148,11 @@ public sealed class SemanticExecutionGraphScheduler
     private readonly Dictionary<string, string> scenarioAncestorByCellId = new(StringComparer.Ordinal);
     private JsonNode? rootInput;
 
+    /// <summary>The admitted dispatch authorities when this scheduler owns a
+    /// graph-v2 plan; the shared resolver's ruling is stored before any provider
+    /// can run and is preserved for the invocation's bookkeeping.</summary>
+    public JsonObject? DispatchAdmission { get; private init; }
+
     public SemanticExecutionGraphScheduler(
         JsonObject plan,
         IReadOnlyDictionary<string, GraphProvider> providers,
@@ -90,15 +162,31 @@ public sealed class SemanticExecutionGraphScheduler
         Func<DateTimeOffset>? wallClock = null,
         Func<long>? monotonicClock = null)
     {
-        if (plan["executionEmbodimentPlanType"]?.GetValue<string>() != "consumer-execution-embodiment-plan.v3")
+        var planType = plan["executionEmbodimentPlanType"]?.GetValue<string>();
+        if (planType is not ("consumer-execution-embodiment-plan.v3" or "consumer-execution-embodiment-plan.v4"))
             throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
         graph = plan["canonicalGraph"]?.AsObject() ?? throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
-        var overlay = plan["realizationOverlay"]?.AsObject() ?? throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_OVERLAY_V1");
-        if (graph["graphType"]?.GetValue<string>() != "sda-semantic-execution-graph.v1")
+        var graphType = graph["graphType"]?.GetValue<string>();
+        var dispatchGraphV2 = graphType == "sda-semantic-execution-graph.v2";
+        if (planType != (dispatchGraphV2 ? "consumer-execution-embodiment-plan.v4" : "consumer-execution-embodiment-plan.v3"))
+            throw new InvalidOperationException(dispatchGraphV2 ? "GRAPH_SCHEDULER_REQUIRES_PLAN_V4" : "GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
+        if (graphType is not ("sda-semantic-execution-graph.v1" or "sda-semantic-execution-graph.v2"))
             throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
+        var overlay = plan["realizationOverlay"]?.AsObject() ?? throw new InvalidOperationException("GRAPH_SCHEDULER_REQUIRES_OVERLAY_V1");
         var digest = Digest(graph);
         if (plan["canonicalGraphDigest"]?.GetValue<string>() != digest || overlay["canonicalGraphDigest"]?.GetValue<string>() != digest)
             throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
+        if (dispatchGraphV2)
+        {
+            DispatchAdmission = AdmitDeclaredDispatch(plan);
+            // The first admitted profile settles declared joins with the shared
+            // all-required reducer. A graph declaring any other join policy is
+            // refused here, before a provider can run.
+            foreach (var group in graph["edgeGroups"]!.AsArray().OfType<JsonObject>())
+                if (string.Equals(Text(group, "kind"), "join", StringComparison.Ordinal)
+                    && !string.Equals(Text(group, "policy"), "all-required", StringComparison.Ordinal))
+                    throw new InvalidOperationException("GRAPH_DISPATCH_JOIN_POLICY_UNSUPPORTED");
+        }
         this.providers = providers;
         this.projectBinding = projectBinding;
         this.admitContract = admitContract;
@@ -126,7 +214,48 @@ public sealed class SemanticExecutionGraphScheduler
         }
     }
 
+    // Graph-v2 admission is the shared resolver's ruling, computed from host
+    // facts before any provider can run. Missing or unadmitted execution
+    // features and undeclared broadcast dispatch authorities refuse here;
+    // dispatch declarations the shared policy rejects propagate as its refusal.
+    private JsonObject AdmitDeclaredDispatch(JsonObject plan)
+    {
+        var requiredExecutionFeatures =
+            (graph["requiredExecutionFeatures"] ?? plan["requiredExecutionFeatures"]) as JsonArray;
+        if (requiredExecutionFeatures is null || requiredExecutionFeatures.Count == 0
+            || requiredExecutionFeatures.Any(feature => feature is not JsonValue value
+                || !value.TryGetValue<string>(out var name)
+                || !GraphDispatchPolicy.AdmitsExecutionFeature(name)))
+            throw new InvalidOperationException("REQUIRED_EXECUTION_FEATURE_UNSUPPORTED");
+        var readyArbitration = (graph["readyArbitration"] ?? plan["readyArbitration"])?.GetValue<string>();
+        if (readyArbitration != "causal-activation-order.v1")
+            throw new InvalidOperationException("READY_ARBITRATION_UNSUPPORTED");
+        var dispatchAuthorities =
+            (graph["dispatchAuthorities"] ?? plan["dispatchAuthorities"]) as JsonArray ?? new JsonArray();
+        var declaredAuthorityIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var authority in dispatchAuthorities.OfType<JsonObject>())
+            if (authority["dispatchAuthorityId"]?.GetValue<string>() is { Length: > 0 } authorityId)
+                declaredAuthorityIds.Add(authorityId);
+        foreach (var group in graph["edgeGroups"]!.AsArray().OfType<JsonObject>())
+            if (string.Equals(Text(group, "kind"), "broadcast", StringComparison.Ordinal)
+                && (group["dispatchAuthorityId"]?.GetValue<string>() is not { Length: > 0 } dispatchAuthorityId
+                    || !declaredAuthorityIds.Contains(dispatchAuthorityId)))
+                throw new InvalidOperationException("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED");
+        return GraphDispatchPolicy.Admit(dispatchAuthorities, requiredExecutionFeatures);
+    }
+
     public async ValueTask<JsonObject> ExecuteAsync(
+        JsonNode? input,
+        string? suppliedRootExecutionId = null,
+        CancellationToken cancellationToken = default) =>
+        DispatchAdmission is null
+            ? await ExecuteSerialV1Async(input, suppliedRootExecutionId, cancellationToken)
+            : await ExecuteConcurrentV2Async(input, suppliedRootExecutionId, cancellationToken);
+
+    // Graph-v1's exact token loop, moved verbatim. Graph-v1 digests, testimony
+    // order and observed path digests must remain byte-identical, so this body
+    // never consults the dispatch admission.
+    private async ValueTask<JsonObject> ExecuteSerialV1Async(
         JsonNode? input,
         string? suppliedRootExecutionId = null,
         CancellationToken cancellationToken = default)
@@ -435,6 +564,576 @@ public sealed class SemanticExecutionGraphScheduler
         return rootInput;
     }
 
+    // Graph-v2 bounded concurrent dispatch. One owner loop serializes every
+    // graph mutation: it starts exactly the operations the shared plan-dispatch
+    // admits, awaits the next owned completion without awaiting any operation
+    // inline, commits it here, enqueues its routed contribution and repeats.
+    // Worker continuations never touch the ready queue, joins or testimony.
+    private async ValueTask<JsonObject> ExecuteConcurrentV2Async(
+        JsonNode? input,
+        string? suppliedRootExecutionId,
+        CancellationToken cancellationToken)
+    {
+        var rootExecutionId = string.IsNullOrWhiteSpace(suppliedRootExecutionId)
+            ? $"execution:{graph["graphId"]!.GetValue<string>()}" : suppliedRootExecutionId;
+        rootInput = input;
+        var invocation = new InvocationFrame();
+        invocation.Ready.Enqueue(new Token(graph["rootCellId"]!.GetValue<string>(), input?.DeepClone(), null));
+        foreach (var (authorityId, authority) in recurrences)
+        {
+            var limit = authority["maximumIterations"]!.GetValue<int>();
+            if (authority["budgetContractId"] is not null && authority["budgetValuePath"] is JsonValue pathValue)
+            {
+                if (!await Admit(authority["budgetContractId"]!.GetValue<string>(), input, cancellationToken))
+                    throw new InvalidOperationException($"RECURRENCE_BUDGET_CONTRACT_REJECTED: '{authorityId}'.");
+                var declared = AtDeclaredPath(input, pathValue.GetValue<string>());
+                if (declared is not JsonValue budgetValue || !budgetValue.TryGetValue<int>(out var budget) || budget < 1)
+                    throw new InvalidOperationException($"RECURRENCE_BUDGET_VALUE_REJECTED: '{authorityId}'.");
+                limit = Math.Min(limit, budget);
+            }
+            invocation.RecurrenceLimits[authorityId] = limit;
+        }
+        var declaredAuthorities = (graph["dispatchAuthorities"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>().ToList();
+        var authorityById = declaredAuthorities.ToDictionary(
+            authority => Text(authority, "dispatchAuthorityId"), authority => authority, StringComparer.Ordinal);
+        var admissions = DispatchAdmission!["admissions"]!.AsArray().OfType<JsonObject>()
+            .ToDictionary(item => item["dispatchAuthorityId"]!.GetValue<string>(), item => item, StringComparer.Ordinal);
+        // Invocation-wide effect capacity is the admitted authority bound; a
+        // graph with no declared authority falls back to its declared budget or
+        // to the verified host ceiling.
+        var effectCeiling = admissions.Count == 0
+            ? graph["executionBudget"]?["maximumInFlightEffects"]?.GetValue<int>() ?? GraphDispatchPolicy.HostMaximumInFlightEffects
+            : admissions.Values.Min(item => item["effectPermits"]!.GetValue<int>());
+        // The declared deadline starts when the invocation enters admission. It
+        // is a scheduling fact for plan-dispatch; it never cancels siblings.
+        var deadlineAt = graph["executionBudget"]?["deadlineMs"]?.GetValue<int>() is { } deadlineMs
+            ? monotonicClock() + (long)deadlineMs * Stopwatch.Frequency / 1000
+            : long.MaxValue;
+        bool DeadlineExpired() => monotonicClock() >= deadlineAt;
+        long startSequence = 0;
+        while (invocation.Ready.Count > 0 || invocation.Pending.Count > 0 || invocation.InFlight.Count > 0)
+        {
+            var cancelled = cancellationToken.IsCancellationRequested;
+            var deadlineExpired = DeadlineExpired();
+            if (cancelled || deadlineExpired)
+            {
+                // Stop starting: queued and unprocessed tokens are dropped, and
+                // no sibling cancellation is requested. Started operations are
+                // drained before this invocation returns.
+                invocation.Ready.Clear();
+                if (invocation.Pending.Count > 0)
+                    StartPlannedOperations(invocation, declaredAuthorities, authorityById, admissions, effectCeiling, cancelled, deadlineExpired, cancellationToken);
+                invocation.Pending.Clear();
+                if (invocation.InFlight.Count == 0) break;
+                await AwaitNextCompletionAsync(invocation, rootExecutionId, cancellationToken);
+                continue;
+            }
+            if (invocation.Ready.Count > 0)
+            {
+                var token = invocation.Ready.Dequeue();
+                await ProcessReadyTokenAsync(invocation, token, rootExecutionId, startSequence++, cancellationToken);
+                continue;
+            }
+            if (invocation.Pending.Count > 0)
+            {
+                StartPlannedOperations(invocation, declaredAuthorities, authorityById, admissions, effectCeiling, cancelled: false, deadlineExpired: false, cancellationToken);
+                continue;
+            }
+            await AwaitNextCompletionAsync(invocation, rootExecutionId, cancellationToken);
+        }
+        if (cancellationToken.IsCancellationRequested)
+            // Graph-v1 surfaces a cancelled command as OperationCanceledException.
+            // The concurrent path drains every started operation first and then
+            // raises the same exception shape; the deliberate difference is that
+            // already-started sibling work is observed and committed first.
+            cancellationToken.ThrowIfCancellationRequested();
+        if (DeadlineExpired()) throw new InvalidOperationException("GRAPH_DISPATCH_DEADLINE_EXPIRED");
+        var terminal = invocation.Terminal ?? throw new InvalidOperationException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
+        var pathCells = new JsonArray(invocation.CellTestimony.Select(item => item!.AsObject())
+            .OrderBy(item => item["logicalOrder"]?.GetValue<int>() ?? 0)
+            .Select(source => (JsonNode)new JsonObject
+            {
+                ["cellId"] = source["cellId"]!.DeepClone(), ["occurrenceId"] = source["occurrenceId"]!.DeepClone(), ["iterationId"] = source["iterationId"]?.DeepClone(),
+                ["outcomeVariant"] = source["outcomeVariant"]!.DeepClone(), ["disposition"] = source["disposition"]!.DeepClone()
+            }).ToArray());
+        var pathEdges = new JsonArray(invocation.EdgeTestimony.Select(item => item!.AsObject())
+            .OrderBy(item => item["logicalOrder"]?.GetValue<int>() ?? 0)
+            .Select(source => (JsonNode)new JsonObject
+            {
+                ["edgeId"] = source["edgeId"]!.DeepClone(), ["iterationId"] = source["iterationId"]?.DeepClone(),
+                ["admissionDisposition"] = source["admissionDisposition"]!.DeepClone()
+            }).ToArray());
+        return new JsonObject
+        {
+            ["disposition"] = terminal.Disposition,
+            ["outcome"] = terminal.OutcomeValue?.DeepClone(),
+            ["outcomeVariant"] = terminal.OutcomeVariant,
+            ["cellTestimony"] = invocation.CellTestimony,
+            ["edgeTestimony"] = invocation.EdgeTestimony,
+            ["observedPathDigest"] = Digest(new JsonObject { ["cells"] = pathCells, ["edges"] = pathEdges })
+        };
+    }
+
+    // Resolves one ready token through the coordinator. Immediate work commits
+    // inline; a provider start becomes a pending operation for the next plan.
+    private async ValueTask ProcessReadyTokenAsync(
+        InvocationFrame invocation,
+        Token token,
+        string rootExecutionId,
+        long startSequence,
+        CancellationToken cancellationToken)
+    {
+        if (!cells.TryGetValue(token.CellId, out var cell)) throw new InvalidOperationException($"UNEXPECTED_CELL_EXECUTED: '{token.CellId}'");
+        var occurrence = invocation.Occurrences[token.CellId] = invocation.Occurrences.GetValueOrDefault(token.CellId) + 1;
+        var executionId = token.ReturnExecutionId ?? $"{rootExecutionId}:{token.CellId}:{occurrence}";
+        if (!parentExecutionIdByExecutionId.ContainsKey(executionId))
+            parentExecutionIdByExecutionId[executionId] = token.ParentExecutionId;
+        if (!cellIdByExecutionId.ContainsKey(executionId))
+            cellIdByExecutionId[executionId] = token.CellId;
+        if (token.ReturnExecutionId is null && Text(cell, "altitude") == "scenario")
+            scenarioInputByExecutionId[executionId] = token.Input;
+        var cellStartedAt = wallClock();
+        var cellStartedMono = monotonicClock();
+        if (token.ReturnExecutionId is not null && invocation.PendingTimings.Remove(executionId, out var entered))
+            (cellStartedAt, cellStartedMono) = entered;
+        if (decompositions.TryGetValue(token.CellId, out var decomposition) && token.ReturnExecutionId is null)
+        {
+            if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
+            {
+                var rejected = new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected");
+                var rejectedEntry = new JsonObject
+                {
+                    ["testimonyType"] = "cell-execution-testimony.v1",
+                    ["cellId"] = token.CellId,
+                    ["cellAltitude"] = cell["altitude"]?.DeepClone(),
+                    ["cellExecutionId"] = executionId,
+                    ["rootExecutionId"] = rootExecutionId,
+                    ["parentCellExecutionId"] = token.ParentExecutionId,
+                    ["occurrenceId"] = executionId,
+                    ["outcomeVariant"] = rejected.OutcomeVariant,
+                    ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+                    ["disposition"] = rejected.Disposition,
+                    ["selectedEdgeIds"] = new JsonArray(),
+                    ["logicalOrder"] = invocation.LogicalOrder++
+                };
+                AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
+                AttachSemanticAddress(rejectedEntry, cell);
+                StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
+                invocation.CellTestimony.Add(rejectedEntry);
+                observationSink?.Invoke(rejectedEntry);
+                invocation.Terminal = rejected;
+                return;
+            }
+            foreach (var entry in decomposition["entryCellIds"]!.AsArray().Select(item => item!.GetValue<string>()).Order())
+                invocation.Ready.Enqueue(new Token(
+                    entry,
+                    token.Input?.DeepClone(),
+                    executionId,
+                    IterationId: token.IterationId,
+                    ReturnIterationIds: (token.ReturnIterationIds ?? Array.Empty<string?>())
+                        .Append(token.IterationId).ToArray(),
+                    DecompositionInputs: (token.DecompositionInputs ?? Array.Empty<JsonNode?>())
+                        .Append(token.Input?.DeepClone()).ToArray(),
+                    BroadcastActivationKey: token.BroadcastActivationKey));
+            invocation.PendingTimings[executionId] = (cellStartedAt, cellStartedMono);
+            return;
+        }
+        PreparedCell prepared;
+        if (token.ReturnExecutionId is not null &&
+            string.Equals(cell["execution"]?["authorityId"]?.GetValue<string>(), "operation:sda-authority-transformation-port.v1", StringComparison.Ordinal))
+        {
+            var enteringInput = token.EnteringInput?.DeepClone() ?? token.Input?.DeepClone();
+            prepared = await PrepareCellAsync(
+                cell,
+                enteringInput,
+                enteringInput,
+                executionId,
+                rootExecutionId!,
+                ScenarioRootInput(Text(cell, "cellId"), token.ParentExecutionId),
+                token.ProviderActivationKey,
+                invocation,
+                cancellationToken);
+        }
+        else if (token.ReturnExecutionId is not null)
+        {
+            GraphProviderOutcome? descentOutcome = null;
+            if (cells.TryGetValue(token.ReturnSourceCellId ?? string.Empty, out var returnSource)
+                && Text(returnSource, "altitude") == "physical"
+                && returnSource["parentCellId"]?.GetValue<string>() is { } providerParentCellId
+                && cells.TryGetValue(providerParentCellId, out var providerParent)
+                && Text(providerParent, "altitude") == "provider")
+                providerOutcomeByParentExecution.TryGetValue(token.ReturnExecutionId, out descentOutcome);
+            prepared = PreparedCell.FromImmediate(
+                cell, executionId,
+                descentOutcome ?? new GraphProviderOutcome(token.Input?.DeepClone(), Variant(token.Input, cell)), null);
+        }
+        else if (!await Admit(Text(cell["input"]!.AsObject(), "contractId"), token.Input, cancellationToken))
+            prepared = PreparedCell.FromImmediate(
+                cell, executionId, new GraphProviderOutcome(token.Input?.DeepClone(), "INPUT_REJECTED", "rejected"), null);
+        else
+            prepared = await PrepareCellAsync(
+                cell,
+                token.Input,
+                token.DecompositionInputs?.LastOrDefault(),
+                executionId,
+                rootExecutionId!,
+                string.Equals(Text(cell, "altitude"), "scenario", StringComparison.Ordinal) && token.ReturnExecutionId is null
+                    ? token.Input : ScenarioRootInput(Text(cell, "cellId"), token.ParentExecutionId),
+                token.ProviderActivationKey,
+                invocation,
+                cancellationToken);
+        if (prepared.Immediate is not null)
+        {
+            await CommitCellAsync(
+                invocation, token, cell, executionId, rootExecutionId, prepared.Immediate, prepared.Profile,
+                cellStartedAt, cellStartedMono, cancellationToken);
+            return;
+        }
+        invocation.Pending.Add(new PendingStart(prepared, token, token.DispatchAuthorityId, cellStartedAt, cellStartedMono, startSequence));
+    }
+
+    // The shared plan-dispatch entry is authoritative for every declared
+    // broadcast leg: this method builds the eligible descriptors in the
+    // group's declared edgeIds order and starts exactly what it returns.
+    private void StartPlannedOperations(
+        InvocationFrame invocation,
+        IReadOnlyList<JsonObject> declaredAuthorities,
+        IReadOnlyDictionary<string, JsonObject> authorityById,
+        IReadOnlyDictionary<string, JsonObject> admissions,
+        int effectCeiling,
+        bool cancelled,
+        bool deadlineExpired,
+        CancellationToken cancellationToken)
+    {
+        foreach (var authority in declaredAuthorities)
+        {
+            var authorityId = Text(authority, "dispatchAuthorityId");
+            var ready = invocation.Pending.Where(item => item.AuthorityId == authorityId)
+                .OrderBy(item => item.Token.ActivationOrder).ThenBy(item => item.Token.BranchOrdinal).ToList();
+            if (ready.Count == 0) continue;
+            var descriptors = new JsonArray(ready.Select(item => (JsonNode)new JsonObject
+            {
+                ["branchId"] = item.Token.CellId,
+                ["activationId"] = item.Token.BroadcastActivationKey,
+                ["occurrenceId"] = item.Prepared.ExecutionId
+            }).ToArray());
+            var activeCount = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId);
+            var plan = GraphDispatchPolicy.Plan(
+                authorityById[authorityId],
+                descriptors,
+                activeCount,
+                admissions[authorityId]["capacity"]!.GetValue<int>() - activeCount,
+                effectCeiling - invocation.InFlight.Count,
+                cancelled,
+                deadlineExpired);
+            var byOccurrence = ready.ToDictionary(item => item.Prepared.ExecutionId, StringComparer.Ordinal);
+            foreach (var descriptor in plan["start"]!.AsArray().OfType<JsonObject>())
+            {
+                var occurrenceId = descriptor["occurrenceId"]!.GetValue<string>();
+                if (!byOccurrence.Remove(occurrenceId, out var pending))
+                    throw new InvalidOperationException($"GRAPH_DISPATCH_PLAN_DESCRIPTOR_DIVERGENCE: '{occurrenceId}'");
+                invocation.Pending.Remove(pending);
+                StartPending(invocation, pending, cancellationToken);
+            }
+        }
+        if (cancelled || deadlineExpired) return;
+        // Ordinary (non-broadcast) cells have no dispatch authority to plan
+        // against; the invocation-wide admitted effect ceiling still bounds
+        // them. The first profile does not arbitrate ordinary cells against
+        // declared broadcast legs.
+        for (var index = 0; index < invocation.Pending.Count && invocation.InFlight.Count < effectCeiling; )
+        {
+            if (invocation.Pending[index].AuthorityId is not null) { index++; continue; }
+            var pending = invocation.Pending[index];
+            invocation.Pending.RemoveAt(index);
+            StartPending(invocation, pending, cancellationToken);
+        }
+    }
+
+    private void StartPending(InvocationFrame invocation, PendingStart pending, CancellationToken cancellationToken)
+    {
+        if (pending.AuthorityId is { } authorityId)
+            invocation.ActiveBranchScopes[authorityId] = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId) + 1;
+        invocation.InFlight.Add(new InFlightOperation(pending, StartCell(pending.Prepared, cancellationToken)));
+    }
+
+    private async ValueTask AwaitNextCompletionAsync(
+        InvocationFrame invocation,
+        string rootExecutionId,
+        CancellationToken cancellationToken)
+    {
+        await Task.WhenAny(invocation.InFlight.Select(item => item.Operation).ToArray());
+        var completed = invocation.InFlight.Where(item => item.Operation.IsCompleted)
+            .OrderBy(item => item.Start.StartSequence).ToList();
+        foreach (var item in completed)
+        {
+            invocation.InFlight.Remove(item);
+            var outcome = await item.Operation;
+            await CommitCellAsync(
+                invocation, item.Start.Token, item.Start.Prepared.Cell, item.Start.Prepared.ExecutionId,
+                rootExecutionId, outcome, item.Start.Prepared.Profile,
+                item.Start.StartedAt, item.Start.StartedMono, cancellationToken);
+            // The branch scope releases only after its routed contribution is
+            // committed: the join slot is recorded or the terminal route lands.
+            if (item.Start.AuthorityId is { } authorityId)
+                invocation.ActiveBranchScopes[authorityId] = invocation.ActiveBranchScopes.GetValueOrDefault(authorityId) - 1;
+        }
+    }
+
+    // Post-provider work for graph-v2, committed only on the coordinator: outcome
+    // admission, variant, testimony, edge selection/routing, join reduction and
+    // downstream enqueue.
+    private async ValueTask CommitCellAsync(
+        InvocationFrame invocation,
+        Token token,
+        JsonObject cell,
+        string executionId,
+        string rootExecutionId,
+        GraphProviderOutcome outcome,
+        string? profile,
+        DateTimeOffset cellStartedAt,
+        long cellStartedMono,
+        CancellationToken cancellationToken)
+    {
+        outcome = outcome with { OutcomeVariant = outcome.OutcomeVariant ?? Variant(outcome.OutcomeValue, cell) };
+        if (string.Equals(outcome.Disposition, "completed", StringComparison.Ordinal) &&
+            !await Admit(Text(cell["outcome"]!.AsObject(), "contractId"), outcome.OutcomeValue, cancellationToken))
+            outcome = new GraphProviderOutcome(outcome.OutcomeValue?.DeepClone(), "OUTCOME_REJECTED", "rejected");
+        if (Text(cell, "altitude") == "provider" && token.ParentExecutionId is not null)
+            providerOutcomeByParentExecution[token.ParentExecutionId] = outcome;
+        var selected = SelectEdges(token.CellId, outcome.OutcomeVariant!, outcome.Disposition, invocation.RecurrenceCounts, invocation.RecurrenceLimits);
+        // Every edge of one broadcast group selected by this commit shares one
+        // activation identity, so the whole group is one activation and its legs
+        // converge on one join scope.
+        var broadcastActivations = new Dictionary<string, (string Key, string AuthorityId, long Order)>(StringComparer.Ordinal);
+        var cellEntry = new JsonObject
+        {
+            ["testimonyType"] = "cell-execution-testimony.v1",
+            ["cellId"] = token.CellId,
+            ["cellAltitude"] = cell["altitude"]?.DeepClone(),
+            ["cellExecutionId"] = executionId,
+            ["rootExecutionId"] = rootExecutionId,
+            ["parentCellExecutionId"] = token.ParentExecutionId,
+            ["occurrenceId"] = executionId,
+            ["outcomeVariant"] = outcome.OutcomeVariant,
+            ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+            ["disposition"] = outcome.Disposition,
+            ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
+            ["logicalOrder"] = invocation.LogicalOrder++
+        };
+        if (profile is not null) cellEntry["providerProfileId"] = profile;
+        if (token.IterationId is not null) cellEntry["iterationId"] = token.IterationId;
+        AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
+        AttachSemanticAddress(cellEntry, cell);
+        AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
+        StampTiming(cellEntry, cellStartedAt, cellStartedMono);
+        invocation.CellTestimony.Add(cellEntry);
+        observationSink?.Invoke(cellEntry);
+        if (selected.Count == 0)
+        {
+            invocation.Terminal = outcome;
+            return;
+        }
+        foreach (var edge in selected)
+        {
+            var edgeStartedAt = wallClock();
+            var edgeStartedMono = monotonicClock();
+            var edgeIterationId = Text(edge, "kind") == "recurrence"
+                ? $"iteration:{Text(edge, "recurrenceAuthorityId")}:{invocation.RecurrenceCounts[Text(edge, "recurrenceAuthorityId")]}"
+                : token.IterationId;
+            if (edge["joinSlotId"] is JsonValue joinSlotId)
+            {
+                CommitJoinEdge(invocation, token, edge, joinSlotId.GetValue<string>(), outcome.Disposition, executionId, edgeIterationId, edgeStartedAt, edgeStartedMono, cancellationToken);
+                continue;
+            }
+            JsonNode? edgeInput = outcome.OutcomeValue?.DeepClone();
+            if (edge["bindingAuthorityId"] is JsonValue bindingValue)
+            {
+                var bindingAuthorityId = bindingValue.GetValue<string>();
+                if (projectBinding is null) throw new InvalidOperationException($"UNDECLARED_EDGE_BINDING_MECHANIC: '{bindingAuthorityId}'");
+                edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken);
+            }
+            RecordEdgeTestimony(invocation, edge, executionId, "admitted", edgeIterationId, edgeStartedAt, edgeStartedMono);
+            var destination = Text(edge["to"]!.AsObject(), "cellId");
+            var destinationCell = cells[destination];
+            var returnExecutionId = Text(edge, "kind") == "return"
+                ? token.ParentExecutionId ?? $"{rootExecutionId}:{destination}:1" : null;
+            var iterationId = Text(edge, "kind") == "recurrence"
+                ? $"iteration:{Text(edge, "recurrenceAuthorityId")}:{invocation.RecurrenceCounts[Text(edge, "recurrenceAuthorityId")]}"
+                : token.IterationId;
+            var returnIterationIds = token.ReturnIterationIds ?? Array.Empty<string?>();
+            var decompositionInputs = token.DecompositionInputs ?? Array.Empty<JsonNode?>();
+            var destinationIterationId = Text(edge, "kind") == "return" && returnIterationIds.Count > 0
+                ? returnIterationIds[^1] : iterationId;
+            var destinationReturnIterationIds = Text(edge, "kind") == "return"
+                ? returnIterationIds.Take(Math.Max(0, returnIterationIds.Count - 1)).ToArray()
+                : returnIterationIds;
+            var destinationDecompositionInputs = Text(edge, "kind") == "return"
+                ? decompositionInputs.Take(Math.Max(0, decompositionInputs.Count - 1)).ToArray()
+                : decompositionInputs;
+            var broadcastActivationKey = token.BroadcastActivationKey;
+            string? dispatchAuthorityId = null;
+            var branchOrdinal = 0;
+            long activationOrder = 0;
+            if (edge["groupId"] is JsonValue groupValue
+                && groups.TryGetValue(groupValue.GetValue<string>(), out var group)
+                && string.Equals(Text(group, "kind"), "broadcast", StringComparison.Ordinal))
+            {
+                var groupId = groupValue.GetValue<string>();
+                if (!broadcastActivations.TryGetValue(groupId, out var activation))
+                {
+                    var ordinal = invocation.BroadcastActivationOrdinals.GetValueOrDefault(groupId);
+                    invocation.BroadcastActivationOrdinals[groupId] = ordinal + 1;
+                    activation = ($"{groupId}#{ordinal}", Text(group, "dispatchAuthorityId"), invocation.NextActivationOrder++);
+                    invocation.DispatchAuthorityByActivation[activation.Key] = activation.AuthorityId;
+                    broadcastActivations[groupId] = activation;
+                }
+                broadcastActivationKey = activation.Key;
+                dispatchAuthorityId = activation.AuthorityId;
+                branchOrdinal = BroadcastBranchOrdinal(group, Text(edge, "edgeId"));
+                activationOrder = activation.Order;
+            }
+            var providerActivationKey = string.Equals(Text(cell, "altitude"), "provider", StringComparison.Ordinal)
+                && string.Equals(Text(destinationCell, "altitude"), "physical", StringComparison.Ordinal)
+                ? executionId : null;
+            invocation.Ready.Enqueue(new Token(
+                destination,
+                edgeInput,
+                token.ParentExecutionId,
+                returnExecutionId,
+                destinationIterationId,
+                destinationReturnIterationIds,
+                destinationDecompositionInputs,
+                Text(edge, "kind") == "return" && decompositionInputs.Count > 0
+                    ? decompositionInputs[^1]?.DeepClone()
+                    : null,
+                Text(edge, "kind") == "return" ? token.CellId : null,
+                broadcastActivationKey,
+                dispatchAuthorityId,
+                branchOrdinal,
+                activationOrder,
+                providerActivationKey));
+        }
+    }
+
+    // A completion routed on an edge carrying joinSlotId is one terminal branch
+    // settlement. The shared reduce-completion entry owns slot bookkeeping and
+    // the join ruling; this adapter only supplies the fact and acts on the
+    // returned route. An exact duplicate commits nothing further.
+    private void CommitJoinEdge(
+        InvocationFrame invocation,
+        Token token,
+        JsonObject edge,
+        string slotId,
+        string disposition,
+        string executionId,
+        string? edgeIterationId,
+        DateTimeOffset startedAt,
+        long startedMono,
+        CancellationToken cancellationToken)
+    {
+        var joinGroupId = Text(edge, "groupId");
+        if (!groups.TryGetValue(joinGroupId, out var joinAuthority))
+            throw new InvalidOperationException($"GRAPH_DISPATCH_JOIN_GROUP_MISSING: '{joinGroupId}'");
+        var authorityId = token.DispatchAuthorityId
+            ?? (token.BroadcastActivationKey is { } activation ? invocation.DispatchAuthorityByActivation.GetValueOrDefault(activation) : null)
+            ?? throw new InvalidOperationException("GRAPH_DISPATCH_JOIN_WITHOUT_AUTHORITY");
+        var dispatchAuthority = graph["dispatchAuthorities"]!.AsArray().OfType<JsonObject>()
+            .FirstOrDefault(item => Text(item, "dispatchAuthorityId") == authorityId)
+            ?? throw new InvalidOperationException($"GRAPH_DISPATCH_AUTHORITY_NOT_ADMITTED: '{authorityId}'");
+        var activationKey = token.BroadcastActivationKey ?? executionId;
+        var joinKey = $"{joinGroupId}:{activationKey}";
+        if (!invocation.JoinSettlementStates.TryGetValue(joinKey, out var state))
+            state = InitialJoinState(joinAuthority);
+        var completion = new JsonObject
+        {
+            ["occurrenceId"] = executionId,
+            ["branchId"] = slotId,
+            ["slotId"] = slotId,
+            ["disposition"] = disposition,
+            ["terminal"] = true,
+            ["afterCancellation"] = cancellationToken.IsCancellationRequested
+        };
+        var reduced = GraphDispatchPolicy.Reduce(dispatchAuthority, joinAuthority, completion, state);
+        var status = reduced["status"]!.GetValue<string>();
+        if (status == "IGNORED") return;
+        invocation.JoinSettlementStates[joinKey] = reduced["state"]!.AsObject();
+        var admission = "buffered";
+        if (status == "SETTLED" && reduced["join"] is JsonObject join && join["status"]!.GetValue<string>() == "ADMITTED")
+        {
+            admission = "admitted";
+            // One join activation enqueues its declared join cell exactly once,
+            // even when two settlements become complete in the same reduction.
+            if (invocation.EnqueuedJoinActivations.Add(joinKey))
+                invocation.Ready.Enqueue(new Token(
+                    join["joinCellId"]!.GetValue<string>(),
+                    join["settlements"]!.DeepClone(),
+                    token.ParentExecutionId,
+                    IterationId: token.IterationId,
+                    BroadcastActivationKey: token.BroadcastActivationKey));
+        }
+        RecordEdgeTestimony(invocation, edge, executionId, admission, edgeIterationId, startedAt, startedMono);
+    }
+
+    private static JsonObject InitialJoinState(JsonObject joinAuthority)
+    {
+        var settlements = new JsonObject();
+        foreach (var slot in (joinAuthority["requiredSlotIds"] as JsonArray) ?? new JsonArray())
+            settlements[slot!.GetValue<string>()] = null;
+        return new JsonObject { ["settlements"] = settlements };
+    }
+
+    private static int BroadcastBranchOrdinal(JsonObject group, string edgeId)
+    {
+        var declared = (group["edgeIds"] as JsonArray) ?? new JsonArray();
+        for (var index = 0; index < declared.Count; index++)
+            if (declared[index]!.GetValue<string>() == edgeId) return index;
+        throw new InvalidOperationException($"GRAPH_DISPATCH_BROADCAST_EDGE_UNDECLARED: '{edgeId}'");
+    }
+
+    private void RecordEdgeTestimony(
+        InvocationFrame invocation,
+        JsonObject edge,
+        string sourceExecutionId,
+        string admission,
+        string? iterationId,
+        DateTimeOffset startedAt,
+        long startedMono)
+    {
+        var edgeEntry = new JsonObject
+        {
+            ["testimonyType"] = "edge-execution-testimony.v1",
+            ["edgeId"] = Text(edge, "edgeId"),
+            ["sourceCellExecutionId"] = sourceExecutionId,
+            ["destinationCellId"] = Text(edge["to"]!.AsObject(), "cellId"),
+            ["groupId"] = edge["groupId"]?.DeepClone(),
+            ["admissionDisposition"] = admission,
+            ["logicalOrder"] = invocation.LogicalOrder++
+        };
+        if (iterationId is not null) edgeEntry["iterationId"] = iterationId;
+        var targetAddress = Text(cells[Text(edge["to"]!.AsObject(), "cellId")], "semanticAddress");
+        if (!string.IsNullOrEmpty(targetAddress))
+        {
+            edgeEntry["semanticAddress"] = targetAddress;
+            edgeEntry["display"] = new JsonObject
+            {
+                ["entry"] = new JsonObject
+                {
+                    ["status"] = AdmissionStatus(admission),
+                    ["text"] = targetAddress,
+                    ["admission"] = admission
+                }
+            };
+        }
+        StampTiming(edgeEntry, startedAt, startedMono);
+        invocation.EdgeTestimony.Add(edgeEntry);
+        observationSink?.Invoke(edgeEntry);
+    }
+
+    // Graph-v1's provider path. It is the graph-v2 Prepare/Start split composed
+    // inline, so both paths share one implementation of binding resolution,
+    // declared port input, context construction and exception conversion.
     private async ValueTask<(GraphProviderOutcome Outcome, string? Profile)> ExecuteCellAsync(
         JsonObject cell,
         JsonNode? input,
@@ -444,10 +1143,33 @@ public sealed class SemanticExecutionGraphScheduler
         JsonNode? scenarioRoot,
         CancellationToken cancellationToken)
     {
+        var prepared = await PrepareCellAsync(cell, input, decompositionInput, executionId, rootExecutionId, scenarioRoot, null, null, cancellationToken);
+        if (prepared.Immediate is not null) return (prepared.Immediate, prepared.Profile);
+        var raw = await StartCell(prepared, cancellationToken);
+        return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, prepared.Profile);
+    }
+
+    // Everything before the provider call: fold, junction, binding resolution,
+    // declared port-input write and provider-input read. A graph-v2 frame keys
+    // port input by provider activation; graph-v1 keeps its static-cell map.
+    private async ValueTask<PreparedCell> PrepareCellAsync(
+        JsonObject cell,
+        JsonNode? input,
+        JsonNode? decompositionInput,
+        string executionId,
+        string rootExecutionId,
+        JsonNode? scenarioRoot,
+        string? providerActivationKey,
+        InvocationFrame? frame,
+        CancellationToken cancellationToken)
+    {
         var execution = cell["execution"]!.AsObject();
         // Kernel-native `for-each` fold: the scheduler owns iteration, ordering and bound.
         if (Text(execution, "authorityId") == "operation:for-each")
-            return await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, scenarioRoot, cancellationToken);
+        {
+            var (foldOutcome, foldProfile) = await ExecuteFoldAsync(cell, input, executionId, rootExecutionId, scenarioRoot, cancellationToken);
+            return PreparedCell.FromImmediate(cell, executionId, foldOutcome, foldProfile);
+        }
         var slot = execution["providerSlotId"]?.GetValue<string>();
         if (slot is null && Text(execution, "kind") == "junction")
         {
@@ -456,7 +1178,7 @@ public sealed class SemanticExecutionGraphScheduler
             var variant = Text(execution, "authorityId") == "junction:boolean-selection.v1"
                 ? (Truthy(input) ? "TRUE" : "FALSE")
                 : Variant(input, cell);
-            return (new GraphProviderOutcome(input?.DeepClone(), variant), null);
+            return PreparedCell.FromImmediate(cell, executionId, new GraphProviderOutcome(input?.DeepClone(), variant), null);
         }
         JsonObject? binding = null;
         var hasBinding = slot is not null && bindings.TryGetValue(slot, out binding);
@@ -465,36 +1187,55 @@ public sealed class SemanticExecutionGraphScheduler
             && observationalValue.TryGetValue<bool>(out var observational) && observational)
         {
             if (slot is not null && !hasBinding) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
-            return (new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
+            return PreparedCell.FromImmediate(cell, executionId, new GraphProviderOutcome(input?.DeepClone(), Variant(input, cell)), null);
         }
         if (!hasBinding) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{slot}'");
         var profile = Text(binding!, "providerProfileId");
         if (!providers.TryGetValue(profile, out var provider)) throw new InvalidOperationException($"PROVIDER_BINDING_DIVERGENCE: '{profile}'");
         if (string.Equals(Text(cell, "altitude"), "provider", StringComparison.Ordinal))
-            portInputByProviderCell[Text(cell, "cellId")] = input?.DeepClone();
+        {
+            if (frame is null) portInputByProviderCell[Text(cell, "cellId")] = input?.DeepClone();
+            else frame.PortInputByProviderActivation[executionId] = input?.DeepClone();
+        }
         var invocationInput = input;
         if (string.Equals(Text(cell, "altitude"), "physical", StringComparison.Ordinal)
-            && cell["parentCellId"]?.GetValue<string>() is { } providerCellId
-            && portInputByProviderCell.TryGetValue(providerCellId, out var providerInput))
-            invocationInput = providerInput;
-        GraphProviderOutcome raw;
+            && cell["parentCellId"]?.GetValue<string>() is { } providerCellId)
+        {
+            if (frame is null)
+            {
+                if (portInputByProviderCell.TryGetValue(providerCellId, out var providerInput)) invocationInput = providerInput;
+            }
+            else if (providerActivationKey is not null
+                && frame.PortInputByProviderActivation.TryGetValue(providerActivationKey, out var providerInput))
+                invocationInput = providerInput;
+        }
+        var context = new GraphExecutionContext(
+            Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
+            execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
+            decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone());
+        return new PreparedCell(cell, executionId, profile, invocationInput, provider, context, null);
+    }
+
+    // Calls the provider delegate once and converts the ValueTask to an owned
+    // Task immediately, so the coordinator can track it without awaiting it.
+    private Task<GraphProviderOutcome> StartCell(PreparedCell prepared, CancellationToken cancellationToken) =>
+        StartCellCore(prepared, cancellationToken);
+
+    private async Task<GraphProviderOutcome> StartCellCore(PreparedCell prepared, CancellationToken cancellationToken)
+    {
         try
         {
-            raw = await provider(invocationInput?.DeepClone(), new GraphExecutionContext(
-                Text(graph, "graphId"), Text(cell, "cellId"), executionId, rootExecutionId, profile,
-                execution["configuration"] as JsonObject, execution["primitiveProfileId"]?.GetValue<string>(),
-                decompositionInput?.DeepClone(), RootInput: scenarioRoot?.DeepClone()), cancellationToken);
+            return await prepared.Provider!(prepared.ProviderInput?.DeepClone(), prepared.Context!, cancellationToken);
         }
         catch (Exception error)
         {
             // A cell's refusal is a cell outcome, not an invocation failure: the
             // declared graph owns the failure edge. This mirrors the Node
             // scheduler's CELL_EXECUTION_FAILED containment exactly.
-            return (new GraphProviderOutcome(
+            return new GraphProviderOutcome(
                 new JsonObject { ["code"] = "CELL_EXECUTION_FAILED", ["message"] = error.Message },
-                "FAILURE", "failed"), profile);
+                "FAILURE", "failed");
         }
-        return (raw with { OutcomeVariant = raw.OutcomeVariant ?? Variant(raw.OutcomeValue, cell) }, profile);
     }
 
     private async ValueTask<bool> Admit(string contractId, JsonNode? value, CancellationToken cancellationToken)

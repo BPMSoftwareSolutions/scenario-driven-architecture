@@ -87,6 +87,7 @@ public sealed class ReaderOperationConformanceTests
         Assert.NotNull(meaning["featureLines"]);
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task ReaderOperationFactsMatchTheDeclaredReadInvocation()
     {

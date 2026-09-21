@@ -7,6 +7,13 @@
 
 ## Implementation status (2026-08-21)
 
+**2026-09-21 concurrency qualification:** The historical completion record below
+covers graph-v1 topology and its existing conformance. All five current schedulers
+dispatch cells serially within an invocation; broadcast/join support does not
+prove temporal overlap. The proposed [declaration-controlled concurrency design](declaration-controlled-concurrency-design-2026-09-21.md)
+closes that separate gap through shared SEJ policy and five native bindings,
+without silently changing v1 behavior.
+
 The graph, projected-pilot, compiler-self-hosting, and aggregate gates are verified. The
 harness conveyor pretest passes 6/6 and the main suite passes 250/250. The complete SDA
 `test:all` gate passes, including 24/24 single-geometry graph cases and all runnable native

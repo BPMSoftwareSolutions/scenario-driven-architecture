@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/sda-semantic-execution-graph.v2.schema.json",
+  "title": "SDA semantic execution graph v2",
+  "description": "Graph-v1 topology plus the declared dispatch authority, execution features, arbitration and bounds the shared graph-dispatch policy admits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["graphType", "graphId", "graphVersion", "rootCellId", "authority", "cells", "edges", "decompositions", "edgeGroups", "recurrenceAuthorities", "requiredProviderSlots", "requiredExecutionFeatures"],
+  "properties": {
+    "graphType": { "const": "sda-semantic-execution-graph.v2" },
+    "graphId": { "$ref": "semantic-execution-graph.schema.json#/properties/graphId" },
+    "graphVersion": { "$ref": "semantic-execution-graph.schema.json#/properties/graphVersion" },
+    "rootCellId": { "$ref": "semantic-execution-graph.schema.json#/properties/rootCellId" },
+    "authority": { "$ref": "semantic-execution-graph.schema.json#/properties/authority" },
+    "cells": { "$ref": "semantic-execution-graph.schema.json#/properties/cells" },
+    "edges": { "$ref": "semantic-execution-graph.schema.json#/properties/edges" },
+    "decompositions": { "$ref": "semantic-execution-graph.schema.json#/properties/decompositions" },
+    "edgeGroups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["groupId", "kind", "edgeIds"],
+        "properties": {
+          "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "kind": { "type": "string", "enum": ["selection", "broadcast", "join", "recurrence", "failure", "cancellation"] },
+          "edgeIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+          "policy": { "type": "string", "enum": ["exactly-one", "all", "all-required", "first-admitted", "bounded", "first-match", "priority"] },
+          "exhaustive": { "type": "boolean" },
+          "exclusive": { "type": "boolean" },
+          "defaultEdgeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "joinCellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "requiredSlotIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" } },
+          "dispatchAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "completionJoinGroupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    },
+    "recurrenceAuthorities": { "$ref": "semantic-execution-graph.schema.json#/properties/recurrenceAuthorities" },
+    "requiredProviderSlots": { "$ref": "semantic-execution-graph.schema.json#/properties/requiredProviderSlots" },
+    "requiredExecutionFeatures": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["declared-concurrent-dispatch.v1"] }
+    },
+    "readyArbitration": { "const": "causal-activation-order.v1" },
+    "executionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maximumInFlightEffects": { "type": "integer", "minimum": 1 },
+        "maximumPendingActivations": { "type": "integer", "minimum": 1 },
+        "maximumRetainedCompletionBytes": { "type": "integer", "minimum": 1 },
+        "maximumBufferedObservationEvents": { "type": "integer", "minimum": 1 },
+        "deadlineMs": { "type": "integer", "minimum": 1 },
+        "cancellationGraceMs": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "dispatchAuthorities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dispatchAuthorityId", "mode", "legCount", "maximumActiveBranches", "maximumInFlightEffects", "readyOrder", "branchFailure", "ownership"],
+        "properties": {
+          "dispatchAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "mode": { "type": "string", "enum": ["serial", "concurrent"] },
+          "legCount": { "type": "integer", "minimum": 1 },
+          "maximumActiveBranches": { "type": "integer", "minimum": 1 },
+          "maximumInFlightEffects": { "type": "integer", "minimum": 1 },
+          "readyOrder": { "const": "declared-edge-order" },
+          "branchFailure": { "const": "collect" },
+          "ownership": { "const": "join-before-return" }
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,27 @@
 
 **Scope:** Shared behavior in language homes, declared-change execution, and the related tooling/projection obligations.
 
+## 2026-09-21 proposed concurrency slice
+
+The [declaration-controlled concurrency design](declaration-controlled-concurrency-design-2026-09-21.md)
+records the next generic execution extension: consumer database authority chooses
+serial or bounded concurrent independent branches; shared SEJ owns admission and
+scheduling policy; C#, Node, Python, Java, and Go bind native start/completion and
+cancellation mechanisms. It includes source evidence, proposed versioned
+contracts, temporal conformance, ASCII sketches, and the installed database-only
+demonstration plan.
+
+This is proposed work. Current five-target graph parity includes serial dispatch;
+it does not establish concurrent branch execution or a live subscription port.
+The new feature requires proof in all five targets before that parity is claimed.
+
+The 2026-09-21 review is incorporated into that design: invocation-wide ready
+ordering, atomic host capacity leases, settlement-based joins, concrete effect
+concurrency profiles, acknowledged ownership for unknown settlement, and shared
+causal canonicalization. Their proposed closure cases must pass in the shared
+SEJ corpus before native scheduler changes; public feature admission remains
+held until all five native paths also pass.
+
 ## 2026-09-20 implementation checkpoint
 
 The [output-experience slice](sej-output-experience-2026-09-20.md) adds the next

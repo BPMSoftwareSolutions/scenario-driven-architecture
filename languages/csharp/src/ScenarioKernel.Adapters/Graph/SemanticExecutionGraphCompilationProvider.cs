@@ -34,6 +34,8 @@ public static class SemanticExecutionGraphCompilationProvider
         };
         foreach (var key in new[] { "scenarioOutcomes", "edgeGroups", "recurrenceAuthorities" })
             if (graph[key] is not null) sources[key] = graph[key]!.DeepClone();
+        foreach (var key in new[] { "graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration" })
+            if (graph[key] is not null) sources[key] = graph[key]!.DeepClone();
         var transformations = graph["semanticTransformations"] ?? input["semanticTransformations"];
         if (transformations is not null) sources["semanticTransformations"] = transformations.DeepClone();
         var sourceRefs = graph["sourceRefs"] ?? input["sourceRefs"];

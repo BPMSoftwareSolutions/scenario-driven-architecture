@@ -286,6 +286,7 @@ public sealed class KernelInstallContractTests
         }
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public void Install_publishes_the_self_contained_set_and_records_its_dependencies()
     {

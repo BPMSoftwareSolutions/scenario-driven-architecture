@@ -90,6 +90,7 @@ public sealed class ExecutionPatternCodegenResolversTests
         Assert.Contains("CODEGEN_OPERATION_REFERENCE_MISSING", unresolved.Message);
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task Emitted_code_runs_to_the_same_outcomes_as_the_execute_resolvers()
     {

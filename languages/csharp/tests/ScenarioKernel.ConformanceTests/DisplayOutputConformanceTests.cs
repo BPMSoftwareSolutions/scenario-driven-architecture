@@ -481,6 +481,7 @@ public sealed class DisplayOutputConformanceTests
         Assert.DoesNotContain("\"contractId\"", stdout);
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task HumanObserveCircuitFormatServesTheObservationItJustExecuted()
     {

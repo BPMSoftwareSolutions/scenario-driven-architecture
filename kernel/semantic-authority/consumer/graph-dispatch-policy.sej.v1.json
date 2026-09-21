@@ -1,0 +1,1324 @@
+{
+  "authorityType": "semantic-transformation-authority.v1",
+  "transformations": [
+    {
+      "id": "admit-dispatch",
+      "expression": {
+        "op": "if",
+        "when": {
+          "op": "every",
+          "from": {
+            "op": "path",
+            "path": "requiredExecutionFeatures"
+          },
+          "as": "feature",
+          "where": {
+            "op": "includes",
+            "in": {
+              "op": "path",
+              "path": "featureSupport"
+            },
+            "value": {
+              "op": "path",
+              "path": "",
+              "from": "feature"
+            }
+          }
+        },
+        "then": {
+          "op": "object",
+          "fields": {
+            "status": {
+              "op": "literal",
+              "value": "ADMITTED"
+            },
+            "admissions": {
+              "op": "map",
+              "from": {
+                "op": "path",
+                "path": "dispatchAuthorities"
+              },
+              "as": "authority",
+              "value": {
+                "op": "if",
+                "when": {
+                  "op": "if",
+                  "when": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "path": "mode",
+                      "from": "authority"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "serial"
+                    }
+                  },
+                  "then": {
+                    "op": "literal",
+                    "value": true
+                  },
+                  "else": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "path": "mode",
+                      "from": "authority"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "concurrent"
+                    }
+                  }
+                },
+                "then": {
+                  "op": "if",
+                  "when": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "path": "readyOrder",
+                      "from": "authority"
+                    },
+                    "right": {
+                      "op": "literal",
+                      "value": "declared-edge-order"
+                    }
+                  },
+                  "then": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "path": "branchFailure",
+                        "from": "authority"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "collect"
+                      }
+                    },
+                    "then": {
+                      "op": "if",
+                      "when": {
+                        "op": "equals",
+                        "left": {
+                          "op": "path",
+                          "path": "ownership",
+                          "from": "authority"
+                        },
+                        "right": {
+                          "op": "literal",
+                          "value": "join-before-return"
+                        }
+                      },
+                      "then": {
+                        "op": "if",
+                        "when": {
+                          "op": "greater-than",
+                          "left": {
+                            "op": "path",
+                            "path": "maximumActiveBranches",
+                            "from": "authority"
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": 0
+                          }
+                        },
+                        "then": {
+                          "op": "if",
+                          "when": {
+                            "op": "greater-than",
+                            "left": {
+                              "op": "path",
+                              "path": "maximumInFlightEffects",
+                              "from": "authority"
+                            },
+                            "right": {
+                              "op": "literal",
+                              "value": 0
+                            }
+                          },
+                          "then": {
+                            "op": "if",
+                            "when": {
+                              "op": "equals",
+                              "left": {
+                                "op": "path",
+                                "path": "mode",
+                                "from": "authority"
+                              },
+                              "right": {
+                                "op": "literal",
+                                "value": "serial"
+                              }
+                            },
+                            "then": {
+                              "op": "if",
+                              "when": {
+                                "op": "equals",
+                                "left": {
+                                  "op": "path",
+                                  "path": "maximumActiveBranches",
+                                  "from": "authority"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": 1
+                                }
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "greater-than",
+                                  "left": {
+                                    "op": "path",
+                                    "path": "maximumActiveBranches",
+                                    "from": "authority"
+                                  },
+                                  "right": {
+                                    "op": "path",
+                                    "path": "hostCeilings.maximumActiveBranches"
+                                  }
+                                },
+                                "then": {
+                                  "op": "refuse",
+                                  "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "greater-than",
+                                    "left": {
+                                      "op": "path",
+                                      "path": "maximumInFlightEffects",
+                                      "from": "authority"
+                                    },
+                                    "right": {
+                                      "op": "path",
+                                      "path": "hostCeilings.maximumInFlightEffects"
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "refuse",
+                                    "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                  },
+                                  "else": {
+                                    "op": "object",
+                                    "fields": {
+                                      "dispatchAuthorityId": {
+                                        "op": "path",
+                                        "path": "dispatchAuthorityId",
+                                        "from": "authority"
+                                      },
+                                      "mode": {
+                                        "op": "path",
+                                        "path": "mode",
+                                        "from": "authority"
+                                      },
+                                      "capacity": {
+                                        "op": "path",
+                                        "path": "maximumActiveBranches",
+                                        "from": "authority"
+                                      },
+                                      "effectPermits": {
+                                        "op": "path",
+                                        "path": "maximumInFlightEffects",
+                                        "from": "authority"
+                                      },
+                                      "legCount": {
+                                        "op": "path",
+                                        "path": "legCount",
+                                        "from": "authority"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "else": {
+                                "op": "refuse",
+                                "code": "DISPATCH_BOUNDS_INVALID"
+                              }
+                            },
+                            "else": {
+                              "op": "if",
+                              "when": {
+                                "op": "greater-than",
+                                "left": {
+                                  "op": "path",
+                                  "path": "legCount",
+                                  "from": "authority"
+                                },
+                                "right": {
+                                  "op": "literal",
+                                  "value": 1
+                                }
+                              },
+                              "then": {
+                                "op": "if",
+                                "when": {
+                                  "op": "greater-than",
+                                  "left": {
+                                    "op": "path",
+                                    "path": "maximumActiveBranches",
+                                    "from": "authority"
+                                  },
+                                  "right": {
+                                    "op": "literal",
+                                    "value": 1
+                                  }
+                                },
+                                "then": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "greater-than",
+                                    "left": {
+                                      "op": "path",
+                                      "path": "maximumInFlightEffects",
+                                      "from": "authority"
+                                    },
+                                    "right": {
+                                      "op": "literal",
+                                      "value": 1
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "if",
+                                    "when": {
+                                      "op": "greater-than",
+                                      "left": {
+                                        "op": "path",
+                                        "path": "maximumActiveBranches",
+                                        "from": "authority"
+                                      },
+                                      "right": {
+                                        "op": "path",
+                                        "path": "hostCeilings.maximumActiveBranches"
+                                      }
+                                    },
+                                    "then": {
+                                      "op": "refuse",
+                                      "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                    },
+                                    "else": {
+                                      "op": "if",
+                                      "when": {
+                                        "op": "greater-than",
+                                        "left": {
+                                          "op": "path",
+                                          "path": "maximumInFlightEffects",
+                                          "from": "authority"
+                                        },
+                                        "right": {
+                                          "op": "path",
+                                          "path": "hostCeilings.maximumInFlightEffects"
+                                        }
+                                      },
+                                      "then": {
+                                        "op": "refuse",
+                                        "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                      },
+                                      "else": {
+                                        "op": "object",
+                                        "fields": {
+                                          "dispatchAuthorityId": {
+                                            "op": "path",
+                                            "path": "dispatchAuthorityId",
+                                            "from": "authority"
+                                          },
+                                          "mode": {
+                                            "op": "path",
+                                            "path": "mode",
+                                            "from": "authority"
+                                          },
+                                          "capacity": {
+                                            "op": "path",
+                                            "path": "maximumActiveBranches",
+                                            "from": "authority"
+                                          },
+                                          "effectPermits": {
+                                            "op": "path",
+                                            "path": "maximumInFlightEffects",
+                                            "from": "authority"
+                                          },
+                                          "legCount": {
+                                            "op": "path",
+                                            "path": "legCount",
+                                            "from": "authority"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "op": "refuse",
+                                    "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                  }
+                                },
+                                "else": {
+                                  "op": "refuse",
+                                  "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                }
+                              },
+                              "else": {
+                                "op": "if",
+                                "when": {
+                                  "op": "greater-than",
+                                  "left": {
+                                    "op": "path",
+                                    "path": "maximumActiveBranches",
+                                    "from": "authority"
+                                  },
+                                  "right": {
+                                    "op": "path",
+                                    "path": "hostCeilings.maximumActiveBranches"
+                                  }
+                                },
+                                "then": {
+                                  "op": "refuse",
+                                  "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                },
+                                "else": {
+                                  "op": "if",
+                                  "when": {
+                                    "op": "greater-than",
+                                    "left": {
+                                      "op": "path",
+                                      "path": "maximumInFlightEffects",
+                                      "from": "authority"
+                                    },
+                                    "right": {
+                                      "op": "path",
+                                      "path": "hostCeilings.maximumInFlightEffects"
+                                    }
+                                  },
+                                  "then": {
+                                    "op": "refuse",
+                                    "code": "DISPATCH_CAPACITY_INSUFFICIENT"
+                                  },
+                                  "else": {
+                                    "op": "object",
+                                    "fields": {
+                                      "dispatchAuthorityId": {
+                                        "op": "path",
+                                        "path": "dispatchAuthorityId",
+                                        "from": "authority"
+                                      },
+                                      "mode": {
+                                        "op": "path",
+                                        "path": "mode",
+                                        "from": "authority"
+                                      },
+                                      "capacity": {
+                                        "op": "path",
+                                        "path": "maximumActiveBranches",
+                                        "from": "authority"
+                                      },
+                                      "effectPermits": {
+                                        "op": "path",
+                                        "path": "maximumInFlightEffects",
+                                        "from": "authority"
+                                      },
+                                      "legCount": {
+                                        "op": "path",
+                                        "path": "legCount",
+                                        "from": "authority"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "else": {
+                            "op": "refuse",
+                            "code": "DISPATCH_BOUNDS_INVALID"
+                          }
+                        },
+                        "else": {
+                          "op": "refuse",
+                          "code": "DISPATCH_BOUNDS_INVALID"
+                        }
+                      },
+                      "else": {
+                        "op": "refuse",
+                        "code": "DISPATCH_OWNERSHIP_UNSUPPORTED"
+                      }
+                    },
+                    "else": {
+                      "op": "refuse",
+                      "code": "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"
+                    }
+                  },
+                  "else": {
+                    "op": "refuse",
+                    "code": "DISPATCH_READY_ORDER_UNSUPPORTED"
+                  }
+                },
+                "else": {
+                  "op": "refuse",
+                  "code": "DISPATCH_MODE_UNSUPPORTED"
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "op": "refuse",
+          "code": "DISPATCH_FEATURE_UNSUPPORTED"
+        }
+      }
+    },
+    {
+      "id": "plan-dispatch",
+      "expression": {
+        "op": "let",
+        "bindings": {
+          "available": {
+            "op": "if",
+            "when": {
+              "op": "greater-than",
+              "left": {
+                "op": "path",
+                "path": "availableBranchPermits"
+              },
+              "right": {
+                "op": "path",
+                "path": "availableEffectPermits"
+              }
+            },
+            "then": {
+              "op": "path",
+              "path": "availableEffectPermits"
+            },
+            "else": {
+              "op": "path",
+              "path": "availableBranchPermits"
+            }
+          },
+          "starts": {
+            "op": "filter",
+            "from": {
+              "op": "path",
+              "path": "ready"
+            },
+            "as": "entry",
+            "where": {
+              "op": "greater-than",
+              "left": {
+                "op": "if",
+                "when": {
+                  "op": "greater-than",
+                  "left": {
+                    "op": "path",
+                    "path": "availableBranchPermits"
+                  },
+                  "right": {
+                    "op": "path",
+                    "path": "availableEffectPermits"
+                  }
+                },
+                "then": {
+                  "op": "path",
+                  "path": "availableEffectPermits"
+                },
+                "else": {
+                  "op": "path",
+                  "path": "availableBranchPermits"
+                }
+              },
+              "right": {
+                "op": "path",
+                "path": "",
+                "from": "entryIndex"
+              }
+            }
+          },
+          "queued": {
+            "op": "filter",
+            "from": {
+              "op": "path",
+              "path": "ready"
+            },
+            "as": "entry",
+            "where": {
+              "op": "if",
+              "when": {
+                "op": "greater-than",
+                "left": {
+                  "op": "if",
+                  "when": {
+                    "op": "greater-than",
+                    "left": {
+                      "op": "path",
+                      "path": "availableBranchPermits"
+                    },
+                    "right": {
+                      "op": "path",
+                      "path": "availableEffectPermits"
+                    }
+                  },
+                  "then": {
+                    "op": "path",
+                    "path": "availableEffectPermits"
+                  },
+                  "else": {
+                    "op": "path",
+                    "path": "availableBranchPermits"
+                  }
+                },
+                "right": {
+                  "op": "path",
+                  "path": "",
+                  "from": "entryIndex"
+                }
+              },
+              "then": {
+                "op": "literal",
+                "value": false
+              },
+              "else": {
+                "op": "literal",
+                "value": true
+              }
+            }
+          },
+          "cancelledNow": {
+            "op": "if",
+            "when": {
+              "op": "path",
+              "path": "cancelled"
+            },
+            "then": {
+              "op": "literal",
+              "value": true
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "path",
+                "path": "deadlineExpired"
+              },
+              "then": {
+                "op": "literal",
+                "value": true
+              },
+              "else": {
+                "op": "literal",
+                "value": false
+              }
+            }
+          }
+        },
+        "value": {
+          "op": "if",
+          "when": {
+            "op": "greater-than",
+            "left": {
+              "op": "path",
+              "path": "activeCount"
+            },
+            "right": {
+              "op": "path",
+              "path": "dispatchAuthority.maximumActiveBranches"
+            }
+          },
+          "then": {
+            "op": "refuse",
+            "code": "DISPATCH_PLAN_STATE_INVALID"
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "path",
+              "path": "",
+              "from": "cancelledNow"
+            },
+            "then": {
+              "op": "object",
+              "fields": {
+                "status": {
+                  "op": "literal",
+                  "value": "CANCELLED"
+                },
+                "start": {
+                  "op": "array",
+                  "items": []
+                },
+                "queued": {
+                  "op": "path",
+                  "path": "ready"
+                },
+                "startedCount": {
+                  "op": "literal",
+                  "value": 0
+                },
+                "queuedCount": {
+                  "op": "length",
+                  "value": {
+                    "op": "path",
+                    "path": "ready"
+                  }
+                }
+              }
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "greater-than",
+                "left": {
+                  "op": "path",
+                  "path": "",
+                  "from": "available"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": 0
+                }
+              },
+              "then": {
+                "op": "object",
+                "fields": {
+                  "status": {
+                    "op": "literal",
+                    "value": "PLANNED"
+                  },
+                  "start": {
+                    "op": "path",
+                    "path": "",
+                    "from": "starts"
+                  },
+                  "queued": {
+                    "op": "path",
+                    "path": "",
+                    "from": "queued"
+                  },
+                  "startedCount": {
+                    "op": "length",
+                    "value": {
+                      "op": "path",
+                      "path": "",
+                      "from": "starts"
+                    }
+                  },
+                  "queuedCount": {
+                    "op": "length",
+                    "value": {
+                      "op": "path",
+                      "path": "",
+                      "from": "queued"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "op": "object",
+                "fields": {
+                  "status": {
+                    "op": "literal",
+                    "value": "QUEUED"
+                  },
+                  "start": {
+                    "op": "array",
+                    "items": []
+                  },
+                  "queued": {
+                    "op": "path",
+                    "path": "ready"
+                  },
+                  "startedCount": {
+                    "op": "length",
+                    "value": {
+                      "op": "path",
+                      "path": "",
+                      "from": "starts"
+                    }
+                  },
+                  "queuedCount": {
+                    "op": "length",
+                    "value": {
+                      "op": "path",
+                      "path": "ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "reduce-completion",
+      "expression": {
+        "op": "let",
+        "bindings": {
+          "entries": {
+            "op": "object-entries",
+            "value": {
+              "op": "path",
+              "path": "state.settlements"
+            }
+          },
+          "existingMatch": {
+            "op": "find",
+            "from": {
+              "op": "path",
+              "path": "",
+              "from": "entries"
+            },
+            "as": "entry",
+            "where": {
+              "op": "equals",
+              "left": {
+                "op": "path",
+                "path": "key",
+                "from": "entry"
+              },
+              "right": {
+                "op": "path",
+                "path": "completion.slotId"
+              }
+            }
+          },
+          "existing": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "type",
+                "value": {
+                  "op": "path",
+                  "path": "",
+                  "from": "existingMatch"
+                }
+              },
+              "right": {
+                "op": "literal",
+                "value": "null"
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": null
+            },
+            "else": {
+              "op": "path",
+              "path": "value",
+              "from": "existingMatch"
+            }
+          },
+          "updated": {
+            "op": "object-from-entries",
+            "value": {
+              "op": "map",
+              "from": {
+                "op": "path",
+                "path": "joinAuthority.requiredSlotIds"
+              },
+              "as": "slot",
+              "value": {
+                "op": "object",
+                "fields": {
+                  "key": {
+                    "op": "path",
+                    "path": "",
+                    "from": "slot"
+                  },
+                  "value": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "path": "",
+                        "from": "slot"
+                      },
+                      "right": {
+                        "op": "path",
+                        "path": "completion.slotId"
+                      }
+                    },
+                    "then": {
+                      "op": "path",
+                      "path": "completion"
+                    },
+                    "else": {
+                      "op": "let",
+                      "bindings": {
+                        "match": {
+                          "op": "find",
+                          "from": {
+                            "op": "path",
+                            "path": "",
+                            "from": "entries"
+                          },
+                          "as": "entry",
+                          "where": {
+                            "op": "equals",
+                            "left": {
+                              "op": "path",
+                              "path": "key",
+                              "from": "entry"
+                            },
+                            "right": {
+                              "op": "path",
+                              "path": "",
+                              "from": "slot"
+                            }
+                          }
+                        }
+                      },
+                      "value": {
+                        "op": "if",
+                        "when": {
+                          "op": "equals",
+                          "left": {
+                            "op": "type",
+                            "value": {
+                              "op": "path",
+                              "path": "",
+                              "from": "match"
+                            }
+                          },
+                          "right": {
+                            "op": "literal",
+                            "value": "null"
+                          }
+                        },
+                        "then": {
+                          "op": "literal",
+                          "value": null
+                        },
+                        "else": {
+                          "op": "path",
+                          "path": "value",
+                          "from": "match"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "value": {
+          "op": "if",
+          "when": {
+            "op": "if",
+            "when": {
+              "op": "includes",
+              "in": {
+                "op": "path",
+                "path": "joinAuthority.requiredSlotIds"
+              },
+              "value": {
+                "op": "path",
+                "path": "completion.slotId"
+              }
+            },
+            "then": {
+              "op": "literal",
+              "value": false
+            },
+            "else": {
+              "op": "literal",
+              "value": true
+            }
+          },
+          "then": {
+            "op": "refuse",
+            "code": "DISPATCH_COMPLETION_SLOT_NOT_DECLARED"
+          },
+          "else": {
+            "op": "if",
+            "when": {
+              "op": "equals",
+              "left": {
+                "op": "type",
+                "value": {
+                  "op": "path",
+                  "path": "",
+                  "from": "existing"
+                }
+              },
+              "right": {
+                "op": "literal",
+                "value": "null"
+              }
+            },
+            "then": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "path": "completion.afterCancellation"
+                },
+                "right": {
+                  "op": "literal",
+                  "value": true
+                }
+              },
+              "then": {
+                "op": "object",
+                "fields": {
+                  "status": {
+                    "op": "literal",
+                    "value": "LATE"
+                  },
+                  "late": {
+                    "op": "literal",
+                    "value": true
+                  },
+                  "settlement": {
+                    "op": "path",
+                    "path": "completion"
+                  },
+                  "state": {
+                    "op": "object",
+                    "fields": {
+                      "settlements": {
+                        "op": "path",
+                        "path": "",
+                        "from": "updated"
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {
+                "op": "object",
+                "fields": {
+                  "status": {
+                    "op": "literal",
+                    "value": "SETTLED"
+                  },
+                  "state": {
+                    "op": "object",
+                    "fields": {
+                      "settlements": {
+                        "op": "path",
+                        "path": "",
+                        "from": "updated"
+                      }
+                    }
+                  },
+                  "settlement": {
+                    "op": "path",
+                    "path": "completion"
+                  },
+                  "route": {
+                    "op": "object",
+                    "fields": {
+                      "kind": {
+                        "op": "literal",
+                        "value": "join-slot"
+                      },
+                      "joinGroupId": {
+                        "op": "path",
+                        "path": "joinAuthority.joinGroupId"
+                      },
+                      "slotId": {
+                        "op": "path",
+                        "path": "completion.slotId"
+                      },
+                      "occurrenceId": {
+                        "op": "path",
+                        "path": "completion.occurrenceId"
+                      }
+                    }
+                  },
+                  "cancellations": {
+                    "op": "array",
+                    "items": []
+                  },
+                  "join": {
+                    "op": "call",
+                    "target": "admit-join",
+                    "value": {
+                      "op": "object",
+                      "fields": {
+                        "joinAuthority": {
+                          "op": "path",
+                          "path": "joinAuthority"
+                        },
+                        "slots": {
+                          "op": "path",
+                          "path": "",
+                          "from": "updated"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "op": "if",
+              "when": {
+                "op": "equals",
+                "left": {
+                  "op": "path",
+                  "path": "occurrenceId",
+                  "from": "existing"
+                },
+                "right": {
+                  "op": "path",
+                  "path": "completion.occurrenceId"
+                }
+              },
+              "then": {
+                "op": "object",
+                "fields": {
+                  "status": {
+                    "op": "literal",
+                    "value": "IGNORED"
+                  },
+                  "reason": {
+                    "op": "literal",
+                    "value": "DISPATCH_COMPLETION_DUPLICATE"
+                  },
+                  "state": {
+                    "op": "path",
+                    "path": "state"
+                  }
+                }
+              },
+              "else": {
+                "op": "refuse",
+                "code": "DISPATCH_COMPLETION_SLOT_CONFLICT"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "admit-join",
+      "expression": {
+        "op": "let",
+        "bindings": {
+          "entries": {
+            "op": "object-entries",
+            "value": {
+              "op": "path",
+              "path": "slots"
+            }
+          },
+          "ordered": {
+            "op": "map",
+            "from": {
+              "op": "path",
+              "path": "joinAuthority.requiredSlotIds"
+            },
+            "as": "slot",
+            "value": {
+              "op": "let",
+              "bindings": {
+                "match": {
+                  "op": "find",
+                  "from": {
+                    "op": "path",
+                    "path": "",
+                    "from": "entries"
+                  },
+                  "as": "entry",
+                  "where": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "path": "key",
+                      "from": "entry"
+                    },
+                    "right": {
+                      "op": "path",
+                      "path": "",
+                      "from": "slot"
+                    }
+                  }
+                }
+              },
+              "value": {
+                "op": "object",
+                "fields": {
+                  "slotId": {
+                    "op": "path",
+                    "path": "",
+                    "from": "slot"
+                  },
+                  "settlement": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "path": "",
+                          "from": "match"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": null
+                    },
+                    "else": {
+                      "op": "path",
+                      "path": "value",
+                      "from": "match"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "allPresent": {
+            "op": "every",
+            "from": {
+              "op": "path",
+              "path": "joinAuthority.requiredSlotIds"
+            },
+            "as": "slot",
+            "where": {
+              "op": "let",
+              "bindings": {
+                "match": {
+                  "op": "find",
+                  "from": {
+                    "op": "path",
+                    "path": "",
+                    "from": "entries"
+                  },
+                  "as": "entry",
+                  "where": {
+                    "op": "equals",
+                    "left": {
+                      "op": "path",
+                      "path": "key",
+                      "from": "entry"
+                    },
+                    "right": {
+                      "op": "path",
+                      "path": "",
+                      "from": "slot"
+                    }
+                  }
+                }
+              },
+              "value": {
+                "op": "if",
+                "when": {
+                  "op": "equals",
+                  "left": {
+                    "op": "type",
+                    "value": {
+                      "op": "path",
+                      "path": "",
+                      "from": "match"
+                    }
+                  },
+                  "right": {
+                    "op": "literal",
+                    "value": "null"
+                  }
+                },
+                "then": {
+                  "op": "literal",
+                  "value": false
+                },
+                "else": {
+                  "op": "let",
+                  "bindings": {
+                    "s": {
+                      "op": "path",
+                      "path": "value",
+                      "from": "match"
+                    }
+                  },
+                  "value": {
+                    "op": "if",
+                    "when": {
+                      "op": "equals",
+                      "left": {
+                        "op": "type",
+                        "value": {
+                          "op": "path",
+                          "path": "",
+                          "from": "s"
+                        }
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": "null"
+                      }
+                    },
+                    "then": {
+                      "op": "literal",
+                      "value": false
+                    },
+                    "else": {
+                      "op": "equals",
+                      "left": {
+                        "op": "path",
+                        "path": "terminal",
+                        "from": "s"
+                      },
+                      "right": {
+                        "op": "literal",
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "value": {
+          "op": "object",
+          "fields": {
+            "status": {
+              "op": "if",
+              "when": {
+                "op": "path",
+                "path": "",
+                "from": "allPresent"
+              },
+              "then": {
+                "op": "literal",
+                "value": "ADMITTED"
+              },
+              "else": {
+                "op": "literal",
+                "value": "WAITING"
+              }
+            },
+            "joinGroupId": {
+              "op": "path",
+              "path": "joinAuthority.joinGroupId"
+            },
+            "joinCellId": {
+              "op": "path",
+              "path": "joinAuthority.joinCellId"
+            },
+            "settlements": {
+              "op": "path",
+              "path": "",
+              "from": "ordered"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

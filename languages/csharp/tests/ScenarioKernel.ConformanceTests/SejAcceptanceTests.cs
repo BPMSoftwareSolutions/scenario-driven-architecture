@@ -34,6 +34,39 @@ public sealed class SejAcceptanceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Shared_graph_dispatch_policy_resolves_and_denies()
+    {
+        const string root = "kernel/semantic-authority/consumer/";
+        var bundle = Read(root + "graph-dispatch-policy.sej.bundle.v1.json").AsObject();
+        var program = SemanticTransformationProgram.Load(Bytes(root + bundle["authorityRef"]!.GetValue<string>()),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle);
+        Assert.Throws<SemanticTransformationRefusalException>(() => SemanticTransformationProgram.Load("{}"u8.ToArray(),
+            Bytes(root + bundle["profileRef"]!.GetValue<string>()), bundle));
+        foreach (var vector in Read("conformance/corpus/sej/graph-dispatch.v1.json")["vectors"]!.AsArray())
+        {
+            var id = vector!["id"]!.GetValue<string>();
+            var entry = vector["entry"]!.GetValue<string>();
+            if (vector["refused"] is not null)
+            {
+                var error = Assert.Throws<SemanticTransformationRefusalException>(() => program.Execute(entry, vector["input"]));
+                Assert.True(error.Code == vector["refused"]!.GetValue<string>(), id + ": " + error.Code);
+            }
+            else
+            {
+                JsonNode? actual;
+                try { actual = program.Execute(entry, vector["input"]); }
+                catch (SemanticTransformationRefusalException error)
+                {
+                    Assert.Fail(id + ": unexpected refusal " + error.Code);
+                    return;
+                }
+                Assert.True(SemanticTransformationEngine.CanonicalJson(actual) == SemanticTransformationEngine.CanonicalJson(vector["expected"]),
+                    id + ": " + actual?.ToJsonString());
+            }
+        }
+    }
+
+    [Fact]
     public void Shared_acceptance_corpus_resolves_locally()
     {
         const string root = "kernel/semantic-authority/consumer/";
@@ -86,6 +119,7 @@ public sealed class SejAcceptanceTests(ITestOutputHelper output)
         }
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public void Acceptance_meets_declared_budgets()
     {

@@ -33,6 +33,7 @@ public final class SejConformanceSuite {
         pureProfileCorpus();
         documentSelectionCorpus();
         commandEnvelopeCorpus();
+        graphDispatchCorpus();
         commandTimingCorpus();
         parityDigest();
         programAdmissionDenials();
@@ -117,6 +118,25 @@ public final class SejConformanceSuite {
         for (Object item : array(object(JsonDocuments.read(Path.of("conformance/corpus/sej/command-envelope.v1.json"))).get("vectors"))) {
             Map<String, Object> vector = object(item);
             run("command envelope: " + vector.get("id"), () -> assertOutcome(
+                program, (String) vector.get("entry"), vector.get("input"), vector.get("expected"), (String) vector.get("refused")));
+        }
+    }
+
+    private static void graphDispatchCorpus() throws Exception {
+        Map<String, Object> bundle = object(JsonDocuments.read(Path.of(AUTHORITY_ROOT + "graph-dispatch-policy.sej.bundle.v1.json")));
+        SemanticTransformationProgram program = SemanticTransformationProgram.load(
+            bytes(AUTHORITY_ROOT + bundle.get("authorityRef")),
+            bytes(AUTHORITY_ROOT + bundle.get("profileRef")),
+            bundle);
+        run("graph dispatch bundle authority digest is pinned", () ->
+            expectRefusal("SEJ_AUTHORITY_DIGEST_MISMATCH", () ->
+                SemanticTransformationProgram.load(
+                    "{}".getBytes(StandardCharsets.UTF_8),
+                    bytes(AUTHORITY_ROOT + bundle.get("profileRef")),
+                    bundle)));
+        for (Object item : array(object(JsonDocuments.read(Path.of("conformance/corpus/sej/graph-dispatch.v1.json"))).get("vectors"))) {
+            Map<String, Object> vector = object(item);
+            run("graph dispatch: " + vector.get("id"), () -> assertOutcome(
                 program, (String) vector.get("entry"), vector.get("input"), vector.get("expected"), (String) vector.get("refused")));
         }
     }

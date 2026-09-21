@@ -24,6 +24,7 @@ public sealed class ProcessIsolationTests
         Assert.False(ProcessIsolation.ChildProcessBlocked);
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task Installed_profile_denies_writes_and_blocks_child_calls()
     {
@@ -64,6 +65,7 @@ public sealed class ProcessIsolationTests
         }
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task Selection_off_runs_unconfined_and_records_the_gap()
     {
@@ -80,6 +82,7 @@ public sealed class ProcessIsolationTests
         Assert.Contains("WRITE_ALLOWED", run.Output);
     }
 
+    [Trait("Cost", "High")]
     [Fact]
     public async Task Selection_of_an_unrealizable_profile_fails_closed()
     {

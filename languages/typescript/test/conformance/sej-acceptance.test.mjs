@@ -26,6 +26,16 @@ test('command envelope bundle refuses changed authority before execution', () =>
   assert.throws(() => loadTransformationProgram(Buffer.from('{}'), bytes(envelopeBundle.profileRef), envelopeBundle), /SEJ_AUTHORITY_DIGEST_MISMATCH/);
 });
 
+const dispatchBundle = read('kernel/semantic-authority/consumer/graph-dispatch-policy.sej.bundle.v1.json');
+const dispatchProgram = loadTransformationProgram(bytes(dispatchBundle.authorityRef), bytes(dispatchBundle.profileRef), dispatchBundle);
+test('graph dispatch policy: pinned authority and shared corpus agree', () => {
+  assert.throws(() => loadTransformationProgram(Buffer.from('{}'), bytes(dispatchBundle.profileRef), dispatchBundle), /SEJ_AUTHORITY_DIGEST_MISMATCH/);
+  for (const vector of read('conformance/corpus/sej/graph-dispatch.v1.json').vectors) {
+    if (vector.refused) assert.throws(() => dispatchProgram.execute(vector.entry, vector.input), error => error.code === vector.refused, vector.id);
+    else assert.deepEqual(dispatchProgram.execute(vector.entry, vector.input), vector.expected, vector.id);
+  }
+});
+
 test('SEJ artifacts, obligations, and pure decisions satisfy their declared contracts', () => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   ajv.addSchema(read('kernel/schemas/semantic-primitives.schema.json'), 'https://schemas.scenario-driven.dev/kernel/semantic-primitives.schema.json');

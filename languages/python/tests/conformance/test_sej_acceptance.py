@@ -18,6 +18,9 @@ PROGRAM = load_transformation_program(artifact(BUNDLE["authorityRef"]), artifact
 ENVELOPE_BUNDLE = json.loads(artifact("command-envelope.sej.bundle.v1.json"))
 ENVELOPE_PROGRAM = load_transformation_program(artifact(ENVELOPE_BUNDLE["authorityRef"]), artifact(ENVELOPE_BUNDLE["profileRef"]), ENVELOPE_BUNDLE)
 
+GRAPH_BUNDLE = json.loads(artifact("graph-dispatch-policy.sej.bundle.v1.json"))
+GRAPH_PROGRAM = load_transformation_program(artifact(GRAPH_BUNDLE["authorityRef"]), artifact(GRAPH_BUNDLE["profileRef"]), GRAPH_BUNDLE)
+
 
 @pytest.mark.parametrize("vector", json.loads((ROOT / "conformance/corpus/sej/command-envelope.v1.json").read_bytes())["vectors"], ids=lambda v: v["id"])
 def test_command_envelope(vector):
@@ -29,6 +32,18 @@ def test_command_envelope(vector):
 def test_command_envelope_tamper_denied():
     with pytest.raises(Exception, match="SEJ_AUTHORITY_DIGEST_MISMATCH"):
         load_transformation_program(b"{}", artifact(ENVELOPE_BUNDLE["profileRef"]), ENVELOPE_BUNDLE)
+
+
+@pytest.mark.parametrize("vector", json.loads((ROOT / "conformance/corpus/sej/graph-dispatch.v1.json").read_bytes())["vectors"], ids=lambda v: v["id"])
+def test_graph_dispatch(vector):
+    with pytest.raises(Exception, match="SEJ_AUTHORITY_DIGEST_MISMATCH"):
+        load_transformation_program(b"{}", artifact(GRAPH_BUNDLE["profileRef"]), GRAPH_BUNDLE)
+    if "refused" in vector:
+        with pytest.raises(Exception) as error:
+            GRAPH_PROGRAM.execute(vector["entry"], vector["input"])
+        assert getattr(error.value, "code", None) == vector["refused"]
+    else:
+        assert GRAPH_PROGRAM.execute(vector["entry"], vector["input"]) == vector["expected"]
 
 
 def test_acceptance_budget():
