@@ -58,6 +58,15 @@ public sealed class SemanticExecutionGraphScheduler
     /// </summary>
     public const int SettlementOutcomePayloadByteBound = 16 * 1024;
 
+    /// <summary>
+    /// The declared bound on a payload carried inside an observed cell shape
+    /// (admitted input, admitted outcome, exchange request or exchange
+    /// response). A larger payload is not embedded; the shape carries its
+    /// canonical digest and byte length instead. The observation authority
+    /// declares the same bound and re-applies it at the channel seam.
+    /// </summary>
+    public const int ObservedPayloadByteBound = 4 * 1024;
+
     private sealed record Token(
         string CellId,
         JsonNode? Input,
@@ -340,6 +349,7 @@ public sealed class SemanticExecutionGraphScheduler
                     };
                     AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
                     AttachSemanticAddress(rejectedEntry, cell);
+                    AttachShapes(rejectedEntry, cell, token.Input, token.Input);
                     StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                     cellTestimony.Add(rejectedEntry);
                     observationSink?.Invoke(rejectedEntry);
@@ -425,6 +435,7 @@ public sealed class SemanticExecutionGraphScheduler
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachSemanticAddress(cellEntry, cell);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
+            AttachShapes(cellEntry, cell, token.Input, outcome.OutcomeValue);
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
             observationSink?.Invoke(cellEntry);
@@ -735,6 +746,7 @@ public sealed class SemanticExecutionGraphScheduler
                 };
                 AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
                 AttachSemanticAddress(rejectedEntry, cell);
+                AttachShapes(rejectedEntry, cell, token.Input, token.Input);
                 StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                 invocation.CellTestimony.Add(rejectedEntry);
                 observationSink?.Invoke(rejectedEntry);
@@ -994,6 +1006,7 @@ public sealed class SemanticExecutionGraphScheduler
         AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
         AttachSemanticAddress(cellEntry, cell);
         AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
+        AttachShapes(cellEntry, cell, token.Input, outcome.OutcomeValue);
         StampTiming(cellEntry, cellStartedAt, cellStartedMono);
         invocation.CellTestimony.Add(cellEntry);
         observationSink?.Invoke(cellEntry);
@@ -1197,6 +1210,69 @@ public sealed class SemanticExecutionGraphScheduler
             ["contractId"] = contractId,
             ["payload"] = payload
         };
+    }
+
+    /// <summary>
+    /// The observed shape of an admitted value: its declared contract and the
+    /// payload, or over the declared bound only the canonical digest and byte
+    /// length of the payload. The same rule as the settlement envelope, at the
+    /// smaller observation bound.
+    /// </summary>
+    public static JsonObject ObservedShape(JsonNode? contractId, JsonNode? payload)
+    {
+        var encoded = payload?.ToJsonString(new JsonSerializerOptions
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            WriteIndented = false
+        });
+        var byteLength = encoded is null ? 0 : Encoding.UTF8.GetByteCount(encoded);
+        if (byteLength > ObservedPayloadByteBound)
+            return new JsonObject
+            {
+                ["contractId"] = contractId?.DeepClone(),
+                ["payloadRef"] = new JsonObject
+                {
+                    ["digest"] = Digest(payload!),
+                    ["byteLength"] = byteLength
+                }
+            };
+        return new JsonObject
+        {
+            ["contractId"] = contractId?.DeepClone(),
+            ["payload"] = payload?.DeepClone()
+        };
+    }
+
+    // The admitted input and admitted outcome shapes of one cell testimony. The
+    // shape names are declared observation authority; the scheduler only emits
+    // them from the cell's own declared contracts and the values it admitted.
+    // A provider or physical value is projected to the redacted evidence the
+    // lane already publishes (declared scalar evidence plus the port's exchange
+    // shapes); raw effect payload members never enter a shape, whichever cell
+    // the value reached.
+    private static void AttachShapes(JsonObject testimony, JsonObject cell, JsonNode? input, JsonNode? outcome)
+    {
+        testimony["inputShape"] = ObservedShape(cell["input"]?["contractId"], SafeShapePayload(cell, input));
+        testimony["outcomeShape"] = ObservedShape(cell["outcome"]?["contractId"], SafeShapePayload(cell, outcome));
+    }
+
+    private static JsonNode? SafeShapePayload(JsonObject cell, JsonNode? value)
+    {
+        if (value is not JsonObject source) return value;
+        var altitude = cell["altitude"]?.GetValue<string>();
+        // A provider/physical value is projected by altitude; any other
+        // altitude whose value carries the declared effect-evidence markers is
+        // projected too, so a raw effect body can never ride a shape.
+        var effectEvidence = ProviderEvidenceFields.Any(field => source.ContainsKey(field));
+        if (altitude is not ("provider" or "physical") && !effectEvidence) return value;
+        var projected = new JsonObject();
+        if (source["contractId"] is not null) projected["contractId"] = source["contractId"]!.DeepClone();
+        if (source["disposition"] is not null) projected["disposition"] = source["disposition"]!.DeepClone();
+        foreach (var field in ProviderEvidenceFields)
+            if (source[field] is not null) projected[field] = source[field]!.DeepClone();
+        if (source["httpStatus"] is JsonValue statusValue && statusValue.TryGetValue<int>(out var httpStatus))
+            projected["httpStatus"] = httpStatus;
+        return projected;
     }
 
     private static int BroadcastBranchOrdinal(JsonObject group, string edgeId)

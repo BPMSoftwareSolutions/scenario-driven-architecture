@@ -19,7 +19,6 @@ public static class ProjectedCapabilityInvocationProvider
         Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>? invokePlatformEffect = null,
         Action<JsonObject>? observationSink = null)
     {
-        _ = observationSink;
         var platform = new ProjectedConsumerPlatform(invokePlatformEffect is null
             ? null
             : (mechanicId, configuration, input, rootExecutionId, token) =>
@@ -37,7 +36,7 @@ public static class ProjectedCapabilityInvocationProvider
                         null,
                         null),
                     null,
-                    token));
+                    token), observationSink);
         return platform.GraphProvider;
     }
 }

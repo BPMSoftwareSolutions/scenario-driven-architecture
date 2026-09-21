@@ -35,39 +35,35 @@ public static class InvocationBoot
             try { onObservation?.Invoke(value); } catch { /* Observation is not execution authority. */ }
         }
 
+        void ObservePhase(string phase, string status, double? durationMilliseconds = null)
+        {
+            var record = new JsonObject
+            {
+                ["observationType"] = "delivery-phase",
+                ["phase"] = phase,
+                ["status"] = status,
+                ["observedAt"] = KernelObservation.Timestamp()
+            };
+            if (durationMilliseconds is not null) record["durationMilliseconds"] = durationMilliseconds;
+            Observe(record);
+        }
+
         async Task<T> MeasureAsync<T>(string name, Func<Task<T>> work)
         {
             using var span = CommandTimeline.Begin(name);
             var started = Stopwatch.GetTimestamp();
-            Observe(new JsonObject
-            {
-                ["observationType"] = "delivery-phase",
-                ["phase"] = name,
-                ["status"] = "started",
-                ["observedAt"] = KernelObservation.Timestamp()
-            });
+            ObservePhase(name, "started");
             try
             {
                 var value = await work();
-                Observe(new JsonObject
-                {
-                    ["observationType"] = "delivery-phase",
-                    ["phase"] = name,
-                    ["status"] = "completed",
-                    ["observedAt"] = KernelObservation.Timestamp()
-                });
-                timings[name] = Elapsed(started);
+                var duration = Elapsed(started);
+                timings[name] = duration;
+                ObservePhase(name, "completed", duration);
                 return value;
             }
             catch
             {
-                Observe(new JsonObject
-                {
-                    ["observationType"] = "delivery-phase",
-                    ["phase"] = name,
-                    ["status"] = "failed",
-                    ["observedAt"] = KernelObservation.Timestamp()
-                });
+                ObservePhase(name, "failed", Elapsed(started));
                 throw;
             }
         }
@@ -201,6 +197,10 @@ public static class InvocationBoot
             return CredentialStore.InvokeSecretVault(vaultConfiguration, vaultInput, effectContext);
         };
         EnsureCredentialRealization();
+        // The governed exchange shape events travel the observation channel
+        // directly (bounded and redacted at the port); the admitted evidence
+        // contract is not extended.
+        effectContext.ObservationSink = Observe;
         var observationSink = observing && selectedAltitudes is not null
             ? KernelObservation.CreateTestimonySink(
                 selectedAltitudes, planAltitudeByCellId, () => coversAllAltitudes, Observe)
@@ -235,6 +235,7 @@ public static class InvocationBoot
         {
             using var projectionSpan = CommandTimeline.Begin("observation-projection");
             var projectionStarted = Stopwatch.GetTimestamp();
+            ObservePhase("observation-projection", "started");
             var projectionBundle = await AuthorityRead.ReadAuthorityAsync(
                 dataAccess, new JsonObject { ["capabilityId"] = "read-observation-projection" },
                 retainObjects: false, documents: false, mechanics: bundle.Mechanics, cancellationToken: cancellationToken);
@@ -287,11 +288,14 @@ public static class InvocationBoot
                     ?? projectionObject["message"]?.GetValue<string>()
                     ?? "OBSERVATION_PROJECTION_FAILED");
             observationProjection = projection?["outcome"] as JsonObject ?? projection as JsonObject;
-            timings["observationProjection"] = Elapsed(projectionStarted);
+            var projectionDuration = Elapsed(projectionStarted);
+            timings["observationProjection"] = projectionDuration;
+            ObservePhase("observation-projection", "completed", projectionDuration);
         }
         else if (observing)
         {
             using var deferred = CommandTimeline.Begin("observation-projection:deferred");
+            ObservePhase("observation-projection", "deferred");
         }
         JsonObject? displayProjection = null;
         // The declared output experience owns display materialization: a machine
@@ -303,33 +307,45 @@ public static class InvocationBoot
         {
             using var displaySpan = CommandTimeline.Begin("display-projection");
             var displayStarted = Stopwatch.GetTimestamp();
-            foreach (var transformation in transformations.OfType<JsonObject>())
+            ObservePhase("display-projection", "started");
+            try
             {
-                if (transformation["id"]?.GetValue<string>() != transformationId) continue;
-                var reading = DeriveReading(cli["readings"], request["observationAltitudes"]);
-                var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+                foreach (var transformation in transformations.OfType<JsonObject>())
                 {
-                    ["selection"] = selection.DeepClone(),
-                    ["selected"] = selected.DeepClone(),
-                    ["scenarioInput"] = caseInput?.DeepClone(),
-                    ["authority"] = graphSource.DeepClone(),
-                    ["plan"] = captured.GetValueOrDefault("plan")?.DeepClone(),
-                    ["execution"] = outcome?.DeepClone(),
-                    ["reading"] = reading,
-                    ["input"] = caseInput?.DeepClone(),
-                    ["root"] = caseInput?.DeepClone()
-                };
-                var document = new SemanticTransformationEngine()
-                    .TransformInScope(transformation["expression"] as JsonObject ?? new JsonObject(), scope);
-                displayProjection = new JsonObject
-                {
-                    ["document"] = document?.DeepClone(),
-                    ["as"] = display["as"]?.DeepClone() ?? "json"
-                };
-                break;
+                    if (transformation["id"]?.GetValue<string>() != transformationId) continue;
+                    var reading = DeriveReading(cli["readings"], request["observationAltitudes"]);
+                    var scope = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+                    {
+                        ["selection"] = selection.DeepClone(),
+                        ["selected"] = selected.DeepClone(),
+                        ["scenarioInput"] = caseInput?.DeepClone(),
+                        ["authority"] = graphSource.DeepClone(),
+                        ["plan"] = captured.GetValueOrDefault("plan")?.DeepClone(),
+                        ["execution"] = outcome?.DeepClone(),
+                        ["reading"] = reading,
+                        ["input"] = caseInput?.DeepClone(),
+                        ["root"] = caseInput?.DeepClone()
+                    };
+                    var document = new SemanticTransformationEngine()
+                        .TransformInScope(transformation["expression"] as JsonObject ?? new JsonObject(), scope);
+                    displayProjection = new JsonObject
+                    {
+                        ["document"] = document?.DeepClone(),
+                        ["as"] = display["as"]?.DeepClone() ?? "json"
+                    };
+                    break;
+                }
+                var displayDuration = Elapsed(displayStarted);
+                timings["displayProjection"] = displayDuration;
+                ObservePhase("display-projection", "completed", displayDuration);
             }
-            timings["displayProjection"] = Elapsed(displayStarted);
+            catch
+            {
+                ObservePhase("display-projection", "failed", Elapsed(displayStarted));
+                throw;
+            }
         }
+        ObservePhase("delivery-finalization", "started");
         var evidence = new JsonObject
         {
             ["outputExperience"] = outputExperience.DeepClone(),
@@ -365,6 +381,7 @@ public static class InvocationBoot
             outcomeEnvelope["story"] = observationProjection["story"]?.DeepClone();
         }
         if (observedPathDigest is not null) outcomeEnvelope["observedPathDigest"] = observedPathDigest;
+        ObservePhase("delivery-finalization", "completed");
         return new JsonObject
         {
             ["disposition"] = "terminated",

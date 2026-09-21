@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ScenarioKernel.Bootstrap;
@@ -8,10 +12,19 @@ namespace ScenarioKernel.Bootstrap;
 /// carries declared telemetry only: the allowlist is declared authority
 /// (read-observation-telemetry-authority) and this seam applies the declared
 /// selection to each observation. The testimony filter admits the declared
-/// altitudes; no field name of the execution testimony lives here.
+/// altitudes; no field name of the execution testimony lives here. The
+/// declared authority also names the bounded shape fields (input/outcome and
+/// provider exchange request/response), their payload byte bound and the
+/// per-event and per-invocation observation budgets this seam enforces.
 /// </summary>
 public static class KernelObservation
 {
+    private static readonly JsonSerializerOptions Compact = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = false
+    };
+
     public static string Timestamp() =>
         DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
@@ -42,6 +55,62 @@ public static class KernelObservation
         return picked.Count > 0 ? picked : null;
     }
 
+    // A declared shape is a closed object: only the declared members are copied
+    // and the declared denied members are stripped recursively before any bound
+    // digest is computed. A payload over the declared bound is replaced by the
+    // canonical digest and byte length of the redacted payload. No undeclared
+    // member and no denied member of an observation can travel the channel
+    // through a shape.
+    private static JsonObject? PickShape(
+        JsonNode? value,
+        IReadOnlyList<string> members,
+        IReadOnlySet<string> deniedMembers,
+        int payloadByteBound)
+    {
+        if (value is not JsonObject source) return null;
+        var picked = new JsonObject();
+        foreach (var key in members)
+            if (source.TryGetPropertyValue(key, out var member))
+                picked[key] = member?.DeepClone();
+        if (picked.Count == 0) return null;
+        RemoveDenied(picked, deniedMembers);
+        if (picked.TryGetPropertyValue("payload", out var payload) && payload is not null
+            && members.Contains("payloadRef", StringComparer.Ordinal))
+        {
+            var encoded = payload.ToJsonString(Compact);
+            var byteLength = Encoding.UTF8.GetByteCount(encoded);
+            if (byteLength > payloadByteBound)
+            {
+                picked.Remove("payload");
+                picked["payloadRef"] = new JsonObject
+                {
+                    ["digest"] = Digest(payload),
+                    ["byteLength"] = byteLength
+                };
+            }
+        }
+        return picked;
+    }
+
+    private static void RemoveDenied(JsonNode? node, IReadOnlySet<string> deniedMembers)
+    {
+        if (deniedMembers.Count == 0) return;
+        if (node is JsonObject source)
+        {
+            foreach (var key in source.Select(item => item.Key).ToList())
+            {
+                if (deniedMembers.Contains(key)) { source.Remove(key); continue; }
+                RemoveDenied(source[key], deniedMembers);
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (var item in array) RemoveDenied(item, deniedMembers);
+        }
+    }
+
+    private static int Size(JsonObject value) => Encoding.UTF8.GetByteCount(value.ToJsonString(Compact));
+
     public static Func<JsonObject, JsonObject> CreateObservationFilter(JsonNode? authority)
     {
         var observationFields = (authority?["observationFields"] as JsonArray)?
@@ -52,10 +121,27 @@ public static class KernelObservation
             .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToList();
         var providerFields = (authority?["objectFields"]?["providerEvidence"] as JsonArray)?
             .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!).ToList();
+        var shapeFields = (authority?["objectFields"]?["shapes"] as JsonObject)?
+            .Select(pair => new KeyValuePair<string, IReadOnlyList<string>>(
+                pair.Key,
+                (pair.Value as JsonArray)?.Select(item => item?.GetValue<string>())
+                    .Where(item => item is not null).Select(item => item!).ToList()
+                    ?? (IReadOnlyList<string>)new List<string>()))
+            .ToList();
         if (observationFields is null || entryFields is null || displayMembers is null || displayMembers.Count == 0
             || providerFields is null)
             throw new InvalidOperationException("OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED");
+        var deniedMembers = new HashSet<string>(
+            (authority?["objectFields"]?["deniedMembers"] as JsonArray)?
+                .Select(item => item?.GetValue<string>()).Where(item => item is not null).Select(item => item!)
+                ?? Enumerable.Empty<string>(),
+            StringComparer.Ordinal);
+        var payloadByteBound = (authority?["objectFields"]?["payloadByteBound"]?.GetValue<int>()) ?? 4096;
+        var eventByteBudget = (authority?["objectFields"]?["eventByteBudget"]?.GetValue<int>()) ?? 64 * 1024;
+        var invocationByteBudget = (authority?["objectFields"]?["invocationByteBudget"]?.GetValue<int>()) ?? 512 * 1024;
         var displayName = displayMembers[0];
+        long invocationBytes = 0;
+        var shapesSuppressed = false;
         return observation =>
         {
             var safe = new JsonObject();
@@ -68,6 +154,29 @@ public static class KernelObservation
             if (display is not null) safe["display"] = new JsonObject { [displayName] = display };
             var providerEvidence = PickDeclared(observation["providerEvidence"], providerFields);
             if (providerEvidence is not null) safe["providerEvidence"] = providerEvidence;
+            if (shapeFields is not null && shapeFields.Count > 0 && !shapesSuppressed)
+            {
+                foreach (var (name, members) in shapeFields)
+                {
+                    var shape = PickShape(observation[name], members, deniedMembers, payloadByteBound);
+                    if (shape is not null) safe[name] = shape;
+                }
+            }
+            // Per-event budget: shapes are the first material dropped, then the
+            // provider evidence object; the declared scalar fields always fit.
+            var size = Size(safe);
+            if (size > eventByteBudget && shapeFields is not null)
+            {
+                foreach (var (name, _) in shapeFields) safe.Remove(name);
+                size = Size(safe);
+            }
+            if (size > eventByteBudget)
+            {
+                safe.Remove("providerEvidence");
+                size = Size(safe);
+            }
+            invocationBytes += size;
+            if (invocationBytes > invocationByteBudget) shapesSuppressed = true;
             return safe;
         };
     }
@@ -102,4 +211,20 @@ public static class KernelObservation
                 // Testimony is not execution authority.
             }
         };
+
+    private static string Digest(JsonNode value)
+    {
+        var canonical = Canonical(value).ToJsonString(Compact);
+        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant()}";
+    }
+
+    private static JsonNode Canonical(JsonNode? value)
+    {
+        if (value is JsonArray array) return new JsonArray(array.Select(item => item is null ? null : Canonical(item)).ToArray());
+        if (value is not JsonObject source) return value?.DeepClone() ?? JsonValue.Create((string?)null)!;
+        var result = new JsonObject();
+        foreach (var item in source.OrderBy(item => item.Key, StringComparer.Ordinal))
+            result[item.Key] = item.Value is null ? null : Canonical(item.Value);
+        return result;
+    }
 }

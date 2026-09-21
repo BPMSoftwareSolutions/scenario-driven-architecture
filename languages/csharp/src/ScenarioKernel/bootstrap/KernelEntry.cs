@@ -500,6 +500,10 @@ public static class KernelEntry
             bootConfiguration.RequestTimeoutMs);
         var setupTime = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         ReadSessionEvidence? captured = null;
+        // Teardown spans are emitted after the invocation callback returns, so
+        // the resolved (filtered) observation seam is captured here and always
+        // preferred over the raw carrier sink.
+        Action<JsonObject>? resolvedObservation = null;
         var result = await DatabaseReadSessionRunner.WithDatabaseReadSessionAsync(
             connect,
             bootConfiguration.QueryRowLimit,
@@ -545,13 +549,15 @@ public static class KernelEntry
                     var filterObservation = KernelObservation.CreateObservationFilter(telemetryDocument);
                     observationSink = value => onObservation?.Invoke(filterObservation(value));
                 }
+                resolvedObservation = observationSink;
                 return await CommandCarrier.ExecuteDatabaseCommandAsync(
                     envelope, bootConfiguration.SdaRoot, dataAccess, evidence, session,
                     commandOperations, observationSink, cancellationToken,
                     bootConfiguration.CredentialVault.RealizationId, outputContext,
                     onPresentation: onPresentation);
             },
-            cancellationToken);
+            cancellationToken,
+            onObservation: value => (resolvedObservation ?? onObservation)?.Invoke(value));
         if (result["outcome"] is JsonObject outcome && outcome["evidence"] is JsonObject outcomeEvidence)
         {
             if (captured is not null) outcomeEvidence["readSession"] = captured.ToJson();

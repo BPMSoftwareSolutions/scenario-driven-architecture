@@ -72,6 +72,7 @@ public static class MechanicRegistry
 
     private static bool IsFactoryBindable(Type parameterType) =>
         parameterType == typeof(JsonObject)
+        || parameterType == typeof(Action<JsonObject>)
         || parameterType == typeof(Func<string, JsonNode?, DeclaredReadResult>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, JsonObject?, JsonNode?>)
         || parameterType == typeof(Func<string, JsonObject, JsonNode?, GraphExecutionContext, JsonObject?, CancellationToken, ValueTask<JsonNode?>>);

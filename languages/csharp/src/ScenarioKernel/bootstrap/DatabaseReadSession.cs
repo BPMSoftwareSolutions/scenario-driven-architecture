@@ -314,9 +314,23 @@ public static class DatabaseReadSessionRunner
         int queryRowLimit,
         int requestTimeoutMs,
         Func<ReadQuerySession, ReadSessionEvidence, Task<T>> invoke,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<JsonObject>? onObservation = null)
     {
         ArgumentNullException.ThrowIfNull(connect);
+        void ObservePhase(string phase, string status, double? durationMilliseconds = null)
+        {
+            if (onObservation is null) return;
+            var record = new JsonObject
+            {
+                ["observationType"] = "delivery-phase",
+                ["phase"] = phase,
+                ["status"] = status,
+                ["observedAt"] = KernelObservation.Timestamp()
+            };
+            if (durationMilliseconds is not null) record["durationMilliseconds"] = durationMilliseconds;
+            try { onObservation(record); } catch { /* Observation is not execution authority. */ }
+        }
         using var sessionTiming = CommandTimeline.Begin("database-session");
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         double Elapsed() => (System.Diagnostics.Stopwatch.GetTimestamp() - started)
@@ -372,6 +386,8 @@ public static class DatabaseReadSessionRunner
         finally
         {
             using var cleanupTiming = CommandTimeline.Begin("session-rollback-and-close");
+            var teardownStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            ObservePhase("session-teardown", "started");
             if (transaction is not null)
             {
                 try { await transaction.RollbackAsync(CancellationToken.None); } catch { /* the reader is closing */ }
@@ -379,6 +395,8 @@ public static class DatabaseReadSessionRunner
             }
             await connection.DisposeAsync();
             evidence.TotalMs = Elapsed();
+            ObservePhase("session-teardown", "completed",
+                (System.Diagnostics.Stopwatch.GetTimestamp() - teardownStarted) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
         }
     }
 

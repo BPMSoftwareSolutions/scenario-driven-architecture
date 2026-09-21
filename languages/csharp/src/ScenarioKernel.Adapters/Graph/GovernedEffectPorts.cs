@@ -39,6 +39,14 @@ public sealed class GovernedEffectContext
     /// back to the process environment.
     /// </summary>
     public Func<JsonObject, JsonNode?, JsonObject?>? ApplyVaultCredential { get; set; }
+
+    /// <summary>
+    /// The declared observation seam. A governed exchange publishes its
+    /// redacted request and response shapes here as their own observation
+    /// event, so the exchange shape never has to ride the admitted outcome
+    /// evidence contract.
+    /// </summary>
+    public Action<JsonObject>? ObservationSink { get; set; }
 }
 
 public sealed record CredentialBinding(
@@ -209,6 +217,17 @@ public static class GovernedEffectPorts
     {
         var payload = UnwrapEffectPayload(input, "observe-governed-http-exchange-input.v1");
         var startedAt = effectContext.Now();
+        // The exchange shapes are assembled as admission progresses. They carry
+        // only declared, redacted members: credential material, denied headers
+        // and query values never enter a shape. They ride back in the evidence
+        // and the scheduler lifts them onto the observed cell testimony.
+        var requestShape = new JsonObject
+        {
+            ["method"] = GetString(payload, "method") ?? "GET",
+            ["bodyHash"] = (string?)null,
+            ["byteLength"] = 0
+        };
+        JsonObject? responseShape = null;
 
         JsonObject Evidence(
             string disposition = "transport-failed",
@@ -223,7 +242,7 @@ public static class GovernedEffectPorts
             int exchangeCount = 0)
         {
             var completedAt = effectContext.Now();
-            return new JsonObject
+            var evidence = new JsonObject
             {
                 ["contractId"] = "governed-http-exchange-evidence.v1",
                 ["disposition"] = disposition,
@@ -247,6 +266,50 @@ public static class GovernedEffectPorts
                 ["lineageId"] = GetString(payload, "lineageId") ?? "unavailable",
                 ["effectLineage"] = EffectLineage(payload, context.RootExecutionId)
             };
+            if (requestShape["host"] is not null && requestBodyHash is not null)
+            {
+                requestShape["bodyHash"] = requestBodyHash;
+                requestShape["byteLength"] = Encoding.UTF8.GetByteCount(GetString(payload, "requestBodyText") ?? string.Empty);
+            }
+            EmitExchangeObservation(disposition, transportDisposition, httpStatus);
+            return evidence;
+        }
+
+        // The exchange shape event: one declared observation event per exchange
+        // carrying the redacted request and response shapes and the redacted
+        // lineage/identity facts. It never rides the admitted evidence contract
+        // and never carries credential material.
+        void EmitExchangeObservation(string disposition, string transportDisposition, int httpStatus)
+        {
+            if (effectContext.ObservationSink is not { } sink) return;
+            var record = new JsonObject
+            {
+                ["observationType"] = "provider-exchange-shape.v1",
+                ["cellId"] = context.CellId,
+                ["cellExecutionId"] = context.CellExecutionId,
+                ["disposition"] = disposition,
+                ["providerProfileId"] = context.ProviderProfileId,
+                ["observedAt"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+                ["providerEvidence"] = new JsonObject
+                {
+                    ["transportDisposition"] = transportDisposition,
+                    ["httpStatus"] = httpStatus,
+                    ["exchangeCount"] = 1
+                }
+            };
+            if (requestShape["host"] is not null) record["requestShape"] = requestShape.DeepClone();
+            if (responseShape is not null) record["responseShape"] = responseShape.DeepClone();
+            try { sink(record); } catch { /* Observation is not execution authority. */ }
+        }
+
+        // The URL shape keeps host, path and query parameter names (empty or
+        // credential-bearing values never travel) and the admitted safe headers
+        // only. No userinfo, fragment or denied header is copied.
+        void RecordRequestUrl(Uri requestUrl, JsonObject safeHeaders)
+        {
+            var shape = RequestShapeFor(payload, requestUrl, safeHeaders);
+            foreach (var member in shape)
+                requestShape[member.Key] = member.Value?.DeepClone();
         }
 
         var requestUrlText = GetString(payload, "requestUrl");
@@ -254,6 +317,7 @@ public static class GovernedEffectPorts
             return Evidence("rejected-endpoint", reachedStage: "endpoint-admission");
         if (!string.Equals(requestUrl.Scheme, "https", StringComparison.OrdinalIgnoreCase))
             return Evidence("rejected-endpoint", reachedStage: "endpoint-admission");
+        RecordRequestUrl(requestUrl, new JsonObject());
 
         var endpoint = (configuration["endpointAuthorities"] as JsonArray)?
             .Select(item => item as JsonObject)
@@ -280,6 +344,7 @@ public static class GovernedEffectPorts
                 value is null || value.Contains('\r') || value.Contains('\n'))
                 return Evidence("rejected-credential", reachedStage: "request-header-admission");
         }
+        RecordRequestUrl(requestUrl, safeHeaders);
 
         var allowedResponseHeaders = new HashSet<string>(StringArray(endpoint["allowedResponseHeaders"]), StringComparer.OrdinalIgnoreCase);
         if (payload["allowedResponseHeaders"] is not JsonArray declaredResponseHeaders ||
@@ -321,7 +386,15 @@ public static class GovernedEffectPorts
                 .ConfigureAwait(false);
             stage = "reading-response";
             var (body, oversized) = await ReadBoundedAsync(response, maxResponseBytes, linked.Token).ConfigureAwait(false);
+            var includedResponseHeaders = new JsonObject();
+            foreach (var name in StringArray(payload["allowedResponseHeaders"]))
+            {
+                var value = ResponseHeader(response, name);
+                if (value is not null) includedResponseHeaders[name.ToLowerInvariant()] = value;
+            }
             if (oversized)
+            {
+                responseShape = ResponseShapeFor((int)response.StatusCode, includedResponseHeaders, null, maxResponseBytes, payload, context);
                 return Evidence(
                     "oversized-response-rejected",
                     "oversized",
@@ -330,15 +403,12 @@ public static class GovernedEffectPorts
                     requestBodyHash: requestBodyHash,
                     reachedStage: "response-bound",
                     exchangeCount: 1);
-
-            var retained = new JsonObject();
-            foreach (var name in StringArray(payload["allowedResponseHeaders"]))
-            {
-                var value = ResponseHeader(response, name);
-                if (value is not null) retained[name.ToLowerInvariant()] = value;
             }
+
+            var retained = includedResponseHeaders;
             var status = (int)response.StatusCode;
             var redirected = status is >= 300 and < 400;
+            responseShape = ResponseShapeFor(status, retained, body, body.Length, payload, context);
             return Evidence(
                 redirected ? "transport-failed" : status is >= 200 and < 300 ? "completed" : "retained-non-success",
                 redirected ? "redirection-limited" : "completed",
@@ -425,6 +495,74 @@ public static class GovernedEffectPorts
             foreach (var item in existing) lineage.Add(item?.DeepClone());
         lineage.Add(rootExecutionId);
         return lineage;
+    }
+
+    /// <summary>
+    /// The request shape of a governed exchange: method, host, path, query
+    /// parameter names (values never travel) and the admitted request headers
+    /// only. Callers pass the headers the admission rules already allowed.
+    /// </summary>
+    public static JsonObject RequestShapeFor(JsonObject payload, Uri requestUrl, JsonObject admittedHeaders)
+    {
+        var shape = new JsonObject
+        {
+            ["method"] = GetString(payload, "method") ?? "GET",
+            ["host"] = requestUrl.Host,
+            ["path"] = requestUrl.AbsolutePath,
+            ["query"] = QueryParameterNames(requestUrl.Query)
+        };
+        if (admittedHeaders.Count > 0) shape["headers"] = admittedHeaders.DeepClone();
+        return shape;
+    }
+
+    // The bounded response shape: status, the admitted response headers, the
+    // body under the declared observation bound (over it only the body digest
+    // and byte length) and the lineage/identity facts. A response header not
+    // named by the exchange's allowed list is never copied.
+    public static JsonObject ResponseShapeFor(
+        int status,
+        JsonObject headers,
+        byte[]? body,
+        long byteLength,
+        JsonObject payload,
+        GraphExecutionContext context)
+    {
+        var shape = new JsonObject
+        {
+            ["status"] = status,
+            ["headers"] = headers.DeepClone(),
+            ["byteLength"] = byteLength,
+            ["lineageId"] = GetString(payload, "lineageId") ?? "unavailable",
+            ["effectLineage"] = EffectLineage(payload, context.RootExecutionId),
+            ["providerProfileId"] = context.ProviderProfileId ?? "unavailable"
+        };
+        if (body is not null)
+        {
+            shape["bodyHash"] = Sha256Bytes(body);
+            if (body.Length <= SemanticExecutionGraphScheduler.ObservedPayloadByteBound)
+                shape["body"] = Convert.ToBase64String(body);
+            else
+                shape["bodyRef"] = new JsonObject
+                {
+                    ["digest"] = Sha256Bytes(body),
+                    ["byteLength"] = body.Length
+                };
+        }
+        return shape;
+    }
+
+    // Query parameter names only: a query value can carry credential material,
+    // so no value ever enters the request shape.
+    private static JsonArray QueryParameterNames(string query)
+    {
+        var names = new JsonArray();
+        if (string.IsNullOrEmpty(query)) return names;
+        foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = pair.Split('=', 2)[0];
+            if (name.Length > 0) names.Add(Uri.UnescapeDataString(name));
+        }
+        return names;
     }
 
     private static async Task<(byte[] Body, bool Oversized)> ReadBoundedAsync(

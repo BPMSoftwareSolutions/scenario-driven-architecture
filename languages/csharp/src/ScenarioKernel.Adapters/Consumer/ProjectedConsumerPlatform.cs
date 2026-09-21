@@ -47,8 +47,13 @@ public sealed class ProjectedConsumerPlatform
         string mechanicId, JsonObject configuration, JsonNode? input, string rootExecutionId, CancellationToken cancellationToken);
 
     private readonly PlatformEffectDispatcher? dispatcher;
+    private readonly Action<JsonObject>? observationSink;
 
-    public ProjectedConsumerPlatform(PlatformEffectDispatcher? dispatcher = null) => this.dispatcher = dispatcher;
+    public ProjectedConsumerPlatform(PlatformEffectDispatcher? dispatcher = null, Action<JsonObject>? observationSink = null)
+    {
+        this.dispatcher = dispatcher;
+        this.observationSink = observationSink;
+    }
 
     public GraphProvider GraphProvider => async (input, context, cancellationToken) =>
     {
@@ -402,7 +407,8 @@ public sealed class ProjectedConsumerPlatform
             new JsonObject(), carrier, providers, projectBinding,
             rootExecutionId: options.RootExecutionId,
             rootInput: input,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            observationSink: observationSink).ConfigureAwait(false);
         var disposition = graphResult["disposition"]?.GetValue<string>() ?? "failed";
         var outcome = graphResult["outcome"]?.DeepClone();
         string? errorCode = null;
