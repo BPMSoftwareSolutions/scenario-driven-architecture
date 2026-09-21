@@ -1,10 +1,28 @@
 from __future__ import annotations
 
+import asyncio
+import copy
 import json
+import time
 from pathlib import Path
 from typing import Any
 
-from scenario_kernel.platform.execution_graph import GraphExecutionContext, JsonValue, SemanticExecutionGraphScheduler, digest
+import pytest
+
+from scenario_kernel.adapters import (
+    SemanticExecutionGraphCompiler,
+    canonical_graph_digest,
+    execute_semantic_execution_graph,
+)
+from scenario_kernel.adapters.semantic_execution_graph_compilation_provider import compilation_sources
+from scenario_kernel.platform.execution_graph import (
+    GraphExecutionContext,
+    JsonValue,
+    DispatchProvider,
+    SemanticExecutionGraphScheduler,
+    digest,
+)
+from scenario_kernel.platform.graph_dispatch_policy import admit_dispatch, admit_join, plan_dispatch, reduce_completion
 
 _CROSS_TARGET_NOW = [
     "2026-09-14T12:00:00.000000+00:00",
@@ -493,3 +511,813 @@ def test_observational_physical_cell_passes_the_provider_outcome_without_a_secon
 
     assert result["cellTestimony"][0]["durationMilliseconds"] == 50
     assert result["cellTestimony"][2]["durationMilliseconds"] == 50
+
+
+# ---- concurrent dispatch (graph v2 / plan v4) ----
+
+_DISPATCH_DIGEST = "sha256:" + "f" * 64
+_ZERO_DIGEST = "sha256:" + "0" * 64
+
+
+def _dispatch_vector(vector_id: str) -> dict[str, Any]:
+    repository_root = Path(__file__).resolve().parents[4]
+    corpus = json.loads((repository_root / "conformance/corpus/sej/graph-dispatch.v1.json").read_text())
+    return next(vector for vector in corpus["vectors"] if vector["id"] == vector_id)
+
+
+def _dispatch_cell(
+    cell_id: str,
+    *,
+    altitude: str = "mechanic",
+    parent_cell_id: str | None = None,
+    kind: str = "mechanic",
+    authority_id: str | None = None,
+    with_provider: bool = True,
+    variants: tuple[str, ...] = ("SUCCESS", "FAILURE"),
+) -> dict[str, Any]:
+    return {
+        "cellId": cell_id,
+        "semanticAddress": f"fixture/{cell_id}",
+        "altitude": altitude,
+        "parentCellId": parent_cell_id,
+        "input": {"portId": f"{cell_id}:input", "contractId": "semantic-value.v1"},
+        "execution": {
+            "kind": kind,
+            "authorityId": authority_id or f"operation:{cell_id}",
+            "authorityDigest": _DISPATCH_DIGEST,
+            "protocolRef": "cell-execution-protocol.v1",
+            **({"providerSlotId": f"slot:{cell_id}"} if with_provider else {}),
+        },
+        "outcome": {"portId": f"{cell_id}:outcome", "contractId": "semantic-value.v1", "variants": list(variants)},
+        "sourcePointers": [f"fixture.json#/{cell_id}"],
+        "sourceAuthorityDigests": [_DISPATCH_DIGEST],
+    }
+
+
+def _dispatch_edge(
+    edge_id: str,
+    kind: str,
+    from_cell_id: str,
+    to_cell_id: str,
+    *,
+    group_id: str | None = None,
+    join_slot_id: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "edgeId": edge_id,
+        "kind": kind,
+        "from": {"cellId": from_cell_id, "portId": f"{from_cell_id}:outcome"},
+        "to": {"cellId": to_cell_id, "portId": f"{to_cell_id}:outcome" if kind == "return" else f"{to_cell_id}:input"},
+        "edgeContractId": "semantic-value.v1",
+        "authorityDigest": _DISPATCH_DIGEST,
+        "sourcePointers": [f"fixture.json#/{edge_id}"],
+        **({"groupId": group_id} if group_id else {}),
+        **({"joinSlotId": join_slot_id} if join_slot_id else {}),
+    }
+
+
+def _dispatch_plan(graph: dict[str, Any], *, plan_type: str = "consumer-execution-embodiment-plan.v4") -> dict[str, Any]:
+    graph_digest = digest(graph)
+    return {
+        "executionEmbodimentPlanType": plan_type,
+        "target": "python",
+        "canonicalGraph": graph,
+        "canonicalGraphDigest": graph_digest,
+        "realizationOverlay": {
+            "overlayType": "execution-graph-realization-overlay.v1",
+            "overlayId": f"overlay:{graph['graphId']}:python",
+            "graphId": graph["graphId"],
+            "canonicalGraphDigest": graph_digest,
+            "targetId": "python",
+            "providerBindings": [
+                {
+                    "slotId": slot["slotId"],
+                    "cellId": slot["cellId"],
+                    "mechanicId": slot["mechanicId"],
+                    "providerProfileId": f"provider:{slot['cellId']}",
+                    "providerProfileDigest": _ZERO_DIGEST,
+                    "implementationRef": "fixture-provider",
+                }
+                for slot in graph["requiredProviderSlots"]
+            ],
+            "physicalCells": [],
+            "physicalEdges": [],
+        },
+    }
+
+
+def _required_provider_slots(cells: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "slotId": cell["execution"]["providerSlotId"],
+            "cellId": cell["cellId"],
+            "mechanicId": "fixture-provider",
+            "profileConstraints": ["profile-bound"],
+        }
+        for cell in cells
+        if "providerSlotId" in cell["execution"]
+    ]
+
+
+def _build_dispatch_plan(
+    legs: list[str],
+    *,
+    mode: str = "concurrent",
+    capacity: int = 2,
+    effect_permits: int = 2,
+    deadline_ms: int | None = None,
+    plan_type: str = "consumer-execution-embodiment-plan.v4",
+) -> dict[str, Any]:
+    cells = [_dispatch_cell("cell:root")]
+    edges: list[dict[str, Any]] = []
+    broadcast_edges: list[str] = []
+    join_edges: list[str] = []
+    for leg in legs:
+        cells.append(_dispatch_cell(f"cell:{leg}"))
+        broadcast_edges.append(f"enter-{leg}")
+        join_edges.extend([f"settle-{leg}", f"fail-{leg}"])
+        edges.append(_dispatch_edge(f"enter-{leg}", "broadcast", "cell:root", f"cell:{leg}", group_id="dispatch-pair"))
+        edges.append(_dispatch_edge(f"settle-{leg}", "join", f"cell:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+        edges.append(_dispatch_edge(f"fail-{leg}", "failure", f"cell:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+    cells.append(_dispatch_cell("cell:join"))
+    budget: dict[str, Any] = {"maximumInFlightEffects": effect_permits}
+    if deadline_ms is not None:
+        budget["deadlineMs"] = deadline_ms
+    graph: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "graphId": "graph:concurrent-dispatch",
+        "graphVersion": "2.0.0",
+        "rootCellId": "cell:root",
+        "authority": {"capabilityId": "concurrent-dispatch", "authorityDigest": _DISPATCH_DIGEST, "sourceRefs": ["fixture.json"]},
+        "requiredExecutionFeatures": ["declared-concurrent-dispatch.v1"],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": budget,
+        "dispatchAuthorities": [{
+            "dispatchAuthorityId": "dispatch-pair.v1",
+            "mode": mode,
+            "legCount": len(legs),
+            "maximumActiveBranches": capacity,
+            "maximumInFlightEffects": effect_permits,
+            "readyOrder": "declared-edge-order",
+            "branchFailure": "collect",
+            "ownership": "join-before-return",
+        }],
+        "edgeGroups": [
+            {
+                "groupId": "dispatch-pair",
+                "kind": "broadcast",
+                "policy": "all",
+                "edgeIds": broadcast_edges,
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "completionJoinGroupId": "collect-pair",
+            },
+            {
+                "groupId": "collect-pair",
+                "kind": "join",
+                "policy": "all-required",
+                "edgeIds": join_edges,
+                "joinCellId": "cell:join",
+                "requiredSlotIds": list(legs),
+            },
+        ],
+        "cells": cells,
+        "edges": edges,
+        "decompositions": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": _required_provider_slots(cells),
+    }
+    return _dispatch_plan(graph, plan_type=plan_type)
+
+
+# A graph-v2 broadcast whose legs are scenario cells: each leg decomposes into
+# a provider entry plus a descendant junction, and the leg scenario routes its
+# declared join settlement after the descendant return. The provider therefore
+# starts inside a decomposition, not on the direct broadcast leg token.
+def _build_decomposed_dispatch_plan(
+    legs: list[str],
+    *,
+    mode: str = "concurrent",
+    capacity: int = 2,
+    effect_permits: int = 2,
+) -> dict[str, Any]:
+    cells = [_dispatch_cell("cell:root")]
+    edges: list[dict[str, Any]] = []
+    decompositions: list[dict[str, Any]] = []
+    broadcast_edges: list[str] = []
+    join_edges: list[str] = []
+    for leg in legs:
+        cells.append(_dispatch_cell(
+            f"cell:scenario:{leg}", altitude="scenario", kind="scenario",
+            authority_id=f"operation:cell:scenario:{leg}", with_provider=False,
+        ))
+        cells.append(_dispatch_cell(f"cell:{leg}", parent_cell_id=f"cell:scenario:{leg}"))
+        cells.append(_dispatch_cell(
+            f"cell:tail:{leg}", parent_cell_id=f"cell:scenario:{leg}", kind="junction",
+            authority_id="junction:single-route.v1", with_provider=False, variants=("SUCCESS",),
+        ))
+        broadcast_edges.append(f"enter-{leg}")
+        join_edges.extend([f"settle-{leg}", f"fail-{leg}"])
+        decompositions.append({
+            "parentCellId": f"cell:scenario:{leg}",
+            "entryCellIds": [f"cell:{leg}"],
+            "exitCellIds": [f"cell:tail:{leg}"],
+            "returnBindingAuthorityId": f"binding:return:cell:scenario:{leg}",
+        })
+        edges.append(_dispatch_edge(f"enter-{leg}", "broadcast", "cell:root", f"cell:scenario:{leg}", group_id="dispatch-pair"))
+        edges.append(_dispatch_edge(f"work-{leg}", "sequence", f"cell:{leg}", f"cell:tail:{leg}"))
+        edges.append(_dispatch_edge(f"return-{leg}", "return", f"cell:tail:{leg}", f"cell:scenario:{leg}"))
+        edges.append(_dispatch_edge(f"settle-{leg}", "join", f"cell:scenario:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+        edges.append(_dispatch_edge(f"fail-{leg}", "failure", f"cell:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+    cells.append(_dispatch_cell("cell:join"))
+    graph: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "graphId": "graph:decomposed-dispatch",
+        "graphVersion": "2.0.0",
+        "rootCellId": "cell:root",
+        "authority": {"capabilityId": "decomposed-dispatch", "authorityDigest": _DISPATCH_DIGEST, "sourceRefs": ["fixture.json"]},
+        "requiredExecutionFeatures": ["declared-concurrent-dispatch.v1"],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": {"maximumInFlightEffects": effect_permits},
+        "dispatchAuthorities": [{
+            "dispatchAuthorityId": "dispatch-pair.v1",
+            "mode": mode,
+            "legCount": len(legs),
+            "maximumActiveBranches": capacity,
+            "maximumInFlightEffects": effect_permits,
+            "readyOrder": "declared-edge-order",
+            "branchFailure": "collect",
+            "ownership": "join-before-return",
+        }],
+        "edgeGroups": [
+            {
+                "groupId": "dispatch-pair",
+                "kind": "broadcast",
+                "policy": "all",
+                "edgeIds": broadcast_edges,
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "completionJoinGroupId": "collect-pair",
+            },
+            {
+                "groupId": "collect-pair",
+                "kind": "join",
+                "policy": "all-required",
+                "edgeIds": join_edges,
+                "joinCellId": "cell:join",
+                "requiredSlotIds": list(legs),
+            },
+        ],
+        "cells": cells,
+        "edges": edges,
+        "decompositions": decompositions,
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": _required_provider_slots(cells),
+    }
+    return _dispatch_plan(graph)
+
+
+def _build_provider_descent_plan(legs: list[str]) -> dict[str, Any]:
+    cells = [_dispatch_cell("cell:root")]
+    edges: list[dict[str, Any]] = []
+    broadcast_edges: list[str] = []
+    join_edges: list[str] = []
+    for leg in legs:
+        cells.append(_dispatch_cell(f"cell:provider:{leg}", altitude="provider", authority_id=f"provider:{leg}"))
+        cells.append(_dispatch_cell(
+            f"cell:physical:{leg}", altitude="physical",
+            parent_cell_id=f"cell:provider:{leg}", authority_id=f"physical:{leg}",
+        ))
+        broadcast_edges.append(f"enter-{leg}")
+        join_edges.extend([f"settle-{leg}", f"fail-{leg}"])
+        edges.append(_dispatch_edge(f"enter-{leg}", "broadcast", "cell:root", f"cell:provider:{leg}", group_id="dispatch-pair"))
+        edges.append(_dispatch_edge(f"descent-{leg}", "sequence", f"cell:provider:{leg}", f"cell:physical:{leg}"))
+        edges.append(_dispatch_edge(f"settle-{leg}", "join", f"cell:physical:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+        edges.append(_dispatch_edge(f"fail-{leg}", "failure", f"cell:provider:{leg}", "cell:join", group_id="collect-pair", join_slot_id=leg))
+    cells.append(_dispatch_cell("cell:join"))
+    graph: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "graphId": "graph:provider-descent-dispatch",
+        "graphVersion": "2.0.0",
+        "rootCellId": "cell:root",
+        "authority": {"capabilityId": "provider-descent-dispatch", "authorityDigest": _DISPATCH_DIGEST, "sourceRefs": ["fixture.json"]},
+        "requiredExecutionFeatures": ["declared-concurrent-dispatch.v1"],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": {"maximumInFlightEffects": 2},
+        "dispatchAuthorities": [{
+            "dispatchAuthorityId": "dispatch-pair.v1",
+            "mode": "concurrent",
+            "legCount": len(legs),
+            "maximumActiveBranches": 2,
+            "maximumInFlightEffects": 2,
+            "readyOrder": "declared-edge-order",
+            "branchFailure": "collect",
+            "ownership": "join-before-return",
+        }],
+        "edgeGroups": [
+            {
+                "groupId": "dispatch-pair",
+                "kind": "broadcast",
+                "policy": "all",
+                "edgeIds": broadcast_edges,
+                "dispatchAuthorityId": "dispatch-pair.v1",
+                "completionJoinGroupId": "collect-pair",
+            },
+            {
+                "groupId": "collect-pair",
+                "kind": "join",
+                "policy": "all-required",
+                "edgeIds": join_edges,
+                "joinCellId": "cell:join",
+                "requiredSlotIds": list(legs),
+            },
+        ],
+        "cells": cells,
+        "edges": edges,
+        "decompositions": [],
+        "recurrenceAuthorities": [],
+        "requiredProviderSlots": _required_provider_slots(cells),
+    }
+    return _dispatch_plan(graph)
+
+
+def _v2_compilation_sources(**extra: Any) -> dict[str, Any]:
+    sources: dict[str, Any] = {
+        "graphType": "sda-semantic-execution-graph.v2",
+        "capability": {"capabilityId": "dispatch-v2", "rootScenarioId": "root"},
+        "requiredExecutionFeatures": ["declared-concurrent-dispatch.v1"],
+        "readyArbitration": "causal-activation-order.v1",
+        "executionBudget": {"maximumInFlightEffects": 2},
+        "scenarios": [{
+            "scenarioId": "root",
+            "input": {"inputId": "in", "contract": {"contractId": "in.v1"}},
+            "event": {"eventId": "event", "executionAuthorityId": "root.v1"},
+            "outcome": {"outcomeId": "out", "contract": {"contractId": "out.v1"}, "terminal": True},
+        }],
+        "transitions": [],
+        "executionAuthorities": [{
+            "id": "root.v1",
+            "owningScenarioId": "root",
+            "operations": [{
+                "kind": "invoke-port",
+                "operationId": "root.op",
+                "cellId": "cell:root.op",
+                "portId": "transform-port",
+                "providerSlotId": "slot:root.op",
+                "inputContractId": "in.v1",
+                "outcomeContractId": "out.v1",
+            }],
+        }],
+        "interfaceAuthority": {
+            "interfaceAuthorityType": "consumer-interface-authority.v1",
+            "portBindings": [{
+                "portId": "transform-port",
+                "platformCapabilityId": "sda-declarative-value-port.v1",
+                "configuration": {"outcome": {"carrierType": "out.v1"}},
+            }],
+        },
+    }
+    sources.update(extra)
+    return sources
+
+
+async def _wait_for(condition: Any, what: str, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"Timed out waiting for {what}.")
+        await asyncio.sleep(0.005)
+
+
+class _DispatchHarness:
+    def __init__(self, legs: list[str], *, failing: str | None = None) -> None:
+        self.starts: list[str] = []
+        self.completed: set[str] = set()
+        self.live = 0
+        self.max_observed = 0
+        self.started = {leg: asyncio.Event() for leg in legs}
+        self.released = {leg: asyncio.Event() for leg in legs}
+        self.settled = {leg: asyncio.Event() for leg in legs}
+        self.providers: dict[str, DispatchProvider] = {
+            "provider:cell:root": self._root,
+            "provider:cell:join": self._join,
+        }
+        for leg in legs:
+            self.providers[f"provider:cell:{leg}"] = self._failing(leg) if leg == failing else self._gated(leg)
+
+    @staticmethod
+    async def _root(_input: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+        return {"outcomeValue": {"branch": "root"}, "outcomeVariant": "SUCCESS"}
+
+    @staticmethod
+    async def _join(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+        return {"outcomeValue": input_value, "outcomeVariant": "SUCCESS"}
+
+    def _gated(self, leg: str) -> DispatchProvider:
+        async def provider(_input: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+            self.starts.append(leg)
+            self.live += 1
+            self.max_observed = max(self.max_observed, self.live)
+            self.started[leg].set()
+            try:
+                await self.released[leg].wait()
+            finally:
+                self.live -= 1
+                self.completed.add(leg)
+                self.settled[leg].set()
+            return {"outcomeValue": {"branch": leg}, "outcomeVariant": "SUCCESS"}
+        return provider
+
+    def _failing(self, leg: str) -> DispatchProvider:
+        async def provider(_input: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+            self.starts.append(leg)
+            self.started[leg].set()
+            self.completed.add(leg)
+            self.settled[leg].set()
+            raise RuntimeError(f"declared failure from {leg}")
+        return provider
+
+
+def _settlement_slots(result: dict[str, Any]) -> list[str]:
+    return [str(item["slotId"]) for item in result["outcome"]]
+
+
+# ---- shared SEJ admission and refusals ----
+
+def test_graph_v2_plan_admission_stores_the_shared_sej_ruling_before_any_provider_runs() -> None:
+    plan = _build_dispatch_plan(["a", "p"])
+    calls: list[JsonValue] = []
+
+    async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+        calls.append(input_value)
+        return {"outcomeValue": None, "outcomeVariant": "SUCCESS"}
+
+    scheduler = SemanticExecutionGraphScheduler(plan, {"provider:cell:root": provider})
+    assert scheduler.plan_type == "consumer-execution-embodiment-plan.v4"
+    assert scheduler.dispatch_admission == _dispatch_vector("admits-concurrent-pair")["expected"]
+    assert calls == []
+
+
+def test_shared_dispatch_refusals_propagate_their_exact_codes() -> None:
+    refusal_codes = [
+        ("refuses-unknown-mode", "DISPATCH_MODE_UNSUPPORTED"),
+        ("refuses-concurrent-capacity-below-two", "DISPATCH_CAPACITY_INSUFFICIENT"),
+        ("refuses-serial-capacity-not-one", "DISPATCH_BOUNDS_INVALID"),
+        ("refuses-ready-order-not-declared", "DISPATCH_READY_ORDER_UNSUPPORTED"),
+        ("refuses-branch-failure-not-collect", "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"),
+        ("refuses-ownership-not-join-before-return", "DISPATCH_OWNERSHIP_UNSUPPORTED"),
+    ]
+    for vector_id, code in refusal_codes:
+        input_value = _dispatch_vector(vector_id)["input"]
+        with pytest.raises(Exception) as error:
+            admit_dispatch(input_value["dispatchAuthorities"], input_value["requiredExecutionFeatures"])
+        assert getattr(error.value, "code", None) == code, vector_id
+    with pytest.raises(Exception) as feature_error:
+        admit_dispatch(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"], ["undeclared-feature.v1"])
+    assert getattr(feature_error.value, "code", None) == "DISPATCH_FEATURE_UNSUPPORTED"
+    above_ceiling = copy.deepcopy(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"])
+    above_ceiling[0]["maximumActiveBranches"] = 9
+    above_ceiling[0]["maximumInFlightEffects"] = 9
+    with pytest.raises(Exception) as ceiling_error:
+        admit_dispatch(above_ceiling, ["declared-concurrent-dispatch.v1"])
+    assert getattr(ceiling_error.value, "code", None) == "DISPATCH_CAPACITY_INSUFFICIENT"
+    # The shared entries this host exposes are the pinned authority's entries.
+    planned = _dispatch_vector("plans-concurrent-up-to-capacity")["input"]
+    assert plan_dispatch(
+        planned["dispatchAuthority"], planned["ready"], planned["activeCount"],
+        planned["availableBranchPermits"], planned["availableEffectPermits"],
+        planned["cancelled"], planned["deadlineExpired"],
+    ) == _dispatch_vector("plans-concurrent-up-to-capacity")["expected"]
+    reduced = _dispatch_vector("settles-last-required-admits")["input"]
+    assert reduce_completion(
+        reduced["dispatchAuthority"], reduced["joinAuthority"], reduced["completion"], reduced["state"],
+    ) == _dispatch_vector("settles-last-required-admits")["expected"]
+    joined = _dispatch_vector("join-admits-when-all-present")["input"]
+    assert admit_join(joined["joinAuthority"], joined["slots"]) == _dispatch_vector("join-admits-when-all-present")["expected"]
+
+
+def test_the_accepted_graph_and_plan_pairs_are_exact() -> None:
+    v2_plan = _build_dispatch_plan(["a", "p"])
+    v2_under_v3 = {**v2_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3"}
+    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V4"):
+        SemanticExecutionGraphScheduler(v2_under_v3, {})
+    v1_plan = _altitude_plan()
+    v1_scheduler = SemanticExecutionGraphScheduler(v1_plan, _altitude_providers())
+    assert v1_scheduler.plan_type == "consumer-execution-embodiment-plan.v3"
+    assert v1_scheduler.dispatch_admission is None
+    v1_under_v4 = {**v1_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v4"}
+    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V3"):
+        SemanticExecutionGraphScheduler(v1_under_v4, {})
+    unknown_plan = {**v1_plan, "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v9"}
+    with pytest.raises(ValueError, match="GRAPH_SCHEDULER_REQUIRES_PLAN_V3"):
+        SemanticExecutionGraphScheduler(unknown_plan, {})
+
+
+# ---- concurrent coordinator ----
+
+def test_concurrent_broadcast_starts_both_branches_before_either_is_released() -> None:
+    async def scenario() -> None:
+        plan = _build_dispatch_plan(["a", "p"])
+        harness = _DispatchHarness(["a", "p"])
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers)
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 2, "both branches to start")
+        assert harness.starts == ["a", "p"]
+        assert not execution.done()
+
+        harness.released["a"].set()
+        await harness.settled["a"].wait()
+        await asyncio.sleep(0.02)
+        assert not execution.done()
+        assert "a" in harness.completed
+        assert "p" not in harness.completed
+        assert harness.starts == ["a", "p"]
+
+        harness.released["p"].set()
+        result = await execution
+        assert result["disposition"] == "completed"
+        assert _settlement_slots(result) == ["a", "p"]
+        assert all(item["settlement"]["disposition"] == "completed" and item["settlement"]["terminal"] is True for item in result["outcome"])
+
+    asyncio.run(scenario())
+
+
+def test_serial_authority_gates_decomposed_scenario_legs_until_settlement_commits() -> None:
+    async def scenario() -> None:
+        plan = _build_decomposed_dispatch_plan(["a", "p"], mode="serial", capacity=1, effect_permits=2)
+        harness = _DispatchHarness(["a", "p"])
+        settlements: list[str] = []
+
+        def on_testimony(entry: dict[str, Any]) -> None:
+            if entry.get("testimonyType") == "edge-execution-testimony.v1" and entry.get("edgeId") in ("settle-a", "settle-p"):
+                settlements.append(str(entry["edgeId"]))
+
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers, on_testimony=on_testimony)
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 1, "the first decomposed serial leg to start")
+        assert harness.starts == ["a"]
+        # Guard: a pre-fix scheduler released the leg scope when the descendant
+        # provider returned, so leg P's provider would start here without leg
+        # A's settlement contribution. The serial scope must still be held by A.
+        await asyncio.sleep(0.15)
+        assert harness.starts == ["a"]
+        assert "p" not in harness.completed
+        assert not execution.done()
+
+        harness.released["a"].set()
+        await _wait_for(lambda: len(harness.starts) == 2, "the next decomposed leg after settlement")
+        assert harness.starts == ["a", "p"]
+        assert "settle-a" in settlements
+        assert "settle-p" not in settlements
+
+        harness.released["p"].set()
+        result = await execution
+        assert result["disposition"] == "completed"
+        assert _settlement_slots(result) == ["a", "p"]
+        assert settlements == ["settle-a", "settle-p"]
+
+    asyncio.run(scenario())
+
+
+def test_concurrent_authority_overlaps_decomposed_scenario_legs_with_per_activation_input() -> None:
+    async def scenario() -> None:
+        plan = _build_decomposed_dispatch_plan(["a", "p"], mode="concurrent", capacity=2, effect_permits=2)
+        harness = _DispatchHarness(["a", "p"])
+        settlements: list[str] = []
+        settle_p_committed = asyncio.Event()
+
+        def on_testimony(entry: dict[str, Any]) -> None:
+            if entry.get("testimonyType") != "edge-execution-testimony.v1":
+                return
+            if entry.get("edgeId") in ("settle-a", "settle-p"):
+                settlements.append(str(entry["edgeId"]))
+            if entry.get("edgeId") == "settle-p":
+                settle_p_committed.set()
+
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers, on_testimony=on_testimony)
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 2, "both decomposed branches to start")
+        assert harness.starts == ["a", "p"]
+
+        harness.released["p"].set()
+        await settle_p_committed.wait()
+        assert "a" not in harness.completed
+        assert "settle-a" not in settlements
+        harness.released["a"].set()
+        result = await execution
+        assert result["disposition"] == "completed"
+        assert _settlement_slots(result) == ["a", "p"]
+        assert settlements == ["settle-p", "settle-a"]
+
+    asyncio.run(scenario())
+
+
+def test_concurrent_dispatch_never_exceeds_the_declared_bounds_or_declared_order() -> None:
+    async def scenario() -> None:
+        plan = _build_dispatch_plan(["a", "b", "c"], mode="concurrent", capacity=2, effect_permits=2)
+        harness = _DispatchHarness(["a", "b", "c"])
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers)
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 2, "the declared branch capacity to fill")
+        assert harness.starts == ["a", "b"]
+        assert harness.max_observed == 2
+
+        harness.released["a"].set()
+        await _wait_for(lambda: len(harness.starts) == 3, "the third leg after a release")
+        assert harness.starts == ["a", "b", "c"]
+        assert harness.max_observed <= 2
+
+        harness.released["b"].set()
+        harness.released["c"].set()
+        result = await execution
+        assert harness.max_observed == 2
+        assert _settlement_slots(result) == ["a", "b", "c"]
+
+    asyncio.run(scenario())
+
+
+def test_a_failed_branch_settles_collect_without_cancelling_its_sibling() -> None:
+    async def scenario() -> None:
+        plan = _build_dispatch_plan(["a", "p"])
+        harness = _DispatchHarness(["a", "p"], failing="a")
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers)
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 2, "both branches to start")
+        harness.released["p"].set()
+        result = await execution
+
+        assert result["disposition"] == "completed"
+        assert _settlement_slots(result) == ["a", "p"]
+        assert result["outcome"][0]["settlement"]["disposition"] == "failed"
+        assert result["outcome"][0]["settlement"]["terminal"] is True
+        assert result["outcome"][1]["settlement"]["disposition"] == "completed"
+        assert "p" in harness.completed
+
+    asyncio.run(scenario())
+
+
+def test_the_deadline_stops_new_starts_and_drains_started_work() -> None:
+    async def scenario() -> None:
+        plan = _build_dispatch_plan(["a", "b", "c"], mode="concurrent", capacity=2, effect_permits=2, deadline_ms=1)
+        harness = _DispatchHarness(["a", "b", "c"])
+        clock = [0.0]
+        scheduler = SemanticExecutionGraphScheduler(plan, harness.providers, monotonic=lambda: clock[0])
+        execution = asyncio.ensure_future(scheduler.execute_async({"request": 1}))
+
+        await _wait_for(lambda: len(harness.starts) == 2, "the first two legs to start")
+        clock[0] = 1000.0
+        harness.released["a"].set()
+        harness.released["b"].set()
+
+        with pytest.raises(RuntimeError, match="GRAPH_DISPATCH_DEADLINE_EXPIRED"):
+            await execution
+        assert harness.starts == ["a", "b"]
+        assert "c" not in harness.starts
+        assert "a" in harness.completed
+        assert "b" in harness.completed
+
+    asyncio.run(scenario())
+
+
+# ---- compiler and graph-v1 regression ----
+
+def test_concurrent_dispatch_reads_the_declared_provider_port_input_by_activation() -> None:
+    async def scenario() -> None:
+        plan = _build_provider_descent_plan(["a", "p"])
+        received: dict[str, JsonValue] = {}
+
+        async def root(_input: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+            return {"outcomeValue": {"request": 1}, "outcomeVariant": "SUCCESS"}
+
+        def provider(leg: str) -> DispatchProvider:
+            async def invoke(_input: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+                return {"outcomeValue": {"leg": leg, "from": "broadcast"}, "outcomeVariant": "SUCCESS"}
+            return invoke
+
+        def physical(leg: str) -> DispatchProvider:
+            async def invoke(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+                received[leg] = input_value
+                return {"outcomeValue": {"leg": leg, "received": input_value}, "outcomeVariant": "SUCCESS"}
+            return invoke
+
+        async def join(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+            return {"outcomeValue": input_value, "outcomeVariant": "SUCCESS"}
+
+        providers: dict[str, DispatchProvider] = {"provider:cell:root": root, "provider:cell:join": join}
+        for leg in ("a", "p"):
+            providers[f"provider:cell:provider:{leg}"] = provider(leg)
+            providers[f"provider:cell:physical:{leg}"] = physical(leg)
+
+        result = await SemanticExecutionGraphScheduler(plan, providers).execute_async({"request": 1})
+
+        # The physical cell executes the provider's declared port input, not the
+        # provider's outcome routed on the descent edge.
+        assert received == {"a": {"request": 1}, "p": {"request": 1}}
+        assert result["disposition"] == "completed"
+        assert _settlement_slots(result) == ["a", "p"]
+
+    asyncio.run(scenario())
+
+
+def test_compiler_v2_preserves_the_dispatch_declaration_and_compiler_v1_stays_unchanged() -> None:
+    sources = _v2_compilation_sources(
+        dispatchAuthorities=copy.deepcopy(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"]),
+    )
+    compiler = SemanticExecutionGraphCompiler()
+    compiled = compiler.compile(sources)["graph"]
+    assert compiled["graphType"] == "sda-semantic-execution-graph.v2"
+    assert compiled["requiredExecutionFeatures"] == sources["requiredExecutionFeatures"]
+    assert compiled["readyArbitration"] == sources["readyArbitration"]
+    assert compiled["executionBudget"] == sources["executionBudget"]
+    assert compiled["dispatchAuthorities"] == sources["dispatchAuthorities"]
+
+    forwarded = compilation_sources({
+        "capability": {"capabilityId": "dispatch-v2", "rootScenarioId": "root"},
+        "authorityGraph": {**copy.deepcopy(sources), "rootScenarioId": "root"},
+    })
+    for key in ("graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration"):
+        assert forwarded[key] == sources[key], key
+
+    v1_sources = copy.deepcopy(sources)
+    for key in ("graphType", "requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities"):
+        v1_sources.pop(key, None)
+    v1_graph = compiler.compile(v1_sources)["graph"]
+    assert v1_graph["graphType"] == "sda-semantic-execution-graph.v1"
+    for key in ("dispatchAuthorities", "requiredExecutionFeatures", "readyArbitration", "executionBudget"):
+        assert key not in v1_graph
+
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/graph-compilation.sources.json").read_text())
+    fixture_graph = compiler.compile(fixture["sources"])["graph"]
+    assert fixture_graph["graphType"] == "sda-semantic-execution-graph.v1"
+    assert canonical_graph_digest(fixture_graph) == fixture["expectedGraphDigest"]
+
+
+def test_a_compiled_graph_v2_executes_after_admission() -> None:
+    async def scenario() -> None:
+        graph = SemanticExecutionGraphCompiler().compile(_v2_compilation_sources())["graph"]
+        plan = _dispatch_plan(graph)
+        calls: list[JsonValue] = []
+
+        async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+            calls.append(input_value)
+            return {"outcomeValue": {"echo": input_value}, "outcomeVariant": "SUCCESS"}
+
+        scheduler = SemanticExecutionGraphScheduler(plan, {"provider:cell:root.op": provider})
+        assert scheduler.dispatch_admission is not None
+        assert scheduler.dispatch_admission["status"] == "ADMITTED"
+        result = await scheduler.execute_async({"request": 1})
+        assert calls == [{"request": 1}]
+        assert result["disposition"] == "completed"
+        assert result["outcome"] == {"echo": {"request": 1}}
+
+    asyncio.run(scenario())
+
+
+def test_the_carrier_entry_stamps_plan_v4_and_preserves_the_dispatch_declaration() -> None:
+    sources = _v2_compilation_sources(
+        dispatchAuthorities=copy.deepcopy(_dispatch_vector("admits-concurrent-pair")["input"]["dispatchAuthorities"]),
+    )
+    graph = SemanticExecutionGraphCompiler().compile(sources)["graph"]
+    calls: list[JsonValue] = []
+
+    async def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+        calls.append(input_value)
+        return {"outcomeValue": {"echo": input_value}, "outcomeVariant": "SUCCESS"}
+
+    result = execute_semantic_execution_graph(
+        {
+            "targetId": "python",
+            "overlayBindings": [{
+                "mechanicId": "sda-declarative-value-port.v1",
+                "providerProfileId": "provider:cell:root.op",
+                "providerProfileDigest": _ZERO_DIGEST,
+                "implementationRef": "fixture-provider",
+            }],
+        },
+        {"canonicalGraph": graph, "canonicalGraphDigest": digest(graph), "input": {"request": 1}},
+        {"providers": {"provider:cell:root.op": provider}},
+    )
+    assert calls == [{"request": 1}]
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == {"echo": {"request": 1}}
+
+
+def test_graph_v1_plans_still_execute_byte_identically_on_the_serial_token_loop() -> None:
+    repository_root = Path(__file__).resolve().parents[4]
+    fixture = json.loads((repository_root / "conformance/execution-graph/fixtures/graph-host-effect.plan.v3.json").read_text())
+
+    def provider(input_value: JsonValue, _context: GraphExecutionContext) -> dict[str, Any]:
+        return {"outcomeValue": input_value, "outcomeVariant": "SUCCESS"}
+
+    scheduler = SemanticExecutionGraphScheduler(fixture["plan"], {"host:effect-provider": provider})
+    assert scheduler.plan_type == "consumer-execution-embodiment-plan.v3"
+    assert scheduler.dispatch_admission is None
+    result = scheduler.execute(fixture["input"], fixture["rootExecutionId"])
+    assert result["disposition"] == "completed"
+    assert result["outcome"] == fixture["input"]
+    assert result["observedPathDigest"] == fixture["expected"]["observedPathDigest"]
+    assert len(result["cellTestimony"]) == 2

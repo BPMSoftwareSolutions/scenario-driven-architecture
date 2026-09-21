@@ -38,6 +38,11 @@ def compilation_sources(input_value: object) -> Mapping[str, Any]:
     for key in ("scenarioOutcomes", "edgeGroups", "recurrenceAuthorities"):
         if graph.get(key) is not None:
             sources[key] = graph[key]
+    # Graph-v2 dispatch declarations pass through the declared-authority shape
+    # untouched, so the compiler's v2 output path can preserve them.
+    for key in ("graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration"):
+        if graph.get(key) is not None:
+            sources[key] = graph[key]
     transformations = graph.get("semanticTransformations") if graph.get("semanticTransformations") is not None else input_value.get("semanticTransformations")
     if transformations is not None:
         sources["semanticTransformations"] = transformations

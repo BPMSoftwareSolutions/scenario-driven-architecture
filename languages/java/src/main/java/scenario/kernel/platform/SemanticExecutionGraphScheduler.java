@@ -11,6 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /** Target-native plan-v3 token scheduler. Capability authority is not interpreted here. */
@@ -33,6 +41,12 @@ public final class SemanticExecutionGraphScheduler {
 
     @FunctionalInterface
     public interface Cancelled { boolean isCancelled(); }
+
+    @FunctionalInterface
+    public interface TestimonySink { void accept(Map<String, Object> testimony); }
+
+    @FunctionalInterface
+    public interface Monotonic { double milliseconds(); }
 
     @FunctionalInterface
     public interface ContractAdmission {
@@ -58,14 +72,28 @@ public final class SemanticExecutionGraphScheduler {
         ContractAdmission admitContract,
         BindingProjector projectBinding,
         String rootExecutionId,
-        EffectSink effectSink
+        EffectSink effectSink,
+        TestimonySink testimonySink,
+        Monotonic monotonic
     ) {
         public Options {
             providers = providers == null ? Map.of() : providers;
+            monotonic = monotonic == null ? () -> System.nanoTime() / 1_000_000.0 : monotonic;
+        }
+
+        public Options(
+            Map<String, Provider> providers,
+            Cancelled cancelled,
+            ContractAdmission admitContract,
+            BindingProjector projectBinding,
+            String rootExecutionId,
+            EffectSink effectSink
+        ) {
+            this(providers, cancelled, admitContract, projectBinding, rootExecutionId, effectSink, null, null);
         }
 
         public static Options of(Map<String, Provider> providers) {
-            return new Options(providers, null, null, null, null, null);
+            return new Options(providers, null, null, null, null, null, null, null);
         }
 
         public static Builder builder(Map<String, Provider> providers) {
@@ -79,6 +107,8 @@ public final class SemanticExecutionGraphScheduler {
             private BindingProjector projectBinding;
             private String rootExecutionId;
             private EffectSink effectSink;
+            private TestimonySink testimonySink;
+            private Monotonic monotonic;
 
             private Builder(Map<String, Provider> providers) { this.providers = providers; }
 
@@ -87,9 +117,12 @@ public final class SemanticExecutionGraphScheduler {
             public Builder projectBinding(BindingProjector value) { this.projectBinding = value; return this; }
             public Builder rootExecutionId(String value) { this.rootExecutionId = value; return this; }
             public Builder effectSink(EffectSink value) { this.effectSink = value; return this; }
+            public Builder testimonySink(TestimonySink value) { this.testimonySink = value; return this; }
+            public Builder monotonic(Monotonic value) { this.monotonic = value; return this; }
 
             public Options build() {
-                return new Options(providers, cancelled, admitContract, projectBinding, rootExecutionId, effectSink);
+                return new Options(providers, cancelled, admitContract, projectBinding, rootExecutionId,
+                    effectSink, testimonySink, monotonic);
             }
         }
     }
@@ -159,16 +192,85 @@ public final class SemanticExecutionGraphScheduler {
         String iterationId,
         List<String> returnIterationIds,
         List<Object> decompositionInputs,
-        boolean cancellationRouted
+        boolean cancellationRouted,
+        // Graph-v2 activation identity. A broadcast activation key is shared by
+        // every leg of one declared broadcast activation and by its descendant
+        // tokens, so join settlements never mix separate activations of the
+        // same static group. Only the direct leg token carries the admitted
+        // dispatch authority and its declared branch ordinal.
+        String broadcastActivationKey,
+        String dispatchAuthorityId,
+        int branchOrdinal,
+        long activationOrder,
+        // The provider activation whose declared port input this physical cell
+        // consumes; it replaces the static-cell lookup used by graph-v1.
+        String providerActivationKey
     ) {}
 
     private record Executed(ProviderOutcome outcome, String providerProfileId) {}
 
-    private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay) {}
+    private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay, String planType) {}
+
+    // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
+    // settlements are keyed by activation identity, never by a static cell id,
+    // so repeated and nested activations cannot overwrite each other.
+    private static final class InvocationFrame {
+        final Map<String, Integer> occurrences = new HashMap<>();
+        final Map<String, Object> portInputByProviderActivation = new HashMap<>();
+        final Map<String, Integer> broadcastActivationOrdinals = new HashMap<>();
+        final Map<String, String> dispatchAuthorityByActivation = new HashMap<>();
+        final Map<String, Map<String, Object>> joinSettlementStates = new HashMap<>();
+        final Set<String> enqueuedJoinActivations = new HashSet<>();
+        final Map<String, Integer> recurrenceCounts = new HashMap<>();
+        final Map<String, Integer> recurrenceLimits = new HashMap<>();
+        final Map<String, Integer> activeBranchScopes = new HashMap<>();
+        // The branch scopes that currently hold a maximumActiveBranches slot.
+        // A scope is acquired by the first admitted start inside its leg and
+        // released only when that leg's settlement contribution commits, so a
+        // decomposed leg keeps its slot across every descendant token.
+        final Set<String> heldBranchScopes = new HashSet<>();
+        final ArrayDeque<Token> ready = new ArrayDeque<>();
+        final List<PendingStart> pending = new ArrayList<>();
+        final List<InFlightOperation> inFlight = new ArrayList<>();
+        final List<Map<String, Object>> cellTestimony = new ArrayList<>();
+        final List<Map<String, Object>> edgeTestimony = new ArrayList<>();
+        final BlockingQueue<InFlightOperation> completionQueue = new LinkedBlockingQueue<>();
+        int logicalOrder;
+        long nextActivationOrder;
+        ProviderOutcome terminal;
+        ExecutorService executor;
+    }
+
+    // Everything before the provider call, resolved once by the coordinator.
+    // An immediate outcome (fold, junction, descent, rejection) commits without
+    // ever holding an effect permit; a provider start becomes an owned future.
+    private record PreparedCell(
+        Map<String, Object> cell,
+        String executionId,
+        String profile,
+        Object providerInput,
+        Provider provider,
+        ExecutionContext context,
+        ProviderOutcome immediate
+    ) {}
+
+    private record PendingStart(
+        PreparedCell prepared,
+        Token token,
+        String authorityId,
+        int startSequence
+    ) {}
+
+    private record InFlightOperation(
+        PendingStart start,
+        CompletableFuture<ProviderOutcome> operation
+    ) {}
 
     private final Map<String, Object> graph;
     private final Map<String, Object> overlay;
     private final Options effectiveOptions;
+    private final String planType;
+    private final Map<String, Object> dispatchAdmission;
     private Object rootInput;
     private String effectiveRootExecutionId;
     private final Map<String, Map<String, Object>> cells = new HashMap<>();
@@ -193,10 +295,21 @@ public final class SemanticExecutionGraphScheduler {
     }
 
     private SemanticExecutionGraphScheduler(PlanParts parts, Options options) {
-        this(parts.graph(), parts.overlay(), options);
+        this(parts.graph(), parts.overlay(), parts.planType(), options);
     }
 
+    // The plan-free entry keeps graph-v1 callers working; a graph-v2 document
+    // admits its dispatch declaration from the graph's own keys.
     public SemanticExecutionGraphScheduler(Map<String, Object> graph, Map<String, Object> overlay, Options options) {
+        this(graph, overlay, null, options);
+    }
+
+    private SemanticExecutionGraphScheduler(
+        Map<String, Object> graph,
+        Map<String, Object> overlay,
+        String suppliedPlanType,
+        Options options
+    ) {
         Map<String, Object> admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
         if (!"ADMITTED".equals(admission.get("disposition"))) {
             throw new IllegalStateException(
@@ -205,6 +318,25 @@ public final class SemanticExecutionGraphScheduler {
         this.graph = graph;
         this.overlay = overlay;
         this.effectiveOptions = options == null ? Options.of(Map.of()) : options;
+        boolean dispatchGraphV2 = "sda-semantic-execution-graph.v2".equals(text(graph.get("graphType")));
+        this.planType = suppliedPlanType != null ? suppliedPlanType
+            : dispatchGraphV2 ? "consumer-execution-embodiment-plan.v4" : "consumer-execution-embodiment-plan.v3";
+        // Graph-v2 admission is the shared resolver's ruling, computed from
+        // host facts before any provider can run. Missing or unadmitted
+        // execution features and undeclared broadcast dispatch authorities
+        // refuse here; dispatch declarations the shared policy rejects
+        // propagate as its refusal.
+        this.dispatchAdmission = dispatchGraphV2 ? admitDeclaredDispatch(null) : null;
+        if (dispatchGraphV2) {
+            // The first admitted profile settles declared joins with the shared
+            // all-required reducer. A graph declaring any other join policy is
+            // refused here, before a provider can run.
+            for (Map<String, Object> group : objects(graph.get("edgeGroups"))) {
+                if ("join".equals(text(group.get("kind"))) && !"all-required".equals(text(group.get("policy")))) {
+                    throw new IllegalStateException("GRAPH_DISPATCH_JOIN_POLICY_UNSUPPORTED");
+                }
+            }
+        }
         for (Map<String, Object> cell : objects(graph.get("cells"))) cells.put(text(cell.get("cellId")), cell);
         for (Map<String, Object> edge : objects(graph.get("edges"))) {
             outgoing.computeIfAbsent(text(object(edge.get("from")).get("cellId")), ignored -> new ArrayList<>()).add(edge);
@@ -225,19 +357,71 @@ public final class SemanticExecutionGraphScheduler {
     }
 
     private static PlanParts planParts(Map<String, Object> plan) {
-        if (!"consumer-execution-embodiment-plan.v3".equals(plan.get("executionEmbodimentPlanType"))) {
+        String planType = text(plan.get("executionEmbodimentPlanType"));
+        if (!"consumer-execution-embodiment-plan.v3".equals(planType)
+            && !"consumer-execution-embodiment-plan.v4".equals(planType)) {
             throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
         }
         Map<String, Object> graph = object(plan.get("canonicalGraph"));
         Map<String, Object> overlay = object(plan.get("realizationOverlay"));
-        if (!"sda-semantic-execution-graph.v1".equals(graph.get("graphType"))) {
+        String graphType = text(graph.get("graphType"));
+        boolean dispatchGraphV2 = "sda-semantic-execution-graph.v2".equals(graphType);
+        if (!planType.equals(dispatchGraphV2
+            ? "consumer-execution-embodiment-plan.v4" : "consumer-execution-embodiment-plan.v3")) {
+            throw new IllegalArgumentException(dispatchGraphV2
+                ? "GRAPH_SCHEDULER_REQUIRES_PLAN_V4" : "GRAPH_SCHEDULER_REQUIRES_PLAN_V3");
+        }
+        if (!"sda-semantic-execution-graph.v1".equals(graphType) && !dispatchGraphV2) {
             throw new IllegalArgumentException("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1");
         }
         String digest = GraphNormalizer.sha256(graph);
         if (!digest.equals(plan.get("canonicalGraphDigest")) || !digest.equals(overlay.get("canonicalGraphDigest"))) {
             throw new IllegalArgumentException("CANONICAL_TOPOLOGY_DIVERGENCE");
         }
-        return new PlanParts(graph, overlay);
+        return new PlanParts(graph, overlay, planType);
+    }
+
+    // Graph-v2 admission is the shared resolver's ruling, computed from host
+    // facts before any provider can run. Missing or unadmitted execution
+    // features and undeclared broadcast dispatch authorities refuse here;
+    // dispatch declarations the shared policy rejects propagate as its
+    // refusal. The optional plan supplies the declaration when the graph does
+    // not carry it.
+    private Map<String, Object> admitDeclaredDispatch(Map<String, Object> plan) {
+        Object featuresValue = graph.get("requiredExecutionFeatures") != null
+            ? graph.get("requiredExecutionFeatures")
+            : plan == null ? null : plan.get("requiredExecutionFeatures");
+        List<String> requiredExecutionFeatures = strings(featuresValue);
+        if (requiredExecutionFeatures.isEmpty()
+            || requiredExecutionFeatures.stream().anyMatch(feature -> !GraphDispatchPolicy.admitsExecutionFeature(feature))) {
+            throw new IllegalStateException("REQUIRED_EXECUTION_FEATURE_UNSUPPORTED");
+        }
+        Object arbitration = graph.get("readyArbitration") != null
+            ? graph.get("readyArbitration")
+            : plan == null ? null : plan.get("readyArbitration");
+        if (!"causal-activation-order.v1".equals(text(arbitration))) {
+            throw new IllegalStateException("READY_ARBITRATION_UNSUPPORTED");
+        }
+        Object authoritiesValue = graph.get("dispatchAuthorities") != null
+            ? graph.get("dispatchAuthorities")
+            : plan == null ? null : plan.get("dispatchAuthorities");
+        List<Map<String, Object>> dispatchAuthorities = new ArrayList<>();
+        if (authoritiesValue instanceof List<?> declared) {
+            for (Object item : declared) dispatchAuthorities.add(object(item));
+        }
+        Set<String> declaredAuthorityIds = new HashSet<>();
+        for (Map<String, Object> authority : dispatchAuthorities) {
+            String authorityId = nullableText(authority.get("dispatchAuthorityId"));
+            if (authorityId != null && !authorityId.isEmpty()) declaredAuthorityIds.add(authorityId);
+        }
+        for (Map<String, Object> group : objects(graph.get("edgeGroups"))) {
+            if (!"broadcast".equals(text(group.get("kind")))) continue;
+            String authorityId = nullableText(group.get("dispatchAuthorityId"));
+            if (authorityId == null || authorityId.isEmpty() || !declaredAuthorityIds.contains(authorityId)) {
+                throw new IllegalStateException("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED");
+            }
+        }
+        return GraphDispatchPolicy.admit(dispatchAuthorities, requiredExecutionFeatures);
     }
 
     public Map<String, Object> execute(Object input) throws Exception {
@@ -245,6 +429,15 @@ public final class SemanticExecutionGraphScheduler {
     }
 
     public Map<String, Object> execute(Object input, String suppliedRootExecutionId) throws Exception {
+        return dispatchAdmission == null
+            ? executeSerialV1(input, suppliedRootExecutionId)
+            : executeConcurrentV2(input, suppliedRootExecutionId);
+    }
+
+    // Graph-v1's exact token loop, moved verbatim. Graph-v1 digests, testimony
+    // order and observed path digests must remain byte-identical, so this body
+    // never consults the dispatch admission.
+    private Map<String, Object> executeSerialV1(Object input, String suppliedRootExecutionId) throws Exception {
         String rootExecutionId = suppliedRootExecutionId != null && !suppliedRootExecutionId.isBlank()
             ? suppliedRootExecutionId
             : effectiveOptions.rootExecutionId() != null && !effectiveOptions.rootExecutionId().isBlank()

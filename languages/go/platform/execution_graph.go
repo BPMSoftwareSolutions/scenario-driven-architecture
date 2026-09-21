@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // GraphProviderOutcome is the only provider-to-scheduler routing envelope.
@@ -32,6 +34,10 @@ type GraphExecutionContext struct {
 	IterationID        string
 	CellAltitude       string
 	EffectSink         func(map[string]any)
+	// Context is the invocation's native cancellation/deadline mechanism. It
+	// is not serialized policy: a provider may observe it, and graph-v1 leaves
+	// it nil.
+	Context context.Context
 }
 
 func (c GraphExecutionContext) InvokePhysicalEffect(profileID string, input any, effect func() (any, error)) (any, error) {
@@ -74,6 +80,12 @@ type GraphSchedulerOptions struct {
 	ProjectBinding  func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
 	RootExecutionID string
 	EffectSink      func(map[string]any)
+	// Context is the invocation's native cancellation/deadline mechanism for
+	// graph-v2 concurrent dispatch. The zero value is context.Background().
+	Context context.Context
+	// Monotonic is the invocation's monotonic clock in milliseconds; tests
+	// inject a fake clock. The zero value reads the wall's monotonic base.
+	Monotonic func() float64
 }
 
 type SemanticExecutionGraphScheduler struct {
@@ -85,6 +97,11 @@ type SemanticExecutionGraphScheduler struct {
 	admitContract  func(contractID string, value any, direction string, cellID string) bool
 	projectBinding func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
 	effectSink     func(map[string]any)
+	context        context.Context
+	monotonic      func() float64
+	planType       string
+	graphV2        bool
+	dispatchAdmission map[string]any
 	cells          map[string]map[string]any
 	outgoing       map[string][]map[string]any
 	bindings       map[string]map[string]any
@@ -108,11 +125,26 @@ func NewSemanticExecutionGraphScheduler(plan map[string]any, providers map[strin
 }
 
 func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options GraphSchedulerOptions) (*SemanticExecutionGraphScheduler, error) {
-	if textValue(plan["executionEmbodimentPlanType"]) != "consumer-execution-embodiment-plan.v3" {
+	planType := textValue(plan["executionEmbodimentPlanType"])
+	if planType != "consumer-execution-embodiment-plan.v3" && planType != "consumer-execution-embodiment-plan.v4" {
 		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
 	}
 	graph, ok := plan["canonicalGraph"].(map[string]any)
-	if !ok || textValue(graph["graphType"]) != "sda-semantic-execution-graph.v1" {
+	if !ok {
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1")
+	}
+	graphType := textValue(graph["graphType"])
+	graphV2 := graphType == "sda-semantic-execution-graph.v2"
+	// The accepted graph/plan pairs are exact: plan v4 carries graph v2 only,
+	// plan v3 carries graph v1 only. Any other pairing refuses before a
+	// provider can run.
+	if graphV2 && planType != "consumer-execution-embodiment-plan.v4" {
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_PLAN_V4")
+	}
+	if !graphV2 && planType == "consumer-execution-embodiment-plan.v4" {
+		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
+	}
+	if graphType != "sda-semantic-execution-graph.v1" && !graphV2 {
 		return nil, fmt.Errorf("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1")
 	}
 	overlay, ok := plan["realizationOverlay"].(map[string]any)
@@ -123,6 +155,41 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 	if err != nil || digest != textValue(plan["canonicalGraphDigest"]) || digest != textValue(overlay["canonicalGraphDigest"]) {
 		return nil, fmt.Errorf("CANONICAL_TOPOLOGY_DIVERGENCE")
 	}
+	monotonic := options.Monotonic
+	if monotonic == nil {
+		monotonic = defaultMonotonicMilliseconds
+	}
+	invocationContext := options.Context
+	if invocationContext == nil {
+		invocationContext = context.Background()
+	}
+	scheduler := &SemanticExecutionGraphScheduler{
+		graph: graph, overlay: overlay, options: options, providers: options.Providers,
+		cancelled: options.Cancelled, admitContract: options.AdmitContract,
+		projectBinding: options.ProjectBinding, effectSink: options.EffectSink,
+		context: invocationContext, monotonic: monotonic, planType: planType, graphV2: graphV2,
+		cells: map[string]map[string]any{}, outgoing: map[string][]map[string]any{}, bindings: map[string]map[string]any{},
+		groups: map[string]map[string]any{}, recurrences: map[string]map[string]any{}, decompositions: map[string]map[string]any{},
+		portInputByProviderCell: map[string]any{}, providerOutcomeByParentExecution: map[string]GraphProviderOutcome{},
+		scenarioInputByExecutionID: map[string]any{}, parentExecutionIDByExecutionID: map[string]string{},
+		cellIDByExecutionID: map[string]string{}, scenarioAncestorByCellID: map[string]string{},
+	}
+	if graphV2 {
+		// Graph-v2 admission is the shared resolver's ruling, computed from
+		// host facts before any provider can run.
+		scheduler.dispatchAdmission, err = scheduler.admitDeclaredDispatch(plan)
+		if err != nil {
+			return nil, err
+		}
+		// The first admitted profile settles declared joins with the shared
+		// all-required reducer. A graph declaring any other join policy is
+		// refused here, before a provider can run.
+		for _, group := range objectSlice(graph["edgeGroups"]) {
+			if textValue(group["kind"]) == "join" && textValue(group["policy"]) != "all-required" {
+				return nil, fmt.Errorf("GRAPH_DISPATCH_JOIN_POLICY_UNSUPPORTED")
+			}
+		}
+	}
 	admission := (SemanticExecutionGraphValidator{}).Validate(graph, overlay)
 	if admission.Disposition != "ADMITTED" {
 		findings, marshalErr := json.Marshal(admission.Findings)
@@ -130,16 +197,6 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 			return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: []")
 		}
 		return nil, fmt.Errorf("GRAPH_SCHEDULER_ADMISSION_REJECTED: %s", string(findings))
-	}
-	scheduler := &SemanticExecutionGraphScheduler{
-		graph: graph, overlay: overlay, options: options, providers: options.Providers,
-		cancelled: options.Cancelled, admitContract: options.AdmitContract,
-		projectBinding: options.ProjectBinding, effectSink: options.EffectSink,
-		cells: map[string]map[string]any{}, outgoing: map[string][]map[string]any{}, bindings: map[string]map[string]any{},
-		groups: map[string]map[string]any{}, recurrences: map[string]map[string]any{}, decompositions: map[string]map[string]any{},
-		portInputByProviderCell: map[string]any{}, providerOutcomeByParentExecution: map[string]GraphProviderOutcome{},
-		scenarioInputByExecutionID: map[string]any{}, parentExecutionIDByExecutionID: map[string]string{},
-		cellIDByExecutionID: map[string]string{}, scenarioAncestorByCellID: map[string]string{},
 	}
 	for _, value := range objectSlice(graph["cells"]) {
 		scheduler.cells[textValue(value["cellId"])] = value
@@ -184,6 +241,63 @@ func NewSemanticExecutionGraphSchedulerWithOptions(plan map[string]any, options 
 	return scheduler, nil
 }
 
+// admitDeclaredDispatch admits the graph-v2 dispatch declaration against the
+// shared SEJ authority and the host's declared features and ceilings. It runs
+// in the constructor, before any provider can start.
+func (s *SemanticExecutionGraphScheduler) admitDeclaredDispatch(plan map[string]any) (map[string]any, error) {
+	requiredExecutionFeatures, _ := s.graph["requiredExecutionFeatures"].([]any)
+	if requiredExecutionFeatures == nil {
+		requiredExecutionFeatures, _ = plan["requiredExecutionFeatures"].([]any)
+	}
+	if len(requiredExecutionFeatures) == 0 {
+		return nil, fmt.Errorf("REQUIRED_EXECUTION_FEATURE_UNSUPPORTED")
+	}
+	for _, raw := range requiredExecutionFeatures {
+		feature, ok := raw.(string)
+		if !ok || !AdmitsExecutionFeature(feature) {
+			return nil, fmt.Errorf("REQUIRED_EXECUTION_FEATURE_UNSUPPORTED")
+		}
+	}
+	readyArbitration := textValue(s.graph["readyArbitration"])
+	if readyArbitration == "" {
+		readyArbitration = textValue(plan["readyArbitration"])
+	}
+	if readyArbitration != "causal-activation-order.v1" {
+		return nil, fmt.Errorf("READY_ARBITRATION_UNSUPPORTED")
+	}
+	dispatchAuthorities, _ := s.graph["dispatchAuthorities"].([]any)
+	if dispatchAuthorities == nil {
+		dispatchAuthorities, _ = plan["dispatchAuthorities"].([]any)
+	}
+	declaredAuthorityIDs := map[string]bool{}
+	for _, authority := range objectSlice(dispatchAuthorities) {
+		if authorityID := textValue(authority["dispatchAuthorityId"]); authorityID != "" {
+			declaredAuthorityIDs[authorityID] = true
+		}
+	}
+	for _, group := range objectSlice(s.graph["edgeGroups"]) {
+		if textValue(group["kind"]) != "broadcast" {
+			continue
+		}
+		dispatchAuthorityID := textValue(group["dispatchAuthorityId"])
+		if dispatchAuthorityID == "" || !declaredAuthorityIDs[dispatchAuthorityID] {
+			return nil, fmt.Errorf("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED")
+		}
+	}
+	return (GraphDispatchPolicy{}).Admit(dispatchAuthorities, requiredExecutionFeatures)
+}
+
+// PlanType is the admitted carrier plan type for this scheduler.
+func (s *SemanticExecutionGraphScheduler) PlanType() string { return s.planType }
+
+// DispatchAdmission is the shared admit-dispatch ruling for a graph-v2 plan,
+// stored before any provider can run; nil for graph-v1 plans.
+func (s *SemanticExecutionGraphScheduler) DispatchAdmission() map[string]any { return s.dispatchAdmission }
+
+func defaultMonotonicMilliseconds() float64 {
+	return float64(time.Now().UnixNano()) / float64(time.Millisecond)
+}
+
 type graphToken struct {
 	cellID             string
 	input              any
@@ -198,6 +312,16 @@ type graphToken struct {
 }
 
 func (s *SemanticExecutionGraphScheduler) Execute(input any, rootExecutionID string) (map[string]any, error) {
+	if s.graphV2 {
+		return s.executeConcurrentV2(input, rootExecutionID)
+	}
+	return s.executeSerialV1(input, rootExecutionID)
+}
+
+// executeSerialV1 is graph-v1's exact token loop, moved verbatim. Graph-v1
+// digests, testimony order and observed path digests must remain
+// byte-identical, so this body never consults the dispatch admission.
+func (s *SemanticExecutionGraphScheduler) executeSerialV1(input any, rootExecutionID string) (map[string]any, error) {
 	if rootExecutionID == "" {
 		rootExecutionID = s.options.RootExecutionID
 	}

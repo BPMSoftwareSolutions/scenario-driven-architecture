@@ -814,8 +814,11 @@ class SemanticExecutionGraphCompiler:
             edge_groups.append(dict(declared))
         for declared in cast(Sequence[Mapping[str, Any]], sources.get("recurrenceAuthorities") or []):
             recurrence_authorities.append(dict(declared))
+        # Graph-v2 is declared by the sources themselves; graph-v1 keeps its
+        # exact output, so a v1 document carrying dispatch fields drops them.
+        graph_v2 = _optional_text(sources.get("graphType")) == "sda-semantic-execution-graph.v2"
         graph = normalize_graph({
-            "graphType": "sda-semantic-execution-graph.v1",
+            "graphType": "sda-semantic-execution-graph.v2" if graph_v2 else "sda-semantic-execution-graph.v1",
             "graphId": f"graph:{capability_id}",
             "graphVersion": "1.0.0",
             "rootCellId": f"cell:scenario:{root_scenario_id}",
@@ -826,6 +829,12 @@ class SemanticExecutionGraphCompiler:
             "edgeGroups": edge_groups,
             "recurrenceAuthorities": recurrence_authorities,
             "requiredProviderSlots": required_provider_slots,
+            **({
+                **({"requiredExecutionFeatures": sources["requiredExecutionFeatures"]} if sources.get("requiredExecutionFeatures") is not None else {}),
+                **({"readyArbitration": sources["readyArbitration"]} if sources.get("readyArbitration") is not None else {}),
+                **({"executionBudget": sources["executionBudget"]} if sources.get("executionBudget") is not None else {}),
+                **({"dispatchAuthorities": sources["dispatchAuthorities"]} if sources.get("dispatchAuthorities") is not None else {}),
+            } if graph_v2 else {}),
         })
         admission = self._validator.validate(graph)
         if admission["disposition"] != "ADMITTED":

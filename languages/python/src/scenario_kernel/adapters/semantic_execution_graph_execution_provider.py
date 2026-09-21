@@ -66,8 +66,17 @@ def _plan_from(input_value: object, configuration: object) -> Mapping[str, Any]:
             {"canonicalGraph": graph, "canonicalGraphDigest": digest},
         )
     merged_overlay = {**overlay, "canonicalGraphDigest": overlay.get("canonicalGraphDigest") or digest}
+    # The accepted graph/plan pairs are exact: graph-v2 carriers carry plan v4,
+    # graph-v1 carriers carry plan v3. A carrier that declares its own plan type
+    # keeps it, so the scheduler's exact-pair gate still rules.
+    declared_plan_type = carrier.get("executionEmbodimentPlanType")
+    plan_type = declared_plan_type if isinstance(declared_plan_type, str) else (
+        "consumer-execution-embodiment-plan.v4"
+        if graph.get("graphType") == "sda-semantic-execution-graph.v2"
+        else "consumer-execution-embodiment-plan.v3"
+    )
     plan: dict[str, Any] = {
-        "executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+        "executionEmbodimentPlanType": plan_type,
         "target": str(carrier.get("target") or "node"),
         "canonicalGraph": graph,
         "canonicalGraphDigest": digest,

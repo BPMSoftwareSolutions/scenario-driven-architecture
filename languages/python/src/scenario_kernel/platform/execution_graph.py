@@ -6,8 +6,11 @@ It never reinterprets capability, scenario, transition, or transformation author
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+import asyncio
+import inspect
+from collections import deque
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -15,9 +18,21 @@ import re
 import time
 from typing import Any, Literal, cast
 
+from .graph_dispatch_policy import (
+    HOST_MAXIMUM_IN_FLIGHT_EFFECTS,
+    admit_dispatch,
+    admits_execution_feature,
+    plan_dispatch,
+    reduce_completion,
+)
+
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 Disposition = Literal["completed", "rejected", "failed", "cancelled", "held"]
-Provider = Callable[[JsonValue, "GraphExecutionContext"], JsonValue | Mapping[str, Any]]
+ProviderResult = JsonValue | Mapping[str, Any]
+Provider = Callable[[JsonValue, "GraphExecutionContext"], ProviderResult]
+# A graph-v2 provider may return an awaitable as well as a plain outcome; the
+# coordinator starts it as one owned operation.
+DispatchProvider = Callable[[JsonValue, "GraphExecutionContext"], ProviderResult | Awaitable[ProviderResult]]
 BindingProjector = Callable[[str, JsonValue], JsonValue]
 
 
@@ -165,35 +180,175 @@ class GraphExecutionContext:
         return effect()
 
 
+def _initial_join_state(join_authority: Mapping[str, Any]) -> dict[str, Any]:
+    """Graph-v2 join slot state: every declared required slot begins
+    unresolved; the shared reduce-completion owns the update law."""
+
+    return {"settlements": {str(slot): None for slot in cast(Sequence[str], join_authority.get("requiredSlotIds") or [])}}
+
+
+def _broadcast_branch_ordinal(group: Mapping[str, Any], edge_id: str) -> int:
+    declared = cast(Sequence[str], group.get("edgeIds") or [])
+    for index, candidate in enumerate(declared):
+        if str(candidate) == edge_id:
+            return index
+    raise RuntimeError(f"GRAPH_DISPATCH_BROADCAST_EDGE_UNDECLARED: '{edge_id}'")
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    """One provider (or immediate) result before coordinator commitment."""
+
+    value: JsonValue
+    variant: str
+    disposition: Disposition
+
+
+@dataclass
+class _DispatchToken:
+    """Graph-v2 activation identity. A broadcast activation key is shared by
+    every leg of one declared broadcast activation and by its downstream
+    tokens, so join settlements never mix separate activations of the same
+    static group. Only the direct leg token carries the admitted dispatch
+    authority and its declared branch ordinal, and decomposition entry tokens
+    inherit both so a decomposed leg stays one admitted unit."""
+
+    cell_id: str
+    input: JsonValue
+    parent_execution_id: str | None
+    resume_execution_id: str | None = None
+    iteration_id: str | None = None
+    return_iteration_ids: list[str | None] = field(default_factory=list)
+    decomposition_inputs: list[JsonValue] = field(default_factory=list)
+    entering_input: JsonValue | None = None
+    return_source_cell_id: str | None = None
+    broadcast_activation_key: str | None = None
+    dispatch_authority_id: str | None = None
+    branch_ordinal: int = 0
+    activation_order: int = 0
+    # The provider activation whose declared port input this physical cell
+    # consumes; it replaces the static-cell lookup used by graph-v1.
+    provider_activation_key: str | None = None
+
+
+@dataclass
+class _PreparedCell:
+    """Everything before the provider call, resolved once by the coordinator.
+    An immediate outcome (fold, junction, descent, rejection) commits without
+    ever holding an effect permit; a provider start becomes an owned task."""
+
+    cell: Mapping[str, Any]
+    execution_id: str
+    profile: str | None
+    provider_input: JsonValue
+    provider: DispatchProvider | None
+    context: GraphExecutionContext | None
+    immediate: _Outcome | None
+
+
+@dataclass
+class _PendingStart:
+    prepared: _PreparedCell
+    token: _DispatchToken
+    authority_id: str | None
+    started_at: str
+    started_mono: float
+    start_sequence: int
+
+
+@dataclass
+class _InFlightOperation:
+    start: _PendingStart
+    operation: asyncio.Task[_Outcome]
+
+
+class _DispatchInvocation:
+    """Per-invocation graph-v2 state. Port input, broadcast ordinals and join
+    settlements are keyed by activation identity, never by a static cell id,
+    so repeated and nested activations cannot overwrite each other. Worker
+    continuations never touch the ready queue, joins or testimony: only the
+    coordinator mutates this frame."""
+
+    def __init__(self) -> None:
+        self.occurrences: dict[str, int] = {}
+        self.port_input_by_provider_activation: dict[str, JsonValue] = {}
+        self.broadcast_activation_ordinals: dict[str, int] = {}
+        self.dispatch_authority_by_activation: dict[str, str] = {}
+        self.join_settlement_states: dict[str, dict[str, Any]] = {}
+        self.enqueued_join_activations: set[str] = set()
+        self.pending_timings: dict[str, tuple[str, float]] = {}
+        self.active_branch_scopes: dict[str, int] = {}
+        # The branch scopes that currently hold a maximumActiveBranches slot.
+        # A scope is acquired by the first admitted start inside its leg and
+        # released only when that leg's settlement contribution commits, so a
+        # decomposed leg keeps its slot across every descendant token.
+        self.held_branch_scopes: set[str] = set()
+        self.recurrence_counts: dict[str, int] = {}
+        self.recurrence_limits: dict[str, int] = {}
+        self.ready: deque[_DispatchToken] = deque()
+        self.pending: list[_PendingStart] = []
+        self.in_flight: list[_InFlightOperation] = []
+        self.cell_testimony: list[dict[str, Any]] = []
+        self.edge_testimony: list[dict[str, Any]] = []
+        self.logical_order = 0
+        self.next_activation_order = 0
+        self.terminal: _Outcome | None = None
+
+
 class SemanticExecutionGraphScheduler:
     """Deterministic token scheduler with the graph-v1 route/join/recurrence laws."""
 
     def __init__(
         self,
         plan: Mapping[str, Any],
-        providers: Mapping[str, Provider],
+        providers: Mapping[str, DispatchProvider],
         project_binding: BindingProjector | None = None,
         admit_contract: Callable[[str, object], bool] | None = None,
         on_testimony: Callable[[dict[str, Any]], None] | None = None,
         now: Callable[[], str] | None = None,
         monotonic: Callable[[], float] | None = None,
+        cancelled: Callable[[], bool] | None = None,
     ) -> None:
-        if plan.get("executionEmbodimentPlanType") != "consumer-execution-embodiment-plan.v3":
+        plan_type = plan.get("executionEmbodimentPlanType")
+        if plan_type not in ("consumer-execution-embodiment-plan.v3", "consumer-execution-embodiment-plan.v4"):
             raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
         self._graph = cast(Mapping[str, Any], plan["canonicalGraph"])
         self._overlay = cast(Mapping[str, Any], plan["realizationOverlay"])
-        if self._graph.get("graphType") != "sda-semantic-execution-graph.v1":
+        graph_type = self._graph.get("graphType")
+        self._dispatch_graph_v2 = graph_type == "sda-semantic-execution-graph.v2"
+        # The accepted graph/plan pairs are exact: plan v4 carries graph v2
+        # only, plan v3 carries graph v1 only. Any other pairing refuses before
+        # a provider can run.
+        if plan_type != ("consumer-execution-embodiment-plan.v4" if self._dispatch_graph_v2 else "consumer-execution-embodiment-plan.v3"):
+            raise ValueError("GRAPH_SCHEDULER_REQUIRES_PLAN_V4" if self._dispatch_graph_v2 else "GRAPH_SCHEDULER_REQUIRES_PLAN_V3")
+        if graph_type not in ("sda-semantic-execution-graph.v1", "sda-semantic-execution-graph.v2"):
             raise ValueError("GRAPH_SCHEDULER_REQUIRES_GRAPH_V1")
         if digest(self._graph) != plan.get("canonicalGraphDigest"):
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
         if self._overlay.get("canonicalGraphDigest") != plan.get("canonicalGraphDigest"):
             raise ValueError("CANONICAL_TOPOLOGY_DIVERGENCE")
+        self._plan_type = str(plan_type)
+        # Graph-v2 admission is the shared resolver's ruling, computed from
+        # host facts before any provider can run. Missing or unadmitted
+        # execution features and undeclared broadcast dispatch authorities
+        # refuse here; dispatch declarations the shared policy rejects
+        # propagate as its refusal.
+        self._dispatch_admission: dict[str, Any] | None = None
+        if self._dispatch_graph_v2:
+            self._dispatch_admission = self._admit_declared_dispatch(plan)
+            # The first admitted profile settles declared joins with the shared
+            # all-required reducer. A graph declaring any other join policy is
+            # refused here, before a provider can run.
+            for group in cast(Sequence[Mapping[str, Any]], self._graph["edgeGroups"]):
+                if group.get("kind") == "join" and group.get("policy") != "all-required":
+                    raise ValueError("GRAPH_DISPATCH_JOIN_POLICY_UNSUPPORTED")
         self._providers = providers
         self._project_binding = project_binding
         self._admit_contract = admit_contract
         self._on_testimony = on_testimony
         self._now = now if now is not None else _utc_now
         self._monotonic = monotonic if monotonic is not None else _monotonic_milliseconds
+        self._cancelled = cancelled
         self._root_input: JsonValue | None = None
         self._scenario_input_by_execution: dict[str, JsonValue] = {}
         self._parent_execution_by_execution: dict[str, str | None] = {}
@@ -228,7 +383,66 @@ class SemanticExecutionGraphScheduler:
         if self._on_testimony is not None:
             self._on_testimony(entry)
 
+    @property
+    def plan_type(self) -> str:
+        return self._plan_type
+
+    @property
+    def dispatch_admission(self) -> dict[str, Any] | None:
+        """The admitted dispatch authorities when this scheduler owns a
+        graph-v2 plan; the shared resolver's ruling is stored before any
+        provider can run and is preserved for the invocation's bookkeeping."""
+
+        return self._dispatch_admission
+
+    def _admit_declared_dispatch(self, plan: Mapping[str, Any]) -> dict[str, Any]:
+        required_execution_features = self._graph.get("requiredExecutionFeatures") or plan.get("requiredExecutionFeatures")
+        if (
+            not isinstance(required_execution_features, list)
+            or not required_execution_features
+            or any(not isinstance(feature, str) or not admits_execution_feature(feature) for feature in required_execution_features)
+        ):
+            raise ValueError("REQUIRED_EXECUTION_FEATURE_UNSUPPORTED")
+        ready_arbitration = self._graph.get("readyArbitration") or plan.get("readyArbitration")
+        if ready_arbitration != "causal-activation-order.v1":
+            raise ValueError("READY_ARBITRATION_UNSUPPORTED")
+        dispatch_authorities = self._graph.get("dispatchAuthorities")
+        if not isinstance(dispatch_authorities, list):
+            dispatch_authorities = plan.get("dispatchAuthorities")
+        authorities = cast(Sequence[Mapping[str, Any]], dispatch_authorities or [])
+        declared_authority_ids = {
+            str(authority["dispatchAuthorityId"])
+            for authority in authorities
+            if isinstance(authority.get("dispatchAuthorityId"), str) and authority["dispatchAuthorityId"]
+        }
+        for group in cast(Sequence[Mapping[str, Any]], self._graph["edgeGroups"]):
+            if group.get("kind") == "broadcast" and (
+                not isinstance(group.get("dispatchAuthorityId"), str)
+                or not group["dispatchAuthorityId"]
+                or str(group["dispatchAuthorityId"]) not in declared_authority_ids
+            ):
+                raise ValueError("GRAPH_DISPATCH_AUTHORITY_NOT_DECLARED")
+        return admit_dispatch(authorities, cast(Sequence[str], required_execution_features))
+
+    def _is_cancelled(self) -> bool:
+        return self._cancelled is not None and bool(self._cancelled())
+
     def execute(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
+        if self._dispatch_graph_v2:
+            # A synchronous caller owns the loop at the outer boundary; code
+            # already running in an event loop awaits ``execute_async``.
+            return asyncio.run(self.execute_async(input_value, root_execution_id))
+        return self._execute_serial_v1(input_value, root_execution_id)
+
+    async def execute_async(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
+        if not self._dispatch_graph_v2:
+            return self._execute_serial_v1(input_value, root_execution_id)
+        return await self._execute_concurrent_v2(input_value, root_execution_id)
+
+    # Graph-v1's exact token loop, moved verbatim. Graph-v1 digests, testimony
+    # order and observed path digests must remain byte-identical, so this body
+    # never consults the dispatch admission.
+    def _execute_serial_v1(self, input_value: JsonValue, root_execution_id: str | None = None) -> dict[str, Any]:
         root_id = root_execution_id or f"execution:{self._graph['graphId']}"
         self._root_input = input_value
         queue: list[dict[str, Any]] = [{"cellId": self._graph["rootCellId"], "input": input_value, "parent": None}]
@@ -478,6 +692,718 @@ class SemanticExecutionGraphScheduler:
             "edgeTestimony": edge_testimony,
             "observedPathDigest": digest(path_subject),
         }
+
+    # Graph-v2 bounded concurrent dispatch. One owner loop serializes every
+    # graph mutation: it starts exactly the operations the shared plan-dispatch
+    # admits, awaits the next owned completion without awaiting any operation
+    # inline, commits it here, enqueues its routed contribution and repeats.
+    # Worker continuations never touch the ready queue, joins or testimony.
+    async def _execute_concurrent_v2(self, input_value: JsonValue, supplied_root_execution_id: str | None) -> dict[str, Any]:
+        root_id = supplied_root_execution_id or f"execution:{self._graph['graphId']}"
+        self._root_input = input_value
+        invocation = _DispatchInvocation()
+        invocation.ready.append(_DispatchToken(cell_id=str(self._graph["rootCellId"]), input=input_value, parent_execution_id=None))
+        for authority_id, authority in self._recurrences.items():
+            limit = int(authority["maximumIterations"])
+            budget_path = authority.get("budgetValuePath")
+            if authority.get("budgetContractId") and isinstance(budget_path, str):
+                if not self._admit(str(authority["budgetContractId"]), input_value):
+                    raise RuntimeError(f"RECURRENCE_BUDGET_CONTRACT_REJECTED: '{authority_id}'")
+                declared = self._at_path(input_value, budget_path)
+                if not isinstance(declared, int) or isinstance(declared, bool) or declared < 1:
+                    raise RuntimeError(f"RECURRENCE_BUDGET_VALUE_REJECTED: '{authority_id}' at '{budget_path}'")
+                limit = min(limit, declared)
+            invocation.recurrence_limits[authority_id] = limit
+        declared_authorities = list(cast(Sequence[Mapping[str, Any]], self._graph.get("dispatchAuthorities") or []))
+        admissions = {
+            str(item["dispatchAuthorityId"]): item
+            for item in cast(Sequence[Mapping[str, Any]], (self._dispatch_admission or {}).get("admissions") or [])
+        }
+        # Invocation-wide effect capacity is the admitted authority bound; a
+        # graph with no declared authority falls back to its declared budget or
+        # to the verified host ceiling.
+        effect_ceiling = (
+            min(int(item["effectPermits"]) for item in admissions.values())
+            if admissions
+            else int(cast(Mapping[str, Any], self._graph.get("executionBudget") or {}).get("maximumInFlightEffects") or HOST_MAXIMUM_IN_FLIGHT_EFFECTS)
+        )
+        # The declared deadline starts when the invocation enters admission. It
+        # is a scheduling fact for plan-dispatch; it never cancels siblings.
+        deadline_ms = cast(Mapping[str, Any], self._graph.get("executionBudget") or {}).get("deadlineMs")
+        deadline_at = self._monotonic() + int(deadline_ms) if isinstance(deadline_ms, int) and not isinstance(deadline_ms, bool) else float("inf")
+
+        def deadline_expired() -> bool:
+            return self._monotonic() >= deadline_at
+
+        start_sequence = 0
+        while invocation.ready or invocation.pending or invocation.in_flight:
+            cancelled = self._is_cancelled()
+            expired = deadline_expired()
+            if cancelled or expired:
+                # Stop starting: queued and unprocessed tokens are dropped, and
+                # no sibling cancellation is requested. Started operations are
+                # drained before this invocation returns.
+                invocation.ready.clear()
+                if invocation.pending:
+                    self._start_planned_operations(invocation, declared_authorities, admissions, effect_ceiling, cancelled, expired)
+                invocation.pending.clear()
+                if not invocation.in_flight:
+                    break
+                await self._await_next_completion(invocation, root_id)
+                continue
+            if invocation.ready:
+                token = invocation.ready.popleft()
+                await self._process_ready_token(invocation, token, root_id, start_sequence)
+                start_sequence += 1
+                continue
+            if invocation.pending:
+                self._start_planned_operations(invocation, declared_authorities, admissions, effect_ceiling, False, False)
+                if not invocation.in_flight:
+                    continue
+                # A queued leg can only progress when a started operation
+                # settles, so ownership returns to the completion set.
+                await self._await_next_completion(invocation, root_id)
+                continue
+            await self._await_next_completion(invocation, root_id)
+        if self._is_cancelled():
+            # A cancelled command still observes and commits every started
+            # operation before returning; the result is terminal cancellation.
+            return self._v2_result(invocation, "cancelled", invocation.terminal.value if invocation.terminal else self._root_input, "CANCELLED")
+        if deadline_expired():
+            raise RuntimeError("GRAPH_DISPATCH_DEADLINE_EXPIRED")
+        terminal = invocation.terminal
+        if terminal is None:
+            raise RuntimeError("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME")
+        return self._v2_result(invocation, terminal.disposition, terminal.value, terminal.variant)
+
+    def _v2_result(self, invocation: _DispatchInvocation, disposition: Disposition, outcome: JsonValue, variant: str) -> dict[str, Any]:
+        path_subject = {
+            "cells": [
+                {
+                    "cellId": item["cellId"],
+                    "occurrenceId": item["occurrenceId"],
+                    "iterationId": item.get("iterationId"),
+                    "outcomeVariant": item["outcomeVariant"],
+                    "disposition": item["disposition"],
+                }
+                for item in sorted(invocation.cell_testimony, key=lambda entry: entry["logicalOrder"])
+            ],
+            "edges": [
+                {
+                    "edgeId": item["edgeId"],
+                    "iterationId": item.get("iterationId"),
+                    "admissionDisposition": item["admissionDisposition"],
+                }
+                for item in sorted(invocation.edge_testimony, key=lambda entry: entry["logicalOrder"])
+            ],
+        }
+        return {
+            "disposition": disposition,
+            "outcome": outcome,
+            "outcomeVariant": variant,
+            "cellTestimony": invocation.cell_testimony,
+            "edgeTestimony": invocation.edge_testimony,
+            "observedPathDigest": digest(path_subject),
+        }
+
+    # Resolves one ready token through the coordinator. Immediate work commits
+    # inline; a provider start becomes a pending operation for the next plan.
+    async def _process_ready_token(
+        self,
+        invocation: _DispatchInvocation,
+        token: _DispatchToken,
+        root_id: str,
+        start_sequence: int,
+    ) -> None:
+        cell = self._cells[token.cell_id]
+        occurrence = invocation.occurrences.get(token.cell_id, 0) + 1
+        invocation.occurrences[token.cell_id] = occurrence
+        execution_id = token.resume_execution_id or f"{root_id}:{token.cell_id}:{occurrence}"
+        if execution_id not in self._parent_execution_by_execution:
+            self._parent_execution_by_execution[execution_id] = token.parent_execution_id
+        if execution_id not in self._cell_id_by_execution:
+            self._cell_id_by_execution[execution_id] = token.cell_id
+        if cell.get("altitude") == "scenario" and token.resume_execution_id is None:
+            self._scenario_input_by_execution[execution_id] = token.input
+        started_at = self._now()
+        started_mono = self._monotonic()
+        if token.resume_execution_id is not None and execution_id in invocation.pending_timings:
+            started_at, started_mono = invocation.pending_timings.pop(execution_id)
+        decomposition = self._decompositions.get(token.cell_id)
+        if decomposition is not None and token.resume_execution_id is None:
+            if not self._admit(str(cell["input"]["contractId"]), token.input):
+                rejected = _Outcome(token.input, "INPUT_REJECTED", "rejected")
+                await self._v2_commit_cell(invocation, token, cell, execution_id, root_id, rejected, None, started_at, started_mono)
+                return
+            invocation.pending_timings[execution_id] = (started_at, started_mono)
+            for entry in sorted(str(cell_id) for cell_id in cast(Sequence[str], decomposition["entryCellIds"])):
+                invocation.ready.append(_DispatchToken(
+                    cell_id=entry,
+                    input=token.input,
+                    parent_execution_id=execution_id,
+                    iteration_id=token.iteration_id,
+                    return_iteration_ids=[*token.return_iteration_ids, token.iteration_id],
+                    decomposition_inputs=[*token.decomposition_inputs, token.input],
+                    # The branch scope identity descends with the entry tokens
+                    # so the leg stays one admitted unit: its descendants are
+                    # planned under the same authority, activation and branch
+                    # ordinal, and only the leg's settlement releases the slot.
+                    broadcast_activation_key=token.broadcast_activation_key,
+                    dispatch_authority_id=token.dispatch_authority_id,
+                    branch_ordinal=token.branch_ordinal,
+                    activation_order=token.activation_order,
+                ))
+            return
+        prepared: _PreparedCell
+        if token.resume_execution_id is not None and cell["execution"].get("authorityId") == "operation:sda-authority-transformation-port.v1":
+            entering_input = token.entering_input if token.entering_input is not None else token.input
+            prepared = await self._v2_prepare_cell(
+                invocation, cell, entering_input, entering_input, execution_id, root_id,
+                self._scenario_root_input(token.cell_id, token.parent_execution_id),
+                token.provider_activation_key,
+            )
+        elif token.resume_execution_id is not None:
+            return_source = self._cells.get(str(token.return_source_cell_id))
+            provider_parent = (
+                self._cells.get(str(return_source.get("parentCellId")))
+                if return_source is not None and return_source.get("altitude") == "physical"
+                else None
+            )
+            descent_outcome = (
+                self._provider_outcome_by_parent_execution.get(str(token.resume_execution_id))
+                if provider_parent is not None and provider_parent.get("altitude") == "provider"
+                else None
+            )
+            if descent_outcome is not None:
+                outcome = _Outcome(descent_outcome[0], descent_outcome[1], descent_outcome[2])
+            else:
+                outcome = _Outcome(token.input, self._variant(token.input, cell), "completed")
+            prepared = _PreparedCell(cell, execution_id, None, token.input, None, None, outcome)
+        elif not self._admit(str(cell["input"]["contractId"]), token.input):
+            prepared = _PreparedCell(cell, execution_id, None, token.input, None, None, _Outcome(token.input, "INPUT_REJECTED", "rejected"))
+        else:
+            prepared = await self._v2_prepare_cell(
+                invocation, cell, token.input, token.decomposition_inputs[-1] if token.decomposition_inputs else None,
+                execution_id, root_id,
+                token.input if cell.get("altitude") == "scenario" and token.resume_execution_id is None
+                else self._scenario_root_input(token.cell_id, token.parent_execution_id),
+                token.provider_activation_key,
+            )
+        if prepared.immediate is not None:
+            await self._v2_commit_cell(invocation, token, cell, execution_id, root_id, prepared.immediate, prepared.profile, started_at, started_mono)
+            return
+        invocation.pending.append(_PendingStart(prepared, token, token.dispatch_authority_id, started_at, started_mono, start_sequence))
+
+    # Everything before the provider call: fold, junction, binding resolution,
+    # declared port-input write and provider-input read. Port input is keyed by
+    # provider activation, never by a static cell id, so repeated and nested
+    # activations cannot overwrite each other.
+    async def _v2_prepare_cell(
+        self,
+        invocation: _DispatchInvocation,
+        cell: Mapping[str, Any],
+        input_value: JsonValue,
+        decomposition_input: JsonValue | None,
+        execution_id: str,
+        root_id: str,
+        scenario_root: JsonValue | None,
+        provider_activation_key: str | None,
+    ) -> _PreparedCell:
+        execution = cast(Mapping[str, Any], cell["execution"])
+        # Kernel-native `for-each` fold: the scheduler owns iteration, ordering and bound.
+        if execution.get("authorityId") == "operation:for-each":
+            outcome, profile = await self._v2_execute_fold(cell, input_value, execution_id, root_id, scenario_root)
+            return _PreparedCell(cell, execution_id, profile, input_value, None, None, outcome)
+        slot = execution.get("providerSlotId")
+        if slot is None and execution.get("kind") == "junction":
+            variant = ("TRUE" if _js_boolean(input_value) else "FALSE") \
+                if execution.get("authorityId") == "junction:boolean-selection.v1" else self._variant(input_value, cell)
+            return _PreparedCell(cell, execution_id, None, input_value, None, None, _Outcome(input_value, variant, "completed"))
+        binding = self._bindings.get(str(slot))
+        if cell.get("altitude") == "physical" and execution.get("observational") is True:
+            if slot is not None and binding is None:
+                raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+            return _PreparedCell(cell, execution_id, None, input_value, None, None, _Outcome(input_value, self._variant(input_value, cell), "completed"))
+        if binding is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+        profile = str(binding["providerProfileId"])
+        provider = self._providers.get(profile)
+        if provider is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
+        if cell.get("altitude") == "provider":
+            invocation.port_input_by_provider_activation[execution_id] = input_value
+        provider_input = input_value
+        if (
+            cell.get("altitude") == "physical"
+            and provider_activation_key is not None
+            and provider_activation_key in invocation.port_input_by_provider_activation
+        ):
+            provider_input = invocation.port_input_by_provider_activation[provider_activation_key]
+        context = GraphExecutionContext(
+            graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
+            root_execution_id=root_id, provider_profile_id=profile,
+            configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+            decomposition_input=decomposition_input,
+            root_input=scenario_root,
+        )
+        return _PreparedCell(cell, execution_id, profile, provider_input, provider, context, None)
+
+    async def _v2_execute_fold(
+        self,
+        cell: Mapping[str, Any],
+        input_value: JsonValue,
+        execution_id: str,
+        root_id: str,
+        scenario_root: JsonValue | None,
+    ) -> tuple[_Outcome, str | None]:
+        """Kernel-native `for-each`: the scheduler owns iteration, ordering and bound."""
+        execution = cast(Mapping[str, Any], cell["execution"])
+        configuration = cast(Mapping[str, Any], execution.get("configuration") or {})
+        collection = self._at_path(input_value, str(configuration.get("collectionValuePath", "")))
+        if not isinstance(collection, list):
+            return _Outcome({"code": "FOR_EACH_COLLECTION_REJECTED", "path": configuration.get("collectionValuePath")}, "FAILURE", "failed"), None
+        collection_contract = configuration.get("collectionContractId")
+        if isinstance(collection_contract, str) and not self._admit(collection_contract, collection):
+            return _Outcome(input_value, "INPUT_REJECTED", "rejected"), None
+        maximum = configuration.get("maximumIterations")
+        if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 1 or len(collection) > maximum:
+            raise RuntimeError(f"FOR_EACH_BOUND_EXCEEDED: '{cell['cellId']}'")
+        slot = execution.get("providerSlotId")
+        binding = self._bindings.get(str(slot))
+        if binding is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{slot}'")
+        profile = str(binding["providerProfileId"])
+        provider = self._providers.get(profile)
+        if provider is None:
+            raise RuntimeError(f"PROVIDER_BINDING_DIVERGENCE: '{profile}'")
+        results: list[JsonValue] = []
+        element_contract = configuration.get("elementContractId")
+        for index, element in enumerate(collection):
+            if isinstance(element_contract, str) and not self._admit(element_contract, element):
+                return _Outcome(input_value, "INPUT_REJECTED", "rejected"), None
+            context = GraphExecutionContext(
+                graph_id=str(self._graph["graphId"]), cell_id=str(cell["cellId"]), cell_execution_id=execution_id,
+                root_execution_id=root_id, provider_profile_id=profile,
+                configuration=cast(Mapping[str, JsonValue] | None, execution.get("configuration")),
+                fold_index=index,
+                root_input=scenario_root,
+            )
+            raw = provider(element, context)
+            if inspect.isawaitable(raw):
+                raw = await raw
+            results.append(cast(JsonValue, raw["outcomeValue"]) if isinstance(raw, Mapping) and "outcomeValue" in raw else cast(JsonValue, raw))
+        return _Outcome(cast(JsonValue, results), "SUCCESS", "completed"), profile
+
+    async def _v2_invoke_provider(self, prepared: _PreparedCell) -> _Outcome:
+        cell = prepared.cell
+        try:
+            provider = cast(DispatchProvider, prepared.provider)
+            context = cast(GraphExecutionContext, prepared.context)
+            # An awaitable provider runs on the event loop and genuinely
+            # overlaps its siblings. A synchronous provider is adapted through
+            # a bounded worker so an admitted blocking call still overlaps; the
+            # in-flight effect permit stays charged for the whole call.
+            # Cancelling the await is not proof the worker stopped: the thread
+            # is not interruptible, and the coordinator drains the await before
+            # returning, exactly as the honest Python target limit requires.
+            if inspect.iscoroutinefunction(provider) or inspect.iscoroutinefunction(getattr(provider, "__call__", None)):
+                raw = await cast(Callable[[JsonValue, GraphExecutionContext], Awaitable[Any]], provider)(prepared.provider_input, context)
+            else:
+                raw = await asyncio.to_thread(provider, prepared.provider_input, context)
+                if inspect.isawaitable(raw):
+                    raw = await raw
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except (Exception, asyncio.CancelledError) as error:
+            # A cell's refusal is a cell outcome, not an invocation failure:
+            # the declared graph owns the failure edge.
+            return _Outcome({"code": "CELL_EXECUTION_FAILED", "message": str(error)}, "FAILURE", "failed")
+        if isinstance(raw, Mapping) and "outcomeValue" in raw:
+            outcome = cast(JsonValue, raw["outcomeValue"])
+            return _Outcome(
+                outcome,
+                str(raw.get("outcomeVariant") or self._variant(outcome, cell)),
+                cast(Disposition, raw.get("disposition") or "completed"),
+            )
+        outcome = cast(JsonValue, raw)
+        return _Outcome(outcome, self._variant(outcome, cell), "completed")
+
+    # The shared plan-dispatch entry is authoritative for every declared
+    # broadcast leg: this method builds the eligible descriptors in the
+    # group's declared edgeIds order and starts exactly what it returns.
+    def _start_planned_operations(
+        self,
+        invocation: _DispatchInvocation,
+        declared_authorities: Sequence[Mapping[str, Any]],
+        admissions: Mapping[str, Mapping[str, Any]],
+        effect_ceiling: int,
+        cancelled: bool,
+        deadline_expired: bool,
+    ) -> None:
+        if cancelled or deadline_expired:
+            return
+        # A pending operation whose leg already holds its branch scope is a
+        # descendant of a running leg: the slot is already charged, so it
+        # starts directly under the invocation-wide effect ceiling and never
+        # competes for another branch permit.
+        index = 0
+        while index < len(invocation.pending) and len(invocation.in_flight) < effect_ceiling:
+            pending = invocation.pending[index]
+            scope_key = self._branch_scope_key(pending.token)
+            if scope_key is None or scope_key not in invocation.held_branch_scopes:
+                index += 1
+                continue
+            invocation.pending.pop(index)
+            self._v2_start_pending(invocation, pending)
+        for authority in declared_authorities:
+            authority_id = str(authority["dispatchAuthorityId"])
+            # One descriptor per leg that does not yet hold its scope: the
+            # leg's first pending operation is its entry into the plan. The
+            # declared order stays causal: activation order, then branch
+            # ordinal, then the order each operation became ready.
+            by_scope: dict[str, _PendingStart] = {}
+            for item in invocation.pending:
+                if item.authority_id != authority_id:
+                    continue
+                scope_key = self._branch_scope_key(item.token)
+                if scope_key is not None and scope_key in invocation.held_branch_scopes:
+                    continue
+                key = scope_key if scope_key is not None else f"occurrence:{item.prepared.execution_id}"
+                existing = by_scope.get(key)
+                if existing is None or item.start_sequence < existing.start_sequence:
+                    by_scope[key] = item
+            ready = sorted(by_scope.values(), key=lambda item: (item.token.activation_order, item.token.branch_ordinal))
+            if not ready:
+                continue
+            descriptors = [
+                {
+                    "branchId": item.token.cell_id,
+                    "activationId": item.token.broadcast_activation_key,
+                    "occurrenceId": item.prepared.execution_id,
+                }
+                for item in ready
+            ]
+            active_count = invocation.active_branch_scopes.get(authority_id, 0)
+            admitted = admissions.get(authority_id)
+            if admitted is None:
+                raise RuntimeError(f"GRAPH_DISPATCH_AUTHORITY_NOT_ADMITTED: '{authority_id}'")
+            plan = plan_dispatch(
+                authority, descriptors, active_count, int(admitted["capacity"]) - active_count,
+                effect_ceiling - len(invocation.in_flight), cancelled, deadline_expired,
+            )
+            by_occurrence = {item.prepared.execution_id: item for item in ready}
+            for descriptor in cast(Sequence[Mapping[str, Any]], plan["start"]):
+                occurrence_id = str(descriptor["occurrenceId"])
+                planned = by_occurrence.get(occurrence_id)
+                if planned is None:
+                    raise RuntimeError(f"GRAPH_DISPATCH_PLAN_DESCRIPTOR_DIVERGENCE: '{occurrence_id}'")
+                del by_occurrence[occurrence_id]
+                invocation.pending.remove(planned)
+                self._v2_start_pending(invocation, planned)
+        # Ordinary (non-broadcast) cells have no dispatch authority to plan
+        # against; the invocation-wide admitted effect ceiling still bounds
+        # them. The first profile does not arbitrate ordinary cells against
+        # declared broadcast legs.
+        index = 0
+        while index < len(invocation.pending) and len(invocation.in_flight) < effect_ceiling:
+            if invocation.pending[index].authority_id is not None:
+                index += 1
+                continue
+            pending = invocation.pending.pop(index)
+            self._v2_start_pending(invocation, pending)
+
+    # The branch scope identity a token carries: authority, broadcast
+    # activation and declared branch ordinal. Descendant tokens inherit it
+    # through decomposition and routing, so a leg is linked by its scope key,
+    # never by a cell id. A token without an authority is not leg work.
+    @staticmethod
+    def _branch_scope_key(token: _DispatchToken) -> str | None:
+        if token.dispatch_authority_id is None:
+            return None
+        return f"{token.dispatch_authority_id}|{token.broadcast_activation_key}|{token.branch_ordinal}"
+
+    def _v2_start_pending(self, invocation: _DispatchInvocation, pending: _PendingStart) -> None:
+        # The first start inside a leg admits and charges its branch scope;
+        # every later descendant start in the same leg rides the held slot.
+        scope_key = self._branch_scope_key(pending.token)
+        if pending.authority_id is not None and scope_key is not None and scope_key not in invocation.held_branch_scopes:
+            invocation.held_branch_scopes.add(scope_key)
+            invocation.active_branch_scopes[pending.authority_id] = invocation.active_branch_scopes.get(pending.authority_id, 0) + 1
+        invocation.in_flight.append(_InFlightOperation(pending, asyncio.ensure_future(self._v2_invoke_provider(pending.prepared))))
+
+    # The routed settlement contribution has committed; the leg that owns the
+    # inherited branch scope releases its slot. Idempotent: duplicate
+    # settlements and already-released scopes commit nothing further.
+    def _v2_release_branch_scope(self, invocation: _DispatchInvocation, token: _DispatchToken) -> None:
+        scope_key = self._branch_scope_key(token)
+        if scope_key is None or scope_key not in invocation.held_branch_scopes:
+            return
+        invocation.held_branch_scopes.discard(scope_key)
+        if token.dispatch_authority_id is not None:
+            invocation.active_branch_scopes[token.dispatch_authority_id] = invocation.active_branch_scopes.get(token.dispatch_authority_id, 0) - 1
+
+    async def _await_next_completion(self, invocation: _DispatchInvocation, root_id: str) -> None:
+        tasks = [item.operation for item in invocation.in_flight]
+        if not tasks:
+            await asyncio.sleep(0)
+            return
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        completed = [item for item in invocation.in_flight if item.operation.done()]
+        completed.sort(key=lambda item: item.start.start_sequence)
+        for item in completed:
+            invocation.in_flight.remove(item)
+            try:
+                outcome = item.operation.result()
+            except (Exception, asyncio.CancelledError) as error:
+                outcome = _Outcome({"code": "CELL_EXECUTION_FAILED", "message": str(error)}, "FAILURE", "failed")
+            await self._v2_commit_cell(
+                invocation, item.start.token, item.start.prepared.cell, item.start.prepared.execution_id,
+                root_id, outcome, item.start.prepared.profile, item.start.started_at, item.start.started_mono,
+            )
+            # The branch scope is not released here: only the leg's routed
+            # settlement contribution releases it, so a decomposed leg keeps
+            # its slot across descendant operations.
+
+    # Post-provider work for graph-v2, committed only on the coordinator:
+    # outcome admission, variant, testimony, edge selection/routing, join
+    # reduction and downstream enqueue.
+    async def _v2_commit_cell(
+        self,
+        invocation: _DispatchInvocation,
+        token: _DispatchToken,
+        cell: Mapping[str, Any],
+        execution_id: str,
+        root_id: str,
+        outcome: _Outcome,
+        profile: str | None,
+        started_at: str,
+        started_mono: float,
+    ) -> None:
+        if not outcome.variant:
+            outcome = _Outcome(outcome.value, self._variant(outcome.value, cell), outcome.disposition)
+        if outcome.disposition == "completed" and not self._admit(str(cell["outcome"]["contractId"]), outcome.value):
+            outcome = _Outcome(outcome.value, "OUTCOME_REJECTED", "rejected")
+        if cell.get("altitude") == "provider" and token.parent_execution_id is not None:
+            self._provider_outcome_by_parent_execution[token.parent_execution_id] = (outcome.value, outcome.variant, outcome.disposition)
+        selected = self._select_edges(token.cell_id, outcome.variant, outcome.disposition, invocation.recurrence_counts, invocation.recurrence_limits)
+        classification = _outcome_classification(cell, outcome.variant)
+        address = str(cell["semanticAddress"])
+        cell_entry: dict[str, Any] = {
+            "testimonyType": "cell-execution-testimony.v1",
+            "cellId": token.cell_id,
+            "cellAltitude": cell.get("altitude"),
+            "cellExecutionId": execution_id,
+            "rootExecutionId": root_id,
+            "parentCellExecutionId": token.parent_execution_id,
+            "occurrenceId": execution_id,
+            "outcomeVariant": outcome.variant,
+            "outcomeContractId": cell["outcome"]["contractId"],
+            "disposition": outcome.disposition,
+            "selectedEdgeIds": [edge["edgeId"] for edge in selected],
+            "logicalOrder": invocation.logical_order,
+            "startedAt": started_at,
+            "completedAt": self._now(),
+            "durationMilliseconds": self._monotonic() - started_mono,
+            "semanticAddress": address,
+            "display": _display_entry(_entry_status(classification, outcome.disposition), address),
+        }
+        if profile is not None:
+            cell_entry["providerProfileId"] = profile
+        if token.iteration_id is not None:
+            cell_entry["iterationId"] = token.iteration_id
+        if classification is not None:
+            cell_entry["outcomeClassification"] = classification
+        if cell.get("altitude") in ("provider", "physical"):
+            evidence = _provider_evidence(outcome.value)
+            if evidence is not None:
+                cell_entry["providerEvidence"] = evidence
+        invocation.cell_testimony.append(cell_entry)
+        self._emit(cell_entry)
+        invocation.logical_order += 1
+        if not selected:
+            invocation.terminal = outcome
+            return
+        # Every edge of one broadcast group selected by this commit shares one
+        # activation identity, so the whole group is one activation and its legs
+        # converge on one join scope.
+        broadcast_activations: dict[str, tuple[str, str, int]] = {}
+        for edge in selected:
+            edge_started_at = self._now()
+            edge_started_mono = self._monotonic()
+            edge_iteration_id = (
+                f"iteration:{edge['recurrenceAuthorityId']}:{invocation.recurrence_counts[str(edge['recurrenceAuthorityId'])]}"
+                if edge["kind"] == "recurrence" else token.iteration_id
+            )
+            if isinstance(edge.get("joinSlotId"), str):
+                self._v2_commit_join_edge(
+                    invocation, token, edge, str(edge["joinSlotId"]), outcome, execution_id,
+                    edge_iteration_id, edge_started_at, edge_started_mono,
+                )
+                continue
+            edge_input = outcome.value
+            binding_authority_id = edge.get("bindingAuthorityId")
+            if isinstance(binding_authority_id, str):
+                if self._project_binding is None:
+                    raise RuntimeError(f"UNDECLARED_EDGE_BINDING_MECHANIC: '{binding_authority_id}'")
+                edge_input = self._project_binding(binding_authority_id, edge_input)
+            self._v2_record_edge_testimony(invocation, edge, execution_id, "admitted", edge_iteration_id, edge_started_at, edge_started_mono)
+            destination = str(edge["to"]["cellId"])
+            destination_cell = self._cells[destination]
+            iteration = (
+                f"iteration:{edge['recurrenceAuthorityId']}:{invocation.recurrence_counts[str(edge['recurrenceAuthorityId'])]}"
+                if edge["kind"] == "recurrence" else token.iteration_id
+            )
+            return_iterations = token.return_iteration_ids
+            decomposition_inputs = token.decomposition_inputs
+            destination_iteration = return_iterations[-1] if edge["kind"] == "return" and return_iterations else iteration
+            destination_return_iterations = return_iterations[:-1] if edge["kind"] == "return" else return_iterations
+            destination_decomposition_inputs = decomposition_inputs[:-1] if edge["kind"] == "return" else decomposition_inputs
+            # Descendant tokens (sequence and return paths inside a leg) keep
+            # the token's branch scope identity until the leg settles; a
+            # declared broadcast edge mints the next activation's identity.
+            broadcast_activation_key = token.broadcast_activation_key
+            dispatch_authority_id = token.dispatch_authority_id
+            branch_ordinal = token.branch_ordinal
+            activation_order = token.activation_order
+            group_id = edge.get("groupId")
+            if isinstance(group_id, str) and self._groups.get(group_id, {}).get("kind") == "broadcast":
+                activation = broadcast_activations.get(group_id)
+                if activation is None:
+                    ordinal = invocation.broadcast_activation_ordinals.get(group_id, 0)
+                    invocation.broadcast_activation_ordinals[group_id] = ordinal + 1
+                    authority_id = str(self._groups[group_id].get("dispatchAuthorityId"))
+                    activation = (f"{group_id}#{ordinal}", authority_id, invocation.next_activation_order)
+                    invocation.next_activation_order += 1
+                    invocation.dispatch_authority_by_activation[activation[0]] = authority_id
+                    broadcast_activations[group_id] = activation
+                broadcast_activation_key = activation[0]
+                dispatch_authority_id = activation[1]
+                branch_ordinal = _broadcast_branch_ordinal(self._groups[group_id], str(edge["edgeId"]))
+                activation_order = activation[2]
+            invocation.ready.append(_DispatchToken(
+                cell_id=destination,
+                input=edge_input,
+                parent_execution_id=token.parent_execution_id,
+                resume_execution_id=(token.parent_execution_id or f"{root_id}:{destination}:1") if edge["kind"] == "return" else None,
+                iteration_id=destination_iteration,
+                return_iteration_ids=destination_return_iterations,
+                decomposition_inputs=destination_decomposition_inputs,
+                entering_input=decomposition_inputs[-1] if edge["kind"] == "return" and decomposition_inputs else None,
+                return_source_cell_id=token.cell_id if edge["kind"] == "return" else None,
+                broadcast_activation_key=broadcast_activation_key,
+                dispatch_authority_id=dispatch_authority_id,
+                branch_ordinal=branch_ordinal,
+                activation_order=activation_order,
+                provider_activation_key=execution_id if cell.get("altitude") == "provider" and destination_cell.get("altitude") == "physical" else None,
+            ))
+
+    # A completion routed on an edge carrying joinSlotId is one terminal branch
+    # settlement. The shared reduce-completion entry owns slot bookkeeping and
+    # the join ruling; this adapter only supplies the fact and acts on the
+    # returned route. An exact duplicate commits nothing further.
+    def _v2_commit_join_edge(
+        self,
+        invocation: _DispatchInvocation,
+        token: _DispatchToken,
+        edge: Mapping[str, Any],
+        slot_id: str,
+        outcome: _Outcome,
+        execution_id: str,
+        edge_iteration_id: str | None,
+        started_at: str,
+        started_mono: float,
+    ) -> None:
+        join_group_id = str(edge["groupId"])
+        join_authority = self._groups.get(join_group_id)
+        if join_authority is None:
+            raise RuntimeError(f"GRAPH_DISPATCH_JOIN_GROUP_MISSING: '{join_group_id}'")
+        authority_id = token.dispatch_authority_id
+        if authority_id is None and token.broadcast_activation_key is not None:
+            authority_id = invocation.dispatch_authority_by_activation.get(token.broadcast_activation_key)
+        if authority_id is None:
+            raise RuntimeError("GRAPH_DISPATCH_JOIN_WITHOUT_AUTHORITY")
+        dispatch_authority = next(
+            (
+                item
+                for item in cast(Sequence[Mapping[str, Any]], self._graph.get("dispatchAuthorities") or [])
+                if str(item["dispatchAuthorityId"]) == authority_id
+            ),
+            None,
+        )
+        if dispatch_authority is None:
+            raise RuntimeError(f"GRAPH_DISPATCH_AUTHORITY_NOT_ADMITTED: '{authority_id}'")
+        activation_key = token.broadcast_activation_key or execution_id
+        join_key = f"{join_group_id}:{activation_key}"
+        state = invocation.join_settlement_states.get(join_key)
+        if state is None:
+            state = _initial_join_state(join_authority)
+        completion = {
+            "occurrenceId": execution_id,
+            "branchId": slot_id,
+            "slotId": slot_id,
+            "disposition": outcome.disposition,
+            "terminal": True,
+            "afterCancellation": self._is_cancelled(),
+        }
+        reduced = reduce_completion(dispatch_authority, join_authority, completion, state)
+        # The leg's settlement contribution has reached the convergence
+        # boundary, so the leg releases its branch scope here. Link by the
+        # inherited branch scope key (authority, activation, branch ordinal),
+        # never by cell id: a decomposed leg's contributor is a descendant.
+        # The release is synchronous inside this commit: no new leg can be
+        # planned until the whole contribution is recorded below.
+        self._v2_release_branch_scope(invocation, token)
+        if reduced["status"] == "IGNORED":
+            return
+        invocation.join_settlement_states[join_key] = cast(dict[str, Any], reduced["state"])
+        admission = "buffered"
+        join = reduced.get("join")
+        if reduced["status"] == "SETTLED" and isinstance(join, Mapping) and join.get("status") == "ADMITTED":
+            admission = "admitted"
+            # One join activation enqueues its declared join cell exactly once,
+            # even when two settlements become complete in the same reduction.
+            if join_key not in invocation.enqueued_join_activations:
+                invocation.enqueued_join_activations.add(join_key)
+                invocation.ready.append(_DispatchToken(
+                    cell_id=str(join["joinCellId"]),
+                    input=cast(JsonValue, join["settlements"]),
+                    parent_execution_id=token.parent_execution_id,
+                    iteration_id=token.iteration_id,
+                    broadcast_activation_key=token.broadcast_activation_key,
+                ))
+        self._v2_record_edge_testimony(invocation, edge, execution_id, admission, edge_iteration_id, started_at, started_mono)
+
+    def _v2_record_edge_testimony(
+        self,
+        invocation: _DispatchInvocation,
+        edge: Mapping[str, Any],
+        source_execution_id: str,
+        admission: str,
+        iteration_id: str | None,
+        started_at: str,
+        started_mono: float,
+    ) -> None:
+        destination = str(edge["to"]["cellId"])
+        target_address = str(self._cells[destination]["semanticAddress"])
+        entry: dict[str, Any] = {
+            "testimonyType": "edge-execution-testimony.v1",
+            "edgeId": edge["edgeId"],
+            "sourceCellExecutionId": source_execution_id,
+            "destinationCellId": destination,
+            **({"groupId": edge["groupId"]} if edge.get("groupId") else {}),
+            "admissionDisposition": admission,
+            "logicalOrder": invocation.logical_order,
+            "semanticAddress": target_address,
+            "display": _display_entry(_admission_status(admission), target_address, admission),
+            "startedAt": started_at,
+            "completedAt": self._now(),
+            "durationMilliseconds": self._monotonic() - started_mono,
+        }
+        if iteration_id is not None:
+            entry["iterationId"] = iteration_id
+        invocation.edge_testimony.append(entry)
+        invocation.logical_order += 1
+        self._emit(entry)
 
     def _scenario_root_input(self, cell_id: str, parent_execution_id: str | None) -> JsonValue:
         expected_scenario_cell_id = self._scenario_ancestor_by_cell.get(cell_id)
