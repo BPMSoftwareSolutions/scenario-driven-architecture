@@ -111,8 +111,16 @@ public final class SemanticExecutionGraphExecutionProvider {
         }
         Map<String, Object> mergedOverlay = new LinkedHashMap<>(overlay);
         if (mergedOverlay.get("canonicalGraphDigest") == null) mergedOverlay.put("canonicalGraphDigest", digest);
+        // The accepted graph/plan pairs are exact: graph-v2 carriers carry plan
+        // v4, graph-v1 carriers carry plan v3. A carrier that declares its own
+        // plan type keeps it, so the scheduler's exact-pair gate still rules.
+        Object declaredPlanType = carrier.get("executionEmbodimentPlanType");
+        String planType = declaredPlanType instanceof String declared ? declared
+            : "sda-semantic-execution-graph.v2".equals(String.valueOf(graph.get("graphType")))
+                ? "consumer-execution-embodiment-plan.v4"
+                : "consumer-execution-embodiment-plan.v3";
         Map<String, Object> plan = new LinkedHashMap<>();
-        plan.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v3");
+        plan.put("executionEmbodimentPlanType", planType);
         plan.put("target", carrier.get("target") != null ? carrier.get("target") : "node");
         plan.put("canonicalGraph", graph);
         plan.put("canonicalGraphDigest", digest);

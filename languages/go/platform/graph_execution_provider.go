@@ -96,12 +96,27 @@ func executeGraphPlan(input any, configuration map[string]any) (map[string]any, 
 	if target == "" {
 		target = "node"
 	}
+	// The carrier stamps the plan pair: graph-v1 graph bytes ride plan v3,
+	// graph-v2 declared dispatch rides plan v4, and the dispatch declaration
+	// is preserved on the plan exactly as the other language hosts carry it.
+	graphV2 := textValue(graph["graphType"]) == "sda-semantic-execution-graph.v2"
+	planType := "consumer-execution-embodiment-plan.v3"
+	if graphV2 {
+		planType = "consumer-execution-embodiment-plan.v4"
+	}
 	result := map[string]any{
-		"executionEmbodimentPlanType": "consumer-execution-embodiment-plan.v3",
+		"executionEmbodimentPlanType": planType,
 		"target":                      target,
 		"canonicalGraph":              graph,
 		"canonicalGraphDigest":        digest,
 		"realizationOverlay":          mergedOverlay,
+	}
+	if graphV2 {
+		for _, key := range []string{"dispatchAuthorities", "executionBudget", "readyArbitration", "requiredExecutionFeatures"} {
+			if value := graph[key]; value != nil {
+				result[key] = value
+			}
+		}
 	}
 	if catalog := hostObjectMap(carrier["contractCatalog"]); catalog != nil {
 		result["contractCatalog"] = carrier["contractCatalog"]

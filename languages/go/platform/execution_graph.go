@@ -86,31 +86,34 @@ type GraphSchedulerOptions struct {
 	// Monotonic is the invocation's monotonic clock in milliseconds; tests
 	// inject a fake clock. The zero value reads the wall's monotonic base.
 	Monotonic func() float64
+	// OnTestimony observes committed graph-v2 testimony as the coordinator
+	// emits it. It never runs on a worker goroutine.
+	OnTestimony func(map[string]any)
 }
 
 type SemanticExecutionGraphScheduler struct {
-	graph          map[string]any
-	overlay        map[string]any
-	options        GraphSchedulerOptions
-	providers      map[string]GraphProvider
-	cancelled      func() bool
-	admitContract  func(contractID string, value any, direction string, cellID string) bool
-	projectBinding func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
-	effectSink     func(map[string]any)
-	context        context.Context
-	monotonic      func() float64
-	planType       string
-	graphV2        bool
+	graph             map[string]any
+	overlay           map[string]any
+	options           GraphSchedulerOptions
+	providers         map[string]GraphProvider
+	cancelled         func() bool
+	admitContract     func(contractID string, value any, direction string, cellID string) bool
+	projectBinding    func(bindingAuthorityID string, input any, context GraphBindingContext) (any, error)
+	effectSink        func(map[string]any)
+	context           context.Context
+	monotonic         func() float64
+	planType          string
+	graphV2           bool
 	dispatchAdmission map[string]any
-	cells          map[string]map[string]any
-	outgoing       map[string][]map[string]any
-	bindings       map[string]map[string]any
-	groups         map[string]map[string]any
-	groupList      []map[string]any
-	recurrences    map[string]map[string]any
-	decompositions map[string]map[string]any
-	rootInput      any
-	rootExecution  string
+	cells             map[string]map[string]any
+	outgoing          map[string][]map[string]any
+	bindings          map[string]map[string]any
+	groups            map[string]map[string]any
+	groupList         []map[string]any
+	recurrences       map[string]map[string]any
+	decompositions    map[string]map[string]any
+	rootInput         any
+	rootExecution     string
 
 	portInputByProviderCell          map[string]any
 	providerOutcomeByParentExecution map[string]GraphProviderOutcome
@@ -292,7 +295,9 @@ func (s *SemanticExecutionGraphScheduler) PlanType() string { return s.planType 
 
 // DispatchAdmission is the shared admit-dispatch ruling for a graph-v2 plan,
 // stored before any provider can run; nil for graph-v1 plans.
-func (s *SemanticExecutionGraphScheduler) DispatchAdmission() map[string]any { return s.dispatchAdmission }
+func (s *SemanticExecutionGraphScheduler) DispatchAdmission() map[string]any {
+	return s.dispatchAdmission
+}
 
 func defaultMonotonicMilliseconds() float64 {
 	return float64(time.Now().UnixNano()) / float64(time.Millisecond)

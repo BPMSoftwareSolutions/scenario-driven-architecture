@@ -474,8 +474,11 @@ public final class SemanticExecutionGraphCompiler {
         authority.put("capabilityId", capabilityId);
         authority.put("authorityDigest", authorityDigest);
         authority.put("sourceRefs", sources.get("sourceRefs") != null ? strings(sources.get("sourceRefs")) : List.of("capability.authority.json"));
+        // Graph-v2 is declared by the sources themselves; graph-v1 keeps its
+        // exact output, so a v1 document carrying dispatch fields drops them.
+        boolean graphV2 = "sda-semantic-execution-graph.v2".equals(optionalText(sources.get("graphType")));
         Map<String, Object> graph = new LinkedHashMap<>();
-        graph.put("graphType", "sda-semantic-execution-graph.v1");
+        graph.put("graphType", graphV2 ? "sda-semantic-execution-graph.v2" : "sda-semantic-execution-graph.v1");
         graph.put("graphId", "graph:" + capabilityId);
         graph.put("graphVersion", "1.0.0");
         graph.put("rootCellId", "cell:scenario:" + rootScenarioId);
@@ -486,6 +489,11 @@ public final class SemanticExecutionGraphCompiler {
         graph.put("edgeGroups", edgeGroups);
         graph.put("recurrenceAuthorities", recurrenceAuthorities);
         graph.put("requiredProviderSlots", requiredProviderSlots);
+        if (graphV2) {
+            for (String key : List.of("requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities")) {
+                if (sources.get(key) != null) graph.put(key, sources.get(key));
+            }
+        }
         Map<String, Object> normalized = GraphNormalizer.normalizeGraph(graph);
         Map<String, Object> admission = validator.validate(normalized);
         if (!"ADMITTED".equals(admission.get("disposition"))) {

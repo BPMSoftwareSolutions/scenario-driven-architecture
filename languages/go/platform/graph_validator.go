@@ -202,7 +202,12 @@ func (SemanticExecutionGraphValidator) Validate(graph map[string]any, overlay ma
 			}
 		}
 		for _, edge := range members {
-			if textValue(edge["groupId"]) != groupID || textValue(edge["kind"]) != textValue(group["kind"]) {
+			// Graph-v2 declares success, failure and cancellation settlement
+			// routes into the same named join group; graph-v1 keeps its strict
+			// kind equality.
+			settlementRoute := textValue(graph["graphType"]) == "sda-semantic-execution-graph.v2" && textValue(group["kind"]) == "join" &&
+				(textValue(edge["kind"]) == "failure" || textValue(edge["kind"]) == "cancellation")
+			if textValue(edge["groupId"]) != groupID || (textValue(edge["kind"]) != textValue(group["kind"]) && !settlementRoute) {
 				findings = append(findings, GraphFinding{"EDGE_GROUP_MEMBERSHIP_MISMATCH", groupID, "Group members must name the group and topology kind."})
 				break
 			}

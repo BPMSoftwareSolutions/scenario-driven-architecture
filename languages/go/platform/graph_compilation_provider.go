@@ -43,6 +43,13 @@ func CompilationSources(input any) (map[string]any, error) {
 			sources[key] = value
 		}
 	}
+	// Graph-v2 dispatch declarations pass through the declared-authority shape
+	// untouched, so the compiler's v2 output path can preserve them.
+	for _, key := range []string{"graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration"} {
+		if value := graph[key]; value != nil {
+			sources[key] = value
+		}
+	}
 	transformations := graph["semanticTransformations"]
 	if transformations == nil {
 		transformations = inputObject["semanticTransformations"]

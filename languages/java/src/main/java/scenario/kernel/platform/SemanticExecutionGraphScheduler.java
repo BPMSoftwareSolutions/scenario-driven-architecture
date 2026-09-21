@@ -209,7 +209,7 @@ public final class SemanticExecutionGraphScheduler {
 
     private record Executed(ProviderOutcome outcome, String providerProfileId) {}
 
-    private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay, String planType) {}
+    private record PlanParts(Map<String, Object> graph, Map<String, Object> overlay, String planType, Map<String, Object> plan) {}
 
     // Per-invocation graph-v2 state. Port input, broadcast ordinals and join
     // settlements are keyed by activation identity, never by a static cell id,
@@ -295,19 +295,20 @@ public final class SemanticExecutionGraphScheduler {
     }
 
     private SemanticExecutionGraphScheduler(PlanParts parts, Options options) {
-        this(parts.graph(), parts.overlay(), parts.planType(), options);
+        this(parts.graph(), parts.overlay(), parts.planType(), parts.plan(), options);
     }
 
     // The plan-free entry keeps graph-v1 callers working; a graph-v2 document
     // admits its dispatch declaration from the graph's own keys.
     public SemanticExecutionGraphScheduler(Map<String, Object> graph, Map<String, Object> overlay, Options options) {
-        this(graph, overlay, null, options);
+        this(graph, overlay, null, null, options);
     }
 
     private SemanticExecutionGraphScheduler(
         Map<String, Object> graph,
         Map<String, Object> overlay,
         String suppliedPlanType,
+        Map<String, Object> plan,
         Options options
     ) {
         Map<String, Object> admission = new SemanticExecutionGraphValidator().validate(graph, overlay);
@@ -326,7 +327,7 @@ public final class SemanticExecutionGraphScheduler {
         // execution features and undeclared broadcast dispatch authorities
         // refuse here; dispatch declarations the shared policy rejects
         // propagate as its refusal.
-        this.dispatchAdmission = dispatchGraphV2 ? admitDeclaredDispatch(null) : null;
+        this.dispatchAdmission = dispatchGraphV2 ? admitDeclaredDispatch(plan) : null;
         if (dispatchGraphV2) {
             // The first admitted profile settles declared joins with the shared
             // all-required reducer. A graph declaring any other join policy is
@@ -378,7 +379,7 @@ public final class SemanticExecutionGraphScheduler {
         if (!digest.equals(plan.get("canonicalGraphDigest")) || !digest.equals(overlay.get("canonicalGraphDigest"))) {
             throw new IllegalArgumentException("CANONICAL_TOPOLOGY_DIVERGENCE");
         }
-        return new PlanParts(graph, overlay, planType);
+        return new PlanParts(graph, overlay, planType, plan);
     }
 
     // Graph-v2 admission is the shared resolver's ruling, computed from host
@@ -426,6 +427,20 @@ public final class SemanticExecutionGraphScheduler {
 
     public Map<String, Object> execute(Object input) throws Exception {
         return execute(input, null);
+    }
+
+    /** The accepted plan carrier type for this scheduler. */
+    public String planType() {
+        return planType;
+    }
+
+    /**
+     * The admitted dispatch authorities when this scheduler owns a graph-v2
+     * plan; the shared resolver's ruling is stored before any provider can run
+     * and is preserved for the invocation's bookkeeping.
+     */
+    public Map<String, Object> dispatchAdmission() {
+        return dispatchAdmission;
     }
 
     public Map<String, Object> execute(Object input, String suppliedRootExecutionId) throws Exception {
@@ -530,7 +545,9 @@ public final class SemanticExecutionGraphScheduler {
                 decompositionInputs.add(enteringInput);
                 Token resumed = new Token(token.cellId(), enteringInput, token.parentExecutionId(), token.incomingEdge(),
                     token.resumeExecutionId(), token.resumeInput(), token.iterationId(), token.returnIterationIds(),
-                    decompositionInputs, token.cancellationRouted());
+                    decompositionInputs, token.cancellationRouted(),
+                    token.broadcastActivationKey(), token.dispatchAuthorityId(), token.branchOrdinal(),
+                    token.activationOrder(), token.providerActivationKey());
                 Executed executed = executeCell(cell, cellExecutionId, rootExecutionId, resumed);
                 completed = executed.outcome();
                 profile = executed.providerProfileId();
@@ -671,6 +688,674 @@ public final class SemanticExecutionGraphScheduler {
         return result(terminal.disposition(), terminal.outcomeValue(), terminal.outcomeVariant(), cellTestimony, edgeTestimony);
     }
 
+    // Graph-v2 bounded concurrent dispatch. One owner loop serializes every
+    // graph mutation: it starts exactly the operations the shared plan-dispatch
+    // admits, waits for the next owned completion without awaiting any
+    // operation inline, commits it here, enqueues its routed contribution and
+    // repeats. Worker continuations never touch the ready queue, joins or
+    // testimony; they only publish one completion record.
+    private Map<String, Object> executeConcurrentV2(Object input, String suppliedRootExecutionId) throws Exception {
+        String rootExecutionId = suppliedRootExecutionId != null && !suppliedRootExecutionId.isBlank()
+            ? suppliedRootExecutionId
+            : effectiveOptions.rootExecutionId() != null && !effectiveOptions.rootExecutionId().isBlank()
+                ? effectiveOptions.rootExecutionId()
+                : "execution:" + graph.get("graphId");
+        effectiveRootExecutionId = rootExecutionId;
+        String canonicalDigest = GraphNormalizer.canonicalGraphDigest(graph);
+        String realizedDigest = GraphNormalizer.realizedGraphDigest(graph, overlay);
+        rootInput = input;
+        InvocationFrame invocation = new InvocationFrame();
+        invocation.ready.addLast(token(text(graph.get("rootCellId")), input, null, null, null, null, null, null, null, false));
+        for (Map<String, Object> authority : objects(graph.get("recurrenceAuthorities"))) {
+            String authorityId = text(authority.get("recurrenceAuthorityId"));
+            int limit = authority.get("maximumIterations") instanceof Number maximum ? maximum.intValue() : 0;
+            if (authority.get("budgetContractId") != null && authority.get("budgetValuePath") != null) {
+                if (!admit(text(authority.get("budgetContractId")), input, "input", text(graph.get("rootCellId")))) {
+                    throw new IllegalStateException("RECURRENCE_BUDGET_CONTRACT_REJECTED: '" + authorityId + "'.");
+                }
+                Object declared = valueAtPath(input, text(authority.get("budgetValuePath")));
+                if (!isInteger(declared) || ((Number) declared).longValue() < 1) {
+                    throw new IllegalStateException("RECURRENCE_BUDGET_VALUE_REJECTED: '" + authorityId + "' at '" + authority.get("budgetValuePath") + "'.");
+                }
+                limit = Math.min(limit, ((Number) declared).intValue());
+            }
+            invocation.recurrenceLimits.put(authorityId, limit);
+        }
+        List<Map<String, Object>> declaredAuthorities = graph.get("dispatchAuthorities") instanceof List<?>
+            ? objects(graph.get("dispatchAuthorities")) : List.of();
+        Map<String, Map<String, Object>> admissions = new LinkedHashMap<>();
+        Object admissionsValue = dispatchAdmission.get("admissions");
+        if (admissionsValue instanceof List<?> declared) {
+            for (Object item : declared) {
+                Map<String, Object> entry = object(item);
+                admissions.put(text(entry.get("dispatchAuthorityId")), entry);
+            }
+        }
+        // Invocation-wide effect capacity is the admitted authority bound; a
+        // graph with no declared authority falls back to its declared budget or
+        // to the verified host ceiling.
+        Map<String, Object> executionBudget = graph.get("executionBudget") instanceof Map<?, ?> raw
+            ? object(raw) : Map.of();
+        int effectCeiling = admissions.isEmpty()
+            ? executionBudget.get("maximumInFlightEffects") instanceof Number declaredCeiling
+                ? declaredCeiling.intValue() : GraphDispatchPolicy.HOST_MAXIMUM_IN_FLIGHT_EFFECTS
+            : admissions.values().stream()
+                .mapToInt(item -> ((Number) item.get("effectPermits")).intValue())
+                .min().orElse(GraphDispatchPolicy.HOST_MAXIMUM_IN_FLIGHT_EFFECTS);
+        // The declared deadline starts when the invocation enters admission. It
+        // is a scheduling fact for plan-dispatch; it never cancels siblings.
+        double deadlineAt = executionBudget.get("deadlineMs") instanceof Number deadlineMs
+            ? effectiveOptions.monotonic().milliseconds() + deadlineMs.doubleValue()
+            : Double.POSITIVE_INFINITY;
+        AtomicInteger threadIndex = new AtomicInteger();
+        invocation.executor = Executors.newFixedThreadPool(Math.max(1, effectCeiling), runnable -> {
+            Thread thread = new Thread(runnable, "sda-dispatch-" + threadIndex.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            int startSequence = 0;
+            while (!invocation.ready.isEmpty() || !invocation.pending.isEmpty() || !invocation.inFlight.isEmpty()) {
+                boolean cancelled = isCancelled();
+                boolean deadlineExpired = effectiveOptions.monotonic().milliseconds() >= deadlineAt;
+                if (cancelled || deadlineExpired) {
+                    // Stop starting: queued and unprocessed tokens are dropped,
+                    // and no sibling cancellation is requested. Started
+                    // operations are drained before this invocation returns.
+                    invocation.ready.clear();
+                    if (!invocation.pending.isEmpty()) {
+                        startPlannedOperations(invocation, declaredAuthorities, admissions, effectCeiling, cancelled, deadlineExpired);
+                    }
+                    invocation.pending.clear();
+                    if (invocation.inFlight.isEmpty()) break;
+                    awaitNextCompletion(invocation, rootExecutionId);
+                    continue;
+                }
+                if (!invocation.ready.isEmpty()) {
+                    Token token = invocation.ready.removeFirst();
+                    processReadyToken(invocation, token, rootExecutionId, startSequence++);
+                    continue;
+                }
+                if (!invocation.pending.isEmpty()) {
+                    startPlannedOperations(invocation, declaredAuthorities, admissions, effectCeiling, false, false);
+                    if (invocation.inFlight.isEmpty()) continue;
+                    // A queued leg can only progress when a started operation
+                    // settles, so ownership returns to the completion set.
+                    awaitNextCompletion(invocation, rootExecutionId);
+                    continue;
+                }
+                awaitNextCompletion(invocation, rootExecutionId);
+            }
+        } finally {
+            invocation.executor.shutdown();
+            try {
+                if (!invocation.executor.awaitTermination(30, TimeUnit.SECONDS)) invocation.executor.shutdownNow();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                invocation.executor.shutdownNow();
+            }
+        }
+        if (isCancelled()) {
+            // A cancelled command still observes and commits every started
+            // operation before returning; the result is terminal cancellation.
+            return result("cancelled", invocation.terminal != null ? invocation.terminal.outcomeValue() : rootInput,
+                "CANCELLED", invocation.cellTestimony, invocation.edgeTestimony);
+        }
+        if (effectiveOptions.monotonic().milliseconds() >= deadlineAt) {
+            throw new IllegalStateException("GRAPH_DISPATCH_DEADLINE_EXPIRED");
+        }
+        ProviderOutcome terminal = invocation.terminal;
+        if (terminal == null) throw new IllegalStateException("GRAPH_SCHEDULER_NO_TERMINAL_OUTCOME");
+        return result(terminal.disposition(), terminal.outcomeValue(), terminal.outcomeVariant(),
+            invocation.cellTestimony, invocation.edgeTestimony);
+    }
+
+    // Resolves one ready token through the coordinator. Immediate work commits
+    // inline; a provider start becomes a pending operation for the next plan.
+    private void processReadyToken(InvocationFrame invocation, Token token, String rootExecutionId, int startSequence) throws Exception {
+        Map<String, Object> cell = cells.get(token.cellId());
+        if (cell == null) throw new IllegalStateException("UNEXPECTED_CELL_EXECUTED: '" + token.cellId() + "'.");
+        int occurrence = invocation.occurrences.merge(token.cellId(), 1, Integer::sum);
+        String executionId = token.resumeExecutionId() != null
+            ? token.resumeExecutionId() : rootExecutionId + ":" + token.cellId() + ":" + occurrence;
+        if (!parentExecutionIdByExecutionId.containsKey(executionId)) {
+            parentExecutionIdByExecutionId.put(executionId, token.parentExecutionId());
+        }
+        if (!cellIdByExecutionId.containsKey(executionId)) {
+            cellIdByExecutionId.put(executionId, token.cellId());
+        }
+        if (token.resumeExecutionId() == null && "scenario".equals(text(cell.get("altitude")))) {
+            scenarioInputByExecutionId.put(executionId, token.input());
+        }
+        Map<String, Object> decomposition = decompositions.get(token.cellId());
+        if (decomposition != null && token.resumeExecutionId() == null) {
+            if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
+                ProviderOutcome rejected = new ProviderOutcome(token.input(), "INPUT_REJECTED", "rejected");
+                // A rejected decomposition parent is terminal: the reference
+                // schedulers do not route its declared failure edges.
+                complete(cell, executionId, token, rejected, List.of(),
+                    GraphNormalizer.canonicalGraphDigest(graph), GraphNormalizer.realizedGraphDigest(graph, overlay),
+                    invocation.cellTestimony, invocation.logicalOrder++);
+                invocation.terminal = rejected;
+                return;
+            }
+            List<String> entries = strings(decomposition.get("entryCellIds"));
+            entries.sort(String::compareTo);
+            for (String entryCellId : entries) {
+                invocation.ready.addLast(new Token(
+                    entryCellId, token.input(), executionId, null, null, null,
+                    token.iterationId(), appendString(token.returnIterationIds(), token.iterationId()),
+                    appendObject(token.decompositionInputs(), token.input()), false,
+                    // The branch scope identity descends with the entry tokens
+                    // so the leg stays one admitted unit: its descendants are
+                    // planned under the same authority, activation and branch
+                    // ordinal, and only the leg's settlement releases the slot.
+                    token.broadcastActivationKey(), token.dispatchAuthorityId(), token.branchOrdinal(),
+                    token.activationOrder(), null));
+            }
+            return;
+        }
+        PreparedCell prepared;
+        if (token.resumeExecutionId() != null
+            && "operation:sda-authority-transformation-port.v1".equals(text(object(cell.get("execution")).get("authorityId")))) {
+            Object enteringInput = token.resumeInput() != null ? token.resumeInput() : token.input();
+            prepared = prepareCell(invocation, cell, token, enteringInput, enteringInput, executionId, rootExecutionId,
+                scenarioRootInput(token.cellId(), token.parentExecutionId()));
+        } else if (token.resumeExecutionId() != null) {
+            ProviderOutcome descentOutcome = null;
+            Map<String, Object> incomingEdge = token.incomingEdge();
+            if (incomingEdge != null && "return".equals(text(incomingEdge.get("kind")))) {
+                Map<String, Object> returnSource = cells.get(text(object(incomingEdge.get("from")).get("cellId")));
+                if (returnSource != null && "physical".equals(text(returnSource.get("altitude")))
+                    && returnSource.get("parentCellId") != null) {
+                    Map<String, Object> providerParent = cells.get(text(returnSource.get("parentCellId")));
+                    if (providerParent != null && "provider".equals(text(providerParent.get("altitude")))) {
+                        descentOutcome = providerOutcomeByParentExecution.get(token.resumeExecutionId());
+                    }
+                }
+            }
+            prepared = new PreparedCell(cell, executionId, null, token.input(), null, null,
+                descentOutcome != null ? descentOutcome
+                    : new ProviderOutcome(token.input(), inferVariant(token.input(), cell), "completed"));
+        } else if (!admit(text(object(cell.get("input")).get("contractId")), token.input(), "input", token.cellId())) {
+            prepared = new PreparedCell(cell, executionId, null, token.input(), null, null,
+                new ProviderOutcome(token.input(), "INPUT_REJECTED", "rejected"));
+        } else {
+            List<Object> decompositionInputs = token.decompositionInputs() != null ? token.decompositionInputs() : List.of();
+            Object decompositionInput = decompositionInputs.isEmpty() ? null : decompositionInputs.get(decompositionInputs.size() - 1);
+            prepared = prepareCell(invocation, cell, token, token.input(), decompositionInput, executionId, rootExecutionId,
+                "scenario".equals(text(cell.get("altitude"))) && token.resumeExecutionId() == null
+                    ? token.input() : scenarioRootInput(token.cellId(), token.parentExecutionId()));
+        }
+        if (prepared.immediate() != null) {
+            commitCell(invocation, token, cell, executionId, rootExecutionId, prepared.immediate(), prepared.profile());
+            return;
+        }
+        invocation.pending.add(new PendingStart(prepared, token, token.dispatchAuthorityId(), startSequence));
+    }
+
+    // Everything before the provider call: fold, junction, binding resolution,
+    // declared port-input write and provider-input read. Port input is keyed by
+    // provider activation, never by a static cell id, so repeated and nested
+    // activations cannot overwrite each other.
+    private PreparedCell prepareCell(
+        InvocationFrame invocation,
+        Map<String, Object> cell,
+        Token token,
+        Object input,
+        Object decompositionInput,
+        String executionId,
+        String rootExecutionId,
+        Object scenarioRoot
+    ) throws Exception {
+        Map<String, Object> execution = object(cell.get("execution"));
+        // Kernel-native `for-each` fold: the scheduler owns iteration, ordering and bound.
+        if ("operation:for-each".equals(execution.get("authorityId"))) {
+            Executed fold = executeFold(cell, input, executionId, rootExecutionId, scenarioRoot);
+            return new PreparedCell(cell, executionId, fold.providerProfileId(), input, null, null, fold.outcome());
+        }
+        String slot = nullableText(execution.get("providerSlotId"));
+        if (slot == null && "junction".equals(text(execution.get("kind")))) {
+            String variant = "junction:boolean-selection.v1".equals(text(execution.get("authorityId")))
+                ? (truthy(input) ? "TRUE" : "FALSE") : inferVariant(input, cell);
+            return new PreparedCell(cell, executionId, null, input, null, null,
+                new ProviderOutcome(input, variant, "completed"));
+        }
+        Map<String, Object> binding = slot == null ? null : bindings.get(slot);
+        if ("physical".equals(text(cell.get("altitude"))) && Boolean.TRUE.equals(execution.get("observational"))) {
+            if (slot != null && binding == null) {
+                throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+            }
+            return new PreparedCell(cell, executionId, null, input, null, null,
+                new ProviderOutcome(input, inferVariant(input, cell), "completed"));
+        }
+        if (binding == null) {
+            throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + slot + "'.");
+        }
+        String profile = text(binding.get("providerProfileId"));
+        Provider provider = effectiveOptions.providers().get(profile);
+        if (provider == null) {
+            throw new IllegalStateException("PROVIDER_BINDING_DIVERGENCE: '" + profile + "'.");
+        }
+        if ("provider".equals(text(cell.get("altitude")))) {
+            invocation.portInputByProviderActivation.put(executionId, input);
+        }
+        Object invocationInput = input;
+        if ("physical".equals(text(cell.get("altitude"))) && cell.get("parentCellId") != null
+            && token.providerActivationKey() != null
+            && invocation.portInputByProviderActivation.containsKey(token.providerActivationKey())) {
+            invocationInput = invocation.portInputByProviderActivation.get(token.providerActivationKey());
+        }
+        ExecutionContext context = new ExecutionContext(
+            text(graph.get("graphId")), text(cell.get("cellId")), executionId, rootExecutionId, profile,
+            execution.get("configuration") instanceof Map<?, ?> raw ? object(raw) : null,
+            nullableText(execution.get("primitiveProfileId")), scenarioRoot, null,
+            nullableText(cell.get("altitude")), nullableText(execution.get("kind")),
+            decompositionInput, token.iterationId(), effectiveOptions.effectSink());
+        return new PreparedCell(cell, executionId, profile, invocationInput, provider, context, null);
+    }
+
+    // Calls the provider once on an owned worker and converts any throwable
+    // outcome into the declared cell-failure envelope, so the coordinator never
+    // observes a raw worker exception.
+    private ProviderOutcome invokeProvider(PreparedCell prepared) {
+        try {
+            return providerOutcome(prepared.provider().execute(prepared.providerInput(), prepared.context()), prepared.cell());
+        } catch (Exception error) {
+            // A cell's refusal is a cell outcome, not an invocation failure:
+            // the declared graph owns the failure edge.
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("code", "CELL_EXECUTION_FAILED");
+            value.put("message", error.getMessage() != null ? error.getMessage() : String.valueOf(error));
+            return new ProviderOutcome(value, "FAILURE", "failed");
+        }
+    }
+
+    // The shared plan-dispatch entry is authoritative for every declared
+    // broadcast leg: this method builds the eligible descriptors in the
+    // group's declared edgeIds order and starts exactly what it returns.
+    private void startPlannedOperations(
+        InvocationFrame invocation,
+        List<Map<String, Object>> declaredAuthorities,
+        Map<String, Map<String, Object>> admissions,
+        int effectCeiling,
+        boolean cancelled,
+        boolean deadlineExpired
+    ) {
+        if (cancelled || deadlineExpired) return;
+        // A pending operation whose leg already holds its branch scope is a
+        // descendant of a running leg: the slot is already charged, so it
+        // starts directly under the invocation-wide effect ceiling and never
+        // competes for another branch permit.
+        for (int index = 0; index < invocation.pending.size() && invocation.inFlight.size() < effectCeiling; ) {
+            PendingStart pending = invocation.pending.get(index);
+            String scopeKey = branchScopeKey(pending.token());
+            if (scopeKey == null || !invocation.heldBranchScopes.contains(scopeKey)) {
+                index++;
+                continue;
+            }
+            invocation.pending.remove(index);
+            startPending(invocation, pending);
+        }
+        for (Map<String, Object> authority : declaredAuthorities) {
+            String authorityId = text(authority.get("dispatchAuthorityId"));
+            // One descriptor per leg that does not yet hold its scope: the
+            // leg's first pending operation is its entry into the plan. The
+            // declared order stays causal: activation order, then branch
+            // ordinal, then the order each operation became ready.
+            Map<String, PendingStart> byScope = new LinkedHashMap<>();
+            for (PendingStart item : invocation.pending) {
+                if (!authorityId.equals(item.authorityId())) continue;
+                String scopeKey = branchScopeKey(item.token());
+                if (scopeKey != null && invocation.heldBranchScopes.contains(scopeKey)) continue;
+                String key = scopeKey != null ? scopeKey : "occurrence:" + item.prepared().executionId();
+                PendingStart existing = byScope.get(key);
+                if (existing == null || item.startSequence() < existing.startSequence()) byScope.put(key, item);
+            }
+            List<PendingStart> ready = new ArrayList<>(byScope.values());
+            ready.sort(Comparator
+                .comparingLong((PendingStart item) -> item.token().activationOrder())
+                .thenComparingInt(item -> item.token().branchOrdinal()));
+            if (ready.isEmpty()) continue;
+            List<Map<String, Object>> descriptors = new ArrayList<>();
+            for (PendingStart item : ready) {
+                Map<String, Object> descriptor = new LinkedHashMap<>();
+                descriptor.put("branchId", item.token().cellId());
+                descriptor.put("activationId", item.token().broadcastActivationKey());
+                descriptor.put("occurrenceId", item.prepared().executionId());
+                descriptors.add(descriptor);
+            }
+            int activeCount = invocation.activeBranchScopes.getOrDefault(authorityId, 0);
+            Map<String, Object> admitted = admissions.get(authorityId);
+            if (admitted == null) {
+                throw new IllegalStateException("GRAPH_DISPATCH_AUTHORITY_NOT_ADMITTED: '" + authorityId + "'.");
+            }
+            Map<String, Object> plan = GraphDispatchPolicy.plan(
+                authority, descriptors, activeCount,
+                ((Number) admitted.get("capacity")).intValue() - activeCount,
+                effectCeiling - invocation.inFlight.size(), cancelled, deadlineExpired);
+            Map<String, PendingStart> byOccurrence = new LinkedHashMap<>();
+            for (PendingStart item : ready) byOccurrence.put(item.prepared().executionId(), item);
+            for (Object descriptorValue : (List<?>) plan.get("start")) {
+                String occurrenceId = text(object(descriptorValue).get("occurrenceId"));
+                PendingStart planned = byOccurrence.remove(occurrenceId);
+                if (planned == null) {
+                    throw new IllegalStateException("GRAPH_DISPATCH_PLAN_DESCRIPTOR_DIVERGENCE: '" + occurrenceId + "'.");
+                }
+                invocation.pending.remove(planned);
+                startPending(invocation, planned);
+            }
+        }
+        // Ordinary (non-broadcast) cells have no dispatch authority to plan
+        // against; the invocation-wide admitted effect ceiling still bounds
+        // them. The first profile does not arbitrate ordinary cells against
+        // declared broadcast legs.
+        for (int index = 0; index < invocation.pending.size() && invocation.inFlight.size() < effectCeiling; ) {
+            if (invocation.pending.get(index).authorityId() != null) {
+                index++;
+                continue;
+            }
+            startPending(invocation, invocation.pending.remove(index));
+        }
+    }
+
+    // The branch scope identity a token carries: authority, broadcast
+    // activation and declared branch ordinal. Descendant tokens inherit it
+    // through decomposition and routing, so a leg is linked by its scope key,
+    // never by a cell id. A token without an authority is not leg work.
+    private static String branchScopeKey(Token token) {
+        if (token.dispatchAuthorityId() == null) return null;
+        return token.dispatchAuthorityId() + "|" + token.broadcastActivationKey() + "|" + token.branchOrdinal();
+    }
+
+    private void startPending(InvocationFrame invocation, PendingStart pending) {
+        // The first start inside a leg admits and charges its branch scope;
+        // every later descendant start in the same leg rides the held slot.
+        String scopeKey = branchScopeKey(pending.token());
+        if (pending.authorityId() != null && scopeKey != null && invocation.heldBranchScopes.add(scopeKey)) {
+            invocation.activeBranchScopes.merge(pending.authorityId(), 1, Integer::sum);
+        }
+        InFlightOperation operation = new InFlightOperation(pending,
+            CompletableFuture.supplyAsync(() -> invokeProvider(pending.prepared()), invocation.executor));
+        operation.operation().whenComplete((outcome, error) -> invocation.completionQueue.add(operation));
+        invocation.inFlight.add(operation);
+    }
+
+    // The routed settlement contribution has committed; the leg that owns the
+    // inherited branch scope releases its slot. Idempotent: duplicate
+    // settlements and already-released scopes commit nothing further.
+    private static void releaseBranchScope(InvocationFrame invocation, Token token) {
+        String scopeKey = branchScopeKey(token);
+        if (scopeKey == null || !invocation.heldBranchScopes.remove(scopeKey)) return;
+        if (token.dispatchAuthorityId() != null) {
+            invocation.activeBranchScopes.merge(token.dispatchAuthorityId(), -1, Integer::sum);
+        }
+    }
+
+    private void awaitNextCompletion(InvocationFrame invocation, String rootExecutionId) throws Exception {
+        if (invocation.inFlight.isEmpty()) return;
+        try {
+            invocation.completionQueue.take();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        }
+        List<InFlightOperation> completed = new ArrayList<>();
+        for (InFlightOperation item : invocation.inFlight) {
+            if (item.operation().isDone()) completed.add(item);
+        }
+        completed.sort(Comparator.comparingInt(item -> item.start().startSequence()));
+        for (InFlightOperation item : completed) {
+            invocation.inFlight.remove(item);
+            ProviderOutcome outcome;
+            try {
+                outcome = item.operation().join();
+            } catch (CompletionException error) {
+                // Fatal JVM errors stay fatal; a cell refusal is contained.
+                if (error.getCause() instanceof Error fatal) throw fatal;
+                Map<String, Object> value = new LinkedHashMap<>();
+                value.put("code", "CELL_EXECUTION_FAILED");
+                value.put("message", error.getMessage() != null ? error.getMessage() : String.valueOf(error));
+                outcome = new ProviderOutcome(value, "FAILURE", "failed");
+            } catch (java.util.concurrent.CancellationException error) {
+                Map<String, Object> value = new LinkedHashMap<>();
+                value.put("code", "CELL_EXECUTION_FAILED");
+                value.put("message", error.getMessage() != null ? error.getMessage() : String.valueOf(error));
+                outcome = new ProviderOutcome(value, "FAILURE", "failed");
+            }
+            commitCell(invocation, item.start().token(), item.start().prepared().cell(),
+                item.start().prepared().executionId(), rootExecutionId, outcome, item.start().prepared().profile());
+            // The branch scope is not released here: only the leg's routed
+            // settlement contribution releases it, so a decomposed leg keeps
+            // its slot across descendant operations.
+        }
+    }
+
+    // Post-provider work for graph-v2, committed only on the coordinator:
+    // outcome admission, variant, testimony, edge selection/routing, join
+    // reduction and downstream enqueue.
+    private void commitCell(
+        InvocationFrame invocation,
+        Token token,
+        Map<String, Object> cell,
+        String executionId,
+        String rootExecutionId,
+        ProviderOutcome outcome,
+        String profile
+    ) throws Exception {
+        if (outcome.outcomeVariant() == null) {
+            outcome = new ProviderOutcome(outcome.outcomeValue(), inferVariant(outcome.outcomeValue(), cell), outcome.disposition());
+        }
+        if ("completed".equals(outcome.disposition())
+            && !admit(text(object(cell.get("outcome")).get("contractId")), outcome.outcomeValue(), "outcome", token.cellId())) {
+            outcome = new ProviderOutcome(outcome.outcomeValue(), "OUTCOME_REJECTED", "rejected");
+        }
+        if ("provider".equals(text(cell.get("altitude"))) && token.parentExecutionId() != null) {
+            providerOutcomeByParentExecution.put(token.parentExecutionId(), outcome);
+        }
+        List<Map<String, Object>> selected = selectEdges(cell, outcome, invocation.recurrenceCounts, invocation.recurrenceLimits);
+        complete(cell, executionId, token, outcome, selected,
+            GraphNormalizer.canonicalGraphDigest(graph), GraphNormalizer.realizedGraphDigest(graph, overlay),
+            invocation.cellTestimony, invocation.logicalOrder++);
+        if (selected.isEmpty()) {
+            invocation.terminal = outcome;
+            return;
+        }
+        // Every edge of one broadcast group selected by this commit shares one
+        // activation identity, so the whole group is one activation and its
+        // legs converge on one join scope.
+        Map<String, Activation> broadcastActivations = new LinkedHashMap<>();
+        for (Map<String, Object> edge : selected) {
+            String edgeIterationId = "recurrence".equals(text(edge.get("kind")))
+                ? "iteration:" + edge.get("recurrenceAuthorityId") + ":"
+                    + invocation.recurrenceCounts.get(text(edge.get("recurrenceAuthorityId")))
+                : token.iterationId();
+            if (edge.get("joinSlotId") instanceof String slotId) {
+                commitJoinEdge(invocation, token, edge, slotId, outcome, executionId, edgeIterationId);
+                continue;
+            }
+            Object edgeInput = outcome.outcomeValue();
+            if (edge.get("bindingAuthorityId") != null) {
+                if (effectiveOptions.projectBinding() == null) {
+                    throw new IllegalStateException("UNDECLARED_EDGE_BINDING_MECHANIC: '" + edge.get("bindingAuthorityId") + "'.");
+                }
+                edgeInput = effectiveOptions.projectBinding().project(
+                    text(edge.get("bindingAuthorityId")), outcome.outcomeValue(),
+                    new BindingContext(edge, cell, cells.get(text(object(edge.get("to")).get("cellId"))),
+                        rootExecutionId, executionId));
+            }
+            recordEdgeTestimony(invocation, edge, executionId, "admitted", edgeIterationId);
+            String destination = text(object(edge.get("to")).get("cellId"));
+            Map<String, Object> destinationCell = cells.get(destination);
+            String iterationId = "recurrence".equals(text(edge.get("kind")))
+                ? "iteration:" + edge.get("recurrenceAuthorityId") + ":"
+                    + invocation.recurrenceCounts.get(text(edge.get("recurrenceAuthorityId")))
+                : token.iterationId();
+            List<String> returnIterationIds = token.returnIterationIds() == null ? List.of() : token.returnIterationIds();
+            List<Object> decompositionInputs = token.decompositionInputs() == null ? List.of() : token.decompositionInputs();
+            String destinationIterationId = "return".equals(text(edge.get("kind"))) && !returnIterationIds.isEmpty()
+                ? returnIterationIds.get(returnIterationIds.size() - 1) : iterationId;
+            List<String> destinationReturnIterationIds = "return".equals(text(edge.get("kind")))
+                ? new ArrayList<>(returnIterationIds.subList(0, Math.max(0, returnIterationIds.size() - 1)))
+                : returnIterationIds;
+            List<Object> destinationDecompositionInputs = "return".equals(text(edge.get("kind")))
+                ? new ArrayList<>(decompositionInputs.subList(0, Math.max(0, decompositionInputs.size() - 1)))
+                : decompositionInputs;
+            // Descendant tokens (sequence and return paths inside a leg) keep
+            // the token's branch scope identity until the leg settles; a
+            // declared broadcast edge mints the next activation's identity.
+            String broadcastActivationKey = token.broadcastActivationKey();
+            String dispatchAuthorityId = token.dispatchAuthorityId();
+            int branchOrdinal = token.branchOrdinal();
+            long activationOrder = token.activationOrder();
+            String groupId = nullableText(edge.get("groupId"));
+            if (groupId != null && groups.containsKey(groupId)
+                && "broadcast".equals(text(groups.get(groupId).get("kind")))) {
+                Map<String, Object> group = groups.get(groupId);
+                Activation activation = broadcastActivations.get(groupId);
+                if (activation == null) {
+                    int ordinal = invocation.broadcastActivationOrdinals.getOrDefault(groupId, 0);
+                    invocation.broadcastActivationOrdinals.put(groupId, ordinal + 1);
+                    activation = new Activation(groupId + "#" + ordinal,
+                        text(group.get("dispatchAuthorityId")), invocation.nextActivationOrder++);
+                    invocation.dispatchAuthorityByActivation.put(activation.key(), activation.authorityId());
+                    broadcastActivations.put(groupId, activation);
+                }
+                broadcastActivationKey = activation.key();
+                dispatchAuthorityId = activation.authorityId();
+                branchOrdinal = broadcastBranchOrdinal(group, text(edge.get("edgeId")));
+                activationOrder = activation.order();
+            }
+            String providerActivationKey = "provider".equals(text(cell.get("altitude")))
+                && "physical".equals(text(destinationCell.get("altitude"))) ? executionId : null;
+            invocation.ready.addLast(new Token(
+                destination, edgeInput, token.parentExecutionId(), edge,
+                "return".equals(text(edge.get("kind")))
+                    ? (token.parentExecutionId() != null ? token.parentExecutionId() : rootExecutionId + ":" + destination + ":1")
+                    : null,
+                "return".equals(text(edge.get("kind"))) && !decompositionInputs.isEmpty()
+                    ? decompositionInputs.get(decompositionInputs.size() - 1) : null,
+                destinationIterationId, destinationReturnIterationIds, destinationDecompositionInputs,
+                "cancellation".equals(text(edge.get("kind"))),
+                broadcastActivationKey, dispatchAuthorityId, branchOrdinal, activationOrder, providerActivationKey));
+        }
+    }
+
+    private record Activation(String key, String authorityId, long order) {}
+
+    // A completion routed on an edge carrying joinSlotId is one terminal branch
+    // settlement. The shared reduce-completion entry owns slot bookkeeping and
+    // the join ruling; this adapter only supplies the fact and acts on the
+    // returned route. An exact duplicate commits nothing further.
+    private void commitJoinEdge(
+        InvocationFrame invocation,
+        Token token,
+        Map<String, Object> edge,
+        String slotId,
+        ProviderOutcome outcome,
+        String executionId,
+        String edgeIterationId
+    ) {
+        String joinGroupId = text(edge.get("groupId"));
+        Map<String, Object> joinAuthority = groups.get(joinGroupId);
+        if (joinAuthority == null) {
+            throw new IllegalStateException("GRAPH_DISPATCH_JOIN_GROUP_MISSING: '" + joinGroupId + "'.");
+        }
+        String authorityId = token.dispatchAuthorityId();
+        if (authorityId == null && token.broadcastActivationKey() != null) {
+            authorityId = invocation.dispatchAuthorityByActivation.get(token.broadcastActivationKey());
+        }
+        if (authorityId == null) {
+            throw new IllegalStateException("GRAPH_DISPATCH_JOIN_WITHOUT_AUTHORITY");
+        }
+        Map<String, Object> dispatchAuthority = null;
+        for (Map<String, Object> item : objects(graph.get("dispatchAuthorities"))) {
+            if (authorityId.equals(text(item.get("dispatchAuthorityId")))) dispatchAuthority = item;
+        }
+        if (dispatchAuthority == null) {
+            throw new IllegalStateException("GRAPH_DISPATCH_AUTHORITY_NOT_ADMITTED: '" + authorityId + "'.");
+        }
+        String activationKey = token.broadcastActivationKey() != null ? token.broadcastActivationKey() : executionId;
+        String joinKey = joinGroupId + ":" + activationKey;
+        Map<String, Object> state = invocation.joinSettlementStates.get(joinKey);
+        if (state == null) state = initialJoinState(joinAuthority);
+        Map<String, Object> completion = new LinkedHashMap<>();
+        completion.put("occurrenceId", executionId);
+        completion.put("branchId", slotId);
+        completion.put("slotId", slotId);
+        completion.put("disposition", outcome.disposition());
+        completion.put("terminal", true);
+        completion.put("afterCancellation", isCancelled());
+        Map<String, Object> reduced = GraphDispatchPolicy.reduce(dispatchAuthority, joinAuthority, completion, state);
+        // The leg's settlement contribution has reached the convergence
+        // boundary, so the leg releases its branch scope here. Link by the
+        // inherited branch scope key (authority, activation, branch ordinal),
+        // never by cell id: a decomposed leg's contributor is a descendant.
+        // The release is synchronous inside this commit: no new leg can be
+        // planned until the whole contribution is recorded below.
+        releaseBranchScope(invocation, token);
+        if ("IGNORED".equals(reduced.get("status"))) return;
+        invocation.joinSettlementStates.put(joinKey, object(reduced.get("state")));
+        String admission = "buffered";
+        Object joinValue = reduced.get("join");
+        if ("SETTLED".equals(reduced.get("status")) && joinValue instanceof Map<?, ?> rawJoin
+            && "ADMITTED".equals(text(object(rawJoin).get("status")))) {
+            admission = "admitted";
+            Map<String, Object> join = object(rawJoin);
+            // One join activation enqueues its declared join cell exactly once,
+            // even when two settlements become complete in the same reduction.
+            if (invocation.enqueuedJoinActivations.add(joinKey)) {
+                invocation.ready.addLast(new Token(
+                    text(join.get("joinCellId")), join.get("settlements"), token.parentExecutionId(), null,
+                    null, null, token.iterationId(), null, null, false,
+                    token.broadcastActivationKey(), null, 0, 0L, null));
+            }
+        }
+        recordEdgeTestimony(invocation, edge, executionId, admission, edgeIterationId);
+    }
+
+    private static Map<String, Object> initialJoinState(Map<String, Object> joinAuthority) {
+        Map<String, Object> settlements = new LinkedHashMap<>();
+        for (String slotId : strings(joinAuthority.get("requiredSlotIds"))) settlements.put(slotId, null);
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("settlements", settlements);
+        return state;
+    }
+
+    private static int broadcastBranchOrdinal(Map<String, Object> group, String edgeId) {
+        List<String> declared = strings(group.get("edgeIds"));
+        for (int index = 0; index < declared.size(); index++) {
+            if (declared.get(index).equals(edgeId)) return index;
+        }
+        throw new IllegalStateException("GRAPH_DISPATCH_BROADCAST_EDGE_UNDECLARED: '" + edgeId + "'.");
+    }
+
+    private void recordEdgeTestimony(
+        InvocationFrame invocation,
+        Map<String, Object> edge,
+        String sourceExecutionId,
+        String admission,
+        String iterationId
+    ) {
+        Map<String, Object> target = cells.get(text(object(edge.get("to")).get("cellId")));
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("testimonyType", "edge-execution-testimony.v1");
+        evidence.put("edgeId", edge.get("edgeId"));
+        evidence.put("sourceCellExecutionId", sourceExecutionId);
+        evidence.put("destinationCellId", object(edge.get("to")).get("cellId"));
+        if (edge.get("groupId") != null) evidence.put("groupId", edge.get("groupId"));
+        evidence.put("admissionDisposition", admission);
+        evidence.put("logicalOrder", invocation.logicalOrder++);
+        if (iterationId != null) evidence.put("iterationId", iterationId);
+        attachSemanticAddress(evidence, target, admission);
+        invocation.edgeTestimony.add(evidence);
+        if (effectiveOptions.testimonySink() != null) effectiveOptions.testimonySink().accept(evidence);
+    }
+
+    private boolean isCancelled() {
+        return effectiveOptions.cancelled() != null && effectiveOptions.cancelled().isCancelled();
+    }
+
     private void complete(
         Map<String, Object> cell,
         String cellExecutionId,
@@ -717,6 +1402,7 @@ public final class SemanticExecutionGraphScheduler {
         evidence.put("logicalOrder", logicalOrder);
         attachSemanticAddress(evidence, cell, null);
         sink.add(evidence);
+        if (effectiveOptions.testimonySink() != null) effectiveOptions.testimonySink().accept(evidence);
     }
 
     private Map<String, Object> result(
@@ -1080,7 +1766,7 @@ public final class SemanticExecutionGraphScheduler {
         boolean cancellationRouted
     ) {
         return new Token(cellId, input, parentExecutionId, incomingEdge, resumeExecutionId, resumeInput,
-            iterationId, returnIterationIds, decompositionInputs, cancellationRouted);
+            iterationId, returnIterationIds, decompositionInputs, cancellationRouted, null, null, 0, 0L, null);
     }
 
     private static List<String> appendString(List<String> values, String value) {

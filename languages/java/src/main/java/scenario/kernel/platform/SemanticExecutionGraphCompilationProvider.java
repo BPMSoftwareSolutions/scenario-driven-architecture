@@ -41,6 +41,11 @@ public final class SemanticExecutionGraphCompilationProvider {
         for (String key : List.of("scenarioOutcomes", "edgeGroups", "recurrenceAuthorities")) {
             if (graph.get(key) != null) sources.put(key, graph.get(key));
         }
+        // Graph-v2 dispatch declarations pass through the declared-authority
+        // shape untouched, so the compiler's v2 output path can preserve them.
+        for (String key : List.of("graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration")) {
+            if (graph.get(key) != null) sources.put(key, graph.get(key));
+        }
         Object transformations = graph.get("semanticTransformations") != null
             ? graph.get("semanticTransformations") : inputMap.get("semanticTransformations");
         if (transformations != null) sources.put("semanticTransformations", transformations);

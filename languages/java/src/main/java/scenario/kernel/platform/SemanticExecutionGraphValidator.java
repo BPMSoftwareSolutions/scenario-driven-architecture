@@ -166,8 +166,16 @@ public final class SemanticExecutionGraphValidator {
                 if (edgeById.containsKey(edgeId)) members.add(edgeById.get(edgeId));
             }
             String kind = text(group.get("kind"));
+            boolean graphV2 = "sda-semantic-execution-graph.v2".equals(text(graph.get("graphType")));
+            // Graph-v2 declares success, failure and cancellation settlement
+            // routes into the same named join group; graph-v1 keeps its strict
+            // kind equality.
             boolean mismatch = members.stream().anyMatch(edge ->
-                !groupId.equals(text(edge.get("groupId"))) || !kind.equals(text(edge.get("kind"))));
+                !groupId.equals(text(edge.get("groupId")))
+                    || (!kind.equals(text(edge.get("kind")))
+                        && !(graphV2 && "join".equals(kind)
+                            && ("failure".equals(text(edge.get("kind")))
+                                || "cancellation".equals(text(edge.get("kind")))))));
             if (mismatch) {
                 findings.add(finding("EDGE_GROUP_MEMBERSHIP_MISMATCH", groupId, "Group members must name the group and topology kind."));
             }

@@ -842,7 +842,10 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 		}
 	}
 
-	graph := NormalizeGraph(map[string]any{
+	// Graph-v2 is declared by the sources themselves; graph-v1 keeps its
+	// exact output, so a v1 document carrying dispatch fields drops them.
+	graphV2 := compilerOptionalText(sources["graphType"]) == "sda-semantic-execution-graph.v2"
+	graphFields := map[string]any{
 		"graphType":             "sda-semantic-execution-graph.v1",
 		"graphId":               "graph:" + capabilityID,
 		"graphVersion":          "1.0.0",
@@ -854,7 +857,16 @@ func (SemanticExecutionGraphCompiler) Compile(sources map[string]any) (map[strin
 		"edgeGroups":            edgeGroups,
 		"recurrenceAuthorities": recurrenceAuthorities,
 		"requiredProviderSlots": requiredProviderSlots,
-	})
+	}
+	if graphV2 {
+		graphFields["graphType"] = "sda-semantic-execution-graph.v2"
+		for _, key := range []string{"requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities"} {
+			if value := sources[key]; value != nil {
+				graphFields[key] = value
+			}
+		}
+	}
+	graph := NormalizeGraph(graphFields)
 	admission := (SemanticExecutionGraphValidator{}).Validate(graph, nil)
 	if admission.Disposition != "ADMITTED" {
 		encoded, _ := json.Marshal(admission.Findings)

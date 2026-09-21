@@ -10,6 +10,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,11 +18,18 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import scenario.kernel.adapters.AtomicFilesystemArtifactStore;
 import scenario.kernel.adapters.JsonDocuments;
 import scenario.kernel.adapters.SemanticTransformationEngine;
+import scenario.kernel.adapters.SemanticTransformationRefusalException;
 import scenario.kernel.execution.ContractAdmissionException;
 import scenario.kernel.execution.ContractValidator;
 import scenario.kernel.execution.ExecuteOptions;
@@ -42,6 +50,7 @@ import scenario.kernel.generatedexecution.ScenarioKernelExecution;
 import scenario.kernel.kernel.DispositionResolver;
 import scenario.kernel.kernel.ScenarioKernel;
 import scenario.kernel.platform.AdmittedConsumerPlatform;
+import scenario.kernel.platform.GraphDispatchPolicy;
 import scenario.kernel.platform.GraphNormalizer;
 import scenario.kernel.platform.GovernedEffectContext;
 import scenario.kernel.platform.GovernedEffectPorts;
@@ -150,6 +159,7 @@ public final class ConformanceSuite {
                 run("semantic execution graph effect provider", ConformanceSuite::semanticExecutionGraphEffectProvider);
                 run("semantic execution graph compilation provider", ConformanceSuite::semanticExecutionGraphCompilationProvider);
                 run("semantic execution graph execution provider", ConformanceSuite::semanticExecutionGraphExecutionProvider);
+                concurrentDispatchConformance();
                 run("native contract admission carrier entry", ConformanceSuite::nativeContractAdmissionCarrierEntry);
                 run("load memory scenario graph loader", ConformanceSuite::loadMemoryScenarioGraphLoader);
                 run("projected consumer graph host", ConformanceSuite::projectedConsumerGraphHost);
@@ -1567,6 +1577,692 @@ public final class ConformanceSuite {
             "the operation outcome digest is the provider's");
         check(!JsonDocuments.canonicalize(testimony).contains("credentialMaterial"),
             "provider credentials never surface in testimony");
+    }
+
+    // ---- graph-v2 concurrent dispatch ----
+
+    private static void concurrentDispatchConformance() throws Exception {
+        run("concurrent dispatch: graph v2 admission stores the shared SEJ ruling before any provider runs",
+            ConformanceSuite::concurrentDispatchAdmissionRuling);
+        run("concurrent dispatch: shared dispatch refusals propagate their exact codes",
+            ConformanceSuite::concurrentDispatchRefusalCodes);
+        run("concurrent dispatch: the accepted graph and plan pairs are exact",
+            ConformanceSuite::concurrentDispatchPlanPairs);
+        run("concurrent dispatch: both branches start before either is released",
+            ConformanceSuite::concurrentBroadcastStartsBothBranches);
+        run("concurrent dispatch: serial authority gates decomposed legs until settlement commits",
+            ConformanceSuite::concurrentSerialGatesDecomposedLegs);
+        run("concurrent dispatch: concurrent authority overlaps decomposed legs with per-activation input",
+            ConformanceSuite::concurrentOverlapsDecomposedLegs);
+        run("concurrent dispatch: never exceeds declared bounds or declared order",
+            ConformanceSuite::concurrentDispatchBounds);
+        run("concurrent dispatch: a failed branch settles collect without cancelling its sibling",
+            ConformanceSuite::concurrentCollectFailure);
+        run("concurrent dispatch: the deadline stops new starts and drains started work",
+            ConformanceSuite::concurrentDeadlineDrainsStartedWork);
+        run("concurrent dispatch: compiler v2 preserves the dispatch declaration and v1 stays unchanged",
+            ConformanceSuite::concurrentCompilerPassThrough);
+        run("concurrent dispatch: a compiled graph v2 executes after admission",
+            ConformanceSuite::concurrentCompiledGraphExecutes);
+        run("concurrent dispatch: the carrier entry stamps plan v4 and preserves the dispatch declaration",
+            ConformanceSuite::concurrentCarrierEntryStampsPlanV4);
+        run("concurrent dispatch: graph v1 plans still execute byte-identically on the serial token loop",
+            ConformanceSuite::concurrentGraphV1Regression);
+    }
+
+    private static void concurrentDispatchAdmissionRuling() throws Exception {
+        Map<String, Object> vector = dispatchVector("admits-concurrent-pair");
+        Map<String, Object> input = object(vector.get("input"));
+        Map<String, Object> graph = dispatchGraph(List.of("a", "p"), map(
+            "dispatchAuthorities", objects(input.get("dispatchAuthorities"))));
+        int[] calls = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:root", (value, context) -> {
+            calls[0] += 1;
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(null);
+        });
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), providers);
+        equal("consumer-execution-embodiment-plan.v4", scheduler.planType(), "the v2 graph carries plan v4");
+        equal(JsonDocuments.canonicalize(vector.get("expected")), JsonDocuments.canonicalize(scheduler.dispatchAdmission()),
+            "the shared admit-dispatch ruling is stored before effects");
+        equal(0, calls[0], "no provider runs during admission");
+    }
+
+    private static void concurrentDispatchRefusalCodes() throws Exception {
+        List<Object[]> refusals = List.of(
+            new Object[] {"refuses-unknown-mode", "DISPATCH_MODE_UNSUPPORTED"},
+            new Object[] {"refuses-concurrent-capacity-below-two", "DISPATCH_CAPACITY_INSUFFICIENT"},
+            new Object[] {"refuses-serial-capacity-not-one", "DISPATCH_BOUNDS_INVALID"},
+            new Object[] {"refuses-ready-order-not-declared", "DISPATCH_READY_ORDER_UNSUPPORTED"},
+            new Object[] {"refuses-branch-failure-not-collect", "DISPATCH_BRANCH_FAILURE_UNSUPPORTED"},
+            new Object[] {"refuses-ownership-not-join-before-return", "DISPATCH_OWNERSHIP_UNSUPPORTED"});
+        for (Object[] refusal : refusals) {
+            Map<String, Object> input = object(dispatchVector((String) refusal[0]).get("input"));
+            try {
+                GraphDispatchPolicy.admit(
+                    objects(input.get("dispatchAuthorities")), stringList(input.get("requiredExecutionFeatures")));
+                throw new AssertionError("expected refusal " + refusal[1]);
+            } catch (SemanticTransformationRefusalException error) {
+                equal(refusal[1], error.getCode(), (String) refusal[0]);
+            }
+        }
+        Map<String, Object> admitted = object(dispatchVector("admits-concurrent-pair").get("input"));
+        try {
+            GraphDispatchPolicy.admit(objects(admitted.get("dispatchAuthorities")), List.of("undeclared-feature.v1"));
+            throw new AssertionError("expected feature refusal");
+        } catch (SemanticTransformationRefusalException error) {
+            equal("DISPATCH_FEATURE_UNSUPPORTED", error.getCode(), "undeclared execution feature");
+        }
+        List<Map<String, Object>> aboveCeiling = new ArrayList<>();
+        for (Map<String, Object> authority : objects(admitted.get("dispatchAuthorities"))) {
+            Map<String, Object> copy = new LinkedHashMap<>(authority);
+            copy.put("maximumActiveBranches", 9L);
+            copy.put("maximumInFlightEffects", 9L);
+            aboveCeiling.add(copy);
+        }
+        try {
+            GraphDispatchPolicy.admit(aboveCeiling, List.of("declared-concurrent-dispatch.v1"));
+            throw new AssertionError("expected ceiling refusal");
+        } catch (SemanticTransformationRefusalException error) {
+            equal("DISPATCH_CAPACITY_INSUFFICIENT", error.getCode(), "host ceiling refusal");
+        }
+        // The shared entries this host exposes are the pinned authority's entries.
+        Map<String, Object> planned = object(dispatchVector("plans-concurrent-up-to-capacity").get("input"));
+        equal(JsonDocuments.canonicalize(dispatchVector("plans-concurrent-up-to-capacity").get("expected")),
+            JsonDocuments.canonicalize(GraphDispatchPolicy.plan(
+                object(planned.get("dispatchAuthority")), objects(planned.get("ready")),
+                ((Number) planned.get("activeCount")).intValue(),
+                ((Number) planned.get("availableBranchPermits")).intValue(),
+                ((Number) planned.get("availableEffectPermits")).intValue(),
+                Boolean.TRUE.equals(planned.get("cancelled")),
+                Boolean.TRUE.equals(planned.get("deadlineExpired")))),
+            "plan-dispatch pinned entry");
+        Map<String, Object> reduced = object(dispatchVector("settles-last-required-admits").get("input"));
+        equal(JsonDocuments.canonicalize(dispatchVector("settles-last-required-admits").get("expected")),
+            JsonDocuments.canonicalize(GraphDispatchPolicy.reduce(
+                object(reduced.get("dispatchAuthority")), object(reduced.get("joinAuthority")),
+                object(reduced.get("completion")), object(reduced.get("state")))),
+            "reduce-completion pinned entry");
+        Map<String, Object> joined = object(dispatchVector("join-admits-when-all-present").get("input"));
+        equal(JsonDocuments.canonicalize(dispatchVector("join-admits-when-all-present").get("expected")),
+            JsonDocuments.canonicalize(GraphDispatchPolicy.admitJoin(
+                object(joined.get("joinAuthority")), object(joined.get("slots")))),
+            "admit-join pinned entry");
+    }
+
+    private static void concurrentDispatchPlanPairs() throws Exception {
+        Map<String, Object> v2Plan = dispatchPlan(dispatchGraph(List.of("a", "p"), map()));
+        Map<String, Object> v2UnderV3 = new LinkedHashMap<>(v2Plan);
+        v2UnderV3.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v3");
+        try {
+            new SemanticExecutionGraphScheduler(v2UnderV3, Map.of());
+            throw new AssertionError("a v2 graph under plan v3 must refuse");
+        } catch (IllegalArgumentException error) {
+            equal("GRAPH_SCHEDULER_REQUIRES_PLAN_V4", error.getMessage(), "v2 graph under plan v3");
+        }
+        Map<String, Object> v1Fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")));
+        SemanticExecutionGraphScheduler v1Scheduler = new SemanticExecutionGraphScheduler(object(v1Fixture.get("plan")), Map.of());
+        equal("consumer-execution-embodiment-plan.v3", v1Scheduler.planType(), "the v1 graph carries plan v3");
+        equal(null, v1Scheduler.dispatchAdmission(), "a v1 scheduler has no dispatch admission");
+        Map<String, Object> v1UnderV4 = new LinkedHashMap<>(object(v1Fixture.get("plan")));
+        v1UnderV4.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v4");
+        try {
+            new SemanticExecutionGraphScheduler(v1UnderV4, Map.of());
+            throw new AssertionError("a v1 graph under plan v4 must refuse");
+        } catch (IllegalArgumentException error) {
+            equal("GRAPH_SCHEDULER_REQUIRES_PLAN_V3", error.getMessage(), "v1 graph under plan v4");
+        }
+        Map<String, Object> unknownPlan = new LinkedHashMap<>(object(v1Fixture.get("plan")));
+        unknownPlan.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v9");
+        try {
+            new SemanticExecutionGraphScheduler(unknownPlan, Map.of());
+            throw new AssertionError("an unknown plan carrier must refuse");
+        } catch (IllegalArgumentException error) {
+            equal("GRAPH_SCHEDULER_REQUIRES_PLAN_V3", error.getMessage(), "unknown plan carrier");
+        }
+    }
+
+    private static void concurrentBroadcastStartsBothBranches() throws Exception {
+        Map<String, Object> graph = dispatchGraph(List.of("a", "p"), map());
+        DispatchHarness harness = new DispatchHarness(List.of("a", "p"), null);
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), harness.providers);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+        awaitLatch(harness.started.get("a"), "branch a to start");
+        awaitLatch(harness.started.get("p"), "branch p to start");
+        // Java providers run on an explicit worker pool, so physical entry order
+        // is not a scheduling fact; the admitted pair is.
+        check(harness.starts.contains("a") && harness.starts.contains("p"), "both admitted branches started");
+        equal(2, harness.starts.size(), "exactly the admitted pair starts");
+        check(!execution.isDone(), "the invocation must not settle while branches are held");
+
+        harness.released.get("a").countDown();
+        awaitLatch(harness.settled.get("a"), "branch a to settle");
+        Thread.sleep(20);
+        check(!execution.isDone(), "a settled branch must not finish the invocation");
+        check(harness.completed.contains("a"), "branch a completed");
+        check(!harness.completed.contains("p"), "branch p remains held");
+        equal(2, harness.starts.size(), "no duplicate starts");
+
+        harness.released.get("p").countDown();
+        Map<String, Object> result = dispatchResult(execution);
+        equal("completed", result.get("disposition"), "concurrent pair disposition");
+        equal(List.of("a", "p"), settlementSlots(result), "declared settlement order");
+        for (Object item : (List<?>) result.get("outcome")) {
+            Map<String, Object> settlement = object(object(item).get("settlement"));
+            equal("completed", settlement.get("disposition"), "branch settlement disposition");
+            equal(true, settlement.get("terminal"), "branch settlement terminality");
+        }
+    }
+
+    private static void concurrentSerialGatesDecomposedLegs() throws Exception {
+        Map<String, Object> graph = decomposedDispatchGraph(List.of("a", "p"),
+            map("mode", "serial", "capacity", 1L, "effectPermits", 2L));
+        DispatchHarness harness = new DispatchHarness(List.of("a", "p"), null);
+        SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options
+            .builder(harness.providers).testimonySink(harness.testimonySink()).build();
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), options);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+
+        awaitLatch(harness.started.get("a"), "the first decomposed serial leg to start");
+        equal(List.of("a"), new ArrayList<>(harness.starts), "serial leg a starts alone");
+        // Guard: a pre-fix scheduler released the leg scope when the descendant
+        // provider returned, so leg P's provider would start here without leg A's
+        // settlement contribution. The serial scope must still be held by A.
+        Thread.sleep(150);
+        equal(List.of("a"), new ArrayList<>(harness.starts), "serial scope still held by leg a");
+        check(!harness.completed.contains("p"), "leg p remains unstarted");
+        check(!execution.isDone(), "the serial leg must not complete the invocation early");
+
+        harness.released.get("a").countDown();
+        awaitLatch(harness.started.get("p"), "the next decomposed leg after settlement");
+        equal(List.of("a", "p"), new ArrayList<>(harness.starts), "leg p starts after leg a settles");
+        check(harness.settlements.contains("settle-a"), "leg a settlement committed first");
+        check(!harness.settlements.contains("settle-p"), "leg p settlement still outstanding");
+
+        harness.released.get("p").countDown();
+        Map<String, Object> result = dispatchResult(execution);
+        equal("completed", result.get("disposition"), "serial decomposed disposition");
+        equal(List.of("a", "p"), settlementSlots(result), "serial settlement slots");
+        equal(List.of("settle-a", "settle-p"), new ArrayList<>(harness.settlements), "serial settlement order");
+    }
+
+    private static void concurrentOverlapsDecomposedLegs() throws Exception {
+        Map<String, Object> graph = decomposedDispatchGraph(List.of("a", "p"),
+            map("mode", "concurrent", "capacity", 2L, "effectPermits", 2L));
+        DispatchHarness harness = new DispatchHarness(List.of("a", "p"), null);
+        SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options
+            .builder(harness.providers).testimonySink(harness.testimonySink()).build();
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), options);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+
+        awaitLatch(harness.started.get("a"), "decomposed leg a to start");
+        awaitLatch(harness.started.get("p"), "decomposed leg p to start");
+        check(harness.starts.contains("a") && harness.starts.contains("p"), "both decomposed legs overlap");
+        equal(2, harness.starts.size(), "both decomposed legs started");
+
+        harness.released.get("p").countDown();
+        awaitLatch(harness.settleP, "leg p settlement to commit");
+        check(!harness.completed.contains("a"), "leg a remains held while leg p settles");
+        check(!harness.settlements.contains("settle-a"), "leg a settlement still outstanding");
+        harness.released.get("a").countDown();
+        Map<String, Object> result = dispatchResult(execution);
+        equal("completed", result.get("disposition"), "overlapped decomposed disposition");
+        equal(List.of("a", "p"), settlementSlots(result), "overlapped settlement slots");
+        equal(List.of("settle-p", "settle-a"), new ArrayList<>(harness.settlements), "completion-order settlements");
+    }
+
+    private static void concurrentDispatchBounds() throws Exception {
+        Map<String, Object> graph = dispatchGraph(List.of("a", "b", "c"),
+            map("mode", "concurrent", "capacity", 2L, "effectPermits", 2L));
+        DispatchHarness harness = new DispatchHarness(List.of("a", "b", "c"), null);
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), harness.providers);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+
+        awaitLatch(harness.started.get("a"), "leg a to start");
+        awaitLatch(harness.started.get("b"), "leg b to start");
+        // Capacity two admits exactly the declared first two legs; physical
+        // entry order is not a Java scheduling fact.
+        check(harness.starts.contains("a") && harness.starts.contains("b"), "the declared first two legs fill capacity");
+        check(!harness.starts.contains("c"), "the third leg stays queued while capacity is full");
+        equal(2, harness.starts.size(), "no extra starts beyond capacity");
+        equal(2, harness.maxObserved.get(), "capacity two observed");
+
+        harness.released.get("a").countDown();
+        awaitLatch(harness.started.get("c"), "the third leg after a release");
+        check(harness.starts.contains("c"), "queued leg c starts after a release");
+        check(harness.maxObserved.get() <= 2, "the branch bound is never exceeded");
+
+        harness.released.get("b").countDown();
+        harness.released.get("c").countDown();
+        Map<String, Object> result = dispatchResult(execution);
+        equal(2, harness.maxObserved.get(), "peak overlap stays at the declared bound");
+        equal(List.of("a", "b", "c"), settlementSlots(result), "all three settlements");
+    }
+
+    private static void concurrentCollectFailure() throws Exception {
+        Map<String, Object> graph = dispatchGraph(List.of("a", "p"), map());
+        DispatchHarness harness = new DispatchHarness(List.of("a", "p"), "a");
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), harness.providers);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+
+        awaitLatch(harness.started.get("a"), "failing leg a to start");
+        awaitLatch(harness.started.get("p"), "sibling leg p to start");
+        harness.released.get("p").countDown();
+        Map<String, Object> result = dispatchResult(execution);
+
+        equal("completed", result.get("disposition"), "collect failure disposition");
+        equal(List.of("a", "p"), settlementSlots(result), "failed branch fills its declared slot");
+        List<Object> outcomes = new ArrayList<>((List<?>) result.get("outcome"));
+        Map<String, Object> failed = object(object(outcomes.get(0)).get("settlement"));
+        equal("failed", failed.get("disposition"), "branch a settlement failed");
+        equal(true, failed.get("terminal"), "branch a settlement terminal");
+        equal("completed", object(object(outcomes.get(1)).get("settlement")).get("disposition"), "branch p completed");
+        check(harness.completed.contains("p"), "the sibling was not cancelled");
+    }
+
+    private static void concurrentDeadlineDrainsStartedWork() throws Exception {
+        Map<String, Object> graph = dispatchGraph(List.of("a", "b", "c"),
+            map("mode", "concurrent", "capacity", 2L, "effectPermits", 2L, "deadlineMs", 1L));
+        DispatchHarness harness = new DispatchHarness(List.of("a", "b", "c"), null);
+        double[] clock = {0.0};
+        SemanticExecutionGraphScheduler.Options options = SemanticExecutionGraphScheduler.Options
+            .builder(harness.providers).monotonic(() -> clock[0]).build();
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), options);
+        CompletableFuture<Map<String, Object>> execution = dispatchExecution(scheduler, map("request", 1));
+
+        awaitLatch(harness.started.get("a"), "leg a to start");
+        awaitLatch(harness.started.get("b"), "leg b to start");
+        clock[0] = 1000.0;
+        harness.released.get("a").countDown();
+        harness.released.get("b").countDown();
+        try {
+            dispatchResult(execution);
+            throw new AssertionError("the expired deadline must fail the invocation");
+        } catch (IllegalStateException error) {
+            check(error.getMessage().contains("GRAPH_DISPATCH_DEADLINE_EXPIRED"), "deadline failure code");
+        }
+        equal(2, harness.starts.size(), "the declared first two legs started before the deadline");
+        check(harness.starts.contains("a") && harness.starts.contains("b"), "started work is the admitted pair");
+        check(!harness.starts.contains("c"), "no new start after the deadline");
+        check(harness.completed.contains("a"), "started work a drained");
+        check(harness.completed.contains("b"), "started work b drained");
+    }
+
+    private static void concurrentCompilerPassThrough() throws Exception {
+        Map<String, Object> authorityInput = object(dispatchVector("admits-concurrent-pair").get("input"));
+        List<Map<String, Object>> authorities = objects(authorityInput.get("dispatchAuthorities"));
+        Map<String, Object> sources = v2CompilationSources(map("dispatchAuthorities", authorities));
+        Map<String, Object> graph = object(new SemanticExecutionGraphCompiler().compile(sources).get("graph"));
+        equal("sda-semantic-execution-graph.v2", graph.get("graphType"), "compiler v2 graph type");
+        equal(sources.get("requiredExecutionFeatures"), graph.get("requiredExecutionFeatures"), "required features preserved");
+        equal("causal-activation-order.v1", graph.get("readyArbitration"), "ready arbitration preserved");
+        equal(sources.get("executionBudget"), graph.get("executionBudget"), "execution budget preserved");
+        equal(sources.get("dispatchAuthorities"), graph.get("dispatchAuthorities"), "dispatch authorities preserved");
+
+        Map<String, Object> authorityGraph = new LinkedHashMap<>(sources);
+        authorityGraph.put("rootScenarioId", "root");
+        Map<String, Object> forwarded = SemanticExecutionGraphCompilationProvider.compilationSources(
+            map("capabilityId", "dispatch-v2", "authorityGraph", authorityGraph));
+        for (String key : List.of("graphType", "dispatchAuthorities", "executionBudget", "requiredExecutionFeatures", "readyArbitration")) {
+            equal(sources.get(key), forwarded.get(key), "compilation provider forwards " + key);
+        }
+
+        Map<String, Object> v1Sources = new LinkedHashMap<>(sources);
+        for (String key : List.of("graphType", "requiredExecutionFeatures", "readyArbitration", "executionBudget", "dispatchAuthorities")) {
+            v1Sources.remove(key);
+        }
+        Map<String, Object> v1Graph = object(new SemanticExecutionGraphCompiler().compile(v1Sources).get("graph"));
+        equal("sda-semantic-execution-graph.v1", v1Graph.get("graphType"), "compiler v1 graph type");
+        for (String key : List.of("dispatchAuthorities", "requiredExecutionFeatures", "readyArbitration", "executionBudget")) {
+            check(!v1Graph.containsKey(key), "v1 output drops " + key);
+        }
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-compilation.sources.json")));
+        Map<String, Object> fixtureGraph = object(new SemanticExecutionGraphCompiler().compile(object(fixture.get("sources"))).get("graph"));
+        equal("sda-semantic-execution-graph.v1", fixtureGraph.get("graphType"), "fixture compiler graph type");
+        equal(string(fixture.get("expectedGraphDigest")), GraphNormalizer.canonicalGraphDigest(fixtureGraph),
+            "fixture compilation digest unchanged");
+    }
+
+    private static void concurrentCompiledGraphExecutes() throws Exception {
+        Map<String, Object> graph = object(new SemanticExecutionGraphCompiler().compile(v2CompilationSources(map())).get("graph"));
+        int[] calls = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:root.op", (value, context) -> {
+            calls[0] += 1;
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(map("echo", value), "SUCCESS", "completed");
+        });
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(dispatchPlan(graph), providers);
+        check(scheduler.dispatchAdmission() != null, "the compiled v2 graph admits dispatch");
+        equal("ADMITTED", scheduler.dispatchAdmission().get("status"), "compiled graph admission status");
+        Map<String, Object> result = scheduler.execute(map("request", 1));
+        equal(1, calls[0], "the compiled operation runs once");
+        equal("completed", result.get("disposition"), "compiled graph disposition");
+        equal(map("echo", map("request", 1)), result.get("outcome"), "compiled graph outcome");
+    }
+
+    private static void concurrentCarrierEntryStampsPlanV4() throws Exception {
+        List<Map<String, Object>> authorities = objects(
+            object(dispatchVector("admits-concurrent-pair").get("input")).get("dispatchAuthorities"));
+        Map<String, Object> graph = object(new SemanticExecutionGraphCompiler()
+            .compile(v2CompilationSources(map("dispatchAuthorities", authorities))).get("graph"));
+        List<Object> overlayBindings = new ArrayList<>();
+        for (Map<String, Object> slot : objects(graph.get("requiredProviderSlots"))) {
+            overlayBindings.add(map(
+                "mechanicId", slot.get("mechanicId"),
+                "providerProfileId", "provider:cell:root.op",
+                "providerProfileDigest", "sha256:" + "0".repeat(64),
+                "implementationRef", "fixture-provider"));
+        }
+        int[] calls = {0};
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        providers.put("provider:cell:root.op", (value, context) -> {
+            calls[0] += 1;
+            return new SemanticExecutionGraphScheduler.ProviderOutcome(map("echo", value), "SUCCESS", "completed");
+        });
+        Map<String, Object> result = SemanticExecutionGraphExecutionProvider.executeSemanticExecutionGraph(
+            map("targetId", "java", "overlayBindings", overlayBindings),
+            map("canonicalGraph", graph,
+                "canonicalGraphDigest", GraphNormalizer.sha256(graph),
+                "input", map("request", 1)),
+            map("providers", providers));
+        equal(1, calls[0], "the carrier entry runs the provider once");
+        equal("completed", result.get("disposition"), "carrier entry disposition");
+        equal(map("echo", map("request", 1)), result.get("outcome"), "carrier entry outcome");
+    }
+
+    private static void concurrentGraphV1Regression() throws Exception {
+        Map<String, Object> fixture = object(JsonDocuments.read(Path.of(
+            "conformance", "execution-graph", "fixtures", "graph-host-effect.plan.v3.json")));
+        Map<String, SemanticExecutionGraphScheduler.Provider> providers = Map.of(
+            "host:effect-provider", (value, context) ->
+                new SemanticExecutionGraphScheduler.ProviderOutcome(value, "SUCCESS", "completed"));
+        SemanticExecutionGraphScheduler scheduler = new SemanticExecutionGraphScheduler(object(fixture.get("plan")), providers);
+        equal("consumer-execution-embodiment-plan.v3", scheduler.planType(), "v1 regression plan carrier");
+        equal(null, scheduler.dispatchAdmission(), "v1 regression has no dispatch admission");
+        Map<String, Object> result = scheduler.execute(fixture.get("input"), string(fixture.get("rootExecutionId")));
+        equal("completed", result.get("disposition"), "v1 regression disposition");
+        equal(fixture.get("input"), result.get("outcome"), "v1 regression outcome");
+        equal(string(object(fixture.get("expected")).get("observedPathDigest")), result.get("observedPathDigest"),
+            "v1 regression observed path digest");
+        equal(2, objects(result.get("cellTestimony")).size(), "v1 regression testimony count");
+    }
+
+    private static Map<String, Object> dispatchVector(String id) throws Exception {
+        Map<String, Object> corpus = object(JsonDocuments.read(Path.of("conformance", "corpus", "sej", "graph-dispatch.v1.json")));
+        for (Map<String, Object> vector : objects(corpus.get("vectors"))) {
+            if (id.equals(vector.get("id"))) return vector;
+        }
+        throw new AssertionError("missing graph-dispatch corpus vector " + id);
+    }
+
+    private static Map<String, Object> dispatchGraph(List<String> legs, Map<String, Object> options) {
+        String mode = options.get("mode") != null ? string(options.get("mode")) : "concurrent";
+        long capacity = options.get("capacity") instanceof Number value ? value.longValue() : 2L;
+        long effectPermits = options.get("effectPermits") instanceof Number value ? value.longValue() : 2L;
+        Object deadlineMs = options.get("deadlineMs");
+        Map<String, Object> root = graphCell("cell:root");
+        Map<String, Object> join = graphCell("cell:join");
+        List<Map<String, Object>> cells = new ArrayList<>();
+        List<Map<String, Object>> edges = new ArrayList<>();
+        List<String> broadcastEdges = new ArrayList<>();
+        List<String> joinEdges = new ArrayList<>();
+        cells.add(root);
+        for (String leg : legs) {
+            Map<String, Object> cell = graphCell("cell:" + leg);
+            cells.add(cell);
+            broadcastEdges.add("enter-" + leg);
+            joinEdges.add("settle-" + leg);
+            joinEdges.add("fail-" + leg);
+            edges.add(graphEdge("enter-" + leg, "broadcast", root, cell, map("groupId", "dispatch-pair")));
+            edges.add(graphEdge("settle-" + leg, "join", cell, join, map("groupId", "collect-pair", "joinSlotId", leg)));
+            edges.add(graphEdge("fail-" + leg, "failure", cell, join, map("groupId", "collect-pair", "joinSlotId", leg)));
+        }
+        cells.add(join);
+        Map<String, Object> budget = new LinkedHashMap<>();
+        budget.put("maximumInFlightEffects", effectPermits);
+        if (deadlineMs != null) budget.put("deadlineMs", deadlineMs);
+        Object authorities = options.get("dispatchAuthorities") != null ? options.get("dispatchAuthorities")
+            : List.of(map(
+                "dispatchAuthorityId", "dispatch-pair.v1",
+                "mode", mode,
+                "legCount", (long) legs.size(),
+                "maximumActiveBranches", capacity,
+                "maximumInFlightEffects", effectPermits,
+                "readyOrder", "declared-edge-order",
+                "branchFailure", "collect",
+                "ownership", "join-before-return"));
+        Map<String, Object> graph = graph("concurrent-dispatch", root, cells, edges, map());
+        graph.put("graphType", "sda-semantic-execution-graph.v2");
+        graph.put("requiredExecutionFeatures", List.of("declared-concurrent-dispatch.v1"));
+        graph.put("readyArbitration", "causal-activation-order.v1");
+        graph.put("executionBudget", budget);
+        graph.put("dispatchAuthorities", authorities);
+        graph.put("edgeGroups", List.of(
+            map("groupId", "dispatch-pair", "kind", "broadcast", "policy", "all",
+                "edgeIds", broadcastEdges, "dispatchAuthorityId", "dispatch-pair.v1",
+                "completionJoinGroupId", "collect-pair"),
+            map("groupId", "collect-pair", "kind", "join", "policy", "all-required",
+                "edgeIds", joinEdges, "joinCellId", "cell:join", "requiredSlotIds", legs)));
+        return GraphNormalizer.normalizeGraph(graph);
+    }
+
+    // A graph-v2 broadcast whose legs are scenario cells: each leg decomposes
+    // into a provider entry plus a descendant junction, and the leg scenario
+    // routes its declared join settlement after the descendant return. The
+    // provider therefore starts inside a decomposition, not on the direct
+    // broadcast leg token.
+    private static Map<String, Object> decomposedDispatchGraph(List<String> legs, Map<String, Object> options) {
+        String mode = options.get("mode") != null ? string(options.get("mode")) : "concurrent";
+        long capacity = options.get("capacity") instanceof Number value ? value.longValue() : 2L;
+        long effectPermits = options.get("effectPermits") instanceof Number value ? value.longValue() : 2L;
+        Map<String, Object> root = graphCell("cell:root");
+        Map<String, Object> join = graphCell("cell:join");
+        List<Map<String, Object>> cells = new ArrayList<>();
+        List<Map<String, Object>> edges = new ArrayList<>();
+        List<Map<String, Object>> decompositions = new ArrayList<>();
+        List<String> broadcastEdges = new ArrayList<>();
+        List<String> joinEdges = new ArrayList<>();
+        cells.add(root);
+        for (String leg : legs) {
+            Map<String, Object> scenario = graphCell("cell:scenario:" + leg, map(
+                "altitude", "scenario", "kind", "scenario",
+                "authorityId", "operation:cell:scenario:" + leg, "slot", false));
+            Map<String, Object> entry = graphCell("cell:" + leg, map("parentCellId", "cell:scenario:" + leg));
+            Map<String, Object> tail = graphCell("cell:tail:" + leg, map(
+                "parentCellId", "cell:scenario:" + leg, "kind", "junction",
+                "authorityId", "junction:single-route.v1", "slot", false));
+            cells.add(scenario);
+            cells.add(entry);
+            cells.add(tail);
+            broadcastEdges.add("enter-" + leg);
+            joinEdges.add("settle-" + leg);
+            joinEdges.add("fail-" + leg);
+            decompositions.add(map(
+                "parentCellId", "cell:scenario:" + leg,
+                "entryCellIds", List.of("cell:" + leg),
+                "exitCellIds", List.of("cell:tail:" + leg),
+                "returnBindingAuthorityId", "binding:return:cell:scenario:" + leg));
+            edges.add(graphEdge("enter-" + leg, "broadcast", root, scenario, map("groupId", "dispatch-pair")));
+            edges.add(graphEdge("work-" + leg, "sequence", entry, tail, map()));
+            edges.add(graphEdge("return-" + leg, "return", tail, scenario, map()));
+            edges.add(graphEdge("settle-" + leg, "join", scenario, join, map("groupId", "collect-pair", "joinSlotId", leg)));
+            edges.add(graphEdge("fail-" + leg, "failure", entry, join, map("groupId", "collect-pair", "joinSlotId", leg)));
+        }
+        cells.add(join);
+        Map<String, Object> budget = new LinkedHashMap<>();
+        budget.put("maximumInFlightEffects", effectPermits);
+        Map<String, Object> graph = graph("decomposed-dispatch", root, cells, edges, map());
+        graph.put("graphType", "sda-semantic-execution-graph.v2");
+        graph.put("requiredExecutionFeatures", List.of("declared-concurrent-dispatch.v1"));
+        graph.put("readyArbitration", "causal-activation-order.v1");
+        graph.put("executionBudget", budget);
+        graph.put("decompositions", decompositions);
+        graph.put("dispatchAuthorities", List.of(map(
+            "dispatchAuthorityId", "dispatch-pair.v1",
+            "mode", mode,
+            "legCount", (long) legs.size(),
+            "maximumActiveBranches", capacity,
+            "maximumInFlightEffects", effectPermits,
+            "readyOrder", "declared-edge-order",
+            "branchFailure", "collect",
+            "ownership", "join-before-return")));
+        graph.put("edgeGroups", List.of(
+            map("groupId", "dispatch-pair", "kind", "broadcast", "policy", "all",
+                "edgeIds", broadcastEdges, "dispatchAuthorityId", "dispatch-pair.v1",
+                "completionJoinGroupId", "collect-pair"),
+            map("groupId", "collect-pair", "kind", "join", "policy", "all-required",
+                "edgeIds", joinEdges, "joinCellId", "cell:join", "requiredSlotIds", legs)));
+        return GraphNormalizer.normalizeGraph(graph);
+    }
+
+    private static Map<String, Object> dispatchPlan(Map<String, Object> graph) {
+        String digest = GraphNormalizer.sha256(graph);
+        Map<String, Object> overlay = overlayFor(graph, map());
+        overlay.put("canonicalGraphDigest", digest);
+        Map<String, Object> plan = new LinkedHashMap<>();
+        plan.put("executionEmbodimentPlanType", "consumer-execution-embodiment-plan.v4");
+        plan.put("target", "java");
+        plan.put("canonicalGraph", graph);
+        plan.put("canonicalGraphDigest", digest);
+        plan.put("realizationOverlay", overlay);
+        return plan;
+    }
+
+    private static Map<String, Object> v2CompilationSources(Map<String, Object> extra) {
+        Map<String, Object> sources = new LinkedHashMap<>();
+        sources.put("graphType", "sda-semantic-execution-graph.v2");
+        sources.put("capability", map("capabilityId", "dispatch-v2", "rootScenarioId", "root"));
+        sources.put("requiredExecutionFeatures", List.of("declared-concurrent-dispatch.v1"));
+        sources.put("readyArbitration", "causal-activation-order.v1");
+        sources.put("executionBudget", map("maximumInFlightEffects", 2L));
+        sources.put("scenarios", List.of(map(
+            "scenarioId", "root",
+            "input", map("inputId", "in", "contract", map("contractId", "in.v1")),
+            "event", map("eventId", "event", "executionAuthorityId", "root.v1"),
+            "outcome", map("outcomeId", "out", "contract", map("contractId", "out.v1"), "terminal", true))));
+        sources.put("transitions", List.of());
+        sources.put("executionAuthorities", List.of(map(
+            "id", "root.v1",
+            "owningScenarioId", "root",
+            "operations", List.of(map(
+                "kind", "invoke-port",
+                "operationId", "root.op",
+                "cellId", "cell:root.op",
+                "portId", "transform-port",
+                "providerSlotId", "slot:root.op",
+                "inputContractId", "in.v1",
+                "outcomeContractId", "out.v1")))));
+        sources.put("interfaceAuthority", map(
+            "interfaceAuthorityType", "consumer-interface-authority.v1",
+            "portBindings", List.of(map(
+                "portId", "transform-port",
+                "platformCapabilityId", "sda-declarative-value-port.v1",
+                "configuration", map("outcome", map("carrierType", "out.v1"))))));
+        sources.putAll(extra);
+        return sources;
+    }
+
+    private static List<String> settlementSlots(Map<String, Object> result) {
+        List<String> slots = new ArrayList<>();
+        for (Object item : (List<?>) result.get("outcome")) slots.add(string(object(item).get("slotId")));
+        return slots;
+    }
+
+    private static CompletableFuture<Map<String, Object>> dispatchExecution(
+        SemanticExecutionGraphScheduler scheduler,
+        Object input
+    ) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return scheduler.execute(input);
+            } catch (Exception error) {
+                throw new CompletionException(error);
+            }
+        });
+    }
+
+    private static Map<String, Object> dispatchResult(CompletableFuture<Map<String, Object>> execution) throws Exception {
+        try {
+            return execution.get(30, TimeUnit.SECONDS);
+        } catch (ExecutionException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception exception) throw exception;
+            if (cause instanceof Error fatal) throw fatal;
+            throw error;
+        }
+    }
+
+    private static void awaitLatch(CountDownLatch latch, String what) throws Exception {
+        check(latch.await(10, TimeUnit.SECONDS), "timed out waiting for " + what);
+    }
+
+    private static List<String> stringList(Object value) {
+        List<String> result = new ArrayList<>();
+        if (value instanceof List<?> values) for (Object item : values) result.add(String.valueOf(item));
+        return result;
+    }
+
+    private static final class DispatchHarness {
+        private final List<String> starts = Collections.synchronizedList(new ArrayList<>());
+        private final java.util.Set<String> completed = ConcurrentHashMap.newKeySet();
+        private final AtomicInteger live = new AtomicInteger();
+        private final AtomicInteger maxObserved = new AtomicInteger();
+        private final Map<String, CountDownLatch> started = new LinkedHashMap<>();
+        private final Map<String, CountDownLatch> released = new LinkedHashMap<>();
+        private final Map<String, CountDownLatch> settled = new LinkedHashMap<>();
+        private final Map<String, SemanticExecutionGraphScheduler.Provider> providers = new LinkedHashMap<>();
+        private final List<String> settlements = Collections.synchronizedList(new ArrayList<>());
+        private final CountDownLatch settleP = new CountDownLatch(1);
+
+        private DispatchHarness(List<String> legs, String failing) {
+            providers.put("provider:cell:root", (value, context) ->
+                new SemanticExecutionGraphScheduler.ProviderOutcome(map("branch", "root"), "SUCCESS", "completed"));
+            providers.put("provider:cell:join", (value, context) ->
+                new SemanticExecutionGraphScheduler.ProviderOutcome(value, "SUCCESS", "completed"));
+            for (String leg : legs) {
+                started.put(leg, new CountDownLatch(1));
+                released.put(leg, new CountDownLatch(1));
+                settled.put(leg, new CountDownLatch(1));
+                if (leg.equals(failing)) {
+                    providers.put("provider:cell:" + leg, (value, context) -> {
+                        starts.add(leg);
+                        started.get(leg).countDown();
+                        completed.add(leg);
+                        settled.get(leg).countDown();
+                        throw new IllegalStateException("declared failure from " + leg);
+                    });
+                } else {
+                    providers.put("provider:cell:" + leg, (value, context) -> {
+                        starts.add(leg);
+                        maxObserved.accumulateAndGet(live.incrementAndGet(), Math::max);
+                        started.get(leg).countDown();
+                        try {
+                            if (!released.get(leg).await(10, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException("release timeout for " + leg);
+                            }
+                        } finally {
+                            live.decrementAndGet();
+                            completed.add(leg);
+                            settled.get(leg).countDown();
+                        }
+                        return new SemanticExecutionGraphScheduler.ProviderOutcome(
+                            map("branch", leg), "SUCCESS", "completed");
+                    });
+                }
+            }
+        }
+
+        private SemanticExecutionGraphScheduler.TestimonySink testimonySink() {
+            return entry -> {
+                if (!"edge-execution-testimony.v1".equals(entry.get("testimonyType"))) return;
+                String edgeId = entry.get("edgeId") instanceof String value ? value : null;
+                if (!"settle-a".equals(edgeId) && !"settle-p".equals(edgeId)) return;
+                settlements.add(edgeId);
+                if ("settle-p".equals(edgeId)) settleP.countDown();
+            };
+        }
     }
 
     private static void expectFailureContains(String code, CheckedRunnable action) throws Exception {
