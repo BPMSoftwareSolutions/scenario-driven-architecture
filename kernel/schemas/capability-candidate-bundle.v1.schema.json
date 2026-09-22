@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "capability-candidate-bundle.v1",
+  "title": "Capability candidate bundle",
+  "description": "A model-authored, non-executable filing. It names its author, the source digest, each altitude sub-document (target contractId plus the preflight input/expected it will be judged by), and the placeholder address of the receipt the filing will produce. Filing validates and writes a receipt; it installs no capability row.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "candidateId",
+    "sourceDigest",
+    "author",
+    "altitudes",
+    "receiptRef"
+  ],
+  "properties": {
+    "contractId": {
+      "const": "capability-candidate-bundle.v1"
+    },
+    "candidateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "sourceDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerId",
+        "modelId",
+        "invocationDigest"
+      ],
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "invocationDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "altitudes": {
+      "type": "object",
+      "minProperties": 1,
+      "required": [
+        "capability"
+      ],
+      "propertyNames": {
+        "pattern": "^[a-z][A-Za-z0-9]*$"
+      },
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/capabilityAltitude"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/altitude"
+      }
+    },
+    "receiptRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "namespaceId",
+        "declaredId",
+        "state"
+      ],
+      "properties": {
+        "contractId": {
+          "const": "capability-candidate-receipt.v1"
+        },
+        "namespaceId": {
+          "const": "sidefx:candidates"
+        },
+        "declaredId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.receipt\\.v1$"
+        },
+        "state": {
+          "const": "PENDING"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "altitude": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "preflight"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "preflight": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input",
+            "expected"
+          ],
+          "properties": {
+            "input": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "expected": {
+              "type": "object",
+              "minProperties": 1
+            }
+          }
+        }
+      }
+    },
+    "capabilityAltitude": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "preflight"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "preflight": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "capabilityId",
+            "input",
+            "expected",
+            "disposition"
+          ],
+          "properties": {
+            "capabilityId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "input": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "expected": {
+              "type": "object",
+              "minProperties": 1
+            },
+            "disposition": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -61,9 +61,15 @@ public static class InvocationBoot
                 ObservePhase(name, "completed", duration);
                 return value;
             }
-            catch
+            catch (Exception error)
             {
                 ObservePhase(name, "failed", Elapsed(started));
+                // The engine failure is attributable on the lane, not only on
+                // stderr: the code, the bounded message and the phase travel as
+                // their own declared observation event.
+                var code = error is KernelEntry.CarrierError carrier ? carrier.Code
+                    : GraphObservationFailures.CodeFrom(error.Message);
+                Observe(GraphObservationFailures.Record(name, code, error.Message));
                 throw;
             }
         }

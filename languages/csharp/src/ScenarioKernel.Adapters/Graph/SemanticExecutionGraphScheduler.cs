@@ -353,6 +353,7 @@ public sealed class SemanticExecutionGraphScheduler
                     StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                     cellTestimony.Add(rejectedEntry);
                     observationSink?.Invoke(rejectedEntry);
+                    ObserveFailure(cell, executionId, rootExecutionId, rejected);
                     terminal = rejected;
                     continue;
                 }
@@ -439,6 +440,7 @@ public sealed class SemanticExecutionGraphScheduler
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
             observationSink?.Invoke(cellEntry);
+            ObserveFailure(cell, executionId, rootExecutionId, outcome);
             if (selected.Count == 0)
             {
                 terminal = outcome;
@@ -453,7 +455,8 @@ public sealed class SemanticExecutionGraphScheduler
                 {
                     var bindingAuthorityId = bindingValue.GetValue<string>();
                     if (projectBinding is null) throw new InvalidOperationException($"UNDECLARED_EDGE_BINDING_MECHANIC: '{bindingAuthorityId}'");
-                    edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken);
+                    try { edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken); }
+                    catch (Exception error) { ObserveEdgeFailure(edge, executionId, rootExecutionId, error); throw; }
                 }
                 var admission = "admitted";
                 if (Text(edge, "kind") == "join")
@@ -585,6 +588,61 @@ public sealed class SemanticExecutionGraphScheduler
             cursor = parentExecutionIdByExecutionId.GetValueOrDefault(cursor);
         }
         return rootInput;
+    }
+
+    // A failed or rejected cell outcome is published as its own failure
+    // testimony: the declared code and bounded message plus the cell identity,
+    // so a lane-only consumer can explain the failure without the operator
+    // surface. The cell's own testimony event is unchanged.
+    private static bool IsFailureOutcome(GraphProviderOutcome outcome) =>
+        string.Equals(outcome.Disposition, "failed", StringComparison.Ordinal)
+        || string.Equals(outcome.Disposition, "rejected", StringComparison.Ordinal)
+        || (outcome.OutcomeValue is JsonObject value
+            && value["code"] is JsonValue code
+            && code.TryGetValue<string>(out var codeText)
+            && string.Equals(codeText, "CELL_EXECUTION_FAILED", StringComparison.Ordinal));
+
+    private void ObserveFailure(
+        JsonObject cell,
+        string executionId,
+        string rootExecutionId,
+        GraphProviderOutcome outcome,
+        string phase = "cell-execution")
+    {
+        if (observationSink is null || !IsFailureOutcome(outcome)) return;
+        var value = outcome.OutcomeValue as JsonObject;
+        var code = value?["code"]?.GetValue<string>()
+            ?? outcome.OutcomeVariant
+            ?? (string.Equals(outcome.Disposition, "failed", StringComparison.Ordinal)
+                ? "CELL_EXECUTION_FAILED" : "ADMISSION_REJECTED");
+        var message = value?["message"]?.GetValue<string>() ?? string.Empty;
+        var scope = new JsonObject
+        {
+            ["cellId"] = Text(cell, "cellId"),
+            ["cellAltitude"] = cell["altitude"]?.DeepClone(),
+            ["cellExecutionId"] = executionId,
+            ["rootExecutionId"] = rootExecutionId,
+            ["semanticAddress"] = cell["semanticAddress"]?.DeepClone(),
+            ["disposition"] = outcome.Disposition,
+            ["outcomeVariant"] = outcome.OutcomeVariant
+        };
+        try { observationSink(GraphObservationFailures.Record(phase, code, message, scope)); }
+        catch { /* Observation is not execution authority. */ }
+    }
+
+    private void ObserveEdgeFailure(JsonObject edge, string executionId, string rootExecutionId, Exception error)
+    {
+        if (observationSink is null) return;
+        var scope = new JsonObject
+        {
+            ["edgeId"] = Text(edge, "edgeId"),
+            ["cellExecutionId"] = executionId,
+            ["rootExecutionId"] = rootExecutionId,
+            ["sourceCellId"] = edge["from"]?["cellId"]?.DeepClone(),
+            ["destinationCellId"] = edge["to"]?["cellId"]?.DeepClone()
+        };
+        try { observationSink(GraphObservationFailures.Record("edge-binding", GraphObservationFailures.CodeFrom(error.Message), error.Message, scope)); }
+        catch { /* Observation is not execution authority. */ }
     }
 
     // Graph-v2 bounded concurrent dispatch. One owner loop serializes every
@@ -750,6 +808,7 @@ public sealed class SemanticExecutionGraphScheduler
                 StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                 invocation.CellTestimony.Add(rejectedEntry);
                 observationSink?.Invoke(rejectedEntry);
+                ObserveFailure(cell, executionId, rootExecutionId, rejected);
                 invocation.Terminal = rejected;
                 return;
             }
@@ -1010,6 +1069,7 @@ public sealed class SemanticExecutionGraphScheduler
         StampTiming(cellEntry, cellStartedAt, cellStartedMono);
         invocation.CellTestimony.Add(cellEntry);
         observationSink?.Invoke(cellEntry);
+        ObserveFailure(cell, executionId, rootExecutionId, outcome);
         if (selected.Count == 0)
         {
             invocation.Terminal = outcome;
@@ -1032,7 +1092,8 @@ public sealed class SemanticExecutionGraphScheduler
             {
                 var bindingAuthorityId = bindingValue.GetValue<string>();
                 if (projectBinding is null) throw new InvalidOperationException($"UNDECLARED_EDGE_BINDING_MECHANIC: '{bindingAuthorityId}'");
-                edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken);
+                try { edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken); }
+                catch (Exception error) { ObserveEdgeFailure(edge, executionId, rootExecutionId, error); throw; }
             }
             RecordEdgeTestimony(invocation, edge, executionId, "admitted", edgeIterationId, edgeStartedAt, edgeStartedMono);
             var destination = Text(edge["to"]!.AsObject(), "cellId");

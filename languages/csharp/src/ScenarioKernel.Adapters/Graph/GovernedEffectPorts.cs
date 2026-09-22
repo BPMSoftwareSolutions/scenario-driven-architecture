@@ -228,6 +228,10 @@ public static class GovernedEffectPorts
             ["byteLength"] = 0
         };
         JsonObject? responseShape = null;
+        // The full bounded response body is retained only long enough to publish
+        // the normalized model response when the exchange declares a model
+        // provider; the provider-exchange shape keeps its base64 body and ref.
+        byte[]? responseBody = null;
 
         JsonObject Evidence(
             string disposition = "transport-failed",
@@ -300,6 +304,17 @@ public static class GovernedEffectPorts
             if (requestShape["host"] is not null) record["requestShape"] = requestShape.DeepClone();
             if (responseShape is not null) record["responseShape"] = responseShape.DeepClone();
             try { sink(record); } catch { /* Observation is not execution authority. */ }
+            // The model answer is first-class: a governed exchange that declares
+            // a model provider publishes the normalized response shape as its own
+            // observation event beside the provider-exchange event.
+            if (string.Equals(disposition, "completed", StringComparison.Ordinal))
+            {
+                var modelResponse = ModelResponseObservation(payload, context, responseBody);
+                if (modelResponse is not null)
+                {
+                    try { sink(modelResponse); } catch { /* Observation is not execution authority. */ }
+                }
+            }
         }
 
         // The URL shape keeps host, path and query parameter names (empty or
@@ -408,6 +423,7 @@ public static class GovernedEffectPorts
             var retained = includedResponseHeaders;
             var status = (int)response.StatusCode;
             var redirected = status is >= 300 and < 400;
+            responseBody = body;
             responseShape = ResponseShapeFor(status, retained, body, body.Length, payload, context);
             return Evidence(
                 redirected ? "transport-failed" : status is >= 200 and < 300 ? "completed" : "retained-non-success",
@@ -513,6 +529,52 @@ public static class GovernedEffectPorts
         };
         if (admittedHeaders.Count > 0) shape["headers"] = admittedHeaders.DeepClone();
         return shape;
+    }
+
+    // The declared shape of a normalized model response: the contract, the
+    // decoded answer under the declared observation bound (over it only the
+    // digest and byte length), the provider profile and the exchange lineage.
+    // The provider body is parsed when the provider answered JSON, so the model
+    // answer is first-class testimony rather than base64 inside a body shape.
+    public const string ModelResponseObservationType = "model-response-shape.v1";
+
+    public const string ModelResponseContractId = "model-response.v1";
+
+    public static JsonObject ModelResponseShapeFor(
+        JsonObject payload,
+        GraphExecutionContext context,
+        byte[] body)
+    {
+        JsonNode? normalized;
+        try { normalized = JsonNode.Parse(body); }
+        catch (Exception error) when (error is System.Text.Json.JsonException or ArgumentException)
+        {
+            normalized = JsonValue.Create(Encoding.UTF8.GetString(body));
+        }
+        var contractId = (normalized as JsonObject)?["contractId"]?.GetValue<string>() ?? ModelResponseContractId;
+        var shape = SemanticExecutionGraphScheduler.ObservedShape(contractId, normalized);
+        shape["providerProfileId"] = context.ProviderProfileId ?? "unavailable";
+        shape["lineageId"] = GetString(payload, "lineageId") ?? "unavailable";
+        shape["effectLineage"] = EffectLineage(payload, context.RootExecutionId);
+        return shape;
+    }
+
+    public static JsonObject? ModelResponseObservation(
+        JsonObject payload,
+        GraphExecutionContext context,
+        byte[]? responseBody)
+    {
+        if (responseBody is null || responseBody.Length == 0) return null;
+        if (!string.Equals(GetString(payload, "exchangeKind"), "model-provider", StringComparison.Ordinal)) return null;
+        return new JsonObject
+        {
+            ["observationType"] = ModelResponseObservationType,
+            ["cellId"] = context.CellId,
+            ["cellExecutionId"] = context.CellExecutionId,
+            ["providerProfileId"] = context.ProviderProfileId,
+            ["observedAt"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+            ["modelResponse"] = ModelResponseShapeFor(payload, context, responseBody)
+        };
     }
 
     // The bounded response shape: status, the admitted response headers, the

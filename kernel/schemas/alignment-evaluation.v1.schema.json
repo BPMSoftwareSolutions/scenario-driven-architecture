@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alignment-evaluation.v1",
+  "title": "Alignment evaluation",
+  "description": "A receipt-only evaluation of one candidate bundle across the ten declared alignment dimensions, with the convergence distance (the number of named repairs the evaluator requires before acceptance). It grants no write or install power.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "evaluationId",
+    "candidateId",
+    "bundleDigest",
+    "evaluatorAuthorityId",
+    "dimensions",
+    "convergenceDistance"
+  ],
+  "properties": {
+    "contractId": {
+      "const": "alignment-evaluation.v1"
+    },
+    "evaluationId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "candidateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "bundleDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "evaluatorAuthorityId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent",
+        "scenario",
+        "semantic-altitude",
+        "estate",
+        "topology",
+        "authority",
+        "provider",
+        "proof",
+        "novelty",
+        "admission"
+      ],
+      "properties": {
+        "intent": {
+          "$ref": "#/$defs/dimension"
+        },
+        "scenario": {
+          "$ref": "#/$defs/dimension"
+        },
+        "semantic-altitude": {
+          "$ref": "#/$defs/dimension"
+        },
+        "estate": {
+          "$ref": "#/$defs/dimension"
+        },
+        "topology": {
+          "$ref": "#/$defs/dimension"
+        },
+        "authority": {
+          "$ref": "#/$defs/dimension"
+        },
+        "provider": {
+          "$ref": "#/$defs/dimension"
+        },
+        "proof": {
+          "$ref": "#/$defs/dimension"
+        },
+        "novelty": {
+          "$ref": "#/$defs/dimension"
+        },
+        "admission": {
+          "$ref": "#/$defs/dimension"
+        }
+      }
+    },
+    "convergenceDistance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 2000
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "dimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "findings"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "ALIGNED",
+            "REPAIR",
+            "UNRESOLVED"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      }
+    }
+  }
+}

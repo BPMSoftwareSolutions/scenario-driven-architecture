@@ -79,6 +79,45 @@ public sealed class WindowsLauncherDeveloperTests
     }
 
     [Fact]
+    public void Failure_and_model_observations_reach_the_sink_without_changing_the_cli_streams()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var sink = new ObservationSink();
+        using var fixture = new LauncherFixture();
+        fixture.WriteConfig(compactOutput: true, observabilityUrl: sink.Url);
+        fixture.WriteChild(exitCode: 0, withDiagnostic: true, extraObservations:
+        [
+            """{"observationType":"execution-failure-testimony.v1","failureCode":"CELL_EXECUTION_FAILED","failureMessage":"PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING"}""",
+            """{"observationType":"model-response-shape.v1","modelResponse":{"contractId":"model-response.v1","payload":{"content":"a proposal"}}}"""
+        ]);
+
+        var run = fixture.Run(["--capability", "observe", "dispatch-pair-demo", "--input", "AVGO", "--json"], observe: true);
+
+        Assert.Equal(0, run.ExitCode);
+        // The operator surface remains exactly the declared scenario output.
+        var output = JsonNode.Parse(run.Stdout.Trim());
+        Assert.NotNull(output);
+        Assert.Equal(["contractId", "disposition", "payload"], output!.AsObject().Select(field => field.Key));
+        Assert.Equal("dispatch-pair-result.v1", output.AsObject()["contractId"]!.GetValue<string>());
+        // Only the native diagnostic reaches the error surface; failure and
+        // model testimony travel the observation channel alone.
+        Assert.Contains("native diagnostic", run.Stderr);
+        Assert.DoesNotContain("CELL_EXECUTION_FAILED", run.Stdout + run.Stderr);
+        Assert.DoesNotContain("PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING", run.Stdout + run.Stderr);
+        Assert.DoesNotContain("model-response-shape.v1", run.Stdout + run.Stderr);
+        Assert.DoesNotContain("SFX_OBSERVATION", run.Stdout + run.Stderr);
+        var received = sink.WaitFor(
+            events => events.Any(entry => entry["payload"]?["observationType"]?.GetValue<string>() == "execution-failure-testimony.v1")
+                && events.Any(entry => entry["payload"]?["observationType"]?.GetValue<string>() == "model-response-shape.v1"),
+            TimeSpan.FromSeconds(10));
+        var observationTypes = received.Where(entry => entry["kind"]?.GetValue<string>() == "observation")
+            .Select(entry => entry["payload"]?["observationType"]?.GetValue<string>())
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("execution-failure-testimony.v1", observationTypes);
+        Assert.Contains("model-response-shape.v1", observationTypes);
+    }
+
+    [Fact]
     public void Trace_file_is_written_only_for_an_explicit_trace_flag()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -135,7 +174,7 @@ public sealed class WindowsLauncherDeveloperTests
             File.WriteAllText(Path.Combine(Directory, "sfx.config.json"), config.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
 
-        public void WriteChild(int exitCode, bool withDiagnostic)
+        public void WriteChild(int exitCode, bool withDiagnostic, string[]? extraObservations = null)
         {
             var script = new StringBuilder();
             script.AppendLine("@echo off");
@@ -143,6 +182,8 @@ public sealed class WindowsLauncherDeveloperTests
             script.AppendLine("echo {\"contractId\":\"dispatch-pair-result.v1\",\"disposition\":\"DISPATCH_PAIR_RESOLVED\",\"payload\":{\"price\":321.5,\"currency\":\"USD\",\"company\":{\"fixture\":\"delay\",\"ms\":400}}}");
             script.AppendLine(">&2 echo SFX_OBSERVATION {\"testimonyType\":\"cell-execution-testimony.v1\",\"cellId\":\"cell:scenario:dispatch-pair-demo\"}");
             script.AppendLine(">&2 echo SFX_TIMING {\"observationType\":\"command-timing.v1\",\"clockDomain\":\"kernel\",\"phase\":\"read\",\"status\":\"completed\"}");
+            foreach (var observation in extraObservations ?? [])
+                script.AppendLine(">&2 echo SFX_OBSERVATION " + observation);
             if (withDiagnostic) script.AppendLine(">&2 echo native diagnostic");
             script.AppendLine($"exit /b {exitCode}");
             File.WriteAllText(Path.Combine(Directory, "child.cmd"), script.ToString(), Encoding.ASCII);

@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "capability-candidate-receipt.v1",
+  "title": "Capability candidate receipt",
+  "description": "The receipt a capability-candidate filing writes as an AUTHORITY definition under sidefx:candidates. It records the exact bundle digest, one admission per declared altitude, an alignment placeholder, the (empty in this phase) install chain, and a PENDING review decision. A receipt installs nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "candidateId",
+    "bundleDigest",
+    "admissions",
+    "alignment",
+    "install",
+    "review"
+  ],
+  "properties": {
+    "contractId": {
+      "const": "capability-candidate-receipt.v1"
+    },
+    "candidateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "bundleDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "admissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "altitude",
+          "contractId",
+          "admissionId",
+          "disposition",
+          "reason"
+        ],
+        "properties": {
+          "altitude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "contractId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "admissionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "disposition": {
+            "enum": [
+              "ADMITTED",
+              "HELD"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "alignment": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "evaluationId",
+        "convergenceDistance",
+        "evaluationDigest"
+      ],
+      "properties": {
+        "evaluationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "convergenceDistance": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evaluationDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "install": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "altitudeReceipts"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "CANDIDATE",
+            "INSTALLED",
+            "HELD",
+            "REPLAYED",
+            "SUPERSEDED"
+          ]
+        },
+        "altitudeReceipts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "declaredId",
+              "definitionDigest"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "declaredId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "definitionDigest": {
+                "$ref": "#/$defs/digest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "PENDING",
+            "ACCEPTED",
+            "REPAIR",
+            "REJECTED"
+          ]
+        },
+        "reviewerAuthorityId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 400
+        },
+        "decidedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

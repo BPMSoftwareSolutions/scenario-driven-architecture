@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ScenarioKernel.Adapters.Graph;
 
 namespace ScenarioKernel.Bootstrap;
 
@@ -111,6 +112,20 @@ public static class KernelObservation
 
     private static int Size(JsonObject value) => Encoding.UTF8.GetByteCount(value.ToJsonString(Compact));
 
+    private static string ClipToByteBound(string text, int byteBound)
+    {
+        if (Encoding.UTF8.GetByteCount(text) <= byteBound) return text;
+        var builder = new StringBuilder();
+        var bytes = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (bytes + rune.Utf8SequenceLength > Math.Max(0, byteBound - 3)) break;
+            builder.Append(rune);
+            bytes += rune.Utf8SequenceLength;
+        }
+        return builder.Append('\u2026').ToString();
+    }
+
     public static Func<JsonObject, JsonObject> CreateObservationFilter(JsonNode? authority)
     {
         var observationFields = (authority?["observationFields"] as JsonArray)?
@@ -147,7 +162,14 @@ public static class KernelObservation
             var safe = new JsonObject();
             foreach (var key in observationFields)
             {
-                if (observation.TryGetPropertyValue(key, out var member) && ScalarMember(member))
+                if (!observation.TryGetPropertyValue(key, out var member) || !ScalarMember(member)) continue;
+                // A failure message is declared scalar testimony, but it is a
+                // free-form string: the declared payload bound clips it so an
+                // embedding exception cannot carry unbounded material.
+                if (key == "failureMessage" && member is JsonValue messageValue
+                    && messageValue.TryGetValue<string>(out var message))
+                    safe[key] = JsonValue.Create(ClipToByteBound(message, payloadByteBound));
+                else
                     safe[key] = member?.DeepClone();
             }
             var display = PickDeclared(observation["display"]?[displayName], entryFields);
@@ -191,17 +213,23 @@ public static class KernelObservation
             try
             {
                 var testimonyType = testimony["testimonyType"]?.GetValue<string>();
-                if (testimonyType == "cell-execution-testimony.v1")
+                // Failure testimony is admitted at every selected altitude: a
+                // lane-only consumer must be able to explain a failure even
+                // when no cell of the selected altitude ran.
+                if (testimony["observationType"]?.GetValue<string>() != GraphObservationFailures.ObservationType)
                 {
-                    if (!selectedAltitudes.Contains(testimony["cellAltitude"]?.GetValue<string>() ?? string.Empty)) return;
+                    if (testimonyType == "cell-execution-testimony.v1")
+                    {
+                        if (!selectedAltitudes.Contains(testimony["cellAltitude"]?.GetValue<string>() ?? string.Empty)) return;
+                    }
+                    else if (testimonyType == "edge-execution-testimony.v1")
+                    {
+                        var destination = testimony["destinationCellId"]?.GetValue<string>() ?? string.Empty;
+                        planAltitudeByCellId.TryGetValue(destination, out var altitude);
+                        if (!coversAllAltitudes() && !selectedAltitudes.Contains(altitude ?? string.Empty)) return;
+                    }
+                    else return;
                 }
-                else if (testimonyType == "edge-execution-testimony.v1")
-                {
-                    var destination = testimony["destinationCellId"]?.GetValue<string>() ?? string.Empty;
-                    planAltitudeByCellId.TryGetValue(destination, out var altitude);
-                    if (!coversAllAltitudes() && !selectedAltitudes.Contains(altitude ?? string.Empty)) return;
-                }
-                else return;
                 var observed = (JsonObject)testimony.DeepClone();
                 observed["observedAt"] = Timestamp();
                 observe(observed);
