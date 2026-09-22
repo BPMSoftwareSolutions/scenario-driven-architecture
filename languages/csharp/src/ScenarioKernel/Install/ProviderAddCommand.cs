@@ -24,6 +24,9 @@ public static class ProviderAddCommand
 {
     public const string ChangeContract = "provider-binding-change.v1";
 
+    public const string AddVerb = "add";
+    public const string UpdateVerb = "update";
+
     public const string Help = """
         SideFX provider add (resolver 0)
         Add a provider binding end to end through the declared lifecycle.
@@ -58,19 +61,24 @@ public static class ProviderAddCommand
           --help, -h          Show this help
         """;
 
-    public static async Task<int> RunAsync(string[] argv, TextWriter stdout, TextWriter stderr)
+    public static Task<int> RunAsync(string[] argv, TextWriter stdout, TextWriter stderr) =>
+        RunVerbAsync(argv, stdout, stderr, AddVerb, Help);
+
+    internal static async Task<int> RunVerbAsync(string[] argv, TextWriter stdout, TextWriter stderr, string verb, string help)
     {
+        var failedDisposition = $"PROVIDER_{verb.ToUpperInvariant()}_FAILED";
         try
         {
             var options = Parse(argv);
             if (options["help"]?.GetValue<bool>() == true)
             {
-                stdout.Write(Help);
+                stdout.Write(help);
                 return 0;
             }
-            var report = await ExecuteAsync(options, stderr);
+            var report = await ExecuteForVerbAsync(options, stderr,
+                new Dependencies(AuthorAsync, VerifyAsync, RunNode), verb);
             stdout.Write(report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
-            return report["disposition"]?.GetValue<string>() == "PROVIDER_ADD_FAILED" ? 4 : 0;
+            return report["disposition"]?.GetValue<string>() == failedDisposition ? 4 : 0;
         }
         catch (KernelInstallException error)
         {
@@ -143,10 +151,16 @@ public static class ProviderAddCommand
         Func<string, int, string[], NodeRun> Run);
 
     public static Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr) =>
-        ExecuteAsync(options, stderr, new Dependencies(AuthorAsync, VerifyAsync, RunNode));
+        ExecuteForVerbAsync(options, stderr, new Dependencies(AuthorAsync, VerifyAsync, RunNode), AddVerb);
 
-    internal static async Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr, Dependencies dependencies)
+    internal static Task<JsonObject> ExecuteAsync(JsonObject options, TextWriter stderr, Dependencies dependencies) =>
+        ExecuteForVerbAsync(options, stderr, dependencies, AddVerb);
+
+    internal static async Task<JsonObject> ExecuteForVerbAsync(
+        JsonObject options, TextWriter stderr, Dependencies dependencies, string verb)
     {
+        var update = verb == UpdateVerb;
+        var failedDisposition = $"PROVIDER_{verb.ToUpperInvariant()}_FAILED";
         var specText = ReadInput(options);
         if (JsonNode.Parse(specText) is not JsonObject spec)
             throw new KernelInstallException("PROVIDER_SPEC_INVALID", "The change document must be a JSON object.", 2);
@@ -155,6 +169,7 @@ public static class ProviderAddCommand
             ?? throw new KernelInstallException("PROVIDER_SPEC_INVALID", "The change document declares no providerId.", 2);
         var capabilityId = OptionalText(spec, "capabilityId")
             ?? throw new KernelInstallException("PROVIDER_SPEC_INVALID", "The change document declares no capabilityId.", 2);
+        if (update) ValidateSupersession(spec);
 
         var bootConfiguration = RuntimeConfiguration.ReadKernelBootConfiguration();
         if (OptionalText(options, "config") is { } configFile)
@@ -164,13 +179,14 @@ public static class ProviderAddCommand
         var stages = new JsonArray();
         var report = new JsonObject
         {
-            ["command"] = "provider add",
+            ["command"] = $"provider {verb}",
             ["providerId"] = providerId,
             ["capabilityId"] = capabilityId,
-            ["disposition"] = "PROVIDER_ADD_STARTED",
+            ["disposition"] = $"PROVIDER_{verb.ToUpperInvariant()}_STARTED",
             ["installed"] = false,
             ["stages"] = stages
         };
+        if (update) report["update"] = UpdateSummary(spec);
 
         // ------------------------------------------------ stage 1: author
         var authoring = await dependencies.Author(spec, providerId, bootConfiguration);
@@ -205,12 +221,12 @@ public static class ProviderAddCommand
         // ------------------------------------------------ stage 2: prepare the declared change
         var slug = Slug(providerId);
         var workspace = Path.GetFullPath(OptionalText(options, "workspace")
-            ?? Path.Combine(Path.GetTempPath(), "sfx", "provider-add"));
-        // Each invocation owns its request; concurrent adds cannot overwrite it
+            ?? Path.Combine(Path.GetTempPath(), "sfx", $"provider-{verb}"));
+        // Each invocation owns its request; concurrent changes cannot overwrite it
         // between dry-run and install.
         workspace = Path.Combine(workspace, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workspace);
-        var changeFile = Path.Combine(workspace, $"provider-add-{slug}.change.json");
+        var changeFile = Path.Combine(workspace, $"provider-{verb}-{slug}.change.json");
         var changeRequest = CreateChangeRequest(change);
         File.WriteAllText(changeFile, changeRequest.ToJsonString());
         var sdaRoot = ResolveSdaRoot(options, bootConfiguration);
@@ -218,13 +234,20 @@ public static class ProviderAddCommand
         if (!File.Exists(runner))
             throw new KernelInstallException("LIFECYCLE_RUNNER_NOT_FOUND",
                 $"No lifecycle runner at {runner}; supply --sda-root.", 4);
+        // The child resolves the boot credential itself, but it must resolve it
+        // against the same invocation ground the command's own pinned session
+        // used. Forwarding the resolved boot file with `sdaRoot` pinned to this
+        // checkout keeps the child's host realization (the vault key custody)
+        // identical to the CLI path; a boot file whose `sdaRoot` names the
+        // install directory resolves no runtime tree there and fails
+        // VAULT_SEALED from the child context.
+        var bootFile = ForwardBootConfiguration(options, sdaRoot, workspace);
 
         NodeRun Run(string mode, params string[] extra)
         {
             var arguments = new List<string> { mode, changeFile };
             arguments.AddRange(extra);
-            if (OptionalText(options, "config") is { } configurationFile)
-                arguments.AddRange(["--config", Path.GetFullPath(configurationFile)]);
+            arguments.AddRange(["--config", bootFile]);
             return dependencies.Run(runner, timeoutMs, arguments.ToArray());
         }
         var prepared = Run("prepare");
@@ -235,7 +258,7 @@ public static class ProviderAddCommand
             || preparation["authorityDigest"] is null || preparation["parametersDigest"] is null || preparation["modelId"] is null)
         {
             prepareStage["error"] = Trim(prepared.StandardError);
-            report["disposition"] = "PROVIDER_ADD_FAILED";
+            report["disposition"] = failedDisposition;
             return report;
         }
         changeRequest["authorityDigest"] = preparation["authorityDigest"]!.DeepClone();
@@ -251,7 +274,7 @@ public static class ProviderAddCommand
         stages.Add(LifecycleStage("dry-run", dryRun, expectCommit: false));
         if (!LifecycleSucceeded(dryRun, "ROLLED_BACK"))
         {
-            report["disposition"] = "PROVIDER_ADD_FAILED";
+            report["disposition"] = failedDisposition;
             return report;
         }
 
@@ -265,7 +288,7 @@ public static class ProviderAddCommand
         if (!LifecycleSucceeded(preflightRun, "ROLLED_BACK") || !OutcomeMatches(preflightOutcome, expected))
         {
             preflightStage["disposition"] = "FAILED";
-            report["disposition"] = "PROVIDER_ADD_FAILED";
+            report["disposition"] = failedDisposition;
             return report;
         }
 
@@ -282,7 +305,7 @@ public static class ProviderAddCommand
         stages.Add(LifecycleStage("install", installRun, expectCommit: true));
         if (!LifecycleSucceeded(installRun, "COMMITTED"))
         {
-            report["disposition"] = "PROVIDER_ADD_FAILED";
+            report["disposition"] = failedDisposition;
             return report;
         }
         report["installed"] = true;
@@ -296,11 +319,81 @@ public static class ProviderAddCommand
         if (!OutcomeMatches(verified["outcome"] as JsonObject, verify?["expected"] as JsonObject ?? expected))
         {
             verified["disposition"] = "FAILED";
-            report["disposition"] = "PROVIDER_ADD_FAILED";
+            report["disposition"] = failedDisposition;
             return report;
         }
-        report["disposition"] = "PROVIDER_ADD_INSTALLED";
+        report["disposition"] = $"PROVIDER_{verb.ToUpperInvariant()}_INSTALLED";
         return report;
+    }
+
+    /// <summary>
+    /// Update semantics are intentional revision: the document must name the
+    /// binding version it supersedes, and the revision must mint a new binding
+    /// identity. Add accepts a document without a supersession record; update
+    /// refuses one, so an in-place overwrite can never be called an update.
+    /// </summary>
+    private static void ValidateSupersession(JsonObject spec)
+    {
+        var supersedes = spec["supersedes"] as JsonObject;
+        var previousBindingId = supersedes is null ? null : OptionalText(supersedes, "bindingId");
+        if (previousBindingId is null)
+            throw new KernelInstallException("PROVIDER_UPDATE_SUPERSESSION_REQUIRED",
+                "provider update requires supersedes.bindingId: the binding version this change supersedes.", 2);
+        if (OptionalText(spec, "bindingId") == previousBindingId)
+            throw new KernelInstallException("PROVIDER_UPDATE_IN_PLACE_REJECTED",
+                $"provider update must mint a new bindingId; in-place revision of {previousBindingId} is refused.", 2);
+    }
+
+    /// <summary>
+    /// The update's declared lineage and preserved credential authority, carried
+    /// in the report. The change document itself remains the only source of the
+    /// new version; the summary names what it supersedes and the credential it
+    /// keeps, so a reviewer sees the retention without reading the workspace.
+    /// </summary>
+    private static JsonObject UpdateSummary(JsonObject spec)
+    {
+        var supersedes = spec["supersedes"] as JsonObject ?? new JsonObject();
+        var credential = spec["credential"] as JsonObject ?? new JsonObject();
+        var route = spec["route"] as JsonObject ?? new JsonObject();
+        return new JsonObject
+        {
+            ["previousBindingId"] = supersedes["bindingId"]?.DeepClone(),
+            ["previousRouteId"] = supersedes["routeId"]?.DeepClone(),
+            ["bindingId"] = spec["bindingId"]?.DeepClone(),
+            ["routeId"] = route["routeId"]?.DeepClone(),
+            ["credentialReference"] = credential["referenceName"]?.DeepClone(),
+            ["credentialInjectionRuleId"] = credential["injectionRuleId"]?.DeepClone()
+        };
+    }
+
+    /// <summary>
+    /// Writes the child's boot file: the declared runtime configuration with
+    /// <c>sdaRoot</c> pinned to the resolved checkout. The child then resolves
+    /// the host credential-store realization (and the declared change runtime)
+    /// from the same ground the caller's invocation used, instead of a relative
+    /// installed root that carries no runtime tree. Nothing secret is copied:
+    /// the boot file holds the same non-secret locator, realization selection
+    /// and bounds the caller declared.
+    /// </summary>
+    internal static string ForwardBootConfiguration(JsonObject options, string sdaRoot, string workspace)
+    {
+        JsonObject config;
+        if (OptionalText(options, "config") is { } configurationFile)
+        {
+            var declared = Path.GetFullPath(configurationFile);
+            config = JsonNode.Parse(File.ReadAllText(declared).TrimStart('\uFEFF')) as JsonObject
+                ?? throw new KernelInstallException("RUNTIME_CONFIGURATION_REJECTED",
+                    $"No runtime configuration object at {declared}.", 4);
+        }
+        else
+        {
+            config = new JsonObject { ["configurationType"] = "sfx-database-memory-runtime.v1" };
+        }
+        if (config["configurationType"] is null) config["configurationType"] = "sfx-database-memory-runtime.v1";
+        config["sdaRoot"] = sdaRoot;
+        var bootFile = Path.Combine(workspace, "provider-boot.json");
+        File.WriteAllText(bootFile, config.ToJsonString());
+        return bootFile;
     }
 
     private static async Task<JsonObject> AuthorAsync(JsonObject spec, string providerId, KernelBootConfiguration bootConfiguration)

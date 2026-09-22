@@ -26,7 +26,7 @@ public static class KernelInstallCommand
           ScenarioKernel.exe switch  --estate <dir> (--manifest FILE | --install-root DIR) [--deliveries a,b]
           ScenarioKernel.exe provision [--install-root DIR] [--estate DIR] [options]   (secret on stdin)
           ScenarioKernel.exe accept  [--install-root DIR] [--manifest FILE] [--timeout MS]
-          ScenarioKernel.exe provider add --input <spec.json> [--sda-root DIR] [--dry-run]
+          ScenarioKernel.exe provider add|update --input <spec.json> [--sda-root DIR] [--dry-run]
 
         Options:
           --rid NAME              win-x64 | osx-x64 | osx-arm64 | linux-x64 | linux-arm64 (default: host)
@@ -59,7 +59,9 @@ public static class KernelInstallCommand
         declared model.install_provider_binding_change mechanic, drives the
         standard lifecycle (dry run, from-transaction preflight, install) and
         verifies the installed route with a live invocation. A HELD authoring
-        result installs nothing. Run `provider add --help` for its options.
+        result installs nothing. provider update drives the same lifecycle for an
+        intentional revision that names the binding version it supersedes.
+        Run `provider add --help` or `provider update --help` for their options.
         """;
 
     public static async Task<int> RunAsync(string[] argv, TextWriter stdout, TextWriter stderr)
