@@ -24,6 +24,7 @@ Success criteria: one real feature flows from objective to an invocable capabili
 6. **No model write authority.** Tools execute declared mechanics; model output is a candidate; admission is declared authority.
 7. **Observability feeds the build.** Each phase proves itself on the lane (shapes, failure testimony, `modelResponse`), not only in SQL.
 8. **No commits by agents.** Agents report; the coordinator commits and pushes.
+9. **Evidence hygiene.** Raw run captures (stdout/stderr, SSE ndjson, trace files, input fixtures) never enter `docs/`. They live in temp or a gitignored estate evidence area; docs carry the analysis plus, where the pattern requires, validated inspection SQL and classified CRUD operations only.
 
 ## 3. Agent topology
 
