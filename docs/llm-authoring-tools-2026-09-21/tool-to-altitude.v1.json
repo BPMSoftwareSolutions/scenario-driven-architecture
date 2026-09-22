@@ -1,0 +1,1510 @@
+[
+  {
+    "toolId": "inventory.read",
+    "catalogRef": "S1",
+    "altitude": "shared",
+    "purpose": "Read the estate inventory, mechanic catalogue, provider catalogues and one capability's assembled declarations so the model reuses before inventing.",
+    "classification": "COMPOSE_EXISTING",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "sfx capability list/find/reveal and sfx provider list/reveal are callable; model.inspect_capability @capability_id and the mechanic-definitions boot read are SQL/runner only; no capability wrapper for mechanic-definitions exists."
+    },
+    "implementation": {
+      "mechanism": "Declared reads: list-capabilities; provider catalogue/configuration reads; model.inspect_capability; selected boot read mechanic-definitions.",
+      "reuse": [
+        "E:sql/migrations/declare-list-capabilities.sql:99-121",
+        "E:sql/migrations/declare-provider-command-reads.sql:294-317",
+        "E:sql/schema/authoring-procedures.sql:589-668",
+        "E:sql/migrations/declare-change-family-admission.sql:87 (mechanic-definitions read)"
+      ]
+    },
+    "input": {
+      "contractId": "provider-catalogue-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contractId"],
+        "properties": {
+          "contractId": { "const": "provider-catalogue-request.v1" },
+          "capabilityId": { "type": "string" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "provider-catalogue-result.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["providers"],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "providerId": { "type": "string" },
+                "endpoints": { "type": "array" },
+                "capabilities": { "type": "array" }
+              }
+            }
+          },
+          "mechanicDefinitions": { "type": "array" }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "capability.search",
+    "catalogRef": "S2",
+    "altitude": "shared",
+    "purpose": "Find existing capabilities, contracts, scenarios and mechanics matching an intent before authoring: the reuse predicate's input.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "Exact find is callable but find 'market price' returns outcome:null, exit 0 (G1 bug); the semantic pipeline's projection bindings are retired and its corpus is frozen at 108 units."
+    },
+    "implementation": {
+      "mechanism": "find scenario of list-capabilities (literal substring) and the semantic pipeline resolve -> construct -> retrieve -> ground -> bind.",
+      "reuse": [
+        "E:sql/migrations/declare-list-capabilities.sql:99-121",
+        "E:docs/implementation-plan-capability-demand-flywheel.md:157-164",
+        "E:sql/migrations/compose-declared-projection-chain-bindings.sql (retires projected bindings)"
+      ]
+    },
+    "input": {
+      "contractId": "list-capabilities-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "output": {
+      "contractId": "list-capabilities-result.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["capabilities"],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "capabilityId": { "type": "string" },
+                "name": { "type": "string" },
+                "matchedFields": { "type": "string" },
+                "definitionDigest": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "capability.read",
+    "catalogRef": "S3",
+    "altitude": "shared",
+    "purpose": "Read one capability's declared meaning, scenario authority, installed document and retained circuit.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "yes", "reason": "sfx capability reveal --as meaning|circuit and the declared reads are live." },
+    "implementation": {
+      "mechanism": "Declared read capabilities read-capability-meaning, read-scenario-authority, read-declared-authority, read-declared-capability-document, read-retained-publication.",
+      "reuse": [
+        "E:sql/migrations/declare-read-capability-meaning.sql",
+        "E:sql/migrations/declare-read-scenario-authority.sql",
+        "E:sql/migrations/declare-read-retained-publication.sql",
+        "E:examples/json-authoring/read-declared-capability-document.authority.json:9-20"
+      ]
+    },
+    "input": {
+      "contractId": "read-capability-meaning-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId"],
+        "properties": { "capabilityId": { "type": "string" } }
+      }
+    },
+    "output": {
+      "contractId": "read-declared-capability-document-result.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "documentInstalled": { "type": "boolean" },
+          "documentDigest": { "type": ["string", "null"] },
+          "document": { "type": ["object", "null"] }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "contract.read",
+    "catalogRef": "S4",
+    "altitude": "shared",
+    "purpose": "Resolve a contract id to its version, schema bytes, digest, faces and owner: 'does this contract already exist?'.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "No contract-inventory read capability is declared; only ad-hoc inspection SQL exists (T:altitude-inspect-sql.md section 4)." },
+    "implementation": {
+      "mechanism": "PROPOSED statement-only declared read over model.contract / model.contract_version / model.schema_object / source.content_object, following the read-declared-capability-document reader pattern.",
+      "reuse": [
+        "E:sql/migrations/declare-read-declared-capability-document.sql:98 (declared-read statement pattern)",
+        "E:sql/schema/declare-scenario.sql:37-66 (declare_contract row shape)",
+        "T:altitude-inspect-sql.md section 4; T:10-validation-all-altitudes.sql"
+      ]
+    },
+    "input": {
+      "contractId": "contract-inventory-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contractId"],
+        "properties": { "contractId": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "output": {
+      "contractId": "contract-inventory-result.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "exists"],
+        "properties": {
+          "contractId": { "type": "string" },
+          "exists": { "type": "boolean" },
+          "definitionDigest": { "type": ["string", "null"] },
+          "schemaDigest": { "type": ["string", "null"] },
+          "schema": { "type": ["object", "null"] },
+          "faceBindings": { "type": "array" }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "preflight.run",
+    "catalogRef": "S5",
+    "altitude": "shared",
+    "purpose": "Prepare/dry-run/preflight/install/verify a declared change under the kind's declared verification recipe: the proof gate for every altitude.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "yes", "reason": "run-declared-change.mjs modes and the two declared recipes are live; preflight always rolls back, install mode commits through the kind's installer." },
+    "implementation": {
+      "mechanism": "declared-change.v1 executor: scope assertion, admission read, guard observe/disable/restore, granted installer call, result-contract assertion; verification recipes capability-invocation and capability-fixtures.",
+      "reuse": [
+        "SDA:languages/typescript/src/kernel/bootstrap/declared-change.mjs:14-202",
+        "SDA:languages/typescript/src/kernel/bootstrap/change-verification.mjs:12-78",
+        "SDA:run-declared-change.mjs:9-31"
+      ]
+    },
+    "input": {
+      "contractId": "declared-change.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contractId", "changeKind", "payload"],
+        "properties": {
+          "contractId": { "const": "declared-change.v1" },
+          "changeKind": { "type": "string", "minLength": 1 },
+          "payload": { "type": "object", "required": ["contractId"] }
+        }
+      }
+    },
+    "output": {
+      "contractId": "change-admitted.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["disposition", "reason"],
+        "properties": {
+          "disposition": { "enum": ["ADMITTED", "HELD"] },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "per payload changeKind (provider-binding | scenario-registration | capability-candidate | PROPOSED content kinds)",
+      "installer": "per kind granted procedure",
+      "receipt": "change-admitted.v1 plus the kind's result contract"
+    },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "candidate.file",
+    "catalogRef": "S6",
+    "altitude": "shared",
+    "purpose": "File one model-authored capability-candidate bundle as a reviewable receipt with per-altitude admissions, digest and author pins; installs nothing.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "The capability-candidate kind is live in the estate (authority content digest sha256:7c30b9f44eb6c9fe3c0a611c3f5d739cdd3ba00eeb6dd9385bbd1bf6a1eccf79); invocation is through run-declared-change lifecycle modes, not a standalone CLI tool."
+    },
+    "implementation": {
+      "mechanism": "Declared change kind capability-candidate; observation admission admit-capability-candidate (writes nothing); installer model.register_capability_candidate writes exactly one AUTHORITY receipt under sidefx:candidates.",
+      "reuse": [
+        "E:sql/migrations/declare-capability-candidate-filing.sql:40-76,111-120",
+        "SDA:kernel/schemas/capability-candidate-bundle.v1.schema.json:1-184",
+        "SDA:kernel/schemas/capability-candidate-receipt.v1.schema.json"
+      ]
+    },
+    "input": {
+      "contractId": "capability-candidate-bundle.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contractId", "candidateId", "capabilityId", "source", "author", "altitudes", "receiptRef"],
+        "properties": {
+          "contractId": { "const": "capability-candidate-bundle.v1" },
+          "candidateId": { "type": "string" },
+          "capabilityId": { "type": "string" },
+          "source": { "type": "object", "properties": { "objective": { "type": "string" }, "requestDigest": { "type": "string" }, "authoringContextDigest": { "type": "string" } } },
+          "author": { "type": "object", "required": ["providerId", "modelId", "invocationDigest"], "properties": { "providerId": { "type": "string" }, "modelId": { "type": "string" }, "invocationDigest": { "type": "string" } } },
+          "altitudes": {
+            "type": "object",
+            "properties": {
+              "feature": { "type": "object" },
+              "capability": { "type": "object", "required": ["contractId", "preflight"] },
+              "contracts": { "type": "array" },
+              "scenarios": { "type": "array" },
+              "transformations": { "type": "array" },
+              "executionAuthorities": { "type": "array" },
+              "ports": { "type": "array" },
+              "interface": { "type": "object" },
+              "fixtures": { "type": "array" }
+            }
+          },
+          "preflight": { "type": "object", "properties": { "scenarioId": { "type": "string" }, "input": { "type": "object" }, "expected": { "type": "object" } } },
+          "receiptRef": { "type": "object", "properties": { "contractId": { "const": "capability-candidate-receipt.v1" }, "namespaceId": { "const": "sidefx:candidates" }, "declaredId": { "type": "string" }, "state": { "const": "PENDING" } } },
+          "review": { "type": "object", "properties": { "requestedProfile": { "type": "string" }, "reviewerAuthorityId": { "type": "string" } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "capability-candidate-filed.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["result_set", "candidate_id", "bundle_digest"],
+        "properties": {
+          "result_set": { "enum": ["candidate_filed", "already_installed"] },
+          "candidate_id": { "type": "string" },
+          "bundle_digest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "capability-candidate",
+      "installer": "model.register_capability_candidate",
+      "receipt": "capability-candidate-filed.v1 / capability-candidate-receipt.v1 under sidefx:candidates"
+    },
+    "writeClass": "propose"
+  },
+  {
+    "toolId": "candidate.read",
+    "catalogRef": "S7",
+    "altitude": "shared",
+    "purpose": "Read the current candidate receipt, its per-altitude admissions, alignment result and review decision.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "No candidate reader is declared; the receipt is stored as an AUTHORITY definition under sidefx:candidates and is readable by ad-hoc inspection SQL only." },
+    "implementation": {
+      "mechanism": "PROPOSED statement-only declared read over analysis.v_selected_semantic_definition (object_kind='AUTHORITY', namespace_id='sidefx:candidates'), the same view the installer reads.",
+      "reuse": [
+        "E:sql/migrations/declare-capability-candidate-filing.sql:54-56",
+        "SDA:kernel/schemas/capability-candidate-receipt.v1.schema.json"
+      ]
+    },
+    "input": {
+      "contractId": "candidate-receipt-read-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidateId"],
+        "properties": { "candidateId": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "output": {
+      "contractId": "capability-candidate-receipt.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "candidateId", "bundleDigest", "admissions", "review"],
+        "properties": {
+          "contractId": { "const": "capability-candidate-receipt.v1" },
+          "candidateId": { "type": "string" },
+          "bundleDigest": { "type": "string" },
+          "admissions": { "type": "array", "items": { "type": "object", "properties": { "altitude": { "type": "string" }, "admissionId": { "type": "string" }, "disposition": { "enum": ["ADMITTED", "HELD"] }, "reason": { "type": "string" } } } },
+          "alignment": { "type": ["object", "null"] },
+          "install": { "type": "object", "properties": { "disposition": { "type": "string" }, "altitudeReceipts": { "type": "array" } } },
+          "review": { "type": "object", "properties": { "decision": { "enum": ["PENDING", "ACCEPTED", "REPAIR", "REJECTED"] }, "reviewerAuthorityId": { "type": ["string", "null"] }, "decidedAt": { "type": ["string", "null"] } } }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "observation.read",
+    "catalogRef": "S8",
+    "altitude": "shared",
+    "purpose": "Stream or read the invocation's testimony: cell/edge timing, provider exchange request/response, and (prepared) modelResponse and failure testimony.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "sfx capability observe --json [--trace] is live; the failureCode/failureMessage and modelResponse telemetry extension is not installed in the live estate (validated 2026-09-21: no telemetry row contains those members)."
+    },
+    "implementation": {
+      "mechanism": "Declared observation reads read-observation-projection, read-observation-telemetry-authority, read-invocation-timing; the lane never changes the outcome.",
+      "reuse": [
+        "E:sql/migrations/declare-observation-projection.sql:432-436",
+        "E:sql/migrations/extend-observation-telemetry-shapes.sql:46-53",
+        "E:sql/migrations/extend-observation-failure-testimony.sql:53-58 (worktree, not live)",
+        "E:docs/capability-command-surface.md:98-148"
+      ]
+    },
+    "input": {
+      "contractId": "observation-projection-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contractId", "payload"],
+        "properties": {
+          "contractId": { "const": "observation-projection-request.v1" },
+          "payload": { "type": "object", "additionalProperties": true }
+        }
+      }
+    },
+    "output": {
+      "contractId": "observation-projection.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["projectionType", "overlay", "story"],
+        "properties": {
+          "projectionType": { "const": "observation-projection.v1" },
+          "overlay": { "type": "object" },
+          "story": { "type": "object" },
+          "modelResponse": { "type": ["object", "null"] },
+          "failureCode": { "type": ["string", "null"] },
+          "failureMessage": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "capability.document.install",
+    "catalogRef": "S9",
+    "altitude": "shared",
+    "purpose": "Install a whole capability (meaning, contracts, scenarios/I-E-O, operations/ports, interface) from one sidefx-capability-authority.v1 document.",
+    "classification": "COMPOSE_EXISTING",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "model.declare_capability_document is live and idempotent, but it is callable only through the migration lifecycle today; no admitted capability-authoring kind exists."
+    },
+    "implementation": {
+      "mechanism": "model.declare_capability_document delegating to scaffold_capability, declare_contract, declare_scenario, author_capability_meaning, configure_interface; REPLACE guarded to a new capability id by the PROPOSED kind.",
+      "reuse": [
+        "E:sql/migrations/declare-json-authoring-surface.sql:57-99,128-230",
+        "E:examples/json-authoring/",
+        "E:docs/json-authoring-surface.md:27-68"
+      ]
+    },
+    "input": {
+      "contractId": "sidefx-capability-authority.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["document", "capabilityId", "meaning", "contracts", "scenarios"],
+        "properties": {
+          "document": { "const": "sidefx-capability-authority.v1" },
+          "capabilityId": { "type": "string" },
+          "meaning": { "type": "object", "properties": { "intent": { "type": "string" }, "outcome": { "type": "string" }, "experience": { "type": "object" } } },
+          "cli": { "type": ["object", "null"] },
+          "contracts": { "type": "array", "items": { "type": "object", "required": ["id", "schema"] } },
+          "scenarios": { "type": "array" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "capability-document-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["result_set", "capability_id"],
+        "properties": {
+          "result_set": { "enum": ["installed", "unchanged"] },
+          "capability_id": { "type": "string" },
+          "document_digest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "none today / PROPOSED capability-authoring",
+      "installer": "model.declare_capability_document",
+      "receipt": "AUTHORITY CAPABILITY_DOCUMENT definition under sidefx:capability-documents"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "intent.parse",
+    "altitude": "altitude-1",
+    "purpose": "Parse free text into a declared intent {capability,input} and the capability identity it targets.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "yes", "reason": "sfx capability invoke request-capability-from-objective is live through the governed Gemini exchange (placement B)." },
+    "implementation": {
+      "mechanism": "Live agent lane request-capability-from-objective with structured-generation response policy {capability,input} through the governed model exchange; placement A may bind the admitted connector port.",
+      "reuse": [
+        "E:sql/migrations/declare-agent-capability.sql:37,56-99,164-166,211",
+        "E:sql/migrations/declare-agent-relevance-filter.sql:146-187",
+        "SDA:docs/observability-capability-coverage-2026-09-21/run-findings.md:84 (live proof)"
+      ]
+    },
+    "input": {
+      "contractId": "agent-objective-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["payload"],
+        "properties": {
+          "payload": { "type": "object", "required": ["objective"], "properties": { "objective": { "type": "string", "minLength": 1 } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "capability-proposal.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["capability", "input"],
+        "properties": {
+          "capability": { "type": "string" },
+          "input": { "type": "string" }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "normalizedResponse.structuredValue in governed-model-response-evidence.v1" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "feature.resolve",
+    "altitude": "altitude-1",
+    "purpose": "Deterministically resolve a feature reference into canonical {capabilityId,scenarioId,inputId,inputContractId,eventId,eventAuthorityId,outcomeId,outcomeContractId}.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "The port sda-canonical-capability-feature-resolution-port.v1 is admitted but its consumer overlay binding is missing (SEMANTIC_EXECUTION_GRAPH_OVERLAY_BINDING_MISSING)." },
+    "implementation": {
+      "mechanism": "Deterministic port sda-canonical-capability-feature-resolution-port.v1 with configuration governedRootRefs.",
+      "reuse": [
+        "SDA:languages/typescript/runtimes/node/canonical-capability-feature-resolution-provider.mjs:38-120",
+        "SDA:docs/observability-capability-coverage-2026-09-21/run-findings.md:14"
+      ]
+    },
+    "input": {
+      "contractId": "capability-feature-authoring-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["capabilityId"],
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "featureReference": { "type": "string" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "canonical-capability-feature.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["capabilityId", "scenarioId", "inputId", "inputContractId", "eventId", "eventAuthorityId", "outcomeId", "outcomeContractId"],
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "scenarioId": { "type": "string" },
+          "inputId": { "type": "string" },
+          "inputContractId": { "type": "string" },
+          "eventId": { "type": "string" },
+          "eventAuthorityId": { "type": "string" },
+          "outcomeId": { "type": "string" },
+          "outcomeContractId": { "type": "string" }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "feature.pin",
+    "altitude": "altitude-1",
+    "purpose": "Persist parsed feature bytes and the scenario pins they own.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "model.declare_capability_feature exists, but no feature-binding-change kind is admitted and no feature parser exists; today the write is migration DML only." },
+    "implementation": {
+      "mechanism": "model.declare_capability_feature under a PROPOSED feature-binding-change kind (pinning-only, no parse claim).",
+      "reuse": [
+        "E:sql/schema/declare-scenario.sql:253-286",
+        "SDA:docs/model-at-each-authoring-altitude-2026-09-21/candidate-admit-pipeline.md:289"
+      ]
+    },
+    "input": {
+      "contractId": "feature-binding-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "capabilityId", "feature", "pins"],
+        "properties": {
+          "contractId": { "const": "feature-binding-change.v1" },
+          "capabilityId": { "type": "string" },
+          "feature": { "type": "object", "properties": { "text": { "type": "string" }, "digest": { "type": "string" } } },
+          "pins": { "type": "array", "items": { "type": "object", "properties": { "scenarioId": { "type": "string" } } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "feature-binding-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["capability_id", "feature_version_digest"],
+        "properties": {
+          "capability_id": { "type": "string" },
+          "feature_version_digest": { "type": "string" },
+          "pinned_scenarios": { "type": "array" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED feature-binding-change",
+      "installer": "model.declare_capability_feature (through a PROPOSED document wrapper)",
+      "receipt": "PROPOSED feature-binding-installed.v1"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "meaning.author",
+    "altitude": "altitude-2",
+    "purpose": "Author the capability meaning: name, userStory{actor,intent,outcome}, experience{experienceId,actor,promise,observableConditions[]}.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "The model child obtain-scenario-meaning-testimony is retired (PROJECTED_CAPABILITY_BINDING_REFERENCE_MISSING); the writer and carrier exist." },
+    "implementation": {
+      "mechanism": "Model placement A/B produces the bounded-scenario-meaning fragment; writer model.author_capability_meaning or the capability altitude of model.declare_capability_document under PROPOSED capability-authoring.",
+      "reuse": [
+        "E:sql/schema/authoring-procedures.sql:1722-1773",
+        "E:sql/migrations/declare-json-authoring-surface.sql:176-185",
+        "E:sql/migrations/compose-declared-projection-chain-bindings.sql (retired child)"
+      ]
+    },
+    "input": {
+      "contractId": "bounded-scenario-meaning-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "intent": { "type": "string" },
+          "outcome": { "type": "string" },
+          "experience": { "type": "object", "properties": { "experienceId": { "type": "string" }, "actor": { "type": "string" }, "promise": { "type": "string" }, "observableConditions": { "type": "array" } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "scenario-authoring-outcome.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "meaning": { "type": "object" },
+          "definitionDigest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "none today / PROPOSED capability-authoring",
+      "installer": "model.author_capability_meaning (or model.declare_capability_document)",
+      "receipt": "AUTHORITY capability document definition"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "scenario.author",
+    "altitude": "altitude-3",
+    "purpose": "Author one scenario version with faces, operations and port bindings: the hinge altitude every other artifact attaches to.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": {
+      "callable": true,
+      "status": "partial",
+      "reason": "The pinned scenario-registration kind installs only say-hello-world with a fixed port digest; general model authoring is not admitted (the conveyor trial produced no candidate)."
+    },
+    "implementation": {
+      "mechanism": "Model placement A/B produces the scenario fragment; model.declare_scenario via model.install_scenario_change (pinned) or a PROPOSED scenario-authoring kind; document member of S9.",
+      "reuse": [
+        "E:sql/schema/declare-scenario.sql:68-251",
+        "E:sql/schema/install-scenario-change.sql:4-67",
+        "E:sql/migrations/declare-change-family-admission.sql:87 (scenario-registration admission)"
+      ]
+    },
+    "input": {
+      "contractId": "scenario-authoring-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "capabilityId", "scenario", "operations", "portBindings"],
+        "properties": {
+          "contractId": { "const": "scenario-authoring-change.v1" },
+          "capabilityId": { "type": "string" },
+          "scenario": { "type": "object", "required": ["scenarioId", "name", "inputId", "inputContract", "eventId", "eventAuthority", "outcomeId", "outcomeContract", "terminal", "root", "given", "when", "then"] },
+          "operations": { "type": "array", "items": { "type": "object", "properties": { "operationId": { "type": "string" }, "kind": { "enum": ["invoke-port", "invoke-scenario"] }, "portId": { "type": "string" }, "targetScenarioId": { "type": "string" } } } },
+          "portBindings": { "type": "array", "items": { "type": "object", "required": ["portId"], "properties": { "portId": { "type": "string" }, "platformCapabilityId": { "type": "string" }, "configuration": { "type": "object" } } } },
+          "fixtures": { "type": "array" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "scenario-change-installed.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["result_set", "capability_id", "scenario_id"],
+        "properties": {
+          "result_set": { "enum": ["scenario_change_installed", "already_installed"] },
+          "capability_id": { "type": "string" },
+          "scenario_id": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "scenario-registration (pinned) / PROPOSED scenario-authoring",
+      "installer": "model.install_scenario_change (PROPOSED generalized wrapper for scenario-authoring)",
+      "receipt": "scenario-change-installed.v1 plus the AUTHORITY <scenarioId>.change.v1 document"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "contract.author",
+    "altitude": "altitude-4",
+    "purpose": "Author one contract {id, schema} (JSON Schema 2020-12) and validate it before any face points at it.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "Writers model.declare_contract / model.configure_contract are live; no contract-change kind or candidate carrier is admitted, so writes are migration DML only." },
+    "implementation": {
+      "mechanism": "Model placement A/B plus model.declare_contract (new contract) or model.configure_contract (revision) under PROPOSED contract-change.",
+      "reuse": [
+        "E:sql/schema/declare-scenario.sql:37-66",
+        "E:sql/schema/authoring-procedures.sql:1314-1428",
+        "E:sql/schema/contract-schema-closure.sql"
+      ]
+    },
+    "input": {
+      "contractId": "contract-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "schema"],
+        "properties": {
+          "contractId": { "const": "contract-change.v1" },
+          "schema": { "type": "object", "required": ["$schema", "$id"] },
+          "faceBindings": { "type": "array", "items": { "type": "object", "properties": { "scenarioId": { "type": "string" }, "face": { "enum": ["input", "outcome"] } } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "contract-change-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contract_id", "definition_digest"],
+        "properties": {
+          "contract_id": { "type": "string" },
+          "definition_digest": { "type": "string" },
+          "schema_digest": { "type": "string" },
+          "face_bindings": { "type": "array" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED contract-change",
+      "installer": "model.declare_contract / model.configure_contract (through a PROPOSED document wrapper)",
+      "receipt": "PROPOSED contract-change-installed.v1"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "contract.validate",
+    "altitude": "altitude-4",
+    "purpose": "Validate that a schema compiles and that a declared face's payload satisfies it.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "partial", "reason": "The admitted platform capability sda-schema-contract-admission.v1 runs inside preflight.run / graph compilation; it is not a standalone command." },
+    "implementation": {
+      "mechanism": "Admitted contract-validator platform capability sda-schema-contract-admission.v1 (node/python/csharp providers) invoked during graph compilation.",
+      "reuse": [
+        "SDA:kernel/semantic-authority/consumer/sda-platform-capabilities.semantic-authority.json (sda-schema-contract-admission.v1, ADMITTED)",
+        "SDA:docs/handoff/semantic-execution-graph-compilation-python-csharp.md:13-56"
+      ]
+    },
+    "input": {
+      "contractId": "schema-contract-admission-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["schema", "payload"],
+        "properties": {
+          "contractId": { "type": "string" },
+          "schema": { "type": "object" },
+          "payload": { "type": "object" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "schema-contract-admission-result.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["admitted"],
+        "properties": {
+          "admitted": { "type": "boolean" },
+          "findings": { "type": "array", "items": { "type": "object", "properties": { "code": { "type": "string" }, "path": { "type": "string" }, "message": { "type": "string" } } } }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "semantics.author",
+    "altitude": "altitude-5",
+    "purpose": "Produce the $.semantics envelope object from the model's normalized response and write it for the target object kind.",
+    "classification": "AUTHOR_NEW",
+    "callableToday": { "callable": false, "status": "no", "reason": "No write-port / apply-model-output mechanism exists; no model placement whose output is an envelope; one thin wrapper procedure must be authored." },
+    "implementation": {
+      "mechanism": "PROPOSED thin wrapper procedure that passes governed-model-response normalizedResponse to model.put_semantic_definition for the per-altitude kind; adds no semantic law.",
+      "reuse": [
+        "E:sql/schema/declare-scenario.sql:2-35 (put_semantic_definition)",
+        "SDA:languages/typescript/runtimes/node/generic-llm-connector-provider.mjs:71-92 (governed-model-response-evidence.v1)",
+        "E:sql/schema/authoring-procedures.sql:265-316 (hand-built envelopes)"
+      ]
+    },
+    "input": {
+      "contractId": "governed-model-response-evidence.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["carrierType", "requestId", "disposition", "normalizedResponse"],
+        "properties": {
+          "carrierType": { "type": "string" },
+          "requestId": { "type": "string" },
+          "disposition": { "type": "string" },
+          "requestHash": { "type": "string" },
+          "responseHash": { "type": "string" },
+          "normalizedResponse": { "type": "object" },
+          "effectLineage": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "sidefx-semantic-definition.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["address", "format", "semantics"],
+        "properties": {
+          "address": { "type": "object", "required": ["id", "kind", "namespace"], "properties": { "id": { "type": "string" }, "kind": { "type": "string" }, "namespace": { "type": "string" } } },
+          "format": { "const": "sidefx-semantic-definition.v1" },
+          "semantics": { "type": "object" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED per-altitude kinds (capability-authoring, transformation-change, ...)",
+      "installer": "PROPOSED thin wrapper over model.put_semantic_definition",
+      "receipt": "target-kind AUTHORITY/CONTRACT/... definition"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "ast.author",
+    "altitude": "altitude-6",
+    "purpose": "Author one transformation expression ($.semantics.expression, profile json-expression-tree.v1).",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "put_semantic_definition 'TRANSFORMATION' and normalize_transformation_expression are live; no transformation-change kind is admitted (mechanic registration is explicitly excluded)." },
+    "implementation": {
+      "mechanism": "Model placement A/B plus model.put_semantic_definition 'TRANSFORMATION' and model.normalize_transformation_expression under PROPOSED transformation-change.",
+      "reuse": [
+        "E:sql/schema/authoring-procedures.sql:425-426,1046-1110",
+        "E:sql/migrations/declare-provider-binding-change-install.sql:245-279",
+        "SDA:docs/declared-change-family-2026-09-19.md:69-72"
+      ]
+    },
+    "input": {
+      "contractId": "transformation-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "namespace", "transformationId", "expression"],
+        "properties": {
+          "contractId": { "const": "transformation-change.v1" },
+          "namespace": { "type": "string" },
+          "transformationId": { "type": "string" },
+          "expression": { "type": "object", "description": "json-expression-tree.v1", "properties": { "profile": { "const": "json-expression-tree.v1" }, "root": { "type": "object" } } },
+          "outputField": { "type": "string" },
+          "mechanicBinding": { "type": ["object", "null"] }
+        }
+      }
+    },
+    "output": {
+      "contractId": "transformation-change-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["transformation_id", "transformation_version_pk"],
+        "properties": {
+          "transformation_id": { "type": "string" },
+          "transformation_version_pk": { "type": "integer" },
+          "definition_digest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED transformation-change",
+      "installer": "model.put_semantic_definition 'TRANSFORMATION' + model.normalize_transformation_expression (through a PROPOSED wrapper)",
+      "receipt": "PROPOSED transformation-change-installed.v1"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "ast.normalize",
+    "altitude": "altitude-6",
+    "purpose": "Build transformation_root / _expression_node / _expression_child rows from an expression.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "partial", "reason": "model.normalize_transformation_expression is live but callable only via migration/runner inside a transformation install." },
+    "implementation": {
+      "mechanism": "model.normalize_transformation_expression @transformation_version_pk.",
+      "reuse": ["E:sql/schema/authoring-procedures.sql:1046-1110"]
+    },
+    "input": {
+      "contractId": "transformation-normalization-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["transformationVersion"],
+        "properties": { "transformationVersion": { "type": "integer" } }
+      }
+    },
+    "output": {
+      "contractId": "normalized-transformation-tree.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["transformationVersion", "root", "nodes"],
+        "properties": {
+          "transformationVersion": { "type": "integer" },
+          "root": { "type": "object" },
+          "nodes": { "type": "array" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "rides PROPOSED transformation-change",
+      "installer": "model.normalize_transformation_expression",
+      "receipt": "AUTHORITY transformation definition"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "ast.repair",
+    "altitude": "altitude-6",
+    "purpose": "Apply a declared mechanical repair to a normalized tree when the model's first AST fails validation.",
+    "classification": "AUTHOR_NEW",
+    "callableToday": { "callable": false, "status": "no", "reason": "No repair unit exists anywhere; the conveyor curate step is an identity no-op (SELECT 1)." },
+    "implementation": {
+      "mechanism": "PROPOSED repair unit over sda-authority-transformation-port.v1; supersedes the failed transformation version under transformation-change.",
+      "reuse": [
+        "SDA:docs/conveyor-authoring-readiness-2026-09-21/conveyor-declaration-audit.md:147-149,208",
+        "E:sql/schema/authoring-procedures.sql:1046-1110 (normalization as repair-adjacent)"
+      ]
+    },
+    "input": {
+      "contractId": "transformation-repair-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["transformationVersion", "findings"],
+        "properties": {
+          "transformationVersion": { "type": "integer" },
+          "findings": { "type": "array", "items": { "type": "object", "properties": { "code": { "type": "string" }, "path": { "type": "string" }, "message": { "type": "string" } } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "transformation-repair-result.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["repaired", "expression"],
+        "properties": {
+          "repaired": { "type": "boolean" },
+          "expression": { "type": "object" },
+          "repairs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED transformation-change (supersession)",
+      "installer": "none (unit to be authored)",
+      "receipt": "PROPOSED transformation-change-installed.v1"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "authority.author",
+    "altitude": "altitude-7",
+    "purpose": "Author the execution authority version, its ordered operations, and each operation's port binding or nested scenario invocation.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "The authority/port writers model.declare_scenario and model.bind_provider are live; no execution-authority-change kind is admitted." },
+    "implementation": {
+      "mechanism": "Model placement A/B plus model.declare_scenario authority/port sections, model.bind_provider, model.scaffold_composed_capability under PROPOSED execution-authority-change.",
+      "reuse": [
+        "E:sql/schema/declare-scenario.sql:127-155",
+        "E:sql/schema/authoring-procedures.sql:958-1036,1581-1710",
+        "SDA:docs/model-at-each-authoring-altitude-2026-09-21/altitude-model-map.md:258-279"
+      ]
+    },
+    "input": {
+      "contractId": "execution-authority-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "authorityId", "owningScenarioId", "operations"],
+        "properties": {
+          "contractId": { "const": "execution-authority-change.v1" },
+          "authorityId": { "type": "string" },
+          "owningScenarioId": { "type": "string" },
+          "operations": { "type": "array", "items": { "type": "object", "required": ["operationId", "kind"], "properties": { "operationId": { "type": "string" }, "kind": { "enum": ["invoke-port", "invoke-scenario"] }, "portId": { "type": "string" }, "targetScenarioId": { "type": "string" } } } },
+          "portBindings": { "type": "array" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "execution-authority-change-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["authority_id", "definition_digest"],
+        "properties": {
+          "authority_id": { "type": "string" },
+          "definition_digest": { "type": "string" },
+          "operation_count": { "type": "integer" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED execution-authority-change",
+      "installer": "model.declare_scenario / model.bind_provider (through a PROPOSED wrapper)",
+      "receipt": "PROPOSED execution-authority-change-installed.v1"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "port.bind",
+    "altitude": "altitude-7",
+    "purpose": "Bind one port to a platform capability + configuration (or re-point it).",
+    "classification": "COMPOSE_EXISTING",
+    "callableToday": { "callable": true, "status": "partial", "reason": "model.bind_provider and the @port_bindings section of declare_scenario are live; only reachable through S9 documents or migration DML today." },
+    "implementation": {
+      "mechanism": "model.bind_provider or model.declare_scenario @port_bindings; rides capability-authoring / provider-binding; no standalone kind.",
+      "reuse": [
+        "E:sql/schema/authoring-procedures.sql:958-1036",
+        "E:sql/schema/declare-scenario.sql:127-155",
+        "E:sql/migrations/declare-provider-binding-change-install.sql:350-380"
+      ]
+    },
+    "input": {
+      "contractId": "execution-authority-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["portId", "platformCapabilityId", "configuration"],
+        "properties": {
+          "portId": { "type": "string" },
+          "platformCapabilityId": { "type": "string" },
+          "configuration": { "type": "object" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "execution-authority-change-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["port_id", "definition_digest"],
+        "properties": {
+          "port_id": { "type": "string" },
+          "definition_digest": { "type": "string" },
+          "operation_links": { "type": "integer" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "rides capability-authoring / provider-binding",
+      "installer": "model.bind_provider",
+      "receipt": "rides the parent kind result contract"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "provider.author",
+    "altitude": "altitude-8",
+    "purpose": "Author and preflight a provider-binding-change.v1 (endpoint, credential reference, mapping) against the observed sample.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "yes", "reason": "sfx provider set / author-provider-configuration-change author+preflight is live; install runs through the admitted provider-binding kind or migration lifecycle." },
+    "implementation": {
+      "mechanism": "Declared read author-provider-configuration-change reached by sfx provider set; documented six-stage provider add: author -> render -> dry-run -> preflight -> install -> verify.",
+      "reuse": [
+        "E:sql/migrations/declare-provider-command-reads.sql:255-292",
+        "E:docs/provider-add-flywheel.md:79-93",
+        "E:README.md:139-199"
+      ]
+    },
+    "input": {
+      "contractId": "provider-binding-change-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["providerId", "input"],
+        "properties": {
+          "providerId": { "type": "string" },
+          "input": { "type": "object" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "provider-binding-change-result.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["disposition", "findings"],
+        "properties": {
+          "disposition": { "enum": ["PROVIDER_CHANGE_AUTHORED", "PROVIDER_CHANGE_HELD"] },
+          "change": { "type": ["object", "null"] },
+          "canonicalEndpointRecord": { "type": ["object", "null"] },
+          "endpointAuthorityDigest": { "type": ["string", "null"] },
+          "findings": { "type": "array" },
+          "lifecycle": { "type": "object" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "provider-binding",
+      "installer": "model.install_provider_binding_change",
+      "receipt": "provider-change-installed.v1"
+    },
+    "writeClass": "install"
+  },
+  {
+    "toolId": "provider.read",
+    "altitude": "altitude-8",
+    "purpose": "List declared providers or reveal one provider's endpoints, credentials, templates and bindings.",
+    "classification": "REUSE_EXISTING",
+    "callableToday": { "callable": true, "status": "yes", "reason": "sfx provider list/reveal and the declared reads list-providers / read-provider-configuration are live." },
+    "implementation": {
+      "mechanism": "Declared read capabilities list-providers and read-provider-configuration.",
+      "reuse": [
+        "E:sql/migrations/declare-provider-command-reads.sql:294-317",
+        "E:config/sfx.commands.json:164-200"
+      ]
+    },
+    "input": {
+      "contractId": "provider-configuration-request.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["providerId"],
+        "properties": { "providerId": { "type": "string" } }
+      }
+    },
+    "output": {
+      "contractId": "provider-configuration-result.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "providerId": { "type": "string" },
+          "endpoints": { "type": "array" },
+          "credentials": { "type": "array" },
+          "templates": { "type": "array" },
+          "bindings": { "type": "array" }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none", "receipt": "none" },
+    "writeClass": "read"
+  },
+  {
+    "toolId": "overlay.bind",
+    "altitude": "altitude-8",
+    "purpose": "Author a target overlay bound to a canonical graph digest (target-specific witness without semantic mutation).",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "No declared overlay writer exists; the only pattern is hand JSON_MODIFY migration DML." },
+    "implementation": {
+      "mechanism": "PROPOSED declared writer copying the existing overlay row shape; must not become a semantic second authority.",
+      "reuse": [
+        "E:sql/migrations/bind-credential-vault-mechanic-and-realization.sql:12-41",
+        "SDA:docs/single-geometry-execution-graph-implementation-plan.md:970"
+      ]
+    },
+    "input": {
+      "contractId": "overlay-binding-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "overlayId", "canonicalGraphDigest", "rows"],
+        "properties": {
+          "contractId": { "const": "overlay-binding-change.v1" },
+          "overlayId": { "type": "string" },
+          "canonicalGraphDigest": { "type": "string" },
+          "rows": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "overlay-binding-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["overlay_id", "row_count"],
+        "properties": {
+          "overlay_id": { "type": "string" },
+          "canonical_graph_digest": { "type": "string" },
+          "row_count": { "type": "integer" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "none (must stay declared data, not a second authority)",
+      "installer": "none today (DERIVED DML copy of the overlay row shape)",
+      "receipt": "none"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "interface.author",
+    "altitude": "altitude-9",
+    "purpose": "Author the declared CLI/display mapping $.semantics.cli so a candidate is reviewable and invocable.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": false, "status": "no", "reason": "model.configure_interface is live but only reachable through the S9 document surface or migration DML; no model unit or candidate member is admitted." },
+    "implementation": {
+      "mechanism": "Model placement A/B plus model.configure_interface (digest-guarded); member of model.declare_capability_document; platform capability sda-json-cli.v1 for delivery.",
+      "reuse": [
+        "E:sql/schema/authoring-procedures.sql:677-741",
+        "E:sql/schema/assemble-execution-declarations.sql:49-51,148-161",
+        "E:sql/migrations/declare-json-authoring-surface.sql:191-214"
+      ]
+    },
+    "input": {
+      "contractId": "interface-change.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["capabilityId", "cli"],
+        "properties": {
+          "capabilityId": { "type": "string" },
+          "cli": {
+            "type": "object",
+            "properties": {
+              "input": { "type": "object", "properties": { "type": { "enum": ["json", "text"] }, "contract": { "type": "string" }, "path": { "type": "string" } } },
+              "display": { "type": "object", "properties": { "select": { "type": "string" }, "transformationId": { "type": "string" }, "as": { "type": "string" } } },
+              "defaults": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "contractId": "interface-configured.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["capability_id"],
+        "properties": {
+          "capability_id": { "type": "string" },
+          "cli_digest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "rides PROPOSED capability-authoring",
+      "installer": "model.configure_interface",
+      "receipt": "rides the parent kind result contract"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "fixture.author",
+    "altitude": "altitude-10",
+    "purpose": "Author consumer-capability-fixtures.v1 fixtures so preflight.run can prove the candidate and identify proof obligations.",
+    "classification": "AUTHOR_PROFILE",
+    "callableToday": { "callable": true, "status": "partial", "reason": "model.add_example and the $.fixtures block of model.install_scenario_change are live, but only through the pinned scenario-registration kind today." },
+    "implementation": {
+      "mechanism": "Model placement A/B plus model.add_example or the $.fixtures block of model.install_scenario_change; rides scenario-authoring / capability-authoring.",
+      "reuse": [
+        "E:sql/schema/authoring-procedures.sql:749-801,124-126",
+        "E:sql/schema/install-scenario-change.sql:46-63"
+      ]
+    },
+    "input": {
+      "contractId": "consumer-capability-fixtures.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["fixtureId", "input", "expected"],
+        "properties": {
+          "fixtureId": { "type": "string" },
+          "input": { "type": "object" },
+          "expected": {
+            "type": "object",
+            "properties": {
+              "disposition": { "type": "string" },
+              "terminalScenarioId": { "type": "string" },
+              "scenarioSequence": { "type": "array" },
+              "outcomeAssertions": {
+                "type": "array",
+                "items": { "type": "object", "required": ["conditionId", "path", "operator", "value"], "properties": { "conditionId": { "type": "string" }, "path": { "type": "string" }, "operator": { "type": "string" }, "value": {} } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "contractId": "fixture-installed.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["fixture_id", "owner_definition_digest"],
+        "properties": {
+          "fixture_id": { "type": "string" },
+          "owner_definition_digest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "rides scenario-authoring / capability-authoring; today scenario-registration's fixture block",
+      "installer": "model.add_example",
+      "receipt": "rides the parent kind result contract"
+    },
+    "writeClass": "content"
+  },
+  {
+    "toolId": "proof.obligation.author",
+    "altitude": "altitude-10",
+    "purpose": "Name the evidence/proof obligations the proposed effect must satisfy: the proof alignment dimension's input.",
+    "classification": "AUTHOR_NEW",
+    "callableToday": { "callable": false, "status": "no", "reason": "No proof-obligation writer, table or object kind exists (0 rows); explicitly deferred until the fixture path closes." },
+    "implementation": {
+      "mechanism": "PROPOSED proof-obligation contract feeding the proof dimension of alignment-evaluation.v1; no writer exists.",
+      "reuse": [
+        "E:docs/capability-authoring-evaluation-circuit.md:93",
+        "E:docs/implementation-plan-capability-demand-flywheel.md:179-183"
+      ]
+    },
+    "input": {
+      "contractId": "proof-obligation-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["candidateId", "effectId"],
+        "properties": {
+          "candidateId": { "type": "string" },
+          "effectId": { "type": "string" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "proof-obligation.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["candidateId", "obligations"],
+        "properties": {
+          "candidateId": { "type": "string" },
+          "obligations": { "type": "array", "items": { "type": "object", "properties": { "obligationId": { "type": "string" }, "evidenceKind": { "type": "string" }, "description": { "type": "string" } } } }
+        }
+      }
+    },
+    "admission": { "kind": "none", "installer": "none (deferred)", "receipt": "none" },
+    "writeClass": "evaluate"
+  },
+  {
+    "toolId": "alignment.evaluate",
+    "altitude": "altitude-11",
+    "purpose": "Evaluate one candidate bundle across ten dimensions and compute convergenceDistance.",
+    "classification": "AUTHOR_NEW",
+    "callableToday": { "callable": false, "status": "no", "reason": "The contract is data (alignment-evaluation.v1 is published in the authority changeContracts) but no evaluator capability and no receipt writer exist." },
+    "implementation": {
+      "mechanism": "PROPOSED evaluator capability plus model.put_semantic_definition 'AUTHORITY' receipt under sidefx:candidates (task-specified), or a new ALIGNMENT_EVALUATION object kind; concurrent dispatch for multi-model.",
+      "reuse": [
+        "SDA:kernel/schemas/alignment-evaluation.v1.schema.json:1-129",
+        "E:docs/capability-authoring-evaluation-circuit.md:82-129",
+        "E:sql/migrations/declare-capability-candidate-filing.sql:13-14,115"
+      ]
+    },
+    "input": {
+      "contractId": "alignment-evaluation.v1",
+      "status": "EXISTING",
+      "schema": {
+        "type": "object",
+        "required": ["evaluationId", "candidateId", "bundleDigest", "evaluatorAuthorityId", "dimensions", "convergenceDistance"],
+        "properties": {
+          "evaluationId": { "type": "string" },
+          "candidateId": { "type": "string" },
+          "bundleDigest": { "type": "string" },
+          "evaluatorAuthorityId": { "type": "string" },
+          "dimensions": {
+            "type": "object",
+            "required": ["intent", "scenario", "semantic-altitude", "estate", "topology", "authority", "provider", "proof", "novelty", "admission"],
+            "properties": {
+              "intent": { "type": "object" }, "scenario": { "type": "object" }, "semantic-altitude": { "type": "object" }, "estate": { "type": "object" }, "topology": { "type": "object" }, "authority": { "type": "object" }, "provider": { "type": "object" }, "proof": { "type": "object" }, "novelty": { "type": "object" }, "admission": { "type": "object" }
+            }
+          },
+          "convergenceDistance": { "type": "integer" },
+          "findings": { "type": "array" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "alignment-evaluation-receipt.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["evaluationId", "candidateId", "convergenceDistance", "definitionDigest"],
+        "properties": {
+          "evaluationId": { "type": "string" },
+          "candidateId": { "type": "string" },
+          "convergenceDistance": { "type": "integer" },
+          "definitionDigest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED alignment-evaluation",
+      "installer": "model.put_semantic_definition 'AUTHORITY' (sidefx:candidates receipt) / 'ALIGNMENT_EVALUATION'",
+      "receipt": "PROPOSED alignment-evaluation-receipt.v1"
+    },
+    "writeClass": "evaluate"
+  },
+  {
+    "toolId": "candidate.decide",
+    "altitude": "altitude-11",
+    "purpose": "Record the review decision ACCEPTED|REPAIR|REJECTED with reviewer authority and note.",
+    "classification": "AUTHOR_NEW",
+    "callableToday": { "callable": false, "status": "no", "reason": "No decision writer exists; the reviewer authority identity is not yet declared." },
+    "implementation": {
+      "mechanism": "PROPOSED candidate-decision kind updating the candidate receipt review member through model.put_semantic_definition 'AUTHORITY' under sidefx:candidates.",
+      "reuse": [
+        "E:docs/capability-authoring-evaluation-circuit.md:229-256",
+        "SDA:kernel/schemas/capability-candidate-receipt.v1.schema.json (review member)"
+      ]
+    },
+    "input": {
+      "contractId": "candidate-decision.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["contractId", "candidateId", "bundleDigest", "decision", "reviewerAuthorityId"],
+        "properties": {
+          "contractId": { "const": "candidate-decision.v1" },
+          "candidateId": { "type": "string" },
+          "bundleDigest": { "type": "string" },
+          "decision": { "enum": ["ACCEPTED", "REPAIR", "REJECTED"] },
+          "reviewerAuthorityId": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "output": {
+      "contractId": "candidate-decision-receipt.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["candidateId", "decision", "reviewerAuthorityId"],
+        "properties": {
+          "candidateId": { "type": "string" },
+          "bundleDigest": { "type": "string" },
+          "decision": { "enum": ["ACCEPTED", "REPAIR", "REJECTED"] },
+          "reviewerAuthorityId": { "type": "string" },
+          "definitionDigest": { "type": "string" }
+        }
+      }
+    },
+    "admission": {
+      "kind": "PROPOSED candidate-decision",
+      "installer": "model.put_semantic_definition 'AUTHORITY' (sidefx:candidates review update)",
+      "receipt": "PROPOSED candidate-decision-receipt.v1"
+    },
+    "writeClass": "evaluate"
+  },
+  {
+    "toolId": "alignment.broadcast",
+    "altitude": "altitude-11",
+    "purpose": "Run the same authoring request across several providers and collect one candidate per provider.",
+    "classification": "COMPOSE_EXISTING",
+    "callableToday": { "callable": false, "status": "no", "reason": "The concurrent dispatch mechanism is tested, but no authoring broadcast capability is declared." },
+    "implementation": {
+      "mechanism": "Declaration-controlled concurrent dispatch (graph v2) with dispatchAuthorities{mode:concurrent,maximumActiveBranches} and an all-required join.",
+      "reuse": [
+        "SDA:languages/typescript/test/conformance/semantic-execution-graph-concurrent-dispatch.test.mjs:1-16,111-158",
+        "SDA:languages/typescript/runtimes/node/semantic-execution-graph/graph-dispatch-policy.mjs",
+        "E:sql/migrations/switch-dispatch-pair-demo-concurrent.sql:1-19,75-89"
+      ]
+    },
+    "input": {
+      "contractId": "authoring-broadcast-request.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["authoringRequest", "dispatchAuthorities"],
+        "properties": {
+          "authoringRequest": { "type": "object" },
+          "dispatchAuthorities": { "type": "object", "properties": { "mode": { "const": "concurrent" }, "maximumActiveBranches": { "type": "integer" } } }
+        }
+      }
+    },
+    "output": {
+      "contractId": "authoring-broadcast-result.v1",
+      "status": "PROPOSED",
+      "schema": {
+        "type": "object",
+        "required": ["candidates"],
+        "properties": {
+          "candidates": { "type": "array", "items": { "type": "object", "properties": { "providerId": { "type": "string" }, "candidateId": { "type": "string" }, "disposition": { "type": "string" } } } }
+        }
+      }
+    },
+    "admission": { "kind": "none (execution is data)", "installer": "none", "receipt": "per-provider candidate receipts via candidate.file" },
+    "writeClass": "read"
+  }
+]
