@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "governed-tool-call.v1",
+  "title": "Governed tool call",
+  "description": "One tool call the platform shapes from a governed model response: the registered toolId, a contract-identified input document whose payload carries model values only, and the existing governed-invocation conversation identity (request/response hashes, attempt, call index, effect lineage). It is declared data produced by a declared read; it carries no SQL, procedure name, change id or privilege.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "toolId",
+    "input",
+    "conversation"
+  ],
+  "properties": {
+    "contractId": {
+      "const": "governed-tool-call.v1"
+    },
+    "toolId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "payload"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestId",
+        "requestHash",
+        "responseHash",
+        "attemptNumber",
+        "toolCallIndex",
+        "effectLineage"
+      ],
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "requestHash": {
+          "$ref": "#/$defs/digest"
+        },
+        "responseHash": {
+          "$ref": "#/$defs/digest"
+        },
+        "attemptNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "toolCallIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effectLineage": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

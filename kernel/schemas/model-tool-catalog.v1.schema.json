@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "model-tool-catalog.v1",
+  "title": "Model tool catalog",
+  "description": "The machine-readable model tool catalog seeded from the per-altitude tool research: one entry per standard tool with its altitude, purpose, contracts, write class, implementing mechanism, admission facts and eligibility marking. The catalog is declared data; it grants no execution authority and the model never authors it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "catalogType",
+    "entries"
+  ],
+  "properties": {
+    "catalogType": {
+      "const": "model-tool-catalog.v1"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "toolId",
+        "altitude",
+        "description",
+        "inputContractId",
+        "outputContractId",
+        "writeClass",
+        "implementation",
+        "admission",
+        "eligibility"
+      ],
+      "properties": {
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "catalogRef": {
+          "type": "string",
+          "pattern": "^S[1-9]$"
+        },
+        "altitude": {
+          "enum": [
+            "shared",
+            "altitude-1",
+            "altitude-2",
+            "altitude-3",
+            "altitude-4",
+            "altitude-5",
+            "altitude-6",
+            "altitude-7",
+            "altitude-8",
+            "altitude-9",
+            "altitude-10",
+            "altitude-11"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "classification": {
+          "enum": [
+            "REUSE_EXISTING",
+            "COMPOSE_EXISTING",
+            "AUTHOR_PROFILE",
+            "AUTHOR_NEW"
+          ]
+        },
+        "inputContractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "outputContractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "writeClass": {
+          "enum": [
+            "read",
+            "propose",
+            "install",
+            "content",
+            "evaluate"
+          ]
+        },
+        "implementation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mechanism"
+          ],
+          "properties": {
+            "mechanism": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "reuse": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
+        "admission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "installer",
+            "receipt"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "installer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "receipt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            }
+          }
+        },
+        "eligibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "toolEligible"
+          ],
+          "properties": {
+            "toolEligible": {
+              "type": "boolean"
+            },
+            "callable": {
+              "type": "boolean"
+            },
+            "status": {
+              "enum": [
+                "yes",
+                "partial",
+                "no"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            }
+          }
+        }
+      }
+    }
+  }
+}

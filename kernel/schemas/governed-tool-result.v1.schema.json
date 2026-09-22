@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "governed-tool-result.v1",
+  "title": "Governed tool result",
+  "description": "The result of one governed tool call: the exact call digest, the execution disposition (TERMINATED resolved, HELD nothing written, REFUSED no route, FAILED execution error), the tool's declared outcome document, the admission row it passed, a receipt identifying the definition that answered, and the effect lineage. The result never carries changeId, privileges, parameterName, authorityDigest, parametersDigest or modelId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "toolId",
+    "callDigest",
+    "disposition",
+    "outcome",
+    "admission",
+    "receipt",
+    "effectLineage"
+  ],
+  "properties": {
+    "contractId": {
+      "const": "governed-tool-result.v1"
+    },
+    "toolId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "callDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "disposition": {
+      "enum": [
+        "TERMINATED",
+        "HELD",
+        "REFUSED",
+        "FAILED"
+      ]
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contractId",
+        "payload"
+      ],
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readId",
+        "disposition",
+        "reason"
+      ],
+      "properties": {
+        "readId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "disposition": {
+          "enum": [
+            "ADMITTED",
+            "HELD"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "declaredId",
+        "definitionDigest"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "declaredId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "definitionDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "effectLineage": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 800
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}
