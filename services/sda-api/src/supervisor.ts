@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { RunBuffer } from './buffer.js';
 import { buildObservationArgv, type EstateCli } from './estate.js';
 import { GRAPH_CAPTURED_MARKER_KIND, GRAPH_CAPTURE_RECORD_KIND, parseGraphProjection } from './graph.js';
-import { LineSplitter, parseObservationLine, TIMING_PREFIX } from './observation.js';
+import { LineSplitter, parseCliErrorRecord, parseObservationLine, TIMING_PREFIX } from './observation.js';
 import type { RunGraphProjection, RunOutputView, RunRequest, RunState } from './types.js';
 
 export interface SupervisorOptions {
@@ -183,7 +183,15 @@ export class RunSupervisor {
       record.buffer.append(observation.kind, observation.payload);
       return;
     }
-    record.buffer.append('run.stderr', { line });
+    // The CLI's declared --json error record is the run's failure cause: it reaches the
+    // experience through run state and run.exited. Every other native diagnostic is not an
+    // event (authority hostScope.cliInvocation.streams.stderr) and stays in the host log.
+    const failure = parseCliErrorRecord(line);
+    if (failure) {
+      record.failure ??= failure;
+      return;
+    }
+    process.stderr.write(`[sda-api run ${record.runId}] ${line}\n`);
   }
 
   private captureGraph(record: RunRecord, payload: unknown): void {

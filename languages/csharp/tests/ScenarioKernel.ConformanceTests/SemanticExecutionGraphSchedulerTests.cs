@@ -6,6 +6,41 @@ namespace ScenarioKernel.ConformanceTests;
 public sealed class SemanticExecutionGraphSchedulerTests
 {
     [Fact]
+    public async Task A_null_provider_outcome_digests_as_canonical_null_instead_of_failing_the_run()
+    {
+        // A failed provider exchange (for example an HTTP 429) can complete a
+        // cell with no outcome value. Its testimony digests that value as the
+        // canonical JSON text "null" -- the Node resolver's
+        // canonical-json sha256(null) -- rather than throwing.
+        const string NullDigest = "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b";
+        var fixturePath = Path.Combine(
+            RepositoryPaths.RepositoryRoot,
+            "conformance",
+            "execution-graph",
+            "fixtures",
+            "cross-target-selection.plan.v3.json");
+        var fixture = JsonNode.Parse(await File.ReadAllTextAsync(fixturePath))!.AsObject();
+        var scheduler = new SemanticExecutionGraphScheduler(
+            fixture["plan"]!.AsObject(),
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["portable:cell:choose"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(
+                    input?.DeepClone(),
+                    input!["route"]!.GetValue<string>())),
+                ["portable:cell:left"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(null)),
+                ["portable:cell:right"] = (_, _, _) => ValueTask.FromResult(new GraphProviderOutcome(null))
+            });
+
+        var result = await scheduler.ExecuteAsync(
+            fixture["input"],
+            fixture["rootExecutionId"]!.GetValue<string>());
+
+        var branch = result["cellTestimony"]!.AsArray().OfType<JsonObject>()
+            .Single(item => item["cellId"]!.GetValue<string>() == "cell:left");
+        Assert.Equal(NullDigest, branch["outcomeDigest"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Plan_v3_executes_the_shared_canonical_path()
     {
         var fixturePath = Path.Combine(

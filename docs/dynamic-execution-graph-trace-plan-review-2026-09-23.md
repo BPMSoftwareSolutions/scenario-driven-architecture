@@ -498,3 +498,90 @@ Record resolutions in the plan only; do not add closure claims to this review. I
     - Phase 0 scope still lists verifying the view's installation (done).
     - B11 says "captured during execution" (moot under item 7).
     - The status line says "no commits"; "no code or estate changes" is what is meant.
+
+---
+
+## 15. Implementation review: lanes A–C (2026-09-23, uncommitted working trees)
+
+**Scope.** This section reviews the uncommitted changes, checked against §14, the governing documents and the builder rule:
+- SDA: `services/sda-api`, the C# kernel, the authority, `kernel/schemas/execution-graph-captured.v1.schema.json`
+- `sfx-platform`: `lib/live-trace.ts`, `lib/run-graph.ts`, `components/estate/*`
+- `sfx-embody`: `sfx.config.json`
+
+**Verdict:** do not release. Items 1–4 block release, and item 3 needs a builder decision.
+
+### What holds
+
+- `settleTrace`'s lighting on process exit is gone.
+- Unmatched testimony is recorded and shown (`capability-circuit-panel.tsx:159-169`).
+- Unmapped altitudes render as `UNRESOLVED`.
+- No new layout code (`geometry.js` unchanged).
+- C# testimony documents now carry the schema-required members, a CR8 remainder; `groupId` is omitted rather than null.
+- The projection schema is closed (`additionalProperties: false` at the top level and for cells).
+- The projection is emitted after compile and before execution.
+- The equity run failed honestly on the provider's HTTP 429.
+
+### Blocking
+
+1. **Evidence still rides the experience lane (builder rule; §14 items 4–5).**
+   - Lane B removes the shapes from the testimony document, but `ObserveTestimony` re-attaches them to the copy sent to the lane ("sink keeps them"), and `AttachProviderEvidence` is unchanged.
+   - Lane A moves evidence behind a reference only when an event exceeds 4 KB (`buffer.ts`, `preserveKeyFields`), so every event under 4 KB carries evidence inline. The new authority doctrine ("evidence belongs behind the reference") is enforced only on oversize.
+   - `run.stderr` (`supervisor.ts:176`) and `delivery-phase` telemetry are still on the lane.
+   - Fix:
+     - remove `providerEvidence` and the shapes from the lane's `objectFields` in `read-observation-telemetry-authority` (an `sfx-embody` migration)
+     - stop re-attaching shapes in `ObserveTestimony`
+     - take `run.stderr` and `delivery-phase` off the lane
+
+     Keep the oversize decomposition as a guard only.
+2. **Internal edges are reported as unmatched (platform bug).**
+   - `buildRunGraphView` gives an edge no membership entry when both its ends collapse into the same drawn node (`run-graph.ts:215`).
+   - When that edge's testimony arrives, `live-trace.ts:222` lists it under "Unmatched testimony — no node in this run graph", although the edge is in the graph.
+   - With equity at 873 cells drawn as 15 nodes, most edges are internal. The "unmatched runtime sub-cell ids" the report defers cannot be diagnosed until this is fixed.
+   - Fix: internal edges bind to their enclosing node; "unmatched" is reserved for ids absent from the graph.
+3. **The projection is C#-only, hand-coded, and bypasses the declared filter (transistor §1; §14 item 7). Builder decision needed.**
+   - `PublicProjection` hard-codes its field selection in C#.
+   - `KernelObservation` passes the record through unfiltered on a hard-coded `observationType` check. That is a record-kind rule written into code inside the declared-allowlist seam. It also skips the per-event and per-invocation budgets.
+   - There is no Node or Python counterpart and no shared conformance vector.
+   - §14 item 7's [default] (a declared compile-only capability, rows only) was neither taken nor recorded as overridden.
+   - Either:
+     - (a) keep run-time emission: then Node and Python emitters, a shared conformance vector, and a declared record kind in the telemetry authority are owed; or
+     - (b) take the default: then the C# emitter and the bypass are removed, and item 4 is resolved by the view's declared membership.
+4. **The collapse and the mapping are client code labelled "declared" (§14 items 9 and 20; transistor; rubric §2).**
+   - `run-graph.ts:140-200` implements its own promotion algorithm, and its comment calls it "the declared granularity rule".
+   - `DETAIL_CELL_LIMIT = 30` is a literal; the declared value lives in `read-circuit-presentation`.
+   - `ALTITUDE_PRIMITIVE` is a code table, and `familyForEdge` parses kind strings (`includes('product')`).
+   - Nothing checks this collapse against the declared view's output for the same plan.
+   - Fix: take membership from a declared source (item 3b), or declare the rule as data. Until then, record it as a known defect and remove the "declared" wording.
+
+### Fix before commit
+
+5. **Declared meaning is duplicated in host code (§14 item 16).**
+   - The key-field list is declared in the authority and also hard-coded in `config.ts` (`EVENT_KEY_PRESERVED_FIELDS`).
+   - The new route and scope are literals in `server.ts` and `auth.ts` (`DECLARED_SCOPES`).
+   - `kernelEventByteBudget: 65536` copies into the API authority a value whose home is the estate's telemetry authority.
+   - Fix: read these from the authority, and reference the estate value rather than copying it; or record the defect with a trigger.
+6. **Some declared keys and the new identity fields cannot reach the lane.**
+   - `selectedEdgeIds`, `graphId` and `canonicalGraphDigest` are in `eventKeyPreservation`, but the kernel's declared allowlist strips them, and the filter drops arrays (§12).
+   - Lane B's new graph-identity and digest members are stripped the same way. "Schema-conformant" is true of the returned testimony document, not of the lane.
+   - Fix: remove those fields from the list, and state the lane's actual keys. §14 item 12 defers identity on the lane.
+7. **The host serves the projection without validating it.** `parseGraphProjection` checks two strings and spreads the rest of the record. The closed schema is not enforced where the document leaves for the browser, so the no-leakage guarantee rests on C# code alone. Fix: validate against `execution-graph-captured.v1` at ingestion, and reject violations.
+8. **The proofs ran on a build no commit reproduces.**
+   - `sfx-embody/sfx.config.json` already re-points the live delivery to kernel `e5775747…`, built 2026-09-23 13:11. It contains the new emitter (`ScenarioKernel.dll` and `ScenarioKernel.Adapters.dll` carry `execution-graph-captured.v1`), and it was built from uncommitted SDA source.
+   - "Install the rebuilt kernel" is therefore already done locally, but from an unreproducible build.
+   - Rubric §8: record exactly what ran. Fix: commit the SDA source, rebuild and install from the commit, record the kernel hash against the commit, then re-run the proofs.
+9. **The plan was not updated.** It still describes the pre-§14 design: code landed ahead of the design record. Apply §14 to the plan first, including which [default]s were overridden and on whose authority.
+
+### Minor
+
+10. **The comparison panel was built.** §14 item 21 deferred it on the necessity test. Record the disposition or remove it.
+11. **Phase 0 measurements are missing.** Not taken: the largest lane event after item 1, and the projection size. Equity's projection is now one stderr line for 873 cells, 3.6× the 242 recorded on 2026-09-17; that growth is unexplained. The host retains up to 200 runs' projections in memory.
+
+### Order
+
+1. Builder decision on item 3.
+2. Items 1, 2 and 4.
+3. Items 5–7.
+4. Update the plan (item 9).
+5. Commit and rebuild from the commit (item 8).
+6. End-to-end verification, including the equity 429 and the unmatched ids.
+7. Staging deploy.

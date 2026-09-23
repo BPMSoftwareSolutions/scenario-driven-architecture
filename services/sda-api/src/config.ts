@@ -1,27 +1,12 @@
 import { resolveAuthConfig, type AuthConfig } from './auth.js';
+import { declaredLaneRules } from './authority.js';
 import { HostConfigError, resolveEstateCli, type EstateCli } from './estate.js';
 
-export const HOST_EVENT_PAYLOAD_BYTE_BOUND = 4096;
+// The lane bound and the key-preserved fields are declared interface authority
+// (limits.eventPayloadByteBound, eventKeyPreservation.fields); they are read, not restated.
+export const HOST_EVENT_PAYLOAD_BYTE_BOUND = declaredLaneRules().eventPayloadByteBound;
 
-export const KERNEL_EVENT_BYTE_BUDGET = 65536;
-
-export const EVENT_KEY_PRESERVED_FIELDS: readonly string[] = Object.freeze([
-  'cellId',
-  'cellExecutionId',
-  'rootExecutionId',
-  'parentCellExecutionId',
-  'edgeId',
-  'destinationCellId',
-  'sourceCellExecutionId',
-  'semanticAddress',
-  'disposition',
-  'outcomeVariant',
-  'cellAltitude',
-  'logicalOrder',
-  'selectedEdgeIds',
-  'graphId',
-  'canonicalGraphDigest'
-]);
+export const EVENT_KEY_PRESERVED_FIELDS: readonly string[] = declaredLaneRules().keyPreservedFields;
 
 export interface HostConfig {
   host: string;

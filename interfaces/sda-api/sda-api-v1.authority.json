@@ -29,7 +29,6 @@
     "requestByteCap": 1048576,
     "outputByteCap": 1048576,
     "eventPayloadByteBound": 4096,
-    "kernelEventByteBudget": 65536,
     "eventsRetainedPerRun": 1000,
     "pageLimitDefault": 100,
     "pageLimitMax": 500
@@ -47,17 +46,20 @@
       "disposition",
       "outcomeVariant",
       "cellAltitude",
-      "logicalOrder",
-      "selectedEdgeIds",
-      "graphId",
-      "canonicalGraphDigest"
+      "logicalOrder"
     ],
-    "rule": "When a serialized event payload exceeds eventPayloadByteBound, these fields stay inline in the event payload and every other member — the shapes, providerEvidence and any non-key member — moves behind the evidence reference. Key preservation holds at any payload bound; a bound never drops a field in this list."
+    "rule": "When a serialized event payload exceeds eventPayloadByteBound, these fields stay inline in the event payload and every other member — the shapes, providerEvidence and any non-key member — moves behind the evidence reference. Key preservation holds at any payload bound; a bound never drops a field in this list. The list names only fields the kernel's declared telemetry allowlist delivers to the lane: selectedEdgeIds (an array) and the graph identity members never reach it."
+  },
+  "laneEvidenceSeparation": {
+    "evidenceMembers": ["providerEvidence", "inputShape", "outcomeShape", "requestShape", "responseShape", "modelResponse"],
+    "evidenceRecordKinds": ["provider-exchange-shape.v1", "model-response-shape.v1"],
+    "rule": "The lane is the capability's experience channel; evidence and receipts never ride it. Every declared evidence member is removed from every event, and a record of a declared evidence kind keeps only its eventKeyPreservation fields; in both cases the full record becomes an evidence reference listed at GET /v1/runs/{runId}/evidence (V1: references only). The names are the estate telemetry authority's declared evidence fields (read-observation-telemetry-authority objectFields.providerEvidence and objectFields.shapes) and its evidence record kinds."
   },
   "payloadDoctrine": [
     "Scenario-output endpoints carry the declared scenario output document only; evidence, receipts, raw captures and testimony are never inline.",
+    "Evidence never rides the lane (laneEvidenceSeparation): declared evidence members and evidence record kinds become evidence references at any payload size.",
     "Event payloads are bounded by eventPayloadByteBound; an oversized payload is decomposed, not nulled: the fields in eventKeyPreservation stay inline and the remaining members are replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers.",
-    "Budget reconciliation: eventPayloadByteBound (4096) is the host lane bound and governs what rides the lane; kernelEventByteBudget (65536) governs kernel emission before the filter. The host bound is declared as the governing bound because the lane is the experience channel and evidence belongs behind the reference. Key preservation holds regardless of which bound is in force.",
+    "Budget reconciliation: eventPayloadByteBound (4096) is the host lane bound and governs what rides the lane. The kernel's per-event emission budget has one home, the estate's read-observation-telemetry-authority (objectFields.eventByteBudget), and is not restated here. Key preservation holds regardless of either bound.",
     "The run execution-graph projection is held per run outside RunBuffer and served whole at GET /v1/runs/{runId}/graph; it is never bounded by eventPayloadByteBound and never rides the lane, which carries only the graph.captured marker {graphId, canonicalGraphDigest}.",
     "Every heavy datum has exactly one home: the evidence storage provider, addressed by reference. V1 emits references only.",
     "The host holds no database handle, no vault, and no invocation pins; the CLI child owns session, credential and pin discipline.",
@@ -100,7 +102,7 @@
       "environment": { "SIDEFX_OBSERVE": "1" },
       "streams": {
         "stdout": "the scenario output document only",
-        "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest} to the lane; `SFX_TIMING` lines and native diagnostics are not events"
+        "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest} to the lane; `SFX_TIMING` lines and native diagnostics are not events; the CLI's declared `--json` error record `{\"error\":{\"code\",\"message\"}}` is not an event either: it becomes the run's failure, carried by run state and run.exited"
       },
       "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
     }
@@ -136,8 +138,8 @@
       "members": {
         "cursor": "INTEGER (>= 1, monotonic)",
         "at": "RFC3339 UTC",
-        "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, run.stderr, graph.captured)",
-        "payload": "OBJECT|NULL (bounded by eventPayloadByteBound; oversized payloads keep the eventKeyPreservation fields inline and move every other member behind evidenceRef)",
+        "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, graph.captured)",
+        "payload": "OBJECT|NULL (declared evidence members removed; bounded by eventPayloadByteBound; oversized payloads keep the eventKeyPreservation fields inline and move every other member behind evidenceRef)",
         "truncated": "BOOLEAN?",
         "byteLength": "INTEGER? (serialized payload bytes when truncated)",
         "evidenceRef": "EVIDENCE_REFERENCE? (present when truncated)"
@@ -343,6 +345,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:6eefea154661c6f6b3ee6b26b31ae86b8544bb2241acfbf454358dab875f4a37",
+  "authorityDigest": "sha256:18ad67837a2da9325263e1f20eeab44ea9a84443dc535c8346c641d2700d98a9",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

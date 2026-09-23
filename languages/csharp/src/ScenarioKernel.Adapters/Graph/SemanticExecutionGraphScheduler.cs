@@ -1841,14 +1841,18 @@ public sealed class SemanticExecutionGraphScheduler
 
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
 
-    private static string Digest(JsonNode? value)
+    internal static string Digest(JsonNode? value)
     {
-        var canonical = Canonical(value);
-        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = false,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        })))).ToLowerInvariant()}";
+        // A JSON null has no JsonNode: it digests as the canonical text "null",
+        // the same bytes the Node resolver hashes (canonical-json sha256(null)).
+        var text = value is null
+            ? "null"
+            : Canonical(value).ToJsonString(new JsonSerializerOptions
+            {
+                WriteIndented = false,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+            });
+        return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant()}";
     }
 
     private static JsonNode Canonical(JsonNode? value)

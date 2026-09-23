@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LineSplitter, parseObservationLine } from '../src/observation.js';
+import { LineSplitter, parseCliErrorRecord, parseObservationLine } from '../src/observation.js';
 
 test('observation lines carry the kernel observation kind', () => {
   const parsed = parseObservationLine(
@@ -37,4 +37,16 @@ test('line splitting survives chunk boundaries and CRLF', () => {
   assert.deepEqual(splitter.push('tail'), []);
   assert.deepEqual(splitter.flush(), ['tail']);
   assert.deepEqual(splitter.flush(), []);
+});
+
+test('the declared CLI error record is the run failure; other stderr lines are not events', () => {
+  assert.deepEqual(
+    parseCliErrorRecord('{"error":{"code":"SIDEFX_FAILURE","message":"Object reference not set to an instance of an object."}}'),
+    { code: 'SIDEFX_FAILURE', message: 'Object reference not set to an instance of an object.' }
+  );
+  assert.equal(parseCliErrorRecord('   at ScenarioKernel.Bootstrap.KernelEntry.Main()'), null);
+  assert.equal(parseCliErrorRecord('{"error":"not a record"}'), null);
+  assert.equal(parseCliErrorRecord('{"error":{"code":"","message":"x"}}'), null);
+  const long = parseCliErrorRecord(JSON.stringify({ error: { code: 'X', message: 'm'.repeat(5000) } }));
+  assert.ok(long && long.message.length === 1024);
 });

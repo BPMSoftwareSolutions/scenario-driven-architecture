@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { EVENT_KEY_PRESERVED_FIELDS, HOST_EVENT_PAYLOAD_BYTE_BOUND } from './config.js';
+import { declaredLaneRules } from './authority.js';
 import type { EvidenceReference, EventGap, RunEvent } from './types.js';
 
 export interface RunBufferOptions {
@@ -7,6 +7,8 @@ export interface RunBufferOptions {
   maxEvents?: number;
   payloadByteBound?: number;
   keyPreservedFields?: readonly string[];
+  evidenceMembers?: readonly string[];
+  evidenceRecordKinds?: readonly string[];
   producer?: string;
   now?: () => Date;
 }
@@ -32,6 +34,8 @@ export class RunBuffer {
   private readonly maxEvents: number;
   private readonly payloadByteBound: number;
   private readonly keyPreservedFields: readonly string[];
+  private readonly evidenceMembers: readonly string[];
+  private readonly evidenceRecordKinds: readonly string[];
   private readonly producer: string;
   private readonly now: () => Date;
   private readonly events: RunEvent[] = [];
@@ -42,8 +46,11 @@ export class RunBuffer {
   constructor(options: RunBufferOptions) {
     this.runId = options.runId;
     this.maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
-    this.payloadByteBound = options.payloadByteBound ?? HOST_EVENT_PAYLOAD_BYTE_BOUND;
-    this.keyPreservedFields = options.keyPreservedFields ?? EVENT_KEY_PRESERVED_FIELDS;
+    const declared = declaredLaneRules();
+    this.payloadByteBound = options.payloadByteBound ?? declared.eventPayloadByteBound;
+    this.keyPreservedFields = options.keyPreservedFields ?? declared.keyPreservedFields;
+    this.evidenceMembers = options.evidenceMembers ?? declared.evidenceMembers;
+    this.evidenceRecordKinds = options.evidenceRecordKinds ?? declared.evidenceRecordKinds;
     this.producer = options.producer ?? DEFAULT_PRODUCER;
     this.now = options.now ?? (() => new Date());
   }
@@ -65,12 +72,20 @@ export class RunBuffer {
     const serialized = JSON.stringify(payload ?? null);
     const byteLength = Buffer.byteLength(serialized, 'utf8');
     const event: RunEvent = { cursor, at: this.now().toISOString(), kind, payload };
-    if (byteLength > this.payloadByteBound) {
+    // Evidence never rides the lane (laneEvidenceSeparation): a record of a declared evidence
+    // kind keeps only its key fields, and every declared evidence member leaves every event.
+    // The full record stays addressable by reference; the bound then applies to what remains.
+    const lane = this.evidenceRecordKinds.includes(kind) ? this.preserveKeyFields(payload) : this.withoutEvidence(payload);
+    const separated = lane !== payload;
+    const laneBytes = separated ? Buffer.byteLength(JSON.stringify(lane ?? null), 'utf8') : byteLength;
+    if (laneBytes > this.payloadByteBound) {
       event.truncated = true;
       event.byteLength = byteLength;
-      event.payload = this.preserveKeyFields(payload);
-      event.evidenceRef = this.produceReference(cursor, serialized, byteLength);
+      event.payload = this.preserveKeyFields(lane);
+    } else if (separated) {
+      event.payload = lane;
     }
+    if (separated || event.truncated) event.evidenceRef = this.produceReference(cursor, serialized, byteLength);
     this.events.push(event);
     while (this.events.length > this.maxEvents) {
       const evicted = this.events.shift();
@@ -113,6 +128,17 @@ export class RunBuffer {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  private withoutEvidence(payload: unknown): unknown {
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+    const source = payload as Record<string, unknown>;
+    if (!this.evidenceMembers.some((member) => Object.hasOwn(source, member))) return payload;
+    const lane: Record<string, unknown> = {};
+    for (const [member, value] of Object.entries(source)) {
+      if (!this.evidenceMembers.includes(member)) lane[member] = value;
+    }
+    return lane;
   }
 
   private preserveKeyFields(payload: unknown): Record<string, unknown> | null {
