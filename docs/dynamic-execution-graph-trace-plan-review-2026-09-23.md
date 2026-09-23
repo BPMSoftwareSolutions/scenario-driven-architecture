@@ -240,3 +240,261 @@ All findings above are closed in `docs/dynamic-execution-graph-trace-plan-2026-0
 - **R4 / B8:** collapsed view (`detailCellLimit` 30) in §4.3 input, B8 resolution, and Phase 1b.
 - **C1–C9 / K1–K4 / Q1:** B11 low with `onPlan`; canonical identity only, marker `{graphId, canonicalGraphDigest}`, held outside `RunBuffer`; rule 2 cellId-only; rule 6 / Phase 0(b) / Phase 2 full conformance scope; C# compile citation; four ids; Java path listed; citations pinned `fff898c`; date marked; Q1 transport resolved.
 - **Process:** template substance present (analysis, validated inspection SQL in Phase 0, CRUD backlog C1–C6); the plan keeps its own structure.
+
+---
+
+## 11. Verification of the resolution record (re-check 2026-09-23, plan at `703aed6`)
+
+Every design finding (R1–R4) and correction (C1–C9) was re-checked against the plan text; all are closed. The B2 schema line citations were checked: cell schema `:7, 20-23, 39` and edge schema `:7, 20` point to the members they claim. The pin to `fff898c` resolves. Deferring the recurrence rule to Phase 2 is safe for the Phase 1 capability: the recorded equity run has 180 cell testimonies over 180 distinct `cellId`s, none with an `iterationId`.
+
+Three claims in the resolution record go further than the plan:
+
+| Claim | What the plan contains | Needed |
+| --- | --- | --- |
+| "Validated inspection SQL in Phase 0" (also commit `caa7cee`'s message) | No SQL. §5 has one sentence saying Phase 0 *will* record it. Two of the three measurements cannot be SQL anyway: testimony size needs a live `--trace` run, and projection size needs the projection. | Point the presence measurement at review §7.1, where it is done. Record M1 and M2 as run measurements with their commands once they are taken. |
+| "K2 closed" | B10 states the 64 KB vs 4 KB mismatch but decides nothing. | A backlog row deciding which budget governs. |
+| CRUD backlog complete (C1–C6) | It lacks four declarations the design depends on: the **public projection contract** (R2's safety rests on it; C2 is only the operation), the **observation record kind** the kernel emits at `onPlan`, the **budget decision** above, and the **shapes declare-or-drop** schema decision (B2). | Add the four rows. |
+
+Housekeeping:
+- The plan's backlog labels (C1–C6) collide with this review's correction labels (C1–C9), and the plan cites them bare ("(C1)" in §3, "(C6)" in rule 2). Rename the backlog, for example to D1–D6.
+- Stale phrases remain:
+  - B13 still says "Q2 reduces to one generation-34 presence query", but it is answered.
+  - Phase 0 scope still lists verifying the view's installation as a task.
+  - The B11 blocker text still says the plan is "captured during execution".
+  - The status line still says "no commits".
+
+---
+
+## 12. Final pass: the kernel observation filter, and the declared view (2026-09-23)
+
+Every citation listed as "not verified" in §6 was checked and holds. The platform files (`capability-circuit-panel.tsx`, `circuit-frame.tsx`, `geometry.js`, `layout.ts`, `scl-theme.ts`, `contracts/estate.ts`, `publish-estate.mjs`, `publish-estate-topology.sql`, `visual-integration-audit.md:81`) were checked at `fff898c`. Also checked: `emit-declared-routing.sql`, `tables_columns.csv`, `overlay-resolver.js`, `command-carrier.mjs`, `CommandCarrier.cs:396-420`, the scheduler ranges, and `server.ts`.
+
+The final pass found a seam that both this review and the plan missed. It changes R1 and the graph transport.
+
+### F1 — Every live observation passes a declared allowlist filter before stderr
+
+- With `SIDEFX_OBSERVE=1`, the observation sink is wrapped by `KernelObservation.CreateObservationFilter`, configured from the declared read `read-observation-telemetry-authority` (`KernelEntry.cs:528-552`; `KernelObservation.cs:130-204`).
+- The filter emits only the declared `observationFields`, and only **scalar** members: `ScalarMember` rejects arrays, objects and booleans.
+- It then applies the declared per-event budget, dropping shapes first and `providerEvidence` second. The declared scalar fields are always kept.
+
+Live values in model 34 (query below, run with `ROLLBACK`): `eventByteBudget` 65536, `invocationByteBudget` 524288, `payloadByteBound` 4096 (per shape member), and 44 `observationFields`.
+
+| Field | On the allowlist |
+| --- | --- |
+| `cellId`, `cellExecutionId`, `edgeId`, `destinationCellId`, `disposition`, `outcomeVariant`, `logicalOrder`, `semanticAddress` | yes |
+| `selectedEdgeIds`, `groupId`, `graphId`, `canonicalGraphDigest`, `realizedGraphDigest`, `destinationPortId` | **no** |
+
+Consequences:
+
+1. **`selectedEdgeIds` never reaches the live lane.** It is not on the allowlist, and the filter drops arrays anyway. The plan's §3 key list and §4.2 rule 5 are wrong for the C# lane, and so is this review's R1 key-field list, which included `selectedEdgeIds`. On the live lane the taken path comes from edge testimony: `edgeId` + `admissionDisposition`, both declared. With `--trace` every edge passes, because every altitude is selected.
+2. **The C# identity fields in Phase 2 would be stripped.** Adding `graphId`, the digests and `destinationPortId` to C# testimony is not enough: the declared `observationFields` must be extended too. That is an estate migration.
+3. **The R1 fix is mostly a declaration.** The kernel already keeps the declared keys and sheds heavy material under its budget; the problem is only that the declared budget (64 KB) is 16× the host bound (4 KB). Setting the declared `eventByteBudget` to at most the host bound makes the host's null-out unreachable for testimony, keeps small shapes, and adds no second key-field list. The plan's backlog row "truncation key-field set" duplicates `observationFields` and should be replaced by this budget declaration. The alternative is raising the host bound to 64 KB, which keeps every shape but loosens the lean-lane doctrine. Either way, one budget must govern.
+4. **The graph projection cannot travel as an `SFX_OBSERVATION` record.** The filter would reduce it to its scalar members and drop `cells`/`edges`. It needs its own declared record. `SFX_TIMING` (`services/sda-api/src/observation.ts:2`) is the precedent for a second stderr prefix.
+5. **`onPlan` is not reachable from the emitter today.** `CommandCarrier.ExecuteDatabaseCommandAsync` has no plan parameter (`CommandCarrier.cs:246-257`). It creates `onPlan` only when the operation declares formats (`:274-278`) and keeps it internal. Phase 1a must pass a plan observer from `KernelEntry` into `InvokeDeclaredCapabilityInSessionAsync`.
+6. **The field selection should be declared, not coded.** Following the telemetry-authority idiom ("no field name of the execution testimony lives here", `KernelObservation.cs:14-19`), the projection's field lists should be declared authority applied by a generic seam, not field names written into C#.
+
+### F2 — The declared view cannot draw the planned skeleton before execution
+
+- `read-capability-circuit` reads "one invocation's circuit from its declared testimony", and its outcome is "one node per component … and one edge per observed admission" (`sfx-embody/sql/migrations/declare-read-capability-circuit.sql:236`).
+- The later `plannedCells`/`plannedEdges` inputs feed only the `attestation` (`extend-circuit-attestation.sql:8-14`).
+- `circuit-view.v1` carries no map from a raw cell to the collapsed node that encloses it.
+
+So "planned nodes and edges drawn unlit before the first event" and "both branches drawn" cannot come from the view as declared. Nor can binding a live raw-cell event (for example a provider cell) to its collapsed node, unless the client re-implements `nearest-enclosing-cell.v1`. Q4 ("resolved: declared view model") needs one of two decisions:
+
+- (a) Extend the declared view to emit the planned skeleton and a declared `cellId → node` membership, computable from the plan alone.
+- (b) Take the skeleton and parent chain from the public projection, and declare the collapse rule as data the client applies. The client must not hard-code the rule.
+
+### F3 — The API scope pattern
+
+Each sub-resource has its own scope: `sda.runs.events.read`, `sda.runs.output.read`, `sda.runs.evidence.read` (`sda-api-v1.authority.json:17-25`). The plan puts `/graph` under `sda.runs.read`. Following the pattern, `/graph` gets `sda.runs.graph.read`, declared in both the operation and the `auth.requiredScopes` map. The host's route table (`server.ts:55-98`) mirrors the authority and needs the matching entry.
+
+### Inspection SQL (validated live, ROLLBACK)
+
+Run from `C:\lab\repos\sfx-embody` with `run-migration.mjs`. It printed `MIGRATION ROLLBACK COMPLETE`.
+
+```sql
+BEGIN TRANSACTION;
+DECLARE @estate bigint = (SELECT estate_model_pk FROM source.current_model WHERE singleton_id = 1);
+DECLARE @stmt nvarchar(max)=(SELECT JSON_VALUE(CONVERT(nvarchar(max),CONVERT(varchar(max),co.content_bytes) COLLATE Latin1_General_100_BIN2_UTF8),'$.semantics.configuration.statement')
+ FROM analysis.v_selected_semantic_definition d
+ JOIN model.semantic_object_definition sod ON sod.semantic_object_definition_pk=d.semantic_object_definition_pk
+ JOIN source.content_object co ON co.content_object_pk=sod.canonical_content_pk
+ WHERE d.estate_model_pk=@estate AND d.object_kind='PORT'
+  AND d.namespace_id=N'sidefx:capability:read-observation-telemetry-authority' AND d.declared_id=N'read-observation-telemetry-authority-port');
+DECLARE @authority TABLE (value nvarchar(max));
+INSERT @authority EXEC sp_executesql @stmt;
+SELECT 't1_budgets' AS result_set, @estate AS estate_model_pk,
+ JSON_VALUE(value,'$.objectFields.eventByteBudget') AS event_byte_budget,
+ JSON_VALUE(value,'$.objectFields.invocationByteBudget') AS invocation_byte_budget,
+ JSON_VALUE(value,'$.objectFields.payloadByteBound') AS payload_byte_bound,
+ (SELECT COUNT(*) FROM OPENJSON(JSON_QUERY(value,'$.observationFields'))) AS observation_fields
+FROM @authority;
+SELECT 't2_join_keys' AS result_set, k.field,
+ CASE WHEN EXISTS (SELECT 1 FROM @authority a CROSS APPLY OPENJSON(JSON_QUERY(a.value,'$.observationFields')) f WHERE f.value = k.field) THEN 1 ELSE 0 END AS declared
+FROM (VALUES (N'cellId'),(N'cellExecutionId'),(N'edgeId'),(N'destinationCellId'),(N'disposition'),(N'outcomeVariant'),(N'logicalOrder'),
+             (N'semanticAddress'),(N'selectedEdgeIds'),(N'groupId'),(N'graphId'),(N'canonicalGraphDigest'),(N'realizedGraphDigest'),(N'destinationPortId')) k(field);
+ROLLBACK TRANSACTION;
+```
+
+---
+
+## 13. Grounding against the rubric, the target architecture and the transistor model (2026-09-23)
+
+§§1–12 were derived from the code, ADR-0013/0015, the SDA API integration plan and the embody circuit-view documents. They were **not** checked against the governing estate documents: `sfx-embody/docs/sidefx-architecture-decision-rubric.md` (the rubric), `target-architecture.md` (the target) and `transistor-model.md` (the transistor; a copy is in SDA `docs/`). This section applies those three to the plan and to this review's own recommendations. Where it conflicts with §§8–12, it supersedes them.
+
+### Revisions to this review's own recommendations
+
+| Earlier recommendation | Revision | Rule |
+| --- | --- | --- |
+| K3/K4, §12 F1.6: a separate public raw-cell projection with declared field lists, emitted by the C# boot | Superseded. Keep **one** derived view: the declared `read-capability-circuit`, extended to compute the collapsed planned skeleton and a `cellId → node` membership from the plan alone, with a closed contract. A separate projection is a second derived model of the same graph. | Rubric §6 ("prefer a derived view of the existing definition"); target: reader/projection operations are declared capabilities |
+| K4, §12 F1.5: emit at `onPlan` in C# (`InvocationBoot` / `KernelEntry`) | C#-only is not admissible for a new kernel emission. Emission is resolver work: it lands in Node, Python and C# together, with one shared conformance vector. The hooks exist in all three: C# `onPlan` (`InvocationBoot.cs:159-162`), Python `on_plan` (`invocation_boot.py:161, 271-273`), Node's captured plan (`command-carrier.mjs:376-386`). Also consider the smaller alternative in G1 first. | Transistor §1 (three-language minimum); target: a unit lands together and is proven by invocation |
+| §12 F1.3 (default): lower the kernel `eventByteBudget` | Make it conditional. Measure M1 first. If no current event exceeds 4 KB, **defer** with the trigger "any lane event marked `truncated: true`". If one does, lower the declared budget. The authority is the locked lean-lane doctrine (`docs/sda-api-live-platform-integration-2026-09-22.md` §1.3, §3.1). Weigh the effect on transistor CR7's `providerEvidence` pass-through. | Rubric §4 (necessity test), §5 (unknowns stay unknown) |
+| §12 F1.2, K6: extend `observationFields` with graph identity; refuse a mismatched digest per event | **Defer.** In v1 the graph and the events come from one child process, so a version mismatch cannot occur within a run. Trigger: events or graph served from a source other than the run's own process (persistence, replay, multiple hosts). C# testimony conformance stays owed under transistor CR8, not as a trace-plan dependency. | Rubric §4 |
+| §12 F3: add the matching route entry to `server.ts` | Do not add another literal. See G3. | Transistor §3.2 |
+
+### New findings
+
+- **G1 — The smaller alternative was never evaluated.**
+  - The planned skeleton does not depend on the run. `graphId = graph:<capabilityId>`, and the plan itself calls the document digest-addressed and immutable (§4.1).
+  - `run-declared-graph` is a declared capability read from the estate (`DeclaredOperationCarrier.cs:46-69`), and compile is a platform mechanic. So a declared compile-only capability that runs read → compile → the extended view could serve the skeleton per capability version **with no kernel change**. It is rows only, and the three kernels already interpret it.
+  - The lane already carries `cellId`, `edgeId` and the dispositions needed to light nodes.
+  - The rubric requires evaluating the smallest feasible alternative that delivers the same experience (§5). The plan must evaluate this one before committing to a new three-language kernel emission.
+- **G2 — The canonical graph identity varies by host.**
+  - Declared bindings carry `"storeLocator": "%LOCALAPPDATA%\\sfx\\vault"` (for example `sfx-embody/sql/migrations/declare-altitude-provider-blueprint.sql`).
+  - The boot expands it before compiling (`InvocationBoot.cs:127`); the compiler copies the binding into cell configuration (`SemanticExecutionGraphCompiler.cs:170-181`); and the canonical digest covers that configuration, because normalization sorts pointers and does not strip configuration (`:1188`).
+  - So `canonicalGraphDigest` differs between user profiles and hosts for any capability that has such a binding.
+  - This breaks the transistor's "one canonical semantic authority identity". It is an SDA defect beyond this plan. The plan must not assume cross-host digest stability until it is fixed.
+- **G3 — The API host restates declared meaning in code.**
+  - `services/sda-api` never reads `sda-api-v1.authority.json`. Routes and scopes are literals in `server.ts:55-98`, and limits are literal defaults in `config.ts:28-37`.
+  - That is declared meaning (1) duplicated in code: the transistor §3.2 defect, "command mapping … is declared authority".
+  - Adding `/graph` as another literal grows the defect. Add it by reading routes and scopes from the authority. If that is disproportionate for 1a, record the duplication as a defect with the trigger "next operation added".
+  - The scope follows the authority's pattern: `sda.runs.graph.read`.
+- **G4 — The platform lights a node on process exit.**
+  - `settleTrace` marks `outcome` active and then done on `run.exited`, without any testimony for that node (`sfx-platform/lib/live-trace.ts:127-149`).
+  - The rubric: "An animation's completion cannot stand in for execution success"; never imply execution succeeded without evidence.
+  - Under the plan, node states change only on testimony for the node's member cells. Run completion settles the run's status, not node states.
+- **G5 — New layout rules are presentation meaning.**
+  - §4.3 and B8 put altitude layers, branch rails and join/fan-out grouping into platform code (`geometry.js`) in Phase 1b. That contradicts the plan's own non-goal ("presentation mapping is declared data") and its Phase 3 ("layout … as declared presentation data").
+  - The target puts presentation in a declared capability interpreted by a platform presentation mechanic. The home is `read-circuit-presentation`.
+  - Branch rails are not needed now: equity has no semantic-level selection edges (`sfx-embody/docs/implementation-plan-circuit-view.md:106`). Defer them, with the trigger "first Phase 1 capability with a selection edge".
+- **G6 — The plan lacks the rubric's scaffolding.**
+  - The plan has no scope anchor. It needs one: the Input → Event → Outcome demo in the integration plan §3.2, on equity.
+  - It has no §1 observations: time to first live trace, successful authorized runs out of attempts, and effort for the second capability.
+  - It has no §7 decision table: decision and location, authority and scope, what fails if omitted, benefit and burden, disposition and revisit trigger.
+  - The principle and the demotion of blueprints to "comparison candidates" name no authority source. The rubric treats unsourced commitments as agent proposals.
+- **G8 — Evidence rides the experience channel (builder principle, 2026-09-23).** Sidney's direction: *"evidence/receipts (huge overhead) should not come through the same interface/port as the outcomes/experience of the capability."*
+  - The outcome port already complies. With `--json`, stdout carries only the declared scenario output: "No evidence, testimony, timing or digest reaches a CLI stream" (`KernelEntry.cs:707-722`). Envelope mode mixes evidence into the outcome (`InvocationBoot.cs:374-380`), so the API must never use it.
+  - The **observation lane does not comply**. It is the live trace's experience channel, and it also carries evidence: the declared `objectFields.providerEvidence` and the shapes (`inputShape`, `outcomeShape`, `responseShape`, `modelResponse`) in `read-observation-telemetry-authority`.
+  - That mix is the root cause of R1. Evidence members make events large, and truncation then takes the experience keys with them.
+  - The fix is separation, not a budget or a key-field set. The lane carries experience facts only (ids, status and disposition, variant, timing, the display entry). Evidence moves to its own declared port, surfaced only as references through `/evidence`, as the integration plan requires ("V1 emits references only").
+  - The 4 KB bound and the oversized-to-reference fallback stay as a guard.
+  - This **supersedes** R1's key-field set, §12 F1.3's budget change and the conditional deferral above.
+  - It also conflicts with transistor CR7 / display-projection unit U4, which route `providerEvidence` through the observation allowlist; those need updating.
+  - In the graph document, `graphId` and the canonical digest may stay as its version key. Proof digests (`realizedGraphDigest`, `observedPathDigest`) are evidence.
+- **G7 — The transistor's CR8 status is wrong.** `transistor-model.md` §10 CR8 records C# full-testimony conformance as **landed** (SDA `6aa2434`, `171d96f`). Those commits materialized provider and physical cells. C# cell testimony has never emitted `graphId` or the required digests: no commit in the scheduler's history adds them. The CR8 status in the estate document needs correcting (sfx-embody doc; not edited here).
+- **G9 — Diagnostics and telemetry also ride the experience lane.**
+  - The host appends every stderr line that is neither an observation nor timing to the run's lane as `run.stderr {line}` (`services/sda-api/src/supervisor.ts:170-176`). That is raw kernel diagnostics, possibly with paths or stack traces, sent to the browser.
+  - The kernel's `delivery-phase` records (phase, status, duration; `InvocationBoot.cs:38-49`) are operational telemetry.
+  - Neither is the capability's experience (G8). Failures reach the experience through declared failure testimony (`failureCode` and `failureMessage` are on the allowlist). Run lifecycle events (`run.admitted`, `run.started`, `run.exited`) stay on the lane.
+- **G10 — The plan's §4 diagrams still show the superseded design.** They show capture → run graph document, `selectedEdgeIds → taken path`, and `graphId/digest → version check (mismatch: refuse)`.
+- **G11 — B12 now conflicts with the evidence rule and the deferral.** It proposes carrying `canonicalGraphDigest` and `realizedGraphDigest` on projections and events. That conflicts with G8 and with the per-event identity deferral. B12 should be reduced to renaming the platform's boundary-lens `graphDigest`.
+- **G12 — Phase 0's join keys are not the lane's keys.** Phase 0 lists `graphId` and `canonicalGraphDigest` as join keys, but neither is on the lane (§12). The keys actually on the lane are `cellId`, `cellExecutionId`, `edgeId`, `destinationCellId`, `semanticAddress`, `disposition` and `admissionDisposition`.
+- **G13 — The comparison panel is not needed now.**
+  - Rendering authored bundles beside the trace in Phase 1 fails the rubric necessity test: omitting it breaks nothing in the demo. Defer it, with the trigger "a named reviewer needs side-by-side comparison", and leave the bundles untouched.
+  - The platform shows disposition and `outcomeVariant` verbatim. A provider cell that completes is not the capability's outcome (rubric §8, provider seams).
+- **G14 — `services/sda-api` has no home under the transistor.**
+  - It is hand-authored executable code outside `languages/` and `kernel/`, added after ADR-0015 declared those two trees to be the repository.
+  - It is neither a declared resolver body nor declared authority. The transistor calls that a defect.
+  - The plan grows it (new endpoint, per-run stores). It should record the classification defect and grow the host no further than the declared endpoint requires.
+- **G15 — The cost of the compile-only circuit is unmeasured.** G1's circuit read costs an extra CLI child process per page load. Measure its latency and bytes in Phase 0. Cache by version only if the measured cost warrants it.
+
+---
+
+## 14. Consolidated fix list for the plan (authoritative; supersedes every relay given in conversation)
+
+This list comes from a line-by-line pass of the plan at `703aed6` against §§11–13. Every section of the plan maps to at least one item below.
+
+**Governing sources:**
+- `sfx-embody/docs/sidefx-architecture-decision-rubric.md`
+- `target-architecture.md`
+- `transistor-model.md`
+- the builder rule (2026-09-23): *evidence/receipts must not travel through the same interface/port as the capability's outcome/experience.*
+
+Record resolutions in the plan only; do not add closure claims to this review. Items marked **[default]** are reviewer proposals; the builder may override them.
+
+### Scope and accounting (rubric)
+
+1. **Scope anchor.** Open the plan with its scope anchor: the Input → Event → Outcome demo in `docs/sda-api-live-platform-integration-2026-09-22.md` §3.2, on `resolve-equity-market-price-evidence`. Add the rubric §1 observations to Phase 1: time to first live trace; successful authorized runs out of attempts (not test clicks); effort for the second capability.
+2. **Decision table.** Replace the backlog with the rubric §7 table: decision and location | authority and scope | what fails if omitted | benefit and burden | disposition and revisit trigger | home.
+   - Estate declarations live in `sfx-embody/sql/migrations` (target: all migrations and read SQL live there).
+   - Name the authority for the principle and for demoting blueprints.
+   - Label anything unsourced, including this review's recommendations, as an agent proposal.
+   - Use D-numbers.
+3. **Pointers.** The research index lists the three governing documents. The review pointer (plan line 6) says that §§13–14 supersede §§8–12.
+
+### Evidence is not experience (builder rule; §13 G8, G9)
+
+4. **Experience facts only on the lane.** Take off the lane:
+   - `providerEvidence` and the shapes (`inputShape`, `outcomeShape`, `responseShape`, `modelResponse`): remove them from the lane's `objectFields` in `read-observation-telemetry-authority`
+   - `run.stderr` lines (`services/sda-api/src/supervisor.ts:170-176`)
+   - `delivery-phase` telemetry (`InvocationBoot.cs:38-49`)
+
+   Failures reach the experience through declared failure testimony. Run lifecycle events stay. This replaces the truncation key-field row and any budget change; the host bound and the reference fallback remain as a guard. Rewrite B10 to match.
+5. **[default] An evidence port.** Evidence gets its own declared port, surfaced only as references at `/evidence`. It is a three-language kernel change, sequenced with the evidence-provider decision. Until it lands, state plainly that API-driven runs keep no evidence content. Note the conflict with transistor CR7 / display-projection unit U4.
+6. **Keep the outcome clean.** stdout under `--json` carries only the scenario output (`KernelEntry.cs:707-722`); the API never uses envelope mode (`InvocationBoot.cs:374-380`). Proof digests (`realizedGraphDigest`, `observedPathDigest`) and the view's `attestation` are evidence and stay out of the circuit document.
+
+### The planned circuit (rubric smallest path; target; transistor)
+
+7. **[default] A declared compile-only circuit.** Serve the circuit from a declared compile-only capability (read → compile → extended `read-capability-circuit`), per capability version, fetched when the capability page loads. This needs no kernel change: `run-declared-graph` is itself declared (`DeclaredOperationCarrier.cs:46-69`) and compile is a platform mechanic.
+   - Rewrite §4.1, B1, B9, B11 and Q1 to this design.
+   - Keep plan-time emission at `onPlan` only as the documented fallback. If used, it lands in Node, Python and C# together with a shared conformance vector, on its own record, because the `SFX_OBSERVATION` filter drops arrays. The hooks: C# `InvocationBoot.cs:159-162`, not reachable from `KernelEntry` (`CommandCarrier.cs:246-257, 274-278`); Python `invocation_boot.py:161, 271-273`; Node `command-carrier.mjs:376-386`.
+8. **Restate the principle (§1).** The source of truth is the compiled graph of the capability version the run executes, from the same declaration and the same compiler. It need not be captured inside the run's own process. Otherwise item 7 reads as contradicting the plan's principle.
+9. **What the extended view returns.** Collapsed planned nodes and edges; a declared membership for **cells** (`cellId → node`) **and edges** (`edgeId → view edge`, or internal to a node); a closed contract; no configuration, no invocation input, no attestation. Raw edge testimony (for example `edge:descent:*`) cannot light a collapsed view without edge membership.
+10. **Binding rules (§4.2).**
+    - Rule 1: version identity is deferred (item 12).
+    - Rules 2 and 3: `cellId` and `edgeId` bind through the membership.
+    - Rule 4: the `semanticAddress` fallback join has no failing case under id binding; remove or defer it.
+    - Rule 5: the taken path comes from edge testimony (`edgeId` + `admissionDisposition`); `selectedEdgeIds` never reaches the lane.
+    - Rule 6: moves to transistor CR8 (item 14).
+11. **The allowlist filter in §2.1.** Add the declared telemetry allowlist filter (`KernelEntry.cs:528-552`; `KernelObservation.cs:130-204`) to the §2.1 Stream row. It decides what reaches the lane, and missing it is how the `selectedEdgeIds` error arose.
+12. **Version identity.** Under item 7 the circuit and the run come from separate processes, so the estate model can change between page load and Observe.
+    - This review's earlier "one process, no mismatch" argument no longer holds.
+    - Guard now: testimony whose `cellId` or `edgeId` has no membership entry is shown as **unmatched**; it is never dropped and never lit.
+    - Defer a full version check (a declared scalar version key on the lane) and refuse-on-mismatch. Triggers: an estate model is published during a live session, or unmatched testimony is observed.
+13. **Host-dependent digest.** `canonicalGraphDigest` varies by host (§13 G2). The plan must not rely on it being stable across hosts; raise it as an SDA defect.
+14. **C# conformance and Phase 2.** C# testimony conformance is owed under transistor CR8, not by this plan, and CR8's "landed" status is wrong (§13 G7). Rewrite Phase 2's scope and acceptance: remove the C# enrichment and the digest refusal; keep selection and recurrence rendering (taken path, buffered joins, unselected branches) and the recurrence display rule.
+15. **B12.** Reduce B12 to renaming the platform's boundary-lens `graphDigest`.
+
+### API host (transistor)
+
+16. **The circuit endpoint.** Declare it (for example `GET /v1/capabilities/{capabilityId}/circuit`) with its own scope, following the authority's per-resource pattern (`sda-api-v1.authority.json:17-25`). The host never reads the authority: routes, scopes and limits are literals (`server.ts:55-98`, `config.ts:28-37`). Add the endpoint by reading from the authority, or record the duplication as a defect with the trigger "next operation added".
+17. **Record the host's classification defect.** `services/sda-api` lies outside `languages/` and `kernel/` (added after ADR-0015). Grow it no further than the endpoint requires.
+
+### Platform (rubric truthfulness; target presentation rule)
+
+18. **Light nodes only from testimony.** Retire `settleTrace`'s lighting on process exit (`sfx-platform/lib/live-trace.ts:127-149`). Node states change only on testimony for their member cells. Show disposition and `outcomeVariant` verbatim: a provider cell that completes is not the capability's outcome.
+19. **Layout is declared data.** New layout rules (altitude layers, branch rails, grouping) are declared presentation data in `read-circuit-presentation`, not code in `geometry.js`. Fix §4.3, B4 and B8. Defer branch rails, because equity has no semantic-level selection edges (`implementation-plan-circuit-view.md:106`), with the trigger "first in-scope capability with a selection edge".
+20. **No code fallback for primitives (§4.3).** The plan keeps the platform's code tables (`scl-theme.ts:20-70`) as a "fallback" for the declared mapping. That is meaning kept in code, and fallback is a forbidden mechanic outside a resolver (ADR-0013 §1). Use the declared table only; an unmapped kind renders as the existing `UNRESOLVED` primitive (`scl-theme.ts:56`), which is a visible finding.
+21. **Defer the comparison panel; redraw the diagrams.** Defer the authored-bundle comparison panel on the rubric necessity test, with the trigger "a named reviewer needs side-by-side comparison", and leave the bundles untouched. Redraw the §4 diagrams: capture flow, `selectedEdgeIds`, digest refusal, the comparison panel.
+
+### Phases
+
+22. **Phase 0.**
+    - The join keys are the keys actually on the lane: `cellId`, `cellExecutionId`, `edgeId`, `destinationCellId`, `semanticAddress`, `disposition`, `admissionDisposition`.
+    - Measure the largest lane event after item 4, and the circuit read's latency and bytes (one extra CLI child process per page load); cache by version only if warranted.
+    - View presence is done (§7.1), and so is the allowlist (§12).
+23. **Phase 1.**
+    - 1a (estate and SDA): items 4, 7, 9 and 16.
+    - 1b (platform): circuit at page load, membership binding, the unmatched guard, item 18.
+    - Acceptance: the circuit is drawn before Observe; nodes light only from testimony; no lane event carries evidence members or is truncated in the equity run; unmatched testimony is visible.
+    - Proof by invocation: the compile-only capability through `sfx capability invoke`, then `capability observe <equity> --trace`.
+    - Remove B10 from the non-blocking risks.
+
+### Accuracy and stale text
+
+24. **The SQL claim.** The "validated inspection SQL in Phase 0" claim (commit `caa7cee`, §5 note) is untrue. Point to §7.1 and §12, both validated live.
+25. **Stale phrases.**
+    - B13 still says "Q2 reduces to one presence query" (answered).
+    - Phase 0 scope still lists verifying the view's installation (done).
+    - B11 says "captured during execution" (moot under item 7).
+    - The status line says "no commits"; "no code or estate changes" is what is meant.
