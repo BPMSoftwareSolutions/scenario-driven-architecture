@@ -180,6 +180,8 @@ Binding rule (ids over parsing; `cellExecutionId` is never parsed):
 | **3 — Layout and assets by primitive** | Altitude-layered layout as declared presentation data; primitive-keyed media mapping replaces bundle-by-subject on the live path; accessibility outline generated from the payload. | A capability renders with declared primitive materials at every altitude with zero per-capability assets; bundle editions render beside it and are labelled comparison. | Media registry migration; mapping table governance. |
 | **4 — Blueprint comparison** | Render blueprint cells/edges (when they exist) as an explicitly labelled comparison candidate next to the runtime graph; keep `BLUEPRINT_EDGES_ABSENT`/`CIRCUIT_TOPOLOGY_ABSENT` visible as findings. | Comparison is side-by-side, provenance-labelled, and never the trace source; absence of blueprint edges is shown as a finding, not substituted. | Blueprint edge backfill is not required and not a gate. |
 
+Phase 0 records the validated inspection SQL for its three measurements (declared-view presence in generation 34; largest current testimony event size; equity public projection size) alongside the evidence, so the counts are reproducible rather than asserted.
+
 ### Non-goals
 
 - No blueprint tables as a trace source; no prerequisite backfill of `model.blueprint_edge`.
@@ -212,6 +214,7 @@ Binding rule (ids over parsing; `cellExecutionId` is never parsed):
 ## 6. Research index
 
 - SDA graph and testimony: `compiler.js`, `overlay-resolver.js`, `scheduler.js`, `SemanticExecutionGraphScheduler.cs`, `KernelObservation.cs`, `InvocationBoot.cs`, `CommandCarrier.cs`, `KernelEntry.cs`, `command-carrier.mjs`, schemas `kernel/schemas/cell-execution-testimony.schema.json`, `kernel/schemas/edge-execution-testimony.schema.json`.
+- Java lane: `languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java` (testimony-shape reference alongside the C# scheduler).
 - Estate truth: `sfx-embody/sql/migrations/emit-declared-routing.sql`, `sfx-embody/docs/authoring-altitude-model-stubs-2026-09-21/tables_columns.csv`.
 - Transport: `services/sda-api/src/{estate,observation,buffer,supervisor,server,config}.ts`, `interfaces/sda-api/sda-api-v1.authority.json`.
 - Platform: `sfx-platform/{components/circuit/*, lib/live-trace.ts, components/estate/*, scripts/publish-estate.mjs, scripts/sql/publish-estate-topology.sql, generated/estate-publication.json, contracts/estate.ts, docs/visual-integration-audit.md}`.
