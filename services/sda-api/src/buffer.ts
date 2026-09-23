@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { EVENT_KEY_PRESERVED_FIELDS, HOST_EVENT_PAYLOAD_BYTE_BOUND } from './config.js';
 import type { EvidenceReference, EventGap, RunEvent } from './types.js';
 
 export interface RunBufferOptions {
   runId: string;
   maxEvents?: number;
   payloadByteBound?: number;
+  keyPreservedFields?: readonly string[];
   producer?: string;
   now?: () => Date;
 }
@@ -23,13 +25,13 @@ export interface AfterOptions {
 }
 
 const DEFAULT_MAX_EVENTS = 1000;
-const DEFAULT_PAYLOAD_BYTE_BOUND = 4096;
 const DEFAULT_PRODUCER = 'sda-api-host';
 
 export class RunBuffer {
   private readonly runId: string;
   private readonly maxEvents: number;
   private readonly payloadByteBound: number;
+  private readonly keyPreservedFields: readonly string[];
   private readonly producer: string;
   private readonly now: () => Date;
   private readonly events: RunEvent[] = [];
@@ -40,7 +42,8 @@ export class RunBuffer {
   constructor(options: RunBufferOptions) {
     this.runId = options.runId;
     this.maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
-    this.payloadByteBound = options.payloadByteBound ?? DEFAULT_PAYLOAD_BYTE_BOUND;
+    this.payloadByteBound = options.payloadByteBound ?? HOST_EVENT_PAYLOAD_BYTE_BOUND;
+    this.keyPreservedFields = options.keyPreservedFields ?? EVENT_KEY_PRESERVED_FIELDS;
     this.producer = options.producer ?? DEFAULT_PRODUCER;
     this.now = options.now ?? (() => new Date());
   }
@@ -65,7 +68,7 @@ export class RunBuffer {
     if (byteLength > this.payloadByteBound) {
       event.truncated = true;
       event.byteLength = byteLength;
-      event.payload = null;
+      event.payload = this.preserveKeyFields(payload);
       event.evidenceRef = this.produceReference(cursor, serialized, byteLength);
     }
     this.events.push(event);
@@ -110,6 +113,16 @@ export class RunBuffer {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  private preserveKeyFields(payload: unknown): Record<string, unknown> | null {
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return null;
+    const source = payload as Record<string, unknown>;
+    const preserved: Record<string, unknown> = {};
+    for (const field of this.keyPreservedFields) {
+      if (Object.hasOwn(source, field)) preserved[field] = source[field];
+    }
+    return Object.keys(preserved).length > 0 ? preserved : null;
   }
 
   private produceReference(cursor: number, serialized: string, byteLength: number): EvidenceReference {

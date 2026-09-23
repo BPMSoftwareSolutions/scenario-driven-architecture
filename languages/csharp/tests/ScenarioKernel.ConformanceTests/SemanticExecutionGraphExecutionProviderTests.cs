@@ -359,7 +359,14 @@ public sealed class SemanticExecutionGraphExecutionProviderTests
         Assert.Equal(ordered.Count, observed.Count);
         for (var index = 0; index < ordered.Count; index++)
         {
-            Assert.Same(ordered[index], observed[index]);
+            // The sink receives the observation copy of the same event: same
+            // type and order; the returned testimony carries no shape member.
+            Assert.Equal(
+                ordered[index]!["testimonyType"]!.GetValue<string>(),
+                observed[index]["testimonyType"]!.GetValue<string>());
+            Assert.Equal(
+                ordered[index]!["logicalOrder"]!.GetValue<int>(),
+                observed[index]["logicalOrder"]!.GetValue<int>());
             Assert.NotNull(observed[index]["startedAt"]);
             Assert.NotNull(observed[index]["completedAt"]);
             Assert.NotNull(observed[index]["durationMilliseconds"]);

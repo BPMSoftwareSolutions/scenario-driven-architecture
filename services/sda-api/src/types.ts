@@ -18,6 +18,12 @@ export interface RunEvent {
   evidenceRef?: EvidenceReference;
 }
 
+export interface RunGraphProjection {
+  graphId: string;
+  canonicalGraphDigest: string;
+  [member: string]: unknown;
+}
+
 export interface RunRequest {
   object: string;
   operation: string;

@@ -2,13 +2,15 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { RunBuffer } from './buffer.js';
 import { buildObservationArgv, type EstateCli } from './estate.js';
+import { GRAPH_CAPTURED_MARKER_KIND, GRAPH_CAPTURE_RECORD_KIND, parseGraphProjection } from './graph.js';
 import { LineSplitter, parseObservationLine, TIMING_PREFIX } from './observation.js';
-import type { RunOutputView, RunRequest, RunState } from './types.js';
+import type { RunGraphProjection, RunOutputView, RunRequest, RunState } from './types.js';
 
 export interface SupervisorOptions {
   cli: EstateCli;
   outputByteCap: number;
   eventPayloadByteBound: number;
+  eventKeyPreservedFields?: readonly string[];
   maxEvents: number;
   runTimeoutMs: number;
   runRetention: number;
@@ -26,6 +28,7 @@ export interface RunRecord {
   exitCode?: number | null;
   failure?: { code: string; message: string };
   output: { chunks: Buffer[]; bytes: number; overflow: boolean; byteCap: number };
+  graph?: RunGraphProjection;
   buffer: RunBuffer;
   child?: ChildProcess;
   timeout?: NodeJS.Timeout;
@@ -63,6 +66,9 @@ export class RunSupervisor {
         runId,
         maxEvents: this.options.maxEvents,
         payloadByteBound: this.options.eventPayloadByteBound,
+        ...(this.options.eventKeyPreservedFields === undefined
+          ? {}
+          : { keyPreservedFields: this.options.eventKeyPreservedFields }),
         producer: 'sda-api-host'
       })
     };
@@ -170,10 +176,31 @@ export class RunSupervisor {
     if (line.startsWith(TIMING_PREFIX)) return;
     const observation = parseObservationLine(line);
     if (observation) {
+      if (observation.kind === GRAPH_CAPTURE_RECORD_KIND) {
+        this.captureGraph(record, observation.payload);
+        return;
+      }
       record.buffer.append(observation.kind, observation.payload);
       return;
     }
     record.buffer.append('run.stderr', { line });
+  }
+
+  private captureGraph(record: RunRecord, payload: unknown): void {
+    const projection = parseGraphProjection(payload);
+    if (!projection) {
+      record.buffer.append('observation.malformed', {
+        kind: GRAPH_CAPTURE_RECORD_KIND,
+        reason: 'execution-graph-captured.v1 requires string graphId and canonicalGraphDigest'
+      });
+      return;
+    }
+    if (record.graph) return;
+    record.graph = projection;
+    record.buffer.append(GRAPH_CAPTURED_MARKER_KIND, {
+      graphId: projection.graphId,
+      canonicalGraphDigest: projection.canonicalGraphDigest
+    });
   }
 
   private finish(record: RunRecord, exitCode: number | null, spawnError?: string, signal?: string): void {

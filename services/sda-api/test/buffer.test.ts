@@ -100,6 +100,82 @@ test('oversized payloads become evidence references', () => {
   assert.deepEqual(buffer.references(), [event.evidenceRef]);
 });
 
+const KEY_FIELDS = [
+  'cellId',
+  'cellExecutionId',
+  'rootExecutionId',
+  'parentCellExecutionId',
+  'edgeId',
+  'destinationCellId',
+  'sourceCellExecutionId',
+  'semanticAddress',
+  'disposition',
+  'outcomeVariant',
+  'cellAltitude',
+  'logicalOrder',
+  'selectedEdgeIds',
+  'graphId',
+  'canonicalGraphDigest'
+] as const;
+
+function keyedTestimony(): Record<string, unknown> {
+  return {
+    testimonyType: 'cell-execution-testimony.v1',
+    cellId: 'cell:scenario:resolve-equity-market-price-evidence',
+    cellExecutionId: 'execution:cell:1',
+    rootExecutionId: 'execution:graph:resolve-equity-market-price-evidence',
+    parentCellExecutionId: 'execution:cell:0',
+    edgeId: 'edge:admitted:resolve-equity-market-price-evidence',
+    destinationCellId: 'cell:scenario:resolve-equity-market-price-evidence',
+    sourceCellExecutionId: 'execution:cell:0',
+    semanticAddress: 'resolve-equity-market-price-evidence/scenario/price',
+    disposition: 'completed',
+    outcomeVariant: 'RESOLVED',
+    cellAltitude: 'provider',
+    logicalOrder: 42,
+    selectedEdgeIds: ['edge:admitted:resolve-equity-market-price-evidence'],
+    graphId: 'graph:resolve-equity-market-price-evidence',
+    canonicalGraphDigest: 'sha256:c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00',
+    inputShape: { positions: 'i'.repeat(2000) },
+    outcomeShape: { prices: 'o'.repeat(2000) },
+    providerEvidence: { request: 'p'.repeat(2000) }
+  };
+}
+
+test('oversized payloads keep every key field and move shapes and providerEvidence behind the reference', () => {
+  const buffer = new RunBuffer({ runId: 'run-keys', payloadByteBound: 256 });
+  const testimony = keyedTestimony();
+  const event = buffer.append('cell-execution-testimony.v1', testimony);
+  assert.equal(event.truncated, true);
+  assert.ok((event.byteLength ?? 0) > 256);
+  assert.ok(event.evidenceRef);
+  const payload = event.payload as Record<string, unknown>;
+  assert.deepEqual(
+    Object.keys(payload).sort(),
+    [...KEY_FIELDS].sort()
+  );
+  for (const field of KEY_FIELDS) {
+    assert.deepEqual(payload[field], testimony[field], `key field ${field} survives truncation`);
+  }
+  assert.equal(payload.inputShape, undefined);
+  assert.equal(payload.outcomeShape, undefined);
+  assert.equal(payload.providerEvidence, undefined);
+  assert.equal(event.evidenceRef?.size, event.byteLength);
+  assert.match(event.evidenceRef?.digest ?? '', /^sha256:[0-9a-f]{64}$/);
+});
+
+test('key fields survive even when they alone exceed the payload bound', () => {
+  const buffer = new RunBuffer({ runId: 'run-keys-tiny', payloadByteBound: 64 });
+  const testimony = keyedTestimony();
+  const event = buffer.append('cell-execution-testimony.v1', testimony);
+  assert.equal(event.truncated, true);
+  const payload = event.payload as Record<string, unknown>;
+  for (const field of KEY_FIELDS) {
+    assert.deepEqual(payload[field], testimony[field], `key field ${field} survives a bound smaller than the keys`);
+  }
+  assert.equal(Buffer.byteLength(JSON.stringify(payload), 'utf8') > 64, true);
+});
+
 test('subscribers observe appended events in cursor order', () => {
   const buffer = new RunBuffer({ runId: 'run-6' });
   const observed: number[] = [];

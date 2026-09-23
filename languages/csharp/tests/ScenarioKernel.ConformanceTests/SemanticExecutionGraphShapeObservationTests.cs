@@ -109,7 +109,7 @@ public sealed class SemanticExecutionGraphShapeObservationTests
     }
 
     [Fact]
-    public async Task Cell_testimony_carries_the_admitted_input_and_outcome_shapes_for_every_altitude()
+    public async Task Cell_observation_carries_the_admitted_input_and_outcome_shapes_for_every_altitude()
     {
         var exchangeEvidence = new JsonObject
         {
@@ -133,8 +133,13 @@ public sealed class SemanticExecutionGraphShapeObservationTests
         var result = await scheduler.ExecuteAsync(new JsonObject { ["objective"] = "What is Broadcom's current market price?" });
 
         Assert.Equal(3, result["cellTestimony"]!.AsArray().Count);
-        var byCell = result["cellTestimony"]!.AsArray().ToDictionary(
-            item => item!["cellId"]!.GetValue<string>(), item => item!.AsObject());
+        // The bounded testimony is schema-conformant and carries no undeclared
+        // shape member; the shapes travel the observation channel only.
+        Assert.All(result["cellTestimony"]!.AsArray(), item => Assert.Null(item!["inputShape"]));
+        Assert.All(result["cellTestimony"]!.AsArray(), item => Assert.Null(item!["outcomeShape"]));
+        var byCell = observed
+            .Where(entry => entry["testimonyType"]?.GetValue<string>() == "cell-execution-testimony.v1")
+            .ToDictionary(entry => entry["cellId"]!.GetValue<string>(), entry => entry);
 
         var scenario = byCell["cell:scenario:root"];
         Assert.Equal("objective-request.v1", scenario["inputShape"]!["contractId"]!.GetValue<string>());
@@ -163,7 +168,7 @@ public sealed class SemanticExecutionGraphShapeObservationTests
     [Fact]
     public async Task Admitted_input_over_the_observation_bound_is_referenced_by_digest()
     {
-        var (scheduler, _) = Build(new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+        var (scheduler, observed) = Build(new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
         {
             ["provider:cell:scenario:root"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(input?.DeepClone())),
             ["provider:cell:provider:model"] = (input, _, _) => ValueTask.FromResult(new GraphProviderOutcome(input?.DeepClone())),
@@ -171,9 +176,9 @@ public sealed class SemanticExecutionGraphShapeObservationTests
         });
 
         var oversized = new JsonObject { ["objective"] = new string('x', SemanticExecutionGraphScheduler.ObservedPayloadByteBound * 2) };
-        var result = await scheduler.ExecuteAsync(oversized);
+        await scheduler.ExecuteAsync(oversized);
 
-        var scenario = result["cellTestimony"]!.AsArray()[0]!.AsObject();
+        var scenario = observed.First(entry => entry["cellId"]?.GetValue<string>() == "cell:scenario:root");
         var shape = scenario["inputShape"]!.AsObject();
         Assert.Null(shape["payload"]);
         Assert.StartsWith("sha256:", shape["payloadRef"]!["digest"]!.GetValue<string>());

@@ -156,6 +156,8 @@ public static class InvocationBoot
             if (!captured.ContainsKey("plan") && state is JsonObject stateObject && stateObject["canonicalGraph"] is JsonObject)
             {
                 captured["plan"] = stateObject.DeepClone();
+                try { TryEmitExecutionGraphCaptured(stateObject, Observe); }
+                catch { /* Plan observation is not execution authority. */ }
                 if (onPlan is not null && stateObject["canonicalGraph"] is JsonObject canonicalGraph)
                 {
                     try { onPlan((JsonObject)canonicalGraph.DeepClone()); }
@@ -543,6 +545,20 @@ public static class InvocationBoot
             }
         }
         return "default";
+    }
+
+    /// <summary>
+    /// Emits the declared public graph projection once, at plan capture: after
+    /// compile and before execution. The captured compile state's configuration,
+    /// provider bindings, credential locators and invocation input stay out of
+    /// the record; only the closed projection travels the observation channel.
+    /// </summary>
+    public static bool TryEmitExecutionGraphCaptured(JsonObject planState, Action<JsonObject> observe)
+    {
+        if (planState["canonicalGraph"] is not JsonObject canonicalGraph) return false;
+        if (planState["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } canonicalGraphDigest) return false;
+        observe(SemanticExecutionGraphScheduler.PublicProjection(canonicalGraph, canonicalGraphDigest));
+        return true;
     }
 
     private static JsonNode? CanonicalInput(JsonObject request, JsonObject cli)

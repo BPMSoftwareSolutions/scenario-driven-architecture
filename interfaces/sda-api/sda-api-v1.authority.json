@@ -20,6 +20,7 @@
       "read-events": ["sda.runs.events.read"],
       "read-events-stream": ["sda.runs.events.read"],
       "read-output": ["sda.runs.output.read"],
+      "read-graph": ["sda.runs.graph.read"],
       "read-evidence": ["sda.runs.evidence.read"],
       "resolve-evidence": ["sda.runs.evidence.read"]
     }
@@ -28,13 +29,36 @@
     "requestByteCap": 1048576,
     "outputByteCap": 1048576,
     "eventPayloadByteBound": 4096,
+    "kernelEventByteBudget": 65536,
     "eventsRetainedPerRun": 1000,
     "pageLimitDefault": 100,
     "pageLimitMax": 500
   },
+  "eventKeyPreservation": {
+    "fields": [
+      "cellId",
+      "cellExecutionId",
+      "rootExecutionId",
+      "parentCellExecutionId",
+      "edgeId",
+      "destinationCellId",
+      "sourceCellExecutionId",
+      "semanticAddress",
+      "disposition",
+      "outcomeVariant",
+      "cellAltitude",
+      "logicalOrder",
+      "selectedEdgeIds",
+      "graphId",
+      "canonicalGraphDigest"
+    ],
+    "rule": "When a serialized event payload exceeds eventPayloadByteBound, these fields stay inline in the event payload and every other member — the shapes, providerEvidence and any non-key member — moves behind the evidence reference. Key preservation holds at any payload bound; a bound never drops a field in this list."
+  },
   "payloadDoctrine": [
     "Scenario-output endpoints carry the declared scenario output document only; evidence, receipts, raw captures and testimony are never inline.",
-    "Event payloads are bounded by eventPayloadByteBound; an oversized payload is replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers, never by an inline heavy payload.",
+    "Event payloads are bounded by eventPayloadByteBound; an oversized payload is decomposed, not nulled: the fields in eventKeyPreservation stay inline and the remaining members are replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers.",
+    "Budget reconciliation: eventPayloadByteBound (4096) is the host lane bound and governs what rides the lane; kernelEventByteBudget (65536) governs kernel emission before the filter. The host bound is declared as the governing bound because the lane is the experience channel and evidence belongs behind the reference. Key preservation holds regardless of which bound is in force.",
+    "The run execution-graph projection is held per run outside RunBuffer and served whole at GET /v1/runs/{runId}/graph; it is never bounded by eventPayloadByteBound and never rides the lane, which carries only the graph.captured marker {graphId, canonicalGraphDigest}.",
     "Every heavy datum has exactly one home: the evidence storage provider, addressed by reference. V1 emits references only.",
     "The host holds no database handle, no vault, and no invocation pins; the CLI child owns session, credential and pin discipline.",
     "No endpoint in this interface serves evidence content."
@@ -54,6 +78,7 @@
       "RUN_NOT_TERMINAL",
       "OUTPUT_UNAVAILABLE",
       "OUTPUT_TOO_LARGE",
+      "GRAPH_UNAVAILABLE",
       "REQUEST_TOO_LARGE",
       "EVIDENCE_PROVIDER_NOT_CONFIGURED",
       "ROUTE_NOT_FOUND",
@@ -67,7 +92,7 @@
     "note": "The resolver never serves content inline; until a provider is named and implemented every resolution returns 501 EVIDENCE_PROVIDER_NOT_CONFIGURED."
   },
   "hostScope": {
-    "v1": "Process supervisor + in-memory per-run buffer. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
+    "v1": "Process supervisor + in-memory per-run buffer, plus one per-run execution-graph projection store that is held outside RunBuffer and never truncated. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
     "cliInvocation": {
       "source": "estate sfx.config.json deliveries.database-memory",
       "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <subject> --input <json> --input-type json --json --trace [--namespace <ns>]",
@@ -75,7 +100,7 @@
       "environment": { "SIDEFX_OBSERVE": "1" },
       "streams": {
         "stdout": "the scenario output document only",
-        "stderr": "each `SFX_OBSERVATION <json>` line is one run event; `SFX_TIMING` lines and native diagnostics are not events"
+        "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest} to the lane; `SFX_TIMING` lines and native diagnostics are not events"
       },
       "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
     }
@@ -111,8 +136,8 @@
       "members": {
         "cursor": "INTEGER (>= 1, monotonic)",
         "at": "RFC3339 UTC",
-        "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, run.stderr)",
-        "payload": "OBJECT|NULL (bounded by eventPayloadByteBound)",
+        "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, run.stderr, graph.captured)",
+        "payload": "OBJECT|NULL (bounded by eventPayloadByteBound; oversized payloads keep the eventKeyPreservation fields inline and move every other member behind evidenceRef)",
         "truncated": "BOOLEAN?",
         "byteLength": "INTEGER? (serialized payload bytes when truncated)",
         "evidenceRef": "EVIDENCE_REFERENCE? (present when truncated)"
@@ -131,6 +156,17 @@
       }
     },
     "scenarioOutput": "The capability's declared scenario output document exactly as emitted on stdout: {contractId, payload} (plus disposition where the declared contract carries it). No evidence, receipts, raw captures, timing or testimony members.",
+    "runGraphProjection": {
+      "contract": "kernel/schemas/execution-graph-captured.v1.schema.json",
+      "members": {
+        "observationType": "STRING (const execution-graph-captured.v1)",
+        "graphId": "STRING (semanticId)",
+        "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
+        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId}}}",
+        "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
+      },
+      "doctrine": "A declared public projection of the composed execution graph — never the raw captured plan. No configuration, no sourcePointers, no overlay/provider bindings, no credential locators and no invocation input. One graph per run, immutable once captured."
+    },
     "evidenceReference": {
       "members": {
         "ref": "STRING (durable pointer)",
@@ -232,6 +268,25 @@
       "idempotency": "NOT_APPLICABLE"
     },
     {
+      "operationId": "read-run-graph",
+      "summary": "Read the run's public execution-graph projection: digest-addressed by canonicalGraphDigest and immutable once captured",
+      "method": "GET",
+      "path": "/v1/runs/{runId}/graph",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "runGraphProjection" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" },
+        { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape (GRAPH_UNAVAILABLE until the projection is captured)" }
+      ],
+      "requiredScopes": ["sda.runs.graph.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
       "operationId": "read-run-output",
       "summary": "Read the lean scenario-output document only, under a hard byte cap",
       "method": "GET",
@@ -288,6 +343,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:fc85037614973740df3f0a39d8270f9e2c76b78d9401ca1aae09d82c97222522",
+  "authorityDigest": "sha256:6eefea154661c6f6b3ee6b26b31ae86b8544bb2241acfbf454358dab875f4a37",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

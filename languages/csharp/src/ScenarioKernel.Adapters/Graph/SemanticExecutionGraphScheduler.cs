@@ -149,6 +149,9 @@ public sealed class SemanticExecutionGraphScheduler
         Task<GraphProviderOutcome> Operation);
 
     private readonly JsonObject graph;
+    private readonly string graphId;
+    private readonly string canonicalGraphDigest;
+    private readonly string realizedGraphDigest;
     private readonly IReadOnlyDictionary<string, GraphProvider> providers;
     private readonly GraphBindingProjector? projectBinding;
     private readonly Func<string, JsonNode?, CancellationToken, ValueTask<bool>>? admitContract;
@@ -197,6 +200,9 @@ public sealed class SemanticExecutionGraphScheduler
         var digest = Digest(graph);
         if (plan["canonicalGraphDigest"]?.GetValue<string>() != digest || overlay["canonicalGraphDigest"]?.GetValue<string>() != digest)
             throw new InvalidOperationException("CANONICAL_TOPOLOGY_DIVERGENCE");
+        graphId = Text(graph, "graphId");
+        canonicalGraphDigest = digest;
+        realizedGraphDigest = RealizedGraphDigest(digest, overlay);
         if (dispatchGraphV2)
         {
             DispatchAdmission = AdmitDeclaredDispatch(plan);
@@ -335,24 +341,31 @@ public sealed class SemanticExecutionGraphScheduler
                     var rejectedEntry = new JsonObject
                     {
                         ["testimonyType"] = "cell-execution-testimony.v1",
+                        ["graphId"] = graphId,
+                        ["canonicalGraphDigest"] = canonicalGraphDigest,
+                        ["realizedGraphDigest"] = realizedGraphDigest,
                         ["cellId"] = token.CellId,
                         ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                         ["cellExecutionId"] = executionId,
                         ["rootExecutionId"] = rootExecutionId,
                         ["parentCellExecutionId"] = token.ParentExecutionId,
                         ["occurrenceId"] = executionId,
+                        ["inputContractId"] = cell["input"]?["contractId"]?.DeepClone(),
+                        ["inputDigest"] = Digest(token.Input),
+                        ["executionAuthorityId"] = cell["execution"]?["authorityId"]?.DeepClone(),
+                        ["authorityDigest"] = cell["execution"]?["authorityDigest"]?.DeepClone(),
                         ["outcomeVariant"] = rejected.OutcomeVariant,
                         ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+                        ["outcomeDigest"] = Digest(rejected.OutcomeValue),
                         ["disposition"] = rejected.Disposition,
                         ["selectedEdgeIds"] = new JsonArray(),
                         ["logicalOrder"] = logicalOrder++
                     };
                     AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
                     AttachSemanticAddress(rejectedEntry, cell);
-                    AttachShapes(rejectedEntry, cell, token.Input, token.Input);
                     StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                     cellTestimony.Add(rejectedEntry);
-                    observationSink?.Invoke(rejectedEntry);
+                    ObserveTestimony(rejectedEntry, cell, token.Input, rejected.OutcomeValue);
                     ObserveFailure(cell, executionId, rootExecutionId, rejected);
                     terminal = rejected;
                     continue;
@@ -419,14 +432,22 @@ public sealed class SemanticExecutionGraphScheduler
             var cellEntry = new JsonObject
             {
                 ["testimonyType"] = "cell-execution-testimony.v1",
+                ["graphId"] = graphId,
+                ["canonicalGraphDigest"] = canonicalGraphDigest,
+                ["realizedGraphDigest"] = realizedGraphDigest,
                 ["cellId"] = token.CellId,
                 ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                 ["cellExecutionId"] = executionId,
                 ["rootExecutionId"] = rootExecutionId,
                 ["parentCellExecutionId"] = token.ParentExecutionId,
                 ["occurrenceId"] = executionId,
+                ["inputContractId"] = cell["input"]?["contractId"]?.DeepClone(),
+                ["inputDigest"] = Digest(token.Input),
+                ["executionAuthorityId"] = cell["execution"]?["authorityId"]?.DeepClone(),
+                ["authorityDigest"] = cell["execution"]?["authorityDigest"]?.DeepClone(),
                 ["outcomeVariant"] = outcome.OutcomeVariant,
                 ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+                ["outcomeDigest"] = Digest(outcome.OutcomeValue),
                 ["disposition"] = outcome.Disposition,
                 ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
                 ["logicalOrder"] = logicalOrder++
@@ -436,10 +457,9 @@ public sealed class SemanticExecutionGraphScheduler
             AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
             AttachSemanticAddress(cellEntry, cell);
             AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
-            AttachShapes(cellEntry, cell, token.Input, outcome.OutcomeValue);
             StampTiming(cellEntry, cellStartedAt, cellStartedMono);
             cellTestimony.Add(cellEntry);
-            observationSink?.Invoke(cellEntry);
+            ObserveTestimony(cellEntry, cell, token.Input, outcome.OutcomeValue);
             ObserveFailure(cell, executionId, rootExecutionId, outcome);
             if (selected.Count == 0)
             {
@@ -487,13 +507,18 @@ public sealed class SemanticExecutionGraphScheduler
                 var edgeEntry = new JsonObject
                 {
                     ["testimonyType"] = "edge-execution-testimony.v1",
+                    ["graphId"] = graphId,
+                    ["canonicalGraphDigest"] = canonicalGraphDigest,
                     ["edgeId"] = Text(edge, "edgeId"),
+                    ["edgeAuthorityDigest"] = edge["authorityDigest"]?.DeepClone(),
                     ["sourceCellExecutionId"] = executionId,
+                    ["sourceOutcomeDigest"] = Digest(outcome.OutcomeValue),
                     ["destinationCellId"] = Text(edge["to"]!.AsObject(), "cellId"),
-                    ["groupId"] = edge["groupId"]?.DeepClone(),
+                    ["destinationPortId"] = edge["to"]!["portId"]?.DeepClone(),
                     ["admissionDisposition"] = admission,
                     ["logicalOrder"] = logicalOrder++
                 };
+                if (edge["groupId"] is not null) edgeEntry["groupId"] = edge["groupId"]!.DeepClone();
                 // The edge's iteration identity: a recurrence edge opens a new
                 // iteration; every other edge stays in the token's iteration.
                 // Node stamps exactly this field into the observed path digest.
@@ -790,24 +815,31 @@ public sealed class SemanticExecutionGraphScheduler
                 var rejectedEntry = new JsonObject
                 {
                     ["testimonyType"] = "cell-execution-testimony.v1",
+                    ["graphId"] = graphId,
+                    ["canonicalGraphDigest"] = canonicalGraphDigest,
+                    ["realizedGraphDigest"] = realizedGraphDigest,
                     ["cellId"] = token.CellId,
                     ["cellAltitude"] = cell["altitude"]?.DeepClone(),
                     ["cellExecutionId"] = executionId,
                     ["rootExecutionId"] = rootExecutionId,
                     ["parentCellExecutionId"] = token.ParentExecutionId,
                     ["occurrenceId"] = executionId,
+                    ["inputContractId"] = cell["input"]?["contractId"]?.DeepClone(),
+                    ["inputDigest"] = Digest(token.Input),
+                    ["executionAuthorityId"] = cell["execution"]?["authorityId"]?.DeepClone(),
+                    ["authorityDigest"] = cell["execution"]?["authorityDigest"]?.DeepClone(),
                     ["outcomeVariant"] = rejected.OutcomeVariant,
                     ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+                    ["outcomeDigest"] = Digest(rejected.OutcomeValue),
                     ["disposition"] = rejected.Disposition,
                     ["selectedEdgeIds"] = new JsonArray(),
                     ["logicalOrder"] = invocation.LogicalOrder++
                 };
                 AttachOutcomeClassification(rejectedEntry, cell, "INPUT_REJECTED");
                 AttachSemanticAddress(rejectedEntry, cell);
-                AttachShapes(rejectedEntry, cell, token.Input, token.Input);
                 StampTiming(rejectedEntry, cellStartedAt, cellStartedMono);
                 invocation.CellTestimony.Add(rejectedEntry);
-                observationSink?.Invoke(rejectedEntry);
+                ObserveTestimony(rejectedEntry, cell, token.Input, rejected.OutcomeValue);
                 ObserveFailure(cell, executionId, rootExecutionId, rejected);
                 invocation.Terminal = rejected;
                 return;
@@ -1048,14 +1080,22 @@ public sealed class SemanticExecutionGraphScheduler
         var cellEntry = new JsonObject
         {
             ["testimonyType"] = "cell-execution-testimony.v1",
+            ["graphId"] = graphId,
+            ["canonicalGraphDigest"] = canonicalGraphDigest,
+            ["realizedGraphDigest"] = realizedGraphDigest,
             ["cellId"] = token.CellId,
             ["cellAltitude"] = cell["altitude"]?.DeepClone(),
             ["cellExecutionId"] = executionId,
             ["rootExecutionId"] = rootExecutionId,
             ["parentCellExecutionId"] = token.ParentExecutionId,
             ["occurrenceId"] = executionId,
+            ["inputContractId"] = cell["input"]?["contractId"]?.DeepClone(),
+            ["inputDigest"] = Digest(token.Input),
+            ["executionAuthorityId"] = cell["execution"]?["authorityId"]?.DeepClone(),
+            ["authorityDigest"] = cell["execution"]?["authorityDigest"]?.DeepClone(),
             ["outcomeVariant"] = outcome.OutcomeVariant,
             ["outcomeContractId"] = cell["outcome"]?["contractId"]?.DeepClone(),
+            ["outcomeDigest"] = Digest(outcome.OutcomeValue),
             ["disposition"] = outcome.Disposition,
             ["selectedEdgeIds"] = new JsonArray(selected.Select(edge => (JsonNode?)edge["edgeId"]?.DeepClone()).ToArray()),
             ["logicalOrder"] = invocation.LogicalOrder++
@@ -1065,10 +1105,9 @@ public sealed class SemanticExecutionGraphScheduler
         AttachOutcomeClassification(cellEntry, cell, outcome.OutcomeVariant!);
         AttachSemanticAddress(cellEntry, cell);
         AttachProviderEvidence(cellEntry, cell, outcome.OutcomeValue);
-        AttachShapes(cellEntry, cell, token.Input, outcome.OutcomeValue);
         StampTiming(cellEntry, cellStartedAt, cellStartedMono);
         invocation.CellTestimony.Add(cellEntry);
-        observationSink?.Invoke(cellEntry);
+        ObserveTestimony(cellEntry, cell, token.Input, outcome.OutcomeValue);
         ObserveFailure(cell, executionId, rootExecutionId, outcome);
         if (selected.Count == 0)
         {
@@ -1095,7 +1134,7 @@ public sealed class SemanticExecutionGraphScheduler
                 try { edgeInput = await projectBinding(bindingAuthorityId, edgeInput, cancellationToken); }
                 catch (Exception error) { ObserveEdgeFailure(edge, executionId, rootExecutionId, error); throw; }
             }
-            RecordEdgeTestimony(invocation, edge, executionId, "admitted", edgeIterationId, edgeStartedAt, edgeStartedMono);
+            RecordEdgeTestimony(invocation, edge, executionId, outcome.OutcomeValue, "admitted", edgeIterationId, edgeStartedAt, edgeStartedMono);
             var destination = Text(edge["to"]!.AsObject(), "cellId");
             var destinationCell = cells[destination];
             var returnExecutionId = Text(edge, "kind") == "return"
@@ -1230,7 +1269,7 @@ public sealed class SemanticExecutionGraphScheduler
                     IterationId: token.IterationId,
                     BroadcastActivationKey: token.BroadcastActivationKey));
         }
-        RecordEdgeTestimony(invocation, edge, executionId, admission, edgeIterationId, startedAt, startedMono);
+        RecordEdgeTestimony(invocation, edge, executionId, outcome.OutcomeValue, admission, edgeIterationId, startedAt, startedMono);
     }
 
     private static JsonObject InitialJoinState(JsonObject joinAuthority)
@@ -1304,13 +1343,26 @@ public sealed class SemanticExecutionGraphScheduler
         };
     }
 
-    // The admitted input and admitted outcome shapes of one cell testimony. The
-    // shape names are declared observation authority; the scheduler only emits
-    // them from the cell's own declared contracts and the values it admitted.
-    // A provider or physical value is projected to the redacted evidence the
-    // lane already publishes (declared scalar evidence plus the port's exchange
-    // shapes); raw effect payload members never enter a shape, whichever cell
-    // the value reached.
+    // The admitted input and admitted outcome shapes travel the observation
+    // channel, never the bounded testimony document: they are declared
+    // observation evidence under the telemetry authority's shape fields, while
+    // the testimony schema declares no shape member. The sink receives its own
+    // copy so the returned testimony stays schema-conformant.
+    private void ObserveTestimony(JsonObject testimony, JsonObject cell, JsonNode? input, JsonNode? outcome)
+    {
+        if (observationSink is null) return;
+        var observedEntry = (JsonObject)testimony.DeepClone();
+        AttachShapes(observedEntry, cell, input, outcome);
+        observationSink(observedEntry);
+    }
+
+    // The admitted input and admitted outcome shapes of one observed testimony
+    // copy. The shape names are declared observation authority; the scheduler
+    // only emits them from the cell's own declared contracts and the values it
+    // admitted. A provider or physical value is projected to the redacted
+    // evidence the lane already publishes (declared scalar evidence plus the
+    // port's exchange shapes); raw effect payload members never enter a shape,
+    // whichever cell the value reached.
     private static void AttachShapes(JsonObject testimony, JsonObject cell, JsonNode? input, JsonNode? outcome)
     {
         testimony["inputShape"] = ObservedShape(cell["input"]?["contractId"], SafeShapePayload(cell, input));
@@ -1348,6 +1400,7 @@ public sealed class SemanticExecutionGraphScheduler
         InvocationFrame invocation,
         JsonObject edge,
         string sourceExecutionId,
+        JsonNode? sourceOutcome,
         string admission,
         string? iterationId,
         DateTimeOffset startedAt,
@@ -1356,13 +1409,18 @@ public sealed class SemanticExecutionGraphScheduler
         var edgeEntry = new JsonObject
         {
             ["testimonyType"] = "edge-execution-testimony.v1",
+            ["graphId"] = graphId,
+            ["canonicalGraphDigest"] = canonicalGraphDigest,
             ["edgeId"] = Text(edge, "edgeId"),
+            ["edgeAuthorityDigest"] = edge["authorityDigest"]?.DeepClone(),
             ["sourceCellExecutionId"] = sourceExecutionId,
+            ["sourceOutcomeDigest"] = Digest(sourceOutcome),
             ["destinationCellId"] = Text(edge["to"]!.AsObject(), "cellId"),
-            ["groupId"] = edge["groupId"]?.DeepClone(),
+            ["destinationPortId"] = edge["to"]!["portId"]?.DeepClone(),
             ["admissionDisposition"] = admission,
             ["logicalOrder"] = invocation.LogicalOrder++
         };
+        if (edge["groupId"] is not null) edgeEntry["groupId"] = edge["groupId"]!.DeepClone();
         if (iterationId is not null) edgeEntry["iterationId"] = iterationId;
         var targetAddress = Text(cells[Text(edge["to"]!.AsObject(), "cellId")], "semanticAddress");
         if (!string.IsNullOrEmpty(targetAddress))
@@ -1693,6 +1751,70 @@ public sealed class SemanticExecutionGraphScheduler
 
     public static string CanonicalGraphDigest(JsonNode graph) => Digest(graph);
 
+    /// <summary>The declared record kind of the public run-graph projection,
+    /// emitted once at plan capture: after compile and before execution.</summary>
+    public const string CapturedObservationType = "execution-graph-captured.v1";
+
+    /// <summary>
+    /// The declared public projection of a composed execution graph: identity
+    /// scalars, cells (id, altitude, kind, parent, address, ports) and edges
+    /// (id, kind, endpoints, declared selection). Raw plan members --
+    /// execution configuration, provider bindings, source pointers and the
+    /// invocation input -- never enter it.
+    /// </summary>
+    public static JsonObject PublicProjection(JsonObject canonicalGraph, string canonicalGraphDigest)
+    {
+        var cells = new JsonArray();
+        foreach (var cell in (canonicalGraph["cells"] as JsonArray)?.OfType<JsonObject>() ?? [])
+            cells.Add(new JsonObject
+            {
+                ["cellId"] = cell["cellId"]?.DeepClone(),
+                ["altitude"] = cell["altitude"]?.DeepClone(),
+                ["kind"] = cell["execution"]?["kind"]?.DeepClone(),
+                ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
+                ["semanticAddress"] = cell["semanticAddress"]?.DeepClone(),
+                ["ports"] = new JsonObject
+                {
+                    ["input"] = PortProjection(cell["input"]),
+                    ["outcome"] = PortProjection(cell["outcome"])
+                }
+            });
+        var edges = new JsonArray();
+        foreach (var edge in (canonicalGraph["edges"] as JsonArray)?.OfType<JsonObject>() ?? [])
+        {
+            var projected = new JsonObject
+            {
+                ["edgeId"] = edge["edgeId"]?.DeepClone(),
+                ["kind"] = edge["kind"]?.DeepClone(),
+                ["from"] = EndpointProjection(edge["from"]),
+                ["to"] = EndpointProjection(edge["to"])
+            };
+            if (edge["selectsVariant"] is not null) projected["selectsVariant"] = edge["selectsVariant"]!.DeepClone();
+            if (edge["groupId"] is not null) projected["groupId"] = edge["groupId"]!.DeepClone();
+            edges.Add(projected);
+        }
+        return new JsonObject
+        {
+            ["observationType"] = CapturedObservationType,
+            ["graphId"] = canonicalGraph["graphId"]?.DeepClone(),
+            ["canonicalGraphDigest"] = canonicalGraphDigest,
+            ["cells"] = cells,
+            ["edges"] = edges
+        };
+    }
+
+    private static JsonObject PortProjection(JsonNode? port) => new()
+    {
+        ["portId"] = port?["portId"]?.DeepClone(),
+        ["contractId"] = port?["contractId"]?.DeepClone()
+    };
+
+    private static JsonObject EndpointProjection(JsonNode? endpoint) => new()
+    {
+        ["cellId"] = endpoint?["cellId"]?.DeepClone(),
+        ["portId"] = endpoint?["portId"]?.DeepClone()
+    };
+
     /// <summary>The realized identity: the canonical graph plus its canonical overlay.</summary>
     public static string RealizedGraphDigest(string canonicalGraphDigest, JsonNode overlay)
     {
@@ -1719,7 +1841,7 @@ public sealed class SemanticExecutionGraphScheduler
 
     private static string Text(JsonObject source, string property) => source[property]?.GetValue<string>() ?? string.Empty;
 
-    private static string Digest(JsonNode value)
+    private static string Digest(JsonNode? value)
     {
         var canonical = Canonical(value);
         return $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToJsonString(new JsonSerializerOptions

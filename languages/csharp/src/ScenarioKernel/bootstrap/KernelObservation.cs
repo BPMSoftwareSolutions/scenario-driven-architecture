@@ -159,6 +159,13 @@ public static class KernelObservation
         var shapesSuppressed = false;
         return observation =>
         {
+            // The captured public graph projection is its own declared record: a
+            // closed projection of ids, altitudes, kinds, addresses and ports
+            // (built by the kernel at plan capture). Its cells/edges arrays must
+            // survive the scalar testimony allowlist, and it carries no evidence
+            // member, so it passes through unmodified.
+            if (observation["observationType"]?.GetValue<string>() == SemanticExecutionGraphScheduler.CapturedObservationType)
+                return (JsonObject)observation.DeepClone();
             var safe = new JsonObject();
             foreach (var key in observationFields)
             {

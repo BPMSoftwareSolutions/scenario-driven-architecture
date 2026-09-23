@@ -319,9 +319,13 @@ public sealed class SemanticExecutionGraphSchedulerTests
         Assert.Equal("edge:left", edges[0]!["edgeId"]!.GetValue<string>());
 
         Assert.Equal(3, observed.Count);
-        Assert.Same(cells[0], observed[0]);
-        Assert.Same(edges[0], observed[1]);
-        Assert.Same(cells[1], observed[2]);
+        // The observation channel receives an evidence copy of each testimony
+        // (shapes included); the returned testimony stays schema-bounded.
+        Assert.Equal(cells[0]!["cellId"]!.GetValue<string>(), observed[0]["cellId"]!.GetValue<string>());
+        Assert.Equal(edges[0]!["edgeId"]!.GetValue<string>(), observed[1]["edgeId"]!.GetValue<string>());
+        Assert.Equal(cells[1]!["cellId"]!.GetValue<string>(), observed[2]["cellId"]!.GetValue<string>());
+        Assert.Equal(cells[0]!["logicalOrder"]!.GetValue<int>(), observed[0]["logicalOrder"]!.GetValue<int>());
+        Assert.Equal(cells[1]!["logicalOrder"]!.GetValue<int>(), observed[2]["logicalOrder"]!.GetValue<int>());
         Assert.Equal("cell:choose", observed[0]["cellId"]!.GetValue<string>());
         Assert.Equal("edge:left", observed[1]["edgeId"]!.GetValue<string>());
         Assert.Equal("cell:left", observed[2]["cellId"]!.GetValue<string>());

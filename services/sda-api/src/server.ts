@@ -47,6 +47,7 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       cli: config.cli,
       outputByteCap: config.outputByteCap,
       eventPayloadByteBound: config.eventPayloadByteBound,
+      eventKeyPreservedFields: config.eventKeyPreservedFields,
       maxEvents: config.maxEvents,
       runTimeoutMs: config.runTimeoutMs,
       runRetention: config.runRetention
@@ -76,6 +77,12 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       pattern: /^\/v1\/runs\/([^/]+)\/events\/stream$/,
       scopes: ['sda.runs.events.read'],
       handler: (req, res, url, params) => openEventStream(req, res, url, params[0]!)
+    },
+    {
+      method: 'GET',
+      pattern: /^\/v1\/runs\/([^/]+)\/graph$/,
+      scopes: ['sda.runs.graph.read'],
+      handler: (req, res, _url, params) => readGraph(res, params[0]!)
     },
     {
       method: 'GET',
@@ -224,6 +231,25 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     }, STREAM_KEEPALIVE_MS);
     req.on('close', stop);
     tick();
+  }
+
+  function readGraph(res: ServerResponse, runId: string): void {
+    const record = requireRun(runId);
+    const projection = record.graph;
+    if (!projection) {
+      throw new HttpError(409, 'GRAPH_UNAVAILABLE', 'The run has not captured an execution-graph projection.');
+    }
+    const text = JSON.stringify(projection);
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-length': Buffer.byteLength(text, 'utf8'),
+      'etag': `"${projection.canonicalGraphDigest}"`,
+      'x-sda-run-id': record.runId,
+      'x-sda-graph-id': projection.graphId,
+      'x-sda-graph-digest': projection.canonicalGraphDigest
+    });
+    res.end(text);
   }
 
   function readOutput(res: ServerResponse, runId: string): void {

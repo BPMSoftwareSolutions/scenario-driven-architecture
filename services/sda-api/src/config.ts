@@ -1,12 +1,35 @@
 import { resolveAuthConfig, type AuthConfig } from './auth.js';
 import { HostConfigError, resolveEstateCli, type EstateCli } from './estate.js';
 
+export const HOST_EVENT_PAYLOAD_BYTE_BOUND = 4096;
+
+export const KERNEL_EVENT_BYTE_BUDGET = 65536;
+
+export const EVENT_KEY_PRESERVED_FIELDS: readonly string[] = Object.freeze([
+  'cellId',
+  'cellExecutionId',
+  'rootExecutionId',
+  'parentCellExecutionId',
+  'edgeId',
+  'destinationCellId',
+  'sourceCellExecutionId',
+  'semanticAddress',
+  'disposition',
+  'outcomeVariant',
+  'cellAltitude',
+  'logicalOrder',
+  'selectedEdgeIds',
+  'graphId',
+  'canonicalGraphDigest'
+]);
+
 export interface HostConfig {
   host: string;
   port: number;
   requestByteCap: number;
   outputByteCap: number;
   eventPayloadByteBound: number;
+  eventKeyPreservedFields: readonly string[];
   maxEvents: number;
   runTimeoutMs: number;
   runRetention: number;
@@ -30,7 +53,8 @@ export function resolveHostConfig(env: NodeJS.ProcessEnv = process.env): HostCon
     port: readInt(env, 'SDA_API_PORT', 8799, 0, 65535),
     requestByteCap: readInt(env, 'SDA_REQUEST_BYTE_CAP', 1048576, 1, 67108864),
     outputByteCap: readInt(env, 'SDA_OUTPUT_BYTE_CAP', 1048576, 1, 67108864),
-    eventPayloadByteBound: readInt(env, 'SDA_EVENT_PAYLOAD_BYTE_BOUND', 4096, 64, 1048576),
+    eventPayloadByteBound: readInt(env, 'SDA_EVENT_PAYLOAD_BYTE_BOUND', HOST_EVENT_PAYLOAD_BYTE_BOUND, 64, 1048576),
+    eventKeyPreservedFields: EVENT_KEY_PRESERVED_FIELDS,
     maxEvents: readInt(env, 'SDA_RUN_EVENT_RETENTION', 1000, 1, 1000000),
     runTimeoutMs: readInt(env, 'SDA_RUN_TIMEOUT_MS', 300000, 1, 2147483647),
     runRetention: readInt(env, 'SDA_RUN_RETENTION', 200, 1, 100000),

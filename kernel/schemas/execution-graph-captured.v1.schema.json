@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/execution-graph-captured.v1.schema.json",
+  "title": "SDA execution graph captured v1",
+  "description": "The declared public projection of the composed execution graph, emitted once at plan capture (after compile, before execution). It carries identity scalars, cells (id, altitude, kind, parent, address, ports) and edges (id, kind, endpoints, declared selection) only: no execution configuration, no provider bindings, no source pointers, no credential locators and no invocation input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observationType", "graphId", "canonicalGraphDigest", "cells", "edges"],
+  "properties": {
+    "observationType": { "const": "execution-graph-captured.v1" },
+    "graphId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "canonicalGraphDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
+    "cells": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cellId", "altitude", "kind", "parentCellId", "semanticAddress", "ports"],
+        "properties": {
+          "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "altitude": { "type": "string", "enum": ["scenario", "mechanic", "provider", "physical"] },
+          "kind": { "type": "string", "minLength": 1 },
+          "parentCellId": {
+            "oneOf": [
+              { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+              { "type": "null" }
+            ]
+          },
+          "semanticAddress": { "type": "string", "minLength": 1 },
+          "ports": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input", "outcome"],
+            "properties": {
+              "input": { "$ref": "#/$defs/portProjection" },
+              "outcome": { "$ref": "#/$defs/portProjection" }
+            }
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["edgeId", "kind", "from", "to"],
+        "properties": {
+          "edgeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+          "kind": { "type": "string", "minLength": 1 },
+          "from": { "$ref": "#/$defs/endpointProjection" },
+          "to": { "$ref": "#/$defs/endpointProjection" },
+          "selectsVariant": { "type": "string", "minLength": 1 },
+          "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "portProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["portId", "contractId"],
+      "properties": {
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "contractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+      }
+    },
+    "endpointProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellId", "portId"],
+      "properties": {
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+      }
+    }
+  }
+}
