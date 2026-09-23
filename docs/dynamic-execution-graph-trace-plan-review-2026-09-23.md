@@ -1,0 +1,229 @@
+# Review — dynamic execution-graph trace plan (2026-09-23)
+
+**Subject:** `docs/dynamic-execution-graph-trace-plan-2026-09-22.md` (untracked when reviewed).
+**Audience:** the engineering team, and the plan's author for its revision.
+**Status:** Review record. Read-only. No source, estate or platform change was made. One live estate query was run inside a transaction ending in `ROLLBACK`.
+**Method:** About 30 of the plan's code, schema, document and data citations were checked against source:
+
+- `scenario-driven-architecture` at HEAD `a1e8f23`
+- `sfx-platform` at HEAD `5678d16` plus its working tree (see C8)
+- `sfx-embody`
+- `content-creation-mission`
+
+One estate query was run against the current model (34), and the recorded testimony was scanned for size. Section 7 has everything needed to reproduce this.
+
+---
+
+## 1. Verdict
+
+The diagnosis stands. The platform pre-renders because publication resolves authored bundles. The composed graph is composed, held and consumed inside the process, and never published for a run. The live mapping has no graph to bind to. The principle (the composed execution graph is the sole source of truth for the trace) is correct, and so are the non-goals.
+
+Four findings (R1–R4) change the target design before Phase 1 can be built. Nine corrections (C1–C9) fix claims or citations. Of the five open questions, two are answered by this review (Q2, Q3), two are narrowed (Q1, Q4), and one stays open (Q5).
+
+---
+
+## 2. Findings that change the design
+
+### R1 — The event-payload bound deletes the join keys, not only the heavy detail
+
+| | |
+| --- | --- |
+| Evidence | Any event whose serialized payload exceeds `payloadByteBound` gets `payload = null`, plus `truncated`, `byteLength` and `evidenceRef` (`services/sda-api/src/buffer.ts:65-70`). The declared doctrine requires this: "an oversized payload is replaced by an evidence reference" (`interfaces/sda-api/sda-api-v1.authority.json:37`). The bound is 4,096 bytes (`sda-api-v1.authority.json:30`; `services/sda-api/src/config.ts:33`). The kernel's own declared per-event budget defaults to 64 KB, with 512 KB per invocation (`languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs:155-156`). |
+| Impact | An oversized cell testimony reaches the lane with no `cellId`, `cellExecutionId`, `selectedEdgeIds`, `disposition` or `outcomeVariant`. Binding rules 2–5 (§4.2) fail on exactly the provider cells whose shapes and `providerEvidence` make them large. §4.2 rule 5 says `selectedEdgeIds` rebuilds the taken path when events are filtered or truncated. For truncation, that is false. |
+| Measured so far | The recorded testimony predates attached shapes: 16,217 cell-testimony objects in the `sfx-embody/evidence` runs of 2026-09-19 peak at 2,111 bytes (p50 1,503; 0 over 4,096). Input and outcome shapes were attached to C# testimony on 2026-09-21 (`3d6d32e`). No sample taken since then has been sized. The risk is real and not yet measured (M1, §9). |
+| Required change | Declare a set of **key fields that survives truncation**: `testimonyType`, `cellId`/`edgeId`, `cellExecutionId`, `sourceCellExecutionId`, `destinationCellId`, `cellAltitude`, `disposition`/`admissionDisposition`, `outcomeVariant`, `selectedEdgeIds`, `logicalOrder`, `iterationId`, and graph identity. Only the heavy members (`inputShape`, `outcomeShape`, `providerEvidence`) move behind the evidence reference. Reconcile the two declared budgets (64 KB in the kernel against 4 KB in the API) so one of them governs. Add both to B10. |
+
+### R2 — The captured plan cannot be published as it stands
+
+| | |
+| --- | --- |
+| Evidence | The C# compiler deep-clones each port binding into the cell's `execution.configuration.binding` (`languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs:170-190`, assignment at `:181`). Before compiling, the boot expands credential `storeLocator` references (for example `%LOCALAPPDATA%\sfx\vault`) into absolute paths on the host, including those under `credentialAuthorities` (`languages/csharp/src/ScenarioKernel/bootstrap/CredentialRealization.cs:143-162, 184-210`, called at `InvocationBoot.cs:127`). The captured compile state also carries the invocation `input` (`SemanticExecutionGraphCompilationProvider.cs:56`), and `captured["plan"]` is that whole state (`InvocationBoot.cs:158`). |
+| Impact | §4.1 serves "cells[] … overlay" taken from `captured["plan"]` to a browser on the Azure staging site. That would publish expanded credential-store paths on the host, credential authority references, full operation and transformation declarations, provider binding detail, and the user's input. This goes against the plan's own lean-payload doctrine (`sda-api-v1.authority.json:35-41`). |
+| Required change | The run graph document is a **declared public projection** of the plan, never the plan itself. At minimum, cells carry `{cellId, parentCellId, altitude, execution.kind, semanticAddress, input.portId, outcome.portId, contractIds, outcome variants, terminal}`, and edges carry `{edgeId, kind, from, to, selectsVariant, groupId, joinSlotId, recurrenceAuthorityId}`, plus `edgeGroups`, `decompositions` (ids only), and `graphId`/`canonicalGraphDigest`. No `configuration`, no `sourcePointers`, no overlay bindings. Declare it as a contract (K3) so every language host emits the same projection. |
+
+### R3 — The declared circuit view is already installed and proven live
+
+| | |
+| --- | --- |
+| Evidence | The embody circuit-view plan cited by B13 records `read-capability-circuit` as **landed and installed** (`sfx-embody/docs/implementation-plan-circuit-view.md:102`). It was re-declared with `plannedCells`/`plannedEdges` input and an `attestation` output (`:108`). `read-circuit-presentation` is installed (`:103`). The circuit format is **done end to end and real-time**: it streams box by box in execution order (`:106`), reachable as `sfx capability observe <any-capability> --format circuit` (`:9`). The flywheel records a generic renderer lighting two capabilities with zero per-capability code (`sfx-embody/docs/circuit-view-flywheel.md:112`). In SDA, `CommandCarrier` captures the plan when the operation declares formats (`CommandCarrier.cs:274-278`) and places the served view as `observation.circuitView` (`:341`). The live query (§7.1) confirms all three reads are installed in **model 34**. |
+| Impact | Q2 is answered: yes. Most of what §4.3 proposes to build in the platform (join the plan with testimony, derive node states, draw planned-unobserved nodes unlit) already exists as declared authority, proven on the CLI. |
+| Required change | Q4 defaults to the declared view model. The platform consumes `circuit-view.v1` fed by the run graph projection (R2) plus the lane testimony, and any client layout works only on the view's nodes and edges. Only the parts that are still pending stay on the plan: CV-B fragments (`:104`) and per-run exposure through the API. |
+
+### R4 — Laying out every raw cell does not scale to the demo capability
+
+| | |
+| --- | --- |
+| Evidence | Structural attestation counts (`sfx-embody/docs/circuit-view-flywheel.md:112`), in planned cells / observed cells: **equity 242 / 180** (the v1 demo capability, `docs/sda-api-live-platform-integration-2026-09-22.md` §3.2), compose 244 / 182, model lane 654 / 451, agent lane 985 / 703. The declared view collapses equity to 19 nodes and 18 edges using the nearest-enclosing-cell rule (`implementation-plan-circuit-view.md:102`). The presentation policy declares `granularity.detailCellLimit 30` (`:103`). |
+| Impact | §4.3 lays out every cell in altitude layers (`scenario → mechanic → provider → physical`). For equity that is 242 boxes on the demo, which does not read as a circuit. |
+| Required change | The plan needs a granularity rule, and the declared view model already has one: render the collapsed view by default and drill down within the declared detail limit. The plan must also say how several executions of one cell (recurrence, `iterationId`) show on one node (see C4). |
+
+---
+
+## 3. Corrections
+
+| # | Plan location | Plan says | Finding | Evidence |
+| --- | --- | --- | --- | --- |
+| C1 | B1, B11, §2.2 | The graph is "not published"; graph identity goes into `evidence.graph` "and nothing else"; B11 timing is medium. | An `onPlan` callback already exists. It fires when the compile step's state enters the carrier: `OnState` runs after each carrier operation, and compile precedes execute. So it fires before the scheduler dispatches and before any testimony. `CommandCarrier` already uses it. This is the ready place to emit the graph ahead of events, and B11 drops to **low**. | `InvocationBoot.cs:29, 154-162, 226`; `DeclaredOperationCarrier.cs:104`; `SemanticExecutionGraphCompilationProvider.cs:47-56` ("read -> compile -> execute"); `CommandCarrier.cs:278, 415` |
+| C2 | §4.1 | Build `{…realizedGraphDigest, overlayId, targetId, overlay…}` from `captured["plan"]`, "no recompilation". | At capture time `captured["plan"]` is the compile state: graph, `canonicalGraph`, `canonicalGraphDigest`, `input`. It holds no overlay. `realizedGraphDigest` is rebuilt **after the run** from the execute step's `overlayBindings` configuration. A document sent before execution can carry only canonical identity; realized identity is a completion-time fact. | `InvocationBoot.cs:181-183, 369-372, 600-626`; `SemanticExecutionGraphCompilationProvider.cs:54-56` |
+| C3 | B2, Q3 | C# omits graph identity (cell) and port/digest fields (edge). | Understated. C# testimony fails its declared schema in **both directions**. The cell record omits eight required members: `graphId`, `canonicalGraphDigest`, `realizedGraphDigest`, `inputContractId`, `inputDigest`, `executionAuthorityId`, `authorityDigest`, `outcomeDigest`. It emits `inputShape`/`outcomeShape`, which the schema does not declare under `additionalProperties: false`. The edge record can emit `groupId: null`, where the schema requires a string. This is a conformance defect, and it **answers Q3**: fix it at the scheduler. The input and outcome digests need values only the scheduler holds, so a lane projection cannot produce them. | `SemanticExecutionGraphScheduler.cs:419-438, 487-496, 1048-1068, 1362`; `kernel/schemas/cell-execution-testimony.schema.json:6-7`; `kernel/schemas/edge-execution-testimony.schema.json:6-7` |
+| C4 | §4.2 rule 2 | "`cellId` + `occurrenceId` bind cell testimony to a plan cell." | `occurrenceId` is a run-scoped value: in C# it equals `cellExecutionId`. Only `cellId` binds to the plan. `cellExecutionId`, `occurrenceId` and `iterationId` tell repeat executions apart, and the plan has no rule for aggregating them onto one node. | `SemanticExecutionGraphScheduler.cs:427` |
+| C5 | §2.1 Compile row | Cites `languages/typescript/runtimes/node/semantic-execution-graph/compiler.js`. | The live delivery (C#) compiles with `languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs`, and `compiler.js` is the Node twin. The shapes match, but the run graph document will come from the C# compiler, and R2's configuration exposure was confirmed there. | `SemanticExecutionGraphCompiler.cs:155-190` |
+| C6 | B3, §2.4 diagram | "Six fixed node ids." | **Four**: `input`, `event`, `responsibility`, `outcome`, joined by three edges. `live-trace.ts` maps onto those four. | `sfx-platform/scripts/publish-estate.mjs:341-376`; `sfx-platform/lib/live-trace.ts:43-55, 68-76` |
+| C7 | B2 | Java: `semantic/.../SemanticExecutionGraphScheduler.java:656`. | The path is `languages/java/src/main/java/scenario/kernel/platform/SemanticExecutionGraphScheduler.java`. The claim itself holds (`destinationPortId` at `:656`). | — |
+| C8 | Evidence columns throughout | Line citations into `sfx-platform`. | Seven `sfx-platform` files are modified and uncommitted, and `scripts/sql/publish-estate-topology.sql` is untracked. All were edited 2026-09-23 09:10–09:14, after HEAD `5678d16` (08:49). The plan cites line numbers in `publish-estate.mjs`, `capability-circuit-panel.tsx`, `contracts/estate.ts`, `generated/estate-publication.json` and the untracked SQL from that working tree. Commit the working tree or pin the citations to a commit, or the line numbers will drift. | `git status` in `sfx-platform` (§7.3) |
+| C9 | Title, filename | 2026-09-22. | The file was written 2026-09-23 11:56. | file timestamp |
+
+---
+
+## 4. Open questions — disposition
+
+| Q | Question | Disposition |
+| --- | --- | --- |
+| Q1 | Where the run graph document lives. | **Narrowed.** The host owns no database handle (`sda-api-v1.authority.json:39`), so it cannot compile the graph; the CLI child has to send it. The plan names where the graph is served but not how it reaches the host. Recommendation: at `onPlan` time (C1) the kernel emits the declared public projection (R2) as a distinct observation record. The host holds it per run **outside** `RunBuffer`, serves it at a declared `GET /v1/runs/{runId}/graph`, and appends only a small `graph.captured` marker `{graphId, canonicalGraphDigest}` to the lane. Realized identity follows at completion (C2). |
+| Q2 | Does generation 34 carry `read-capability-circuit`? | **Answered: yes.** `read-capability-circuit`, `read-circuit-presentation` and `read-observation-projection` are all in current model 34 (§7.1). |
+| Q3 | Enrich C# testimony at the scheduler, or in a lane projection? | **Answered: at the scheduler** (C3). |
+| Q4 | Generic client layout, or the declared view model? | **Narrowed: the declared view model** (R3, R4). A client layout works only on `circuit-view.v1` nodes and edges. |
+| Q5 | Who owns the `altitude/kind → primitive → material` mapping? | **Open.** The plan's preference (estate declaration) is the one consistent with ADR-0015: capabilities and their data are change documents installed into the estate. |
+
+---
+
+## 5. Claims verified
+
+| Plan claim | Verified against |
+| --- | --- |
+| Principle: a declared route is never presented as observed execution; three honest states. | `sfx-platform/components/circuit/circuit-viewer.tsx:28`; `sfx-embody/docs/circuit-view-flywheel.md:76-82` |
+| Compiler cell, edge, decomposition and slot shapes (Node) | `compiler.js:100-130, 182-199, 240-301, 380-434` |
+| JS testimony carries graph identity and edge port/digests. | `scheduler.js:401-411, 560-573` |
+| C# cell and edge testimony field lists | `SemanticExecutionGraphScheduler.cs:419-438, 487-521, 1048-1068` |
+| The stderr `SFX_OBSERVATION` emitter and the altitude-filtering sink | `KernelEntry.cs:637-645`; `KernelObservation.cs:206-241` |
+| `--trace` selects every observation altitude (sda-api passes it). | `KernelEntry.cs:88, 369-385`; `services/sda-api/src/estate.ts:58-62`; `supervisor.ts:119` (`SIDEFX_OBSERVE=1`) |
+| The API parses `SFX_OBSERVATION` lines; event kind is `observationType`; no graph resource. | `services/sda-api/src/observation.ts:9-24`; `interfaces/sda-api/sda-api-v1.authority.json` |
+| The server-side plan+testimony join (`read-observation-projection`) is consumed in-process. | `InvocationBoot.cs:233-300` |
+| The live delivery is the C# host. | `sfx-embody/sfx.config.json:5-14` (`KernelEntry.exe`) |
+| Generation 34: 67 blueprints, 1,886 cells, 0 edges; 112 of 329 capabilities without a bundle | `sfx-platform/generated/estate-publication.json:9, 17-35`. The blueprint counts and `BLUEPRINT_EDGES_ABSENT` are also at HEAD. The 112-of-329 figure (`capabilitiesWithoutAuthoredCircuit`) and `CIRCUIT_TOPOLOGY_ABSENT` exist **only in the uncommitted working tree** (C8). |
+| `model.blueprint_edge` is empty across the estate; routing is declared on the capability envelope. | `sfx-embody/sql/migrations/emit-declared-routing.sql:17-31` |
+| `live-trace.ts` hardcodes step, phase and altitude vocabularies and consults no `cellId`, `edgeId` or `semanticAddress`. | `sfx-platform/lib/live-trace.ts:32-76` |
+| Boundary lens: fixed nodes and three fixed edges; `graphDigest` digests that object. | `sfx-platform/scripts/publish-estate.mjs:330-395` (count corrected in C6) |
+| The content lab holds 15 primitive material folders. | `content-creation-mission/outputs/component-enhancements/` (15 primitive folders plus `guides/`) |
+
+## 6. Not verified in this review
+
+These were not re-checked, so their citations remain the plan's:
+
+- `overlay-resolver.js:3-31`
+- `server.ts` routes and the evidence stub
+- `CommandCarrier.cs:396-420` (beyond the `onPlan` use)
+- `command-carrier.mjs`
+- `sfx-platform` `capability-circuit-panel.tsx`, `circuit-frame.tsx`, `geometry.js`, `layout.ts`, `scl-theme.ts`, `contracts/estate.ts`, `publish-estate-topology.sql`, `docs/visual-integration-audit.md`
+- `sfx-embody/docs/authoring-altitude-model-stubs-2026-09-21/tables_columns.csv`
+
+---
+
+## 7. Inspection evidence
+
+### 7.1 Estate query: are the circuit reads installed? (validated live, ROLLBACK)
+
+Run from `C:\lab\repos\sfx-embody` with `node ../scenario-driven-architecture/languages/typescript/src/kernel/bootstrap/run-migration.mjs <file>`. It printed `MIGRATION ROLLBACK COMPLETE`, and nothing was written.
+
+```sql
+BEGIN TRANSACTION;
+DECLARE @model bigint = (SELECT estate_model_pk FROM source.current_model WHERE singleton_id = 1);
+SELECT 'r1_current_model' AS result_set, @model AS estate_model_pk;
+SELECT 'r2_presence' AS result_set, v.capability_id, n.namespace_id,
+       CASE WHEN ec.capability_pk IS NULL THEN 0 ELSE 1 END AS in_current_model,
+       ec.capability_version_pk,
+       'sha256:' + LOWER(CONVERT(varchar(64), sod.definition_digest, 2)) AS definition_digest,
+       co.byte_length
+FROM (VALUES (N'read-capability-circuit'), (N'read-circuit-presentation'), (N'read-observation-projection'),
+             (N'resolve-equity-market-price-evidence')) v(capability_id)
+LEFT JOIN model.capability c ON c.capability_id = v.capability_id
+LEFT JOIN model.identity_namespace n ON n.namespace_pk = c.namespace_pk
+LEFT JOIN model.estate_capability ec ON ec.capability_pk = c.capability_pk AND ec.estate_model_pk = @model
+LEFT JOIN model.semantic_object_definition sod ON sod.semantic_object_definition_pk = ec.semantic_object_definition_pk
+LEFT JOIN source.content_object co ON co.content_object_pk = sod.canonical_content_pk
+ORDER BY v.capability_id;
+ROLLBACK TRANSACTION;
+```
+
+Result (2026-09-23): current model **34**.
+
+| capability_id | namespace | in model 34 | capability_version_pk | definition_digest (prefix) |
+| --- | --- | --- | --- | --- |
+| `read-capability-circuit` | `sidefx:capabilities` | 1 | 910974 | `sha256:e47bcfac12b0…` |
+| `read-circuit-presentation` | `sidefx:capabilities` | 1 | 640913 | `sha256:b64e9e2fbdc1…` |
+| `read-observation-projection` | `sidefx:capabilities` | 1 | 910965 | `sha256:ddd356061087…` |
+| `resolve-equity-market-price-evidence` | `sidefx:capabilities` | 1 | 200783 | `sha256:d7962ce110ec…` |
+
+### 7.2 Testimony size scan (recorded evidence)
+
+A Python walk over `sfx-embody/evidence/capability-wiring-audit-20260919/*.run.json` and `sfx-embody/evidence/architecture-review-20260919/*.json` collected every object whose `testimonyType` is `cell-execution-testimony.v1` and measured its compact JSON length:
+
+- 16,217 objects, counting the same object again where it is nested in more than one place
+- max 2,111 bytes, p50 1,503 bytes, 0 over 4,096
+- `inputShape` occurs 0 times in that evidence
+
+C# shape attachment dates from `3d6d32e` (2026-09-21), so this sample predates shapes. It bounds testimony without shapes only. M1 (§9) has to size a current run.
+
+### 7.3 Working-tree state behind the plan's `sfx-platform` citations
+
+`git status` in `sfx-platform` (HEAD `5678d16`, committed 2026-09-23 08:49):
+
+- Modified: `components/estate/capability-circuit-panel.tsx`, `contracts/estate.ts`, `generated/circuit-projections.json`, `generated/estate-publication.json`, `generated/publication-manifest.json`, `lib/publication-validation.ts`, `scripts/publish-estate.mjs` (605 insertions, 259 deletions)
+- Untracked: `scripts/sql/publish-estate-topology.sql`
+- Modified between 09:10 and 09:14. The plan file was written at 11:56.
+- At HEAD, `generated/estate-publication.json` has no `capabilitiesWithoutAuthoredCircuit` count and no `CIRCUIT_TOPOLOGY_ABSENT` finding. The plan's B4/B5 figure "112 of 329" and its `:84284-84295` citation exist only in the working tree.
+
+---
+
+## 8. Change backlog implied by the findings
+
+Classified under ADR-0013 and ADR-0015. Resolver code is limited to the C# kernel bodies. Everything else is a declaration, except the sda-api host, which the integration plan treats as an execution detail (`docs/sda-api-live-platform-integration-2026-09-22.md` §3).
+
+| # | Change | Home | Kind | Phase | From |
+| --- | --- | --- | --- | --- | --- |
+| K1 | Declare the key fields that survive truncation; the host keeps them when a payload exceeds the bound and moves only heavy members behind the reference. | `interfaces/sda-api/sda-api-v1.authority.json` payload doctrine; `services/sda-api/src/buffer.ts` | interface authority + host | 1a | R1 |
+| K2 | Reconcile the kernel event budget (64 KB) with the API bound (4 KB); declare which governs. | kernel observation authority `eventByteBudget`; `sda-api-v1.authority.json` limits | declaration | 0 → 1a | R1 |
+| K3 | Declare the public run-graph projection contract (fields per R2; no configuration, pointers or bindings). | `kernel/schemas/` (or an estate contract row) | contract | 1a | R2 |
+| K4 | Emit the K3 projection at `onPlan` as a distinct observation record; declare the record kind. | C# kernel boot (`InvocationBoot.cs` / `KernelEntry.cs`); observation schema | resolver + schema | 1a | C1, Q1 |
+| K5 | Declare `GET /v1/runs/{runId}/graph`; the host keeps the projection per run outside `RunBuffer`; the lane carries a `graph.captured` marker. | `sda-api-v1.authority.json`; `services/sda-api` | interface authority + host | 1a | Q1 |
+| K6 | C# testimony conformance: add the eight required cell members and the edge members (`graphId`, `canonicalGraphDigest`, `edgeAuthorityDigest`, `sourceOutcomeDigest`, `destinationPortId`); declare or remove `inputShape`/`outcomeShape`; omit rather than null `groupId`. | `SemanticExecutionGraphScheduler.cs`; testimony schemas | resolver + schema | 2 (graph identity scalars can land in 1a) | C3 |
+| K7 | Add a declared rule for aggregating repeat executions of one cell (recurrence, iteration) into one node state. | `read-capability-circuit` (estate) | declaration | 1b | C4, R4 |
+| K8 | The platform binds by id through `circuit-view.v1` (collapsed by default) and retires the step/phase/altitude mapping in `live-trace.ts`. | `sfx-platform` | platform | 1b | R3, R4 |
+| K9 | Declare the `altitude/kind → primitive → material` mapping. | estate (per Q5) | declaration | 3 | B7 |
+| K10 | Bind media by primitive key. | estate media registry | declaration | 3 | B6 |
+| K11 | Commit or pin the `sfx-platform` working tree the plan cites. | `sfx-platform` | repository hygiene | before 0 | C8 |
+
+---
+
+## 9. Revised phase ladder
+
+| Phase | Change from the plan |
+| --- | --- |
+| **0 — Pin the join** | Add three measurements. **M1:** largest cell and edge testimony on a current `--trace` run of equity, with shapes attached, compared with 4,096 bytes. **M2:** byte size of the K3 projection for equity (242 cells). **M3:** view presence in model 34 (done in §7.1, installed). Do K11 first. |
+| **1a — SDA: graph and lane** | K1, K2, K3, K4, K5. Acceptance: a run's projection is served before the first cell testimony, carries no configuration, and every lane event keeps its key fields whatever its size. |
+| **1b — Platform: bind by id** | K7, K8. Acceptance as in the plan's Phase 1 (one capability lights its actual cells in order, works without an authored bundle, no per-capability code), rendered through the collapsed declared view. |
+| **2 — Edge and branch identity** | K6 (C# conformance), then as the plan describes. |
+| **3, 4** | Unchanged: K9, K10, blueprint comparison. |
+
+---
+
+## 10. Correction status (re-check 2026-09-23, plan as saved 12:16)
+
+The plan now carries "corrected 2026-09-23". All four design findings were adopted in substance. What remains is mostly consistency: the edits changed the sections the findings named, but other sections that repeat the same claims were not updated. One new factual error was introduced (the pin commit).
+
+| Item | Status | Remaining |
+| --- | --- | --- |
+| R1 truncation | **Partly fixed.** §4.2 rule 5 rewritten, Phase 0 measures testimony against 4 KB, Phase 1a preserves key fields. | B10 still describes only the graph exceeding the bound. The kernel-versus-API budget reconciliation (K2, 64 KB vs 4 KB) appears nowhere. The "Not exposed" bullet in §3 still says the keys exist on the lane and only the graph is missing, which is false for oversized events. |
+| R2 public projection | **Partly fixed.** §4.1 bullet 1 requires a declared projection and never the raw plan. | B1's resolution still reads "Emit the captured plan as a run artifact (canonicalGraph + overlay + digests)". |
+| R3 declared view | **Fixed.** B13 rewritten; Q2–Q4 marked resolved. | Q2 still says "remaining check is one query", but that query was run (§7.1: installed in model 34). Phase 0 risk (a) "may not be installed" and §4.3 "provided it is installed" are stale. |
+| R4 granularity | **Fixed** in §4.3 Layout. | §4.3 Input and B8's resolution still describe laying out every raw cell from the run graph document. |
+| C1 `onPlan` | **Fixed** in B11 (now low). | §2.2 still says graph identity reaches `evidence.graph` "and nothing else" and does not name `onPlan`. |
+| C2 canonical-only | **Partly fixed.** §4.1 bullet 2 states it. | **New contradiction:** §4.1 bullet 3's `graph.captured` marker carries `realizedGraphDigest`, which does not exist at `onPlan` time. |
+| C3 C# conformance | **Fixed** in B2 and Q3. | §4.2 rule 6, Phase 0 risk (b) and Phase 2 scope still list only graph identity and edge fields. They omit the five other required cell members, the shapes decision and the `groupId: null` fix. |
+| C4 `occurrenceId` | **Partly fixed.** A recurrence note was added. | Rule 2 still states "`cellId` + `occurrenceId` bind cell testimony to a plan cell"; only `cellId` binds. |
+| C5 C# compiler | **Fixed** (§2.1 Compile row). | — |
+| C6 four node ids | **Fixed** in §2.3 item 3 and the §2.4 diagram. | B3 still says "six fixed node ids". |
+| C7 Java path | **Resolved by removal** (B2 no longer cites Java). | — |
+| C8 uncommitted citations | **Fixed in substance, pinned wrong.** The sfx-platform working tree was committed as `fff898c` (2026-09-23 12:16:33). | The research index says the citations are "pinned to commit `5678d16`". They are not: `5678d16` has no `scripts/sql/publish-estate-topology.sql` and no `CIRCUIT_TOPOLOGY_ABSENT`. The citations match `fff898c`. The instruction to "commit the current working tree (7 modified + 1 untracked)" is stale. |
+| C9 date | **Fixed** (title). | — |
+| Q1 | **Not updated.** | §4.1 now implies the answer (emit from `onPlan`, serve per run). Q1 should record the transport: the child sends the projection as a distinct observation record, and the host holds it outside `RunBuffer`. |
