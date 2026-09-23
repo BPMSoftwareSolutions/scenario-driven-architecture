@@ -21,6 +21,7 @@
       "read-events-stream": ["sda.runs.events.read"],
       "read-output": ["sda.runs.output.read"],
       "read-graph": ["sda.runs.graph.read"],
+      "read-capability-graph": ["sda.capabilities.graph.read"],
       "read-evidence": ["sda.runs.evidence.read"],
       "resolve-evidence": ["sda.runs.evidence.read"]
     }
@@ -28,6 +29,7 @@
   "limits": {
     "requestByteCap": 1048576,
     "outputByteCap": 1048576,
+    "capabilityGraphByteCap": 8388608,
     "eventPayloadByteBound": 4096,
     "eventsRetainedPerRun": 1000,
     "pageLimitDefault": 100,
@@ -80,7 +82,9 @@
       "RUN_NOT_TERMINAL",
       "OUTPUT_UNAVAILABLE",
       "OUTPUT_TOO_LARGE",
+      "CAPABILITY_NOT_FOUND",
       "GRAPH_UNAVAILABLE",
+      "GRAPH_TIMEOUT",
       "REQUEST_TOO_LARGE",
       "EVIDENCE_PROVIDER_NOT_CONFIGURED",
       "ROUTE_NOT_FOUND",
@@ -94,7 +98,7 @@
     "note": "The resolver never serves content inline; until a provider is named and implemented every resolution returns 501 EVIDENCE_PROVIDER_NOT_CONFIGURED."
   },
   "hostScope": {
-    "v1": "Process supervisor + in-memory per-run buffer, plus one per-run execution-graph projection store that is held outside RunBuffer and never truncated. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
+    "v1": "Process supervisor + in-memory per-run buffer, plus one per-run execution-graph projection store that is held outside RunBuffer and never truncated, plus a compile-only capability-graph read that spawns the CLI child in plan-only mode and admits no run. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
     "cliInvocation": {
       "source": "estate sfx.config.json deliveries.database-memory",
       "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <subject> --input <json> --input-type json --json --trace [--namespace <ns>]",
@@ -105,6 +109,11 @@
         "stderr": "each `SFX_OBSERVATION <json>` line is one run event, except `execution-graph-captured.v1`: the host ingests that public projection outside RunBuffer and appends only the `graph.captured` marker {graphId, canonicalGraphDigest} to the lane; `SFX_TIMING` lines and native diagnostics are not events; the CLI's declared `--json` error record `{\"error\":{\"code\",\"message\"}}` is not an event either: it becomes the run's failure, carried by run state and run.exited"
       },
       "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
+    },
+    "compileOnly": {
+      "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <capabilityId> --input {} --input-type json --json --plan-only [--namespace <ns>]",
+      "environment": { "SIDEFX_OBSERVE": "1" },
+      "rule": "The compile-only read boots the composition read and compile steps only: the kernel stops at the compiled plan (no scheduler dispatch, no provider call, no effect) and emits the declared public projection execution-graph-captured.v1 on the observation lane before anything else. The host ingests that record exactly as the run lane does and serves it at GET /v1/capabilities/{capabilityId}/graph; no run is admitted and no testimony is produced. A composition that cannot compile is reported as GRAPH_UNAVAILABLE with the CLI's declared cause; a projection is never fabricated from stdout, an empty graph or a substitute."
     }
   },
   "schemas": {
@@ -168,6 +177,17 @@
         "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
       },
       "doctrine": "A declared public projection of the composed execution graph — never the raw captured plan. No configuration, no sourcePointers, no overlay/provider bindings, no credential locators and no invocation input. One graph per run, immutable once captured."
+    },
+    "capabilityGraphProjection": {
+      "contract": "kernel/schemas/execution-graph-captured.v1.schema.json",
+      "members": {
+        "observationType": "STRING (const execution-graph-captured.v1)",
+        "graphId": "STRING (semanticId)",
+        "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
+        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId}}}",
+        "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
+      },
+      "doctrine": "The compile-only read of one capability's composed execution graph, per capability version and with no run: the same declared public projection contract as the run graph, emitted at plan capture and served before any execution. Canonical identity only — no realizedGraphDigest, no overlay, no testimony. A capability whose composition cannot compile is GRAPH_UNAVAILABLE, never an empty or substitute graph."
     },
     "evidenceReference": {
       "members": {
@@ -286,6 +306,29 @@
         { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape (GRAPH_UNAVAILABLE until the projection is captured)" }
       ],
       "requiredScopes": ["sda.runs.graph.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "read-capability-graph",
+      "summary": "Compile one capability's declared composition and return its public execution-graph projection; no run is admitted and no provider executes",
+      "method": "GET",
+      "path": "/v1/capabilities/{capabilityId}/graph",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "capability-id", "wireName": "capabilityId", "location": "PATH", "required": true, "valueType": "STRING" },
+        { "parameterId": "namespace", "wireName": "namespace", "location": "QUERY", "required": false, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "capabilityGraphProjection" },
+        { "statusCode": 400, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape (CAPABILITY_NOT_FOUND)" },
+        { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape (GRAPH_UNAVAILABLE with the declared compile cause)" },
+        { "statusCode": 502, "disposition": "FAILURE", "shape": "errorShape (GRAPH_UNAVAILABLE when the CLI child cannot be spawned)" },
+        { "statusCode": 504, "disposition": "FAILURE", "shape": "errorShape (GRAPH_TIMEOUT)" }
+      ],
+      "requiredScopes": ["sda.capabilities.graph.read"],
       "idempotency": "NOT_APPLICABLE"
     },
     {

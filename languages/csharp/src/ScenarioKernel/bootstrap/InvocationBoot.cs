@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ScenarioKernel.Adapters.Consumer;
 using ScenarioKernel.Adapters.Graph;
@@ -220,6 +221,9 @@ public static class InvocationBoot
             InvokePlatformEffect = MechanicRegistry.CreateEffectDispatcher(sdaRoot, effectContext),
             ObservationSink = observationSink
         };
+        // Plan-only observation compiles the capability's circuit and stops at the compiled
+        // plan: no later operation runs, so no provider executes and no effect happens.
+        var planOnly = observing && request["planOnly"]?.GetValueKind() == JsonValueKind.True;
         var context = new CarrierContext
         {
             SdaRoot = sdaRoot,
@@ -227,11 +231,32 @@ public static class InvocationBoot
             DeliveryTarget = delivery["defaultTarget"]?.GetValue<string>(),
             OnState = Capture,
             Host = hostBindings,
-            Mechanics = bundle.Mechanics
+            Mechanics = bundle.Mechanics,
+            StopWhen = planOnly ? state => state is JsonObject planState && planState["canonicalGraph"] is JsonObject : null
         };
         var outcome = await MeasureAsync("executeDeclaredGraph",
             () => DeclaredOperationCarrier.ExecuteDeclaredCapabilityAsync(
                 "run-declared-graph", graphSource, context, cancellationToken: cancellationToken));
+        if (planOnly)
+        {
+            // The output is the compiled circuit itself. A plan that did not compile is a failure,
+            // never an empty or substitute circuit.
+            if (outcome is not JsonObject compiled || compiled["canonicalGraph"] is not JsonObject planGraph
+                || compiled["canonicalGraphDigest"]?.GetValue<string>() is not { Length: > 0 } planDigest)
+                throw new InvalidOperationException("CAPABILITY_PLAN_NOT_COMPILED");
+            ObservePhase("delivery-finalization", "completed");
+            return new JsonObject
+            {
+                ["disposition"] = "terminated",
+                ["outcome"] = new JsonObject
+                {
+                    ["capabilityId"] = selection["capabilityId"]?.DeepClone(),
+                    ["scenarioId"] = selected["scenario_id"]?.DeepClone(),
+                    ["result"] = SemanticExecutionGraphScheduler.PublicProjection(planGraph, planDigest),
+                    ["evidence"] = new JsonObject()
+                }
+            };
+        }
         // The declared observation projection: the planned-versus-observed
         // overlay and the observed story are declared authority
         // (read-observation-projection). It consumes the compiled plan, the

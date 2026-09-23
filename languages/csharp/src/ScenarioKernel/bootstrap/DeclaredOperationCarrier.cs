@@ -13,6 +13,11 @@ public sealed class CarrierContext
     public IReadOnlyDictionary<string, GraphProvider>? Providers { get; set; }
     public JsonObject? Mechanics { get; set; }
     public Dictionary<string, AuthorityBundle> Declarations { get; } = new(StringComparer.Ordinal);
+    /// <summary>
+    /// A stopping point: after a declared operation whose resulting state satisfies it, the
+    /// carrier returns that state and runs no later operation (plan-only: stop at the compiled plan).
+    /// </summary>
+    public Func<JsonNode?, bool>? StopWhen { get; set; }
 }
 
 /// <summary>
@@ -102,6 +107,7 @@ public static class DeclaredOperationCarrier
                 var portContext = new JsonObject { ["sdaRoot"] = context.SdaRoot };
                 current = await mechanic(resolvedConfiguration, current, portContext);
                 try { context.OnState?.Invoke(current, operation, binding); } catch { /* observation is not execution authority */ }
+                if (context.StopWhen?.Invoke(current) == true) return current;
             }
             else if (kind == "invoke-scenario")
             {

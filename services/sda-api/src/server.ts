@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { authorize } from './auth.js';
+import { readCapabilityGraph } from './capability-graph.js';
 import type { HostConfig } from './config.js';
 import { RunSupervisor, type RunRecord } from './supervisor.js';
 import type { RunOutputView, RunRequest } from './types.js';
@@ -83,6 +84,12 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
       pattern: /^\/v1\/runs\/([^/]+)\/graph$/,
       scopes: ['sda.runs.graph.read'],
       handler: (req, res, _url, params) => readGraph(res, params[0]!)
+    },
+    {
+      method: 'GET',
+      pattern: /^\/v1\/capabilities\/([^/]+)\/graph$/,
+      scopes: ['sda.capabilities.graph.read'],
+      handler: (req, res, url, params) => readCapabilityGraphProjection(res, url, params[0]!)
     },
     {
       method: 'GET',
@@ -231,6 +238,29 @@ export function createHost(config: HostConfig, existingSupervisor?: RunSuperviso
     }, STREAM_KEEPALIVE_MS);
     req.on('close', stop);
     tick();
+  }
+
+  async function readCapabilityGraphProjection(res: ServerResponse, url: URL, capabilityId: string): Promise<void> {
+    if (!CAPABILITY_IDENTITY.test(capabilityId)) {
+      throw new HttpError(400, 'INVALID_REQUEST', 'capabilityId must be a declared capability identity.');
+    }
+    const namespace = url.searchParams.get('namespace') ?? undefined;
+    if (namespace !== undefined && !CAPABILITY_IDENTITY.test(namespace)) {
+      throw new HttpError(400, 'INVALID_REQUEST', 'namespace must be a declared capability namespace identity.');
+    }
+    const read = await readCapabilityGraph(config.cli, capabilityId, namespace, config.runTimeoutMs, config.capabilityGraphByteCap);
+    if (!read.ok) throw new HttpError(read.status, read.code, read.message, read.details);
+    const text = JSON.stringify(read.graph);
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-length': Buffer.byteLength(text, 'utf8'),
+      'etag': `"${read.graph.canonicalGraphDigest}"`,
+      'x-sda-capability-id': capabilityId,
+      'x-sda-graph-id': read.graph.graphId,
+      'x-sda-graph-digest': read.graph.canonicalGraphDigest
+    });
+    res.end(text);
   }
 
   function readGraph(res: ServerResponse, runId: string): void {

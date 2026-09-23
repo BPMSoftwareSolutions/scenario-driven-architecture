@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
  */
 export interface DeclaredLaneRules {
   eventPayloadByteBound: number;
+  capabilityGraphByteCap: number;
   keyPreservedFields: readonly string[];
   evidenceMembers: readonly string[];
   evidenceRecordKinds: readonly string[];
@@ -16,7 +17,7 @@ const REPOSITORY_ROOT_URL = new URL('../../../../', import.meta.url);
 const DEFAULT_AUTHORITY_URL = new URL('interfaces/sda-api/sda-api-v1.authority.json', REPOSITORY_ROOT_URL);
 
 let cached: DeclaredLaneRules | undefined;
-let cachedProjectionSchema: Record<string, unknown> | undefined;
+const cachedProjectionSchemas = new Map<string, Record<string, unknown>>();
 
 function readAuthority(env: NodeJS.ProcessEnv): Record<string, unknown> {
   const path = env.SDA_API_AUTHORITY?.trim() || fileURLToPath(DEFAULT_AUTHORITY_URL);
@@ -24,21 +25,26 @@ function readAuthority(env: NodeJS.ProcessEnv): Record<string, unknown> {
 }
 
 /**
- * The declared contract of the run-graph projection (schemas.runGraphProjection.contract), a
+ * The declared contract of a public graph projection (schemas.<member>.contract), a
  * repository-relative schema path. The host checks every captured projection against it.
  */
-export function declaredProjectionSchema(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+export function declaredProjectionSchema(
+  env: NodeJS.ProcessEnv = process.env,
+  member = 'runGraphProjection'
+): Record<string, unknown> {
+  const cachedProjectionSchema = cachedProjectionSchemas.get(member);
   if (cachedProjectionSchema) return cachedProjectionSchema;
-  const schemas = readAuthority(env).schemas as { runGraphProjection?: { contract?: unknown } } | undefined;
-  const contract = schemas?.runGraphProjection?.contract;
+  const schemas = readAuthority(env).schemas as Record<string, { contract?: unknown }> | undefined;
+  const contract = schemas?.[member]?.contract;
   if (typeof contract !== 'string' || contract.length === 0) {
-    throw new Error('SDA_API_AUTHORITY_INVALID: schemas.runGraphProjection.contract must name the projection schema.');
+    throw new Error(`SDA_API_AUTHORITY_INVALID: schemas.${member}.contract must name the projection schema.`);
   }
-  cachedProjectionSchema = JSON.parse(readFileSync(fileURLToPath(new URL(contract, REPOSITORY_ROOT_URL)), 'utf8')) as Record<
+  const schema = JSON.parse(readFileSync(fileURLToPath(new URL(contract, REPOSITORY_ROOT_URL)), 'utf8')) as Record<
     string,
     unknown
   >;
-  return cachedProjectionSchema;
+  cachedProjectionSchemas.set(member, schema);
+  return schema;
 }
 
 function stringList(value: unknown, member: string): readonly string[] {
@@ -51,7 +57,7 @@ function stringList(value: unknown, member: string): readonly string[] {
 export function declaredLaneRules(env: NodeJS.ProcessEnv = process.env): DeclaredLaneRules {
   if (cached) return cached;
   const authority = readAuthority(env) as {
-    limits?: { eventPayloadByteBound?: unknown };
+    limits?: { eventPayloadByteBound?: unknown; capabilityGraphByteCap?: unknown };
     eventKeyPreservation?: { fields?: unknown };
     laneEvidenceSeparation?: { evidenceMembers?: unknown; evidenceRecordKinds?: unknown };
   };
@@ -59,8 +65,13 @@ export function declaredLaneRules(env: NodeJS.ProcessEnv = process.env): Declare
   if (typeof bound !== 'number' || !Number.isInteger(bound) || bound < 1) {
     throw new Error('SDA_API_AUTHORITY_INVALID: limits.eventPayloadByteBound must be a positive integer.');
   }
+  const graphCap = authority.limits?.capabilityGraphByteCap;
+  if (typeof graphCap !== 'number' || !Number.isInteger(graphCap) || graphCap < 1) {
+    throw new Error('SDA_API_AUTHORITY_INVALID: limits.capabilityGraphByteCap must be a positive integer.');
+  }
   cached = Object.freeze({
     eventPayloadByteBound: bound,
+    capabilityGraphByteCap: graphCap,
     keyPreservedFields: stringList(authority.eventKeyPreservation?.fields, 'eventKeyPreservation.fields'),
     evidenceMembers: stringList(authority.laneEvidenceSeparation?.evidenceMembers, 'laneEvidenceSeparation.evidenceMembers'),
     evidenceRecordKinds: stringList(authority.laneEvidenceSeparation?.evidenceRecordKinds, 'laneEvidenceSeparation.evidenceRecordKinds')

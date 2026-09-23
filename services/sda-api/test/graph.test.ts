@@ -61,6 +61,7 @@ function buildHost(childScript: string, token: string, scopes: string[]): { host
     port: 0,
     requestByteCap: 1048576,
     outputByteCap: 1048576,
+    capabilityGraphByteCap: 8388608,
     eventPayloadByteBound: 4096,
     eventKeyPreservedFields: EVENT_KEY_PRESERVED_FIELDS,
     maxEvents: 1000,

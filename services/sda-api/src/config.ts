@@ -8,11 +8,16 @@ export const HOST_EVENT_PAYLOAD_BYTE_BOUND = declaredLaneRules().eventPayloadByt
 
 export const EVENT_KEY_PRESERVED_FIELDS: readonly string[] = declaredLaneRules().keyPreservedFields;
 
+// The compile-only capability graph is a whole document served outside the bounded lane; its
+// bound is declared (limits.capabilityGraphByteCap) and is not the lean scenario-output cap.
+export const HOST_CAPABILITY_GRAPH_BYTE_CAP = declaredLaneRules().capabilityGraphByteCap;
+
 export interface HostConfig {
   host: string;
   port: number;
   requestByteCap: number;
   outputByteCap: number;
+  capabilityGraphByteCap: number;
   eventPayloadByteBound: number;
   eventKeyPreservedFields: readonly string[];
   maxEvents: number;
@@ -38,6 +43,7 @@ export function resolveHostConfig(env: NodeJS.ProcessEnv = process.env): HostCon
     port: readInt(env, 'SDA_API_PORT', 8799, 0, 65535),
     requestByteCap: readInt(env, 'SDA_REQUEST_BYTE_CAP', 1048576, 1, 67108864),
     outputByteCap: readInt(env, 'SDA_OUTPUT_BYTE_CAP', 1048576, 1, 67108864),
+    capabilityGraphByteCap: readInt(env, 'SDA_CAPABILITY_GRAPH_BYTE_CAP', HOST_CAPABILITY_GRAPH_BYTE_CAP, 64, 67108864),
     eventPayloadByteBound: readInt(env, 'SDA_EVENT_PAYLOAD_BYTE_BOUND', HOST_EVENT_PAYLOAD_BYTE_BOUND, 64, 1048576),
     eventKeyPreservedFields: EVENT_KEY_PRESERVED_FIELDS,
     maxEvents: readInt(env, 'SDA_RUN_EVENT_RETENTION', 1000, 1, 1000000),

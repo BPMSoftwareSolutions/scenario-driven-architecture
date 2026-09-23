@@ -7,7 +7,8 @@ export const DECLARED_SCOPES = [
   'sda.runs.events.read',
   'sda.runs.output.read',
   'sda.runs.evidence.read',
-  'sda.runs.graph.read'
+  'sda.runs.graph.read',
+  'sda.capabilities.graph.read'
 ] as const;
 
 export interface AuthConfig {

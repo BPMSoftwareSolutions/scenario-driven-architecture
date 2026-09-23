@@ -30,7 +30,7 @@ public static class CommandCarrier
     private static readonly string[] RequestFields =
     [
         "object", "verb", "subject", "namespace", "input", "inputType", "query",
-        "as", "scenario", "format", "display", "observationAltitudes"
+        "as", "scenario", "format", "display", "observationAltitudes", "planOnly"
     ];
 
     public static async Task<JsonObject> ReadOperationsAsync(DataAccess dataAccess, CancellationToken cancellationToken = default)
@@ -206,6 +206,9 @@ public static class CommandCarrier
         if (request.ContainsKey("inputType") && spec["inputType"]?.GetValue<bool>() != true)
             throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("observationAltitudes") && spec["observationAltitudes"]?.GetValue<bool>() != true)
+            throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
+        if (request.ContainsKey("planOnly")
+            && (spec["observationAltitudes"]?.GetValue<bool>() != true || request["planOnly"]?.GetValueKind() != System.Text.Json.JsonValueKind.True))
             throw new DatabaseCommandRejectedException("OPTION_NOT_APPLICABLE");
         if (request.ContainsKey("format"))
         {
