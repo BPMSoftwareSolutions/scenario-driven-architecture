@@ -35,10 +35,10 @@ const compileChildScript = [
   "}",
   "if (subject === 'silent-capability') process.exit(0);",
   "if (subject === 'slow-capability') { setTimeout(() => {}, 60000); } else {",
-  "  const ports = (id) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1' } });",
+  "  const ports = (id, variants) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1', ...variants } });",
   "  const cells = [",
-  "    { cellId: 'cell:test:0', altitude: 'scenario', kind: 'scenario', parentCellId: null, semanticAddress: subject + '/scenario/root', ports: ports('cell:test:0') },",
-  "    { cellId: 'cell:test:1', altitude: 'mechanic', kind: 'mechanic', parentCellId: 'cell:test:0', semanticAddress: subject + '/scenario/root/operation/0', ports: ports('cell:test:1') }",
+  "    { cellId: 'cell:test:0', altitude: 'scenario', kind: 'scenario', authorityId: 'say-hello.v1', parentCellId: null, semanticAddress: subject + '/scenario/root', ports: ports('cell:test:0', { variants: ['SUCCESS'] }) },",
+  "    { cellId: 'cell:test:1', altitude: 'mechanic', kind: 'mechanic', authorityId: 'operation:sda-authority-transformation-port.v1', parentCellId: 'cell:test:0', semanticAddress: subject + '/scenario/root/operation/0', ports: ports('cell:test:1', { variants: ['SUCCESS', 'FAILURE', 'CANCELLED'], variantClassifications: { SUCCESS: 'success', FAILURE: 'failure' } }) }",
   "  ];",
   "  const edges = [{ edgeId: 'edge:test:0-1', kind: 'sequence', from: { cellId: 'cell:test:0', portId: 'cell:test:0:outcome' }, to: { cellId: 'cell:test:1', portId: 'cell:test:1:input' } }];",
   "  const graph = { observationType: 'execution-graph-captured.v1', graphId: 'graph:' + subject, canonicalGraphDigest: '" + DIGEST + "', cells, edges };",
@@ -117,6 +117,12 @@ test('capability graph: compile-only read serves the declared public projection'
       assert.equal(body.canonicalGraphDigest, DIGEST);
       assert.equal((body.cells as unknown[]).length, 2);
       assert.equal((body.edges as unknown[]).length, 1);
+      const [scenarioCell, operationCell] = body.cells as Array<Record<string, any>>;
+      assert.equal(scenarioCell!.authorityId, 'say-hello.v1');
+      assert.equal(operationCell!.authorityId, 'operation:sda-authority-transformation-port.v1');
+      assert.deepEqual(scenarioCell!.ports.outcome, { portId: 'cell:test:0:outcome', contractId: 'test.v1', variants: ['SUCCESS'] });
+      assert.deepEqual(operationCell!.ports.outcome.variants, ['SUCCESS', 'FAILURE', 'CANCELLED']);
+      assert.deepEqual(operationCell!.ports.outcome.variantClassifications, { SUCCESS: 'success', FAILURE: 'failure' });
 
       const argv = JSON.parse(readFileSync(argvLog, 'utf8').trim().split('\n')[0]!) as string[];
       assert.deepEqual(

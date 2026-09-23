@@ -10,9 +10,12 @@ declared fields.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from typing import Any
+
+from scenario_kernel.platform.execution_graph_captured import EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE
 
 
 def observation_timestamp() -> str:
@@ -71,6 +74,13 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
     provider_names = [str(name) for name in provider_fields]
 
     def apply(observation: Mapping[str, Any]) -> dict[str, Any]:
+        # The public circuit record is its own declared record: a closed set of
+        # ids, altitudes, kinds, authorities, addresses and ports built by the
+        # kernel at plan capture. Its cells and edges must survive the scalar
+        # telemetry allowlist, and it carries no evidence member, so it passes
+        # unmodified.
+        if observation.get("observationType") == EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE:
+            return copy.deepcopy(dict(observation))
         safe: dict[str, Any] = {}
         for key in observation_names:
             if key in observation and _scalar_member(observation[key]):

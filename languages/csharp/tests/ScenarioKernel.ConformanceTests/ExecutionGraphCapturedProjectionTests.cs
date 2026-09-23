@@ -221,123 +221,315 @@ public sealed class ExecutionGraphCapturedProjectionTests
         var record = SemanticExecutionGraphScheduler.PublicProjection(
             plan["canonicalGraph"]!.AsObject(), plan["canonicalGraphDigest"]!.GetValue<string>());
 
+        var captured = new ContractReference("execution-graph-captured.v1", "execution-graph-captured.v1.schema.json");
         var validator = Validator(out var registry);
         using (registry)
         {
             using var instance = JsonDocument.Parse(record.ToJsonString());
-            await validator.AdmitAsync(
-                new ContractReference("execution-graph-captured.v1", "execution-graph-captured.v1.schema.json"),
-                instance.RootElement);
+            await validator.AdmitAsync(captured, instance.RootElement);
+
+            // The contract stays closed: a cell without its authorityId, and an
+            // outcome port carrying an undeclared member, are both rejected.
+            var withoutAuthority = (JsonObject)record.DeepClone();
+            withoutAuthority["cells"]!.AsArray()[0]!.AsObject().Remove("authorityId");
+            using var withoutAuthorityInstance = JsonDocument.Parse(withoutAuthority.ToJsonString());
+            await Assert.ThrowsAsync<ContractAdmissionException>(() =>
+                validator.AdmitAsync(captured, withoutAuthorityInstance.RootElement).AsTask());
+            var undeclaredOutcome = (JsonObject)record.DeepClone();
+            undeclaredOutcome["cells"]!.AsArray()[0]!["ports"]!["outcome"]!["cardinality"] = "one";
+            using var undeclaredOutcomeInstance = JsonDocument.Parse(undeclaredOutcome.ToJsonString());
+            await Assert.ThrowsAsync<ContractAdmissionException>(() =>
+                validator.AdmitAsync(captured, undeclaredOutcomeInstance.RootElement).AsTask());
         }
         Assert.Equal(
             SemanticExecutionGraphScheduler.CapturedObservationType,
             record["observationType"]!.GetValue<string>());
         Assert.NotEmpty(record["cells"]!.AsArray());
         Assert.NotEmpty(record["edges"]!.AsArray());
+
+        // Every cell carries its canonical execution authorityId and its
+        // compiled outcome variants verbatim, in the compiled order.
+        var canonicalCells = plan["canonicalGraph"]!["cells"]!.AsArray()
+            .ToDictionary(cell => cell!["cellId"]!.GetValue<string>(), cell => cell!.AsObject());
+        Assert.Equal(canonicalCells.Count, record["cells"]!.AsArray().Count);
+        foreach (var cell in record["cells"]!.AsArray())
+        {
+            var canonical = canonicalCells[cell!["cellId"]!.GetValue<string>()];
+            Assert.Equal(
+                canonical["execution"]!["authorityId"]!.GetValue<string>(),
+                cell["authorityId"]!.GetValue<string>());
+            Assert.True(JsonNode.DeepEquals(canonical["outcome"]!["variants"], cell["ports"]!["outcome"]!["variants"]));
+            Assert.Null(cell["ports"]!["outcome"]!["variantClassifications"]);
+        }
     }
+
+    private const string LeakGraphDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string LeakSourceAuthorityDigest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    private const string LeakCellAuthorityDigest = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+    private const string LeakEndpointAuthorityDigest = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+    private const string LeakInvocationInput = "What is Broadcom's current market price?";
+
+    // A canonical graph whose cells carry every raw plan member the public
+    // record excludes: execution configuration with a provider binding and a
+    // credential reference, provider slots, source pointers, source authority
+    // digests, cell authority digests, port cardinality and the invocation input.
+    private static JsonObject LeakGraph() => new()
+    {
+        ["graphType"] = "sda-semantic-execution-graph.v1",
+        ["graphId"] = "graph:projection",
+        ["cells"] = new JsonArray(
+            new JsonObject
+            {
+                ["cellId"] = "cell:scenario:projection",
+                ["semanticAddress"] = "projection/scenario/root",
+                ["altitude"] = "scenario",
+                ["parentCellId"] = null,
+                ["input"] = new JsonObject
+                {
+                    ["portId"] = "cell:scenario:projection:input",
+                    ["contractId"] = "objective-request.v1",
+                    ["cardinality"] = "named-product"
+                },
+                ["execution"] = new JsonObject
+                {
+                    ["kind"] = "scenario",
+                    ["authorityId"] = "root.v1",
+                    ["authorityDigest"] = LeakCellAuthorityDigest,
+                    ["protocolRef"] = "cell-execution-protocol.v1",
+                    ["configuration"] = new JsonObject
+                    {
+                        ["binding"] = new JsonObject
+                        {
+                            ["storeLocator"] = "%LOCALAPPDATA%\\sfx\\vault",
+                            ["credentialAuthorityId"] = "credential-authority:vault",
+                            ["providerProfileId"] = "provider:yahoo",
+                            ["implementationRef"] = "module://secret-provider"
+                        }
+                    }
+                },
+                ["outcome"] = new JsonObject
+                {
+                    ["portId"] = "cell:scenario:projection:outcome",
+                    ["contractId"] = "market-price-evidence.v1",
+                    ["cardinality"] = "one",
+                    ["variants"] = new JsonArray("SUCCESS")
+                },
+                ["sourcePointers"] = new JsonArray("capability.authority.json#/scenario/root"),
+                ["sourceAuthorityDigests"] = new JsonArray(LeakSourceAuthorityDigest)
+            },
+            new JsonObject
+            {
+                ["cellId"] = "cell:mechanic:invoke",
+                ["semanticAddress"] = "projection/scenario/root/operation/invoke",
+                ["altitude"] = "mechanic",
+                ["parentCellId"] = "cell:scenario:projection",
+                ["input"] = new JsonObject { ["portId"] = "cell:mechanic:invoke:input", ["contractId"] = "equity-request.v1" },
+                ["execution"] = new JsonObject
+                {
+                    ["kind"] = "mechanic",
+                    ["authorityId"] = "operation:sda-authority-transformation-port.v1",
+                    ["authorityDigest"] = LeakCellAuthorityDigest,
+                    ["providerSlotId"] = "slot:leak:invoke",
+                    ["configuration"] = new JsonObject { ["input"] = LeakInvocationInput }
+                },
+                ["outcome"] = new JsonObject
+                {
+                    ["portId"] = "cell:mechanic:invoke:outcome",
+                    ["contractId"] = "market-price-evidence.v1",
+                    ["variants"] = new JsonArray("SUCCESS")
+                },
+                ["sourcePointers"] = new JsonArray("executionAuthorities/root/operations/0"),
+                ["sourceAuthorityDigests"] = new JsonArray(LeakSourceAuthorityDigest)
+            },
+            new JsonObject
+            {
+                ["cellId"] = "cell:mechanic:bind-credential",
+                ["semanticAddress"] = "projection/scenario/root/operation/bind-credential",
+                ["altitude"] = "mechanic",
+                ["parentCellId"] = "cell:scenario:projection",
+                ["input"] = new JsonObject { ["portId"] = "cell:mechanic:bind-credential:input", ["contractId"] = "semantic-value.v1" },
+                ["execution"] = new JsonObject
+                {
+                    ["kind"] = "mechanic",
+                    ["authorityId"] = "operation:sda-external-credential-reference-binding-port.v1",
+                    ["authorityDigest"] = LeakCellAuthorityDigest,
+                    ["protocolRef"] = "cell-execution-protocol.v1",
+                    ["providerSlotId"] = "slot:leak:bind-credential",
+                    ["configuration"] = new JsonObject
+                    {
+                        ["operationId"] = "bind-credential",
+                        ["kind"] = "invoke-port",
+                        ["portId"] = "bind-equity-price-provider-credential",
+                        ["binding"] = new JsonObject
+                        {
+                            ["portId"] = "bind-equity-price-provider-credential",
+                            ["platformCapabilityId"] = "sda-external-credential-reference-binding-port.v1",
+                            ["configuration"] = new JsonObject
+                            {
+                                ["credentialAuthorities"] = new JsonArray(new JsonObject
+                                {
+                                    ["referenceName"] = "RAPID_API_KEY",
+                                    ["storeLocator"] = "%LOCALAPPDATA%\\sfx\\vault",
+                                    ["source"] = "vault",
+                                    ["injectionRule"] = new JsonObject { ["headerName"] = "X-RapidAPI-Key", ["id"] = "rapidapi-x-rapidapi-key.v1" },
+                                    ["endpointAuthorityDigests"] = new JsonArray(LeakEndpointAuthorityDigest)
+                                }),
+                                ["providerAuthorities"] = new JsonArray(new JsonObject
+                                {
+                                    ["providerId"] = "rapidapi/yahoo-finance-real-time1",
+                                    ["bindingId"] = "rapidapi-yahoo-finance-real-time1-market-quotes.v1",
+                                    ["endpointAuthorityDigest"] = LeakEndpointAuthorityDigest
+                                })
+                            }
+                        }
+                    }
+                },
+                ["outcome"] = new JsonObject
+                {
+                    ["portId"] = "cell:mechanic:bind-credential:outcome",
+                    ["contractId"] = "semantic-value.v1",
+                    ["variants"] = new JsonArray("SUCCESS", "DENIED"),
+                    ["variantClassifications"] = new JsonObject { ["SUCCESS"] = "success", ["DENIED"] = "failure" }
+                },
+                ["sourcePointers"] = new JsonArray("executionAuthorities/root/operations/1"),
+                ["sourceAuthorityDigests"] = new JsonArray(LeakSourceAuthorityDigest)
+            }),
+        ["edges"] = new JsonArray(new JsonObject
+        {
+            ["edgeId"] = "edge:root-invoke",
+            ["kind"] = "sequence",
+            ["from"] = new JsonObject { ["cellId"] = "cell:scenario:projection", ["portId"] = "cell:scenario:projection:outcome" },
+            ["to"] = new JsonObject { ["cellId"] = "cell:mechanic:invoke", ["portId"] = "cell:mechanic:invoke:input" },
+            ["edgeContractId"] = "equity-request.v1",
+            ["authorityDigest"] = LeakCellAuthorityDigest,
+            ["bindingAuthorityId"] = "binding:edge:root-invoke",
+            ["sourcePointers"] = new JsonArray("executionAuthorities/root/operations/0")
+        })
+    };
 
     [Fact]
     public void Projection_carries_only_the_declared_public_members()
     {
-        const string digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        var graph = new JsonObject
+        var record = SemanticExecutionGraphScheduler.PublicProjection(LeakGraph(), LeakGraphDigest);
+        var serialized = record.ToJsonString(new JsonSerializerOptions
         {
-            ["graphType"] = "sda-semantic-execution-graph.v1",
-            ["graphId"] = "graph:projection",
-            ["cells"] = new JsonArray(
-                new JsonObject
-                {
-                    ["cellId"] = "cell:scenario:projection",
-                    ["semanticAddress"] = "projection/scenario/root",
-                    ["altitude"] = "scenario",
-                    ["parentCellId"] = null,
-                    ["input"] = new JsonObject { ["portId"] = "cell:scenario:projection:input", ["contractId"] = "objective-request.v1" },
-                    ["execution"] = new JsonObject
-                    {
-                        ["kind"] = "scenario",
-                        ["authorityId"] = "root.v1",
-                        ["authorityDigest"] = digest,
-                        ["configuration"] = new JsonObject
-                        {
-                            ["binding"] = new JsonObject
-                            {
-                                ["storeLocator"] = "%LOCALAPPDATA%\\sfx\\vault",
-                                ["credentialAuthorityId"] = "credential-authority:vault",
-                                ["providerProfileId"] = "provider:yahoo",
-                                ["implementationRef"] = "module://secret-provider"
-                            }
-                        }
-                    },
-                    ["outcome"] = new JsonObject
-                    {
-                        ["portId"] = "cell:scenario:projection:outcome",
-                        ["contractId"] = "market-price-evidence.v1",
-                        ["variants"] = new JsonArray("SUCCESS")
-                    },
-                    ["sourcePointers"] = new JsonArray("capability.authority.json#/scenario/root"),
-                    ["sourceAuthorityDigests"] = new JsonArray(digest)
-                },
-                new JsonObject
-                {
-                    ["cellId"] = "cell:mechanic:invoke",
-                    ["semanticAddress"] = "projection/scenario/root/operation/invoke",
-                    ["altitude"] = "mechanic",
-                    ["parentCellId"] = "cell:scenario:projection",
-                    ["input"] = new JsonObject { ["portId"] = "cell:mechanic:invoke:input", ["contractId"] = "equity-request.v1" },
-                    ["execution"] = new JsonObject
-                    {
-                        ["kind"] = "mechanic",
-                        ["authorityId"] = "operation:sda-authority-transformation-port.v1",
-                        ["authorityDigest"] = digest,
-                        ["configuration"] = new JsonObject { ["input"] = "What is Broadcom's current market price?" }
-                    },
-                    ["outcome"] = new JsonObject
-                    {
-                        ["portId"] = "cell:mechanic:invoke:outcome",
-                        ["contractId"] = "market-price-evidence.v1",
-                        ["variants"] = new JsonArray("SUCCESS")
-                    },
-                    ["sourcePointers"] = new JsonArray("executionAuthorities/root/operations/0"),
-                    ["sourceAuthorityDigests"] = new JsonArray(digest)
-                }),
-            ["edges"] = new JsonArray(new JsonObject
-            {
-                ["edgeId"] = "edge:root-invoke",
-                ["kind"] = "sequence",
-                ["from"] = new JsonObject { ["cellId"] = "cell:scenario:projection", ["portId"] = "cell:scenario:projection:outcome" },
-                ["to"] = new JsonObject { ["cellId"] = "cell:mechanic:invoke", ["portId"] = "cell:mechanic:invoke:input" },
-                ["edgeContractId"] = "equity-request.v1",
-                ["authorityDigest"] = digest,
-                ["bindingAuthorityId"] = "binding:edge:root-invoke",
-                ["sourcePointers"] = new JsonArray("executionAuthorities/root/operations/0")
-            })
-        };
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        });
 
-        var record = SemanticExecutionGraphScheduler.PublicProjection(graph, digest);
-        var serialized = record.ToJsonString();
-        foreach (var marker in new[]
+        // No excluded member name and no excluded value appears anywhere in the
+        // record. The credential-reference port's declared identity
+        // (operation:sda-external-credential-reference-binding-port.v1) does
+        // appear as an authorityId: it names the port, not a credential.
+        foreach (var member in new[]
                  {
-                     "\"configuration\"", "\"binding\"", "storeLocator", "%LOCALAPPDATA%",
-                     "credential", "providerProfileId", "implementationRef", "sourcePointers",
-                     "What is Broadcom's current market price?"
+                     "configuration", "binding", "sourcePointers", "sourceAuthorityDigests", "providerSlotId",
+                     "authorityDigest", "protocolRef", "cardinality", "edgeContractId", "bindingAuthorityId",
+                     "credentialAuthorities", "credentialAuthorityId", "referenceName", "storeLocator", "source",
+                     "injectionRule", "headerName", "providerAuthorities", "providerId", "bindingId",
+                     "endpointAuthorityDigest", "endpointAuthorityDigests", "providerProfileId", "implementationRef",
+                     "platformCapabilityId", "operationId"
                  })
-            Assert.DoesNotContain(marker, serialized, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain($"\"{member}\"", serialized, StringComparison.Ordinal);
+        foreach (var value in new[]
+                 {
+                     "%LOCALAPPDATA%", @"\\sfx\\vault", "RAPID_API_KEY", "X-RapidAPI-Key", "rapidapi-x-rapidapi-key.v1",
+                     "rapidapi/yahoo-finance-real-time1", "rapidapi-yahoo-finance-real-time1-market-quotes.v1",
+                     "credential-authority:vault", "provider:yahoo", "module://secret-provider",
+                     "bind-equity-price-provider-credential", "slot:leak:", "capability.authority.json#",
+                     "executionAuthorities/root/operations", "binding:edge:root-invoke", "cell-execution-protocol.v1",
+                     LeakSourceAuthorityDigest, LeakCellAuthorityDigest, LeakEndpointAuthorityDigest,
+                     LeakInvocationInput
+                 })
+            Assert.DoesNotContain(value, serialized, StringComparison.OrdinalIgnoreCase);
+        // The same holds for the escaped form the observation channel writes.
+        var channel = record.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        Assert.DoesNotContain("RAPID_API_KEY", channel, StringComparison.Ordinal);
+        Assert.DoesNotContain("LOCALAPPDATA", channel, StringComparison.Ordinal);
+        Assert.DoesNotContain("Broadcom", channel, StringComparison.Ordinal);
 
-        var cell = record["cells"]!.AsArray()[0]!.AsObject();
+        var cells = record["cells"]!.AsArray().Select(item => item!.AsObject()).ToList();
+        Assert.Equal(3, cells.Count);
+        foreach (var cell in cells)
+        {
+            Assert.Equal(
+                ["altitude", "authorityId", "cellId", "kind", "parentCellId", "ports", "semanticAddress"],
+                cell.Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
+            Assert.Equal(
+                ["contractId", "portId"],
+                cell["ports"]!["input"]!.AsObject().Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
+        }
         Assert.Equal(
-            ["altitude", "cellId", "kind", "parentCellId", "ports", "semanticAddress"],
-            cell.Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
-        Assert.Equal("scenario", cell["kind"]!.GetValue<string>());
-        Assert.Null(cell["parentCellId"]);
+            ["root.v1", "operation:sda-authority-transformation-port.v1", "operation:sda-external-credential-reference-binding-port.v1"],
+            cells.Select(cell => cell["authorityId"]!.GetValue<string>()));
+
+        var scenario = cells[0];
+        Assert.Equal("scenario", scenario["kind"]!.GetValue<string>());
+        Assert.Null(scenario["parentCellId"]);
         Assert.Equal(
-            ["contractId", "portId"],
-            cell["ports"]!["input"]!.AsObject().Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
+            ["contractId", "portId", "variants"],
+            scenario["ports"]!["outcome"]!.AsObject().Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Equal(["SUCCESS"], scenario["ports"]!["outcome"]!["variants"]!.AsArray().Select(item => item!.GetValue<string>()));
+
+        // Declared variants keep their compiled order; classifications travel
+        // only where the compiled outcome port declares them.
+        var credential = cells[2]["ports"]!["outcome"]!.AsObject();
+        Assert.Equal(
+            ["contractId", "portId", "variantClassifications", "variants"],
+            credential.Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Equal(["SUCCESS", "DENIED"], credential["variants"]!.AsArray().Select(item => item!.GetValue<string>()));
+        Assert.Equal("success", credential["variantClassifications"]!["SUCCESS"]!.GetValue<string>());
+        Assert.Equal("failure", credential["variantClassifications"]!["DENIED"]!.GetValue<string>());
+        Assert.Equal(2, credential["variantClassifications"]!.AsObject().Count);
+
         var edge = record["edges"]!.AsArray()[0]!.AsObject();
         Assert.Equal(
             ["edgeId", "from", "kind", "to"],
             edge.Select(member => member.Key).OrderBy(key => key, StringComparer.Ordinal));
         Assert.Null(edge["selectsVariant"]);
         Assert.Null(edge["groupId"]);
+    }
+
+    [Fact]
+    public void Projection_surfaces_a_cell_without_a_declared_authority_id()
+    {
+        foreach (var strip in new Action<JsonObject>[]
+                 {
+                     cell => cell["execution"]!.AsObject().Remove("authorityId"),
+                     cell => cell["execution"]!["authorityId"] = "",
+                     cell => cell["execution"]!["authorityId"] = null,
+                     cell => cell.Remove("execution")
+                 })
+        {
+            var graph = LeakGraph();
+            strip(graph["cells"]!.AsArray()[1]!.AsObject());
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                SemanticExecutionGraphScheduler.PublicProjection(graph, LeakGraphDigest));
+            Assert.Equal(
+                "EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: 'cell:mechanic:invoke'.",
+                error.Message);
+        }
+    }
+
+    [Fact]
+    public void Projection_surfaces_outcome_variants_that_are_not_declared_strings()
+    {
+        var nestedClassification = LeakGraph();
+        nestedClassification["cells"]!.AsArray()[2]!["outcome"]!["variantClassifications"]!["SUCCESS"] =
+            new JsonObject { ["storeLocator"] = "%LOCALAPPDATA%\\sfx\\vault" };
+        var classificationError = Assert.Throws<InvalidOperationException>(() =>
+            SemanticExecutionGraphScheduler.PublicProjection(nestedClassification, LeakGraphDigest));
+        Assert.Equal(
+            "EXECUTION_GRAPH_CAPTURED_OUTCOME_CLASSIFICATIONS_INVALID: 'cell:mechanic:bind-credential'.",
+            classificationError.Message);
+
+        var nestedVariant = LeakGraph();
+        nestedVariant["cells"]!.AsArray()[2]!["outcome"]!["variants"] =
+            new JsonArray("SUCCESS", new JsonObject { ["referenceName"] = "RAPID_API_KEY" });
+        var variantError = Assert.Throws<InvalidOperationException>(() =>
+            SemanticExecutionGraphScheduler.PublicProjection(nestedVariant, LeakGraphDigest));
+        Assert.Equal(
+            "EXECUTION_GRAPH_CAPTURED_OUTCOME_VARIANTS_INVALID: 'cell:mechanic:bind-credential'.",
+            variantError.Message);
     }
 
     [Fact]
@@ -365,6 +557,16 @@ public sealed class ExecutionGraphCapturedProjectionTests
         Assert.Equal(record["canonicalGraphDigest"]!.GetValue<string>(), safe["canonicalGraphDigest"]!.GetValue<string>());
         Assert.Equal(record["cells"]!.AsArray().Count, safe["cells"]!.AsArray().Count);
         Assert.Equal(record["edges"]!.AsArray().Count, safe["edges"]!.AsArray().Count);
+        // The declared identities (authorityId, outcome variants and
+        // classifications) survive the observation filter unchanged.
+        Assert.True(JsonNode.DeepEquals(record, safe));
+        Assert.All(safe["cells"]!.AsArray(), cell =>
+        {
+            Assert.False(string.IsNullOrEmpty(cell!["authorityId"]!.GetValue<string>()));
+            Assert.NotEmpty(cell["ports"]!["outcome"]!["variants"]!.AsArray());
+        });
+        var leak = SemanticExecutionGraphScheduler.PublicProjection(LeakGraph(), LeakGraphDigest);
+        Assert.True(JsonNode.DeepEquals(leak, filter(leak)));
     }
 
     [Fact]

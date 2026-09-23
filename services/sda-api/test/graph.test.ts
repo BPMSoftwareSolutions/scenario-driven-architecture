@@ -15,8 +15,8 @@ const GRAPH_ID = 'graph:test-capability';
 
 const graphChildScript = [
   // A contract-conformant projection over the 4 KB lane bound: 61 cells, no padding members.
-  "const ports = (id) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1' } });",
-  "const cell = (id, parent, altitude) => ({ cellId: id, altitude, kind: altitude, parentCellId: parent, semanticAddress: 'test-capability/' + id, ports: ports(id) });",
+  "const ports = (id) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1', variants: ['SUCCESS', 'FAILURE'], variantClassifications: { SUCCESS: 'success', FAILURE: 'failure' } } });",
+  "const cell = (id, parent, altitude) => ({ cellId: id, altitude, kind: altitude, authorityId: altitude + ':test-port.v1', parentCellId: parent, semanticAddress: 'test-capability/' + id, ports: ports(id) });",
   "const cells = [cell('cell:test:0', null, 'scenario')];",
   "for (let index = 1; index <= 60; index += 1) cells.push(cell('cell:test:' + index, 'cell:test:0', index % 2 ? 'provider' : 'physical'));",
   "const graph = {",
@@ -135,6 +135,11 @@ test('graph endpoint serves the captured projection outside the bounded lane', a
     assert.equal(projection.canonicalGraphDigest, DIGEST);
     assert.equal((projection.cells as unknown[]).length, 61);
     assert.equal((projection.edges as unknown[]).length, 1);
+    const servedCell = (projection.cells as Array<Record<string, any>>)[1]!;
+    assert.equal(servedCell.authorityId, 'provider:test-port.v1', 'the declared authorityId is served');
+    assert.deepEqual(servedCell.ports.outcome.variants, ['SUCCESS', 'FAILURE'], 'the declared outcome variants are served in order');
+    assert.deepEqual(servedCell.ports.outcome.variantClassifications, { SUCCESS: 'success', FAILURE: 'failure' });
+    assert.deepEqual(Object.keys(servedCell.ports.input).sort(), ['contractId', 'portId'], 'the input port is unchanged');
     assert.ok(JSON.stringify(projection).length > 4096, 'the projection is larger than the lane bound and served whole');
 
     const unknown = await fetch(`${base}/v1/runs/00000000-0000-0000-0000-000000000000/graph`, { headers: auth });
@@ -237,9 +242,18 @@ test('a projection is admitted only within its declared contract', async () => {
     cellId: 'cell:scenario:s',
     altitude: 'scenario',
     kind: 'scenario',
+    authorityId: 'scenario-authority:s.v1',
     parentCellId: null,
     semanticAddress: 'cap/scenario/s',
-    ports: { input: { portId: 'cell:scenario:s:input', contractId: 'in.v1' }, outcome: { portId: 'cell:scenario:s:outcome', contractId: 'out.v1' } }
+    ports: {
+      input: { portId: 'cell:scenario:s:input', contractId: 'in.v1' },
+      outcome: {
+        portId: 'cell:scenario:s:outcome',
+        contractId: 'out.v1',
+        variants: ['RESOLVED', 'UNRESOLVED'],
+        variantClassifications: { RESOLVED: 'success', UNRESOLVED: 'failure' }
+      }
+    }
   };
   const projection = {
     observationType: 'execution-graph-captured.v1',
@@ -255,5 +269,14 @@ test('a projection is admitted only within its declared contract', async () => {
   assert.match(rejected.ok ? '' : rejected.reason, /\$\.cells\[0\]\.configuration/);
   const nested = { ...projection, cells: [{ ...cell, ports: { ...cell.ports, input: { ...cell.ports.input, binding: {} } } }] };
   assert.equal(parseGraphProjection(nested).ok, false);
+  // The outcome port admits its declared variants and classifications only; the input port is unchanged.
+  const outcomeBinding = { ...projection, cells: [{ ...cell, ports: { ...cell.ports, outcome: { ...cell.ports.outcome, binding: {} } } }] };
+  const outcomeRejected = parseGraphProjection(outcomeBinding);
+  assert.equal(outcomeRejected.ok, false);
+  assert.match(outcomeRejected.ok ? '' : outcomeRejected.reason, /\$\.cells\[0\]\.ports\.outcome\.binding/);
+  const inputVariants = { ...projection, cells: [{ ...cell, ports: { ...cell.ports, input: { ...cell.ports.input, variants: ['SUCCESS'] } } }] };
+  assert.equal(parseGraphProjection(inputVariants).ok, false);
+  const providerSlot = { ...projection, cells: [{ ...cell, providerSlotId: 'slot:cell:scenario:s' }] };
+  assert.equal(parseGraphProjection(providerSlot).ok, false);
   assert.equal(parseGraphProjection({ ...projection, input: { symbol: 'AAPL' } }).ok, false);
 });

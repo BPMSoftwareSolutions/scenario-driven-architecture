@@ -173,7 +173,7 @@
         "observationType": "STRING (const execution-graph-captured.v1)",
         "graphId": "STRING (semanticId)",
         "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
-        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId}}}",
+        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, authorityId (STRING; the cell's declared execution authority identity, verbatim), parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId, variants? (STRING[]; the compiled outcome port's declared variants, verbatim and in order), variantClassifications? ({variant: classification}; only where the compiled outcome port declares it)}}}",
         "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
       },
       "doctrine": "A declared public projection of the composed execution graph — never the raw captured plan. No configuration, no sourcePointers, no overlay/provider bindings, no credential locators and no invocation input. One graph per run, immutable once captured."
@@ -184,7 +184,7 @@
         "observationType": "STRING (const execution-graph-captured.v1)",
         "graphId": "STRING (semanticId)",
         "canonicalGraphDigest": "STRING (sha256:<hex>; digest-addresses the projection and is its immutable identity)",
-        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId}}}",
+        "cells": "OBJECT[]: {cellId, altitude (scenario|mechanic|provider|physical), kind, authorityId (STRING; the cell's declared execution authority identity, verbatim), parentCellId (STRING|null), semanticAddress, ports:{input:{portId, contractId}, outcome:{portId, contractId, variants? (STRING[]; the compiled outcome port's declared variants, verbatim and in order), variantClassifications? ({variant: classification}; only where the compiled outcome port declares it)}}}",
         "edges": "OBJECT[]: {edgeId, kind, from:{cellId, portId}, to:{cellId, portId}, selectsVariant?, groupId?}"
       },
       "doctrine": "The compile-only read of one capability's composed execution graph, per capability version and with no run: the same declared public projection contract as the run graph, emitted at plan capture and served before any execution. Canonical identity only — no realizedGraphDigest, no overlay, no testimony. A capability whose composition cannot compile is GRAPH_UNAVAILABLE, never an empty or substitute graph."

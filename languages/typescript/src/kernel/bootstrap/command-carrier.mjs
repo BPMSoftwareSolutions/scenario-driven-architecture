@@ -5,6 +5,8 @@ import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
 import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
 import { contentBytes, createDataAccess } from './data-access.mjs';
+import { EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE, executionGraphCapturedRecord }
+  from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 
 // The kernel carrier's declared operation vocabulary. The verbs, the entity each
 // addresses, the input contract, the reader capability and the presentation
@@ -277,6 +279,12 @@ export function createObservationFilter(authority) {
   if (!observationFields || !entryFields || !displayMembers?.length || !providerFields)
     throw new Error('OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED');
   return observation => {
+    // The public circuit record is its own declared record: a closed set of
+    // ids, altitudes, kinds, authorities, addresses and ports built by the
+    // kernel at plan capture. Its cells and edges must survive the scalar
+    // telemetry allowlist, and it carries no evidence member, so it passes
+    // unmodified.
+    if (observation?.observationType === EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE) return structuredClone(observation);
     const safe = {};
     for (const key of observationFields) if (scalarMember(observation?.[key])) safe[key] = observation[key];
     const entry = pickDeclared(observation?.display?.[displayMembers[0]], entryFields);
@@ -468,10 +476,21 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
   // testimony. The plan is read from the onState seam; nothing is re-compiled.
   let plan = null;
   let planAltitudeByCellId = null;
+  let capturedRecordFailure = null;
   const capturePlan = value => {
     if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
     plan = value;
     planAltitudeByCellId = new Map((value.canonicalGraph.cells ?? []).map(cell => [cell.cellId, cell.altitude]));
+    // The declared public circuit record travels the observation channel once,
+    // at plan capture: after compile and before execution. An invocation emits
+    // it for the capability it executes; a declared read serves its reader and
+    // emits none. A canonical graph the record cannot be built from is kept
+    // and fails the delivery once the carrier returns (the carrier's state
+    // seam does not propagate), so it is never dropped silently.
+    if (execution === 'invocation') {
+      try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest)); }
+      catch (error) { capturedRecordFailure = error; }
+    }
   };
   // The observation stream is the declared testimony. The altitude vocabulary is
   // the interface's declared readings' altitude union; the requested altitudes
@@ -508,6 +527,7 @@ export async function executeDatabaseCommand(envelope, { sdaRoot, credentialVaul
     config.onState = capturePlan;
   }
   const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, config));
+  if (capturedRecordFailure !== null) throw capturedRecordFailure;
   // A failed read is the domain failure the declared read raised, not an
   // outcome a caller should inspect: the delivery fails with its message.
   if (readerCapability && (outcome?.disposition === 'failed' || outcome?.code === 'CELL_EXECUTION_FAILED')) {

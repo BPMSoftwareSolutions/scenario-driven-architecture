@@ -1756,10 +1756,13 @@ public sealed class SemanticExecutionGraphScheduler
     public const string CapturedObservationType = "execution-graph-captured.v1";
 
     /// <summary>
-    /// The declared public projection of a composed execution graph: identity
-    /// scalars, cells (id, altitude, kind, parent, address, ports) and edges
-    /// (id, kind, endpoints, declared selection). Raw plan members --
-    /// execution configuration, provider bindings, source pointers and the
+    /// The declared public record of a composed execution graph: identity
+    /// scalars, cells (id, altitude, kind, authorityId, parent, address,
+    /// ports) and edges (id, kind, endpoints, declared selection). Two
+    /// declared identities ride each cell verbatim: the canonical cell's
+    /// execution.authorityId, and the compiled outcome port's variants and
+    /// variantClassifications. Raw plan members -- execution configuration,
+    /// provider bindings and slots, source pointers and digests, and the
     /// invocation input -- never enter it.
     /// </summary>
     public static JsonObject PublicProjection(JsonObject canonicalGraph, string canonicalGraphDigest)
@@ -1771,12 +1774,13 @@ public sealed class SemanticExecutionGraphScheduler
                 ["cellId"] = cell["cellId"]?.DeepClone(),
                 ["altitude"] = cell["altitude"]?.DeepClone(),
                 ["kind"] = cell["execution"]?["kind"]?.DeepClone(),
+                ["authorityId"] = DeclaredAuthorityId(cell),
                 ["parentCellId"] = cell["parentCellId"]?.DeepClone(),
                 ["semanticAddress"] = cell["semanticAddress"]?.DeepClone(),
                 ["ports"] = new JsonObject
                 {
                     ["input"] = PortProjection(cell["input"]),
-                    ["outcome"] = PortProjection(cell["outcome"])
+                    ["outcome"] = DeclaredOutcomePort(cell)
                 }
             });
         var edges = new JsonArray();
@@ -1808,6 +1812,46 @@ public sealed class SemanticExecutionGraphScheduler
         ["portId"] = port?["portId"]?.DeepClone(),
         ["contractId"] = port?["contractId"]?.DeepClone()
     };
+
+    // The cell's declared execution authority identity, copied verbatim. Every
+    // compiled cell declares one; a cell without it is a compile defect that is
+    // surfaced here, never filled with a default.
+    private static JsonNode DeclaredAuthorityId(JsonObject cell) =>
+        cell["execution"]?["authorityId"] is JsonValue declared
+            && declared.TryGetValue<string>(out var authorityId) && authorityId.Length > 0
+            ? declared.DeepClone()
+            : throw new InvalidOperationException(
+                $"EXECUTION_GRAPH_CAPTURED_AUTHORITY_ID_MISSING: '{CellIdText(cell)}'.");
+
+    // The compiled outcome port's identity (portId, contractId) plus its declared
+    // variants and variant classifications, each copied verbatim when the
+    // compiled port declares it. Only string identities travel: a declared
+    // member of any other shape is a compile defect that is surfaced here.
+    private static JsonObject DeclaredOutcomePort(JsonObject cell)
+    {
+        var port = cell["outcome"];
+        var outcome = PortProjection(port);
+        if (port?["variants"] is JsonNode variants)
+        {
+            if (variants is not JsonArray declared || declared.Any(item =>
+                    item is not JsonValue value || !value.TryGetValue<string>(out var variant) || variant.Length == 0))
+                throw new InvalidOperationException(
+                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_VARIANTS_INVALID: '{CellIdText(cell)}'.");
+            outcome["variants"] = declared.DeepClone();
+        }
+        if (port?["variantClassifications"] is JsonNode classifications)
+        {
+            if (classifications is not JsonObject declared || declared.Any(item =>
+                    item.Value is not JsonValue value || !value.TryGetValue<string>(out var classification) || classification.Length == 0))
+                throw new InvalidOperationException(
+                    $"EXECUTION_GRAPH_CAPTURED_OUTCOME_CLASSIFICATIONS_INVALID: '{CellIdText(cell)}'.");
+            outcome["variantClassifications"] = declared.DeepClone();
+        }
+        return outcome;
+    }
+
+    private static string CellIdText(JsonObject cell) =>
+        cell["cellId"] is JsonValue id && id.TryGetValue<string>(out var cellId) ? cellId : "<undeclared cellId>";
 
     private static JsonObject EndpointProjection(JsonNode? endpoint) => new()
     {

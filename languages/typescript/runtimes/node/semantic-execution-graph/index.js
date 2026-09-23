@@ -1,5 +1,6 @@
 export * from "./canonical-json.js";
 export * from "./compiler.js";
+export * from "./execution-graph-captured.js";
 export * from "./graph-dispatch-policy.mjs";
 export * from "./model.js";
 export * from "./normalizer.js";

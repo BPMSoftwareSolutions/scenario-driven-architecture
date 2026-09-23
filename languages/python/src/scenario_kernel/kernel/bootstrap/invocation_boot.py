@@ -21,6 +21,7 @@ from typing import Any
 
 from scenario_kernel.adapters.semantic_transformation_evaluator import evaluate
 from scenario_kernel.platform.execution_graph import realized_graph_digest
+from scenario_kernel.platform.execution_graph_captured import execution_graph_captured_record
 from scenario_kernel.platform.governed_effect_ports import create_governed_effect_context
 from .mechanic_registry import resolve_effect_ports
 
@@ -260,10 +261,22 @@ def invoke_declared_capability_in_session(
             for item in graph_source.get("semanticTransformations") or []),
         "formatRequested": request.get("format") is not None})
     captured: dict[str, Any] = {}
+    record_failure: dict[str, Exception] = {}
 
     def capture(state: object, operation: Mapping[str, Any], binding: Mapping[str, Any] | None) -> None:
         if "plan" not in captured and isinstance(state, Mapping) and isinstance(state.get("canonicalGraph"), Mapping):
             captured["plan"] = state
+            # The declared public circuit record travels the observation channel
+            # once, at plan capture: after compile and before execution. A
+            # canonical graph the record cannot be built from is kept and fails
+            # the invocation once the carrier returns (the carrier's state seam
+            # does not propagate), so it is never dropped silently.
+            try:
+                record = execution_graph_captured_record(state["canonicalGraph"], state.get("canonicalGraphDigest"))
+            except Exception as error:  # noqa: BLE001 - kept and raised after the carrier returns
+                record_failure["error"] = error
+            else:
+                observe(record)
             try:
                 capture_altitudes(state)
             except Exception:  # noqa: BLE001 - state observation is not execution authority
@@ -303,6 +316,8 @@ def invoke_declared_capability_in_session(
         "executeDeclaredGraph",
         lambda: execute_declared_capability("run-declared-graph", graph_source, context),
     )
+    if "error" in record_failure:
+        raise record_failure["error"]
     # The declared observation projection: the planned-versus-observed overlay and
     # the observed story are declared authority (read-observation-projection). It
     # consumes the compiled plan, the declared execution authority rows and the

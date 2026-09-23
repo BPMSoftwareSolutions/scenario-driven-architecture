@@ -8,6 +8,7 @@ import { readExecutionDelivery } from './delivery-read.mjs';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { resolveCredentialVaultLocatorsInGraphSource } from './credential-realization.mjs';
 import { restrictMemoryProcess } from './process-restriction.mjs';
+import { executionGraphCapturedRecord } from '../../../runtimes/node/semantic-execution-graph/execution-graph-captured.js';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -113,8 +114,17 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
     ...(request.scenarioId === undefined ? {} : { scenarioId: request.scenarioId }),
     ...(request.namespace === undefined ? {} : { namespaceId: request.namespace }), target: delivery.defaultTarget };
   let plan = null;
+  let capturedRecordFailure = null;
+  // The declared public circuit record travels the observation channel once,
+  // at plan capture: after compile and before execution. A canonical graph the
+  // record cannot be built from is kept and fails the invocation once the
+  // carrier returns (the carrier's state seam does not propagate), so it is
+  // never dropped silently.
   const capturePlan = value => {
-    if (plan === null && object(value) && object(value.canonicalGraph)) plan = value;
+    if (plan !== null || !object(value) || !object(value.canonicalGraph)) return;
+    plan = value;
+    try { observe(executionGraphCapturedRecord(value.canonicalGraph, value.canonicalGraphDigest)); }
+    catch (error) { capturedRecordFailure = error; }
   };
   const executionContext = { sdaRoot, credentialVault, deliveryTarget: delivery.defaultTarget,
     spawnDeclared: processEvidence?.spawnDeclared, readQuery, readAuthority: readSelectedAuthority, onObservation: observe,
@@ -142,6 +152,7 @@ export async function invokeDeclaredCapabilityInSession({ request, onObservation
   const display = graphSource?.interfaceAuthority?.interfaces?.find(entry => entry.kind === 'cli')?.configuration?.display
     ?? cli.display ?? null;
   const outcome = await measure('executeDeclaredGraph', () => executeDeclaredCapability({ capabilityId: 'run-declared-graph' }, graphSource, executionContext));
+  if (capturedRecordFailure !== null) throw capturedRecordFailure;
   let displayProjection = null;
   if (display?.transformationId && request.display === true) {
     const transformation = (graphSource.semanticTransformations ?? []).find(entry => entry?.id === display.transformationId);
