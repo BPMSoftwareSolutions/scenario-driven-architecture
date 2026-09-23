@@ -624,3 +624,57 @@ Record resolutions in the plan only; do not add closure claims to this review. I
 - C#: 134/139. The five failing tests are `WindowsLauncherDeveloperTests`, which also fail on `08e8469`.
 - sda-api host: 20/20.
 - sfx-platform: 107/107; typecheck clean.
+
+---
+
+## 17. Kernel regression fix: A/B gate and rebuild proof (2026-09-23, HEAD 551c538)
+
+**Failure point.** Run 844d1204 (AAPL, new kernel 1061332f built from 00aeddf): cursor 79
+`provider-exchange-shape.v1` disposition `retained-non-success` (HTTP 429, monthly quota), cursors
+80-91 cell/edge testimony for the retained outcome, cursor 92 `delivery-phase`
+`executeDeclaredGraph` failed, cursor 93 `execution-failure-testimony.v1` `SIDEFX_FAILURE`
+"Object reference not set to an instance of an object.", cursor 97 `run.exited` `RUN_FAILED`.
+
+**Stack.** Native repro against the 00aeddf source (test copied into a 00aeddf worktree):
+`System.NullReferenceException` at `SemanticExecutionGraphScheduler.Digest(JsonNode value)`
+(00aeddf line 1847) called from `ExecuteSerialV1Async` line 432
+(`["outcomeDigest"] = Digest(outcome.OutcomeValue)`), digesting a null outcome after the retained
+429. Capture: `repro-nre-00aeddf.out`.
+
+**Fix.** `Digest(null)` hashes the canonical text `null` (`sha256:74234e98...`, byte-identical to
+Node `canonical-json` `sha256(null)`); committed in 012a400 with regression test
+`A_null_provider_outcome_digests_as_canonical_null_instead_of_failing_the_run`, which fails on
+00aeddf at the line above and passes at HEAD. The other suspects were re-checked and are guarded:
+the sink path (`ObserveTestimony` / `ObservedShape` tolerate a null payload), `TryEmitExecutionGraphCaptured`
+returns false when the state has no capture and is wrapped by the caller, `groupId` is emitted only
+when declared, and `RealizedGraphDigest` receives a non-null overlay.
+
+**Build.** Installed from commit 551c538: artifact `sha256:9f18268f96f15110dbb5952877b0955579a21ce0ff20eecdf999c53b6ce455b1`,
+manifest `sha256:19eb14b8737dce8c802018ed37dd36c74a028b20685830db04e9a86ba4cfe190`, VERIFIED.
+Estate switched to it; rollbacks retained: 1061332f, e5775747, feb893ae. C# suite: 139/139.
+
+**A/B gate (same host build at HEAD, same estate and input; kernel only differs).**
+- fixed 9f18268f: run 2351b9e7, terminal `completed`, 1079 events; 429s retained at cursors 79 and
+  342; later route `completed` at cursor 606.
+- old feb893ae: run f4c24026, terminal `completed`, 1078 events; 429s retained at cursors 78 and
+  341; later route `completed` at cursor 1046. The release capture of the old kernel had its 200 at
+  cursor 605 (`ab-old-baseline.json`).
+- Success is a real resolution, not a masked 429: run b559b2b9 output
+  `equity-market-price-evidence.v1` AAPL 336.945, Nasdaq Real Time Price via
+  `rapidapi-yahoo-finance15-stock-quotes.v1`. The 429 stays visible as `retained-non-success` with
+  its full exchange record behind `event.evidenceRef` (not masked).
+
+**E2E re-proof.**
+- GET /v1/runs/{id}/graph 200 before testimony: attempt 19 at 2.9 s, 1,215,664 B, 873 cells /
+  920 edges, etag and `x-sda-graph-digest` present; lane had seen 8 events and no testimony then.
+- `graph.captured` cursor 8 precedes first testimony cursor 9 (`cell-execution-testimony.v1`).
+- Oversized input (symbol 3000 B, run bcbce1e7): 206 events carry an event-level `evidenceRef`,
+  0 lane events carry a shape inline; e.g. cursor 9 reference size 4514 B with the declared key
+  fields inline; `/v1/runs/{id}/evidence` lists 170 references (200); the resolver returns 501
+  `EVIDENCE_PROVIDER_NOT_CONFIGURED` (references only).
+- No `SIDEFX_FAILURE` or null-ref event in either proof run. Captures: `equity-graph-proof.json`,
+  `oversized-separation-proof.json`, `ab-new-fixed.json`, `ab-old-recheck.json`.
+
+**Still open.** 15.3 (C#-only projection, builder decision), 15.4 (client collapse defect),
+15.5 (route/scope literals), 15.9 (plan update). 15.8 (reproducible build and re-run) is closed by
+this section.
