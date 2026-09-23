@@ -585,3 +585,42 @@ Record resolutions in the plan only; do not add closure claims to this review. I
 5. Commit and rebuild from the commit (item 8).
 6. End-to-end verification, including the equity 429 and the unmatched ids.
 7. Staging deploy.
+
+---
+
+## 16. Resolution pass (2026-09-23, working trees, uncommitted)
+
+| Item | Status | Change and evidence |
+| --- | --- | --- |
+| A/B null-ref | **Fixed** | See the root-cause detail below. Regression test `A_null_provider_outcome_digests_as_canonical_null_instead_of_failing_the_run`. |
+| §15.1 Evidence on the lane | **Fixed at the API lane; kernel split still owed** | See the evidence-lane detail below. |
+| §15.2 Internal edges reported as unmatched | **Fixed** | `run-graph.ts` gains `internalEdgeNode` (a route collapsed inside one drawn node is bound to it, not drawn); `live-trace.ts` reports unmatched only for ids absent from the graph. Replay of the release lane's real equity run: 873 cells, 920 edges → 15 nodes, 28 drawn edges, 892 internal edges bound; **unmatched 37 → 0**. This was the "37 unbound dependency ids": no expand-on-demand is needed to fix it. |
+| §15.3 C#-only projection | **Open: builder decision** | Unchanged. |
+| §15.4 Client collapse labelled "declared" | **Labelled honestly; still a defect** | The "declared" wording is removed, and a KNOWN DEFECT block names the declared homes (`read-capability-circuit` membership, `read-circuit-presentation` `detailCellLimit`) and the revisit triggers. The resolution depends on §15.3. |
+| §15.5 Declared meaning restated in host code | **Partly fixed** | See the host-code detail below. |
+| §15.6 Keys that cannot reach the lane | **Fixed** | `selectedEdgeIds`, `graphId` and `canonicalGraphDigest` are removed from `eventKeyPreservation.fields`; the rule text says why. |
+| §15.7 Projection not validated at ingestion | **Fixed** | See the ingestion detail below. |
+| §15.8–9 Reproducible build; plan update | **Open** | Needs a commit, a rebuild from it and a plan update. |
+
+**Null-ref root cause.** `Digest(null)` threw a NullReferenceException. `Canonical(null)` returns `JsonValue.Create((string?)null)`, which is null. The new digest members hash a null provider outcome, which happens after a failed exchange such as the equity 429. The null digest is now the canonical text `null`, `sha256:74234e98…`, byte-identical to Node's `canonical-json` `sha256(null)`.
+
+**Evidence on the lane (§15.1).**
+- The authority declares `laneEvidenceSeparation`:
+  - `evidenceMembers`: `providerEvidence` and the five declared shapes
+  - `evidenceRecordKinds`: `provider-exchange-shape.v1` and `model-response-shape.v1`
+- The host removes those members from every event and reduces those record kinds to their key fields, at any size. The full record becomes an evidence reference listed at `/evidence`.
+- The CLI's declared `--json` error record becomes the run's failure (run state and `run.exited`). Other stderr lines go to the host log, not the lane, matching the authority's own "native diagnostics are not events".
+- The CLI observability sink still receives evidence by design, because it is an evidence consumer. The kernel-level experience/evidence channel split remains owed (§14 item 5).
+- `delivery-phase` stays on the lane. It is small lifecycle telemetry, not evidence or receipts; §13 G9 over-reached on this point.
+
+**Host code (§15.5).**
+- The host now reads the lane bound, the key-preserved fields, the evidence lists and the projection contract from the authority (`src/authority.ts`) instead of literals.
+- The copied `kernelEventByteBudget` is removed; the doctrine now points to its one home, the estate telemetry authority.
+- Route and scope literals remain in `server.ts` and `auth.ts`. They are recorded as a defect, with the trigger "next operation added".
+
+**Ingestion check (§15.7).** The host checks every captured projection against the contract the authority names (`schemas.runGraphProjection.contract`). A generic walk over the schema's `properties`, `items`, local `$ref` and `oneOf` rejects any member the contract does not admit, and no field name is written in host code. A projection outside the contract is recorded as `observation.malformed` and is never served. A real C# projection sample passes the check. A cell carrying `configuration`, a port carrying `binding`, or a top-level `input` is rejected.
+
+**Tests.**
+- C#: 134/139. The five failing tests are `WindowsLauncherDeveloperTests`, which also fail on `08e8469`.
+- sda-api host: 20/20.
+- sfx-platform: 107/107; typecheck clean.

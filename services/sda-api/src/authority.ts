@@ -12,9 +12,34 @@ export interface DeclaredLaneRules {
   evidenceRecordKinds: readonly string[];
 }
 
-const DEFAULT_AUTHORITY_URL = new URL('../../../../interfaces/sda-api/sda-api-v1.authority.json', import.meta.url);
+const REPOSITORY_ROOT_URL = new URL('../../../../', import.meta.url);
+const DEFAULT_AUTHORITY_URL = new URL('interfaces/sda-api/sda-api-v1.authority.json', REPOSITORY_ROOT_URL);
 
 let cached: DeclaredLaneRules | undefined;
+let cachedProjectionSchema: Record<string, unknown> | undefined;
+
+function readAuthority(env: NodeJS.ProcessEnv): Record<string, unknown> {
+  const path = env.SDA_API_AUTHORITY?.trim() || fileURLToPath(DEFAULT_AUTHORITY_URL);
+  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+}
+
+/**
+ * The declared contract of the run-graph projection (schemas.runGraphProjection.contract), a
+ * repository-relative schema path. The host checks every captured projection against it.
+ */
+export function declaredProjectionSchema(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  if (cachedProjectionSchema) return cachedProjectionSchema;
+  const schemas = readAuthority(env).schemas as { runGraphProjection?: { contract?: unknown } } | undefined;
+  const contract = schemas?.runGraphProjection?.contract;
+  if (typeof contract !== 'string' || contract.length === 0) {
+    throw new Error('SDA_API_AUTHORITY_INVALID: schemas.runGraphProjection.contract must name the projection schema.');
+  }
+  cachedProjectionSchema = JSON.parse(readFileSync(fileURLToPath(new URL(contract, REPOSITORY_ROOT_URL)), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  return cachedProjectionSchema;
+}
 
 function stringList(value: unknown, member: string): readonly string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
@@ -25,8 +50,7 @@ function stringList(value: unknown, member: string): readonly string[] {
 
 export function declaredLaneRules(env: NodeJS.ProcessEnv = process.env): DeclaredLaneRules {
   if (cached) return cached;
-  const path = env.SDA_API_AUTHORITY?.trim() || fileURLToPath(DEFAULT_AUTHORITY_URL);
-  const authority = JSON.parse(readFileSync(path, 'utf8')) as {
+  const authority = readAuthority(env) as {
     limits?: { eventPayloadByteBound?: unknown };
     eventKeyPreservation?: { fields?: unknown };
     laneEvidenceSeparation?: { evidenceMembers?: unknown; evidenceRecordKinds?: unknown };

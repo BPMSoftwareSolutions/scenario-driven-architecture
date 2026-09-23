@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RunBuffer } from '../src/buffer.js';
+import { EVENT_KEY_PRESERVED_FIELDS } from '../src/config.js';
 
 test('cursors are monotonic and after is exclusive', () => {
   const buffer = new RunBuffer({ runId: 'run-1', now: () => new Date('2026-09-23T00:00:00.000Z') });
@@ -100,23 +101,8 @@ test('oversized payloads become evidence references', () => {
   assert.deepEqual(buffer.references(), [event.evidenceRef]);
 });
 
-const KEY_FIELDS = [
-  'cellId',
-  'cellExecutionId',
-  'rootExecutionId',
-  'parentCellExecutionId',
-  'edgeId',
-  'destinationCellId',
-  'sourceCellExecutionId',
-  'semanticAddress',
-  'disposition',
-  'outcomeVariant',
-  'cellAltitude',
-  'logicalOrder',
-  'selectedEdgeIds',
-  'graphId',
-  'canonicalGraphDigest'
-] as const;
+// The declared key-preserved fields (eventKeyPreservation.fields in the interface authority).
+const KEY_FIELDS = EVENT_KEY_PRESERVED_FIELDS;
 
 function keyedTestimony(): Record<string, unknown> {
   return {
@@ -174,6 +160,48 @@ test('key fields survive even when they alone exceed the payload bound', () => {
     assert.deepEqual(payload[field], testimony[field], `key field ${field} survives a bound smaller than the keys`);
   }
   assert.equal(Buffer.byteLength(JSON.stringify(payload), 'utf8') > 64, true);
+});
+
+test('evidence members never ride the lane, at any payload size', () => {
+  const buffer = new RunBuffer({ runId: 'run-evidence', payloadByteBound: 4096 });
+  const event = buffer.append('cell-execution-testimony.v1', {
+    testimonyType: 'cell-execution-testimony.v1',
+    cellId: 'cell:provider:price',
+    disposition: 'completed',
+    status: 'ok',
+    inputShape: { symbol: 'string' },
+    providerEvidence: { httpStatus: 200 }
+  });
+  assert.equal(event.truncated, undefined);
+  assert.deepEqual(event.payload, {
+    testimonyType: 'cell-execution-testimony.v1',
+    cellId: 'cell:provider:price',
+    disposition: 'completed',
+    status: 'ok'
+  });
+  assert.ok(event.evidenceRef, 'the full record stays addressable by reference');
+  assert.deepEqual(buffer.references(), [event.evidenceRef]);
+});
+
+test('a declared evidence record kind keeps only its key fields on the lane', () => {
+  const buffer = new RunBuffer({ runId: 'run-evidence-kind' });
+  const event = buffer.append('provider-exchange-shape.v1', {
+    observationType: 'provider-exchange-shape.v1',
+    cellId: 'cell:provider:price',
+    requestShape: { url: 'string' },
+    responseShape: { price: 'number' }
+  });
+  assert.deepEqual(event.payload, { cellId: 'cell:provider:price' });
+  assert.ok(event.evidenceRef);
+});
+
+test('an event without evidence members is unchanged and carries no reference', () => {
+  const buffer = new RunBuffer({ runId: 'run-plain' });
+  const payload = { testimonyType: 'edge-execution-testimony.v1', edgeId: 'edge:a', admissionDisposition: 'admitted' };
+  const event = buffer.append('edge-execution-testimony.v1', payload);
+  assert.equal(event.payload, payload);
+  assert.equal(event.evidenceRef, undefined);
+  assert.deepEqual(buffer.references(), []);
 });
 
 test('subscribers observe appended events in cursor order', () => {

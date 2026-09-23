@@ -14,17 +14,16 @@ const DIGEST = `sha256:${'a'.repeat(64)}`;
 const GRAPH_ID = 'graph:test-capability';
 
 const graphChildScript = [
+  // A contract-conformant projection over the 4 KB lane bound: 61 cells, no padding members.
+  "const ports = (id) => ({ input: { portId: id + ':input', contractId: 'test.v1' }, outcome: { portId: id + ':outcome', contractId: 'test.v1' } });",
+  "const cell = (id, parent, altitude) => ({ cellId: id, altitude, kind: altitude, parentCellId: parent, semanticAddress: 'test-capability/' + id, ports: ports(id) });",
+  "const cells = [cell('cell:test:0', null, 'scenario')];",
+  "for (let index = 1; index <= 60; index += 1) cells.push(cell('cell:test:' + index, 'cell:test:0', index % 2 ? 'provider' : 'physical'));",
   "const graph = {",
   "  graphId: 'graph:test-capability',",
   `  canonicalGraphDigest: '${DIGEST}',`,
-  "  rootCellId: 'cell:test:0',",
-  "  cells: [",
-  "    { cellId: 'cell:test:0', parentCellId: null, altitude: 'scenario', execution: { kind: 'declared-operation' }, semanticAddress: 'test-capability/scenario/root' },",
-  "    { cellId: 'cell:test:1', parentCellId: 'cell:test:0', altitude: 'provider', execution: { kind: 'provider' }, semanticAddress: 'test-capability/provider/one' },",
-  "    { cellId: 'cell:test:2', parentCellId: 'cell:test:0', altitude: 'physical', execution: { kind: 'effect' }, semanticAddress: 'test-capability/physical/two' }",
-  "  ],",
-  "  edges: [{ edgeId: 'edge:test:0-1', kind: 'sequence', from: { cellId: 'cell:test:0' }, to: { cellId: 'cell:test:1' } }],",
-  "  padding: 'x'.repeat(20000)",
+  "  cells,",
+  "  edges: [{ edgeId: 'edge:test:0-1', kind: 'sequence', from: { cellId: 'cell:test:0', portId: 'cell:test:0:outcome' }, to: { cellId: 'cell:test:1', portId: 'cell:test:1:input' } }]",
   "};",
   "console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'execution-graph-captured.v1', ...graph }));",
   "console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'cell-execution-testimony.v1', cellId: 'cell:test:0', disposition: 'completed' }));",
@@ -133,9 +132,9 @@ test('graph endpoint serves the captured projection outside the bounded lane', a
     const projection = (await graphResponse.json()) as Record<string, unknown>;
     assert.equal(projection.graphId, GRAPH_ID);
     assert.equal(projection.canonicalGraphDigest, DIGEST);
-    assert.equal((projection.cells as unknown[]).length, 3);
+    assert.equal((projection.cells as unknown[]).length, 61);
     assert.equal((projection.edges as unknown[]).length, 1);
-    assert.equal((projection.padding as string).length, 20000);
+    assert.ok(JSON.stringify(projection).length > 4096, 'the projection is larger than the lane bound and served whole');
 
     const unknown = await fetch(`${base}/v1/runs/00000000-0000-0000-0000-000000000000/graph`, { headers: auth });
     assert.equal(unknown.status, 404);
@@ -229,4 +228,31 @@ test('graph endpoint reports GRAPH_UNAVAILABLE for a run that captured no graph'
     host.server.closeAllConnections?.();
     await new Promise<void>((resolve) => host.server.close(() => resolve()));
   }
+});
+
+test('a projection is admitted only within its declared contract', async () => {
+  const { parseGraphProjection } = await import('../src/graph.js');
+  const cell = {
+    cellId: 'cell:scenario:s',
+    altitude: 'scenario',
+    kind: 'scenario',
+    parentCellId: null,
+    semanticAddress: 'cap/scenario/s',
+    ports: { input: { portId: 'cell:scenario:s:input', contractId: 'in.v1' }, outcome: { portId: 'cell:scenario:s:outcome', contractId: 'out.v1' } }
+  };
+  const projection = {
+    observationType: 'execution-graph-captured.v1',
+    graphId: 'graph:cap',
+    canonicalGraphDigest: 'sha256:' + 'a'.repeat(64),
+    cells: [cell],
+    edges: [{ edgeId: 'edge:e', kind: 'sequence', from: { cellId: 'cell:scenario:s', portId: 'p' }, to: { cellId: 'cell:scenario:s', portId: 'q' } }]
+  };
+  assert.equal(parseGraphProjection(projection).ok, true);
+  const leaking = { ...projection, cells: [{ ...cell, configuration: { storeLocator: 'C:\\Users\\x\\vault' } }] };
+  const rejected = parseGraphProjection(leaking);
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.ok ? '' : rejected.reason, /\$\.cells\[0\]\.configuration/);
+  const nested = { ...projection, cells: [{ ...cell, ports: { ...cell.ports, input: { ...cell.ports.input, binding: {} } } }] };
+  assert.equal(parseGraphProjection(nested).ok, false);
+  assert.equal(parseGraphProjection({ ...projection, input: { symbol: 'AAPL' } }).ok, false);
 });

@@ -195,14 +195,13 @@ export class RunSupervisor {
   }
 
   private captureGraph(record: RunRecord, payload: unknown): void {
-    const projection = parseGraphProjection(payload);
-    if (!projection) {
-      record.buffer.append('observation.malformed', {
-        kind: GRAPH_CAPTURE_RECORD_KIND,
-        reason: 'execution-graph-captured.v1 requires string graphId and canonicalGraphDigest'
-      });
+    const parsed = parseGraphProjection(payload);
+    if (!parsed.ok) {
+      // A projection outside its declared contract never reaches the browser.
+      record.buffer.append('observation.malformed', { kind: GRAPH_CAPTURE_RECORD_KIND, reason: parsed.reason });
       return;
     }
+    const projection = parsed.projection;
     if (record.graph) return;
     record.graph = projection;
     record.buffer.append(GRAPH_CAPTURED_MARKER_KIND, {
