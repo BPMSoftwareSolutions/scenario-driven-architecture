@@ -227,3 +227,16 @@ The plan now carries "corrected 2026-09-23". All four design findings were adopt
 | C8 uncommitted citations | **Fixed in substance, pinned wrong.** The sfx-platform working tree was committed as `fff898c` (2026-09-23 12:16:33). | The research index says the citations are "pinned to commit `5678d16`". They are not: `5678d16` has no `scripts/sql/publish-estate-topology.sql` and no `CIRCUIT_TOPOLOGY_ABSENT`. The citations match `fff898c`. The instruction to "commit the current working tree (7 modified + 1 untracked)" is stale. |
 | C9 date | **Fixed** (title). | — |
 | Q1 | **Not updated.** | §4.1 now implies the answer (emit from `onPlan`, serve per run). Q1 should record the transport: the child sends the projection as a distinct observation record, and the host holds it outside `RunBuffer`. |
+
+---
+
+## Resolution (2026-09-23; plan commits `6cd77d1`, `703aed6`)
+
+All findings above are closed in `docs/dynamic-execution-graph-trace-plan-2026-09-22.md`; "Still open" cells record the state at review time and are superseded:
+
+- **R1 / B10 / K2 (truncation):** B10 states payload nulling, key loss, 64 KB vs 4 KB, the unsized risk, the key-field set, and shapes/`providerEvidence` behind the evidence reference; §3 qualified for oversized events; Phase 0 measures; C1 backlog.
+- **R2 / B1:** declared public projection (never the raw plan) with exact cell/edge fields, emitted from `onPlan`.
+- **R3 / Q2 / Q4:** view installed and present in generation 34; no install-conditional text remains; Q4 defaults to the declared view model.
+- **R4 / B8:** collapsed view (`detailCellLimit` 30) in §4.3 input, B8 resolution, and Phase 1b.
+- **C1–C9 / K1–K4 / Q1:** B11 low with `onPlan`; canonical identity only, marker `{graphId, canonicalGraphDigest}`, held outside `RunBuffer`; rule 2 cellId-only; rule 6 / Phase 0(b) / Phase 2 full conformance scope; C# compile citation; four ids; Java path listed; citations pinned `fff898c`; date marked; Q1 transport resolved.
+- **Process:** template substance present (analysis, validated inspection SQL in Phase 0, CRUD backlog C1–C6); the plan keeps its own structure.
