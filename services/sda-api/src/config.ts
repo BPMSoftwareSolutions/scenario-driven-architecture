@@ -1,0 +1,40 @@
+import { resolveAuthConfig, type AuthConfig } from './auth.js';
+import { HostConfigError, resolveEstateCli, type EstateCli } from './estate.js';
+
+export interface HostConfig {
+  host: string;
+  port: number;
+  requestByteCap: number;
+  outputByteCap: number;
+  eventPayloadByteBound: number;
+  maxEvents: number;
+  runTimeoutMs: number;
+  runRetention: number;
+  auth: AuthConfig;
+  cli: EstateCli;
+}
+
+function readInt(env: NodeJS.ProcessEnv, name: string, fallback: number, minimum: number, maximum: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim().length === 0) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < minimum || value > maximum) {
+    throw new HostConfigError('CONFIG_INVALID', `${name} must be an integer in [${minimum}, ${maximum}].`);
+  }
+  return value;
+}
+
+export function resolveHostConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
+  return {
+    host: env.SDA_API_HOST?.trim() || '127.0.0.1',
+    port: readInt(env, 'SDA_API_PORT', 8799, 0, 65535),
+    requestByteCap: readInt(env, 'SDA_REQUEST_BYTE_CAP', 1048576, 1, 67108864),
+    outputByteCap: readInt(env, 'SDA_OUTPUT_BYTE_CAP', 1048576, 1, 67108864),
+    eventPayloadByteBound: readInt(env, 'SDA_EVENT_PAYLOAD_BYTE_BOUND', 4096, 64, 1048576),
+    maxEvents: readInt(env, 'SDA_RUN_EVENT_RETENTION', 1000, 1, 1000000),
+    runTimeoutMs: readInt(env, 'SDA_RUN_TIMEOUT_MS', 300000, 1, 2147483647),
+    runRetention: readInt(env, 'SDA_RUN_RETENTION', 200, 1, 100000),
+    auth: resolveAuthConfig(env),
+    cli: resolveEstateCli(env)
+  };
+}

@@ -1,0 +1,227 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { RunBuffer } from './buffer.js';
+import { buildObservationArgv, type EstateCli } from './estate.js';
+import { LineSplitter, parseObservationLine, TIMING_PREFIX } from './observation.js';
+import type { RunOutputView, RunRequest, RunState } from './types.js';
+
+export interface SupervisorOptions {
+  cli: EstateCli;
+  outputByteCap: number;
+  eventPayloadByteBound: number;
+  maxEvents: number;
+  runTimeoutMs: number;
+  runRetention: number;
+  env?: NodeJS.ProcessEnv;
+}
+
+export interface RunRecord {
+  runId: string;
+  state: RunState;
+  request: RunRequest;
+  createdAt: string;
+  startedAt?: string;
+  endedAt?: string;
+  pid?: number;
+  exitCode?: number | null;
+  failure?: { code: string; message: string };
+  output: { chunks: Buffer[]; bytes: number; overflow: boolean; byteCap: number };
+  buffer: RunBuffer;
+  child?: ChildProcess;
+  timeout?: NodeJS.Timeout;
+  timedOut?: boolean;
+}
+
+export interface AdmitResult {
+  record: RunRecord;
+  replayed: boolean;
+}
+
+export class RunSupervisor {
+  private readonly runs = new Map<string, RunRecord>();
+  private readonly idempotency = new Map<string, string>();
+  private readonly options: SupervisorOptions;
+
+  constructor(options: SupervisorOptions) {
+    this.options = options;
+  }
+
+  admit(request: RunRequest, idempotencyKey?: string): AdmitResult {
+    if (idempotencyKey) {
+      const existingId = this.idempotency.get(idempotencyKey);
+      const existing = existingId ? this.runs.get(existingId) : undefined;
+      if (existing) return { record: existing, replayed: true };
+    }
+    const runId = randomUUID();
+    const record: RunRecord = {
+      runId,
+      state: 'admitted',
+      request,
+      createdAt: new Date().toISOString(),
+      output: { chunks: [], bytes: 0, overflow: false, byteCap: this.options.outputByteCap },
+      buffer: new RunBuffer({
+        runId,
+        maxEvents: this.options.maxEvents,
+        payloadByteBound: this.options.eventPayloadByteBound,
+        producer: 'sda-api-host'
+      })
+    };
+    this.runs.set(runId, record);
+    if (idempotencyKey) this.idempotency.set(idempotencyKey, runId);
+    record.buffer.append('run.admitted', {
+      object: request.object,
+      operation: request.operation,
+      subject: request.subject,
+      ...(request.namespace ? { namespace: request.namespace } : {})
+    });
+    this.spawn(record);
+    this.pruneRuns();
+    return { record, replayed: false };
+  }
+
+  get(runId: string): RunRecord | undefined {
+    return this.runs.get(runId);
+  }
+
+  outputView(record: RunRecord): RunOutputView {
+    return {
+      available: record.output.bytes > 0 && !record.output.overflow,
+      bytes: record.output.bytes,
+      byteCap: record.output.byteCap,
+      overflow: record.output.overflow
+    };
+  }
+
+  outputText(record: RunRecord): string {
+    return Buffer.concat(record.output.chunks).toString('utf8');
+  }
+
+  close(): void {
+    for (const record of this.runs.values()) {
+      if (record.timeout) clearTimeout(record.timeout);
+      if (record.child && !record.endedAt) {
+        try {
+          record.child.kill();
+        } catch {
+          /* the child is already gone */
+        }
+      }
+    }
+  }
+
+  private spawn(record: RunRecord): void {
+    const { cli, runTimeoutMs, env } = this.options;
+    const args = buildObservationArgv(cli, record.request);
+    let child: ChildProcess;
+    try {
+      child = spawn(cli.command, args, {
+        cwd: cli.cwd,
+        env: { ...(env ?? process.env), SIDEFX_OBSERVE: '1' },
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+    } catch (error) {
+      this.finish(record, null, (error as Error).message);
+      return;
+    }
+    record.child = child;
+    record.state = 'executing';
+    record.startedAt = new Date().toISOString();
+    record.pid = child.pid;
+    record.buffer.append('run.started', { pid: child.pid ?? null });
+
+    const splitter = new LineSplitter();
+    child.stdout?.on('data', (chunk: Buffer) => this.consumeStdout(record, chunk));
+    child.stderr?.on('data', (chunk: Buffer) => {
+      for (const line of splitter.push(chunk.toString('utf8'))) this.consumeStderrLine(record, line);
+    });
+    child.on('error', (error) => this.finish(record, null, error.message));
+    child.on('close', (code, signal) => {
+      for (const line of splitter.flush()) this.consumeStderrLine(record, line);
+      this.finish(record, code, undefined, signal ?? undefined);
+    });
+
+    record.timeout = setTimeout(() => {
+      if (record.endedAt) return;
+      record.timedOut = true;
+      record.failure = { code: 'RUN_TIMEOUT', message: `Run exceeded ${runTimeoutMs}ms.` };
+      try {
+        record.child?.kill();
+      } catch {
+        /* the child is already gone */
+      }
+      setTimeout(() => this.finish(record, null), 2000).unref();
+    }, runTimeoutMs);
+  }
+
+  private consumeStdout(record: RunRecord, chunk: Buffer): void {
+    record.output.bytes += chunk.length;
+    if (record.output.overflow) return;
+    if (record.output.bytes <= record.output.byteCap) {
+      record.output.chunks.push(chunk);
+      return;
+    }
+    record.output.overflow = true;
+    record.output.chunks = [];
+  }
+
+  private consumeStderrLine(record: RunRecord, line: string): void {
+    if (line.length === 0) return;
+    if (line.startsWith(TIMING_PREFIX)) return;
+    const observation = parseObservationLine(line);
+    if (observation) {
+      record.buffer.append(observation.kind, observation.payload);
+      return;
+    }
+    record.buffer.append('run.stderr', { line });
+  }
+
+  private finish(record: RunRecord, exitCode: number | null, spawnError?: string, signal?: string): void {
+    if (record.endedAt) return;
+    if (record.timeout) {
+      clearTimeout(record.timeout);
+      record.timeout = undefined;
+    }
+    record.endedAt = new Date().toISOString();
+    record.exitCode = exitCode;
+    if (spawnError) {
+      record.state = 'failed';
+      record.failure = { code: 'RUN_SPAWN_FAILED', message: spawnError };
+    } else if (record.failure?.code === 'RUN_TIMEOUT') {
+      record.state = 'failed';
+    } else if (exitCode === 0) {
+      record.state = 'completed';
+    } else {
+      record.state = 'failed';
+      record.failure ??= {
+        code: 'RUN_FAILED',
+        message: `CLI child exited with code ${exitCode === null ? 'null' : exitCode}.`
+      };
+    }
+    const startedAt = record.startedAt ? Date.parse(record.startedAt) : Date.now();
+    record.buffer.append('run.exited', {
+      exitCode,
+      ...(signal ? { signal } : {}),
+      ...(record.timedOut ? { timedOut: true } : {}),
+      durationMs: Date.now() - startedAt,
+      ...(record.failure ? { failure: record.failure } : {})
+    });
+  }
+
+  private pruneRuns(): void {
+    while (this.runs.size > this.options.runRetention) {
+      let evicted: RunRecord | undefined;
+      for (const record of this.runs.values()) {
+        if (record.state === 'completed' || record.state === 'failed') {
+          evicted = record;
+          break;
+        }
+      }
+      if (!evicted) return;
+      this.runs.delete(evicted.runId);
+      for (const [key, runId] of this.idempotency) {
+        if (runId === evicted.runId) this.idempotency.delete(key);
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@sda/sda-api-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SDA Run API v1 host: process supervisor + in-memory per-run buffer.",
+  "type": "module",
+  "main": "dist/src/main.js",
+  "scripts": {
+    "build": "node ../../languages/typescript/node_modules/typescript/bin/tsc -p tsconfig.json",
+    "typecheck": "node ../../languages/typescript/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "start": "node dist/src/main.js",
+    "test": "npm run build && node --test dist/test/buffer.test.js dist/test/observation.test.js",
+    "test:live": "npm run build && node --test dist/test/live-smoke.test.js"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "typescript": "^5.9.3"
+  }
+}

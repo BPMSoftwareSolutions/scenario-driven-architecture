@@ -1,0 +1,293 @@
+{
+  "interfaceAuthorityType": "sda-api-interface-authority.v1",
+  "apiId": "sda-api",
+  "apiVersion": "1.0.0",
+  "title": "SDA Run API",
+  "status": "DECLARED_V1",
+  "transport": {
+    "baseline": "HTTP/JSON",
+    "streamingVariant": "text/event-stream (SSE) carrying the same event records as the paged endpoint",
+    "cursor": "Monotonic per-run integer sequence over the run buffer. `after` is exclusive: a record is returned when cursor > after. `nextCursor` is the cursor of the last returned record, unchanged when no record matches. A client that lags past retained records receives gap {requestedAfter, oldestCursor} and the oldest retained records."
+  },
+  "auth": {
+    "scheme": "bearer",
+    "tokenEnvVar": "SDA_API_TOKEN",
+    "scopesEnvVar": "SDA_API_TOKEN_SCOPES",
+    "compare": "constant-time",
+    "requiredScopes": {
+      "admit-run": ["sda.runs.submit"],
+      "read-run": ["sda.runs.read"],
+      "read-events": ["sda.runs.events.read"],
+      "read-events-stream": ["sda.runs.events.read"],
+      "read-output": ["sda.runs.output.read"],
+      "read-evidence": ["sda.runs.evidence.read"],
+      "resolve-evidence": ["sda.runs.evidence.read"]
+    }
+  },
+  "limits": {
+    "requestByteCap": 1048576,
+    "outputByteCap": 1048576,
+    "eventPayloadByteBound": 4096,
+    "eventsRetainedPerRun": 1000,
+    "pageLimitDefault": 100,
+    "pageLimitMax": 500
+  },
+  "payloadDoctrine": [
+    "Scenario-output endpoints carry the declared scenario output document only; evidence, receipts, raw captures and testimony are never inline.",
+    "Event payloads are bounded by eventPayloadByteBound; an oversized payload is replaced by an evidence reference {ref, digest, mediaType, size, producer} plus truncated/byteLength markers, never by an inline heavy payload.",
+    "Every heavy datum has exactly one home: the evidence storage provider, addressed by reference. V1 emits references only.",
+    "The host holds no database handle, no vault, and no invocation pins; the CLI child owns session, credential and pin discipline.",
+    "No endpoint in this interface serves evidence content."
+  ],
+  "errorShape": {
+    "contractId": "api-problem.v1",
+    "body": { "error": { "code": "STRING (stable)", "message": "STRING", "details": "OBJECT?" } },
+    "codes": [
+      "INVALID_REQUEST",
+      "INVALID_CURSOR",
+      "INVALID_LIMIT",
+      "INVALID_KINDS",
+      "IDEMPOTENCY_KEY_CONFLICT",
+      "UNAUTHORIZED",
+      "SCOPE_REQUIRED",
+      "RUN_NOT_FOUND",
+      "RUN_NOT_TERMINAL",
+      "OUTPUT_UNAVAILABLE",
+      "OUTPUT_TOO_LARGE",
+      "REQUEST_TOO_LARGE",
+      "EVIDENCE_PROVIDER_NOT_CONFIGURED",
+      "ROUTE_NOT_FOUND",
+      "METHOD_NOT_ALLOWED",
+      "INTERNAL_ERROR"
+    ]
+  },
+  "evidenceProvider": {
+    "state": "STUBBED",
+    "resolverErrorCode": "EVIDENCE_PROVIDER_NOT_CONFIGURED",
+    "note": "The resolver never serves content inline; until a provider is named and implemented every resolution returns 501 EVIDENCE_PROVIDER_NOT_CONFIGURED."
+  },
+  "hostScope": {
+    "v1": "Process supervisor + in-memory per-run buffer. Run = one child process; spawn = start; exit = terminal; the child's own event order is the sequence. No persistence, no run correlation, no DB/vault/pins in the host.",
+    "cliInvocation": {
+      "source": "estate sfx.config.json deliveries.database-memory",
+      "argv": "<delivery.command> <delivery.args minus --stdin-envelope> capability observe <subject> --input <json> --input-type json --json --trace [--namespace <ns>]",
+      "cwd": "<delivery.cwd>",
+      "environment": { "SIDEFX_OBSERVE": "1" },
+      "streams": {
+        "stdout": "the scenario output document only",
+        "stderr": "each `SFX_OBSERVATION <json>` line is one run event; `SFX_TIMING` lines and native diagnostics are not events"
+      },
+      "note": "Spawned directly rather than through the operator-surface launcher because the launcher forwards observation lines to a configured sink and never prints them; direct argv is the same installed entry the estate delivery declares."
+    }
+  },
+  "schemas": {
+    "runSubmission": {
+      "members": {
+        "object": "STRING (required, v1: capability)",
+        "operation": "STRING (required, v1: observe)",
+        "subject": "STRING (required, capability identity)",
+        "namespace": "STRING? (capability namespace)",
+        "input": "ANY JSON (optional; the capability's declared input; default {})"
+      },
+      "header": { "Idempotency-Key": "STRING? (replay returns the earlier admitted run with replayed=true)" }
+    },
+    "runResource": {
+      "members": {
+        "runId": "STRING",
+        "state": "admitted | executing | completed | failed",
+        "capability": "{object, operation, subject, namespace?}",
+        "createdAt": "RFC3339",
+        "startedAt": "RFC3339?",
+        "endedAt": "RFC3339?",
+        "pid": "INTEGER?",
+        "exitCode": "INTEGER|NULL?",
+        "failure": "{code, message}?",
+        "cursor": "INTEGER (latest event cursor)",
+        "output": "{available, bytes, byteCap, overflow}",
+        "replayed": "BOOLEAN?"
+      }
+    },
+    "runEvent": {
+      "members": {
+        "cursor": "INTEGER (>= 1, monotonic)",
+        "at": "RFC3339 UTC",
+        "kind": "STRING (kernel observationType, or run.admitted, run.started, run.exited, run.stderr)",
+        "payload": "OBJECT|NULL (bounded by eventPayloadByteBound)",
+        "truncated": "BOOLEAN?",
+        "byteLength": "INTEGER? (serialized payload bytes when truncated)",
+        "evidenceRef": "EVIDENCE_REFERENCE? (present when truncated)"
+      }
+    },
+    "eventPage": {
+      "members": {
+        "runId": "STRING",
+        "state": "RUN_STATE",
+        "terminal": "BOOLEAN",
+        "events": "RUN_EVENT[]",
+        "nextCursor": "INTEGER",
+        "latestCursor": "INTEGER",
+        "hasMore": "BOOLEAN",
+        "gap": "{requestedAfter, oldestCursor}?"
+      }
+    },
+    "scenarioOutput": "The capability's declared scenario output document exactly as emitted on stdout: {contractId, payload} (plus disposition where the declared contract carries it). No evidence, receipts, raw captures, timing or testimony members.",
+    "evidenceReference": {
+      "members": {
+        "ref": "STRING (durable pointer)",
+        "digest": "STRING (sha256:<hex>)",
+        "mediaType": "STRING",
+        "size": "INTEGER (bytes)",
+        "producer": "STRING"
+      }
+    },
+    "evidenceCollection": {
+      "members": {
+        "runId": "STRING",
+        "references": "EVIDENCE_REFERENCE[] (never contents)"
+      }
+    }
+  },
+  "operations": [
+    {
+      "operationId": "admit-run",
+      "summary": "Admit a run by spawning the installed CLI child; returns run identity and state",
+      "method": "POST",
+      "path": "/v1/runs",
+      "interaction": "ASYNCHRONOUS",
+      "request": { "shape": "runSubmission" },
+      "parameters": [
+        { "parameterId": "idempotency-key", "wireName": "Idempotency-Key", "location": "HEADER", "required": false, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 202, "disposition": "SUCCESS", "shape": "runResource" },
+        { "statusCode": 400, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 413, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 500, "disposition": "FAILURE", "shape": "errorShape" },
+        { "statusCode": 503, "disposition": "FAILURE", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.submit"],
+      "idempotency": "HEADER_OPTIONAL"
+    },
+    {
+      "operationId": "read-run",
+      "summary": "Read run identity, state, timestamps and capability echo",
+      "method": "GET",
+      "path": "/v1/runs/{runId}",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "runResource" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "read-run-events",
+      "summary": "Read a bounded page of the observation lane with cursor and gap semantics",
+      "method": "GET",
+      "path": "/v1/runs/{runId}/events",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" },
+        { "parameterId": "after", "wireName": "after", "location": "QUERY", "required": false, "valueType": "NON_NEGATIVE_INTEGER" },
+        { "parameterId": "kinds", "wireName": "kinds", "location": "QUERY", "required": false, "valueType": "COMMA_SEPARATED_STRING" },
+        { "parameterId": "limit", "wireName": "limit", "location": "QUERY", "required": false, "valueType": "POSITIVE_INTEGER" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "eventPage" },
+        { "statusCode": 400, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.events.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "stream-run-events",
+      "summary": "SSE variant of the observation lane; Last-Event-ID carries the cursor, same records as the paged endpoint",
+      "method": "GET",
+      "path": "/v1/runs/{runId}/events/stream",
+      "interaction": "STREAMING",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" },
+        { "parameterId": "after", "wireName": "after", "location": "QUERY", "required": false, "valueType": "NON_NEGATIVE_INTEGER" },
+        { "parameterId": "last-event-id", "wireName": "Last-Event-ID", "location": "HEADER", "required": false, "valueType": "NON_NEGATIVE_INTEGER" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "text/event-stream of RUN_EVENT records (id = cursor, event = kind)", "optional": true },
+        { "statusCode": 400, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.events.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "read-run-output",
+      "summary": "Read the lean scenario-output document only, under a hard byte cap",
+      "method": "GET",
+      "path": "/v1/runs/{runId}/output",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "scenarioOutput" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" },
+        { "statusCode": 409, "disposition": "CONFLICT", "shape": "errorShape" },
+        { "statusCode": 413, "disposition": "REJECTION", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.output.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "read-run-evidence",
+      "summary": "List evidence references produced by the run; never contents",
+      "method": "GET",
+      "path": "/v1/runs/{runId}/evidence",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "run-id", "wireName": "runId", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 200, "disposition": "SUCCESS", "shape": "evidenceCollection" },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 404, "disposition": "NOT_FOUND", "shape": "errorShape" }
+      ],
+      "requiredScopes": ["sda.runs.evidence.read"],
+      "idempotency": "NOT_APPLICABLE"
+    },
+    {
+      "operationId": "resolve-evidence-reference",
+      "summary": "Resolve an evidence reference through the evidence storage provider; the run API never serves content inline",
+      "method": "GET",
+      "path": "/v1/evidence/{ref}",
+      "interaction": "SYNCHRONOUS",
+      "parameters": [
+        { "parameterId": "ref", "wireName": "ref", "location": "PATH", "required": true, "valueType": "STRING" }
+      ],
+      "responses": [
+        { "statusCode": 302, "disposition": "SUCCESS", "shape": "redirect to the provider pointer (when a provider is configured)", "deferred": true },
+        { "statusCode": 401, "disposition": "REJECTION", "shape": "errorShape" },
+        { "statusCode": 403, "disposition": "POLICY_DENIAL", "shape": "errorShape" },
+        { "statusCode": 501, "disposition": "FAILURE", "shape": "errorShape (EVIDENCE_PROVIDER_NOT_CONFIGURED)" }
+      ],
+      "requiredScopes": ["sda.runs.evidence.read"],
+      "idempotency": "NOT_APPLICABLE"
+    }
+  ],
+  "authorityDigest": "sha256:fc85037614973740df3f0a39d8270f9e2c76b78d9401ca1aae09d82c97222522",
+  "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
+}
