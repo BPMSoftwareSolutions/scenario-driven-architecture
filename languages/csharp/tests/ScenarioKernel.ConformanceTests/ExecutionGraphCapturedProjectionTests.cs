@@ -15,7 +15,9 @@ public sealed class ExecutionGraphCapturedProjectionTests
     [
         "cell-execution-testimony.schema.json",
         "edge-execution-testimony.schema.json",
+        "execution-cell.schema.json",
         "execution-display-entry.schema.json",
+        "execution-edge.schema.json",
         "execution-graph-captured.v1.schema.json",
         "semantic-primitives.schema.json"
     ];
@@ -309,6 +311,102 @@ public sealed class ExecutionGraphCapturedProjectionTests
             .Select(cell => cell!["cellId"]!.GetValue<string>())
             .ToHashSet(StringComparer.Ordinal)
             .SetEquals(record["cells"]!.AsArray().Select(cell => cell!["cellId"]!.GetValue<string>())));
+    }
+
+    // The same compiler-minted camelCase alphabet rides the compiled cells and
+    // edges and both testimony streams: cell and edge identities, ports and
+    // slots, execution ids composed from the cell id, iteration ids composed
+    // from the recurrence authority, group ids and the selected edge ids. All of
+    // them are projectionId; contract, authority and profile identities stay
+    // semanticId.
+    [Fact]
+    public async Task Compiler_minted_camel_case_cells_edges_and_testimony_validate_against_their_declared_schemas()
+    {
+        var fixture = await FixtureAsync("graph-compilation-camelcase.sources.json");
+        var graph = new SemanticExecutionGraphCompiler()
+            .Compile(fixture["sources"]!.AsObject())["graph"]!.AsObject();
+        var graphDigest = SemanticExecutionGraphCompiler.CanonicalGraphDigest(graph);
+        var providerBindings = new JsonArray(graph["requiredProviderSlots"]!.AsArray().Select(slot => (JsonNode)new JsonObject
+        {
+            ["slotId"] = slot!["slotId"]!.DeepClone(),
+            ["cellId"] = slot["cellId"]!.DeepClone(),
+            ["mechanicId"] = slot["mechanicId"]!.DeepClone(),
+            ["providerProfileId"] = "provider:camelcase",
+            ["providerProfileDigest"] = "sha256:" + new string('0', 64),
+            ["implementationRef"] = "fixture-provider"
+        }).ToArray());
+        var plan = new JsonObject
+        {
+            ["executionEmbodimentPlanType"] = "consumer-execution-embodiment-plan.v3",
+            ["canonicalGraph"] = graph.DeepClone(),
+            ["canonicalGraphDigest"] = graphDigest,
+            ["realizationOverlay"] = new JsonObject
+            {
+                ["overlayType"] = "execution-graph-realization-overlay.v1",
+                ["overlayId"] = "overlay:graph:graph-compilation-camelcase:csharp",
+                ["graphId"] = graph["graphId"]!.DeepClone(),
+                ["canonicalGraphDigest"] = graphDigest,
+                ["targetId"] = "csharp",
+                ["providerBindings"] = providerBindings,
+                ["physicalCells"] = new JsonArray(),
+                ["physicalEdges"] = new JsonArray()
+            }
+        };
+        var scheduler = new SemanticExecutionGraphScheduler(
+            plan,
+            new Dictionary<string, GraphProvider>(StringComparer.Ordinal)
+            {
+                ["provider:camelcase"] = SemanticExecutionGraphMechanicProvider.CreateMechanicProvider()
+            });
+
+        var result = await scheduler.ExecuteAsync(new JsonObject { ["credentialReference"] = "vault" });
+
+        // The compiled record really carries camelCase in cells, edges and both
+        // testimony streams: fragment cell ids, their ports and slots, the
+        // collection recurrence's edge, group, iteration and execution ids.
+        Assert.Contains(graph["cells"]!.AsArray(), cell => cell!["cellId"]!.GetValue<string>().Any(char.IsUpper));
+        Assert.Contains(graph["edges"]!.AsArray(), edge => edge!["edgeId"]!.GetValue<string>().Any(char.IsUpper));
+        Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
+            entry!["cellExecutionId"]!.GetValue<string>().Any(char.IsUpper));
+        Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
+            entry!["selectedEdgeIds"]!.AsArray().Any(edgeId => edgeId!.GetValue<string>().Any(char.IsUpper)));
+        Assert.Contains(result["cellTestimony"]!.AsArray(), entry =>
+            entry!["iterationId"]?.GetValue<string>().Any(char.IsUpper) == true);
+        Assert.Contains(result["edgeTestimony"]!.AsArray(), entry =>
+            entry!["destinationCellId"]!.GetValue<string>().Any(char.IsUpper));
+
+        var validator = Validator(out var registry);
+        using (registry)
+        {
+            foreach (var cell in graph["cells"]!.AsArray())
+            {
+                using var instance = JsonDocument.Parse(cell!.ToJsonString());
+                await validator.AdmitAsync(
+                    new ContractReference("execution-cell.v1", "execution-cell.schema.json"),
+                    instance.RootElement);
+            }
+            foreach (var edge in graph["edges"]!.AsArray())
+            {
+                using var instance = JsonDocument.Parse(edge!.ToJsonString());
+                await validator.AdmitAsync(
+                    new ContractReference("execution-edge.v1", "execution-edge.schema.json"),
+                    instance.RootElement);
+            }
+            foreach (var item in result["cellTestimony"]!.AsArray())
+            {
+                using var instance = JsonDocument.Parse(item!.ToJsonString());
+                await validator.AdmitAsync(
+                    new ContractReference("cell-execution-testimony.v1", "cell-execution-testimony.schema.json"),
+                    instance.RootElement);
+            }
+            foreach (var item in result["edgeTestimony"]!.AsArray())
+            {
+                using var instance = JsonDocument.Parse(item!.ToJsonString());
+                await validator.AdmitAsync(
+                    new ContractReference("edge-execution-testimony.v1", "edge-execution-testimony.schema.json"),
+                    instance.RootElement);
+            }
+        }
     }
 
     private const string LeakGraphDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

@@ -67,6 +67,21 @@
                 "fallbackCompleted": {
                   "op": "literal",
                   "value": true
+                },
+                "providerCandidates": {
+                  "op": "map",
+                  "from": {
+                    "op": "literal",
+                    "value": [
+                      "alpha",
+                      "beta"
+                    ]
+                  },
+                  "as": "candidate",
+                  "value": {
+                    "op": "literal",
+                    "value": true
+                  }
                 }
               }
             }

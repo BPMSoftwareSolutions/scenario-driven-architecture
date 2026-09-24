@@ -17,13 +17,13 @@
         "additionalProperties": false,
         "required": ["cellId", "altitude", "kind", "authorityId", "parentCellId", "semanticAddress", "ports"],
         "properties": {
-          "cellId": { "$ref": "#/$defs/projectionId" },
+          "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
           "altitude": { "type": "string", "enum": ["scenario", "mechanic", "provider", "physical"] },
           "kind": { "type": "string", "minLength": 1 },
           "authorityId": { "type": "string", "minLength": 1 },
           "parentCellId": {
             "oneOf": [
-              { "$ref": "#/$defs/projectionId" },
+              { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
               { "type": "null" }
             ]
           },
@@ -47,30 +47,23 @@
         "additionalProperties": false,
         "required": ["edgeId", "kind", "from", "to"],
         "properties": {
-          "edgeId": { "$ref": "#/$defs/projectionId" },
+          "edgeId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
           "kind": { "type": "string", "minLength": 1 },
           "from": { "$ref": "#/$defs/endpointProjection" },
           "to": { "$ref": "#/$defs/endpointProjection" },
           "selectsVariant": { "type": "string", "minLength": 1 },
-          "groupId": { "$ref": "#/$defs/projectionId" }
+          "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" }
         }
       }
     }
   },
   "$defs": {
-    "projectionId": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "^[a-z0-9][A-Za-z0-9._:-]*$",
-      "description": "A graph-minted projection identity: a canonical cellId, edgeId or groupId, or the input/outcome portId derived from a cellId. The compiler mints these from semantic-transformation JSON pointers, so each field name's case is preserved verbatim (for example ...:expression.fields.credentialReference). The alphabet therefore admits uppercase after the minted lower-case prefix, while estate semantic ids stay strict under semanticId for contracts, authorities and capabilities."
-    },
     "portProjection": {
       "type": "object",
       "additionalProperties": false,
       "required": ["portId", "contractId"],
       "properties": {
-        "portId": { "$ref": "#/$defs/projectionId" },
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
         "contractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
       }
     },
@@ -79,7 +72,7 @@
       "additionalProperties": false,
       "required": ["portId", "contractId"],
       "properties": {
-        "portId": { "$ref": "#/$defs/projectionId" },
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
         "contractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
         "variants": {
           "type": "array",
@@ -96,8 +89,8 @@
       "additionalProperties": false,
       "required": ["cellId", "portId"],
       "properties": {
-        "cellId": { "$ref": "#/$defs/projectionId" },
-        "portId": { "$ref": "#/$defs/projectionId" }
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" }
       }
     }
   }

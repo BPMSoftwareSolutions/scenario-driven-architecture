@@ -7,16 +7,16 @@
   "additionalProperties": false,
   "required": ["edgeId", "kind", "from", "to", "edgeContractId", "authorityDigest", "sourcePointers"],
   "properties": {
-    "edgeId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "edgeId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
     "kind": { "type": "string", "enum": ["sequence", "selection", "broadcast", "join", "recurrence", "return", "failure", "cancellation", "testimony"] },
     "from": { "$ref": "#/$defs/endpoint" },
     "to": { "$ref": "#/$defs/endpoint" },
     "selectsVariant": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
-    "bindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "bindingAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
     "edgeContractId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-    "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "groupId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
     "joinSlotId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-    "recurrenceAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
+    "recurrenceAuthorityId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
     "authorityDigest": { "$ref": "semantic-primitives.schema.json#/$defs/digest" },
     "sourcePointers": {
       "type": "array",
@@ -49,8 +49,8 @@
       "additionalProperties": false,
       "required": ["cellId", "portId"],
       "properties": {
-        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" },
-        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/semanticId" }
+        "cellId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" },
+        "portId": { "$ref": "semantic-primitives.schema.json#/$defs/projectionId" }
       }
     }
   }
