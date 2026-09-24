@@ -18,6 +18,9 @@ export interface EventPage {
   nextCursor: number;
   latestCursor: number;
   hasMore: boolean;
+  retainedFrom: number;
+  evictedCount: number;
+  partial: boolean;
   gap?: EventGap;
 }
 
@@ -42,6 +45,7 @@ export class RunBuffer {
   private readonly listeners = new Set<(event: RunEvent) => void>();
   private nextCursor = 1;
   private evictedThrough = 0;
+  private evictedCountValue = 0;
 
   constructor(options: RunBufferOptions) {
     this.runId = options.runId;
@@ -67,6 +71,14 @@ export class RunBuffer {
     return this.events.length;
   }
 
+  get evictedCount(): number {
+    return this.evictedCountValue;
+  }
+
+  get partial(): boolean {
+    return this.evictedCountValue > 0;
+  }
+
   append(kind: string, payload: unknown): RunEvent {
     const cursor = this.nextCursor++;
     const serialized = JSON.stringify(payload ?? null);
@@ -89,7 +101,10 @@ export class RunBuffer {
     this.events.push(event);
     while (this.events.length > this.maxEvents) {
       const evicted = this.events.shift();
-      if (evicted) this.evictedThrough = evicted.cursor;
+      if (evicted) {
+        this.evictedThrough = evicted.cursor;
+        this.evictedCountValue += 1;
+      }
     }
     for (const listener of this.listeners) listener(event);
     return event;
@@ -104,13 +119,21 @@ export class RunBuffer {
     const page = matched.slice(0, limit);
     const gap: EventGap | undefined =
       cursor + 1 < this.oldestCursor
-        ? { requestedAfter: cursor, oldestCursor: this.oldestCursor }
+        ? {
+            requestedAfter: cursor,
+            oldestCursor: this.oldestCursor,
+            reason: 'retention',
+            evictedCount: this.evictedCountValue
+          }
         : undefined;
     return {
       events: page,
       nextCursor: page.length > 0 ? page[page.length - 1]!.cursor : cursor,
       latestCursor: this.latestCursor,
       hasMore: matched.length > page.length,
+      retainedFrom: this.oldestCursor,
+      evictedCount: this.evictedCountValue,
+      partial: this.evictedCountValue > 0,
       ...(gap === undefined ? {} : { gap })
     };
   }

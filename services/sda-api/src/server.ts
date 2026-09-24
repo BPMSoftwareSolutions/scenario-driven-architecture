@@ -405,6 +405,9 @@ function runResource(record: RunRecord, output: RunOutputView, replayed = false)
     ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }),
     ...(record.failure ? { failure: record.failure } : {}),
     cursor: record.buffer.latestCursor,
+    retainedFrom: record.buffer.oldestCursor,
+    evictedCount: record.buffer.evictedCount,
+    partial: record.buffer.partial,
     output,
     ...(replayed ? { replayed: true } : {})
   };

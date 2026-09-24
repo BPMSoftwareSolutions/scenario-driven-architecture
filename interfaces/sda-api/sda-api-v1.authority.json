@@ -7,7 +7,7 @@
   "transport": {
     "baseline": "HTTP/JSON",
     "streamingVariant": "text/event-stream (SSE) carrying the same event records as the paged endpoint",
-    "cursor": "Monotonic per-run integer sequence over the run buffer. `after` is exclusive: a record is returned when cursor > after. `nextCursor` is the cursor of the last returned record, unchanged when no record matches. A client that lags past retained records receives gap {requestedAfter, oldestCursor} and the oldest retained records."
+    "cursor": "Monotonic per-run integer sequence over the run buffer. `after` is exclusive: a record is returned when cursor > after. `nextCursor` is the cursor of the last returned record, unchanged when no record matches. A client that lags past retained records receives gap {requestedAfter, oldestCursor, reason, evictedCount} and the oldest retained records. Retention never masquerades as completeness: every event page and the run resource carry retainedFrom (cursor of the oldest retained record), evictedCount (records the retention bound has evicted) and partial (true when evictedCount > 0); the gap names its reason (`retention`)."
   },
   "auth": {
     "scheme": "bearer",
@@ -139,6 +139,9 @@
         "exitCode": "INTEGER|NULL?",
         "failure": "{code, message}?",
         "cursor": "INTEGER (latest event cursor)",
+        "retainedFrom": "INTEGER (cursor of the oldest retained event; 1 until the retention bound evicts)",
+        "evictedCount": "INTEGER (run events evicted by the retention bound)",
+        "partial": "BOOLEAN (true when evictedCount > 0: the retained lane is not the whole execution)",
         "output": "{available, bytes, byteCap, overflow}",
         "replayed": "BOOLEAN?"
       }
@@ -164,7 +167,10 @@
         "nextCursor": "INTEGER",
         "latestCursor": "INTEGER",
         "hasMore": "BOOLEAN",
-        "gap": "{requestedAfter, oldestCursor}?"
+        "retainedFrom": "INTEGER (cursor of the oldest retained event)",
+        "evictedCount": "INTEGER (run events evicted by the retention bound)",
+        "partial": "BOOLEAN (true when evictedCount > 0: returned records are of a partial retained execution)",
+        "gap": "{requestedAfter, oldestCursor, reason: `retention`, evictedCount}?"
       }
     },
     "scenarioOutput": "The capability's declared scenario output document exactly as emitted on stdout: {contractId, payload} (plus disposition where the declared contract carries it). No evidence, receipts, raw captures, timing or testimony members.",
@@ -389,6 +395,6 @@
       "idempotency": "NOT_APPLICABLE"
     }
   ],
-  "authorityDigest": "sha256:ae6071b35073cf701fe31f481f93c347faeab559811367ff2215ac0d335f2e03",
+  "authorityDigest": "sha256:3baa0f9860b7b730bb5735ee03e7a8cbea88d968dca9bd3d941b5651ef353b7c",
   "authorityDigestMethod": "sha256 over this document's UTF-8 bytes with the authorityDigest value replaced by \"\""
 }

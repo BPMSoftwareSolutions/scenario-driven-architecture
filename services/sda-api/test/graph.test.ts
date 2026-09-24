@@ -32,6 +32,14 @@ const graphChildScript = [
 
 const plainChildScript = "console.log(JSON.stringify({ contractId: 'test-output.v1', payload: { ok: true } }));";
 
+// Emits more lane records than the retention bound used by the partiality test, without a graph.
+const observationsChildScript = [
+  'for (let index = 1; index <= 8; index += 1) {',
+  "  console.error('SFX_OBSERVATION ' + JSON.stringify({ observationType: 'cell-execution-testimony.v1', cellId: 'cell:test:' + index, disposition: 'completed' }));",
+  '}',
+  "console.log(JSON.stringify({ contractId: 'test-output.v1', payload: { ok: true } }));"
+].join('\n');
+
 interface LaneEvent {
   cursor: number;
   kind: string;
@@ -42,9 +50,18 @@ interface LaneEvent {
 interface EventPage {
   events: LaneEvent[];
   terminal: boolean;
+  retainedFrom: number;
+  evictedCount: number;
+  partial: boolean;
+  gap?: { requestedAfter: number; oldestCursor: number; reason: string; evictedCount: number };
 }
 
-function buildHost(childScript: string, token: string, scopes: string[]): { host: ReturnType<typeof createHost>; supervisor: RunSupervisor } {
+function buildHost(
+  childScript: string,
+  token: string,
+  scopes: string[],
+  maxEvents = 1000
+): { host: ReturnType<typeof createHost>; supervisor: RunSupervisor } {
   const estateDir = mkdtempSync(join(tmpdir(), 'sda-graph-'));
   const cli = { estateDir, command: process.execPath, cwd: estateDir, baseArgs: ['-e', childScript] };
   const supervisor = new RunSupervisor({
@@ -52,7 +69,7 @@ function buildHost(childScript: string, token: string, scopes: string[]): { host
     outputByteCap: 1048576,
     eventPayloadByteBound: 4096,
     eventKeyPreservedFields: EVENT_KEY_PRESERVED_FIELDS,
-    maxEvents: 1000,
+    maxEvents,
     runTimeoutMs: 30000,
     runRetention: 200
   });
@@ -64,7 +81,7 @@ function buildHost(childScript: string, token: string, scopes: string[]): { host
     capabilityGraphByteCap: 8388608,
     eventPayloadByteBound: 4096,
     eventKeyPreservedFields: EVENT_KEY_PRESERVED_FIELDS,
-    maxEvents: 1000,
+    maxEvents,
     runTimeoutMs: 30000,
     runRetention: 200,
     auth: { token, grantedScopes: scopes },
@@ -160,6 +177,10 @@ test('graph endpoint serves the captured projection outside the bounded lane', a
     const eventsResponse = await fetch(`${base}/v1/runs/${record.runId}/events?limit=500`, { headers: auth });
     assert.equal(eventsResponse.status, 200);
     const page = (await eventsResponse.json()) as EventPage;
+    assert.equal(page.retainedFrom, 1, 'an un-evicted run retains from its first event');
+    assert.equal(page.evictedCount, 0);
+    assert.equal(page.partial, false);
+    assert.equal(page.gap, undefined);
     const kinds = page.events.map((event) => event.kind);
     assert.equal(kinds.includes('execution-graph-captured.v1'), false, 'the projection never rides the lane');
     assert.equal(page.events.some((event) => event.truncated === true), false, 'the graph is never truncated');
@@ -229,6 +250,73 @@ test('graph endpoint reports GRAPH_UNAVAILABLE for a run that captured no graph'
       headers: { authorization: `Bearer ${token}` }
     })).json()) as EventPage;
     assert.equal(events.events.some((event) => event.kind === 'graph.captured'), false);
+  } finally {
+    supervisor.close();
+    host.server.closeAllConnections?.();
+    await new Promise<void>((resolve) => host.server.close(() => resolve()));
+  }
+});
+
+test('retention partiality: the run resource, every event page and the SSE gap disclose eviction', async () => {
+  const token = 'retention-token';
+  const { host, supervisor } = buildHost(observationsChildScript, token, [...DECLARED_SCOPES], 3);
+  await new Promise<void>((resolve) => host.server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(host.server.address() as AddressInfo).port}`;
+  const auth = { authorization: `Bearer ${token}` };
+
+  try {
+    const { record } = supervisor.admit({ object: 'capability', operation: 'observe', subject: 'test-capability', input: {} });
+    await waitForTerminal(record);
+    assert.equal(record.state, 'completed', JSON.stringify(record.failure));
+
+    // 8 observations + run.admitted + run.started + run.exited = 11 appended; 3 retained, 8 evicted.
+    const runResponse = await fetch(`${base}/v1/runs/${record.runId}`, { headers: auth });
+    assert.equal(runResponse.status, 200);
+    const run = (await runResponse.json()) as Record<string, unknown>;
+    assert.equal(run.cursor, 11);
+    assert.equal(run.retainedFrom, 9);
+    assert.equal(run.evictedCount, 8);
+    assert.equal(run.partial, true);
+
+    const pageResponse = await fetch(`${base}/v1/runs/${record.runId}/events?after=0&limit=500`, { headers: auth });
+    assert.equal(pageResponse.status, 200);
+    const page = (await pageResponse.json()) as EventPage;
+    assert.deepEqual(page.gap, { requestedAfter: 0, oldestCursor: 9, reason: 'retention', evictedCount: 8 });
+    assert.deepEqual(
+      page.events.map((event) => event.cursor),
+      [9, 10, 11]
+    );
+    assert.equal(page.retainedFrom, 9);
+    assert.equal(page.evictedCount, 8);
+    assert.equal(page.partial, true);
+
+    const insideResponse = await fetch(`${base}/v1/runs/${record.runId}/events?after=8`, { headers: auth });
+    const inside = (await insideResponse.json()) as EventPage;
+    assert.equal(inside.gap, undefined, 'a cursor inside the retained window raises no gap');
+    assert.equal(inside.partial, true, 'the page still discloses that earlier records were evicted');
+    assert.equal(inside.retainedFrom, 9);
+
+    const controller = new AbortController();
+    const streamResponse = await fetch(`${base}/v1/runs/${record.runId}/events/stream?after=0`, {
+      headers: auth,
+      signal: controller.signal
+    });
+    assert.equal(streamResponse.status, 200);
+    assert.ok(streamResponse.body);
+    const reader = streamResponse.body!.getReader();
+    const decoder = new TextDecoder();
+    let streamText = '';
+    for (let reads = 0; reads < 50 && !streamText.includes('event: end'); reads += 1) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      streamText += decoder.decode(chunk.value, { stream: true });
+    }
+    controller.abort();
+    assert.match(
+      streamText,
+      /event: gap\ndata: \{"requestedAfter":0,"oldestCursor":9,"reason":"retention","evictedCount":8\}\n\n/
+    );
+    assert.match(streamText, /event: end\n/);
   } finally {
     supervisor.close();
     host.server.closeAllConnections?.();

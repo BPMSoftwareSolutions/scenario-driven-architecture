@@ -48,4 +48,6 @@ export interface RunOutputView {
 export interface EventGap {
   requestedAfter: number;
   oldestCursor: number;
+  reason: 'retention';
+  evictedCount: number;
 }

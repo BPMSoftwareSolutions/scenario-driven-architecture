@@ -26,6 +26,9 @@ test('cursors are monotonic and after is exclusive', () => {
   assert.equal(page.nextCursor, 3);
   assert.equal(page.latestCursor, 3);
   assert.equal(page.hasMore, false);
+  assert.equal(page.retainedFrom, 1);
+  assert.equal(page.evictedCount, 0);
+  assert.equal(page.partial, false);
   assert.equal(page.gap, undefined);
 });
 
@@ -37,6 +40,9 @@ test('an empty page keeps the caller cursor', () => {
   assert.equal(page.nextCursor, 1);
   assert.equal(page.latestCursor, 1);
   assert.equal(page.hasMore, false);
+  assert.equal(page.retainedFrom, 1);
+  assert.equal(page.evictedCount, 0);
+  assert.equal(page.partial, false);
   assert.equal(page.gap, undefined);
 });
 
@@ -69,16 +75,21 @@ test('kinds filter and limit report hasMore', () => {
   assert.equal(tail.hasMore, false);
 });
 
-test('retention evicts oldest cursors and reports a gap', () => {
+test('retention evicts oldest cursors and reports a gap with its reason', () => {
   const buffer = new RunBuffer({ runId: 'run-4', maxEvents: 2 });
   buffer.append('a', {});
   buffer.append('b', {});
   buffer.append('c', {});
   assert.equal(buffer.oldestCursor, 2);
   assert.equal(buffer.retainedEvents, 2);
+  assert.equal(buffer.evictedCount, 1);
+  assert.equal(buffer.partial, true);
 
   const fromStart = buffer.after(0);
-  assert.deepEqual(fromStart.gap, { requestedAfter: 0, oldestCursor: 2 });
+  assert.deepEqual(fromStart.gap, { requestedAfter: 0, oldestCursor: 2, reason: 'retention', evictedCount: 1 });
+  assert.equal(fromStart.retainedFrom, 2);
+  assert.equal(fromStart.evictedCount, 1);
+  assert.equal(fromStart.partial, true);
   assert.deepEqual(
     fromStart.events.map((event) => event.cursor),
     [2, 3]
@@ -86,10 +97,40 @@ test('retention evicts oldest cursors and reports a gap', () => {
 
   const caughtUp = buffer.after(1);
   assert.equal(caughtUp.gap, undefined);
+  assert.equal(caughtUp.partial, true, 'a page inside the retained window still reports the run is partial');
   assert.deepEqual(
     caughtUp.events.map((event) => event.cursor),
     [2, 3]
   );
+});
+
+test('a late viewer sees the eviction counts and the partial flag on every page', () => {
+  const buffer = new RunBuffer({ runId: 'run-4b', maxEvents: 3 });
+  for (const kind of ['a', 'b', 'c', 'd', 'e']) buffer.append(kind, {});
+  assert.equal(buffer.latestCursor, 5);
+  assert.equal(buffer.oldestCursor, 3);
+  assert.equal(buffer.retainedEvents, 3);
+  assert.equal(buffer.evictedCount, 2);
+  assert.equal(buffer.partial, true);
+
+  const late = buffer.after(0);
+  assert.deepEqual(late.gap, { requestedAfter: 0, oldestCursor: 3, reason: 'retention', evictedCount: 2 });
+  assert.deepEqual(
+    late.events.map((event) => event.cursor),
+    [3, 4, 5]
+  );
+  assert.equal(late.retainedFrom, 3);
+  assert.equal(late.evictedCount, 2);
+  assert.equal(late.partial, true);
+
+  const inside = buffer.after(2);
+  assert.equal(inside.gap, undefined, 'no gap is raised when the requested cursor is inside the retained window');
+  assert.equal(inside.partial, true, 'the page still discloses that earlier records were evicted');
+  assert.equal(inside.retainedFrom, 3);
+
+  const tail = buffer.after(5);
+  assert.equal(tail.events.length, 0);
+  assert.equal(tail.partial, true, 'even an empty tail page carries the partiality of the run');
 });
 
 test('oversized payloads become evidence references', () => {
