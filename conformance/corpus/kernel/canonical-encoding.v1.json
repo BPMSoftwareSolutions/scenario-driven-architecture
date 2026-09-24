@@ -1,0 +1,3819 @@
+{
+  "conformanceType": "kernel-canonical-encoding-conformance.v1",
+  "corpusId": "canonical-encoding.v1",
+  "status": "TARGET - authored and cross-derived by the F1 vector author (F1-V) 2026-09-24 under rulings DP1-a..DP1-e (foundations plan section 12.1). The vector is the specification; the C#, Node and Python canonical-record writers and CE1 codecs must satisfy it. Every expected canonical form and CE1 byte string was independently recomputed by two scratch implementations (Node and Python) from the rules below and they agree on all 172 vectors; the number outputs were additionally checked against the RFC 8785 Appendix B table. Nothing here changes an existing canonicalizer, filter or recorded digest (DP1-e).",
+  "meaning": "One canonical semantic record gives identical bytes and identical decoding in C#, Node and Python. The corpus declares the canonical record rules (RFC 8785/JCS member order and number grammar; raw UTF-8 strings with no normalization; refusal of lone surrogates, duplicate keys, non-finite numbers and inexact integers; one canonical timestamp form; enum values preserved, normalized or failed closed through a declared dictionary). It also declares CE1, the minimal value codec that proves the byte contract and is explicitly not the wire.",
+  "authority": [
+    "docs/sidefx-protocol-layer-foundations-plan-2026-09-24.md section 1 laws 2 and 3; section 4 (Foundation B evidence, corpus v1 skeleton, CE1 tags and laws); section 9 P1; section 10 risks 1-3; section 12.1 rulings DP1-a, DP1-b, DP1-c, DP1-d, DP1-e (binding)",
+    "docs/sidefx-protocol-layer-implementation-plan-2026-09-24.md sections 1.2-1.3 (two-tier identity; the preamble and graph refs belong to the wire, not to CE1)",
+    "docs/sidefx-protocol-layer-execution-strategy-2026-09-24.md section 1 R2 (one decoder per language, a resolver) and section 2.3 (vector first)",
+    "docs/architecture-at-scale-and-enterprise-evolution.md:493-497 (doctrine: adopt RFC 8785 or an equally precise canonical form; number format, Unicode, negative zero and duplicate keys change digests)",
+    "RFC 8785 JSON Canonicalization Scheme sections 3.2.2 and 3.2.3 and Appendix B; RFC 8259 (JSON grammar); RFC 3629 (UTF-8); RFC 7493 (I-JSON number model)",
+    "sfx-embody/docs/transistor-model.md section 1 and docs/decisions/0013, 0015: serialization is resolver (0) code in languages/<lang>; this corpus is declared authority (1)"
+  ],
+  "rules": [
+    {
+      "ruleId": "DP1-a",
+      "statement": "RFC 8785 / JCS key order and number grammar. Strings are raw UTF-8 with no normalization. Lone surrogates and duplicate keys are refused. The C# canonical-record writer is custom."
+    },
+    {
+      "ruleId": "DP1-b",
+      "statement": "integers are exact within ±(2^53−1); doubles must be finite IEEE-754; `-0` canonicalizes to `0`; NaN and Infinity are refused."
+    },
+    {
+      "ruleId": "DP1-c",
+      "statement": "canonical timestamps take one form, `YYYY-MM-DDTHH:MM:SS.sssZ`. Other accepted inputs are normalized; anything else is refused."
+    },
+    {
+      "ruleId": "DP1-d",
+      "statement": "an unknown value is preserved under the unknown tag; a deprecated value decodes to its canonical value; an undeclared ID fails closed (`UNRESOLVED`)."
+    },
+    {
+      "ruleId": "DP1-e",
+      "statement": "F1 adds the canonical-record encoder and CE1 as **new** resolver functions. It does not change the existing graph canonicalizer or the live observation filters, so there is **zero recorded-digest drift**. F1 also produces the re-baseline list that a later unification would trigger, for sign-off at that time."
+    },
+    {
+      "ruleId": "G1",
+      "statement": "The corpus is the specification (vector first). No language runtime, Node's included, is the specification. Every language resolves these rules natively and must reproduce every expected value byte for byte."
+    },
+    {
+      "ruleId": "G2",
+      "statement": "Law 2: canonicalization decides meaning equivalence; encoding decides representation. The canonical record (normalize) is where equivalence is decided. CE1 never decides equivalence: it encodes one canonical record and decodes back to one."
+    },
+    {
+      "ruleId": "G3",
+      "statement": "Inputs: `input` is JSON text held as a string, which the reader encodes as UTF-8 with no byte-order mark added; `inputHex` is raw input bytes, used when the bytes are not well-formed UTF-8 or must carry a byte-order mark. `ce1Hex`, `reencodedHex` and every expected CE1 value are lowercase hex of the exact bytes. Canonical text is compared as UTF-8 bytes (byteLength and sha256 are given as a second check)."
+    },
+    {
+      "ruleId": "G4",
+      "statement": "Every refusal vector carries exactly one defect. The corpus does not rank defects against each other, except where CE1-1, CE1-2 and CE1-8 fix the order in which a decoder checks what it reads."
+    },
+    {
+      "ruleId": "RD1",
+      "statement": "The input must be well-formed UTF-8 (RFC 3629): no overlong forms, no encoded surrogates (ED A0 80..ED BF BF), nothing above U+10FFFF, no truncated or stray continuation bytes. Otherwise CANONICAL_RECORD_UTF8_INVALID. Invalid bytes are never replaced with U+FFFD."
+    },
+    {
+      "ruleId": "RD2",
+      "statement": "The text must be exactly one RFC 8259 JSON value, optionally surrounded by and separated with JSON whitespace (U+0020, U+0009, U+000A, U+000D). Anything else is CANONICAL_RECORD_JSON_MALFORMED. That includes a leading byte-order mark (U+FEFF); empty or whitespace-only input; a second value or other trailing content; comments; trailing commas; single-quoted strings; literals other than lowercase true, false and null (so NaN, Infinity and True); number tokens outside the RFC 8259 grammar (leading zeros, leading '+', '.5', '1.', hex); raw U+0000..U+001F inside a string; escapes other than \\\" \\\\ \\/ \\b \\f \\n \\r \\t \\uXXXX; and \\u followed by fewer than four hex digits."
+    },
+    {
+      "ruleId": "RD3",
+      "statement": "A \\uXXXX escape is one UTF-16 code unit; hex digits are case-insensitive. A high-surrogate escape (D800..DBFF) must be followed immediately by a low-surrogate escape (DC00..DFFF), and the pair is one code point. Any other surrogate escape is CANONICAL_RECORD_LONE_SURROGATE_REJECTED. That covers a lone high, a lone low, a reversed pair, or a high followed by a non-surrogate escape, a raw character or the closing quote, in member names and values alike."
+    },
+    {
+      "ruleId": "RD4",
+      "statement": "Member names are compared after unescaping, as exact code-point sequences: case-sensitive, with no Unicode normalization. A name that appears twice in one object is CANONICAL_RECORD_DUPLICATE_KEY_REJECTED, even when the two values are equal and however deeply the object is nested. Duplicates are never resolved by keeping the first or the last."
+    },
+    {
+      "ruleId": "RD5",
+      "statement": "Container depth: the outermost array or object is at depth 1, and a container held as an element or member value of a container at depth d is at depth d+1. Scalars do not count. A container deeper than 64 is CANONICAL_RECORD_DEPTH_LIMIT_EXCEEDED on reading and CE1_DEPTH_LIMIT_EXCEEDED on decoding."
+    },
+    {
+      "ruleId": "NUM1",
+      "statement": "Each number token is converted to the nearest IEEE-754 binary64 value, rounding half to even (the I-JSON/RFC 8785 number model). From then on the token's spelling never decides anything; only that value does. 1, 1.0, 1e0, 10e-1 and 0.1e1 are one value (law 2)."
+    },
+    {
+      "ruleId": "NUM2",
+      "statement": "A token whose nearest double is +/-Infinity (1e400, or a 401-digit integer) is CANONICAL_RECORD_NUMBER_NOT_FINITE. A token that underflows becomes 0. NaN and Infinity are not JSON (RD2)."
+    },
+    {
+      "ruleId": "NUM3",
+      "statement": "-0 canonicalizes to 0 (DP1-b)."
+    },
+    {
+      "ruleId": "NUM4",
+      "statement": "Integer class: an integral value v with |v| <= 2^53-1 (9007199254740991). These values are exact in every language."
+    },
+    {
+      "ruleId": "NUM5",
+      "statement": "An integral value v with 2^53-1 < |v| < 10^21 is CANONICAL_RECORD_INTEGER_OUT_OF_RANGE, whether it was written as an integer literal (2^53, 2^53+1, int64/uint64 values) or with a fraction or exponent (1e16, 9007199254740993.0). This range cannot stay exact in every language (DP1-b), and silent rounding would change meaning. Its JCS form would also be an integer literal outside the exact range, which this rule would refuse on re-reading, breaking idempotence (REC2)."
+    },
+    {
+      "ruleId": "NUM6",
+      "statement": "Double class: every other finite value. That means non-integral values, plus integral values with |v| >= 10^21, whose JCS form carries an exponent (1e+21). An integer literal of 10^21 or more is a double and may round: 999999999999999999999 becomes 1e+21."
+    },
+    {
+      "ruleId": "NUM7",
+      "statement": "Numbers are written per RFC 8785 section 3.2.2.3, the ECMAScript Number::toString algorithm: shortest round-trip digits; plain notation for 10^-6 <= |v| < 10^21; otherwise exponent form with lowercase 'e' and an explicit '+' or '-'; no trailing zeros and no leading '+'. Integer-class values are therefore written as plain digits."
+    },
+    {
+      "ruleId": "STR1",
+      "statement": "Strings and member names are sequences of Unicode scalar values, carried as raw UTF-8 with no Unicode normalization (NFC/NFD/NFKC), no case folding and no byte-order-mark stripping. Noncharacters (U+FFFE, U+FFFF, U+FDD0, U+1FFFE) and private-use characters are ordinary values."
+    },
+    {
+      "ruleId": "STR2",
+      "statement": "Strings are written escaping exactly what RFC 8785 section 3.2.2.2 escapes: U+0022 as \\\", U+005C as \\\\, U+0008 as \\b, U+0009 as \\t, U+000A as \\n, U+000C as \\f, U+000D as \\r, and every other U+0000..U+001F as \\u00xx with lowercase hex. Everything else is written raw, including '/', '<', '>', '&', U+007F, U+0080..U+009F, U+2028, U+2029, U+FEFF, private-use and astral characters."
+    },
+    {
+      "ruleId": "KEY1",
+      "statement": "Object members are written in ascending order of their names, compared as unsigned arrays of UTF-16 code units, with a proper prefix first (RFC 8785 section 3.2.3). That is not code-point order (which differs for astral versus U+E000..U+FFFF names), not UTF-8 byte order, not locale collation, not insertion order, and not numeric order for integer-like names."
+    },
+    {
+      "ruleId": "KEY2",
+      "statement": "Arrays keep their order. No whitespace is written. The output is UTF-8 with no byte-order mark."
+    },
+    {
+      "ruleId": "REC1",
+      "statement": "canonical(x) is the JCS writer (NUM7, STR2, KEY1, KEY2) applied to the typed value (TYP, TS, ENUM) of the value read from x (RD, NUM). A normalize vector gives the canonical text, its UTF-8 byteLength, and sha256 as 'sha256:' followed by the lowercase hex SHA-256 of those bytes."
+    },
+    {
+      "ruleId": "REC2",
+      "statement": "Canonicalization is idempotent: canonical(canonical(x)) = canonical(x) under the same record type. Equal records give identical bytes, in canonical text and in CE1."
+    },
+    {
+      "ruleId": "REC3",
+      "statement": "Presence is preserved: an absent member stays absent and null stays null. Nothing is defaulted, dropped or synthesized. Empty strings, empty arrays, empty objects, false and 0 are values."
+    },
+    {
+      "ruleId": "TYP1",
+      "statement": "A value is a timestamp or an enum only because a declaration says so; a bare string is never guessed. Each vector names a recordType, and 'any' means no declaration. A record type declares fields by name, and a field type is one of: {type:any}, {type:timestamp}, {type:enum, dictionary}, {type:array, items:<field type>}, {type:record, recordType}. A member the record type does not declare is 'any', and everything below an 'any' position is 'any'."
+    },
+    {
+      "ruleId": "TYP2",
+      "statement": "Every declared position (the root under a record type, a declared field, or an array item under a declared items type) admits null, which stays null. Otherwise: a timestamp position admits a string in the TS2 grammar, and anything else, a number included, is CANONICAL_RECORD_TIMESTAMP_REJECTED. An enum position admits any string, and anything else is CANONICAL_RECORD_ENUM_VALUE_REJECTED. An array position admits an array and a record position an object; anything else is CANONICAL_RECORD_FIELD_TYPE_REJECTED, with no coercion."
+    },
+    {
+      "ruleId": "TYP3",
+      "statement": "The record types and dictionaries in this corpus are test-local declarations for conformance only (testOnly: true). They are not estate authority and not the protocol dictionary."
+    },
+    {
+      "ruleId": "TS1",
+      "statement": "The canonical timestamp is YYYY-MM-DDTHH:MM:SS.sssZ: 24 characters, exactly three fraction digits, uppercase T and Z. It is UTC on the proleptic Gregorian calendar, with years 0001..9999 (DP1-c)."
+    },
+    {
+      "ruleId": "TS2",
+      "statement": "Accepted input grammar, ASCII digits [0-9] only: YYYY '-' MM '-' DD 'T' HH ':' MM ':' SS, then optionally '.' followed by 1 to 9 digits, then 'Z' or '+00:00'. This admits the canonical form and the forms already in live testimony: C# '.fffffff' with Z, Python isoformat() '.ffffff' with '+00:00', Python isoformat() with no fraction (microsecond 0) and '+00:00', and Node toISOString() '.sssZ'."
+    },
+    {
+      "ruleId": "TS3",
+      "statement": "Normalization keeps the first three fraction digits and pads with zeros to three. It truncates and never rounds, so .9999999 becomes .999 and never the next second. It writes Z."
+    },
+    {
+      "ruleId": "TS4",
+      "statement": "Everything else is CANONICAL_RECORD_TIMESTAMP_REJECTED. That includes any other offset (+01:00, -00:00), lowercase t or z, a space or other separator in place of T, missing seconds, date-only or time-only strings, a '.' with no digits or with more than 9, second 60, hour 24, a month or day outside the calendar (2025-02-29), year 0000, surrounding whitespace, and non-ASCII digits."
+    },
+    {
+      "ruleId": "TS5",
+      "statement": "CE1 carries a timestamp as signed epoch milliseconds: UTC milliseconds since 1970-01-01T00:00:00.000Z, negative before it, zigzag-encoded as a varint. The admitted range is -62135596800000 (0001-01-01T00:00:00.000Z) to 253402300799999 (9999-12-31T23:59:59.999Z)."
+    },
+    {
+      "ruleId": "ENUM1",
+      "statement": "A dictionary is a set of entries {id, value, status}. Ids are non-negative integers <= 2^53-1, and ids and values are each unique within the dictionary. Status is current or deprecated, and a deprecated entry names a canonicalValue that is a current entry of the same dictionary. An id is never reused or reassigned."
+    },
+    {
+      "ruleId": "ENUM2",
+      "statement": "Normalize: a string equal to a current value is kept. A string equal to a deprecated value becomes that entry's canonicalValue. Any other string is unknown and is preserved unchanged. Matching is exact: case-sensitive, whitespace-sensitive and without normalization (DP1-d)."
+    },
+    {
+      "ruleId": "ENUM3",
+      "statement": "Encode: a current value is written as 0x50 followed by uvarint(id). An unknown value is written as 0x51 followed by uvarint(UTF-8 byteLength) and its bytes. No id is ever invented for an undeclared value, and a deprecated id is never emitted (law 3)."
+    },
+    {
+      "ruleId": "ENUM4",
+      "statement": "Decode: 0x50 with a current id gives its value. With a deprecated id it gives the entry's canonicalValue, and re-encoding then emits the canonical id. With an id the dictionary does not declare it fails closed with CE1_ENUM_ID_UNRESOLVED (DP1-d, law 3). 0x51 carrying a value the dictionary declares, current or deprecated, is CE1_ENUM_NON_CANONICAL, because that value has an id."
+    },
+    {
+      "ruleId": "ENUM5",
+      "statement": "The dictionary is the one the position declares. The same value may carry different ids in different dictionaries, and a decoder never guesses a dictionary."
+    },
+    {
+      "ruleId": "CE1-0",
+      "statement": "CE1 is a minimal value codec and is not the wire. It carries no preamble, magic or version byte, no dictionaryDigest, no canonicalGraphDigest or other graph reference, no graph-local symbol refs, no frames, no document length prefix and no text encoding (base64 or hex are only notations). One CE1 byte string is exactly one canonical record. Members named like wire concepts (dictionaryDigest, cellRef, frame, magic, glyph, observationKey) are ordinary data, and CE1 never strips, derives or interprets them. CE1 does not touch the D5 gate."
+    },
+    {
+      "ruleId": "CE1-1",
+      "statement": "Every value starts with a one-byte tag from ce1.tags. A byte that is not in the table is CE1_TAG_UNSUPPORTED, and that check comes before the type check in CE1-9."
+    },
+    {
+      "ruleId": "CE1-2",
+      "statement": "A varint is unsigned LEB128: least-significant 7-bit group first, with the high bit as the continuation flag. It must be minimal, so a multi-byte varint whose final byte is 0x00 is CE1_VARINT_NON_CANONICAL. It is at most 8 bytes, so an 8th byte with the continuation bit set is CE1_VARINT_LIMIT_EXCEEDED, and the decoder reads no further. These checks apply while the varint is read, before its value is used. Every in-domain value fits: zigzag(+/-(2^53-1)) is below 2^54, which is 8 groups of 7 bits."
+    },
+    {
+      "ruleId": "CE1-3",
+      "statement": "Signed values (int, timestamp) use zigzag: z = 2n for n >= 0 and z = -2n-1 for n < 0, so 0,-1,1,-2 map to 0,1,2,3. z reaches 2^54-2, so the arithmetic must be exact beyond 2^53."
+    },
+    {
+      "ruleId": "CE1-4",
+      "statement": "int (0x03) carries integer-class values only (NUM4): the tag, then varint(zigzag(n)). A decoded |n| > 2^53-1 is CE1_INTEGER_OUT_OF_RANGE."
+    },
+    {
+      "ruleId": "CE1-5",
+      "statement": "double (0x04) carries double-class values only (NUM6): the tag, then 8 bytes of IEEE-754 binary64, big-endian. How int and double are told apart: after canonicalization, an integral value with |v| <= 2^53-1 is always 0x03, so 1, 1.0 and 1e0 are all 03 02. Every other admitted value is 0x04. The only integral doubles are |v| >= 10^21, written as their exact binary64 bits (1e21 is 04 444b1ae4d6e2ef50). On decode: NaN (any payload) or +/-Infinity is CE1_DOUBLE_NOT_FINITE. -0.0, +0.0, or any integral value with |d| <= 2^53-1 is CE1_DOUBLE_NON_CANONICAL. An integral value with 2^53-1 < |d| < 10^21 is CE1_INTEGER_OUT_OF_RANGE."
+    },
+    {
+      "ruleId": "CE1-6",
+      "statement": "string (0x05): the tag, then uvarint(UTF-8 byte length), then the bytes. There is no terminator, and the length counts bytes, not UTF-16 units or code points. The bytes must be well-formed UTF-8, otherwise CE1_UTF8_INVALID."
+    },
+    {
+      "ruleId": "CE1-7",
+      "statement": "array (0x06): uvarint(count), then count tagged values. map (0x07): uvarint(count), then count members. A member is a key, written untagged as uvarint(UTF-8 byte length) and the bytes, then a tagged value. Keys appear in strictly ascending UTF-16 code-unit order (KEY1). A key equal to or before its predecessor is CE1_MAP_KEY_ORDER_REJECTED. UTF-8 byte order is not the order: U+FFFF (EF BF BF) sorts after U+1F600 (F0 9F 98 80)."
+    },
+    {
+      "ruleId": "CE1-8",
+      "statement": "Read bounds: a string or key length, an array or map count, or an enum id above 2^53-1 is CE1_VARINT_OUT_OF_RANGE, checked before any use or dictionary lookup. A string or key length, or an array or map count, larger than the number of bytes remaining is CE1_TRUNCATED, checked before allocating. Input that ends inside a value, including empty input, is CE1_TRUNCATED. Nesting deeper than 64 (RD5 counting) is CE1_DEPTH_LIMIT_EXCEEDED. Any byte after the one top-level value is CE1_TRAILING_BYTES_REJECTED."
+    },
+    {
+      "ruleId": "CE1-9",
+      "statement": "Decoding is type-aware. The declared type of each position admits these tags: any admits 0x01..0x07; timestamp admits 0x60; enum admits 0x50 and 0x51; array admits 0x06; record admits 0x07; every position admits 0x00. A declared tag the position does not admit is CE1_TAG_TYPE_REJECTED. This keeps encode(decode(b)) = b: a string tag cannot hide a declared timestamp or enum, and a timestamp or enum tag cannot appear where nothing is declared."
+    },
+    {
+      "ruleId": "CE1-10",
+      "statement": "timestamp (0x60): the tag, then varint(zigzag(epoch milliseconds)) per TS5. A value outside the TS5 range is CE1_TIMESTAMP_OUT_OF_RANGE. It decodes to the TS1 string."
+    },
+    {
+      "ruleId": "CE1-11",
+      "statement": "Laws: decode(encode(x)) = x for every canonical record x. encode(decode(b)) = b for every b that decode accepts, with one exception: a deprecated enum id re-encodes to its canonical id, and the decode vector gives reencodedHex. Equal canonical records give identical bytes. No id is invented."
+    },
+    {
+      "ruleId": "CE1-12",
+      "statement": "A decoded value is compared through the canonical writer: canonical(decode(b)) must equal the expected canonical text byte for byte."
+    },
+    {
+      "ruleId": "L1",
+      "statement": "decode(encode(x)) = x for every canonical record x."
+    },
+    {
+      "ruleId": "L2",
+      "statement": "encode(decode(b)) = b for every CE1 byte string b that decode accepts, with the one named exception that a deprecated enum id re-encodes to its canonical id (L5, CE1-11)."
+    },
+    {
+      "ruleId": "L3",
+      "statement": "Equal canonical records give identical bytes, in canonical text and in CE1."
+    },
+    {
+      "ruleId": "L4",
+      "statement": "No wire id is ever invented for an undeclared value (law 3, ENUM3)."
+    },
+    {
+      "ruleId": "L5",
+      "statement": "A deprecated enum id decodes to its canonical value (DP1-d, ENUM4)."
+    },
+    {
+      "ruleId": "L6",
+      "statement": "An undeclared enum id fails closed with CE1_ENUM_ID_UNRESOLVED (DP1-d)."
+    }
+  ],
+  "failureCodes": [
+    {
+      "code": "CANONICAL_RECORD_UTF8_INVALID",
+      "stage": "normalize",
+      "rule": "RD1",
+      "meaning": "Input bytes are not well-formed UTF-8."
+    },
+    {
+      "code": "CANONICAL_RECORD_JSON_MALFORMED",
+      "stage": "normalize",
+      "rule": "RD2",
+      "meaning": "Input is not exactly one RFC 8259 JSON value."
+    },
+    {
+      "code": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED",
+      "stage": "normalize",
+      "rule": "RD3",
+      "meaning": "A \\u escape yields an unpaired surrogate."
+    },
+    {
+      "code": "CANONICAL_RECORD_DUPLICATE_KEY_REJECTED",
+      "stage": "normalize",
+      "rule": "RD4",
+      "meaning": "A member name appears twice in one object."
+    },
+    {
+      "code": "CANONICAL_RECORD_DEPTH_LIMIT_EXCEEDED",
+      "stage": "normalize",
+      "rule": "RD5",
+      "meaning": "Container depth above 64."
+    },
+    {
+      "code": "CANONICAL_RECORD_NUMBER_NOT_FINITE",
+      "stage": "normalize",
+      "rule": "NUM2",
+      "meaning": "A number's nearest double is infinite."
+    },
+    {
+      "code": "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE",
+      "stage": "normalize",
+      "rule": "NUM5",
+      "meaning": "An integral value with 2^53-1 < |v| < 10^21."
+    },
+    {
+      "code": "CANONICAL_RECORD_TIMESTAMP_REJECTED",
+      "stage": "normalize",
+      "rule": "TYP2/TS4",
+      "meaning": "A declared timestamp position holds a non-string or a string outside the TS2 grammar or calendar."
+    },
+    {
+      "code": "CANONICAL_RECORD_ENUM_VALUE_REJECTED",
+      "stage": "normalize",
+      "rule": "TYP2",
+      "meaning": "A declared enum position holds a non-string, non-null value."
+    },
+    {
+      "code": "CANONICAL_RECORD_FIELD_TYPE_REJECTED",
+      "stage": "normalize",
+      "rule": "TYP2",
+      "meaning": "A declared array or record position holds a value of another JSON type."
+    },
+    {
+      "code": "CE1_TRUNCATED",
+      "stage": "decode",
+      "rule": "CE1-8",
+      "meaning": "Input ends inside a value, or a length or count exceeds the remaining bytes."
+    },
+    {
+      "code": "CE1_TRAILING_BYTES_REJECTED",
+      "stage": "decode",
+      "rule": "CE1-8",
+      "meaning": "Bytes follow the one top-level value."
+    },
+    {
+      "code": "CE1_TAG_UNSUPPORTED",
+      "stage": "decode",
+      "rule": "CE1-1",
+      "meaning": "The tag byte is not in the CE1 tag table."
+    },
+    {
+      "code": "CE1_TAG_TYPE_REJECTED",
+      "stage": "decode",
+      "rule": "CE1-9",
+      "meaning": "A declared tag that the position's declared type does not admit."
+    },
+    {
+      "code": "CE1_VARINT_NON_CANONICAL",
+      "stage": "decode",
+      "rule": "CE1-2",
+      "meaning": "A multi-byte varint ends in 0x00."
+    },
+    {
+      "code": "CE1_VARINT_LIMIT_EXCEEDED",
+      "stage": "decode",
+      "rule": "CE1-2",
+      "meaning": "A varint longer than 8 bytes."
+    },
+    {
+      "code": "CE1_VARINT_OUT_OF_RANGE",
+      "stage": "decode",
+      "rule": "CE1-8",
+      "meaning": "A length, count or enum id above 2^53-1."
+    },
+    {
+      "code": "CE1_INTEGER_OUT_OF_RANGE",
+      "stage": "decode",
+      "rule": "CE1-4/CE1-5",
+      "meaning": "An int beyond +/-(2^53-1), or a double carrying an integral value in (2^53-1, 10^21)."
+    },
+    {
+      "code": "CE1_DOUBLE_NOT_FINITE",
+      "stage": "decode",
+      "rule": "CE1-5",
+      "meaning": "A double carrying NaN or +/-Infinity."
+    },
+    {
+      "code": "CE1_DOUBLE_NON_CANONICAL",
+      "stage": "decode",
+      "rule": "CE1-5",
+      "meaning": "A double carrying -0.0, +0.0 or an integral value within +/-(2^53-1)."
+    },
+    {
+      "code": "CE1_UTF8_INVALID",
+      "stage": "decode",
+      "rule": "CE1-6",
+      "meaning": "String, key or unknown-enum bytes are not well-formed UTF-8."
+    },
+    {
+      "code": "CE1_MAP_KEY_ORDER_REJECTED",
+      "stage": "decode",
+      "rule": "CE1-7",
+      "meaning": "Map keys are not strictly ascending in UTF-16 code-unit order (duplicates included)."
+    },
+    {
+      "code": "CE1_ENUM_ID_UNRESOLVED",
+      "stage": "decode",
+      "rule": "ENUM4",
+      "meaning": "An enum id the declared dictionary does not declare (fail closed, DP1-d)."
+    },
+    {
+      "code": "CE1_ENUM_NON_CANONICAL",
+      "stage": "decode",
+      "rule": "ENUM4",
+      "meaning": "The unknown-enum tag carries a declared value."
+    },
+    {
+      "code": "CE1_TIMESTAMP_OUT_OF_RANGE",
+      "stage": "decode",
+      "rule": "CE1-10",
+      "meaning": "Epoch milliseconds outside 0001-01-01T00:00:00.000Z..9999-12-31T23:59:59.999Z."
+    },
+    {
+      "code": "CE1_DEPTH_LIMIT_EXCEEDED",
+      "stage": "decode",
+      "rule": "CE1-8",
+      "meaning": "Container depth above 64."
+    }
+  ],
+  "ce1": {
+    "codecId": "CE1",
+    "notTheWire": "CE1 is the minimal value codec that proves the canonical byte contract (barrier B) with no wire change. It has no preamble, no dictionaryDigest, no graph reference and no frames (CE1-0). The wire frame is U5, behind D5, and is not specified here.",
+    "tags": [
+      {
+        "tag": "0x00",
+        "name": "null",
+        "payload": "none",
+        "admittedAt": "every position"
+      },
+      {
+        "tag": "0x01",
+        "name": "false",
+        "payload": "none",
+        "admittedAt": "any"
+      },
+      {
+        "tag": "0x02",
+        "name": "true",
+        "payload": "none",
+        "admittedAt": "any"
+      },
+      {
+        "tag": "0x03",
+        "name": "int",
+        "payload": "varint(zigzag(n)), |n| <= 2^53-1",
+        "admittedAt": "any"
+      },
+      {
+        "tag": "0x04",
+        "name": "double",
+        "payload": "8 bytes IEEE-754 binary64 big-endian, double class only",
+        "admittedAt": "any"
+      },
+      {
+        "tag": "0x05",
+        "name": "string",
+        "payload": "uvarint(UTF-8 byte length) + bytes",
+        "admittedAt": "any"
+      },
+      {
+        "tag": "0x06",
+        "name": "array",
+        "payload": "uvarint(count) + count tagged values",
+        "admittedAt": "any, array"
+      },
+      {
+        "tag": "0x07",
+        "name": "map",
+        "payload": "uvarint(count) + count x (untagged key: uvarint(UTF-8 byte length) + bytes; tagged value), keys strictly ascending in UTF-16 code-unit order",
+        "admittedAt": "any, record"
+      },
+      {
+        "tag": "0x50",
+        "name": "enum",
+        "payload": "uvarint(id) in the position's declared dictionary",
+        "admittedAt": "enum"
+      },
+      {
+        "tag": "0x51",
+        "name": "unknown enum",
+        "payload": "uvarint(UTF-8 byte length) + bytes of a value the dictionary does not declare",
+        "admittedAt": "enum"
+      },
+      {
+        "tag": "0x60",
+        "name": "timestamp",
+        "payload": "varint(zigzag(epoch milliseconds)) within TS5",
+        "admittedAt": "timestamp"
+      }
+    ],
+    "varint": {
+      "encoding": "unsigned LEB128, least-significant group first",
+      "minimal": true,
+      "maxBytes": 8,
+      "signed": "zigzag",
+      "maxIntegerMagnitude": 9007199254740991,
+      "maxLengthCountOrId": 9007199254740991
+    },
+    "maxDepth": 64,
+    "timestampRangeMs": {
+      "min": -62135596800000,
+      "max": 253402300799999
+    }
+  },
+  "recordTypes": {
+    "timed": {
+      "testOnly": true,
+      "note": "Test-local record type: one timestamp field and one array-of-timestamps field.",
+      "fields": {
+        "at": {
+          "type": "timestamp"
+        },
+        "atList": {
+          "type": "array",
+          "items": {
+            "type": "timestamp"
+          }
+        }
+      }
+    },
+    "signalled": {
+      "testOnly": true,
+      "note": "Test-local record type: enum fields bound to the two test-local dictionaries.",
+      "fields": {
+        "signal": {
+          "type": "enum",
+          "dictionary": "test-only.signal"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "enum",
+            "dictionary": "test-only.signal"
+          }
+        },
+        "lane": {
+          "type": "enum",
+          "dictionary": "test-only.lane"
+        }
+      }
+    },
+    "observed": {
+      "testOnly": true,
+      "note": "Test-local record type: typing reaches a nested declared record; payload is declared any.",
+      "fields": {
+        "observedAt": {
+          "type": "timestamp"
+        },
+        "signal": {
+          "type": "enum",
+          "dictionary": "test-only.signal"
+        },
+        "detail": {
+          "type": "record",
+          "recordType": "timed"
+        },
+        "payload": {
+          "type": "any"
+        }
+      }
+    }
+  },
+  "dictionaries": {
+    "test-only.signal": {
+      "testOnly": true,
+      "note": "TEST-ONLY. Synthetic vocabulary and IDs for this corpus. Not the protocol dictionary (U4, not authorized), not a real vocabulary, and its IDs must never appear outside conformance tests.",
+      "entries": [
+        {
+          "id": 0,
+          "value": "idle",
+          "status": "current"
+        },
+        {
+          "id": 1,
+          "value": "go",
+          "status": "current"
+        },
+        {
+          "id": 2,
+          "value": "hold",
+          "status": "current"
+        },
+        {
+          "id": 3,
+          "value": "stop",
+          "status": "current"
+        },
+        {
+          "id": 4,
+          "value": "amber",
+          "status": "deprecated",
+          "canonicalValue": "hold"
+        },
+        {
+          "id": 200,
+          "value": "arr\u00eat",
+          "status": "current"
+        },
+        {
+          "id": 201,
+          "value": "halt",
+          "status": "deprecated",
+          "canonicalValue": "stop"
+        }
+      ],
+      "undeclaredIds": "Every id not listed (for example 5, 127, 128, 199, 202) is undeclared."
+    },
+    "test-only.lane": {
+      "testOnly": true,
+      "note": "TEST-ONLY. A second synthetic dictionary: the same value can carry a different id in a different dictionary; the position's declaration selects the dictionary.",
+      "entries": [
+        {
+          "id": 0,
+          "value": "north",
+          "status": "current"
+        },
+        {
+          "id": 1,
+          "value": "south",
+          "status": "current"
+        },
+        {
+          "id": 2,
+          "value": "go",
+          "status": "current"
+        }
+      ],
+      "undeclaredIds": "Every id not listed is undeclared."
+    }
+  },
+  "vectorFamilies": {
+    "normalize": "Read input (or inputHex) under recordType. Assert that the canonical text bytes, byteLength and sha256 equal expected; that encode gives expected.ce1Hex; that canonical(decode(ce1Hex)) = canonical; and that canonical(canonical) = canonical.",
+    "roundtrip": "canonical is a canonical record under recordType. Assert that encode(read(canonical)) = expected.ce1Hex, that canonical(decode(expected.ce1Hex)) = canonical, and that canonical is a fixed point.",
+    "decode": "Decode ce1Hex under recordType, for unknown, deprecated and undeclared enum ids. Assert either canonical(decode) = expected.canonical and encode(decode) = expected.reencodedHex, or the failure expected.failureCode.",
+    "refuse": "stage normalize: reading or normalizing input/inputHex fails with expected.failureCode. stage decode: decoding ce1Hex fails with expected.failureCode. No partial output is produced."
+  },
+  "counts": {
+    "total": 172,
+    "byCategory": {
+      "presence": 12,
+      "primitives": 16,
+      "number-boundaries": 20,
+      "unicode-escapes": 28,
+      "key-order": 14,
+      "nested-arrays": 14,
+      "enums": 20,
+      "timestamps": 12,
+      "roundtrip-bounds": 20,
+      "non-wire-guards": 16
+    },
+    "byFamily": {
+      "normalize": 72,
+      "roundtrip": 20,
+      "refuse": 73,
+      "decode": 7
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "presence-empty-object",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "any",
+      "purpose": "An empty object is a value: it stays {} and encodes as a zero-member map.",
+      "rules": [
+        "REC3",
+        "CE1-7"
+      ],
+      "input": "{ }",
+      "expected": {
+        "canonical": "{}",
+        "byteLength": 2,
+        "sha256": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "ce1Hex": "0700"
+      }
+    },
+    {
+      "vectorId": "presence-null-member-kept",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "any",
+      "purpose": "A member whose value is null is present: it is neither dropped nor turned into absence.",
+      "rules": [
+        "REC3"
+      ],
+      "input": "{\"a\":null}",
+      "expected": {
+        "canonical": "{\"a\":null}",
+        "byteLength": 10,
+        "sha256": "sha256:d091f9c83c091f79652fe8786375b3fe4ce0861a56f5bfbafedbe431877ff0e8",
+        "ce1Hex": "0701016100"
+      }
+    },
+    {
+      "vectorId": "presence-empty-values-kept",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "any",
+      "purpose": "Empty string, empty array, empty object, false and 0 are all values; none is dropped or defaulted.",
+      "rules": [
+        "REC3",
+        "KEY1"
+      ],
+      "input": "{\"e\":0,\"d\":false,\"c\":{},\"b\":[],\"a\":\"\"}",
+      "expected": {
+        "canonical": "{\"a\":\"\",\"b\":[],\"c\":{},\"d\":false,\"e\":0}",
+        "byteLength": 38,
+        "sha256": "sha256:73be303d6357e014cf9b054a07ab162dfd1497f530e64863898def6ae0b29156",
+        "ce1Hex": "070501610500016206000163070001640101650300"
+      }
+    },
+    {
+      "vectorId": "presence-null-array-items",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "any",
+      "purpose": "Null array items keep their positions; arrays are never compacted.",
+      "rules": [
+        "REC3",
+        "KEY2"
+      ],
+      "input": "[null, null]",
+      "expected": {
+        "canonical": "[null,null]",
+        "byteLength": 11,
+        "sha256": "sha256:95cb9b4f84ceff132cc7a875d8c192bf4997016a939ee64141c1fd628c0e8738",
+        "ce1Hex": "06020000"
+      }
+    },
+    {
+      "vectorId": "presence-nested-null-roundtrip",
+      "family": "roundtrip",
+      "category": "presence",
+      "recordType": "any",
+      "purpose": "A nested member holding null encodes as a key followed by the null tag; absence is not encoded at all.",
+      "rules": [
+        "REC3",
+        "CE1-7",
+        "CE1-11"
+      ],
+      "canonical": "{\"a\":{\"b\":null}}",
+      "expected": {
+        "ce1Hex": "070101610701016200"
+      }
+    },
+    {
+      "vectorId": "presence-typed-absent-stays-absent",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "timed",
+      "purpose": "A declared field that is absent stays absent: no default and no synthesized member; an undeclared member is carried as any.",
+      "rules": [
+        "REC3",
+        "TYP1"
+      ],
+      "input": "{\"note\":\"x\"}",
+      "expected": {
+        "canonical": "{\"note\":\"x\"}",
+        "byteLength": 12,
+        "sha256": "sha256:be7d6db86e0c5b0b496c4f424a10de3e76ea9752b7ce20b3e0700e2f24d8089e",
+        "ce1Hex": "0701046e6f7465050178"
+      }
+    },
+    {
+      "vectorId": "presence-typed-timestamp-null",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "timed",
+      "purpose": "A declared timestamp field may hold null; it stays null and encodes with the null tag, never 0x60.",
+      "rules": [
+        "TYP2",
+        "CE1-9"
+      ],
+      "input": "{\"at\":null}",
+      "expected": {
+        "canonical": "{\"at\":null}",
+        "byteLength": 11,
+        "sha256": "sha256:246e68234b481e1cb348fe77784a05cac1adfd1e615e82f8a7dbe159e1348f2b",
+        "ce1Hex": "070102617400"
+      }
+    },
+    {
+      "vectorId": "presence-typed-enum-null",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "signalled",
+      "purpose": "A declared enum field may hold null; it stays null and encodes with the null tag, never 0x50 or 0x51.",
+      "rules": [
+        "TYP2",
+        "CE1-9"
+      ],
+      "input": "{\"signal\":null}",
+      "expected": {
+        "canonical": "{\"signal\":null}",
+        "byteLength": 15,
+        "sha256": "sha256:59f6ebc2d25a68214257388333598c33bff315040e19e1b4db53a7fa1e8f8d66",
+        "ce1Hex": "0701067369676e616c00"
+      }
+    },
+    {
+      "vectorId": "presence-typed-array-null-item",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "timed",
+      "purpose": "A null item inside a declared array of timestamps stays null while its sibling is normalized.",
+      "rules": [
+        "TYP2",
+        "TS3"
+      ],
+      "input": "{\"atList\":[null,\"2026-09-24T12:00:00Z\"]}",
+      "expected": {
+        "canonical": "{\"atList\":[null,\"2026-09-24T12:00:00.000Z\"]}",
+        "byteLength": 44,
+        "sha256": "sha256:2f153010196efeb90f347c015cdb38f692f80e34b0256bfe68a45878fd843a17",
+        "ce1Hex": "07010661744c6973740602006080b8cbb49a68"
+      }
+    },
+    {
+      "vectorId": "presence-typed-record-null",
+      "family": "normalize",
+      "category": "presence",
+      "recordType": "observed",
+      "purpose": "A declared nested record field may hold null.",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "{\"detail\":null}",
+      "expected": {
+        "canonical": "{\"detail\":null}",
+        "byteLength": 15,
+        "sha256": "sha256:1ebb47058e1160de3e3c4e668078e68071355a168892b23511be864ae38f428b",
+        "ce1Hex": "07010664657461696c00"
+      }
+    },
+    {
+      "vectorId": "presence-typed-root-not-object",
+      "family": "refuse",
+      "category": "presence",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "A record type applies to an object: an array at a record-typed root is refused.",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "[]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_FIELD_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "presence-typed-nulls-roundtrip",
+      "family": "roundtrip",
+      "category": "presence",
+      "recordType": "observed",
+      "purpose": "Null at every kind of declared position (timestamp, enum, nested record member) round-trips as 0x00.",
+      "rules": [
+        "TYP2",
+        "CE1-9",
+        "CE1-11"
+      ],
+      "canonical": "{\"detail\":{\"at\":null},\"observedAt\":null,\"signal\":null}",
+      "expected": {
+        "ce1Hex": "07030664657461696c0701026174000a6f62736572766564417400067369676e616c00"
+      }
+    },
+    {
+      "vectorId": "primitive-null",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "A top-level null is a canonical record.",
+      "rules": [
+        "REC1",
+        "CE1-1"
+      ],
+      "input": "null",
+      "expected": {
+        "canonical": "null",
+        "byteLength": 4,
+        "sha256": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+        "ce1Hex": "00"
+      }
+    },
+    {
+      "vectorId": "primitive-true",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "true encodes as 0x02.",
+      "rules": [
+        "CE1-1"
+      ],
+      "input": "true",
+      "expected": {
+        "canonical": "true",
+        "byteLength": 4,
+        "sha256": "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+        "ce1Hex": "02"
+      }
+    },
+    {
+      "vectorId": "primitive-false",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "false encodes as 0x01.",
+      "rules": [
+        "CE1-1"
+      ],
+      "input": "false",
+      "expected": {
+        "canonical": "false",
+        "byteLength": 5,
+        "sha256": "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+        "ce1Hex": "01"
+      }
+    },
+    {
+      "vectorId": "primitive-empty-string",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "The empty string has length 0 and no terminator.",
+      "rules": [
+        "CE1-6"
+      ],
+      "input": "\"\"",
+      "expected": {
+        "canonical": "\"\"",
+        "byteLength": 2,
+        "sha256": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+        "ce1Hex": "0500"
+      }
+    },
+    {
+      "vectorId": "primitive-zero",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "0 is an integer: 0x03 then zigzag 0.",
+      "rules": [
+        "NUM4",
+        "CE1-4"
+      ],
+      "input": "0",
+      "expected": {
+        "canonical": "0",
+        "byteLength": 1,
+        "sha256": "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+        "ce1Hex": "0300"
+      }
+    },
+    {
+      "vectorId": "primitive-minus-one",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "-1 zigzags to 1.",
+      "rules": [
+        "NUM4",
+        "CE1-3"
+      ],
+      "input": "-1",
+      "expected": {
+        "canonical": "-1",
+        "byteLength": 2,
+        "sha256": "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464",
+        "ce1Hex": "0301"
+      }
+    },
+    {
+      "vectorId": "primitive-whitespace-removed",
+      "family": "normalize",
+      "category": "primitives",
+      "recordType": "any",
+      "purpose": "JSON whitespace (space, tab, CR, LF) around tokens is removed; members are ordered.",
+      "rules": [
+        "RD2",
+        "KEY1",
+        "KEY2"
+      ],
+      "input": " \t\r\n{ \"b\" : [ true , false , null ] ,\n \"a\" : \"x\" } \n",
+      "expected": {
+        "canonical": "{\"a\":\"x\",\"b\":[true,false,null]}",
+        "byteLength": 31,
+        "sha256": "sha256:c9fcc885cf2f92069b2601116561d861be8146d89dba45906f7785e3793f3c35",
+        "ce1Hex": "0702016105017801620603020100"
+      }
+    },
+    {
+      "vectorId": "primitive-literal-case-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Literals are lowercase only.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "True",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-nan-literal-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "NaN is not JSON (Python json.loads accepts it by default).",
+      "rules": [
+        "RD2",
+        "NUM2"
+      ],
+      "input": "NaN",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-infinity-literal-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "-Infinity is not JSON.",
+      "rules": [
+        "RD2",
+        "NUM2"
+      ],
+      "input": "[-Infinity]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-leading-zero-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A number with a leading zero is outside the RFC 8259 grammar.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "[01]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-plus-sign-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A leading plus sign is outside the RFC 8259 grammar.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "[+1]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-bare-point-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A fraction needs digits after the point.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "[1.]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-trailing-comma-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Trailing commas are not JSON.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "[1,]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-empty-input-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Empty input carries no value.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "primitive-two-values-refused",
+      "family": "refuse",
+      "category": "primitives",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Exactly one value: two concatenated records (a log line pair) are refused, not merged or split.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "{} {}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "number-one-point-zero",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "1.0 and 1 are the same value: canonical 1, integer tag.",
+      "rules": [
+        "NUM1",
+        "NUM4",
+        "NUM7",
+        "CE1-4"
+      ],
+      "probe": "plan section 4: number form 1.0",
+      "input": "1.0",
+      "expected": {
+        "canonical": "1",
+        "byteLength": 1,
+        "sha256": "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "ce1Hex": "0302"
+      }
+    },
+    {
+      "vectorId": "number-1e21",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "1e21 is an integral double at the 10^21 threshold: JCS writes 1e+21 and CE1 carries its exact binary64 bits.",
+      "rules": [
+        "NUM6",
+        "NUM7",
+        "CE1-5"
+      ],
+      "probe": "plan section 4: number form 1e21",
+      "input": "1e21",
+      "expected": {
+        "canonical": "1e+21",
+        "byteLength": 5,
+        "sha256": "sha256:241c4643fa70b1dcde1205b71be4e3bebb17e9f880c8e1a33d0ead6c27271d3c",
+        "ce1Hex": "04444b1ae4d6e2ef50"
+      }
+    },
+    {
+      "vectorId": "number-negative-zero-forms",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "-0 in every spelling canonicalizes to 0 and encodes as the integer 0.",
+      "rules": [
+        "NUM3",
+        "NUM7",
+        "CE1-4"
+      ],
+      "probe": "plan section 4: -0",
+      "input": "[-0,-0.0,-0e0,-0E-5,0e10]",
+      "expected": {
+        "canonical": "[0,0,0,0,0]",
+        "byteLength": 11,
+        "sha256": "sha256:fd76db5c8ad0929aeca788d3e83adb863069b1dc11c4c707e9c14286388dc970",
+        "ce1Hex": "060503000300030003000300"
+      }
+    },
+    {
+      "vectorId": "number-safe-integer-limits",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "+/-(2^53-1) are exact integers; zigzag reaches 2^54-2 and 2^54-3, so the varint is 8 bytes.",
+      "rules": [
+        "NUM4",
+        "CE1-2",
+        "CE1-3",
+        "CE1-4"
+      ],
+      "probe": "plan section 4: 2^53 - 1",
+      "input": "[9007199254740991,-9007199254740991]",
+      "expected": {
+        "canonical": "[9007199254740991,-9007199254740991]",
+        "byteLength": 36,
+        "sha256": "sha256:84bad60c1793654a7cdca854230af90af531ecc8f7656e2c7b2bd91890017b37",
+        "ce1Hex": "060203feffffffffffff1f03fdffffffffffff1f"
+      }
+    },
+    {
+      "vectorId": "number-2p53-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "2^53 is exactly representable but outside the exact integer range: refused, not admitted as a double.",
+      "rules": [
+        "NUM5"
+      ],
+      "input": "9007199254740992",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "number-2p53-plus-one-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "2^53+1 would round silently to 2^53 in every double parser; it is refused instead.",
+      "rules": [
+        "NUM5"
+      ],
+      "probe": "plan section 4: 2^53 + 1",
+      "input": "9007199254740993",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "number-int64-max-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "int64.MaxValue (C# long keeps it exact, Python int keeps it exact, Node rounds it) is refused everywhere.",
+      "rules": [
+        "NUM5"
+      ],
+      "probe": "plan section 4: int64 beyond 2^53",
+      "input": "9223372036854775807",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "number-integral-double-in-band-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "The rule is value-based: 1e16 written with an exponent is still an integral value in (2^53-1, 10^21).",
+      "rules": [
+        "NUM1",
+        "NUM5"
+      ],
+      "input": "1e16",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "number-value-equivalence",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "Token form never decides meaning: seven spellings of one are one value.",
+      "rules": [
+        "NUM1",
+        "NUM7",
+        "REC2"
+      ],
+      "input": "[1,1.0,1e0,10e-1,0.1e1,100e-2,1E+0]",
+      "expected": {
+        "canonical": "[1,1,1,1,1,1,1]",
+        "byteLength": 15,
+        "sha256": "sha256:888594ece28e5e9a6bac991af04bfbfcdb2f32d3f40b9b149f6804e25ac665ad",
+        "ce1Hex": "06070302030203020302030203020302"
+      }
+    },
+    {
+      "vectorId": "number-21-digit-integer-rounds",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "A 21-digit integer literal rounds to the nearest double 1e21, which is in the double class.",
+      "rules": [
+        "NUM1",
+        "NUM6",
+        "NUM7"
+      ],
+      "input": "999999999999999999999",
+      "expected": {
+        "canonical": "1e+21",
+        "byteLength": 5,
+        "sha256": "sha256:241c4643fa70b1dcde1205b71be4e3bebb17e9f880c8e1a33d0ead6c27271d3c",
+        "ce1Hex": "04444b1ae4d6e2ef50"
+      }
+    },
+    {
+      "vectorId": "number-rfc8785-example-numbers",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "The RFC 8785 published number example.",
+      "rules": [
+        "NUM1",
+        "NUM6",
+        "NUM7"
+      ],
+      "crossCheck": "RFC 8785 section 3.2.2 example: numbers member of the published canonical output",
+      "input": "[333333333.33333329, 1E30, 4.50, 2e-3, 0.000000000000000000000000001]",
+      "expected": {
+        "canonical": "[333333333.3333333,1e+30,4.5,0.002,1e-27]",
+        "byteLength": 41,
+        "sha256": "sha256:7c6bc86d861387d823ae596b79ca0b26567dddc22a77acb1f4e06d441f555adf",
+        "ce1Hex": "06050441b3de43555555550446293e5939a08cea044012000000000000043f60624dd2f1a9fc043a53ce9a36f23c10"
+      }
+    },
+    {
+      "vectorId": "number-rfc8785-appendix-b",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "Shortest round-trip digits and the ECMAScript exponent layout, fed 17-significant-digit inputs.",
+      "rules": [
+        "NUM1",
+        "NUM6",
+        "NUM7"
+      ],
+      "crossCheck": "RFC 8785 Appendix B: every published value whose double lies in this corpus's number domain (the 0, -0, 2^53, 295147905179352830000 and 999999999999999x00000 rows are integral values in the refused band or zero, and NaN/Infinity are refused)",
+      "input": "[4.9406564584124654e-324,-4.9406564584124654e-324,1.7976931348623157e+308,-1.7976931348623157e+308,9.9999999999999975e+22,9.9999999999999992e+22,1.0000000000000001e+23,1e+21,9.9999999999999974e-07,9.9999999999999995e-07,333333333.33333319,333333333.33333325,333333333.33333331,333333333.33333337,333333333.33333343,-3.3333333333333333e-06,1424953923781206.2]",
+      "expected": {
+        "canonical": "[5e-324,-5e-324,1.7976931348623157e+308,-1.7976931348623157e+308,9.999999999999997e+22,1e+23,1.0000000000000001e+23,1e+21,9.999999999999997e-7,0.000001,333333333.3333332,333333333.33333325,333333333.3333333,333333333.3333334,333333333.33333343,-0.0000033333333333333333,1424953923781206.2]",
+        "byteLength": 289,
+        "sha256": "sha256:5253a5c4711c6a0565a6423626487799ac9b917e238ad1377870746c6c05f5a3",
+        "ce1Hex": "0611040000000000000001048000000000000001047fefffffffffffff04ffefffffffffffff0444b52d02c7e14af50444b52d02c7e14af60444b52d02c7e14af704444b1ae4d6e2ef50043eb0c6f7a0b5ed8c043eb0c6f7a0b5ed8d0441b3de43555555530441b3de43555555540441b3de43555555550441b3de43555555560441b3de435555555704becbf647612f36960443143ff3c1cb0959"
+      }
+    },
+    {
+      "vectorId": "number-exponent-thresholds",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "The ECMAScript layout switches to exponent form below 10^-6 and at 10^21; large non-integral values stay plain.",
+      "rules": [
+        "NUM7"
+      ],
+      "input": "[0.000001,0.0000001,1e-7,4503599627370495.5,1.5e-10,123e-2]",
+      "expected": {
+        "canonical": "[0.000001,1e-7,1e-7,4503599627370495.5,1.5e-10,1.23]",
+        "byteLength": 52,
+        "sha256": "sha256:d8da0fbc35fad0adeb79b1c602d7105b99513c66830362aa4897f787a6437a73",
+        "ce1Hex": "0606043eb0c6f7a0b5ed8d043e7ad7f29abcaf48043e7ad7f29abcaf4804432fffffffffffff043de49da7e361ce4c043ff3ae147ae147ae"
+      }
+    },
+    {
+      "vectorId": "number-subnormal-and-max",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "The smallest subnormal, the smallest normal and the largest finite double are admitted and written in JCS form.",
+      "rules": [
+        "NUM6",
+        "NUM7",
+        "CE1-5"
+      ],
+      "input": "[5e-324,2.2250738585072014e-308,1.7976931348623157e308]",
+      "expected": {
+        "canonical": "[5e-324,2.2250738585072014e-308,1.7976931348623157e+308]",
+        "byteLength": 56,
+        "sha256": "sha256:b28df34c51135c4faee6b6815ac08d8fe348e66ef0b04cf69d2d1a8f43a009a6",
+        "ce1Hex": "0603040000000000000001040010000000000000047fefffffffffffff"
+      }
+    },
+    {
+      "vectorId": "number-overflow-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "1e400 has no finite nearest double.",
+      "rules": [
+        "NUM2"
+      ],
+      "input": "1e400",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_NUMBER_NOT_FINITE"
+      }
+    },
+    {
+      "vectorId": "number-long-integer-overflow-refused",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A 401-digit integer literal has no finite nearest double (Python float(int) raises OverflowError instead of returning inf).",
+      "rules": [
+        "NUM2"
+      ],
+      "input": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_NUMBER_NOT_FINITE"
+      }
+    },
+    {
+      "vectorId": "number-underflow-to-zero",
+      "family": "normalize",
+      "category": "number-boundaries",
+      "recordType": "any",
+      "purpose": "Values below the smallest subnormal round to 0 (and -1e-400 rounds to -0, which is 0).",
+      "rules": [
+        "NUM2",
+        "NUM3"
+      ],
+      "input": "[1e-400,-1e-400]",
+      "expected": {
+        "canonical": "[0,0]",
+        "byteLength": 5,
+        "sha256": "sha256:3d5812abc84c11768aa73a732c85d75dbed439188f5bb3239e9b762ea31d9862",
+        "ce1Hex": "060203000300"
+      }
+    },
+    {
+      "vectorId": "number-decode-double-nan",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "A double tag carrying a NaN bit pattern is refused.",
+      "rules": [
+        "CE1-5"
+      ],
+      "ce1Hex": "047ff8000000000000",
+      "expected": {
+        "failureCode": "CE1_DOUBLE_NOT_FINITE"
+      }
+    },
+    {
+      "vectorId": "number-decode-double-negative-zero",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "-0.0 has no canonical double encoding (0 is the integer 0x03 00).",
+      "rules": [
+        "CE1-5",
+        "NUM3"
+      ],
+      "ce1Hex": "048000000000000000",
+      "expected": {
+        "failureCode": "CE1_DOUBLE_NON_CANONICAL"
+      }
+    },
+    {
+      "vectorId": "number-decode-double-in-band",
+      "family": "refuse",
+      "category": "number-boundaries",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "A double tag carrying 2^53 (integral, in the refused band) is out of range.",
+      "rules": [
+        "CE1-5",
+        "NUM5"
+      ],
+      "ce1Hex": "044340000000000000",
+      "expected": {
+        "failureCode": "CE1_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "unicode-probe-emoji-cafe-line-separator",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Astral, Latin-1, U+2028, solidus and angle brackets are written raw: 23 bytes.",
+      "rules": [
+        "STR1",
+        "STR2",
+        "RD3"
+      ],
+      "probe": "plan section 4 record {\"s\":\"<U+1F600>caf<U+00E9><U+2028 escaped>/<>\"}",
+      "crossCheck": "sha256 equals the Node and Python live filter digest in plan section 4 (82cd9985...); the C# live filter wrote 34 bytes (655b512b...)",
+      "input": "{\"s\":\"\ud83d\ude00caf\u00e9\\u2028/<>\"}",
+      "expected": {
+        "canonical": "{\"s\":\"\ud83d\ude00caf\u00e9\u2028/<>\"}",
+        "byteLength": 23,
+        "sha256": "sha256:82cd9985369b94d9846f72309bedfcd351f0e4b2d3326c40015f522c95d46f70",
+        "ce1Hex": "07010173050ff09f9880636166c3a9e280a82f3c3e"
+      }
+    },
+    {
+      "vectorId": "unicode-probe-all-escaped",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "The same record with every character escaped gives identical bytes (equal records, identical bytes).",
+      "rules": [
+        "RD3",
+        "STR2",
+        "REC2"
+      ],
+      "input": "{\"\\u0073\":\"\\ud83d\\ude00caf\\u00e9\\u2028\\/\\u003c\\u003e\"}",
+      "expected": {
+        "canonical": "{\"s\":\"\ud83d\ude00caf\u00e9\u2028/<>\"}",
+        "byteLength": 23,
+        "sha256": "sha256:82cd9985369b94d9846f72309bedfcd351f0e4b2d3326c40015f522c95d46f70",
+        "ce1Hex": "07010173050ff09f9880636166c3a9e280a82f3c3e"
+      }
+    },
+    {
+      "vectorId": "unicode-del-raw",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "U+007F DEL is written raw whether it arrived raw or escaped (C#'s relaxed encoder escapes it).",
+      "rules": [
+        "STR2"
+      ],
+      "probe": "plan section 4: DEL",
+      "input": "[\"\u007f\",\"\\u007f\"]",
+      "expected": {
+        "canonical": "[\"\u007f\",\"\u007f\"]",
+        "byteLength": 9,
+        "sha256": "sha256:430fe04eb02a6cf5e59b6ebb266ab51c39f8ef90fc25087e9d5a51f86d442329",
+        "ce1Hex": "060205017f05017f"
+      }
+    },
+    {
+      "vectorId": "unicode-line-paragraph-separators",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "U+2028 and U+2029 are written raw.",
+      "rules": [
+        "STR2"
+      ],
+      "probe": "plan section 4: U+2028/U+2029",
+      "input": "[\"\\u2028\",\"\\u2029\",\"\u2028\u2029\"]",
+      "expected": {
+        "canonical": "[\"\u2028\",\"\u2029\",\"\u2028\u2029\"]",
+        "byteLength": 22,
+        "sha256": "sha256:003c84b02d09464af100b75a528fbdf6c5b19ead04d2ce25191a0893cb7ab976",
+        "ce1Hex": "06030503e280a80503e280a90506e280a8e280a9"
+      }
+    },
+    {
+      "vectorId": "unicode-short-escapes",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Backspace, form feed, newline, carriage return and tab use their two-character escapes.",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\u0008\\u000C\\u000a\\u000D\\u0009\"",
+      "expected": {
+        "canonical": "\"\\b\\f\\n\\r\\t\"",
+        "byteLength": 12,
+        "sha256": "sha256:88821412381596c0dc2c66e310ae7e66100d7e4196456e2e9f3d261d0b562746",
+        "ce1Hex": "0505080c0a0d09"
+      }
+    },
+    {
+      "vectorId": "unicode-control-hex-escapes",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Other C0 controls use the six-character escape with lowercase hex.",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\u0000\\u0001\\u000B\\u001F\\u001e\"",
+      "expected": {
+        "canonical": "\"\\u0000\\u0001\\u000b\\u001f\\u001e\"",
+        "byteLength": 32,
+        "sha256": "sha256:32e712fc5a7008a5aa5318996333d7c8a648c08e50e2516f8c08954cf6c58882",
+        "ce1Hex": "050500010b1f1e"
+      }
+    },
+    {
+      "vectorId": "unicode-quote-backslash",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Quotation mark and reverse solidus are the only printable characters escaped.",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\u0022\\u005c\\\"\\\\\"",
+      "expected": {
+        "canonical": "\"\\\"\\\\\\\"\\\\\"",
+        "byteLength": 10,
+        "sha256": "sha256:b08fb35ad879494caf06e014bd0c92f351cf1aa7c39c0ddeee5919937887b82b",
+        "ce1Hex": "0504225c225c"
+      }
+    },
+    {
+      "vectorId": "unicode-solidus-unescaped",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "An escaped solidus is written raw.",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\/a/b\"",
+      "expected": {
+        "canonical": "\"/a/b\"",
+        "byteLength": 6,
+        "sha256": "sha256:60b5182988cf5b583d1f22b3fda21066e78c52ae68e75a5a21879b80466be5db",
+        "ce1Hex": "05042f612f62"
+      }
+    },
+    {
+      "vectorId": "unicode-hex-escape-case",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Hex digits in escapes are case-insensitive on input; the character is written raw.",
+      "rules": [
+        "RD3",
+        "STR2"
+      ],
+      "input": "\"\\u00E9\\u00e9\"",
+      "expected": {
+        "canonical": "\"\u00e9\u00e9\"",
+        "byteLength": 6,
+        "sha256": "sha256:13015f1993773af1c05a6e0cf1e90a159760dc222bc9f0f59d68e79edb90f71f",
+        "ce1Hex": "0504c3a9c3a9"
+      }
+    },
+    {
+      "vectorId": "unicode-no-normalization-nfc",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Precomposed U+00E9 stays U+00E9 (C3 A9).",
+      "rules": [
+        "STR1"
+      ],
+      "input": "\"\u00e9\"",
+      "expected": {
+        "canonical": "\"\u00e9\"",
+        "byteLength": 4,
+        "sha256": "sha256:f2886017e9c7abacf804b54d64787dce2b611c9544ba21f3affdd126a6e50086",
+        "ce1Hex": "0502c3a9"
+      }
+    },
+    {
+      "vectorId": "unicode-no-normalization-nfd",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Decomposed e + U+0301 stays decomposed: a different record from the NFC one, with different bytes.",
+      "rules": [
+        "STR1"
+      ],
+      "input": "\"e\\u0301\"",
+      "expected": {
+        "canonical": "\"e\u0301\"",
+        "byteLength": 5,
+        "sha256": "sha256:3d68ce21f2899a475713cdbe7562ba9bdb6b1dfde8af1f221bdff4a0935b53b2",
+        "ce1Hex": "050365cc81"
+      }
+    },
+    {
+      "vectorId": "unicode-compatibility-characters-unchanged",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Ligature, ohm sign, omega, angstrom sign and A-ring are distinct characters; no NFKC/NFC folding.",
+      "rules": [
+        "STR1"
+      ],
+      "input": "[\"\ufb01\",\"\u2126\",\"\u03a9\",\"\u212b\",\"\u00c5\"]",
+      "expected": {
+        "canonical": "[\"\ufb01\",\"\u2126\",\"\u03a9\",\"\u212b\",\"\u00c5\"]",
+        "byteLength": 29,
+        "sha256": "sha256:cb260f4e4dbdaf28dde7210ea5126ae427452e8079d9fafe84903a97ad893232",
+        "ce1Hex": "06050503efac810503e284a60502cea90503e284ab0502c385"
+      }
+    },
+    {
+      "vectorId": "unicode-bom-inside-string-kept",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "U+FEFF inside a string is data: written raw (EF BB BF), never stripped.",
+      "rules": [
+        "STR1",
+        "STR2"
+      ],
+      "input": "\"\\ufeffx\"",
+      "expected": {
+        "canonical": "\"\ufeffx\"",
+        "byteLength": 6,
+        "sha256": "sha256:781f3e79ff1e89cd24a3f968a7e4c3759880fd6570684bdf083960e293b0be2d",
+        "ce1Hex": "0504efbbbf78"
+      }
+    },
+    {
+      "vectorId": "unicode-noncharacters-kept",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Noncharacters are Unicode scalar values and are carried unchanged.",
+      "rules": [
+        "STR1"
+      ],
+      "input": "[\"\\uffff\",\"\\ufffe\",\"\\ufdd0\",\"\\ud83f\\udffe\"]",
+      "expected": {
+        "canonical": "[\"\uffff\",\"\ufffe\",\"\ufdd0\",\"\ud83f\udffe\"]",
+        "byteLength": 26,
+        "sha256": "sha256:8f746b432872e2becd09385815dfcc1dc2726a6b158726561c2bdb489035d43d",
+        "ce1Hex": "06040503efbfbf0503efbfbe0503efb7900504f09fbfbe"
+      }
+    },
+    {
+      "vectorId": "unicode-max-code-point",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "U+10FFFF from its surrogate-pair escape is written raw as F4 8F BF BF.",
+      "rules": [
+        "RD3",
+        "STR2"
+      ],
+      "input": "\"\\udbff\\udfff\"",
+      "expected": {
+        "canonical": "\"\udbff\udfff\"",
+        "byteLength": 6,
+        "sha256": "sha256:216551a7df34e082dd063693c09f0b567df0351251da1fd71057b83fe66003c6",
+        "ce1Hex": "0504f48fbfbf"
+      }
+    },
+    {
+      "vectorId": "unicode-private-use-raw",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "Private-use characters are written raw (C#'s encoder escapes them).",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\ue000\\uf8ff\"",
+      "expected": {
+        "canonical": "\"\ue000\uf8ff\"",
+        "byteLength": 8,
+        "sha256": "sha256:4ed29de7e65da4c9cabadc11bf1dbce483d179bd23086d3da3df735610bfb2d4",
+        "ce1Hex": "0506ee8080efa3bf"
+      }
+    },
+    {
+      "vectorId": "unicode-c1-nel-nbsp-raw",
+      "family": "normalize",
+      "category": "unicode-escapes",
+      "recordType": "any",
+      "purpose": "C1 controls U+0080..U+009F, NEL and NBSP are not JSON control characters: written raw.",
+      "rules": [
+        "STR2"
+      ],
+      "input": "\"\\u0080\\u0085\\u009f\\u00a0\"",
+      "expected": {
+        "canonical": "\"\u0080\u0085\u009f\u00a0\"",
+        "byteLength": 10,
+        "sha256": "sha256:004aa6385b28a4afe544fc49179fd62b5ecfa2805c8ad9db6e6ef866731c10d7",
+        "ce1Hex": "0508c280c285c29fc2a0"
+      }
+    },
+    {
+      "vectorId": "unicode-leading-bom-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A byte-order mark before the value is not JSON whitespace (Python json.loads(bytes) and .NET strip it silently).",
+      "rules": [
+        "RD2"
+      ],
+      "inputHex": "efbbbf7b7d",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "unicode-lone-high-surrogate-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A high surrogate escape with nothing after it.",
+      "rules": [
+        "RD3"
+      ],
+      "probe": "plan section 4: lone surrogates",
+      "input": "\"\\ud800\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "unicode-lone-low-surrogate-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A low surrogate escape on its own.",
+      "rules": [
+        "RD3"
+      ],
+      "input": "\"a\\udc00b\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "unicode-reversed-surrogates-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Low then high is not a pair.",
+      "rules": [
+        "RD3"
+      ],
+      "input": "\"\\udc00\\ud800\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "unicode-high-then-bmp-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A high surrogate followed by a non-surrogate escape.",
+      "rules": [
+        "RD3"
+      ],
+      "input": "\"\\ud800\\u0041\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "unicode-lone-surrogate-in-key-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Member names follow the same rule as values.",
+      "rules": [
+        "RD3"
+      ],
+      "input": "{\"\\ud83d\":1}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_LONE_SURROGATE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "unicode-utf8-encoded-surrogate-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "ED A0 80 (a CESU-8 surrogate) is not UTF-8 (Python json.loads(bytes) admits it via surrogatepass).",
+      "rules": [
+        "RD1"
+      ],
+      "inputHex": "22eda08022",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_UTF8_INVALID"
+      }
+    },
+    {
+      "vectorId": "unicode-utf8-overlong-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "C0 AF is an overlong solidus (a lenient decoder substitutes U+FFFD).",
+      "rules": [
+        "RD1"
+      ],
+      "inputHex": "22c0af22",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_UTF8_INVALID"
+      }
+    },
+    {
+      "vectorId": "unicode-decode-invalid-utf8-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "CE1 string bytes must be well-formed UTF-8 too.",
+      "rules": [
+        "CE1-6"
+      ],
+      "ce1Hex": "0503eda080",
+      "expected": {
+        "failureCode": "CE1_UTF8_INVALID"
+      }
+    },
+    {
+      "vectorId": "unicode-raw-control-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A raw U+0001 inside a string is not JSON.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "\"a\u0001b\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "unicode-invalid-escape-refused",
+      "family": "refuse",
+      "category": "unicode-escapes",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A reverse solidus followed by x41 is not a JSON escape.",
+      "rules": [
+        "RD2"
+      ],
+      "input": "\"\\x41\"",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_JSON_MALFORMED"
+      }
+    },
+    {
+      "vectorId": "key-order-probe-astral-private-use",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "UTF-16 code-unit order puts U+10000 (D800 DC00) before U+E000; code-point order would not. 24 bytes.",
+      "rules": [
+        "KEY1",
+        "STR2"
+      ],
+      "probe": "plan section 4: payload keys {U+10000, U+E000, b}",
+      "crossCheck": "sha256 equals the Node live filter digest in plan section 4 (6282ac4a...); Python's code-point order gave d4ff852d... and C#'s escaping gave 35 bytes (012ecd02...)",
+      "input": "{\"\\ud800\\udc00\":1,\"\\ue000\":2,\"b\":3}",
+      "expected": {
+        "canonical": "{\"b\":3,\"\ud800\udc00\":1,\"\ue000\":2}",
+        "byteLength": 24,
+        "sha256": "sha256:6282ac4af1348113b65244760f3edd2d05ad0a5ada7dd2d16beaab06b0ecbe4d",
+        "ce1Hex": "07030162030604f0908080030203ee80800304"
+      }
+    },
+    {
+      "vectorId": "key-order-probe-permuted-raw",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "The same members in another order and written raw give identical bytes.",
+      "rules": [
+        "KEY1",
+        "REC2"
+      ],
+      "input": "{\"\ue000\":2,\"b\":3,\"\ud800\udc00\":1}",
+      "expected": {
+        "canonical": "{\"b\":3,\"\ud800\udc00\":1,\"\ue000\":2}",
+        "byteLength": 24,
+        "sha256": "sha256:6282ac4af1348113b65244760f3edd2d05ad0a5ada7dd2d16beaab06b0ecbe4d",
+        "ce1Hex": "07030162030604f0908080030203ee80800304"
+      }
+    },
+    {
+      "vectorId": "key-order-rfc8785-sort-example",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "The RFC 8785 sorting example.",
+      "rules": [
+        "KEY1"
+      ],
+      "crossCheck": "RFC 8785 section 3.2.3 published sorting example",
+      "input": "{\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u0080\":\"Control\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}",
+      "expected": {
+        "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\u0080\":\"Control\",\"\u00f6\":\"Latin Small Letter O With Diaeresis\",\"\u20ac\":\"Euro Sign\",\"\ud83d\ude00\":\"Emoji: Grinning Face\",\"\ufb33\":\"Hebrew Letter Dalet With Dagesh\"}",
+        "byteLength": 180,
+        "sha256": "sha256:5e321556d22018a9656991a9e94f77ec175fa193e52a2429d312f8419ec8b08c",
+        "ce1Hex": "0707010d050f43617272696167652052657475726e013105034f6e6502c2800507436f6e74726f6c02c3b605234c6174696e20536d616c6c204c6574746572204f20576974682044696165726573697303e282ac05094575726f205369676e04f09f98800514456d6f6a693a204772696e6e696e67204661636503efacb3051f486562726577204c65747465722044616c6574205769746820446167657368"
+      }
+    },
+    {
+      "vectorId": "key-order-ffff-after-astral",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "U+FFFF sorts after U+1F600 (D83D DE00) in UTF-16 order.",
+      "rules": [
+        "KEY1"
+      ],
+      "input": "{\"\\uffff\":1,\"\\ud83d\\ude00\":2}",
+      "expected": {
+        "canonical": "{\"\ud83d\ude00\":2,\"\uffff\":1}",
+        "byteLength": 18,
+        "sha256": "sha256:48c5d098713870a7b88be7fc0ffc0a79e912d20f80ea8a4a5604426f49add103",
+        "ce1Hex": "070204f09f9880030403efbfbf0302"
+      }
+    },
+    {
+      "vectorId": "key-order-integer-like-names",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "Integer-like names sort as strings (\"10\" before \"9\"); JavaScript objects enumerate them numerically first.",
+      "rules": [
+        "KEY1"
+      ],
+      "input": "{\"a\":0,\"10\":1,\"9\":2,\"1\":3,\"\":4}",
+      "expected": {
+        "canonical": "{\"\":4,\"1\":3,\"10\":1,\"9\":2,\"a\":0}",
+        "byteLength": 31,
+        "sha256": "sha256:42c7682318f0ea41995897dcf45edba8168155285f107513aec753b8a1efdc60",
+        "ce1Hex": "07050003080131030602313003020139030401610300"
+      }
+    },
+    {
+      "vectorId": "key-order-proto-member-kept",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "__proto__ and constructor are ordinary member names (a JavaScript obj[key] = value writer loses __proto__).",
+      "rules": [
+        "KEY1",
+        "REC3"
+      ],
+      "input": "{\"constructor\":3,\"a\":2,\"__proto__\":1}",
+      "expected": {
+        "canonical": "{\"__proto__\":1,\"a\":2,\"constructor\":3}",
+        "byteLength": 37,
+        "sha256": "sha256:092c4fda3cf6e2799e15c235d20d87963a9148d3c8eab97fd7262982c5bea4a2",
+        "ce1Hex": "0703095f5f70726f746f5f5f0302016103040b636f6e7374727563746f720306"
+      }
+    },
+    {
+      "vectorId": "key-order-ordinal-not-collation",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "Ordinal order: '-' < 'A' < 'B' < '_' < 'a' < 'b' (locale collation and the graph's localeCompare order differ).",
+      "rules": [
+        "KEY1"
+      ],
+      "input": "{\"b\":1,\"a\":2,\"B\":3,\"A\":4,\"_\":5,\"-\":6}",
+      "expected": {
+        "canonical": "{\"-\":6,\"A\":4,\"B\":3,\"_\":5,\"a\":2,\"b\":1}",
+        "byteLength": 37,
+        "sha256": "sha256:386549c51583dbf8b663fbec037bca33ce65a0ff2834f6ecaf6394526399e991",
+        "ce1Hex": "0706012d030c0141030801420306015f030a0161030401620302"
+      }
+    },
+    {
+      "vectorId": "key-order-prefix-first",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "A name that is a prefix of another sorts first; U+0000 is an ordinary code unit.",
+      "rules": [
+        "KEY1",
+        "STR2"
+      ],
+      "input": "{\"ab\":1,\"a\":2,\"a\\u0000\":3,\"aa\":4}",
+      "expected": {
+        "canonical": "{\"a\":2,\"a\\u0000\":3,\"aa\":4,\"ab\":1}",
+        "byteLength": 33,
+        "sha256": "sha256:8fdd4bca1a28525e2bf55ce419fabb861ce4de2db1acff4d6c301d5cf2821459",
+        "ce1Hex": "070401610304026100030602616103080261620302"
+      }
+    },
+    {
+      "vectorId": "key-order-escaped-name-sorted-by-value",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "Names sort by their unescaped value, not by their source spelling.",
+      "rules": [
+        "KEY1",
+        "RD3"
+      ],
+      "input": "{\"\\u0062\":1,\"a\":2}",
+      "expected": {
+        "canonical": "{\"a\":2,\"b\":1}",
+        "byteLength": 13,
+        "sha256": "sha256:d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+        "ce1Hex": "07020161030401620302"
+      }
+    },
+    {
+      "vectorId": "key-order-nfc-nfd-names-distinct",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "NFC and NFD spellings are two different names, never a duplicate; e + U+0301 sorts first.",
+      "rules": [
+        "KEY1",
+        "STR1",
+        "RD4"
+      ],
+      "input": "{\"\\u00e9\":1,\"e\\u0301\":2}",
+      "expected": {
+        "canonical": "{\"e\u0301\":2,\"\u00e9\":1}",
+        "byteLength": 16,
+        "sha256": "sha256:a7962fb10dc1255be368ece9c22b2256605921dc6d0a8c9409d3ee406bcb86e5",
+        "ce1Hex": "07020365cc81030402c3a90302"
+      }
+    },
+    {
+      "vectorId": "key-order-every-level",
+      "family": "normalize",
+      "category": "key-order",
+      "recordType": "any",
+      "purpose": "Members are ordered at every depth, including objects inside arrays.",
+      "rules": [
+        "KEY1",
+        "KEY2"
+      ],
+      "input": "{\"z\":{\"y\":{\"b\":1,\"a\":2},\"x\":[{\"d\":1,\"c\":2}]},\"a\":0}",
+      "expected": {
+        "canonical": "{\"a\":0,\"z\":{\"x\":[{\"c\":2,\"d\":1}],\"y\":{\"a\":2,\"b\":1}}}",
+        "byteLength": 51,
+        "sha256": "sha256:a52ce0a2825c1f1d534ba52181cb951854e1790db24f0a49aea555b280893952",
+        "ce1Hex": "070201610300017a07020178060107020163030401640302017907020161030401620302"
+      }
+    },
+    {
+      "vectorId": "key-duplicate-refused",
+      "family": "refuse",
+      "category": "key-order",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "C# keeps both members and Node/Python keep the last; the canonical record refuses.",
+      "rules": [
+        "RD4"
+      ],
+      "probe": "plan section 4: duplicate keys",
+      "input": "{\"a\":1,\"a\":2}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_DUPLICATE_KEY_REJECTED"
+      }
+    },
+    {
+      "vectorId": "key-duplicate-after-unescape-refused",
+      "family": "refuse",
+      "category": "key-order",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Duplicates are detected on unescaped names.",
+      "rules": [
+        "RD4"
+      ],
+      "input": "{\"a\":1,\"\\u0061\":2}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_DUPLICATE_KEY_REJECTED"
+      }
+    },
+    {
+      "vectorId": "key-duplicate-nested-equal-values-refused",
+      "family": "refuse",
+      "category": "key-order",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "A nested duplicate is refused even when both values are equal.",
+      "rules": [
+        "RD4"
+      ],
+      "input": "{\"x\":[{\"k\":1,\"k\":1}]}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_DUPLICATE_KEY_REJECTED"
+      }
+    },
+    {
+      "vectorId": "nested-array-order-kept",
+      "family": "normalize",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "Array order is data and is never sorted.",
+      "rules": [
+        "KEY2"
+      ],
+      "input": "[3,1,2,\"b\",\"a\"]",
+      "expected": {
+        "canonical": "[3,1,2,\"b\",\"a\"]",
+        "byteLength": 15,
+        "sha256": "sha256:50300122e6fdfef79ecb31e0447247453c80bc9fd0c146af68c052638f73572c",
+        "ce1Hex": "0605030603020304050162050161"
+      }
+    },
+    {
+      "vectorId": "nested-objects-in-arrays-ordered",
+      "family": "normalize",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "Objects inside arrays have their members ordered; the array keeps its order.",
+      "rules": [
+        "KEY1",
+        "KEY2"
+      ],
+      "input": "[{\"b\":1,\"a\":2},{\"d\":[{\"z\":0,\"y\":1}],\"c\":null}]",
+      "expected": {
+        "canonical": "[{\"a\":2,\"b\":1},{\"c\":null,\"d\":[{\"y\":1,\"z\":0}]}]",
+        "byteLength": 46,
+        "sha256": "sha256:03abb1daef034b95a1955b460820810afa8849dd7d69fc532df44625798be44d",
+        "ce1Hex": "060207020161030401620302070201630001640601070201790302017a0300"
+      }
+    },
+    {
+      "vectorId": "nested-mixed-array-roundtrip",
+      "family": "roundtrip",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "One of every untyped tag in one array.",
+      "rules": [
+        "CE1-1",
+        "CE1-7",
+        "CE1-11"
+      ],
+      "canonical": "[null,true,false,0,-1,1.5,\"x\",[],{}]",
+      "expected": {
+        "ce1Hex": "060900020103000301043ff800000000000005017806000700"
+      }
+    },
+    {
+      "vectorId": "nested-empties-roundtrip",
+      "family": "roundtrip",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "Empty containers at several depths.",
+      "rules": [
+        "CE1-7",
+        "CE1-11"
+      ],
+      "canonical": "[[],[[]],[[[]]],{},{\"a\":{}}]",
+      "expected": {
+        "ce1Hex": "06050600060106000601060106000700070101610700"
+      }
+    },
+    {
+      "vectorId": "nested-depth-64-accepted",
+      "family": "normalize",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "64 nested arrays is the deepest admitted record.",
+      "rules": [
+        "RD5",
+        "CE1-8"
+      ],
+      "input": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "expected": {
+        "canonical": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+        "byteLength": 128,
+        "sha256": "sha256:b3ff3b51ce17ef2a2a68203329ff0e73738c07df874044149c283b28841a0035",
+        "ce1Hex": "0601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010600"
+      }
+    },
+    {
+      "vectorId": "nested-depth-65-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "65 nested arrays exceeds the depth limit.",
+      "rules": [
+        "RD5"
+      ],
+      "input": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_DEPTH_LIMIT_EXCEEDED"
+      }
+    },
+    {
+      "vectorId": "nested-depth-65-mixed-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "normalize",
+      "recordType": "any",
+      "purpose": "Objects and arrays both count toward depth.",
+      "rules": [
+        "RD5"
+      ],
+      "input": "{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":[{\"a\":0}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_DEPTH_LIMIT_EXCEEDED"
+      }
+    },
+    {
+      "vectorId": "nested-decode-depth-65-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "The decoder applies the same depth limit.",
+      "rules": [
+        "CE1-8"
+      ],
+      "ce1Hex": "06010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010601060106010600",
+      "expected": {
+        "failureCode": "CE1_DEPTH_LIMIT_EXCEEDED"
+      }
+    },
+    {
+      "vectorId": "nested-typed-record-reaches-nested-fields",
+      "family": "normalize",
+      "category": "nested-arrays",
+      "recordType": "observed",
+      "purpose": "Typing follows the declaration into a nested record: detail.at is a timestamp, detail.note (undeclared) is not.",
+      "rules": [
+        "TYP1",
+        "TS2",
+        "TS3"
+      ],
+      "input": "{\"observedAt\":\"2026-01-02T03:04:05.6789Z\",\"detail\":{\"note\":\"2026-01-02T03:04:05Z\",\"at\":\"2026-01-02T03:04:05.678901+00:00\"}}",
+      "expected": {
+        "canonical": "{\"detail\":{\"at\":\"2026-01-02T03:04:05.678Z\",\"note\":\"2026-01-02T03:04:05Z\"},\"observedAt\":\"2026-01-02T03:04:05.678Z\"}",
+        "byteLength": 114,
+        "sha256": "sha256:73ec046a46126f80498802e3ed5f13538f1a12b10efba9f79e6b8622362257d1",
+        "ce1Hex": "07020664657461696c070202617460dcbccccaef66046e6f74650514323032362d30312d30325430333a30343a30355a0a6f62736572766564417460dcbccccaef66"
+      }
+    },
+    {
+      "vectorId": "nested-typed-array-field-wrong-type-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "A declared array field holding a string is refused (no coercion into a one-item array).",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "{\"atList\":\"2026-09-24T12:00:00.000Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_FIELD_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "nested-typed-record-field-wrong-type-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "normalize",
+      "recordType": "observed",
+      "purpose": "A declared record field holding an array is refused.",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "{\"detail\":[]}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_FIELD_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "nested-decode-count-exceeds-remaining-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "An array count larger than the bytes left is refused before allocating.",
+      "rules": [
+        "CE1-8"
+      ],
+      "ce1Hex": "06050000",
+      "expected": {
+        "failureCode": "CE1_TRUNCATED"
+      }
+    },
+    {
+      "vectorId": "nested-decode-typed-item-tag-refused",
+      "family": "refuse",
+      "category": "nested-arrays",
+      "stage": "decode",
+      "recordType": "timed",
+      "purpose": "An item of a declared array of timestamps must carry 0x60 or 0x00, not a string.",
+      "rules": [
+        "CE1-9"
+      ],
+      "ce1Hex": "07010661744c69737406010518323032362d30392d32345431323a30303a30302e3030305a",
+      "expected": {
+        "failureCode": "CE1_TAG_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "nested-map-in-map-roundtrip",
+      "family": "roundtrip",
+      "category": "nested-arrays",
+      "recordType": "any",
+      "purpose": "Maps nested in maps and arrays.",
+      "rules": [
+        "CE1-7",
+        "CE1-11"
+      ],
+      "canonical": "{\"a\":{\"b\":{\"c\":[1,{\"d\":\"e\"}]}}}",
+      "expected": {
+        "ce1Hex": "0701016107010162070101630602030207010164050165"
+      }
+    },
+    {
+      "vectorId": "enum-current-value",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "A current value is kept and encodes as 0x50 + its id.",
+      "rules": [
+        "ENUM2",
+        "ENUM3"
+      ],
+      "input": "{\"signal\":\"go\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"go\"}",
+        "byteLength": 15,
+        "sha256": "sha256:35f6e87dd6b15cd1c27ff7c9118bf246ba7968593c25338ca0019bbd61df3f5d",
+        "ce1Hex": "0701067369676e616c5001"
+      }
+    },
+    {
+      "vectorId": "enum-id-zero",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Id 0 is a valid id and encodes as one zero byte.",
+      "rules": [
+        "ENUM1",
+        "ENUM3",
+        "CE1-2"
+      ],
+      "input": "{\"signal\":\"idle\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"idle\"}",
+        "byteLength": 17,
+        "sha256": "sha256:9aadd5e78ecb4fab0ecf0e2c0ab76862641850023c1aeb7555510e4f8b0f8120",
+        "ce1Hex": "0701067369676e616c5000"
+      }
+    },
+    {
+      "vectorId": "enum-deprecated-value-normalizes",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "A deprecated value normalizes to its canonical value and encodes with the canonical id.",
+      "rules": [
+        "ENUM2",
+        "ENUM3"
+      ],
+      "input": "{\"signal\":\"amber\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"hold\"}",
+        "byteLength": 17,
+        "sha256": "sha256:4a15288d7181b2129fcb1845a1572594785339bba4085102b977d226df3d2138",
+        "ce1Hex": "0701067369676e616c5002"
+      }
+    },
+    {
+      "vectorId": "enum-unknown-value-preserved",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "An undeclared value is preserved under the unknown tag; no id is invented.",
+      "rules": [
+        "ENUM2",
+        "ENUM3"
+      ],
+      "input": "{\"signal\":\"teleport\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"teleport\"}",
+        "byteLength": 21,
+        "sha256": "sha256:4c948fbe33f7ed4837850119c9ba74620295a846ea3d9ed0cbd44dd69cb09b94",
+        "ce1Hex": "0701067369676e616c510874656c65706f7274"
+      }
+    },
+    {
+      "vectorId": "enum-match-is-exact",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Matching is case-sensitive: \"Go\" is unknown, not \"go\".",
+      "rules": [
+        "ENUM2"
+      ],
+      "input": "{\"signal\":\"Go\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"Go\"}",
+        "byteLength": 15,
+        "sha256": "sha256:92ae0df349eed39fae2cd360c3ca6a865b4c9d24c0fb768ec66741bfc5308f7a",
+        "ce1Hex": "0701067369676e616c5102476f"
+      }
+    },
+    {
+      "vectorId": "enum-array-mixed",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Items of a declared enum array: current, deprecated, unknown, deprecated, null, non-ASCII current.",
+      "rules": [
+        "ENUM2",
+        "ENUM3",
+        "TYP2"
+      ],
+      "input": "{\"history\":[\"go\",\"amber\",\"warp\",\"halt\",null,\"arr\u00eat\"]}",
+      "expected": {
+        "canonical": "{\"history\":[\"go\",\"hold\",\"warp\",\"stop\",null,\"arr\u00eat\"]}",
+        "byteLength": 53,
+        "sha256": "sha256:519d917749dfb6a5394c7bf3f6f2c8aad221d0164b11e209c7a8a70de8fbac9f",
+        "ce1Hex": "070107686973746f727906065001500251047761727050030050c801"
+      }
+    },
+    {
+      "vectorId": "enum-dictionary-per-position",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "The same value \"go\" is id 2 in test-only.lane and id 1 in test-only.signal.",
+      "rules": [
+        "ENUM5"
+      ],
+      "input": "{\"signal\":\"go\",\"lane\":\"go\"}",
+      "expected": {
+        "canonical": "{\"lane\":\"go\",\"signal\":\"go\"}",
+        "byteLength": 27,
+        "sha256": "sha256:7225271a4a24d32ee4cda87193b0684628d064366fff78d3f4f8d30ec1fe4eec",
+        "ce1Hex": "0702046c616e655002067369676e616c5001"
+      }
+    },
+    {
+      "vectorId": "enum-untyped-string-not-encoded",
+      "family": "normalize",
+      "category": "enums",
+      "recordType": "any",
+      "purpose": "Without a declaration a dictionary value is just a string: 0x05, never 0x50.",
+      "rules": [
+        "TYP1",
+        "ENUM5"
+      ],
+      "input": "{\"signal\":\"go\"}",
+      "expected": {
+        "canonical": "{\"signal\":\"go\"}",
+        "byteLength": 15,
+        "sha256": "sha256:35f6e87dd6b15cd1c27ff7c9118bf246ba7968593c25338ca0019bbd61df3f5d",
+        "ce1Hex": "0701067369676e616c0502676f"
+      }
+    },
+    {
+      "vectorId": "enum-number-refused",
+      "family": "refuse",
+      "category": "enums",
+      "stage": "normalize",
+      "recordType": "signalled",
+      "purpose": "An id is never accepted in place of a value in the canonical record.",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "{\"signal\":1}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_ENUM_VALUE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "enum-boolean-refused",
+      "family": "refuse",
+      "category": "enums",
+      "stage": "normalize",
+      "recordType": "signalled",
+      "purpose": "A boolean in an enum position is refused.",
+      "rules": [
+        "TYP2"
+      ],
+      "input": "{\"signal\":true}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_ENUM_VALUE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "enum-two-byte-id-roundtrip",
+      "family": "roundtrip",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Id 200 is a two-byte varint (C8 01).",
+      "rules": [
+        "ENUM3",
+        "CE1-2"
+      ],
+      "canonical": "{\"signal\":\"arr\u00eat\"}",
+      "expected": {
+        "ce1Hex": "0701067369676e616c50c801"
+      }
+    },
+    {
+      "vectorId": "enum-unknown-non-ascii-roundtrip",
+      "family": "roundtrip",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "An unknown value's length counts UTF-8 bytes.",
+      "rules": [
+        "ENUM3",
+        "CE1-6"
+      ],
+      "canonical": "{\"signal\":\"gr\u00fcn\"}",
+      "expected": {
+        "ce1Hex": "0701067369676e616c51056772c3bc6e"
+      }
+    },
+    {
+      "vectorId": "enum-unknown-empty-roundtrip",
+      "family": "roundtrip",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "The empty string is an unknown value like any other.",
+      "rules": [
+        "ENUM2",
+        "ENUM3"
+      ],
+      "canonical": "{\"signal\":\"\"}",
+      "expected": {
+        "ce1Hex": "0701067369676e616c5100"
+      }
+    },
+    {
+      "vectorId": "enum-decode-deprecated-id",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Deprecated id 4 decodes to its canonical value; re-encoding emits id 2.",
+      "rules": [
+        "ENUM4",
+        "CE1-11"
+      ],
+      "ce1Hex": "0701067369676e616c5004",
+      "expected": {
+        "canonical": "{\"signal\":\"hold\"}",
+        "reencodedHex": "0701067369676e616c5002"
+      }
+    },
+    {
+      "vectorId": "enum-decode-deprecated-two-byte-id",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Deprecated id 201 decodes to \"stop\" and re-encodes as id 3.",
+      "rules": [
+        "ENUM4",
+        "CE1-11"
+      ],
+      "ce1Hex": "0701067369676e616c50c901",
+      "expected": {
+        "canonical": "{\"signal\":\"stop\"}",
+        "reencodedHex": "0701067369676e616c5003"
+      }
+    },
+    {
+      "vectorId": "enum-decode-unknown-tag-preserved",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "The unknown tag decodes to its value and re-encodes identically.",
+      "rules": [
+        "ENUM4",
+        "CE1-11"
+      ],
+      "ce1Hex": "0701067369676e616c510477617270",
+      "expected": {
+        "canonical": "{\"signal\":\"warp\"}",
+        "reencodedHex": "0701067369676e616c510477617270"
+      }
+    },
+    {
+      "vectorId": "enum-decode-undeclared-id-unresolved",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Undeclared id 5 fails closed.",
+      "rules": [
+        "ENUM4"
+      ],
+      "ce1Hex": "0701067369676e616c5005",
+      "expected": {
+        "failureCode": "CE1_ENUM_ID_UNRESOLVED"
+      }
+    },
+    {
+      "vectorId": "enum-decode-undeclared-two-byte-id-unresolved",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "Undeclared id 199 (between declared ids 4 and 200) fails closed.",
+      "rules": [
+        "ENUM4"
+      ],
+      "ce1Hex": "0701067369676e616c50c701",
+      "expected": {
+        "failureCode": "CE1_ENUM_ID_UNRESOLVED"
+      }
+    },
+    {
+      "vectorId": "enum-decode-unknown-tag-declared-value-refused",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "0x51 carrying a declared current value is non-canonical (it has an id).",
+      "rules": [
+        "ENUM4"
+      ],
+      "ce1Hex": "0701067369676e616c5102676f",
+      "expected": {
+        "failureCode": "CE1_ENUM_NON_CANONICAL"
+      }
+    },
+    {
+      "vectorId": "enum-decode-unknown-tag-deprecated-value-refused",
+      "family": "decode",
+      "category": "enums",
+      "recordType": "signalled",
+      "purpose": "0x51 carrying a deprecated value is non-canonical too.",
+      "rules": [
+        "ENUM4"
+      ],
+      "ce1Hex": "0701067369676e616c5105616d626572",
+      "expected": {
+        "failureCode": "CE1_ENUM_NON_CANONICAL"
+      }
+    },
+    {
+      "vectorId": "timestamp-accepted-forms",
+      "family": "normalize",
+      "category": "timestamps",
+      "recordType": "timed",
+      "purpose": "Canonical, C# .fffffffZ, Python .ffffff+00:00, Python no-fraction +00:00, no-fraction Z, 1, 2 and 9 fraction digits.",
+      "rules": [
+        "TS1",
+        "TS2",
+        "TS3"
+      ],
+      "probe": "plan section 4: .fff, .fffffff, 6f +00:00 timestamps in live testimony",
+      "input": "{\"atList\":[\"2026-09-24T12:34:56.789Z\",\"2026-09-24T12:34:56.7891234Z\",\"2026-09-24T12:34:56.789123+00:00\",\"2026-09-24T12:34:56+00:00\",\"2026-09-24T12:34:56Z\",\"2026-09-24T12:34:56.7Z\",\"2026-09-24T12:34:56.78+00:00\",\"2026-09-24T12:34:56.789123456Z\"]}",
+      "expected": {
+        "canonical": "{\"atList\":[\"2026-09-24T12:34:56.789Z\",\"2026-09-24T12:34:56.789Z\",\"2026-09-24T12:34:56.789Z\",\"2026-09-24T12:34:56.000Z\",\"2026-09-24T12:34:56.000Z\",\"2026-09-24T12:34:56.700Z\",\"2026-09-24T12:34:56.780Z\",\"2026-09-24T12:34:56.789Z\"]}",
+        "byteLength": 228,
+        "sha256": "sha256:286ad4cf338edcc1f0694638164d0f1e966e1c53648aabbc786ba92ce0f93cf1",
+        "ce1Hex": "07010661744c697374060860aab2cbb69a6860aab2cbb69a6860aab2cbb69a686080a6cbb69a686080a6cbb69a6860f8b0cbb69a686098b2cbb69a6860aab2cbb69a68"
+      }
+    },
+    {
+      "vectorId": "timestamp-truncates-never-rounds",
+      "family": "normalize",
+      "category": "timestamps",
+      "recordType": "timed",
+      "purpose": "Fraction digits past the third are dropped: no carry into the next second, day or year, before or after 1970.",
+      "rules": [
+        "TS3"
+      ],
+      "input": "{\"atList\":[\"9999-12-31T23:59:59.9999999Z\",\"1969-12-31T23:59:59.9995+00:00\",\"2024-02-29T23:59:59.99999Z\"]}",
+      "expected": {
+        "canonical": "{\"atList\":[\"9999-12-31T23:59:59.999Z\",\"1969-12-31T23:59:59.999Z\",\"2024-02-29T23:59:59.999Z\"]}",
+        "byteLength": 93,
+        "sha256": "sha256:35653bcc987ac08956073a2eff9cc644c86182e368d490b1846d96f5f50769a1",
+        "ce1Hex": "07010661744c697374060360feeffea1fa9d73600160fe8ffcf4be63"
+      }
+    },
+    {
+      "vectorId": "timestamp-recognized-only-by-declaration",
+      "family": "normalize",
+      "category": "timestamps",
+      "recordType": "timed",
+      "purpose": "Only the declared field is a timestamp; an identical string in an undeclared member is left untouched.",
+      "rules": [
+        "TYP1",
+        "TS2"
+      ],
+      "input": "{\"note\":\"2026-09-24T12:00:00+00:00\",\"at\":\"2026-09-24T12:00:00+00:00\"}",
+      "expected": {
+        "canonical": "{\"at\":\"2026-09-24T12:00:00.000Z\",\"note\":\"2026-09-24T12:00:00+00:00\"}",
+        "byteLength": 68,
+        "sha256": "sha256:2296fc1f540e3a81d2d2c200acd8f06e1d80538fd85ff414b162f39bb8a81dfb",
+        "ce1Hex": "07020261746080b8cbb49a68046e6f74650519323032362d30392d32345431323a30303a30302b30303a3030"
+      }
+    },
+    {
+      "vectorId": "timestamp-epoch-and-pre-1970-roundtrip",
+      "family": "roundtrip",
+      "category": "timestamps",
+      "recordType": "timed",
+      "purpose": "Epoch 0, one millisecond before it (zigzag 1) and a leap day.",
+      "rules": [
+        "TS5",
+        "CE1-10"
+      ],
+      "canonical": "{\"atList\":[\"1970-01-01T00:00:00.000Z\",\"1969-12-31T23:59:59.999Z\",\"2000-02-29T00:00:00.001Z\"]}",
+      "expected": {
+        "ce1Hex": "07010661744c697374060360006001608280b7aab337"
+      }
+    },
+    {
+      "vectorId": "timestamp-decode-beyond-max-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "decode",
+      "recordType": "timed",
+      "purpose": "One millisecond after 9999-12-31T23:59:59.999Z has no canonical form.",
+      "rules": [
+        "TS5",
+        "CE1-10"
+      ],
+      "ce1Hex": "07010261746080f0fea1fa9d73",
+      "expected": {
+        "failureCode": "CE1_TIMESTAMP_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "timestamp-offset-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "Only Z and +00:00 are accepted; no zone arithmetic.",
+      "rules": [
+        "TS4"
+      ],
+      "input": "{\"at\":\"2026-09-24T13:34:56.789+01:00\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-minus-zero-offset-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "-00:00 (RFC 3339 unknown local offset) is refused.",
+      "rules": [
+        "TS4"
+      ],
+      "input": "{\"at\":\"2026-09-24T12:34:56.789-00:00\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-epoch-number-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "A number in a timestamp position is refused; epoch milliseconds exist only inside CE1.",
+      "rules": [
+        "TYP2",
+        "TS4"
+      ],
+      "input": "{\"at\":1790253296789}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-leap-second-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "Second 60 is refused.",
+      "rules": [
+        "TS4"
+      ],
+      "input": "{\"at\":\"2016-12-31T23:59:60.000Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-invalid-date-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "2025 is not a leap year.",
+      "rules": [
+        "TS4"
+      ],
+      "input": "{\"at\":\"2025-02-29T00:00:00.000Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-space-separator-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "A space in place of T is refused (Python fromisoformat accepts it).",
+      "rules": [
+        "TS4"
+      ],
+      "input": "{\"at\":\"2026-09-24 12:34:56.789Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "timestamp-non-ascii-digit-refused",
+      "family": "refuse",
+      "category": "timestamps",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "ARABIC-INDIC DIGIT SIX (U+0666) is refused (a digit class and int() accept it in .NET and Python).",
+      "rules": [
+        "TS2",
+        "TS4"
+      ],
+      "input": "{\"at\":\"2026-09-24T12:34:5\u0666.789Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-zigzag-one-byte",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "Zigzag values 0..127 fit one byte: 63 -> 7E, -64 -> 7F.",
+      "rules": [
+        "CE1-2",
+        "CE1-3"
+      ],
+      "canonical": "[0,-1,1,63,-64]",
+      "expected": {
+        "ce1Hex": "0605030003010302037e037f"
+      }
+    },
+    {
+      "vectorId": "bounds-zigzag-two-and-three-bytes",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "64 and -65 need two bytes; 8191/-8192 are the last two-byte values; 8192 needs three.",
+      "rules": [
+        "CE1-2",
+        "CE1-3"
+      ],
+      "canonical": "[64,-65,8191,-8192,8192]",
+      "expected": {
+        "ce1Hex": "060503800103810103fe7f03ff7f03808001"
+      }
+    },
+    {
+      "vectorId": "bounds-double-roundtrip",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "Canonical doubles: non-integral values, the integral double 1e+21 and the smallest subnormal, big-endian.",
+      "rules": [
+        "CE1-5",
+        "NUM6"
+      ],
+      "canonical": "[1.5,-0.1,1e+21,5e-324]",
+      "expected": {
+        "ce1Hex": "0604043ff800000000000004bfb999999999999a04444b1ae4d6e2ef50040000000000000001"
+      }
+    },
+    {
+      "vectorId": "bounds-double-integral-safe-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "1.0 under the double tag is non-canonical: integral values within +/-(2^53-1) are ints (0x03 02).",
+      "rules": [
+        "CE1-5"
+      ],
+      "ce1Hex": "043ff0000000000000",
+      "expected": {
+        "failureCode": "CE1_DOUBLE_NON_CANONICAL"
+      }
+    },
+    {
+      "vectorId": "bounds-string-length-127-128",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "A 127-byte string has a one-byte length (7F); 128 bytes needs two (80 01).",
+      "rules": [
+        "CE1-2",
+        "CE1-6"
+      ],
+      "canonical": "[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"]",
+      "expected": {
+        "ce1Hex": "0602057f616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161610580016262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262"
+      }
+    },
+    {
+      "vectorId": "bounds-array-count-128",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "An array of 128 items has a two-byte count.",
+      "rules": [
+        "CE1-2",
+        "CE1-7"
+      ],
+      "canonical": "[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]",
+      "expected": {
+        "ce1Hex": "06800103000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300030003000300"
+      }
+    },
+    {
+      "vectorId": "bounds-length-counts-utf8-bytes",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "Lengths count UTF-8 bytes: U+1F600 + U+00E9 is 6 bytes (not 3 UTF-16 units or 2 code points).",
+      "rules": [
+        "CE1-6"
+      ],
+      "canonical": "\"\ud83d\ude00\u00e9\"",
+      "expected": {
+        "ce1Hex": "0506f09f9880c3a9"
+      }
+    },
+    {
+      "vectorId": "bounds-timestamp-min-max",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "timed",
+      "purpose": "The first and last canonical timestamps.",
+      "rules": [
+        "TS1",
+        "TS5",
+        "CE1-10"
+      ],
+      "canonical": "{\"atList\":[\"0001-01-01T00:00:00.000Z\",\"9999-12-31T23:59:59.999Z\"]}",
+      "expected": {
+        "ce1Hex": "07010661744c697374060260ffdfe6a2e2a01c60feeffea1fa9d73"
+      }
+    },
+    {
+      "vectorId": "bounds-timestamp-year-zero-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "Year 0000 is below the range.",
+      "rules": [
+        "TS1",
+        "TS4"
+      ],
+      "input": "{\"at\":\"0000-12-31T23:59:59.999Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-timestamp-ten-fraction-digits-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "normalize",
+      "recordType": "timed",
+      "purpose": "At most nine fraction digits are accepted.",
+      "rules": [
+        "TS2",
+        "TS4"
+      ],
+      "input": "{\"at\":\"2026-09-24T12:34:56.7891234567Z\"}",
+      "expected": {
+        "failureCode": "CANONICAL_RECORD_TIMESTAMP_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-varint-non-minimal-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "80 00 is a two-byte spelling of 0.",
+      "rules": [
+        "CE1-2"
+      ],
+      "ce1Hex": "038000",
+      "expected": {
+        "failureCode": "CE1_VARINT_NON_CANONICAL"
+      }
+    },
+    {
+      "vectorId": "bounds-varint-too-long-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "An eighth byte with the continuation bit set exceeds the 8-byte limit.",
+      "rules": [
+        "CE1-2"
+      ],
+      "ce1Hex": "03ffffffffffffffff01",
+      "expected": {
+        "failureCode": "CE1_VARINT_LIMIT_EXCEEDED"
+      }
+    },
+    {
+      "vectorId": "bounds-integer-beyond-safe-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "Zigzag 2^54 decodes to 2^53, beyond the exact range.",
+      "rules": [
+        "CE1-4"
+      ],
+      "ce1Hex": "038080808080808020",
+      "expected": {
+        "failureCode": "CE1_INTEGER_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "bounds-enum-id-beyond-safe-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "signalled",
+      "purpose": "An enum id above 2^53-1 is refused before any dictionary lookup.",
+      "rules": [
+        "CE1-8",
+        "ENUM1"
+      ],
+      "ce1Hex": "0701067369676e616c508080808080808010",
+      "expected": {
+        "failureCode": "CE1_VARINT_OUT_OF_RANGE"
+      }
+    },
+    {
+      "vectorId": "bounds-string-truncated-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "A string length of 5 with 2 bytes left.",
+      "rules": [
+        "CE1-8"
+      ],
+      "ce1Hex": "05056162",
+      "expected": {
+        "failureCode": "CE1_TRUNCATED"
+      }
+    },
+    {
+      "vectorId": "bounds-empty-input-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "Zero bytes carry no value.",
+      "rules": [
+        "CE1-8"
+      ],
+      "ce1Hex": "",
+      "expected": {
+        "failureCode": "CE1_TRUNCATED"
+      }
+    },
+    {
+      "vectorId": "bounds-trailing-bytes-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "A byte after the one top-level value.",
+      "rules": [
+        "CE1-8"
+      ],
+      "ce1Hex": "0000",
+      "expected": {
+        "failureCode": "CE1_TRAILING_BYTES_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-map-keys-descending-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "Map keys must ascend.",
+      "rules": [
+        "CE1-7"
+      ],
+      "ce1Hex": "0702016200016100",
+      "expected": {
+        "failureCode": "CE1_MAP_KEY_ORDER_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-map-duplicate-key-refused",
+      "family": "refuse",
+      "category": "roundtrip-bounds",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "Map keys must strictly ascend, so a repeated key is refused.",
+      "rules": [
+        "CE1-7",
+        "RD4"
+      ],
+      "ce1Hex": "0702016100016100",
+      "expected": {
+        "failureCode": "CE1_MAP_KEY_ORDER_REJECTED"
+      }
+    },
+    {
+      "vectorId": "bounds-map-key-order-utf16-not-utf8",
+      "family": "roundtrip",
+      "category": "roundtrip-bounds",
+      "recordType": "any",
+      "purpose": "Key bytes follow UTF-16 order (b, U+1F600, U+FFFF) although U+FFFF (EF BF BF) precedes U+1F600 (F0 ...) in UTF-8 byte order.",
+      "rules": [
+        "CE1-7",
+        "KEY1"
+      ],
+      "canonical": "{\"b\":2,\"\ud83d\ude00\":1,\"\uffff\":0}",
+      "expected": {
+        "ce1Hex": "07030162030404f09f9880030203efbfbf0300"
+      }
+    },
+    {
+      "vectorId": "non-wire-no-magic-preamble",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "CE1 has no preamble or magic: a leading 'SFX1' is an unsupported tag, not a header.",
+      "rules": [
+        "CE1-0",
+        "CE1-1"
+      ],
+      "ce1Hex": "534658310700",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-tag-08-unsupported",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "0x08 follows the value tags and is not declared.",
+      "rules": [
+        "CE1-1"
+      ],
+      "ce1Hex": "08",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-tag-52-unsupported",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "0x52 follows the enum tags and is not declared.",
+      "rules": [
+        "CE1-1"
+      ],
+      "ce1Hex": "5200",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-tag-61-unsupported",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "0x61 follows the timestamp tag and is not declared.",
+      "rules": [
+        "CE1-1"
+      ],
+      "ce1Hex": "6100",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-tag-ff-unsupported",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "0xFF is not a frame marker or an escape.",
+      "rules": [
+        "CE1-1"
+      ],
+      "ce1Hex": "ff",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-no-frame-sequence",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "Two records back to back are not a frame stream: one byte string is one record.",
+      "rules": [
+        "CE1-0",
+        "CE1-8"
+      ],
+      "ce1Hex": "07000700",
+      "expected": {
+        "failureCode": "CE1_TRAILING_BYTES_REJECTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-hex-text-is-not-ce1",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "The ASCII text \"0700\" is not the bytes 07 00: CE1 is bytes; hex and base64 are only notations.",
+      "rules": [
+        "CE1-0"
+      ],
+      "ce1Hex": "30373030",
+      "expected": {
+        "failureCode": "CE1_TAG_UNSUPPORTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-dictionary-digest-is-data",
+      "family": "roundtrip",
+      "category": "non-wire-guards",
+      "recordType": "any",
+      "purpose": "A member named dictionaryDigest is an ordinary string member; CE1 pins no dictionary.",
+      "rules": [
+        "CE1-0"
+      ],
+      "canonical": "{\"dictionaryDigest\":\"sha256:00\"}",
+      "expected": {
+        "ce1Hex": "07011064696374696f6e61727944696765737405097368613235363a3030"
+      }
+    },
+    {
+      "vectorId": "non-wire-graph-refs-are-data",
+      "family": "roundtrip",
+      "category": "non-wire-guards",
+      "recordType": "any",
+      "purpose": "canonicalGraphDigest, cellRef and occurrence are ordinary members: no graph-local symbol table is consulted.",
+      "rules": [
+        "CE1-0"
+      ],
+      "canonical": "{\"canonicalGraphDigest\":\"sha256:9fe0\",\"cellRef\":2,\"occurrence\":1}",
+      "expected": {
+        "ce1Hex": "07031463616e6f6e6963616c4772617068446967657374050b7368613235363a396665300763656c6c52656603040a6f6363757272656e63650302"
+      }
+    },
+    {
+      "vectorId": "non-wire-presentation-members-kept",
+      "family": "normalize",
+      "category": "non-wire-guards",
+      "recordType": "any",
+      "purpose": "The codec does not decide meaning: glyph, cls, text and observationKey are not stripped or derived.",
+      "rules": [
+        "CE1-0",
+        "REC3"
+      ],
+      "input": "{\"text\":\"x\",\"observationKey\":\"sfx-observer:1\",\"glyph\":\"\u25cf\",\"cls\":\"ok\"}",
+      "expected": {
+        "canonical": "{\"cls\":\"ok\",\"glyph\":\"\u25cf\",\"observationKey\":\"sfx-observer:1\",\"text\":\"x\"}",
+        "byteLength": 71,
+        "sha256": "sha256:3a8658dc834aa824b8693725263c36c7a49ecf51c8e6abd610f8c600b7320182",
+        "ce1Hex": "070403636c7305026f6b05676c7970680503e2978f0e6f62736572766174696f6e4b6579050e7366782d6f627365727665723a310474657874050178"
+      }
+    },
+    {
+      "vectorId": "non-wire-frame-member-opaque",
+      "family": "roundtrip",
+      "category": "non-wire-guards",
+      "recordType": "any",
+      "purpose": "A member named frame holding base64 text stays a string; nothing is decoded.",
+      "rules": [
+        "CE1-0"
+      ],
+      "canonical": "{\"frame\":\"BwA=\"}",
+      "expected": {
+        "ce1Hex": "0701056672616d6505044277413d"
+      }
+    },
+    {
+      "vectorId": "non-wire-preamble-members-are-data",
+      "family": "normalize",
+      "category": "non-wire-guards",
+      "recordType": "any",
+      "purpose": "Preamble-shaped members are plain data; wallClockBase is not a declared timestamp here, so it is not normalized.",
+      "rules": [
+        "CE1-0",
+        "TYP1"
+      ],
+      "input": "{\"magic\":\"SFX\",\"protocolVersion\":1,\"sequenceBase\":0,\"wallClockBase\":\"2026-09-24T12:00:00+00:00\"}",
+      "expected": {
+        "canonical": "{\"magic\":\"SFX\",\"protocolVersion\":1,\"sequenceBase\":0,\"wallClockBase\":\"2026-09-24T12:00:00+00:00\"}",
+        "byteLength": 96,
+        "sha256": "sha256:06c962ee9a09a2dd94a7b205871979c90375588778cddb59dd374ccaf8f2ee23",
+        "ce1Hex": "0704056d6167696305035346580f70726f746f636f6c56657273696f6e03020c73657175656e63654261736503000d77616c6c436c6f636b426173650519323032362d30392d32345431323a30303a30302b30303a3030"
+      }
+    },
+    {
+      "vectorId": "non-wire-enum-tag-in-untyped-position-refused",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "An enum tag where nothing is declared is refused (a decoder never guesses a dictionary).",
+      "rules": [
+        "CE1-9"
+      ],
+      "ce1Hex": "0701067369676e616c5001",
+      "expected": {
+        "failureCode": "CE1_TAG_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-timestamp-tag-in-untyped-position-refused",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "any",
+      "purpose": "A timestamp tag where nothing is declared is refused.",
+      "rules": [
+        "CE1-9"
+      ],
+      "ce1Hex": "6000",
+      "expected": {
+        "failureCode": "CE1_TAG_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-string-tag-in-enum-position-refused",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "signalled",
+      "purpose": "A declared enum is never carried as a plain string.",
+      "rules": [
+        "CE1-9",
+        "ENUM3"
+      ],
+      "ce1Hex": "0701067369676e616c0502676f",
+      "expected": {
+        "failureCode": "CE1_TAG_TYPE_REJECTED"
+      }
+    },
+    {
+      "vectorId": "non-wire-string-tag-in-timestamp-position-refused",
+      "family": "refuse",
+      "category": "non-wire-guards",
+      "stage": "decode",
+      "recordType": "timed",
+      "purpose": "A declared timestamp is never carried as a plain string.",
+      "rules": [
+        "CE1-9",
+        "TS5"
+      ],
+      "ce1Hex": "07010261740518323032362d30392d32345431323a30303a30302e3030305a",
+      "expected": {
+        "failureCode": "CE1_TAG_TYPE_REJECTED"
+      }
+    }
+  ],
+  "seam": {
+    "statement": "DP1-e: F1 is additive. The C#, Node and Python lanes add only new canonical-record and CE1 resolver functions. They change no existing graph canonicalizer, no live observation filter and no timestamp format, so every recorded digest stays byte-identical. This object names the planned implementation seam and the existing files each lane must not modify.",
+    "zeroRecordedDigestDrift": "No file listed under mustNotModify may change in F1, and no recorded digest may move. The re-baseline list that a later unification onto these rules would trigger is notes.rebaselineDp1e (equity sha256:f3056461..., hello sha256:8b859397..., host-invariance sha256:9fe05958... and the live testimony timestamp forms).",
+    "languages": [
+      {
+        "language": "csharp",
+        "plannedImplementation": [
+          {
+            "path": "languages/csharp/src/ScenarioKernel.Adapters/Json/CanonicalRecord.cs",
+            "note": "New custom canonical-record reader and JCS writer (RD, NUM, STR, KEY, TS, ENUM, TYP, REC). DP1-a owes this writer because the built-in encoder escapes astral, U+2028/U+2029/U+007F, C1 and private-use characters, writes uppercase control escapes and keeps source number text."
+          },
+          {
+            "path": "languages/csharp/src/ScenarioKernel.Adapters/Json/Ce1.cs",
+            "note": "New CE1 encoder and type-aware decoder (CE1-0..CE1-12, L1..L6). Additive only; no existing call site changes."
+          }
+        ],
+        "testFileToAdd": "languages/csharp/tests/ScenarioKernel.ConformanceTests/CanonicalEncodingConformanceTests.cs",
+        "mustNotModify": [
+          "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs:1153-1234 (GraphCanonical canonicalizer behind canonicalGraphDigest, authorityDigest, realizedGraphDigest and observedPathDigest)",
+          "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs:22-26,78-91,250-263 (live observation filter compact writer, payloadRef digest and byteLength)",
+          "languages/csharp/src/ScenarioKernel.Adapters/Json/JsonCanonicalizer.cs:10-60 (unused fourth canonicalizer; left exactly as found)"
+        ]
+      },
+      {
+        "language": "typescript",
+        "plannedImplementation": [
+          {
+            "path": "languages/typescript/runtimes/node/canonical-encoding/canonical-record.mjs",
+            "note": "New canonical-record reader and JCS writer. It reads tokens itself (duplicate keys, lone surrogates and the integer band are refused, not repaired), sorts keys by code unit and uses the ECMAScript number layout."
+          },
+          {
+            "path": "languages/typescript/runtimes/node/canonical-encoding/ce1.mjs",
+            "note": "New CE1 encoder and type-aware decoder (CE1-0..CE1-12, L1..L6) with BigInt varints and the declared-type admission table. Additive only."
+          }
+        ],
+        "testFileToAdd": "languages/typescript/test/conformance/canonical-encoding.conformance.test.mjs",
+        "mustNotModify": [
+          "languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js:2-16 (canonicalize/canonicalJson/sha256; graph digests and the P0 table)",
+          "languages/typescript/runtimes/node/semantic-execution-graph/normalizer.js:3-40 (graph normalization and entity order; P0 governs it)",
+          "languages/typescript/src/kernel/bootstrap/command-carrier.mjs:263-269,280-290 (live observation filter canonicalJson/payloadDigest/compactByteLength)"
+        ]
+      },
+      {
+        "language": "python",
+        "plannedImplementation": [
+          {
+            "path": "languages/python/src/scenario_kernel/adapters/canonical_record.py",
+            "note": "New canonical-record reader and JCS writer with utf-16-be key ordering, the ECMAScript number layout, strict utf-8 reading and the declared refusals."
+          },
+          {
+            "path": "languages/python/src/scenario_kernel/adapters/ce1.py",
+            "note": "New CE1 encoder and type-aware decoder (CE1-0..CE1-12, L1..L6). Additive only."
+          }
+        ],
+        "testFileToAdd": "languages/python/tests/conformance/test_canonical_encoding_vectors.py",
+        "mustNotModify": [
+          "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py:38-50,188-189 (_canonicalize/sha256; graph digests and the P0 table)",
+          "languages/python/src/scenario_kernel/platform/execution_graph.py:39-44 (canonical_json/digest for realizedGraphDigest and observedPathDigest)",
+          "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py:61-75 (live observation filter _compact_json/_canonical/_digest)"
+        ]
+      }
+    ]
+  },
+  "divergences": [
+    {
+      "language": "csharp",
+      "file": "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs",
+      "lines": "1153-1234 GraphCanonical.Canonicalize/Sha256",
+      "state": "diverges",
+      "detail": "Keys use StringComparer.Ordinal, which matches KEY1. Serialization uses UnsafeRelaxedJsonEscaping, which escapes astral characters as uppercase surrogate pairs, U+2028/U+2029, U+007F, C1 controls and private-use characters, and writes other controls with uppercase hex (STR2 differs). Numbers keep their source text (1.0, 1e21, -0), where NUM7 differs. Lone surrogates, duplicates, non-finite values and the integer band are not refused. It matches JCS on every repository graph fixture (all ASCII, no doubles)."
+    },
+    {
+      "language": "csharp",
+      "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+      "lines": "22-26 Compact options, 78-91 payloadRef byteLength, 250-263 Digest/Canonical",
+      "state": "diverges",
+      "detail": "Same key order and escaping as GraphCanonical. Probe 1 {U+10000:1, U+E000:2, b:3} gives 35 B sha256:012ecd02... against JCS 24 B sha256:6282ac4a.... Probe 2 {\"s\":\"...\\u2028/<>\"} gives 34 B sha256:655b512b... against JCS 23 B sha256:82cd9985.... payloadRef.byteLength is also inflated, so the payloadByteBound decision can differ from Node and Python on non-ASCII payloads."
+    },
+    {
+      "language": "csharp",
+      "file": "languages/csharp/src/ScenarioKernel.Adapters/Json/JsonCanonicalizer.cs",
+      "lines": "10-60",
+      "state": "diverges",
+      "detail": "A fourth canonicalizer with no callers in languages/csharp/src. Utf8JsonWriter with the default encoder escapes all non-ASCII and HTML-sensitive characters. It is not on any recorded digest path."
+    },
+    {
+      "language": "typescript",
+      "file": "languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js",
+      "lines": "2-16 canonicalize/canonicalJson/sha256",
+      "state": "diverges",
+      "detail": "Object.keys().sort() gives UTF-16 order (KEY1), and JSON.stringify writes STR2 and NUM7 correctly. Rebuilding objects with Object.fromEntries re-orders integer-like names numerically, so {\"10\",\"9\"} is written 9 before 10. JSON.stringify also escapes lone surrogates instead of refusing them, writes NaN and Infinity as null, drops undefined members, and JSON.parse rounds the integer band silently. It is byte-identical to JCS on all 8 graph-compilation fixtures and every U3 pre-image."
+    },
+    {
+      "language": "typescript",
+      "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+      "lines": "263-269 canonicalJson/payloadDigest/compactByteLength",
+      "state": "diverges",
+      "detail": "It builds the string itself, so integer-like names stay in UTF-16 order and the result matches JCS for every value JSON.parse can produce, except lone surrogates (escaped, not refused) and the integer band (rounded, not refused). It gave the JCS digests for both plan section 4 probes and all 4 U2 payloadRef digests."
+    },
+    {
+      "language": "python",
+      "file": "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py",
+      "lines": "38-50 _canonicalize/sha256",
+      "state": "diverges",
+      "detail": "sorted() gives code-point order (KEY1 differs for astral against U+E000..U+FFFF names). json.dumps float repr writes 1.0, 1e+21, -0.0, 1e-07 and NaN (NUM7 differs). Integers beyond 2^53 are written exactly (NUM5 differs), and lone surrogates fail with UnicodeEncodeError rather than a declared code. String escaping otherwise matches STR2. It matches JCS on every repository graph fixture."
+    },
+    {
+      "language": "python",
+      "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+      "lines": "61-75 _compact_json/_canonical/_digest",
+      "state": "diverges",
+      "detail": "Code-point key order: probe 1 gives sha256:d4ff852d... against JCS sha256:6282ac4a.... Float repr as above. Probe 2 matches JCS (sha256:82cd9985...)."
+    },
+    {
+      "language": "python",
+      "file": "languages/python/src/scenario_kernel/platform/execution_graph.py",
+      "lines": "39-44 canonical_json/digest (realizedGraphDigest, observedPathDigest, scheduler graph check)",
+      "state": "diverges",
+      "detail": "json.dumps(sort_keys=True), with the same code-point order and float repr divergences as the compiler canonicalizer."
+    }
+  ],
+  "decisions": [
+    {
+      "question": "How is an integral value beyond +/-(2^53-1) treated? DP1-b fixes the exact integer range and finite doubles but does not say what happens to integers outside the range.",
+      "ruling": "Value-based (NUM1): an integral value in (2^53-1, 10^21) is refused (NUM5), and an integral value >= 10^21 is a double (NUM6).",
+      "rationale": "DP1-b says integers are exact within +/-(2^53-1), and the plan section 4 probe shows int64/uint64 beyond 2^53 diverge (C# and Python stay exact, Node rounds). Refusing is the only exact option. Every int64 and uint64 value lies below 10^21, so all of them are refused rather than rounded. At and above 10^21 JCS writes an exponent, so these values are unambiguously doubles, and admitting them keeps 'finite doubles only' and the RFC 8785 examples (1E30 -> 1e+30). Refusing the band on value, not spelling, keeps law 2 (1e16 and 10000000000000000 are one value) and REC2 idempotence. Alternative for the builder: pure RFC 8785 (round silently to the nearest double). Changing to it touches NUM5, CE1-5 and the 6 vectors whose expected failure is CANONICAL_RECORD_INTEGER_OUT_OF_RANGE (4) or CE1_INTEGER_OUT_OF_RANGE (2)."
+    },
+    {
+      "question": "How does CE1 tell an int from a double?",
+      "ruling": "By the canonical value, never the source spelling (CE1-5). After canonicalization, 1 and 1.0 are the same record and both encode as 03 02. Integral doubles exist only at |v| >= 10^21. A double tag carrying an integral value within +/-(2^53-1), or +/-0.0, is refused as non-canonical.",
+      "rationale": "Law 2: the codec shall not decide equivalence. Giving 1.0 its own encoding would let CE1 separate records that canonicalization has already made equal."
+    },
+    {
+      "question": "How is a timestamp recognized?",
+      "ruling": "Only by declaration (TYP1): a record type in the corpus declares timestamp and enum positions. An undeclared string shaped like a timestamp is an ordinary string.",
+      "rationale": "A bare string cannot be guessed to be a timestamp. Guessing would rewrite user data such as a note or a wallClockBase that happens to look like one. Test-local typing is the minimum that pins behaviour until the protocol dictionary (U4) declares real record types."
+    },
+    {
+      "question": "Which timestamp inputs normalize and how?",
+      "ruling": "The TS2 grammar: the canonical form plus the three live forms (.fffffff Z, .ffffff +00:00, no-fraction +00:00), no-fraction Z and 1-9 fraction digits. Extra digits are truncated, never rounded (TS3). Only Z and +00:00 offsets are accepted.",
+      "rationale": "DP1-c: other accepted inputs normalize and anything else is refused. The accepted set is what the three kernels already emit (SemanticExecutionGraphScheduler.cs:1566-1567, execution_graph.py:72-73, scheduler.js:178), and the equity capture carries 4,228 .fffffffZ timestamps. Truncation matches every platform's formatter (.NET 'fff', Python // 1000, JavaScript Date) and never carries into the next second, day or year. Non-zero offsets would need zone arithmetic that no kernel needs."
+    },
+    {
+      "question": "What does decode do with a deprecated id, and does that break encode(decode(b)) = b?",
+      "ruling": "It decodes to the canonical value (DP1-d), and re-encoding emits the canonical id. This is the one named exception to encode(decode(b)) = b (CE1-11). Decode vectors give reencodedHex.",
+      "rationale": "DP1-d requires deprecated values to decode to their canonical value, so decode cannot be injective on deprecated ids. Naming the exception keeps the law precise for every other byte string."
+    },
+    {
+      "question": "Must a decoder know the record type?",
+      "ruling": "Yes (CE1-9). Tags are self-describing, but the declared type decides which tags a position admits.",
+      "rationale": "Without it a declared timestamp could arrive as a string tag and decode to the same canonical text. It would then re-encode to 0x60, breaking encode(decode(b)) = b and letting two byte strings encode one record."
+    },
+    {
+      "question": "What is pinned that the rulings leave to the vector author?",
+      "ruling": "Map keys are untagged; varints are minimal and at most 8 bytes; every length, count and id is <= 2^53-1; lengths and counts larger than the remaining bytes are refused before allocating; bytes after the value are refused; depth is at most 64; container depth counts objects and arrays alike; a leading BOM is malformed; invalid UTF-8 is refused, never replaced; a top-level scalar is a valid record.",
+      "rationale": "These are the ambiguities a native implementer would otherwise settle differently. Examples: C#'s JsonDocument default MaxDepth is 64 while Python and Node allow deeper nesting; Python json.loads(bytes) and .NET strip a BOM while JSON.parse rejects it; TextDecoder and Buffer replace invalid UTF-8 with U+FFFD."
+    },
+    {
+      "question": "What are the refusal codes named after?",
+      "ruling": "Kernel failure-code style: SUBJECT_NOUN_OUTCOME with REJECTED, UNRESOLVED, UNSUPPORTED, EXCEEDED, INVALID or MALFORMED, as in CAPABILITY_INPUT_JSON_REJECTED, SEJ_LIMIT_EXCEEDED, KERNEL_RID_UNSUPPORTED and DATA_ACCESS_AUTHORITY_MALFORMED. CANONICAL_RECORD_* covers reading and normalizing; CE1_* covers decoding. The undeclared-id failure carries UNRESOLVED as DP1-d requires.",
+      "rationale": "One code per rule, so each lane maps its native exception to the declared code instead of surfacing platform text."
+    }
+  ],
+  "notes": {
+    "rebaselineDp1e": {
+      "statement": "DP1-e: F1 adds the canonical-record writer and CE1 as new resolver functions and changes no existing canonicalizer, filter, timestamp format or recorded digest. This list says what a later unification onto these rules would change, for sign-off at that time.",
+      "method": "Scratch instruments outside the repository. The Node compilation provider compiled every conformance/execution-graph/fixtures/graph-compilation*.sources.json. The normalized graph and the declared-authority pre-image were then written by (a) Node canonical-json.js, (b) the Python compiler's sha256, and (c) the JCS writer of this corpus. The U2 payloadRef pre-images (inputs minus denied members) were written by JCS and compared with the recorded digests and byteLengths. The plan section 4 probes were reproduced through the Python live filter and modelled for C#.",
+      "entries": [
+        {
+          "canonicalizer": "graph canonicalizer (canonicalGraphDigest, authorityDigest, realizedGraphDigest, observedPathDigest)",
+          "loci": [
+            "languages/typescript/runtimes/node/semantic-execution-graph/canonical-json.js:2-16",
+            "languages/typescript/runtimes/node/semantic-execution-graph/normalizer.js:3-40",
+            "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphCompiler.cs:1153-1234",
+            "languages/python/src/scenario_kernel/adapters/semantic_execution_graph_compiler.py:38-50,188-189",
+            "languages/python/src/scenario_kernel/platform/execution_graph.py:39-44"
+          ],
+          "differsFromTheseRules": "C#: STR2 escaping and NUM7 number text. Python: KEY1 order for astral against U+E000..U+FFFF names, and NUM7 float repr. Node: integer-like member names. All three: no RD3/RD4/NUM5 refusals. Entity-array order (localeCompare 'und' collation) is graph normalization, not JSON serialization, and is outside JCS. Unifying serialization does not change it; P0 governs identity order.",
+          "recordedDigests": [
+            {
+              "digest": "sha256:9fe05958afb29167a166436fc152604333b40fc9bb912e309cd94dc31da7412b",
+              "where": "conformance/execution-graph/canonical-graph-host-invariance.v1.json (hostLocator, capabilityShaped)",
+              "changesUnderUnification": "no - JCS reproduces it"
+            },
+            {
+              "digest": "sha256:85d65af733c0dd2436559c74b92942becf660046c5d4c222477d6eed9fe74f1b",
+              "where": "canonical-graph-host-invariance.v1.json (stringOrder)",
+              "changesUnderUnification": "no - JCS reproduces it"
+            },
+            {
+              "digest": "sha256:a059f7998318f2d43215c4af73192234c1d317bb7540bf063b287bcc80f3cbd0",
+              "where": "canonical-graph-host-invariance.v1.json authorityDigest",
+              "changesUnderUnification": "no - JCS reproduces it"
+            },
+            {
+              "digest": "sha256:56996b7473eab2ec72b4a540bf898ded1cf560e4a20cd0e42ca817d5e24fc422",
+              "where": "stringOrder authorityDigest (computed, not recorded in the vector)",
+              "changesUnderUnification": "no - JCS reproduces it"
+            },
+            {
+              "digest": "5 further graph-compilation fixture digests (camelcase 2ccb4702..., classification cf65fdf6..., effect-descent 3dfa7c8c..., root-scope ab27160c..., base 9d2604b7...)",
+              "where": "compiled from conformance/execution-graph/fixtures",
+              "changesUnderUnification": "no - Node bytes equal JCS bytes and the Python digest equals the JCS digest"
+            },
+            {
+              "digest": "sha256:f3056461b869139d9dbb673793409b4698612f75abadb734cccd2261a52cef1f",
+              "where": "conformance/corpus/performance/equity-observation.v1.metadata.json; equity post-shape metadata",
+              "changesUnderUnification": "unknown - the pre-image is the estate graph source, not in the repository. It changes only if that graph holds a non-JCS number spelling (C#), astral against U+E000..U+FFFF member names (Python), integer-like member names (Node), or characters C# escapes. Check by compiling with the current and the JCS writer and comparing, before unifying."
+            },
+            {
+              "digest": "sha256:8b859397e5bf18f8d24580ecfb3859fedc09f4150a69b40f7447273cbb014931 (+ realized f7655bd9..., observed-path 20864ba2...)",
+              "where": "languages/typescript/src/kernel/install/kernel-install.mjs:109-114 RECORDED_PARITY; C#/Python kernel install; docs/kernel-architecture-achieved.md",
+              "changesUnderUnification": "unknown - estate graph source; same check as equity. observedPathDigest excludes timestamps (topology-verifier.js:3-8), so timestamp unification cannot move it."
+            },
+            {
+              "digest": "execution-plan corpus digests (conformance/corpus/execution-plans/consumer-execution-plan.node.v3.json: 574 authorityDigest and others)",
+              "where": "Node execution-plan corpus",
+              "changesUnderUnification": "not examined - same canonicalizer family; inventory before any unification"
+            }
+          ]
+        },
+        {
+          "canonicalizer": "live observation filters (payloadRef digest and byteLength)",
+          "loci": [
+            "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs:22-26,78-91,250-263",
+            "languages/typescript/src/kernel/bootstrap/command-carrier.mjs:263-269,280-290",
+            "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py:61-75"
+          ],
+          "differsFromTheseRules": "C#: escaping, as in the 35 B against 24 B divergence of plan section 4, which also inflates byteLength and can flip the payloadByteBound replacement. Python: code-point key order (probe 1 d4ff852d) and float repr. Node: matches JCS except for lone surrogates and the integer band.",
+          "recordedDigests": [
+            {
+              "digest": "all 4 payloadRef digests and byteLengths in conformance/corpus/kernel/observation-filter.v1.json",
+              "where": "U2 corpus",
+              "changesUnderUnification": "no - JCS reproduces every digest and byteLength (ASCII payloads)"
+            },
+            {
+              "digest": "live testimony payloadRef digests",
+              "where": "kernel stderr / observer / host",
+              "changesUnderUnification": "yes for C# on any non-ASCII payload or non-JCS number spelling, and for Python on payloads with astral against U+E000..U+FFFF member names or floats in 1.0/1e+21/1e-07 form. These are not recorded vectors."
+            }
+          ]
+        },
+        {
+          "canonicalizer": "testimony timestamp formats",
+          "loci": [
+            "languages/csharp/src/ScenarioKernel.Adapters/Graph/SemanticExecutionGraphScheduler.cs:1557-1567 (startedAt/completedAt yyyy-MM-dd'T'HH:mm:ss.fffffff'Z')",
+            "languages/python/src/scenario_kernel/platform/execution_graph.py:72-73 (datetime.now(timezone.utc).isoformat(): .ffffff+00:00, no fraction when microsecond is 0)",
+            "languages/typescript/runtimes/node/semantic-execution-graph/scheduler.js:178 (toISOString: already canonical)",
+            "observedAt: KernelObservation.cs:29-30, observation.py:28-35, command-carrier.mjs:398-405 (already canonical .sssZ)",
+            "provider evidence: GovernedEffectPorts.cs:265-266 (ToString(\"o\") -> .fffffff+00:00), governed_effect_ports.py:276-277 (isoformat), governed-http-exchange-provider.mjs:36-37 (canonical)"
+          ],
+          "differsFromTheseRules": "C# emits 7 fraction digits (4,228 in the equity capture). Python emits 6 digits with +00:00, or no fraction. Both normalize under TS2/TS3 and neither is refused.",
+          "recordedDigests": [
+            {
+              "digest": "none",
+              "where": "timestamps are not part of any recorded digest pre-image (observedPathDigest excludes them)",
+              "changesUnderUnification": "no recorded digest. It changes live testimony bytes, gzip and size measurements, and any consumer that parses 7-digit or +00:00 forms."
+            }
+          ]
+        }
+      ]
+    },
+    "implementationTraps": [
+      {
+        "language": "csharp",
+        "rule": "STR2",
+        "trap": "System.Text.Json escapes astral characters, U+2028/U+2029, U+007F, C1 and private-use characters even under JavaScriptEncoder.UnsafeRelaxedJsonEscaping, and writes \\u001F with uppercase hex. The canonical writer must be custom (DP1-a)."
+      },
+      {
+        "language": "csharp",
+        "rule": "RD4",
+        "trap": "JsonDocument/JsonElement keep both duplicate members (plan section 4), and JsonObject materialization may instead throw a generic exception. Detect duplicates in the reader and map them to CANONICAL_RECORD_DUPLICATE_KEY_REJECTED."
+      },
+      {
+        "language": "csharp",
+        "rule": "NUM1/NUM7",
+        "trap": "JsonNode keeps each number's source text (1.0 and 1e21 are written back verbatim), and double.ToString('R') gives '1E+21'. Parse the token text with double.Parse (correctly rounded on .NET Core 3.0+, and 1e400 gives Infinity), then apply the ECMAScript layout yourself."
+      },
+      {
+        "language": "csharp",
+        "rule": "RD5/RD2",
+        "trap": "JsonDocumentOptions.MaxDepth defaults to 64 with the reader's own depth counting, and the reader skips a UTF-8 BOM. Set the options explicitly and enforce RD5 and the BOM refusal in your own code."
+      },
+      {
+        "language": "csharp",
+        "rule": "TS2",
+        "trap": "Regex \\d and char.IsDigit accept non-ASCII digits (use [0-9] or RegexOptions.ECMAScript), and DateTimeOffset.Parse accepts far more than TS2. Match the grammar exactly."
+      },
+      {
+        "language": "csharp",
+        "rule": "KEY1",
+        "trap": "string.CompareTo and OrderBy without a comparer are culture-sensitive. Use StringComparer.Ordinal, which is UTF-16 code-unit order."
+      },
+      {
+        "language": "typescript",
+        "rule": "RD4/RD3",
+        "trap": "JSON.parse keeps the last duplicate and accepts lone-surrogate escapes. The reader needs its own tokenizer, or at least a duplicate-aware one plus a lone-surrogate scan."
+      },
+      {
+        "language": "typescript",
+        "rule": "KEY1",
+        "trap": "A writer that rebuilds objects (Object.fromEntries, obj[k] = v) enumerates integer-like names first in numeric order, and obj['__proto__'] = v sets the prototype. Emit members from a sorted key array, and use < on strings, which compares UTF-16 code units. Never use localeCompare."
+      },
+      {
+        "language": "typescript",
+        "rule": "NUM7/CE1-3",
+        "trap": "String(n) and JSON.stringify(n) implement the JCS number form (-0 gives '0'). Zigzag values reach 2^54-2, beyond Number.MAX_SAFE_INTEGER, so use BigInt for varint and zigzag arithmetic. JSON.parse rounds the NUM5 band silently, so detect it from the value (Number.isInteger and |v| > 2^53-1 and |v| < 1e21)."
+      },
+      {
+        "language": "typescript",
+        "rule": "RD1/RD2",
+        "trap": "TextDecoder replaces invalid UTF-8 unless {fatal: true}, and strips a leading BOM unless {ignoreBOM: true}. Buffer.toString('utf8') replaces silently."
+      },
+      {
+        "language": "python",
+        "rule": "KEY1",
+        "trap": "sorted() on str is code-point order. Use key=lambda k: k.encode('utf-16-be'), as the compiler already does for string arrays."
+      },
+      {
+        "language": "python",
+        "rule": "NUM7",
+        "trap": "json.dumps writes float repr (1.0, 1e+21, -0.0, 1e-07). json.loads keeps integer literals as exact ints, and float(int) raises OverflowError for huge values where float(str) returns inf."
+      },
+      {
+        "language": "python",
+        "rule": "RD2/RD3/RD4/RD1",
+        "trap": "json.loads accepts NaN, Infinity and -Infinity by default, keeps the last duplicate, accepts lone-surrogate escapes, and for bytes input decodes with 'surrogatepass' (admitting ED A0 80) and strips a UTF-8 BOM. Decode the bytes strictly with 'utf-8' first, and use a tokenizer or object_pairs_hook plus parse_constant."
+      },
+      {
+        "language": "python",
+        "rule": "TS2",
+        "trap": "re's $ matches before a trailing newline (use fullmatch), \\d and int() accept non-ASCII digits, and datetime.fromisoformat accepts a space separator, other offsets and basic format. Match the grammar exactly."
+      }
+    ]
+  },
+  "openQuestions": [
+    "NUM5/NUM6 read DP1-b as fail-closed for integral values in (2^53-1, 10^21) and treat values >= 10^21 as doubles. If the builder prefers pure RFC 8785 rounding, the change is confined to NUM5, CE1-5 and the 6 vectors whose expected failure is CANONICAL_RECORD_INTEGER_OUT_OF_RANGE or CE1_INTEGER_OUT_OF_RANGE.",
+    "The depth limit of 64 (RD5) is a vector-author pin taken from .NET's JsonDocument default. Revisit if a declared record ever needs deeper nesting.",
+    "The equity (sha256:f3056461...) and hello (sha256:8b859397..., realized sha256:f7655bd9..., observed sha256:20864ba2...) digests are compiled from estate graph sources that are not in this repository and were not read (no database access in F1). Whether a later unification changes them is unverified; notes.rebaselineDp1e says how to check.",
+    "The test-local dictionaries and record types stand in for U4 (not authorized). U4 must add lifetime fields (introduced/deprecated), which this corpus does not model (plan section 10 risk 6).",
+    "Canonical JSON cannot tell an unknown enum value from a current one without the dictionary. That is by design (law 3: unknown stays unknown), but consumers that render canonical JSON need the dictionary to flag unknowns.",
+    "seam.plannedImplementation paths are proposal slots for the F1 language lanes; the directories and the test-file names come from plan section 4. A lane may adjust a new file name inside the named directory without changing this corpus, but the seam.mustNotModify lists and the zero recorded-digest drift rule are binding (DP1-e)."
+  ]
+}

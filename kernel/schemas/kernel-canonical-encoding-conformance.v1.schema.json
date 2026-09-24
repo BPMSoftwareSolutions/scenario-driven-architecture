@@ -1,0 +1,515 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.scenario-driven.dev/kernel/kernel-canonical-encoding-conformance.v1.schema.json",
+  "title": "Kernel canonical record and CE1 encoding conformance corpus v1",
+  "description": "The shared vector that specifies the canonical semantic record (the RFC 8785/JCS member order and number grammar, raw UTF-8 strings, refusals, the canonical timestamp, enum preservation and normalization through a declared dictionary) and CE1, the minimal value codec that is explicitly not the wire. The vector is the specification: C#, Node and Python each resolve it natively (P1, foundations plan section 4; rulings DP1-a to DP1-e). The document is authored, non-executable data. It is not resolver authority, and no runtime may derive behaviour from this schema file alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conformanceType", "corpusId", "status", "meaning", "authority", "rules", "failureCodes", "ce1", "recordTypes", "dictionaries", "vectorFamilies", "counts", "vectors", "seam", "divergences", "decisions", "notes", "openQuestions"],
+  "properties": {
+    "conformanceType": { "const": "kernel-canonical-encoding-conformance.v1" },
+    "corpusId": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "minLength": 1 },
+    "meaning": { "type": "string", "minLength": 1 },
+    "authority": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "The documents and rulings this vector is graded against, by path and locus."
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" },
+      "description": "The canonical record and CE1 rules. Vectors cite them by ruleId; the rules and the vectors together are the specification."
+    },
+    "failureCodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/failureCodeDeclaration" },
+      "description": "Every refusal code a conforming implementation may report, with its stage and rule. A language maps its native exception to exactly one of these."
+    },
+    "ce1": { "$ref": "#/$defs/ce1" },
+    "recordTypes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9.-]*$", "not": { "const": "any" } },
+      "additionalProperties": { "$ref": "#/$defs/recordType" },
+      "description": "Test-local record type declarations. A vector's recordType is 'any' or one of these names."
+    },
+    "dictionaries": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^test-only\\.[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/dictionary" },
+      "description": "Test-local enum dictionaries (the names begin with test-only.). The protocol dictionary is U4 and is not declared here."
+    },
+    "vectorFamilies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["normalize", "roundtrip", "decode", "refuse"],
+      "properties": {
+        "normalize": { "type": "string", "minLength": 1 },
+        "roundtrip": { "type": "string", "minLength": 1 },
+        "decode": { "type": "string", "minLength": 1 },
+        "refuse": { "type": "string", "minLength": 1 }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "byCategory", "byFamily"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 1 },
+        "byCategory": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/category" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "byFamily": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/family" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/vector" }
+    },
+    "seam": { "$ref": "#/$defs/seam" },
+    "divergences": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/divergence" },
+      "description": "How each existing canonicalizer compares with these rules, with file and line loci. F1 changes none of them (DP1-e)."
+    },
+    "decisions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/decision" }
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rebaselineDp1e", "implementationTraps"],
+      "properties": {
+        "rebaselineDp1e": { "$ref": "#/$defs/rebaseline" },
+        "implementationTraps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/trap" }
+        }
+      }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "$defs": {
+    "ruleId": { "type": "string", "pattern": "^(?:[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)?|DP1-[a-e])$" },
+    "hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+    "category": {
+      "enum": ["presence", "primitives", "number-boundaries", "unicode-escapes", "key-order", "nested-arrays", "enums", "timestamps", "roundtrip-bounds", "non-wire-guards"]
+    },
+    "family": { "enum": ["normalize", "roundtrip", "decode", "refuse"] },
+    "failureCode": {
+      "enum": [
+        "CANONICAL_RECORD_UTF8_INVALID",
+        "CANONICAL_RECORD_JSON_MALFORMED",
+        "CANONICAL_RECORD_LONE_SURROGATE_REJECTED",
+        "CANONICAL_RECORD_DUPLICATE_KEY_REJECTED",
+        "CANONICAL_RECORD_DEPTH_LIMIT_EXCEEDED",
+        "CANONICAL_RECORD_NUMBER_NOT_FINITE",
+        "CANONICAL_RECORD_INTEGER_OUT_OF_RANGE",
+        "CANONICAL_RECORD_TIMESTAMP_REJECTED",
+        "CANONICAL_RECORD_ENUM_VALUE_REJECTED",
+        "CANONICAL_RECORD_FIELD_TYPE_REJECTED",
+        "CE1_TRUNCATED",
+        "CE1_TRAILING_BYTES_REJECTED",
+        "CE1_TAG_UNSUPPORTED",
+        "CE1_TAG_TYPE_REJECTED",
+        "CE1_VARINT_NON_CANONICAL",
+        "CE1_VARINT_LIMIT_EXCEEDED",
+        "CE1_VARINT_OUT_OF_RANGE",
+        "CE1_INTEGER_OUT_OF_RANGE",
+        "CE1_DOUBLE_NOT_FINITE",
+        "CE1_DOUBLE_NON_CANONICAL",
+        "CE1_UTF8_INVALID",
+        "CE1_MAP_KEY_ORDER_REJECTED",
+        "CE1_ENUM_ID_UNRESOLVED",
+        "CE1_ENUM_NON_CANONICAL",
+        "CE1_TIMESTAMP_OUT_OF_RANGE",
+        "CE1_DEPTH_LIMIT_EXCEEDED"
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "statement"],
+      "properties": {
+        "ruleId": { "$ref": "#/$defs/ruleId" },
+        "statement": { "type": "string", "minLength": 1 }
+      }
+    },
+    "failureCodeDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "stage", "rule", "meaning"],
+      "properties": {
+        "code": { "$ref": "#/$defs/failureCode" },
+        "stage": { "enum": ["normalize", "decode"] },
+        "rule": { "type": "string", "minLength": 1 },
+        "meaning": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "stage": { "const": "normalize" } } },
+          "then": { "properties": { "code": { "pattern": "^CANONICAL_RECORD_" } } },
+          "else": { "properties": { "code": { "pattern": "^CE1_" } } }
+        }
+      ]
+    },
+    "ce1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codecId", "notTheWire", "tags", "varint", "maxDepth", "timestampRangeMs"],
+      "properties": {
+        "codecId": { "const": "CE1" },
+        "notTheWire": { "type": "string", "minLength": 1 },
+        "tags": {
+          "type": "array",
+          "minItems": 11,
+          "maxItems": 11,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tag", "name", "payload", "admittedAt"],
+            "properties": {
+              "tag": { "enum": ["0x00", "0x01", "0x02", "0x03", "0x04", "0x05", "0x06", "0x07", "0x50", "0x51", "0x60"] },
+              "name": { "type": "string", "minLength": 1 },
+              "payload": { "type": "string", "minLength": 1 },
+              "admittedAt": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "varint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["encoding", "minimal", "maxBytes", "signed", "maxIntegerMagnitude", "maxLengthCountOrId"],
+          "properties": {
+            "encoding": { "type": "string", "minLength": 1 },
+            "minimal": { "const": true },
+            "maxBytes": { "const": 8 },
+            "signed": { "const": "zigzag" },
+            "maxIntegerMagnitude": { "const": 9007199254740991 },
+            "maxLengthCountOrId": { "const": 9007199254740991 }
+          }
+        },
+        "maxDepth": { "const": 64 },
+        "timestampRangeMs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "const": -62135596800000 },
+            "max": { "const": 253402300799999 }
+          }
+        }
+      }
+    },
+    "fieldType": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "enum": ["any", "timestamp"] } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "dictionary"],
+          "properties": { "type": { "const": "enum" }, "dictionary": { "type": "string", "minLength": 1 } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "items"],
+          "properties": { "type": { "const": "array" }, "items": { "$ref": "#/$defs/fieldType" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "recordType"],
+          "properties": { "type": { "const": "record" }, "recordType": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    },
+    "recordType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testOnly", "fields"],
+      "properties": {
+        "testOnly": { "const": true },
+        "note": { "type": "string", "minLength": 1 },
+        "fields": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/fieldType" }
+        }
+      }
+    },
+    "dictionaryEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "value", "status"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "value": { "type": "string" },
+        "status": { "enum": ["current", "deprecated"] },
+        "canonicalValue": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "deprecated" } } },
+          "then": { "required": ["canonicalValue"] },
+          "else": { "not": { "required": ["canonicalValue"] } }
+        }
+      ]
+    },
+    "dictionary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testOnly", "note", "entries", "undeclaredIds"],
+      "properties": {
+        "testOnly": { "const": true },
+        "note": { "type": "string", "minLength": 1 },
+        "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/dictionaryEntry" } },
+        "undeclaredIds": { "type": "string", "minLength": 1 }
+      }
+    },
+    "normalizeExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical", "byteLength", "sha256", "ce1Hex"],
+      "properties": {
+        "canonical": { "type": "string" },
+        "byteLength": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "ce1Hex": { "$ref": "#/$defs/hex", "minLength": 2 }
+      }
+    },
+    "roundtripExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ce1Hex"],
+      "properties": { "ce1Hex": { "$ref": "#/$defs/hex", "minLength": 2 } }
+    },
+    "decodedExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical", "reencodedHex"],
+      "properties": {
+        "canonical": { "type": "string" },
+        "reencodedHex": { "$ref": "#/$defs/hex", "minLength": 2 }
+      }
+    },
+    "failureExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["failureCode"],
+      "properties": { "failureCode": { "$ref": "#/$defs/failureCode" } }
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vectorId", "family", "category", "recordType", "purpose", "rules", "expected"],
+      "properties": {
+        "vectorId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "family": { "$ref": "#/$defs/family" },
+        "category": { "$ref": "#/$defs/category" },
+        "stage": { "enum": ["normalize", "decode"], "description": "refuse vectors only: which operation must fail." },
+        "recordType": { "type": "string", "minLength": 1, "description": "'any' (no declaration) or a key of recordTypes." },
+        "purpose": { "type": "string", "minLength": 1 },
+        "rules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ruleId" } },
+        "probe": { "type": "string", "minLength": 1, "description": "The foundations plan section 4 probe this vector carries." },
+        "crossCheck": { "type": "string", "minLength": 1, "description": "An independent published or recorded value this vector reproduces." },
+        "input": { "type": "string", "description": "JSON text; the reader receives its UTF-8 bytes (no BOM added)." },
+        "inputHex": { "$ref": "#/$defs/hex", "description": "Raw input bytes, for inputs that are not well-formed UTF-8 or carry a BOM." },
+        "canonical": { "type": "string", "description": "roundtrip vectors: a canonical record (a fixed point of normalize)." },
+        "ce1Hex": { "$ref": "#/$defs/hex", "description": "decode and refuse(decode) vectors: the CE1 bytes to decode." },
+        "expected": { "type": "object" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "family": { "const": "normalize" } } },
+          "then": {
+            "oneOf": [{ "required": ["input"] }, { "required": ["inputHex"] }],
+            "not": { "anyOf": [{ "required": ["canonical"] }, { "required": ["ce1Hex"] }, { "required": ["stage"] }] },
+            "properties": { "expected": { "$ref": "#/$defs/normalizeExpected" } }
+          }
+        },
+        {
+          "if": { "properties": { "family": { "const": "roundtrip" } } },
+          "then": {
+            "required": ["canonical"],
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["inputHex"] }, { "required": ["ce1Hex"] }, { "required": ["stage"] }] },
+            "properties": { "expected": { "$ref": "#/$defs/roundtripExpected" } }
+          }
+        },
+        {
+          "if": { "properties": { "family": { "const": "decode" } } },
+          "then": {
+            "required": ["ce1Hex"],
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["inputHex"] }, { "required": ["canonical"] }, { "required": ["stage"] }] },
+            "properties": {
+              "expected": {
+                "oneOf": [
+                  { "$ref": "#/$defs/decodedExpected" },
+                  { "$ref": "#/$defs/failureExpected", "properties": { "failureCode": { "pattern": "^CE1_" } } }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "family": { "const": "refuse" } } },
+          "then": {
+            "required": ["stage"],
+            "not": { "required": ["canonical"] },
+            "properties": { "expected": { "$ref": "#/$defs/failureExpected" } },
+            "allOf": [
+              {
+                "if": { "properties": { "stage": { "const": "normalize" } } },
+                "then": {
+                  "oneOf": [{ "required": ["input"] }, { "required": ["inputHex"] }],
+                  "not": { "required": ["ce1Hex"] },
+                  "properties": { "expected": { "properties": { "failureCode": { "pattern": "^CANONICAL_RECORD_" } } } }
+                },
+                "else": {
+                  "required": ["ce1Hex"],
+                  "not": { "anyOf": [{ "required": ["input"] }, { "required": ["inputHex"] }] },
+                  "properties": { "expected": { "properties": { "failureCode": { "pattern": "^CE1_" } } } }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "seam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "zeroRecordedDigestDrift", "languages"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1 },
+        "zeroRecordedDigestDrift": { "type": "string", "minLength": 1 },
+        "languages": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/seamLanguage" }
+        }
+      },
+      "description": "The per-language implementation seam under DP1-e: where each lane adds the canonical record and CE1, the test file to add, and the existing canonicalizers that must not change."
+    },
+    "seamLanguage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "plannedImplementation", "testFileToAdd", "mustNotModify"],
+      "properties": {
+        "language": { "type": "string", "enum": ["csharp", "typescript", "python"] },
+        "plannedImplementation": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "note"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "note": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "testFileToAdd": { "type": "string", "minLength": 1 },
+        "mustNotModify": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "divergence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "file", "lines", "state", "detail"],
+      "properties": {
+        "language": { "type": "string", "enum": ["csharp", "typescript", "python"] },
+        "file": { "type": "string", "minLength": 1 },
+        "lines": { "type": "string", "minLength": 1 },
+        "state": { "type": "string", "enum": ["reference", "diverges"] },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "ruling", "rationale"],
+      "properties": {
+        "question": { "type": "string", "minLength": 1 },
+        "ruling": { "type": "string", "minLength": 1 },
+        "rationale": { "type": "string", "minLength": 1 }
+      }
+    },
+    "rebaseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "method", "entries"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1 },
+        "method": { "type": "string", "minLength": 1 },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["canonicalizer", "loci", "differsFromTheseRules", "recordedDigests"],
+            "properties": {
+              "canonicalizer": { "type": "string", "minLength": 1 },
+              "loci": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "differsFromTheseRules": { "type": "string", "minLength": 1 },
+              "recordedDigests": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["digest", "where", "changesUnderUnification"],
+                  "properties": {
+                    "digest": { "type": "string", "minLength": 1 },
+                    "where": { "type": "string", "minLength": 1 },
+                    "changesUnderUnification": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "trap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "rule", "trap"],
+      "properties": {
+        "language": { "type": "string", "enum": ["csharp", "typescript", "python"] },
+        "rule": { "type": "string", "minLength": 1 },
+        "trap": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
