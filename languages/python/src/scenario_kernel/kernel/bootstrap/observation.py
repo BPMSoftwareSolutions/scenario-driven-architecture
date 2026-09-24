@@ -5,12 +5,17 @@ declared authority (``read-observation-telemetry-authority``); this module
 applies the declared selection to each observation and admits the declared
 testimony altitudes. No field name of the execution testimony lives here, only
 the declared members. Inputs, provider bodies and secrets are never among the
-declared fields.
+declared fields. The declared authority also names the bounded shape fields
+(input/outcome and provider exchange request/response), their payload byte
+bound and the per-event and per-invocation observation budgets this seam
+enforces.
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from typing import Any
@@ -29,11 +34,17 @@ def observation_timestamp() -> str:
 
 
 def _scalar_member(value: object) -> bool:
+    if isinstance(value, bool):
+        return False
     return isinstance(value, str) or isinstance(value, int) or isinstance(value, float) or value is None
 
 
 def _nested_scalar_member(value: object) -> bool:
     return _scalar_member(value) or isinstance(value, bool)
+
+
+def _declared_int(value: object, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
 
 
 def _pick_declared(value: object, fields: list[str]) -> dict[str, Any] | None:
@@ -47,12 +58,91 @@ def _pick_declared(value: object, fields: list[str]) -> dict[str, Any] | None:
     return picked or None
 
 
+def _compact_json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
+
+
+def _canonical(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {str(key): _canonical(value[key]) for key in sorted(value.keys(), key=str)}
+    if isinstance(value, list):
+        return [_canonical(item) for item in value]
+    return value
+
+
+def _digest(value: object) -> str:
+    canonical = _compact_json(_canonical(value))
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _clip_to_byte_bound(text: str, byte_bound: int) -> str:
+    if len(text.encode("utf-8")) <= byte_bound:
+        return text
+    limit = max(0, byte_bound - 3)
+    pieces: list[str] = []
+    consumed = 0
+    for character in text:
+        encoded_length = len(character.encode("utf-8"))
+        if consumed + encoded_length > limit:
+            break
+        pieces.append(character)
+        consumed += encoded_length
+    return "".join(pieces) + "\u2026"
+
+
+def _remove_denied(node: object, denied_members: set[str]) -> None:
+    if not denied_members:
+        return
+    if isinstance(node, dict):
+        for key in list(node.keys()):
+            if key in denied_members:
+                del node[key]
+            else:
+                _remove_denied(node[key], denied_members)
+    elif isinstance(node, list):
+        for item in node:
+            _remove_denied(item, denied_members)
+
+
+def _pick_shape(
+    value: object,
+    members: list[str],
+    denied_members: set[str],
+    payload_byte_bound: int,
+) -> dict[str, Any] | None:
+    if not isinstance(value, Mapping):
+        return None
+    picked: dict[str, Any] = {
+        key: copy.deepcopy(value[key]) for key in members if key in value
+    }
+    if not picked:
+        return None
+    _remove_denied(picked, denied_members)
+    payload = picked.get("payload")
+    if payload is not None and "payloadRef" in members:
+        encoded = _compact_json(payload)
+        byte_length = len(encoded.encode("utf-8"))
+        if byte_length > payload_byte_bound:
+            digest = _digest(payload)
+            del picked["payload"]
+            picked["payloadRef"] = {"digest": digest, "byteLength": byte_length}
+    return picked
+
+
+def _size(value: Mapping[str, Any]) -> int:
+    return len(_compact_json(value).encode("utf-8"))
+
+
 def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]], dict[str, Any]]:
     """The declared telemetry picker.
 
     The picker is the emission seam: only the declared observation fields, the
-    declared display entry members and the declared provider-evidence members
-    leave the channel.
+    declared display entry members, the declared provider-evidence members and
+    the declared shape members leave the channel. A shape is a closed object:
+    denied members are stripped at any depth and an over-bound payload is
+    replaced by its canonical digest and byte length. The declared event and
+    invocation budgets drop shapes first, then provider evidence, and suppress
+    shapes permanently once the invocation budget is crossed.
     """
 
     observation_fields = authority.get("observationFields") if isinstance(authority, Mapping) else None
@@ -72,6 +162,28 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
     entry_names = [str(name) for name in entry_fields]
     display_name = str(display_members[0])
     provider_names = [str(name) for name in provider_fields]
+    shapes_value = object_fields.get("shapes") if isinstance(object_fields, Mapping) else None
+    shape_fields: list[tuple[str, list[str]]] = []
+    if isinstance(shapes_value, Mapping):
+        shape_fields = [
+            (str(name), [str(member) for member in members] if isinstance(members, list) else [])
+            for name, members in shapes_value.items()
+        ]
+    denied_value = object_fields.get("deniedMembers") if isinstance(object_fields, Mapping) else None
+    denied_members: set[str] = (
+        {str(name) for name in denied_value} if isinstance(denied_value, list) else set()
+    )
+    payload_byte_bound = _declared_int(
+        object_fields.get("payloadByteBound") if isinstance(object_fields, Mapping) else None, 4096
+    )
+    event_byte_budget = _declared_int(
+        object_fields.get("eventByteBudget") if isinstance(object_fields, Mapping) else None, 65536
+    )
+    invocation_byte_budget = _declared_int(
+        object_fields.get("invocationByteBudget") if isinstance(object_fields, Mapping) else None, 524288
+    )
+    invocation_bytes = 0
+    shapes_suppressed = False
 
     def apply(observation: Mapping[str, Any]) -> dict[str, Any]:
         # The public circuit record is its own declared record: a closed set of
@@ -79,12 +191,23 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
         # kernel at plan capture. Its cells and edges must survive the scalar
         # telemetry allowlist, and it carries no evidence member, so it passes
         # unmodified.
+        nonlocal invocation_bytes, shapes_suppressed
         if observation.get("observationType") == EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE:
             return copy.deepcopy(dict(observation))
         safe: dict[str, Any] = {}
         for key in observation_names:
-            if key in observation and _scalar_member(observation[key]):
-                safe[key] = observation[key]
+            if key not in observation:
+                continue
+            member = observation[key]
+            if not _scalar_member(member):
+                continue
+            # A failure message is declared scalar testimony, but it is a
+            # free-form string: the declared payload bound clips it so an
+            # embedding exception cannot carry unbounded material.
+            if key == "failureMessage" and isinstance(member, str):
+                safe[key] = _clip_to_byte_bound(member, payload_byte_bound)
+            else:
+                safe[key] = member
         display = observation.get("display")
         entry = _pick_declared(display.get(display_name) if isinstance(display, Mapping) else None, entry_names)
         if entry is not None:
@@ -92,6 +215,24 @@ def create_observation_filter(authority: object) -> Callable[[Mapping[str, Any]]
         provider_evidence = _pick_declared(observation.get("providerEvidence"), provider_names)
         if provider_evidence is not None:
             safe["providerEvidence"] = provider_evidence
+        if shape_fields and not shapes_suppressed:
+            for name, members in shape_fields:
+                shape = _pick_shape(observation.get(name), members, denied_members, payload_byte_bound)
+                if shape is not None:
+                    safe[name] = shape
+        # Per-event budget: shapes are the first material dropped, then the
+        # provider evidence object; the declared scalar fields always fit.
+        size = _size(safe)
+        if size > event_byte_budget and shape_fields:
+            for name, _ in shape_fields:
+                safe.pop(name, None)
+            size = _size(safe)
+        if size > event_byte_budget:
+            safe.pop("providerEvidence", None)
+            size = _size(safe)
+        invocation_bytes += size
+        if invocation_bytes > invocation_byte_budget:
+            shapes_suppressed = True
         return safe
 
     return apply

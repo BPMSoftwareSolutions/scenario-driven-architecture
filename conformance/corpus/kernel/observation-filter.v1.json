@@ -1,0 +1,1427 @@
+{
+  "conformanceType": "kernel-observation-filter-conformance.v1",
+  "corpusId": "observation-filter.v1",
+  "status": "TARGET - authored by the U2 vector author 2026-09-24. The vector is the specification; the three language implementations must satisfy it.",
+  "meaning": "The canonical behaviour of the kernel observation filter seam (KernelObservation.CreateObservationFilter, createObservationFilter, create_observation_filter): which values are admitted at the top level and nested, how objectFields.shapes are picked and redacted, how payloadByteBound, eventByteBudget and invocationByteBudget act, and how failureMessage is clipped. The same authority document, inputs and expected outputs must hold in C#, Node and Python.",
+  "authority": [
+    "docs/sidefx-protocol-layer-execution-strategy-2026-09-24.md section 1 R9 and section 3 Wave 1 U2",
+    "docs/sidefx-protocol-layer-implementation-plan-2026-09-24.md Phase 1 (K row) and section 10.2",
+    "docs/handoff/sidefx-protocol-layer-wave0/w0.3-member-reader-inventory.md (U2 note)",
+    "sfx-embody/sql/migrations/extend-observation-failure-testimony.sql:55-57 (the declared field lists, shapes, deny list and budgets pinned in the canonical authority fixture)",
+    "docs/dynamic-execution-graph-trace-plan-review-2026-09-23.md:280 (live budget values)"
+  ],
+  "rules": [
+    "Inputs and outputs are JSON values. Conformance compares them by JSON value equality; object member order and whitespace are not significant. The filter treats the observation as read-only: the same input through a fresh filter always yields the same output.",
+    "The filter is constructed from one declared authority document (authorityType observation-telemetry-authority.v1) carrying observationFields, entryFields, objectFields.display, objectFields.providerEvidence, optional objectFields.deniedMembers, optional objectFields.shapes, and optional budgets payloadByteBound (default 4096), eventByteBudget (default 65536), invocationByteBudget (default 524288). A document missing observationFields, entryFields, a non-empty display, or the providerEvidence key fails authority resolution (OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED); that failure is out of scope for this corpus.",
+    "Circuit record bypass: when observation.observationType is execution-graph-captured.v1, the filter returns the observation unchanged (deep copy). The allowlist, the shape rules and every budget do not apply.",
+    "Top-level scalar admission: iterate observationFields in declared order and copy a member when it is present and its value is a JSON string, a JSON number, or null. A boolean, array or object at the top level is never copied. This vector settles the Python divergence: bool is not admitted at the top level.",
+    "Nested scalar admission (inside display.entry and providerEvidence): the same types plus booleans. Arrays and objects are never copied; a declared member carrying one is skipped, not coerced.",
+    "failureMessage clipping: when the declared top-level key failureMessage holds a string whose UTF-8 byte length exceeds payloadByteBound, keep the longest whole-code-point prefix whose UTF-8 byte length is at most max(0, payloadByteBound - 3) and append U+2026 (...). Otherwise copy the string unchanged. A non-string failureMessage is copied under the normal scalar rule and is not clipped.",
+    "display: require observation.display to be an object and observation.display[objectFields.display[0]] to be an object; emit {\"display\": {<objectFields.display[0]>: picked}} where picked holds the declared entryFields in declared order whose values pass nested admission. Omit display when picked is empty or the entry is not an object.",
+    "providerEvidence: require observation.providerEvidence to be an object; emit it with the declared objectFields.providerEvidence members in declared order that pass nested admission. Omit it when nothing survives.",
+    "shapes: for each name in objectFields.shapes, in declared order, require observation[name] to be an object and copy its declared members, any JSON type, in declared order. A shape is omitted only when observation[name] is not an object or no declared member is present; if every picked member is then denied, the shape is emitted as an empty object.",
+    "Deny list: after picking, remove every object key that appears in objectFields.deniedMembers (exact, case-sensitive names) at any depth, inside objects and objects nested in arrays. The deny list never adds members.",
+    "payloadRef replacement: after the deny removal, when the picked shape has a non-null payload member and its declared member list contains payloadRef, compute byteLength as the UTF-8 byte length of the compact JSON of the redacted payload. If byteLength > payloadByteBound, remove payload and insert payloadRef = {digest, byteLength}, where digest is sha256: followed by the lowercase hex SHA-256 of the UTF-8 bytes of the canonical compact JSON of the redacted payload (canonical sorts object keys ordinal ascending and preserves array order). Only the member named payload is ever replaced; a shape that does not declare payloadRef is never rewritten, and a member named body is copied verbatim however large.",
+    "Event budget: compute size as the UTF-8 byte length of the compact JSON of the assembled safe object with keys in the fixed canonical order: admitted observationFields in declared order, then display, then providerEvidence, then declared shapes in declared order. A payloadRef inserted by rule 11 is appended last within its shape. If size > eventByteBudget, remove every shape and recompute; if size is still > eventByteBudget, remove providerEvidence and recompute. Declared scalars and display are never removed. If the event is still over after both drops it is emitted over budget.",
+    "Invocation budget: keep a running sum of the emitted (post-drop) size of every event through one filter instance. Add each event size after its own event-budget drops; when the running sum exceeds invocationByteBudget, suppress shapes permanently. The crossing event keeps its shapes; every later event emits no shapes at all. Suppression removes shapes only: providerEvidence, display and declared scalars still follow the event budget. A vector with filterLifetime per-invocation runs every input through one filter instance in order; a per-input vector uses a fresh filter for each input, so invocation state never leaks between inputs.",
+    "Size equality: size is computed from compact JSON with minimal JSON escaping. The boundary inputs in this corpus are printable ASCII (plus U+20AC and U+2026 in the clipping cases, whose size is not budget-bearing), so every conforming encoder produces the same bytes. Number format and non-ASCII escaping parity for size computation beyond these inputs is not pinned by this corpus."
+  ],
+  "authorities": {
+    "canonical": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "observationFields": [
+        "observationType",
+        "testimonyType",
+        "phase",
+        "status",
+        "observedAt",
+        "executionId",
+        "cellExecutionId",
+        "rootExecutionId",
+        "parentCellExecutionId",
+        "sourceCellExecutionId",
+        "scenarioId",
+        "stepId",
+        "sequence",
+        "logicalOrder",
+        "cellId",
+        "cellAltitude",
+        "edgeId",
+        "durationMilliseconds",
+        "startedAt",
+        "completedAt",
+        "semanticRole",
+        "responsibilityId",
+        "responsibilityKind",
+        "responsibilityOrdinal",
+        "mechanicId",
+        "mechanicPath",
+        "childScenarioId",
+        "parentScenarioId",
+        "inputId",
+        "eventId",
+        "outcomeId",
+        "outcomeContractId",
+        "sourceCellId",
+        "destinationCellId",
+        "admissionDisposition",
+        "semanticAddress",
+        "outcomeClassification",
+        "disposition",
+        "outcomeVariant",
+        "iterationId",
+        "occurrenceId",
+        "providerProfileId",
+        "failureCode",
+        "failureMessage"
+      ],
+      "entryFields": [
+        "status",
+        "text",
+        "note",
+        "admission",
+        "timing"
+      ],
+      "objectFields": {
+        "providerEvidence": [
+          "reachedStage",
+          "exchangeCount",
+          "transportDisposition",
+          "redactionVerified",
+          "httpStatus"
+        ],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "proxy-authorization",
+          "x-api-key",
+          "x-goog-api-key",
+          "api_key",
+          "apikey",
+          "password",
+          "passwd",
+          "secret",
+          "client_secret",
+          "token",
+          "access_token",
+          "refresh_token",
+          "credential",
+          "credentials",
+          "credentialReference",
+          "opaqueCredentialBinding",
+          "privateKey",
+          "vaultKeyHandle",
+          "environment"
+        ],
+        "shapes": {
+          "inputShape": [
+            "contractId",
+            "payload",
+            "payloadRef"
+          ],
+          "outcomeShape": [
+            "contractId",
+            "payload",
+            "payloadRef"
+          ],
+          "requestShape": [
+            "method",
+            "host",
+            "path",
+            "query",
+            "headers",
+            "bodyHash",
+            "byteLength"
+          ],
+          "responseShape": [
+            "status",
+            "headers",
+            "body",
+            "bodyRef",
+            "byteLength",
+            "bodyHash",
+            "lineageId",
+            "effectLineage",
+            "providerProfileId"
+          ],
+          "modelResponse": [
+            "contractId",
+            "payload",
+            "payloadRef",
+            "providerProfileId",
+            "lineageId",
+            "effectLineage"
+          ]
+        },
+        "payloadByteBound": 4096,
+        "eventByteBudget": 65536,
+        "invocationByteBudget": 524288
+      }
+    },
+    "probe": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "observationFields": [
+        "observationType",
+        "cellId",
+        "failureMessage"
+      ],
+      "entryFields": [
+        "status",
+        "text",
+        "admission"
+      ],
+      "objectFields": {
+        "providerEvidence": [
+          "reachedStage",
+          "exchangeCount"
+        ],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "token",
+          "secret",
+          "credential"
+        ],
+        "shapes": {
+          "inputShape": [
+            "contractId",
+            "payload",
+            "payloadRef"
+          ],
+          "payloadOnlyShape": [
+            "contractId",
+            "payload"
+          ],
+          "redactedShape": [
+            "contractId",
+            "token"
+          ]
+        },
+        "payloadByteBound": 16,
+        "eventByteBudget": 300,
+        "invocationByteBudget": 426
+      }
+    },
+    "probeTiny": {
+      "authorityType": "observation-telemetry-authority.v1",
+      "observationFields": [
+        "observationType",
+        "cellId"
+      ],
+      "entryFields": [
+        "status",
+        "text"
+      ],
+      "objectFields": {
+        "providerEvidence": [
+          "reachedStage",
+          "exchangeCount"
+        ],
+        "display": [
+          "entry"
+        ],
+        "deniedMembers": [
+          "authorization",
+          "token",
+          "secret",
+          "credential"
+        ],
+        "shapes": {
+          "inputShape": [
+            "contractId",
+            "payload",
+            "payloadRef"
+          ]
+        },
+        "payloadByteBound": 2,
+        "eventByteBudget": 300,
+        "invocationByteBudget": 406
+      }
+    }
+  },
+  "vectors": [
+    {
+      "vectorId": "top-level-scalars-admitted",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Strings, numbers (integer and double) and null are admitted at the top level; an undeclared key is never copied.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "testimonyType": "cell-execution-testimony.v1",
+          "cellId": "cell:scenario:root",
+          "sequence": 7,
+          "durationMilliseconds": 1.5,
+          "parentCellExecutionId": null,
+          "status": "observed",
+          "undeclaredMember": "never copied"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "testimonyType": "cell-execution-testimony.v1",
+          "status": "observed",
+          "parentCellExecutionId": null,
+          "sequence": 7,
+          "cellId": "cell:scenario:root",
+          "durationMilliseconds": 1.5
+        }
+      ]
+    },
+    {
+      "vectorId": "top-level-boolean-rejected",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "true and false at the top level are rejected even when the key is a declared observation field. This settles the Python int-subclass divergence.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "status": true,
+          "disposition": false,
+          "cellId": "cell:provider:model",
+          "durationMilliseconds": 0
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:provider:model",
+          "durationMilliseconds": 0
+        }
+      ]
+    },
+    {
+      "vectorId": "top-level-array-rejected",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared key carrying an array is rejected at the top level.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": [
+            "cell:scenario:root"
+          ],
+          "semanticAddress": "scenario:root"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "semanticAddress": "scenario:root"
+        }
+      ]
+    },
+    {
+      "vectorId": "top-level-object-rejected",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared key carrying an object is rejected at the top level.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": {
+            "id": "cell:scenario:root"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-boolean-and-null-admitted",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Inside display.entry, strings, numbers, booleans and null are admitted; every declared entry field present is copied in declared order.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": "observed",
+              "text": "resolved",
+              "note": null,
+              "admission": true,
+              "timing": false
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": "observed",
+              "text": "resolved",
+              "note": null,
+              "admission": true,
+              "timing": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-object-and-array-rejected",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Inside display.entry, objects and arrays are rejected; a declared member is skipped, never coerced.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": {
+                "stage": "x"
+              },
+              "text": [
+                "a"
+              ],
+              "note": "kept"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "note": "kept"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "nested-empty-entry-omits-display",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "When no declared entry member survives, the display member is omitted entirely.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": {},
+              "text": []
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "display-first-declared-member-only",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Only objectFields.display[0] is read from the display object; other keys are ignored.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": "observed"
+            },
+            "other": {
+              "status": "other",
+              "text": "ignored"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": {
+              "status": "observed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "display-entry-not-object-omitted",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A display entry that is not an object is omitted.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "display": {
+            "entry": "observed"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "provider-evidence-nested-admission",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Inside providerEvidence, strings, numbers, booleans and null are admitted; undeclared members are ignored.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1,
+            "transportDisposition": true,
+            "redactionVerified": false,
+            "httpStatus": null,
+            "undeclaredMember": "never copied"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1,
+            "transportDisposition": true,
+            "redactionVerified": false,
+            "httpStatus": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "provider-evidence-object-rejected",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Inside providerEvidence, objects and arrays are rejected and the member is omitted when nothing survives.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "providerEvidence": {
+            "reachedStage": {
+              "stage": "x"
+            },
+            "exchangeCount": [
+              1
+            ]
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-picks-only-declared-members",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared shape copies only its declared members; undeclared and denied names present in the input never travel.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": {
+              "objective": "a question"
+            },
+            "credential": "secret-credential",
+            "undeclared": "noise"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": {
+              "objective": "a question"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-undeclared-name-ignored",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A shape name not declared in objectFields.shapes is never emitted, however it appears in the observation.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "evidenceShape": {
+            "contractId": "x",
+            "payload": {
+              "a": 1
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-not-object-omitted",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared shape whose value is not an object is omitted.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": "not-an-object"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-empty-object-omitted",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared shape with no declared member present is omitted; no empty object is invented.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {}
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1"
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-null-member-copied",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A declared shape member present with null counts as picked and is copied as null.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": null
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-denied-members-stripped-recursively",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Denied member names are removed recursively, at any depth, inside objects and objects nested in arrays, after the declared members are picked.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "requestShape": {
+            "method": "GET",
+            "headers": {
+              "authorization": "Bearer secret",
+              "x-request-id": "abc",
+              "nested": {
+                "token": "t",
+                "keep": 1
+              },
+              "list": [
+                {
+                  "secret": "s",
+                  "ok": true
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "requestShape": {
+            "method": "GET",
+            "headers": {
+              "x-request-id": "abc",
+              "nested": {
+                "keep": 1
+              },
+              "list": [
+                {
+                  "ok": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-payload-at-bound-kept",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A shape payload whose compact JSON is exactly payloadByteBound (4096) bytes is kept verbatim; only a size strictly greater is replaced.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "outcomeShape": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "outcomeShape": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-payload-over-bound-replaced",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "A shape payload one byte over payloadByteBound (4097) is replaced by payloadRef {digest, byteLength}; the digest is over the redacted payload canonical JSON.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "outcomeShape": {
+            "contractId": "model-response.v1",
+            "payload": {
+              "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "outcomeShape": {
+            "contractId": "model-response.v1",
+            "payloadRef": {
+              "digest": "sha256:599e02c74306cec6230888689bfa737561fa3995b795b2658f179838abed99db",
+              "byteLength": 4097
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "shape-body-not-bounded",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "Only a member named payload is replaced, and only in a shape that declares payloadRef. A member named body over the bound is copied verbatim.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "responseShape": {
+            "status": 200,
+            "body": {
+              "blob": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "responseShape": {
+            "status": 200,
+            "body": {
+              "blob": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "failure-message-at-bound-unchanged",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "failureMessage of exactly payloadByteBound (4096) UTF-8 bytes is copied unchanged.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    {
+      "vectorId": "failure-message-over-bound-clipped",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "failureMessage one byte over payloadByteBound is clipped to whole code points up to payloadByteBound - 3 bytes and closed with U+2026; the result is exactly 4096 bytes.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+        }
+      ]
+    },
+    {
+      "vectorId": "circuit-record-passes-unchanged",
+      "authorityRef": "canonical",
+      "filterLifetime": "per-input",
+      "purpose": "The execution-graph-captured.v1 record is its own declared record: it bypasses the scalar allowlist, the shapes and every budget and is returned unchanged.",
+      "inputs": [
+        {
+          "observationType": "execution-graph-captured.v1",
+          "graphId": "graph:resolve-equity-market-price-evidence",
+          "canonicalGraphDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "cells": [
+            {
+              "cellId": "cell:scenario:root",
+              "altitude": "scenario",
+              "kind": "scenario",
+              "authorityId": "scenario:root",
+              "parentCellId": null,
+              "semanticAddress": "scenario:root",
+              "ports": {}
+            }
+          ],
+          "edges": [],
+          "undeclaredRecordMember": {
+            "nested": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "execution-graph-captured.v1",
+          "graphId": "graph:resolve-equity-market-price-evidence",
+          "canonicalGraphDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "cells": [
+            {
+              "cellId": "cell:scenario:root",
+              "altitude": "scenario",
+              "kind": "scenario",
+              "authorityId": "scenario:root",
+              "parentCellId": null,
+              "semanticAddress": "scenario:root",
+              "ports": {}
+            }
+          ],
+          "edges": [],
+          "undeclaredRecordMember": {
+            "nested": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-payload-at-bound-kept",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe payloadByteBound 16: a payload whose compact JSON is exactly 16 bytes is kept.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-payload-over-bound-replaced",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe payloadByteBound 16: a payload one byte over (17) becomes payloadRef with the digest and byte length of the redacted payload.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcde"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payloadRef": {
+              "digest": "sha256:7520ec0ee1649b54c3331b83924875f448fe400e81bb10884085ac6f85d93b10",
+              "byteLength": 17
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-payload-digest-after-deny-strip",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "The payloadRef digest is computed after denied members are stripped, so the digest input is the redacted payload only.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": {
+              "token": "secret",
+              "body": "xxxxxxxxx"
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "request.v1",
+            "payloadRef": {
+              "digest": "sha256:05b0c960c32d1f624b94aa2279d3207ffac2e324daae11a9ae8237141030feb2",
+              "byteLength": 20
+            }
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-payload-ref-not-declared-not-bounded",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "A shape that declares payload but not payloadRef never rewrites it, however large the payload.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "payloadOnlyShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcde"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "payloadOnlyShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcde"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-shape-all-picked-members-denied",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "A shape whose picked members are all denied is emitted as an empty object; it is omitted only when no declared member was present.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "redactedShape": {
+            "token": "t"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "redactedShape": {}
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-failure-message-at-bound-unchanged",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe payloadByteBound 16: failureMessage of exactly 16 bytes is unchanged.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxx"
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-failure-message-over-bound-clipped",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe payloadByteBound 16: a 17-byte failureMessage becomes 13 bytes plus U+2026.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxx…"
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-failure-message-rune-boundary",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Clipping keeps whole UTF-8 code points: a 3-byte rune that would cross payloadByteBound - 3 is dropped entirely, never split.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxx€yyyy"
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": "xxxxxxxxxxxxx…"
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-failure-message-non-string-not-clipped",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Clipping applies only to a string failureMessage; a number is admitted by the scalar rule and copied unchanged.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": 17
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "failureMessage": 17
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-event-at-budget-keeps-all",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe eventByteBudget 300: an event of exactly 300 bytes keeps shapes and providerEvidence. Note: the serialized safe object is 300 bytes by the fixed key order and compact JSON size rule.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ],
+      "note": "safe object size 300 = eventByteBudget; nothing is dropped.",
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-event-one-over-drops-shapes",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe eventByteBudget 300: an event of 301 bytes drops every declared shape first and keeps providerEvidence; the emitted event is 233 bytes.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ],
+      "note": "safe object size before drop 301; after shape drop 233.",
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-event-over-after-shapes-drops-evidence",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe eventByteBudget 300: when the event is still over after the shapes are dropped, providerEvidence is dropped next; declared scalars are never dropped.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ],
+      "note": "safe object size before drop 369; after shape drop 301, still over; after providerEvidence drop 227.",
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-event-scalars-never-dropped",
+      "authorityRef": "probe",
+      "filterLifetime": "per-input",
+      "purpose": "Probe eventByteBudget 300: declared scalar testimony over the budget is emitted over budget; the budget never drops a declared scalar.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "note": "safe object size 350, no shapes or providerEvidence declared in the input.",
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "vectorId": "probe-invocation-budget-suppresses-later-shapes",
+      "authorityRef": "probe",
+      "filterLifetime": "per-invocation",
+      "purpose": "Probe invocationByteBudget 426 = 2 x 213: events 1 and 2 reach 213 and 426 bytes; event 3 crosses to 639 and still carries its shapes; the crossing sets the permanent suppression, so events 4 and 5 carry no shapes while providerEvidence and scalars survive.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        }
+      ],
+      "note": "One filter instance for all five inputs, in order. Event sizes 213, 213, 213, 145, 145. The suppression is permanent; providerEvidence is not suppressed.",
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          },
+          "inputShape": {
+            "contractId": "request.v1",
+            "payload": "0123456789abcd"
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          }
+        },
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "cellId": "cell:probe",
+          "providerEvidence": {
+            "reachedStage": "response-complete",
+            "exchangeCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "tiny-payload-null-kept",
+      "authorityRef": "probeTiny",
+      "filterLifetime": "per-input",
+      "purpose": "payloadByteBound 2: a null payload is never replaced; the non-null guard wins over the bound.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payload": null
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payload": null
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "tiny-payload-at-bound-kept",
+      "authorityRef": "probeTiny",
+      "filterLifetime": "per-input",
+      "purpose": "payloadByteBound 2: an empty-string payload serializes to exactly 2 bytes and is kept.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payload": ""
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payload": ""
+          }
+        }
+      ]
+    },
+    {
+      "vectorId": "tiny-payload-one-over-replaced",
+      "authorityRef": "probeTiny",
+      "filterLifetime": "per-input",
+      "purpose": "payloadByteBound 2: a one-character payload serializes to 3 bytes and becomes payloadRef.",
+      "inputs": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payload": "a"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "observationType": "cell-execution-testimony.v1",
+          "inputShape": {
+            "contractId": "c",
+            "payloadRef": {
+              "digest": "sha256:ac8d8342bbb2362d13f0a559a3621bb407011368895164b628a54f7fc33fc43c",
+              "byteLength": 3
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "divergences": [
+    {
+      "language": "csharp",
+      "file": "languages/csharp/src/ScenarioKernel/bootstrap/KernelObservation.cs",
+      "lines": "32-45 ScalarMember/NestedScalarMember, 65-111 PickShape/RemoveDenied, 115-127 ClipToByteBound, 129-211 CreateObservationFilter",
+      "state": "reference",
+      "detail": "Implements every rule in this corpus. Rejects a top-level boolean (:37), admits nested booleans (:44-45), picks declared shapes, strips denied members recursively, replaces an over-bound payload with payloadRef, clips failureMessage, and applies the event and invocation budgets in the declared drop order."
+    },
+    {
+      "language": "typescript",
+      "file": "languages/typescript/src/kernel/bootstrap/command-carrier.mjs",
+      "lines": "267-273 scalarMember/nestedScalarMember/pickDeclared, 274-296 createObservationFilter",
+      "state": "diverges",
+      "detail": "Top-level and nested type admission already match (scalarMember rejects booleans; nestedScalarMember admits them). The filter picks no objectFields.shapes, never strips denied members, never replaces an over-bound payload with payloadRef, never clips failureMessage, and applies no event or invocation budget. It must gain shape and budget parity."
+    },
+    {
+      "language": "python",
+      "file": "languages/python/src/scenario_kernel/kernel/bootstrap/observation.py",
+      "lines": "31-32 _scalar_member, 35-36 _nested_scalar_member, 39-47 _pick_declared, 50-97 create_observation_filter",
+      "state": "diverges",
+      "detail": "Two divergences. (1) _scalar_member admits bool because bool subclasses int (:31-32), so a top-level boolean is copied; the canonical rule rejects it. _nested_scalar_member already admits booleans on purpose (:35-36) and stays. (2) The filter picks no objectFields.shapes, never strips denied members, never replaces an over-bound payload with payloadRef, never clips failureMessage, and applies no event or invocation budget."
+    }
+  ],
+  "decisions": [
+    {
+      "question": "The canonical authority fixture carries occurrenceId and objectFields.shapes, which U1 removes from the live row. Is the fixture the live row?",
+      "ruling": "No. Every authority in this corpus is a pinned, self-contained fixture in the declared authority contract shape (extend-observation-failure-testimony.sql:55-57). The canonical fixture carries the live field lists, shapes, deny list and budgets so every shape and budget branch stays exercisable; U1 changes live row content (occurrenceId leaves observationFields, providerEvidence becomes [], shapes is dropped) but no filter rule. U2 shape and budget parity stays owed for any future declared shapes (W0.3 U2 note). The probe fixtures are reduced synthetic declarations used only where the live lists would not make the branch cheaply testable, and they follow the same contract shape.",
+      "rationale": "The task is the filter algorithm, not the live row value. Freezing the algorithm against a representative declaration is the only way to settle Node and Python shape and budget parity before any shape is declared again."
+    },
+    {
+      "question": "Why do the shape and budget fixtures declare probe budgets instead of the canonical live values?",
+      "ruling": "The rule is value-agnostic and always reads the declared authority. The canonical authority declares the live values (payloadByteBound 4096, eventByteBudget 65536, invocationByteBudget 524288) and the payload and failureMessage boundaries are exercised at the literal 4096. Event and invocation boundary cases use declared probe authorities (probe: 16/300/426; probeTiny: 2/300/406) so the corpus stays reviewable: literal 65536 and 524288 boundaries would add roughly 590 KB of repeated filler with no additional rule coverage.",
+      "rationale": "A boundary proves the comparison (greater-than) and the drop order, not the arithmetic of a particular integer. The live values remain pinned in the canonical authority and in rule 2 defaults."
+    },
+    {
+      "question": "Does the payload bound apply to every shape member, or only to the member named payload?",
+      "ruling": "Only a member named payload is replaced, and only in a shape whose declared member list contains payloadRef. A member named body with bodyRef, or a payload in a shape that does not declare payloadRef, is copied verbatim however large.",
+      "rationale": "This is the current C# behaviour (KernelObservation.cs:78-91) and it matches the migration comment: a message or payload over the bound is clipped or referenced by digest. It is recorded here so all three languages freeze the same rule; if the estate later wants body byte-bounded, that is a new declaration and a new vector, not a divergence."
+    },
+    {
+      "question": "Is a boolean inside display.entry or providerEvidence admitted?",
+      "ruling": "Yes. Only the top level rejects booleans. This is deliberate in all three implementations today (C# NestedScalarMember, Node nestedScalarMember, Python _nested_scalar_member) and the corpus asserts both sides.",
+      "rationale": "Entry status flags such as admission and redactionVerified are booleans by declaration; the top-level allowlist carries testimony identity and measurements, which are never booleans."
+    },
+    {
+      "question": "What happens when every picked member of a shape is denied?",
+      "ruling": "The shape is emitted as an empty object. A shape is omitted only when observation[name] is absent, not an object, or no declared member is present.",
+      "rationale": "The C# implementation checks picked.Count before RemoveDenied, so the empty result is emitted; the corpus freezes that order so no language invents a second emptiness rule."
+    }
+  ],
+  "openQuestions": [
+    "Literal eventByteBudget 65536 and invocationByteBudget 524288 boundary fixtures are not carried; only the declared probe boundaries are. If the orchestrator wants the literal values proven end-to-end, add one generated fixture rather than hand-authored filler.",
+    "The size rule depends on compact JSON encoding. This corpus pins it with ASCII-only boundary inputs; cross-language number formatting and non-ASCII escaping inside size-bearing values are not covered here.",
+    "The execution-graph-captured.v1 bypass is asserted as canonical here because all three implementations share it, but it is a record-kind rule, not a scalar rule; the U5 frame work may supersede it."
+  ]
+}

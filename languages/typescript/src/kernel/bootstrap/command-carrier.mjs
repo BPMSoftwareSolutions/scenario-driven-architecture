@@ -1,5 +1,6 @@
 import { CommandTimeline, timingEnabled, beginSpan, timed } from './command-timeline.mjs';
 import { resolveOutput } from './command-output.mjs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { executeDeclaredCapability } from './declared-operation-carrier.mjs';
 import { readExecutionDelivery } from './delivery-read.mjs';
@@ -263,13 +264,63 @@ export function validateDatabaseCommand(envelope, commandOperations) {
 // declared authority (read-observation-telemetry-authority); this seam applies
 // the declared selection to each observation. The picker is the emission seam:
 // no field name lives here, only the declared members. Inputs, provider bodies
-// and secrets are never among the declared fields.
+// and secrets are never among the declared fields. The authority also names
+// the bounded shapes, the denied members, the payload byte bound and the
+// per-event and per-invocation budgets this seam enforces.
 const scalarMember = value => typeof value === 'string' || typeof value === 'number' || value === null;
 const nestedScalarMember = value => scalarMember(value) || typeof value === 'boolean';
 function pickDeclared(value, fields) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
   const picked = Object.fromEntries(fields.filter(key => nestedScalarMember(value[key])).map(key => [key, value[key]]));
   return Object.keys(picked).length ? picked : null;
+}
+// A declared shape is a closed object: only the declared members are copied
+// and the denied members are stripped recursively before a bound digest is
+// computed. A payload over the declared bound is replaced by the canonical
+// digest and byte length of the redacted payload.
+const canonicalJson = value => Array.isArray(value)
+  ? '[' + value.map(item => canonicalJson(item)).join(',') + ']'
+  : object(value)
+    ? '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonicalJson(value[key])).join(',') + '}'
+    : JSON.stringify(value);
+const payloadDigest = payload => 'sha256:' + createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex');
+const compactByteLength = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
+function removeDeniedMembers(value, deniedMembers) {
+  if (deniedMembers.size === 0) return;
+  if (Array.isArray(value)) { for (const item of value) removeDeniedMembers(item, deniedMembers); return; }
+  if (!object(value)) return;
+  for (const key of Object.keys(value)) {
+    if (deniedMembers.has(key)) { delete value[key]; continue; }
+    removeDeniedMembers(value[key], deniedMembers);
+  }
+}
+function pickShape(value, members, deniedMembers, payloadByteBound) {
+  if (!object(value)) return null;
+  const picked = {};
+  for (const member of members) if (Object.hasOwn(value, member)) picked[member] = structuredClone(value[member]);
+  if (Object.keys(picked).length === 0) return null;
+  removeDeniedMembers(picked, deniedMembers);
+  if (members.includes('payloadRef') && Object.hasOwn(picked, 'payload') && picked.payload !== null) {
+    const byteLength = compactByteLength(picked.payload);
+    if (byteLength > payloadByteBound) {
+      const payload = picked.payload;
+      delete picked.payload;
+      picked.payloadRef = { digest: payloadDigest(payload), byteLength };
+    }
+  }
+  return picked;
+}
+function clipToByteBound(text, byteBound) {
+  if (Buffer.byteLength(text, 'utf8') <= byteBound) return text;
+  const bound = Math.max(0, byteBound - 3);
+  let clipped = '', bytes = 0;
+  for (const character of text) {
+    const length = Buffer.byteLength(character, 'utf8');
+    if (bytes + length > bound) break;
+    clipped += character;
+    bytes += length;
+  }
+  return clipped + '\u2026';
 }
 export function createObservationFilter(authority) {
   const observationFields = Array.isArray(authority?.observationFields) ? authority.observationFields : null;
@@ -278,6 +329,16 @@ export function createObservationFilter(authority) {
   const providerFields = Array.isArray(authority?.objectFields?.providerEvidence) ? authority.objectFields.providerEvidence : null;
   if (!observationFields || !entryFields || !displayMembers?.length || !providerFields)
     throw new Error('OBSERVATION_TELEMETRY_AUTHORITY_NOT_RESOLVED');
+  const deniedMembers = new Set(Array.isArray(authority?.objectFields?.deniedMembers) ? authority.objectFields.deniedMembers : []);
+  const shapeFields = object(authority?.objectFields?.shapes)
+    ? Object.entries(authority.objectFields.shapes).map(([name, members]) => [name, Array.isArray(members) ? members : []])
+    : null;
+  const integerMember = (value, fallback) => Number.isInteger(value) ? value : fallback;
+  const payloadByteBound = integerMember(authority?.objectFields?.payloadByteBound, 4096);
+  const eventByteBudget = integerMember(authority?.objectFields?.eventByteBudget, 64 * 1024);
+  const invocationByteBudget = integerMember(authority?.objectFields?.invocationByteBudget, 512 * 1024);
+  let invocationBytes = 0;
+  let shapesSuppressed = false;
   return observation => {
     // The public circuit record is its own declared record: a closed set of
     // ids, altitudes, kinds, authorities, addresses and ports built by the
@@ -285,12 +346,38 @@ export function createObservationFilter(authority) {
     // telemetry allowlist, and it carries no evidence member, so it passes
     // unmodified.
     if (observation?.observationType === EXECUTION_GRAPH_CAPTURED_OBSERVATION_TYPE) return structuredClone(observation);
+    const source = object(observation) ? observation : {};
     const safe = {};
-    for (const key of observationFields) if (scalarMember(observation?.[key])) safe[key] = observation[key];
-    const entry = pickDeclared(observation?.display?.[displayMembers[0]], entryFields);
+    for (const key of observationFields) {
+      if (!Object.hasOwn(source, key) || !scalarMember(source[key])) continue;
+      // A failure message is declared scalar testimony, but it is a free-form
+      // string: the declared payload bound clips it so an embedding exception
+      // cannot carry unbounded material.
+      safe[key] = key === 'failureMessage' && typeof source[key] === 'string'
+        ? clipToByteBound(source[key], payloadByteBound) : source[key];
+    }
+    const entry = pickDeclared(source.display?.[displayMembers[0]], entryFields);
     if (entry) safe.display = { [displayMembers[0]]: entry };
-    const providerEvidence = pickDeclared(observation?.providerEvidence, providerFields);
+    const providerEvidence = pickDeclared(source.providerEvidence, providerFields);
     if (providerEvidence) safe.providerEvidence = providerEvidence;
+    if (shapeFields !== null && !shapesSuppressed)
+      for (const [name, members] of shapeFields) {
+        const shape = pickShape(source[name], members, deniedMembers, payloadByteBound);
+        if (shape !== null) safe[name] = shape;
+      }
+    // Per-event budget: shapes are the first material dropped, then the
+    // provider evidence object; the declared scalar fields always fit.
+    let size = compactByteLength(safe);
+    if (size > eventByteBudget && shapeFields !== null) {
+      for (const [name] of shapeFields) delete safe[name];
+      size = compactByteLength(safe);
+    }
+    if (size > eventByteBudget) {
+      delete safe.providerEvidence;
+      size = compactByteLength(safe);
+    }
+    invocationBytes += size;
+    if (invocationBytes > invocationByteBudget) shapesSuppressed = true;
     return safe;
   };
 }
