@@ -31,7 +31,9 @@ namespace ScenarioKernel.Bootstrap;
 ///
 /// <see cref="AppContainerProfile"/> is the full profile. The launcher creates
 /// or derives the per-user <c>sfx.scenario.kernel</c> AppContainer profile,
-/// grants the container SID read/execute on the entry directory, stages the
+/// grants the container SID read/execute on the entry directory for the child's
+/// lifetime (retiring the grant when the child exits so the install root's
+/// admitted ACL is restored), stages the
 /// declared vault ciphertext and wrapped key records into the container's own
 /// storage, and starts the child with <c>STARTUPINFOEX</c> and
 /// <c>PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES</c> carrying only the
@@ -498,10 +500,11 @@ public static class ProcessIsolation
     /// <summary>
     /// Launch the entry in the per-user AppContainer. The profile is created on
     /// first use (or derived when it already exists), the container SID is
-    /// granted read/execute on the entry directory, the declared vault
-    /// ciphertext and wrapped key records are staged into the container's own
-    /// storage, and the child receives only the internetClient capability. Any
-    /// failure is returned for the entry to refuse on.
+    /// granted read/execute on the entry directory for the child's lifetime
+    /// (removed again when this method returns, on every path), the declared
+    /// vault ciphertext and wrapped key records are staged into the container's
+    /// own storage, and the child receives only the internetClient capability.
+    /// Any failure is returned for the entry to refuse on.
     /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static int TryLaunchAppContainer(string[] argv, out uint childExitCode)
@@ -565,6 +568,10 @@ public static class ProcessIsolation
         }
         finally
         {
+            // The package-SID grant exists only for the container child's
+            // lifetime; retirement happens on every exit path (child exit,
+            // launch failure, staging failure, abort).
+            if (profileSid != IntPtr.Zero) RemoveAppContainerHostGrant(profileSid);
             if (attributeList != IntPtr.Zero)
             {
                 DeleteProcThreadAttributeList(attributeList);
@@ -597,9 +604,10 @@ public static class ProcessIsolation
             var identifier = new SecurityIdentifier(profileSid);
             var entryDirectory = new DirectoryInfo(AppContext.BaseDirectory);
             var security = entryDirectory.GetAccessControl();
-            security.AddAccessRule(new FileSystemAccessRule(identifier, FileSystemRights.ReadAndExecute,
-                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None,
-                AccessControlType.Allow));
+            // Idempotent grant: a prior crashed launch can leave the package-SID
+            // ACE behind, so drop any stale instance before adding this run's.
+            security.RemoveAccessRule(ContainerReadExecuteRule(identifier));
+            security.AddAccessRule(ContainerReadExecuteRule(identifier));
             entryDirectory.SetAccessControl(security);
             StageVaultForContainer();
             return ErrorSuccess;
@@ -610,6 +618,43 @@ public static class ProcessIsolation
             return error.HResult == 0 ? -1 : error.HResult;
         }
     }
+
+    /// <summary>
+    /// Retire the AppContainer grant installed by
+    /// <see cref="PrepareAppContainerHost"/>. The grant must live only while the
+    /// container child runs: a persistent derived package-SID ACE makes the
+    /// entry objects unopenable by every later low-integrity token (the
+    /// apphost's own path resolution fails with <c>ERROR_ACCESS_DENIED</c> and
+    /// the entry refuses with <c>0x80008085</c>), while medium-integrity and the
+    /// container itself remain unaffected. Removing the explicit rule restores
+    /// the directory's admitted DACL and the inherited ACEs on the entry files.
+    /// Best effort: the child's disposition is already decided here, and a
+    /// residual grant is caught by the conformance lifecycle test.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RemoveAppContainerHostGrant(IntPtr profileSid)
+    {
+        try
+        {
+            var identifier = new SecurityIdentifier(profileSid);
+            var entryDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+            var security = entryDirectory.GetAccessControl();
+            if (security.RemoveAccessRule(ContainerReadExecuteRule(identifier)))
+                entryDirectory.SetAccessControl(security);
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException
+            or System.Security.SecurityException or PlatformNotSupportedException)
+        {
+            // The grant is retired on the next launch through the idempotent
+            // grant path; a failure here must not replace the child's result.
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static FileSystemAccessRule ContainerReadExecuteRule(SecurityIdentifier identifier) =>
+        new(identifier, FileSystemRights.ReadAndExecute,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None,
+            AccessControlType.Allow);
 
     /// <summary>
     /// Copy the declared vault and key records (ciphertext and wrapped key
